@@ -461,7 +461,7 @@ describe("a run that ended without a result", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("The model process ended, but the lab could not confirm that the model slot was free, so it is holding the slot. Nothing is running.");
     expect(alert).toHaveTextContent("Restart the lab to free the slot.");
-    expect(screen.getByText("Until then, no other model work starts.")).toBeInTheDocument();
+    expect(screen.getByText("Until then, training and other jobs that need the model slot do not start.")).toBeInTheDocument();
     expect(screen.queryByText(/may still be running|beside it/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear this run" })).toBeNull();
   });

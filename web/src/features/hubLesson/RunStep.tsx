@@ -197,7 +197,7 @@ function Ending({ run }: { run: RunResult }) {
     return <div className="hub-outcome">
       <h4>The model slot is held until the lab restarts</h4>
       <ErrorState error={asError(run.error)} />
-      <p>Until then, no other model work starts.</p>
+      <p>Until then, training and other jobs that need the model slot do not start.</p>
     </div>;
   }
   if (run.state === "teardown_unconfirmed") {
