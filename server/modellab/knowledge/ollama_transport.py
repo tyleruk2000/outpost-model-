@@ -51,9 +51,14 @@ class Limits:
 
     ``read_seconds`` is the wait for the next bytes. ``overall_seconds`` is the most one
     request may take in all, from sending it to its last byte, on the lab's monotonic
-    clock. It is checked when the reply's headers arrive and after each piece, so a
-    daemon that sends a byte just inside each read wait is cut off at the first piece
-    after the limit: in all, at most ``overall_seconds + read_seconds``."""
+    clock. It is checked when the reply's headers have arrived and after each piece of
+    the body, so a daemon that sends a body byte just inside each read wait is cut off at
+    the first piece after the limit: in all, at most ``overall_seconds + read_seconds``.
+    It is not checked while the request is written or the headers are read: httpx's
+    waits apply to each socket operation there, so a daemon that took the request or
+    sent its headers a byte at a time would outlast it. Ollama writes its headers at
+    once, and the request is at most 4 MiB, so that was left (measured on a socket by
+    the lab-zsv review: header bytes 0.3 s apart ran 25 s past a 1 s limit)."""
     read_seconds: float
     max_reply_bytes: int
     overall_seconds: float
@@ -71,9 +76,12 @@ def _too_slow(what: str, minutes: int, hint: str) -> Callable[[], LabError]:
 # to two minutes for the next bytes; the person's Stop ends a comparison, checked as each
 # piece arrives. Every byte of the reply is kept as evidence, thinking included, up to
 # 8 MiB. One request may take 15 minutes in all: up to two minutes for the model to load
-# and read the prompt (the first bytes' wait), then Outpost's default reply cap of 1,024
-# tokens at a little over one token a second, slower than a small model writes on a
-# laptop's processor alone. A reply still going then is ended, with its bytes kept.
+# and read the prompt (the first bytes' wait), then Outpost's reply cap of 1,024 tokens
+# at a little over one token a second, slower than a small model writes on a laptop's
+# processor alone. A reply still going then is ended, with its bytes kept. The cap is not
+# a setting the person can raise: the replay sends Outpost's recorded request unchanged,
+# and Outpost asks every chat and answer for at most 1,024 tokens (``CHAT_MAX_TOKENS``
+# and ``ANSWER_MAX_TOKENS`` in its server; the recorded fixtures here ask for 512).
 REPLAY = Limits(
     read_seconds=120, max_reply_bytes=8 * 1024 * 1024, overall_seconds=15 * 60,
     too_large=lambda: LabError("outpost_chat_large", "Ollama's reply is larger than the lab keeps.", status=502),
@@ -88,9 +96,11 @@ WARM_UP = Limits(
     too_slow=_too_slow("loading the model", 3, "Check that Ollama is still answering; the cases were sent without waiting longer."))
 # The agents lab sends each call with ``stream: false``, so no byte arrives until the
 # model has finished: the wait for the first byte covers the whole generation, three
-# minutes. The reply is one JSON object of at most 2 MiB, like the streamed budget above;
-# over the loopback it arrives in well under a second, so four minutes in all leaves a
-# minute to spare.
+# minutes, the model's loading included (the lab's own reply cap is NUM_PREDICT, 512
+# tokens). The reply is one JSON object of at most 2 MiB, like the streamed budget
+# above; over the loopback it arrives in well under a second, so four minutes in all is
+# longer than any call the read wait lets through, and only a daemon that drips the
+# reply reaches it.
 AGENTS = Limits(
     read_seconds=180, max_reply_bytes=2 * 1024 * 1024, overall_seconds=4 * 60,
     too_large=lambda: LabError("ollama_reply_large", "Ollama returned more data than the lab keeps.",

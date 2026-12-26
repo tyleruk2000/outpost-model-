@@ -337,8 +337,10 @@ for the next bytes and 180 s in all, with 2 MiB per reply; the replay (`REPLAY`)
 8 MiB; its warm-up (`WARM_UP`) is read as it arrives, at most 64 KiB and 3 minutes;
 the agents lab (`AGENTS`) sends with `stream: false` and so waits up to 180 s for the
 first byte, 4 minutes in all, with 2 MiB. The synchronous clients check the overall
-limit when the headers arrive and after each piece, so a daemon that sends a byte just
-inside each read wait is cut off within one read wait of the limit. The knowledge provider reads the local-only statement when the
+limit once the headers have arrived and after each piece of the body, so a daemon that
+sends a reply byte just inside each read wait is cut off within one read wait of the
+limit; writing the request and reading the headers are bounded only by the waits for
+each socket operation. The knowledge provider reads the local-only statement when the
 lab starts; the replay and the agents lab read it on each request.
 
 The API prefix is `/api/knowledge`.
