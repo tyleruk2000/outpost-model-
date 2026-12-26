@@ -227,6 +227,8 @@ def _plain(tensors: dict[str, np.ndarray], name: str, variant_id: str) -> torch.
     if array is None:
         raise VariantError(f"{name} is missing.")
     if variant_id == "bf16":
+        if array.dtype != files.BF16_BITS:
+            raise VariantError(f"{name} is in another number format.")
         return files.bf16_to_torch(array)
     if variant_id == "f16" and array.dtype != np.dtype("<f2") or variant_id != "f16" and array.dtype != np.dtype("<f4"):
         raise VariantError(f"{name} is in another number format.")

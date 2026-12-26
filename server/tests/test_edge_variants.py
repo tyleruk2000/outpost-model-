@@ -111,3 +111,25 @@ def test_the_8_bit_compute_file_rebuilds_a_quantised_model_with_pytorchs_note():
         expected = variants.dynamic_model(gpt, chosen)[0](inputs)[0]
         assert torch.equal(rebuilt(inputs)[0], expected)
     assert variants.worked_out_bytes(gpt.config, "int8-dynamic") is None
+
+
+def test_a_brain_float_file_holding_other_numbers_is_refused_as_unreadable():
+    gpt = model()
+    tensors = variants.stored_tensors(gpt, "f32")  # 32-bit numbers under the BF16 variant's name
+    raw = files.encode(tensors, {"variant": "bf16"})
+    with pytest.raises(variants.VariantError, match="another number format"):
+        variants.build_model(raw, "bf16", gpt.config)
+
+
+def test_a_weight_beyond_half_precisions_range_gives_a_non_finite_score_and_is_said_so():
+    from modellab.edge import worker
+
+    gpt = model()
+    with torch.no_grad():
+        gpt.blocks[0].mlp.fc.weight[0, 0] = 70_000.0  # F16's largest number is 65,504
+    rebuilt = variants.build_model(variants.make_file(gpt, "f16", {})[0], "f16", gpt.config)
+    assert torch.isinf(rebuilt.blocks[0].mlp.fc.weight[0, 0])
+    windows = torch.randint(0, 58, (2, 2, gpt.config.block_size + 1))
+    with pytest.raises(worker.Failure) as failed:
+        worker._measure(gpt, rebuilt, windows, 58)
+    assert failed.value.code == "edge_nonfinite"

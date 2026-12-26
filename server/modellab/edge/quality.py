@@ -40,7 +40,7 @@ CPU_TOLERANCE = 1e-6
 # one model, so the tolerance keeps a wide margin. CUDA was not measured.
 DEVICE_TOLERANCE = 1e-4
 GONE_CODES = ("dataset_not_found", "tokeniser_not_found", "tokeniser_not_ready")
-GONE = "Not available:the held-back text this run trained against is no longer in the lab."
+GONE = "Not available: the held-back text this run trained against is no longer in the lab."
 
 
 @dataclass(frozen=True)
