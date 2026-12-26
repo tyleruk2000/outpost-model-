@@ -19,8 +19,8 @@ from reader import load_base
 from saved import load_tuned
 
 
-_LINEAGE_SHA256 = "6706de1b136aade3fc9288b89b8e6f241f0e00482e71d4c579b0dd745b2f927f"
-_TUNED_ID = "all-minilm-l6-v2-tuned-daa6af663c050cef385666c6017e2a8b447b5a037b0a903242be5cca7a338c44"
+_LINEAGE_SHA256 = "655ee0c71e3f74780c1886c2be96caff3008a96596861315c4292b1177744342"
+_TUNED_ID = "all-minilm-l6-v2-tuned-da2f0f595ea051ddaf4ac5703c8d056d2b3601e9986c38adb73284c898199da2"
 
 
 def main():
