@@ -11,14 +11,12 @@ same function or at the top of the file. It does not see a full dotted name
 reach another module's private name in `modellab/` today. Every reference found must be on the list below,
 and every entry on the list must still be found, so the list can only shrink.
 
-The list holds only what was left on purpose, in five groups:
+The list holds only what was left on purpose, in four groups:
 
 - source-locked files (named in a `runtime/*/source-hashes.json`): a locked file cannot
   change, and a locked module cannot gain a public name for its callers to use;
 - the checkpoint retention modules and the three top-level `retention_*` modules, which
   lab-hhq.22 is to rename into their own package with public names;
-- the fleet files in review on another branch (`fleet/client.py`, `fleet/machines.py`,
-  `fleet/controller_routes.py`);
 - `hardware._disk_free`, which the locked training worker calls by that name and the tests
   replace by that name, so a second, public name would split the one place to replace it;
 - helpers shared between modules of one package. lab-hhq.16 is about one package reaching
@@ -178,9 +176,6 @@ RETENTION = {
     'training/retention_sources.py: modellab.retention_runtime._unavailable',
     'training/retention_staging.py: modellab.retention_admission._require_local',
 }
-FLEET_IN_REVIEW = {
-    'fleet/controller_routes.py: modellab.fleet.send._read',
-}
 DISK_FREE = {
     'datasets/builds.py: modellab.hardware._disk_free',
     'downloads/service.py: modellab.hardware._disk_free',
@@ -226,6 +221,7 @@ SAME_PACKAGE = {
     'fleet/compare.py: modellab.fleet.remote_runs._read_rows',
     'fleet/compare.py: modellab.fleet.remote_runs._record',
     'fleet/compare.py: modellab.fleet.remote_runs._status',
+    'fleet/controller_routes.py: modellab.fleet.send._read',
     'fleet/peer_data_routes.py: modellab.fleet.peer_auth._invalid',
     'fleet/peer_routes.py: modellab.fleet.peer_auth._invalid',
     'fleet/peer_run_routes.py: modellab.fleet.peer_auth._invalid',
@@ -271,7 +267,7 @@ SAME_PACKAGE = {
     'tuning/chat_export_check.py: modellab.tuning.chat_export._run',
     'tuning/chat_run.py: modellab.tuning.chat_assets._validate_preparation',
 }
-ALLOWED = LOCKED | RETENTION | FLEET_IN_REVIEW | DISK_FREE | SAME_PACKAGE
+ALLOWED = LOCKED | RETENTION | DISK_FREE | SAME_PACKAGE
 
 
 def test_no_new_reference_to_another_modules_private_name():
@@ -288,7 +284,7 @@ def test_every_listed_reference_is_still_there():
 
 
 def test_the_groups_do_not_overlap():
-    groups = (LOCKED, RETENTION, FLEET_IN_REVIEW, DISK_FREE, SAME_PACKAGE)
+    groups = (LOCKED, RETENTION, DISK_FREE, SAME_PACKAGE)
     assert sum(len(group) for group in groups) == len(ALLOWED)
 
 

@@ -792,7 +792,8 @@ it starts nothing and does not import the app.
   themselves to make the package importable.
 - **Public names between modules.** A module uses another module's names only if they have
   no leading underscore; `tests/test_private_imports.py` lists the exceptions left (in
-  source-locked files, in the retention modules due to be renamed, and helpers shared by
+  source-locked files, in the retention modules due to be renamed, `hardware._disk_free`, which
+  the locked training worker calls by that name, and helpers shared by
   modules of one package) and fails on a new one.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
