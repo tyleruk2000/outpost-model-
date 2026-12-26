@@ -2232,7 +2232,7 @@ A method that splits a word from left to right by taking the longest matching vo
 
 ### Workers AI (Cloudflare Workers AI)
 
-Cloudflare's service that runs models on its own machines, one request at a time, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab does not connect to it.
+Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab does not connect to it.
 
 ### Workers AI neuron (neurons on Workers AI)
 

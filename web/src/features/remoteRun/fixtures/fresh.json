@@ -75,7 +75,7 @@
   {
    "id": "own_qwen",
    "name": "Own chat examples adapter",
-   "made_in": "Train → Fine-tune → Own chat examples for Qwen",
+   "made_in": "Train → Fine-tune a saved model → Own chat examples for Qwen",
    "link": "/train/fine-tune?origin=qwen",
    "base": "Qwen3-0.6B",
    "rank": [
@@ -145,7 +145,7 @@
   {
    "id": "gpt2",
    "name": "GPT-2 adapter",
-   "made_in": "Train → Fine-tune → local GPT-2 (off until the owner switches it on)",
+   "made_in": "Train → Fine-tune a saved model → Supported local pretrained model (GPT-2; off until the owner switches it on)",
    "link": "/train/fine-tune?origin=local",
    "base": "GPT-2",
    "rank": [
@@ -380,7 +380,7 @@
   {
    "id": "own_qwen",
    "name": "Own chat examples adapter",
-   "made_in": "Train → Fine-tune → Own chat examples for Qwen",
+   "made_in": "Train → Fine-tune a saved model → Own chat examples for Qwen",
    "link": "/train/fine-tune?origin=qwen",
    "error": null,
    "adapters": []
@@ -388,7 +388,7 @@
   {
    "id": "gpt2",
    "name": "GPT-2 adapter",
-   "made_in": "Train → Fine-tune → local GPT-2 (off until the owner switches it on)",
+   "made_in": "Train → Fine-tune a saved model → Supported local pretrained model (GPT-2; off until the owner switches it on)",
    "link": "/train/fine-tune?origin=local",
    "error": null,
    "adapters": []

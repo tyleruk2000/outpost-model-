@@ -94,3 +94,11 @@ def test_the_model_tree_recipe_matches_the_model_tree_code():
     from modellab.model_tree import build
     assert lab_adapters.MODEL_TREE_RANKS == build.RANKS
     assert lab_adapters.MODEL_TREE_LAYERS == lora.ADAPTED_LAYERS
+
+
+@pytest.mark.parametrize("change", [dict(rank=(32,)), dict(rank=(1, 32)), dict(tensor_bytes=299_999_999)])
+def test_a_value_at_the_edge_of_each_rule_still_meets_it(change):
+    facts = AdapterFacts(**{**lab_adapters.MISTRAL_PATH.__dict__, **change})
+    result = eligibility.assess(facts, RULES)
+    assert result["verdict"] == "can_export"
+    assert all(check["outcome"] in ("pass", "not_stated") for check in result["checks"])

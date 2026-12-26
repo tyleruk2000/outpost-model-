@@ -94,6 +94,7 @@ it("shows each rule's source word for word, with its page and the date it was re
 it("has an empty state for saved adapters that says where to train one", async () => {
   mount();
   expect(await screen.findByText("No saved adapters yet")).toBeInTheDocument();
+  expect(screen.getByText(/checked by the recipe of the kind of run that made it, as the table above; the lab does not open its files here/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "the chat lesson" })).toHaveAttribute("href", "/train/chat-tuning");
   expect(screen.getByRole("link", { name: "Own chat examples for Qwen" })).toHaveAttribute("href", "/train/fine-tune?origin=qwen");
 });

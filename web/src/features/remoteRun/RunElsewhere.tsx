@@ -151,6 +151,7 @@ function Saved({ data, retry }: { data: RemoteRunAdapters; retry: () => void }) 
   const shown = data.saved.filter(source => source.error || source.adapters.length);
   return <section className="run-elsewhere__section" aria-labelledby="run-elsewhere-saved">
     <h2 id="run-elsewhere-saved">Your saved adapters</h2>
+    <p>Each is checked by the recipe of the kind of run that made it, as the table above; the lab does not open its files here.</p>
     {!shown.length ? <Empty title="No saved adapters yet"
       hint={<>Train one in <Link to="/train/chat-tuning">the chat lesson</Link> or <Link to="/train/fine-tune?origin=qwen">Own chat examples for Qwen</Link>,
         and it is listed here with its verdict.</>} />
@@ -182,7 +183,7 @@ function Record({ rules }: { rules: Rules }) {
     </p>
     <details>
       <summary>The {rules.accepted_bases.length} accepted bases</summary>
-      <p>{rules.catalogue_survey.rule} {rules.catalogue_survey.pages_read} model pages were read; {rules.catalogue_survey.note}</p>
+      <p>{rules.catalogue_survey.rule} {rules.catalogue_survey.pages_read} model pages were read. {rules.catalogue_survey.note}</p>
       <ul className="run-elsewhere__bases">
         {rules.accepted_bases.map(base => <li key={base.model_id}>
           <code>{base.model_id}</code>: {base.name}.

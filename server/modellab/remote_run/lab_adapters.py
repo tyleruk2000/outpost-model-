@@ -54,9 +54,9 @@ def lab_kinds() -> list[dict]:
     return [
         dict(id="chat_lesson", name="Chat lesson adapter", made_in="Train → Fine-tune a chat model",
              link="/train/chat-tuning", facts=QWEN_RECIPE),
-        dict(id="own_qwen", name="Own chat examples adapter", made_in="Train → Fine-tune → Own chat examples for Qwen",
+        dict(id="own_qwen", name="Own chat examples adapter", made_in="Train → Fine-tune a saved model → Own chat examples for Qwen",
              link="/train/fine-tune?origin=qwen", facts=QWEN_RECIPE),
-        dict(id="gpt2", name="GPT-2 adapter", made_in="Train → Fine-tune → local GPT-2 (off until the owner switches it on)",
+        dict(id="gpt2", name="GPT-2 adapter", made_in="Train → Fine-tune a saved model → Supported local pretrained model (GPT-2; off until the owner switches it on)",
              link="/train/fine-tune?origin=local", facts=GPT2_RECIPE),
         dict(id="model_tree", name="Model tree adapter", made_in="Model tree, from a finished fine-tune of the lab's GPT",
              link="/model-tree", facts=MODEL_TREE_RECIPE),

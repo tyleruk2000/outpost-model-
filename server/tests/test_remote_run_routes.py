@@ -2,6 +2,7 @@
 (lab-4gh.10, phase 1)."""
 from datetime import date
 import json
+from pathlib import Path
 import socket
 from types import SimpleNamespace
 
@@ -113,3 +114,12 @@ def test_many_saved_adapters_are_all_listed(tmp_path):
     runs = [_run(f"{index:012x}", "chat_tuning", [0, 12]) for index in range(500)]
     found = {source["id"]: source for source in saved.saved_adapters(lambda: runs, tmp_path, qwen=lambda: [])}
     assert len(found["chat_lesson"]["adapters"]) == 500
+
+
+FIXTURE = Path(__file__).resolve().parents[2] / "web" / "src" / "features" / "remoteRun" / "fixtures" / "fresh.json"
+
+
+def test_the_web_fixture_is_the_route_s_whole_reply_on_a_fresh_lab(lab, monkeypatch):
+    """The screen's tests use this reply; it must not drift from what the route sends."""
+    monkeypatch.setattr(routes, "_today", lambda: date(2026, 12, 26))
+    assert lab.client.get("/api/remote-run/adapters").json() == json.loads(FIXTURE.read_text(encoding="utf-8"))
