@@ -1224,3 +1224,16 @@ skipped; all eight locks unchanged. Web 3,496 passed and 1 timed out
 (`Walkthrough.test.tsx`, "steps through every step", the fourth such time-out under
 load: about 3 s alone against 5 s); it now has a stated 20 s limit (unreviewed), and
 with lab-hhq.12 merged the web suite is 3,512 passed, typecheck and build clean.
+
+**GitHub and the lab, 26 December.** Run 51880301815 on 7f6cba52: server, web and end
+to end all green (the server job took 17.5 minutes with the fsynced manifests, against
+about 15 before). The owner's lab on 8321 was idle and now runs `0.1.0+7f6cba52c245`,
+the first build there with the fleet identity fix.
+- *lab-hhq.16, lab-hhq.19* (1597402f, after that push; reviewed): 49 of 83 uses of
+  another package's private names now use public names; the other 34 and 84
+  same-package uses are frozen in `server/tests/test_private_imports.py`, which fails on
+  a new one and on a listed one that has gone. `modellab/paths.py` works out the
+  repository once for 13 modules; about 30 paths are pinned, also in a `git archive`
+  copy and through a link. The review fixed the web controls registry, which still
+  quoted two renamed server names (the builder had run no web test), and one module the
+  path change missed. No message, status, path or stored format changed.
