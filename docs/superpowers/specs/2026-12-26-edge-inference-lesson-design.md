@@ -412,7 +412,55 @@ limit (phase 2) is to be set the same way, from its own measurement.
 
 The same Medium weights' held-back loss on MPS differed from the CPU's by 1.2e-8, so a run
 that evaluated on another device is checked within 1e-4 (CUDA not measured); a run that
-evaluated on the CPU within 1e-6, as the Model tree's test.
+evaluated on the CPU within 1e-6, as the Model tree's test. (Tightened in phase 2: next
+section.)
+
+### Limits and tolerances, measured (phase 2 builder, 26 December 2026)
+
+The phase 1 reviewer measured a narrow model with a long context (width 32, context 1,024)
+at 25.5 s of processor time against an 88 s limit, about 3.5 times where the formula meant
+8: the rate counted parameters only, and attention's cost grows with heads and context,
+not parameters. Re-measured on the owner's Mac (PyTorch 2.15.0, one thread, load average
+10 to 13 on 12 cores while other agents worked; randomly initialised models, since the work
+does not depend on the weights): each variant's processor time per position on ten shapes
+(width 32 at context 1,024 with 1, 4 and 8 heads; width 128 at 1,024; Tiny; Small; Medium;
+4 × 384 at context 64; vocabularies of 58 and 4,096). At the same parameters and context,
+8 heads cost 7.8 times 1 head (32-bit, 0.25 s against 1.97 s), so the cost per position is
+now `a × parameters + b × layers × heads × context + c × vocabulary + d × layers × context
+× width` (the weights' products; the attention scores, each scaled, masked and softmaxed;
+the scores over the vocabulary; attention's own products). The four rates per variant were
+fitted, raised until no shape was under-predicted (by at most 1.34 times) and rounded up;
+they are in `bench.QUALITY_RATE`. BASE (60 s) and MARGIN (8) stay. Checked through real
+quality children (20 windows, the variant against the 32-bit model, load average 31 to 58),
+the limit's work before the margin over the child's measured processor time was:
+
+| Shape | 32-bit | BF16 | 8-bit compute |
+| --- | ---: | ---: | ---: |
+| 4 × 32, context 1,024, batch 8 | 1.10 (12.0 s, limit 166 s) | 1.09 (35.5 s, limit 368 s; the old limit was 80 s, wall 78 s) | 1.08 (22.8 s, limit 257 s) |
+| 4 × 384, context 64, batch 32 | 1.62 (2.3 s) | 1.20 (28.6 s) | 1.27 (11.0 s) |
+| Medium, batch 8 | 1.40 (3.5 s) | 1.08 (36.2 s) | 1.21 (12.4 s) |
+
+So every limit is at least 8.6 times its child's processor time plus BASE.
+
+The timing child's limit (`bench.timing_limit`) counts steps of `generate`: two first tokens
+and five replies of 64 tokens, each step at most a window of the prompt and the tokens so
+far (never more than the context) through the model at the same rates, plus a fixed cost a
+step (`STEP_SECONDS`: 3 ms on the CPU, 30 ms on MPS, from up to 2.1 ms and 26 ms measured),
+times MARGIN 8, plus BASE 60 s. Of 39 timing children on five shapes (CPU and MPS, load
+average 24 to 56) each finished in under an eleventh of its limit.
+
+**The recorded-loss check (phase 1 reviewer's point).** 1e-4 would miss a fault of about
+1e-5 (one wrong window in 640). Measured on 20 models (Tiny, Small, Medium, the narrow-long
+and wide-short shapes, two seeds, vocabularies 58 and 4,096): on the CPU at 1, 4 and 8
+threads `estimate_loss` and the bench's child gave the same number exactly whenever a batch
+was computed whole, so a run that evaluated on the CPU must now match **exactly**. When the
+child computes a batch in chunks (large vocabularies) the largest difference was 4.3e-8 of
+the loss, and MPS against the CPU 4.4e-8 of the loss; both are bounded by four float32
+rounding steps of the loss (4 × 2⁻²³ of it, 1.4e-6 at a loss of 3, about ten times the
+largest measured). That finds a fault that moves the mean loss by more, such as one wrong
+window among 640 whose own loss moved by more than about 0.001; it cannot find a smaller
+one. CUDA and runs that record no device were not measured and keep 1e-4, and the check
+says so (`tolerance_basis`).
 
 ## Quality: which evaluation the lab already has
 
@@ -465,7 +513,8 @@ not be visible in the replies (and shows the replies so the person can see).
 - `store.py`: `<data>/edge/<bench id>/bench.json` and the variant files, written in a
   `.making-<id>` folder and renamed when complete, as the tree does.
 - `routes.py` (`APIRouter(prefix="/api/edge")`): `GET /overview` (devices, engines, cores,
-  limits, eligible runs; starts nothing, contacts nothing); `POST /benches` (`run_ids` 1 to
+  limits, eligible runs; starts nothing, contacts nothing); `GET /plan?run_ids=` (the disk
+  before Start, added in phase 2); `POST /benches` (`run_ids` 1 to
   3, `step`, `device`, `threads`, `prompt`, `confirm_private`); `GET /jobs/{id}`;
   `POST /jobs/{id}/cancel`; `GET /benches`; `GET /benches/{id}`; `POST /ollama-reference`
   (`model`, `prompt`; only from the button).
@@ -624,7 +673,39 @@ networked session the owner allows; any that cannot be sourced is dropped.
    host, the file read, three rungs, repetitions, memory, conditions, MPS where present;
    process tests; then the routes except Ollama, the service in `app.py` (refusing while a
    tree grows, stopped at shutdown), the deletion kind and reset, so the routes serve the
-   whole `bench.json`.
+   whole `bench.json`. As built (26 December 2026), with the phase 1 reviewer's points:
+   - The child times one more span, `rebuild_and_first_token_ms` (from starting the second
+     build to its first token, one clock), so the loaded process is exactly a sum of two
+     measurements: that span and the parent's file read. Every rung also has processor
+     milliseconds, and `marks` gives each rung's end from the ready byte (the tests check
+     their order, never their size). The quality pass stays on the CPU; the ladder runs on
+     the chosen device, and on MPS the 8-bit compute variant is listed as not timed
+     (PyTorch's dynamic 8-bit layers run on the CPU only).
+   - A tree growing and a bench refuse each other, through a lock they share so both cannot
+     start at once: each is a long processor-bound pass over a lab GPT's save that would
+     change the other's timings. A data reset refuses while a bench runs, and Storage
+     deletes no bench then. A training run or the knowledge-base lab is not refused but
+     recorded (`conditions.overlap`, seen at any stage). The bench does not take the
+     lab's one model slot (`training/auxiliary.py`): the slot is for jobs whose model
+     process a training run must wait for, the bench reads its save into memory when it
+     opens it and writes nothing a run reads, and holding the slot would keep queued runs
+     waiting for a bench's minutes.
+   - A `.making-<id>` folder a stopped lab left is not removed at start-up: it is listed as
+     an unfinished bench by the `edge-bench` deletion kind (its ID `unfinished-<id>`),
+     counted in what is kept, and deleted there or by a data reset (collection `edge`).
+   - At most 20 benches and 1 GiB of them are kept (unfinished ones included), and the disk
+     must keep 256 MiB free after the bench. `GET /api/edge/plan` (a route the list above
+     did not have) gives, before Start, each file's worked-out bytes and an "at most" figure
+     (a safetensors header allowance of 64 KiB a file; for 8-bit compute, its numbers worked
+     out from the shapes, now possible, plus 128 KiB for PyTorch's layout, measured 17 to
+     48 KB on five shapes), the total, what is kept and free, and whether it fits; a bench
+     that does not fit fails at once with the reason (`edge_no_room`).
+   - Every file in `<data>/edge/` is read, written, listed and removed through
+     `downloads/safefs.py` (by descriptor, following no link; a hard-linked record is
+     refused); the run's own save is still opened by `load_verified_gpt`.
+   - Not done here, left to phase 4 with the screen: the `edge_variants` and `edge_ladder`
+     excerpts and the Storage screen's row for the new deletion kind (the server lists it
+     at `/api/deletions/edge-bench`).
 3. **Ollama reference and the loopback row** (server and a little web). `ollama_reference.py`
    and its route; the browser-timed Chat reply helper in `edgeApi.ts`; fakes only, plus one
    skipped-without-Ollama real test.
