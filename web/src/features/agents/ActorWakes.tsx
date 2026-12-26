@@ -122,7 +122,7 @@ export function ActorWakes({ view }: { view: ActorView }) {
       </dl>
     </details>
 
-    <h4>Totals over the agent’s life</h4>
+    <h3>Totals over the agent’s life</h3>
     <dl className="ag-pair ag-actor-totals">
       <div><dt>Wakes</dt><dd>{formatCount(t.wakes)}</dd></div>
       <div><dt>Awake (<Label kind="worked" />)</dt><dd>{secs(totals.awake_s)}</dd></div>

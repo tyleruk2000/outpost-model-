@@ -222,6 +222,8 @@
 .ag-actor-label { font-weight: var(--weight-regular); color: var(--ink-2); }
 .ag-actor-totals dd { font-size: var(--text-md); }
 .ag-actor-wakes { min-inline-size: 60rem; }
+/* Wide enough that a timer's key is not broken letter by letter at 390 px; TableScroll scrolls it. */
+.ag-actor-timers { min-inline-size: 36rem; }
 .ag-actor-life { display: block; inline-size: 100%; block-size: var(--space-5); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); }
 .ag-actor-life__asleep, .ag-actor-swatch--asleep { fill: var(--surface-sunken); background: var(--surface-sunken); }
 .ag-actor-life__awake, .ag-actor-swatch--awake { fill: var(--series-1); background: var(--series-1); }

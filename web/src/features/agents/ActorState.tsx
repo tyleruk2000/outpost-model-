@@ -35,7 +35,7 @@ function FileContent({ name, file, onClose }: { name: string; file: ActorFile; o
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { heading.current?.focus(); }, [file.file]);
   return <section className="ag-block" aria-labelledby="ag-actor-file">
-    <h4 id="ag-actor-file" ref={heading} tabIndex={-1}>{file.name}, read from disk</h4>
+    <h3 id="ag-actor-file" ref={heading} tabIndex={-1}>{file.name}, read from disk</h3>
     <p className="ag-note">Read with <code>GET {actorFilePath(name, file.file)}</code>: the file’s bytes as they are now{content.dataUpdatedAt
       ? `, at ${formatTime(new Date(content.dataUpdatedAt).toISOString())}` : ""}. Reading sends nothing to Ollama.</p>
     {content.isPending ? <Loading label={`Reading ${file.name}`} />

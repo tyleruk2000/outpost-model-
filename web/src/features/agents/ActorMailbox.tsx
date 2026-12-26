@@ -65,13 +65,13 @@ export function TimersTable({ view, onElapsed }: { view: ActorView; onElapsed?: 
   useEffect(() => { onElapsed?.(elapsed); }, [elapsed, onElapsed]);
   if (!view.timers.length) return <Empty title="No timers set" hint="The agent sets one itself with its set_timer tool when a message asks to be reminded." />;
   return <TableScroll label="The agent’s timers">
-    <table className="data-table teaching-table ag-table">
-      <caption>The agent’s timers, from <code>timers.json</code> and <code>deliveries.json</code>: due times on the server’s clock (UTC), the countdown on this page’s</caption>
-      <thead><tr><th scope="col">Note</th><th scope="col">Set at</th><th scope="col">Due at</th><th scope="col">State</th></tr></thead>
+    <table className="data-table teaching-table ag-table ag-actor-timers">
+      <caption>The agent’s timers, from <code>timers.json</code> and <code>deliveries.json</code>: due times on the server’s clock (UTC), the countdown on this page’s own clock</caption>
+      <thead><tr><th scope="col">Note</th><th scope="col">State</th><th scope="col">Set at</th><th scope="col">Due at</th></tr></thead>
       <tbody>{view.timers.map(t => <tr key={t.id}>
         <th scope="row" className="ag-wrap">{t.note} <span className="ag-note">({t.minutes} min, key <code>{t.id}</code>)</span></th>
-        <td>{formatDate(t.set_at)}</td><td>{formatDate(t.due_at)}</td>
         <td><span className={`ag-verdict ${t.status === "delivered" ? "ag-verdict--ok" : t.status === "due" ? "ag-verdict--warn" : "ag-actor-neutral"}`}>{timerWords(t, elapsed)}</span></td>
+        <td>{formatDate(t.set_at)}</td><td>{formatDate(t.due_at)}</td>
       </tr>)}</tbody>
     </table>
   </TableScroll>;

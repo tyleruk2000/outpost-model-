@@ -68,7 +68,7 @@ async function guard(page: Page, baseURL: string, start: Phase = "real") {
 }
 
 async function fits(page: Page) {
-  for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
+  for (const [width, theme] of [[390, "dark"], [390, "light"], [1440, "light"], [1440, "dark"]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await noPageOverflow(page, width);
