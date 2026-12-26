@@ -105,6 +105,8 @@ class AgentsLab:
         self._lock = threading.Lock()
         self._active: dict | None = None
         self._stop = threading.Event()
+        # The running lab's MCP call log (`mcp_client.call_log(app)`), set by `app.py`; None outside an app.
+        self.mcp_log = None
 
     @property
     def model_root(self) -> Path:
@@ -278,7 +280,7 @@ class AgentsLab:
                     elif kind == "browser":
                         browser_runs.execute(run, task)
                     elif kind == "mcp":
-                        mcp_runs.execute(run, task)
+                        mcp_runs.execute(run, task, log=self.mcp_log)
                     else:
                         execute(run, task)
                 except Exception as error:  # Saved with everything that happened before it.

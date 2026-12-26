@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
 from . import mcp_runs, store, tools
-from .mcp_client import MAX_REPLY_BYTES, switch_on
+from .mcp_client import MAX_REPLY_BYTES, call_log, switch_on
 from .mcp_tools import MAX_RESULT_CHARS
 from .service import MAX_BUDGET, MAX_REPEATS
 
@@ -40,7 +40,7 @@ def overview(request: Request):
 @router.post("/mcp/list")
 def list_tools(body: ListRequest, request: Request):
     """Send `tools/list` to the chosen server in process and show both sides; nothing is saved."""
-    return mcp_runs.discover(body.source, request.app.state.data_dir)
+    return mcp_runs.discover(body.source, request.app.state.data_dir, log=call_log(request.app))
 
 
 @router.get("/runs/{run_id}/mcp/{number}/{side}")

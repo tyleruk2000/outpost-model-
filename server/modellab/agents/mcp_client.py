@@ -15,7 +15,6 @@ The switch is read on every request, as the `/mcp` route reads it.
 import base64
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -46,14 +45,12 @@ def switch_on(data_dir: Path) -> bool:
         return False
 
 
-def _call_log() -> Callable[[dict], None] | None:
-    """The MCP server's call log, which lists the Agents tab's calls beside other
-    programs' (`mcp_server.calls.record`), when the lab has one."""
-    try:
-        from modellab.mcp_server.calls import record
-    except ImportError:
-        return None
-    return record
+def call_log(app) -> Callable[..., None]:
+    """The running lab's MCP call log (`mcp_server.calls.record` for ``app``), which lists
+    the Agents lab's calls to this lab's records beside other programs' calls to `/mcp`."""
+    from modellab.mcp_server import calls
+
+    return lambda **entry: calls.record(app, **entry)
 
 
 def _switch_refusal() -> Reply:
@@ -66,10 +63,11 @@ class InProcess:
     """The only transport: one request's headers and body bytes in, the handler's reply out.
 
     ``admit`` may refuse a request before the handler sees it (the switch, for this lab's
-    records), and ``log`` is told of every exchange. ``handler`` is the lab's MCP handler."""
+    records), and ``log`` is told of every exchange, with the keyword arguments of
+    `mcp_server.calls.record` after its ``app``. ``handler`` is the lab's MCP handler."""
 
     def __init__(self, records: Records, *, admit: Callable[[], Reply | None] | None = None,
-                 log: Callable[[dict], None] | None = None, handler=None):
+                 log: Callable[..., None] | None = None, handler=None):
         self.records, self.admit, self.log, self.handler = records, admit, log, handler or handle
 
     def __call__(self, headers: dict[str, str], body: bytes) -> tuple[Reply, bool]:
@@ -124,13 +122,16 @@ class McpClient:
         self._next_id = 0
 
     @classmethod
-    def in_process(cls, source: str, data_dir: Path) -> "McpClient":
-        """A client for the practice records, or for this lab's records behind the switch."""
+    def in_process(cls, source: str, data_dir: Path, *, log: Callable[..., None] | None = None) -> "McpClient":
+        """A client for the practice records, or for this lab's records behind the switch.
+
+        ``log`` (`call_log(app)`) is told of each call to this lab's records only: calls to
+        the practice records are not calls to the person's MCP server, so its log never lists them."""
         if source == "practice":
-            return cls(InProcess(PracticeRecords(), log=_call_log()))
+            return cls(InProcess(PracticeRecords()))
         if source == "lab":
             return cls(InProcess(LabRecords(data_dir), admit=lambda: None if switch_on(data_dir) else _switch_refusal(),
-                                 log=_call_log()))
+                                 log=log))
         raise ValueError(f"No MCP source called {source!r}.")
 
     def list_tools(self) -> dict:
@@ -160,10 +161,10 @@ class McpClient:
         exchange = {"request": request, "response": reply.body, "status": reply.status, "headers": headers,
                     "result": result, "error": error, "ms": ms}
         if self.transport.log is not None:
-            self.transport.log({
-                "at": datetime.now(UTC).isoformat(timespec="milliseconds"), "from": "agents tab", "method": method,
-                "tool": name, "arguments": params.get("arguments") if name is not None else None,
-                "outcome": "refused" if refused else ("error" if error else "answered"),
-                "reason": error["message"] if error else None, "status": reply.status, "bytes": len(reply.body),
-                "ms": ms})
+            self.transport.log(
+                origin="agents tab", method=method, tool=name,
+                arguments=params.get("arguments") if name is not None else None,
+                outcome="refused" if refused else ("error" if error else "answered"),
+                reason=error["message"] if error else None, status=reply.status, size=len(reply.body),
+                ms=round(ms))
         return exchange

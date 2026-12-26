@@ -303,8 +303,6 @@ def test_the_context_view_accounts_for_every_part_of_an_mcp_runs_request(agents)
 
 def test_a_run_on_this_labs_records_is_marked_and_the_switch_turned_off_mid_run_is_a_protocol_error(agents, monkeypatch):
     lab, fake = agents
-    seen = []
-    monkeypatch.setattr(mcp_client, "_call_log", lambda: seen.append)
     switch(lab, monkeypatch, True)
 
     def off_after_listing(body):
@@ -321,8 +319,7 @@ def test_a_run_on_this_labs_records_is_marked_and_the_switch_turned_off_mid_run_
     assert step["verdict"] == "protocol_error" and mcp_client.SWITCHED_OFF in step["error"] and step["mcp"] == 2
     assert json.loads(fake.chats[1]["messages"][-1]["content"]) == {"ok": False, "error": step["error"]}
     assert run["mcp"]["exchanges"][1]["status"] == 403
-    assert [(c["method"], c["outcome"]) for c in seen] == [("tools/list", "answered"), ("tools/call", "refused")]
-    assert all(c["from"] == "agents tab" for c in seen)
+    assert [(c["method"], c["outcome"]) for c in agents_tab_calls(lab)] == [("tools/list", "answered"), ("tools/call", "refused")]
     # An empty lab has no dataset named "Recipe cards": the task has no known answer here, and says so.
     assert run["check"]["passed"] is None and "Recipe cards" in run["check"]["reasons"][0]
     summary = lab.client.get("/api/agents").json()["runs"][0]
@@ -484,7 +481,6 @@ def test_a_run_on_this_labs_records_saves_only_what_the_allow_list_lets_out(agen
     marked, run_ids, dataset_ids = _marked_lab(tmp_path / "marked")
     monkeypatch.setattr(mcp_client, "LabRecords", lambda data_dir: LabRecords(marked))
     monkeypatch.setattr(mcp_runs, "LabRecords", lambda data_dir: LabRecords(marked))
-    monkeypatch.setattr(mcp_client, "_call_log", lambda: None)
     switch(lab, monkeypatch, True)
     seen = _replying(monkeypatch)
     fake.script = script([("list_runs", {}), ("list_datasets", {})],
@@ -519,3 +515,30 @@ def test_the_context_view_of_an_mcp_run_agrees_with_ollamas_count(agents):
         all(t["function"]["name"] in d["text"] for d, t in zip(definitions, sent["tools"], strict=True))
     assert view["reported"]["prompt_eval_count"] == 100
     assert view["tools_derived_tokens"] == 100 - view["lab_outside_tools"]
+
+
+# ---- the lab server's call log (reconciling phases 2 and 4) ----
+
+def agents_tab_calls(lab) -> list[dict]:
+    """The lab MCP server's call log entries made by the Agents lab, oldest first."""
+    return [c for c in reversed(lab.client.get("/api/mcp-server").json()["calls"]) if c["from"] == "agents tab"]
+
+
+def test_the_call_log_lists_the_agents_labs_calls_to_this_labs_records_and_none_to_the_practice_records(agents, monkeypatch):
+    lab, fake = agents
+    fake.script = script([("list_datasets", {})], "30900")
+    _, [practice] = start(lab)
+    assert practice.get("error") is None, practice.get("error")
+    assert lab.client.post("/api/agents/mcp/list", json={"source": "practice"}).status_code == 200
+    assert agents_tab_calls(lab) == []  # calls to the practice records are not calls to the person's server
+    switch(lab, monkeypatch, True)
+    fake.script = script([("list_datasets", {})], "I found no such dataset.")
+    _, [mine] = start(lab, source="lab")
+    assert mine.get("error") is None, mine.get("error")
+    entries = agents_tab_calls(lab)
+    assert [(c["method"], c["tool"], c["outcome"], c["status"]) for c in entries] == [
+        ("tools/list", None, "answered", 200), ("tools/call", "list_datasets", "answered", 200)]
+    assert entries[1]["arguments"] == "{}" and all(type(c["ms"]) is int and c["bytes"] > 0 for c in entries)
+    assert entries[1]["bytes"] == mine["mcp"]["exchanges"][1]["response_bytes"]
+    assert lab.client.post("/api/agents/mcp/list", json={"source": "lab"}).status_code == 200
+    assert [c["method"] for c in agents_tab_calls(lab)] == ["tools/list", "tools/call", "tools/list"]

@@ -144,15 +144,17 @@ def _finish(run: Run, answer_text: str | None, task: dict) -> None:
     run.save()
 
 
-def execute(run: Run, task: dict) -> None:
-    """One run of the tool-loop method on one task, against the run's MCP source."""
+def execute(run: Run, task: dict, log=None) -> None:
+    """One run of the tool-loop method on one task, against the run's MCP source.
+
+    ``log`` is the running lab's MCP call log (`mcp_client.call_log`), told of calls to this lab's records."""
     source = run.settings["source"]
     with run.lock:
         run.record["mcp"] = {"source": source, "server": None, "tools": [], "exchanges": []}
         if source == "lab":
             run.record["holds_lab_records"] = True
     run.save()
-    backend = McpTools(McpClient.in_process(source, run.data_dir), run)
+    backend = McpTools(McpClient.in_process(source, run.data_dir, log=log), run)
     answer_text = None
     try:
         backend.discover()
@@ -164,7 +166,7 @@ def execute(run: Run, task: dict) -> None:
     _finish(run, answer_text, task)
 
 
-def discover(source: str, data_dir: Path) -> dict:
+def discover(source: str, data_dir: Path, log=None) -> dict:
     """`tools/list` sent for the screen, nothing saved and nothing sent to a model: the
     exact bytes both ways, the tools as listed, and the Ollama tools field they become."""
     from .mcp_tools import ollama_tool
@@ -173,7 +175,7 @@ def discover(source: str, data_dir: Path) -> dict:
         raise LabError("agents_settings", "Choose practice records or this lab's records.", status=422)
     if source == "lab" and not switch_on(data_dir):
         raise refused_while_off()
-    exchange = McpClient.in_process(source, data_dir).list_tools()
+    exchange = McpClient.in_process(source, data_dir, log=log).list_tools()
     listed = (exchange["result"] or {}).get("tools")
     listed = [t for t in listed if isinstance(t, dict)] if isinstance(listed, list) else []
     readable = [t for t in listed if isinstance(t.get("name"), str) and isinstance(t.get("inputSchema"), dict)]
