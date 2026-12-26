@@ -10,6 +10,15 @@ what they have changed:
   could switch it on with the same request the Settings page sends; what keeps other
   machines and web pages out is the loopback Host and Origin check (`modellab.hosts`).
 
+- `mcp_server` (default off): whether the lab's MCP server answers at `/mcp` (see
+  `modellab.mcp_server.endpoint`), letting another program read the names, settings and
+  recorded losses of its runs and the counts of its datasets. Off by default, and off
+  after an upgrade from a file without it. Like `openai_api` it records what the person
+  wants and is not a boundary: anything on this machine can already read the data
+  folder. The endpoint's own checks (loopback, the access token in network mode, no web
+  pages, no proxies) are. It is changed only here, by the person, in Settings; every
+  change is in the MCP call log (`modellab.mcp_server.calls`).
+
 - `archive_dir` names the optional archive folder. Its marker id is kept alongside
   it so the lab can recognise the disk, even if it later mounts at another path.
 
@@ -26,7 +35,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 SETTINGS_FILE = "settings.json"
-DEFAULTS: dict = {"openai_api": False}
+DEFAULTS: dict = {"openai_api": False, "mcp_server": False}
 
 # A change reads the file, changes it and writes it back; two at once would lose one.
 _lock = threading.Lock()
@@ -119,6 +128,7 @@ class SettingsUpdate(BaseModel):
 
     # Strict: only true or false. Otherwise "yes", "off" or 1 would be read as a choice.
     openai_api: StrictBool | None = None
+    mcp_server: StrictBool | None = None
     archive_dir: str | None = None
 
 
@@ -143,4 +153,25 @@ def put_settings(body: SettingsUpdate, request: Request) -> dict:
         # A disk that was absent at start-up may now hold an interrupted transfer.
         request.app.state.storage.recover()
         return _public(settings)
-    return _public(update_settings(data_dir, changes))
+    if "mcp_server" not in changes:
+        return _public(update_settings(data_dir, changes))
+    with _switching:
+        was = read_settings(data_dir)["mcp_server"]
+        settings = update_settings(data_dir, changes)
+    if settings["mcp_server"] != was:
+        _log_switch(request, settings["mcp_server"])
+    return _public(settings)
+
+
+# A switch change and the log entry saying so are made one at a time, so two changes at
+# once cannot both be logged as the same change.
+_switching = threading.Lock()
+
+
+def _log_switch(request: Request, on: bool) -> None:
+    from modellab.access import loopback
+    from modellab.mcp_server import calls
+
+    peer = request.client.host if request.client else ""
+    calls.record(request.app, origin="this computer" if loopback(peer) else "network",
+                 outcome="switched on" if on else "switched off", reason="Changed in the lab's Settings.")
