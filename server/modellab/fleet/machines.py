@@ -457,10 +457,12 @@ def keep_pinned(fleet: FleetClient, data_dir: Path, machine: str, *, now: Callab
     before the error is raised."""
 
     def still_pinned() -> None:
-        try:
-            record = get(data_dir, machine)
-        except LabError:
-            return  # removed meanwhile: what refuses a removed machine is unchanged
+        # As `client` and the routes' `pinned` refuse before a client is made: a machine
+        # removed meanwhile (`fleet_machine_unknown`), a store that is not safe to read
+        # (`unsafe_fleet_store`) or a record that reads as damaged is sent nothing.
+        record = get(data_dir, machine)
+        if record.get("damaged"):
+            raise unsafe_store()
         if view(record)["identity_changed"] is not None:
             raise identity_changed_error(record)
 
