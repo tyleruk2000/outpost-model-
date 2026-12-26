@@ -2,7 +2,7 @@
 
 Started by `host.py` as `python -I -S -B child.py <server folder>`: isolated mode, so no
 environment variable, user folder or working directory chooses what code runs; the
-server folder is put on the path by hand, for the interpreter only. It talks JSON
+server folder is put at the end of the path by hand, for the interpreter only. It talks JSON
 lines on its pipes, one frame per line:
 
   parent -> child  {"source", "tools", "limits", "cpu_seconds", "memory_bytes"}
@@ -76,7 +76,8 @@ def _limit_resources(cpu_seconds: int, memory_bytes: int) -> dict:
 
 
 def main() -> int:
-    sys.path.insert(0, sys.argv[1])
+    # After Python's own library, so a file in the server folder cannot stand in for `ast` or `time`.
+    sys.path.append(sys.argv[1])
     from modellab.agents.code_mode import interpreter
 
     try:

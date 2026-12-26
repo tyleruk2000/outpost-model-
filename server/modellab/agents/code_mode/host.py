@@ -29,7 +29,7 @@ from pathlib import Path
 from time import monotonic
 
 from modellab import child_exchange
-from modellab.agents.code_mode.interpreter import LIMIT_NAMES, Limits
+from modellab.agents.code_mode.interpreter import LIMIT_NAMES, Limits, limit_message
 
 CHILD = Path(__file__).resolve().with_name("child.py")
 LINE_BYTES = 65536
@@ -71,6 +71,18 @@ def _clean(value: object) -> object:
     if type(value) is dict:
         return {_clean(key): _clean(item) for key, item in value.items()}
     return value
+
+
+def _within(value: object, most: int) -> bool:
+    """Whether parsed JSON is nested at most `most` lists and dicts deep."""
+    stack = [(value, 0)]
+    while stack:
+        item, depth = stack.pop()
+        if type(item) in (list, dict):
+            if depth >= most:
+                return False
+            stack.extend((part, depth + 1) for part in (item.values() if type(item) is dict else item))
+    return True
 
 
 def _refuse_constant(name: str) -> None:
@@ -223,6 +235,10 @@ def run_program(source: str, tools: Mapping[str, Sequence[str]], call: Call, sto
                     "message": None, "line": None, "wall_ms": 0.0, "enforced": {"cpu": False, "memory": False}}
     if stop.is_set():
         return {**record, "state": "stopped", "message": "Stopped before the program started."}
+    if len(source) > limits.program_chars:
+        # Said here, as the child would say it: a long enough program could not be sent to it.
+        return {**record, "state": "limit", "limit": "program_size",
+                "message": limit_message("program_size", limits)}
     began: float | None = None
     child = None
     try:
@@ -250,8 +266,12 @@ def run_program(source: str, tools: Mapping[str, Sequence[str]], call: Call, sto
                         ending = _ending(frame, limits, len(record["calls"]))
                         break
                     asked = frame.get("call")
+                    # Only a call the interpreter could have made: an offered tool, its own argument
+                    # names, values no deeper than the interpreter lets a program pass.
                     if (set(frame) != {"call"} or type(asked) is not dict or set(asked) != {"name", "arguments"}
-                            or asked["name"] not in tools or type(asked["arguments"]) is not dict):
+                            or asked["name"] not in tools or type(asked["arguments"]) is not dict
+                            or not set(asked["arguments"]) <= set(tools[asked["name"]])
+                            or not _within(asked["arguments"], limits.value_nesting + 1)):
                         raise _Crashed("the program's process sent a malformed tool call")
                     if len(record["calls"]) >= limits.tool_calls:
                         raise _Crashed("the program's process asked for more tool calls than its limit")
