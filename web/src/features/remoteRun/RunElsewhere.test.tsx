@@ -110,6 +110,25 @@ it("lists saved adapters with their verdicts, and says which store could not be 
   expect(screen.queryByText("No saved adapters yet")).not.toBeInTheDocument();
 });
 
+it("says how many saved adapters a long list leaves out, and where to find them", async () => {
+  const chat = reply.lab_kinds.find(kind => kind.id === "chat_lesson")!;
+  const adapters = Array.from({ length: 50 }, (_, index) => ({
+    id: index.toString(16).padStart(12, "0"), steps: [12], rank: null, link: `/runs/${index}`, assessment: chat.assessment }));
+  mount({ [PATH]: { body: { ...reply, saved: reply.saved.map(source => source.id === "chat_lesson"
+    ? { ...source, adapters, total: 1234, left_out: 1184 } : source) } } });
+  const heading = await screen.findByRole("heading", { name: "Chat lesson adapters" });
+  const list = heading.parentElement!;
+  expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+  expect(list).toHaveTextContent("Showing 50 of 1,234; 1,184 more are not listed here. Open them where they were made.");
+  expect(within(list).getByRole("link", { name: "Open them where they were made" })).toHaveAttribute("href", "/train/chat-tuning");
+});
+
+it("says nothing is left out of a short list", async () => {
+  mount({ [PATH]: { body: withSaved() } });
+  await screen.findByRole("heading", { name: "Chat lesson adapters" });
+  expect(screen.queryByText(/not listed here/)).not.toBeInTheDocument();
+});
+
 it("says when the rules record is due for a fresh check, and lists what was not checked", async () => {
   const user = userEvent.setup();
   mount({ [PATH]: { body: { ...reply, rules: { ...reply.rules, overdue: true } } } });

@@ -166,6 +166,11 @@ function Saved({ data, retry }: { data: RemoteRunAdapters; retry: () => void }) 
             {" · "}<Verdict assessment={item.assessment} />
           </li>)}
         </ul>}
+        {source.left_out ? <p className="section__note">
+          Showing <span className="num">{formatCount(source.adapters.length)}</span> of <span className="num">{formatCount(source.total ?? 0)}</span>;
+          {" "}<span className="num">{formatCount(source.left_out)}</span> more {source.left_out === 1 ? "is" : "are"} not listed here.
+          {" "}<Link to={source.link}>Open them where they were made</Link>.
+        </p> : null}
       </div>)}
   </section>;
 }

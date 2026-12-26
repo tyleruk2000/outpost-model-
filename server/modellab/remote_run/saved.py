@@ -1,6 +1,8 @@
 """The person's saved adapters, by the kind of run that made them, each assessed by its
 kind's recipe. Lists only identities and step numbers: no file is opened, no example text
-or run name is read, and one store that cannot be read does not hide the others."""
+or run name is read, and one store that cannot be read does not hide the others. Each store
+lists at most `MAX_LISTED`, in the order it gives them (runs and model trees newest first),
+and says how many it left out."""
 from dataclasses import replace
 import logging
 
@@ -13,17 +15,22 @@ log = logging.getLogger(__name__)
 UNREADABLE_RUNS = "The saved runs could not be read."
 UNREADABLE_TREES = "The saved model trees could not be read."
 UNREADABLE_QWEN = "The saved own-example runs could not be read."
+# The most saved adapters of one kind the page lists, as other lists in the lab are bounded
+# (learn_lookup.runs.MAX_LISTED): enough to find a recent one, and the rest are counted.
+MAX_LISTED = 50
 
 
 def _source(source_id, read, error):
     kind = next(item for item in lab_adapters.lab_kinds() if item["id"] == source_id)
     try:
         adapters, message = read(), None
+        total = len(adapters)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as failure:
         log.warning("remote-run: %s listing failed: %s", source_id, type(failure).__name__)
-        adapters, message = [], error
+        adapters, message, total = [], error, None
     return dict(id=source_id, name=kind["name"], made_in=kind["made_in"], link=kind["link"],
-                error=message, adapters=adapters)
+                error=message, adapters=adapters[:MAX_LISTED], total=total,
+                left_out=None if total is None else max(0, total - MAX_LISTED))
 
 
 def saved_adapters(runs, data_dir, *, qwen, rules: Rules | None = None) -> list[dict]:

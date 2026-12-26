@@ -22,7 +22,11 @@ export interface AdapterKind {
   base: string; rank: number[]; target_modules: string[]; number_type: string; assessment: Assessment;
 }
 export interface SavedAdapter { id: string; steps: number[]; rank: number | null; link: string; assessment: Assessment }
-export interface SavedSource { id: string; name: string; made_in: string; link: string; error: string | null; adapters: SavedAdapter[] }
+/** One store's saved adapters: at most the server's bound are listed; `left_out` counts the rest (null when the store could not be read). */
+export interface SavedSource {
+  id: string; name: string; made_in: string; link: string; error: string | null; adapters: SavedAdapter[];
+  total: number | null; left_out: number | null;
+}
 
 export interface Fact { id: string; topic: string; page: string; quote: string }
 export interface RulesPage {

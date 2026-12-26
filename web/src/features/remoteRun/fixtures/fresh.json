@@ -375,7 +375,9 @@
    "made_in": "Train → Fine-tune a chat model",
    "link": "/train/chat-tuning",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "own_qwen",
@@ -383,7 +385,9 @@
    "made_in": "Train → Fine-tune a saved model → Own chat examples for Qwen",
    "link": "/train/fine-tune?origin=qwen",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "gpt2",
@@ -391,7 +395,9 @@
    "made_in": "Train → Fine-tune a saved model → Supported local pretrained model (GPT-2; off until the owner switches it on)",
    "link": "/train/fine-tune?origin=local",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "model_tree",
@@ -399,7 +405,9 @@
    "made_in": "Model tree, from a finished fine-tune of the lab's GPT",
    "link": "/model-tree",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   }
  ],
  "rules": {
