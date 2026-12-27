@@ -1,0 +1,209 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeFetch, type Routes as Replies } from "../../test/fakes";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
+import { renderWithApp } from "../../test/render";
+import type { DeployPlan, DeployRecord, ExportReport, HereResult, RemoteRunAdapters, RemoteRunDeploys, RemoteRunEvidence, RemoteRunExports } from "./api";
+import deployPlan from "./fixtures/deploy-plan.json";
+import evidenceFixture from "./fixtures/evidence.json";
+import exportReport from "./fixtures/export-report.json";
+import exportsEmpty from "./fixtures/exports-empty.json";
+import fresh from "./fixtures/fresh.json";
+import { RunElsewhere } from "./RunElsewhere";
+
+// deploy-plan.json and evidence.json are the server's own replies for the lab's test adapter
+// (server/tests/test_remote_run_deploy_routes.py compares them with what the routes return).
+const adapters = fresh as unknown as RemoteRunAdapters;
+const noExports = exportsEmpty as unknown as RemoteRunExports;
+const report = exportReport as unknown as ExportReport;
+const plan = deployPlan as unknown as DeployPlan;
+const evidence = evidenceFixture as unknown as RemoteRunEvidence;
+const ACCOUNT = "0123456789abcdef0123456789abcdef";
+const TOKEN = "test-token-not-real-1234567890";
+const noDeploys: RemoteRunDeploys = {
+  deploys: [], sending: false, max_deploys: 100,
+  limits: { per_request_seconds: 120, per_action_seconds: 300, max_reply_bytes: 1_048_576, connect_seconds: 10, wait_seconds: 30 },
+};
+const withExport = { ...noExports, exports: [report] };
+const PLAN = `POST /api/remote-run/exports/${report.id}/plan`;
+const DEPLOY = `POST /api/remote-run/exports/${report.id}/deploy`;
+
+function record(overrides: Partial<DeployRecord> = {}): DeployRecord {
+  return {
+    version: 1, id: "d".repeat(32), export_id: report.id, plan_sha256: plan.sha256, model_id: plan.model_id,
+    account_sha256: "e".repeat(64), finetune_name: plan.finetune_name, finetune_id_sha256: "f".repeat(64), finetune_id_last4: "beef",
+    state: "deployed", created_at: "2026-12-27T10:00:00Z", finished_at: "2026-12-27T10:00:02Z", deleted_at: null,
+    created_on_account: true, failure: null, total_bytes: plan.total_bytes, live: false,
+    requests: plan.requests.map(request => ({ n: request.n, purpose: request.purpose, method: request.method,
+      path: request.path.replace(ACCOUNT, "<account>"), status: 200, milliseconds: 120, outcome: "done" })),
+    delete_plan: { version: 1, kind: "delete", finetune_name: plan.finetune_name, account: "<account>", host: plan.host,
+      requests: [], total_bytes: 0, command: "cf ai finetunes delete <FINETUNE_ID>", command_facts: [], sha256: "a".repeat(64) },
+    ...overrides,
+  };
+}
+
+function mount(routes: Replies = {}) {
+  const net = fakeFetch({
+    "/api/remote-run/adapters": { body: adapters }, "/api/remote-run/exports": { body: noExports },
+    "/api/remote-run/deploys": { body: noDeploys }, "/api/remote-run/evidence": { body: evidence },
+    [`/api/remote-run/exports/${report.id}`]: { body: { ...report, intact: true, changed: [], extra: [] } },
+    ...routes,
+  });
+  renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
+  return net;
+}
+
+async function part() {
+  return (await screen.findByRole("heading", { name: "Deploy and compare (connects out)" })).closest("section")!;
+}
+
+const bodyOf = (net: ReturnType<typeof mount>, key: string) => {
+  const [method, path] = key.split(" ");
+  const call = net.mock.calls.find(([url, init]) => String(url).endsWith(path!) && (init as RequestInit | undefined)?.method === method)!;
+  return JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
+};
+
+it("with no account and no export, shows the test adapter's plan as the recorded-evidence slot, and offers nothing to send", async () => {
+  mount();
+  const section = await part();
+  expect(within(section).getByText(/Nothing here says an adapter will work on Workers AI/)).toBeVisible();
+  expect(await within(section).findByText(evidence.recorded_why)).toBeVisible();
+  expect(within(section).getByRole("heading", { name: "Example plan from the lab's test adapter, not a real model" })).toBeVisible();
+  const list = within(section).getByRole("list", { name: "The example plan's requests" });
+  expect(within(list).getAllByRole("listitem").filter(item => item.parentElement === list)).toHaveLength(3);
+  for (const request of evidence.example.plan.requests) expect(list).toHaveTextContent(`${request.method} ${request.address}`);
+  expect(section).toHaveTextContent("9,240 bytes of bodies in all");
+  expect(section).toHaveTextContent("Not verified");
+  expect(await within(section).findByText("No export to deploy")).toBeVisible();
+  expect(within(section).getByRole("button", { name: "Show what will be sent" })).toBeDisabled();
+  expect(within(section).queryByRole("button", { name: "Deploy" })).not.toBeInTheDocument();
+  expectEveryControlExplained();
+  for (const name of ["account ID", "API token", "deploy plan", "fine-tune"]) {
+    expect((await within(section).findAllByRole("link", { name }))[0]).toHaveAttribute("href", expect.stringContaining("glossary"));
+  }
+  await expectGlossaryAtFirstUseSoon();
+});
+
+it("shows loading and error states for the evidence and the deploy records", async () => {
+  const user = userEvent.setup();
+  const net = mount({
+    "/api/remote-run/exports": { body: withExport },
+    "/api/remote-run/evidence": () => new Promise(() => undefined),
+    "/api/remote-run/deploys": { status: 500, body: { error: { code: "x", message: "The deploy records could not be read.", hint: null } } },
+  });
+  const section = await part();
+  expect(within(section).getByText("Reading the recorded evidence…")).toBeInTheDocument();
+  expect(await within(section).findByText("The deploy records could not be read.")).toBeVisible();
+  const calls = net.mock.calls.length;
+  await user.click(within(section).getAllByRole("button", { name: "Try again" })[0]!);
+  await waitFor(() => expect(net.mock.calls.length).toBeGreaterThan(calls));
+});
+
+it("offers Deploy only once the plan is shown and a token typed, asks first, then sends the token once and keeps it nowhere", async () => {
+  const user = userEvent.setup();
+  const net = mount({
+    "/api/remote-run/exports": { body: withExport },
+    [PLAN]: { body: plan },
+    [DEPLOY]: { body: record({ state: "sending", live: true }) },
+    [`/api/remote-run/deploys/${"d".repeat(32)}`]: { body: record() },
+  });
+  const section = await part();
+  expect(await within(section).findByText("No deploys yet")).toBeVisible();
+  const show = within(section).getByRole("button", { name: "Show what will be sent" });
+  const deploy = within(section).getByRole("button", { name: "Deploy" });
+  expect(show).toBeDisabled();
+  expect(deploy).toBeDisabled();
+  await user.type(within(section).getByLabelText("Account ID"), ACCOUNT);
+  const token = within(section).getByLabelText("API token") as HTMLInputElement;
+  expect(token).toHaveAttribute("type", "password");
+  await user.type(token, TOKEN);
+  expect(deploy).toBeDisabled();
+  await user.click(show);
+  expect(bodyOf(net, PLAN)).toEqual({ account_id: ACCOUNT });
+  const list = await within(section).findByRole("list", { name: "What Deploy will send" });
+  expect(list).toHaveTextContent(`POST ${plan.requests[0]!.address}`);
+  expect(list).toHaveTextContent("Bearer <your API token>");
+  expect(list).not.toHaveTextContent(TOKEN);
+  expect(section).toHaveTextContent(`3 requests, all to api.cloudflare.com, ${(9240).toLocaleString("en-GB")} bytes of bodies in all`);
+  expect(deploy).toBeEnabled();
+  expectEveryControlExplained();
+  await user.click(deploy);
+  const question = await within(section).findByRole("heading", { name: "Send this plan to Cloudflare?" });
+  expect(question).toHaveFocus();
+  expect(question.closest("section, div")!.parentElement).toHaveTextContent(`creating a fine-tune named ${plan.finetune_name}`);
+  await user.keyboard("{Escape}");
+  expect(within(section).queryByRole("heading", { name: "Send this plan to Cloudflare?" })).not.toBeInTheDocument();
+  expect(net.mock.calls.some(([url]) => String(url).endsWith("/deploy"))).toBe(false);
+  await user.click(deploy);
+  await user.click(await within(section).findByRole("button", { name: "Send to Cloudflare" }));
+  await waitFor(() => expect(bodyOf(net, DEPLOY)).toEqual({ plan_sha256: plan.sha256, api_token: TOKEN }));
+  // The field is emptied as the token is sent; it is in no storage and no address.
+  expect(token.value).toBe("");
+  for (const storage of [localStorage, sessionStorage]) {
+    for (let i = 0; i < storage.length; i += 1) expect(storage.getItem(storage.key(i)!)).not.toContain(TOKEN);
+  }
+  expect(window.location.href).not.toContain(TOKEN);
+  expect(net.mock.calls.filter(([, init]) => String((init as RequestInit | undefined)?.body ?? "").includes(TOKEN))).toHaveLength(1);
+  for (const [url] of net.mock.calls) expect(String(url)).toMatch(/^(\/|http:\/\/localhost)/);
+});
+
+it("runs here on the tiny model and shows each row with what it is", async () => {
+  const user = userEvent.setup();
+  const here: HereResult = {
+    side: "here", model: "A tiny model with Mistral's layout and random weights", export_id: report.id,
+    adapter: { layers: 2, width: 64, value_outputs: 32, scale: 2, rank: 8 }, prompt_sha256: "1".repeat(64), prompt_tokens: 55,
+    tokens: "UTF-8 bytes", settings: { max_tokens: 32, decoding: "greedy" }, load_milliseconds: 4.5,
+    runs: [1, 2, 3].map(n => ({ n, milliseconds: 10 + n, first_token_milliseconds: 1 + n, text: "xyz", reply_tokens: 32 })),
+    median_milliseconds: 12, sent_anywhere: false, base_model: "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+  };
+  const net = mount({ "/api/remote-run/exports": { body: withExport }, "POST /api/remote-run/compare": { body: here } });
+  const section = await part();
+  expect(await within(section).findByLabelText("Prompt")).toHaveValue("[INST] My order arrived damaged. What do I do? [/INST]");
+  expect(within(section).getByRole("button", { name: "Run on Workers AI" })).toBeDisabled();
+  expect(section).toHaveTextContent("Run on Workers AI needs this export deployed first.");
+  await user.click(within(section).getByRole("button", { name: "Run here" }));
+  expect(bodyOf(net, "POST /api/remote-run/compare")).toEqual({ export_id: report.id, prompt: "[INST] My order arrived damaged. What do I do? [/INST]", side: "here" });
+  const table = await within(section).findByRole("table", { name: "Here and there, side by side" });
+  expect(within(table).getByRole("rowheader", { name: "Total time, median of 3" }).closest("tr")).toHaveTextContent("12 msnot run");
+  expect(within(table).getByRole("rowheader", { name: "Price" }).closest("tr")).toHaveTextContent("No published rate for this model");
+  expect(within(table).getByRole("rowheader", { name: "Time to first token, median" }).closest("tr")).toHaveTextContent("3.00 ms");
+});
+
+it("deletes a deployed fine-tune only with the account ID and a token, after asking", async () => {
+  const user = userEvent.setup();
+  const id = "d".repeat(32);
+  const net = mount({
+    "/api/remote-run/exports": { body: withExport },
+    "/api/remote-run/deploys": { body: { ...noDeploys, deploys: [record()] } },
+    [`POST /api/remote-run/deploys/${id}/delete`]: { body: { record: record({ state: "deleted" }), requests: [], outcome: "deleted" } },
+  });
+  const section = await part();
+  const card = (await within(section).findByRole("heading", { name: `${plan.finetune_name}: Deployed: Cloudflare accepted all three requests` })).closest("li")!;
+  expect(card).toHaveTextContent(`A fine-tune named ${plan.finetune_name} is on your account.`);
+  await user.click(within(card).getByText("Delete on Workers AI", { selector: "summary" }));
+  const remove = within(card).getByRole("button", { name: "Delete on Workers AI" });
+  expect(remove).toBeDisabled();
+  expect(card).toHaveTextContent("cf ai finetunes delete <FINETUNE_ID>");
+  await user.type(within(section).getByLabelText("Account ID"), ACCOUNT);
+  await user.type(within(section).getByLabelText("API token"), TOKEN);
+  await user.click(remove);
+  await user.click(await within(card).findByRole("button", { name: "Delete it on Cloudflare" }));
+  expect(await within(card).findByText("Deleted on Workers AI.")).toBeVisible();
+  expect(bodyOf(net, `POST /api/remote-run/deploys/${id}/delete`)).toEqual({ account_id: ACCOUNT, api_token: TOKEN });
+  expect((within(section).getByLabelText("API token") as HTMLInputElement).value).toBe("");
+});
+
+it("shows a failed deploy's failure and what may be on the account", async () => {
+  mount({
+    "/api/remote-run/exports": { body: withExport },
+    "/api/remote-run/deploys": { body: { ...noDeploys, deploys: [record({ state: "failed", created_on_account: "unknown", finetune_id_last4: null,
+      failure: { kind: "wait_limit", message: "Cloudflare did not answer within 30 seconds.", request: 1, status: null, may_have_arrived: true } })] } },
+  });
+  const section = await part();
+  const card = (await within(section).findByRole("heading", { name: `${plan.finetune_name}: Failed` })).closest("li")!;
+  expect(card).toHaveTextContent("may be on your account: the lab cannot tell");
+  expect(within(card).getByRole("alert")).toHaveTextContent("Cloudflare did not answer within 30 seconds.Request 1. What was sent may have reached Cloudflare. Nothing was retried.");
+});

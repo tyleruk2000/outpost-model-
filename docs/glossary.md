@@ -13,6 +13,10 @@ An experiment that changes or removes a model component and measures what change
 
 A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>), and none of them is a model the lab trains. Shown on Train → Run elsewhere.
 
+### Account ID (Cloudflare account ID)
+
+The identifier of a Cloudflare account, part of the address of every request made to it. It is not a secret, but it identifies the person, so the lab treats it like one: on Train → Run elsewhere it is typed for each action, held in the server's memory with a deploy plan for ten minutes, and kept in a deploy record only as a SHA-256, which is how the lab checks it is the same account when deleting after a restart. Cloudflare's REST API page (<https://developers.cloudflare.com/workers-ai/get-started/rest-api/>, read 26 December 2026): "For **Get Account ID**, copy the value for **Account ID**."
+
 ### Accessibility tree (ARIA snapshot)
 
 The browser's own list of what a page offers a person who cannot see it: each heading, link, text box and button with its role and name. Playwright writes it as text: "aria snapshots provide a YAML representation of the accessibility tree of a page" (https://playwright.dev/docs/aria-snapshots, read 6 December 2026). The lab's browser agent is sent a numbered list in the same shape, made by its own simulated browser. See [browser agents](concepts/browser-agents.md).
@@ -68,6 +72,10 @@ A system "where LLMs and tools are orchestrated through predefined code paths": 
 ### Agent host (host)
 
 The ordinary program around a model in an agent. It sends the requests, reads the model's tool calls, checks each one (is the tool allowed, are the arguments right) and runs only those that pass, then sends the results back. The model itself only writes text. In the [agents lab](concepts/agents.md) the host is `server/modellab/agents/tools.py` `run_tool` and `runner.py`.
+
+### API token (Cloudflare API token)
+
+A secret from a person's Cloudflare account that lets a program act on that account, sent as a [bearer token](#bearer-token). Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "You will need a Cloudflare API Token with `Workers AI: Edit` permissions to make calls to our REST API". The lab never stores it: on Train → Run elsewhere it is typed for one action, sent only in the `Authorization` header, and dropped when the action ends; it is never written, logged or returned.
 
 ### API (application programming interface)
 
@@ -666,6 +674,10 @@ only. See
 ### File lock (flock, lock file)
 
 A mark the operating system keeps on an open file so that only one process at a time can hold it. Each agent that sleeps in the Agents lab has a `.lock` file, and a wake holds it while it runs, so two processes on this computer never change the agent's files at once. It works on one computer only.
+
+### Fine-tune on Workers AI (Workers AI fine-tune)
+
+Cloudflare's name for an uploaded adapter: a named record on an account that holds the two adapter files and can be named in a request to apply them. Its files cannot be changed after upload. Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "you will need to create a new fine tune and upload files again if you would like to use a new LoRA." The lab names each one `modellab-<run>-step-<n>-<export>` so it can find it again by name to delete it.
 
 ### Fine-tuning
 
@@ -1532,6 +1544,10 @@ it projects the raw column. Later computations can change the actual prediction.
 
 A way of prompting a model to write a reasoning step and then an action, read the action's result (the observation) and repeat. From Yao and others, "ReAct: Synergizing Reasoning and Acting in Language Models" (2022, https://arxiv.org/abs/2210.03629). The written reasoning is output text, not a record of the model's internal calculation. See the [agents lab](concepts/agents.md).
 
+### Recorded evidence
+
+A saved real run shown to people who cannot run it themselves, labelled as recorded, with when, where and on whose machine and account it was made, and never presented as live. On Train → Run elsewhere, none is recorded yet: until the owner's own deploy is made and cleaned of identifiers, the part says so and shows the deploy plan for the lab's test adapter instead, labelled as an example from a model that is not real.
+
 ### Recorder session
 
 One disposable Outpost setup, its selected Ollama model and the evidence the lab
@@ -2236,7 +2252,7 @@ A method that splits a word from left to right by taking the longest matching vo
 
 ### Workers AI (Cloudflare Workers AI)
 
-Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab does not connect to it.
+Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab connects to it only when the person presses Send to Cloudflare, Run on Workers AI or Delete it on Cloudflare, with their own account ID and token.
 
 ### Workers AI neuron (neurons on Workers AI)
 
@@ -2366,6 +2382,10 @@ examines whether they agree about requests, state and results. See
 Information that should be withheld influences a model, transform or
 development decision and can make the reported performance misleading.
 See [the data workflow](real-world/data-workflow.md).
+
+### Deploy plan
+
+The list of requests a program would send to deploy something, made and shown before anything is sent: for each, the method, the address, the headers (a secret shown only as a placeholder), what the body holds and its exact size. On Train → Run elsewhere, Deploy is offered only while the plan is on screen, and the lab sends exactly that plan: its SHA-256 is checked before anything leaves. Each part of it names the quotation from Cloudflare's pages it rests on, or says it is not verified. Defined here from this repository's code (`server/modellab/remote_run/plan.py`).
 
 ### Dense search
 

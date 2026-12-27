@@ -55,7 +55,7 @@ it("says first, honestly, that nothing the lab trains can run there, then the sm
   const headings = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
   // The empty states name themselves with their own headings (StateViews `Empty`).
   expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
-    "Export (local)", "No exports yet", "Cloudflare's rules, as recorded"]);
+    "Export (local)", "No exports yet", "Deploy and compare (connects out)", "No export to deploy", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;
   expect(section).toHaveTextContent("4 models, as recorded from Cloudflare's pages on 26 December 2026");
   expect(section).toHaveTextContent("The lab trains adapters for Qwen3-0.6B, GPT-2 or The lab's own GPT, and none of those is on the list.");
