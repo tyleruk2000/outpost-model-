@@ -24,7 +24,7 @@ const evidence = evidenceFixture as unknown as RemoteRunEvidence;
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const TOKEN = "test-token-not-real-1234567890";
 const noDeploys: RemoteRunDeploys = {
-  deploys: [], sending: false, max_deploys: 100,
+  deploys: [], sending: false, max_deploys: 100, stand_in: false,
   limits: { per_request_seconds: 120, per_action_seconds: 300, max_reply_bytes: 1_048_576, connect_seconds: 10, wait_seconds: 30 },
 };
 const withExport = { ...noExports, exports: [report] };
@@ -36,11 +36,12 @@ function record(overrides: Partial<DeployRecord> = {}): DeployRecord {
     version: 1, id: "d".repeat(32), export_id: report.id, plan_sha256: plan.sha256, model_id: plan.model_id,
     account_sha256: "e".repeat(64), finetune_name: plan.finetune_name, finetune_id_sha256: "f".repeat(64), finetune_id_last4: "beef",
     state: "deployed", created_at: "2026-12-27T10:00:00Z", finished_at: "2026-12-27T10:00:02Z", deleted_at: null,
-    created_on_account: true, failure: null, total_bytes: plan.total_bytes, live: false,
+    created_on_account: true, failure: null, total_bytes: plan.total_bytes, live: false, stand_in: false,
     requests: plan.requests.map(request => ({ n: request.n, purpose: request.purpose, method: request.method,
       path: request.path.replace(ACCOUNT, "<account>"), status: 200, milliseconds: 120, outcome: "done" })),
     delete_plan: { version: 1, kind: "delete", finetune_name: plan.finetune_name, account: "<account>", host: plan.host,
-      requests: [], total_bytes: 0, command: "cf ai finetunes delete <FINETUNE_ID>", command_facts: [], sha256: "a".repeat(64) },
+      requests: [], total_bytes: 0, command: "cf ai finetunes delete <FINETUNE_ID>", command_facts: [], client_headers: [],
+      sha256: "a".repeat(64) },
     ...overrides,
   };
 }
@@ -214,4 +215,28 @@ it("shows a failed deploy's failure and what may be on the account", async () =>
   const card = (await within(section).findByRole("heading", { name: `${plan.finetune_name}: Failed` })).closest("li")!;
   expect(card).toHaveTextContent("may be on your account: the lab cannot tell");
   expect(within(card).getByRole("alert")).toHaveTextContent("Cloudflare did not answer within 30 seconds.Request 1. What was sent may have reached Cloudflare. Nothing was retried.");
+});
+
+it("lists every header the client adds, and says plainly when a stand-in answers for Cloudflare (review, 27 December 2026)", async () => {
+  mount({ "/api/remote-run/deploys": { body: { ...noDeploys, stand_in: true, deploys: [record({ stand_in: true })] } },
+    "/api/remote-run/exports": { body: withExport } });
+  const section = await part();
+  expect(await within(section).findByRole("note")).toHaveTextContent(/no deploy, reply or deletion here is real/);
+  expect(await within(section).findByRole("heading", { name: /Deployed: Cloudflare accepted all three requests \(stand-in, not Cloudflare\)/ })).toBeVisible();
+  expect(section).toHaveTextContent("User-Agent: modellab");
+  expect(section).toHaveTextContent("Accept-Encoding: identity");
+});
+
+it("says the two sides of a comparison are different models", async () => {
+  const user = userEvent.setup();
+  const here: HereResult = {
+    side: "here", model: "A tiny model", export_id: report.id, adapter: { layers: 2, width: 64, value_outputs: 32, scale: 2, rank: 8 },
+    prompt_sha256: "a".repeat(64), prompt_tokens: 5, tokens: "bytes", settings: { max_tokens: 32, decoding: "greedy" },
+    load_milliseconds: 1, runs: [{ n: 1, milliseconds: 2, first_token_milliseconds: 1, text: "x", reply_tokens: 32 }],
+    median_milliseconds: 2, sent_anywhere: false, base_model: "tiny",
+  };
+  mount({ "/api/remote-run/exports": { body: withExport }, "POST /api/remote-run/compare": { body: here } });
+  const section = await part();
+  await user.click(await within(section).findByRole("button", { name: "Run here" }));
+  expect(await within(section).findByText(/The two sides are different models/)).toBeVisible();
 });

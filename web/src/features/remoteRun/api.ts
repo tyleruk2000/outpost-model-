@@ -117,17 +117,19 @@ export interface DeployPlan {
   account_shown: boolean; host: string; requests: PlanRequest[]; total_bytes: number;
   files: { name: string; bytes: number; sha256: string }[];
   creates: { text: string; limit: { value: number; facts: string[] }; used: { value: null; not_verified: string; why: string } };
-  no_edit: { facts: string[] }; not_sent: string[]; sha256: string;
+  no_edit: { facts: string[] }; not_sent: string[]; client_headers: ClientHeader[]; sha256: string;
 }
 export interface RunPlan {
   version: 1; kind: "run"; model_id: string; finetune_name: string; account: string; prompt_sha256: string; host: string;
-  requests: PlanRequest[]; total_bytes: number; rate_limit: { facts: string[] }; sha256: string;
+  requests: PlanRequest[]; total_bytes: number; rate_limit: { facts: string[] }; client_headers: ClientHeader[]; sha256: string;
 }
 export interface DeletePlan {
   version: 1; kind: "delete"; finetune_name: string; account: string; host: string; requests: PlanRequest[];
-  total_bytes: number; command: string; command_facts: string[]; sha256: string;
+  total_bytes: number; command: string; command_facts: string[]; client_headers: ClientHeader[]; sha256: string;
 }
 export type AnyPlan = DeployPlan | RunPlan | DeletePlan;
+/** The headers the client adds to every request besides each request's own (`plan.CLIENT_HEADERS`). */
+export interface ClientHeader { name: string; value: string; why: string }
 
 export interface DeployStep {
   n: number; purpose: string; method: string; path: string; status: number | null; milliseconds: number | null;
@@ -141,9 +143,13 @@ export interface DeployRecord {
   finetune_name: string; finetune_id_sha256: string | null; finetune_id_last4: string | null; state: DeployState;
   created_at: string; finished_at: string | null; deleted_at: string | null; created_on_account: boolean | "unknown";
   failure: SendFailure | null; total_bytes: number; requests: DeployStep[]; live: boolean; delete_plan: DeletePlan;
+  /** True when the lab's stand-in answered instead of Cloudflare (the browser tests' lab only). */
+  stand_in: boolean;
 }
 export interface RemoteRunDeploys {
   deploys: DeployRecord[]; sending: boolean; max_deploys: number;
+  /** True when this lab answers Cloudflare's requests with its stand-in: nothing leaves the machine. */
+  stand_in: boolean;
   limits: { per_request_seconds: number; per_action_seconds: number; max_reply_bytes: number; connect_seconds: number; wait_seconds: number };
 }
 export interface HereRun { n: number; milliseconds: number; first_token_milliseconds: number; text: string; reply_tokens: number }
@@ -157,7 +163,7 @@ export interface ThereRun {
   usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
 }
 export interface ThereResult { side: "there"; plan: RunPlan; runs: ThereRun[]; sent_bytes: number }
-export interface RemoteRunEvidence { recorded: null; recorded_why: string; example: { label: string; plan: DeployPlan } }
+export interface RemoteRunEvidence { recorded: null; recorded_why: string; example: { label: string; plan: DeployPlan }; stand_in: boolean }
 
 export const remoteRunDeploysQuery = {
   queryKey: ["remoteRun", "deploys"] as const,

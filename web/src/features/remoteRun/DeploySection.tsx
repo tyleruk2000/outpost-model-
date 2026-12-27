@@ -114,6 +114,8 @@ export function PlanList({ plan, rules, label }: { plan: AnyPlan; rules: Rules; 
       {" "}{bytes(plan.total_bytes)} of bodies in all. The token is shown as <code>Bearer &lt;your API token&gt;</code>: it is
       {" "}never part of a plan. Plan SHA-256 <code>{plan.sha256}</code>.
     </p>
+    <p>With every request the lab also sends only these headers: {plan.client_headers.map((header, index) => <span key={header.name}>
+      {index ? "; " : ""}<code>{header.name}: {header.value}</code> ({header.why.replace(/\.$/, "")})</span>)}.</p>
     {"not_sent" in plan ? <p>Not sent: {plan.not_sent.join("; ")}.</p> : null}
   </div>;
 }
@@ -209,7 +211,7 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
   const gone = shown.state === "deleted" || shown.state === "not_found";
   const canDelete = !shown.live && !gone && ACCOUNT.test(secrets.account) && secrets.hasToken;
   return <li className="run-elsewhere__export">
-    <h4><code>{shown.finetune_name}</code>: {STATES[shown.state]}</h4>
+    <h4><code>{shown.finetune_name}</code>: {STATES[shown.state]}{shown.stand_in ? " (stand-in, not Cloudflare)" : ""}</h4>
     <p>
       Made {new Date(shown.created_at).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC
       {" "}for <code>{shown.model_id}</code>. {onAccount(shown)}
@@ -296,10 +298,15 @@ function Comparison({ here, there, rules }: { here: HereResult | null; there: Th
       "Measured: the text each side returned. Here it means nothing: the tiny model's weights are random. Control characters are shown as \\x and their code"],
   ];
   return <>
+    <p className="run-elsewhere__band">
+      The two sides are different models. Here is a tiny model with Mistral's layout and random weights, because Mistral 7B's
+      weights are not on this computer; there is Mistral 7B on Workers AI. So this table shows the steps and what each side
+      reports, not whether the adapter works or how good its replies are.
+    </p>
     <TableScroll label="Here and there, side by side">
       <table className="data-table">
         <caption className="visually-hidden">Here and there, side by side</caption>
-        <thead><tr><th scope="col">Row</th><th scope="col">Here (this computer)</th><th scope="col">There (Workers AI)</th><th scope="col">Label</th></tr></thead>
+        <thead><tr><th scope="col">Row</th><th scope="col">Here (this computer, the tiny random-weight model)</th><th scope="col">There (Workers AI, Mistral 7B with your fine-tune)</th><th scope="col">Label</th></tr></thead>
         <tbody>{rows.map(([name, a, b, label]) => <tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td><td>{label}</td></tr>)}</tbody>
       </table>
     </TableScroll>
@@ -440,7 +447,7 @@ function Deploy({ reports, rules, secrets }: { reports: ExportReport[]; rules: R
     {make.isError ? <ErrorState error={make.error} /> : null}
     {plan ? <div className="run-elsewhere__path">
       <h4>What Deploy will send</h4>
-      <p>{plan.creates.text} Cloudflare allows {formatCount(plan.creates.limit.value)}; you have used: unknown until you press Deploy.
+      <p>{plan.creates.text} Cloudflare allows {formatCount(plan.creates.limit.value)}; how many you have used is not known to the lab: it asks Cloudflare nothing before or during a deploy.
         Its files cannot be changed after upload: a change means a new fine-tune.</p>
       <PlanList plan={plan} rules={rules} label="What Deploy will send" />
     </div> : null}
@@ -475,6 +482,10 @@ export function DeploySection({ data }: { data: RemoteRunAdapters }) {
   const reports = exportsQuery.data?.exports ?? [];
   return <section className="run-elsewhere__section" aria-labelledby="run-elsewhere-deploy">
     <h2 id="run-elsewhere-deploy">Deploy and compare (connects out)</h2>
+    {deploys.data?.stand_in ? <p className="run-elsewhere__band" role="note">
+      Stand-in: this lab answers Cloudflare's requests with its own stand-in, for the browser tests. Nothing is sent to
+      Cloudflare, and no deploy, reply or deletion here is real.
+    </p> : null}
     <p>
       This part sends your adapter to Cloudflare. It needs your own Cloudflare <GlossaryTerm term="Account ID">account ID</GlossaryTerm> and
       {" "}<GlossaryTerm term="Cloudflare API token">API token</GlossaryTerm>. Nothing is sent until you press Deploy, and
