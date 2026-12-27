@@ -172,6 +172,7 @@ TEST_ONLY = {
     "MODELLAB_MINILM_TEST_SESSION": "`1` runs the pinned MiniLM app acceptance tests.",
     "MODELLAB_MINILM_TEST_EXPORT": "`1` includes the ONNX export in the MiniLM tests.",
     "MODELLAB_WRITE_ACTOR_FIXTURE": "`1` makes the actor process test rewrite `web/src/features/agents/actorFixture.json` from runs against the scripted stand-in for Ollama (about two minutes: it waits for a real timer).",
+    "MODELLAB_WRITE_GATEWAY_FIXTURE": "`1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_SAMPLE_WALK": "`1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset.",
     "MODELLAB_TEST_MEASURE_MEMORY": "`1` runs the test that trains a real GPT for a few steps in a fresh process and compares its measured peak memory with the estimate a sent run is checked against.",

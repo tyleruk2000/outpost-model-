@@ -54,7 +54,11 @@ test("says first that nothing the lab trains can run there, by keyboard, at both
   const kinds = page.getByRole("table", { name: "The lab's adapters against Workers AI's rules" });
   await expect(kinds.getByRole("row")).toHaveCount(5);
   await expect(kinds.getByText("Cannot run there: wrong base")).toHaveCount(4);
-  await expect(page.getByText("No saved adapters yet", { exact: true })).toBeVisible();
+  // Other specs in the same run may have trained adapters on this server, so the part
+  // shows either its empty state or what was saved; a saved one is still refused.
+  const saved = page.locator("section", { has: page.getByRole("heading", { name: "Your saved adapters", exact: true }) });
+  await expect(saved.getByText("No saved adapters yet", { exact: true }).or(saved.getByRole("listitem").first())).toBeVisible();
+  await expect(saved.getByText("Meets every stated rule")).toHaveCount(0);
 
   // Export (local): no adapter the lab trains can be exported, so no Export button is
   // offered, and the real server lists no export.

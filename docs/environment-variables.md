@@ -132,5 +132,6 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_TINY_PRIORITY_SCREENSHOTS` | Saves the Tiny laboratory browser test's screenshots when set. | `e2e/tiny-laboratory.spec.ts` |
 | `MODELLAB_VIEWER_SCREENSHOTS` | Saves the dataset viewer browser test's screenshots when set. | `e2e/dataset-viewer.spec.ts` |
 | `MODELLAB_WRITE_ACTOR_FIXTURE` | `1` makes the actor process test rewrite `web/src/features/agents/actorFixture.json` from runs against the scripted stand-in for Ollama (about two minutes: it waits for a real timer). | `web/src/features/agents/actorFixture.json` |
+| `MODELLAB_WRITE_GATEWAY_FIXTURE` | `1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama. | `web/src/features/agents/gatewayFixture.json` |
 | `MODELLAB_WRITE_MCP_FIXTURE` | `1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama. | `web/src/features/agents/mcpFixture.json` |
 | `MODELLAB_WRITE_SAMPLE_WALK` | `1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset. | `server/tests/test_sample_walk.py` |
