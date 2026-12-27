@@ -1239,3 +1239,7 @@ from modellab import deletion_evidence_kinds  # noqa: E402,F401
 
 # ---------------------------------------------------------------- machines added to this control lab
 from modellab import deletion_fleet_kinds  # noqa: E402,F401
+
+
+# ---------------------------------------------------------------- exports for Workers AI (Train, Run elsewhere)
+from modellab.remote_run import deletion_kind as remote_run_deletion_kind  # noqa: E402,F401

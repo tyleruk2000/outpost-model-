@@ -1,14 +1,16 @@
 /**
- * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phase 1): could an adapter
- * trained here run on Cloudflare Workers AI? The answer comes first, then the smallest
- * real path, each kind of adapter the lab trains, the person's saved ones, and the dated
- * record of Cloudflare's rules every check rests on. Nothing on this page connects out:
- * the rules are a record in the lab, read from Cloudflare's pages on one date.
+ * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 and 2): could an
+ * adapter trained here run on Cloudflare Workers AI? The answer comes first, then the
+ * smallest real path, each kind of adapter the lab trains, the person's saved ones, the
+ * local export (`ExportSection`) and the dated record of Cloudflare's rules every check
+ * rests on. Nothing on this page connects out: the rules are a record in the lab, read
+ * from Cloudflare's pages on one date, and an export is written in the lab's data folder.
  */
 
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -17,6 +19,7 @@ import {
   type AdapterKind, type Assessment, type Outcome, type RemoteRunAdapters, type Rules,
   longDate, remoteRunAdaptersQuery,
 } from "./api";
+import { ExportSection } from "./ExportSection";
 import "./remoteRun.css";
 
 const OUTCOMES: Record<Outcome, string> = {
@@ -165,6 +168,11 @@ function Saved({ data, retry }: { data: RemoteRunAdapters; retry: () => void }) 
             {" · "}<Verdict assessment={item.assessment} />
           </li>)}
         </ul>}
+        {source.left_out ? <p className="section__note">
+          Showing <span className="num">{formatCount(source.adapters.length)}</span> of <span className="num">{formatCount(source.total ?? 0)}</span>;
+          {" "}<span className="num">{formatCount(source.left_out)}</span> more {source.left_out === 1 ? "is" : "are"} not listed here.
+          {" "}<Link to={source.link}>Open them where they were made</Link>.
+        </p> : null}
       </div>)}
   </section>;
 }
@@ -201,6 +209,16 @@ function Record({ rules }: { rules: Rules }) {
       </div>)}
     </details>
     <details>
+      <summary>The saved pages ({Object.keys(rules.pages).length})</summary>
+      <p>{rules.saved_copies}</p>
+      <ul className="run-elsewhere__copies">
+        {Object.entries(rules.pages).map(([key, page]) => <li key={key}>
+          <strong>{page.title}</strong>, <code>{page.address}</code>: saved as <code>{page.saved_copy.file}</code>,
+          {" "}<span className="num">{formatCount(page.saved_copy.bytes)}</span> bytes, SHA-256 <code>{page.saved_copy.sha256}</code>
+        </li>)}
+      </ul>
+    </details>
+    <details>
       <summary>Not checked ({rules.not_checked.length})</summary>
       <ul className="run-elsewhere__unchecked">
         {rules.not_checked.map(item => <li key={item.id}><strong>{item.what}</strong> {item.why}</li>)}
@@ -218,6 +236,7 @@ export function RunElsewhere({ navigation }: { navigation?: ReactNode }) {
     <Answer data={query.data} />
     <LabKinds data={query.data} />
     <Saved data={query.data} retry={() => void query.refetch()} />
+    <ExportSection data={query.data} />
     <Record rules={query.data.rules} />
   </>;
   return <Page title="Run an adapter elsewhere"

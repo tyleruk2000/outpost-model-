@@ -162,6 +162,7 @@ VARIABLES: dict[str, tuple[str, str, str, str]] = {
 
 TEST_ONLY = {
     "MODELLAB_AUTHORED_GPT2": "A local GPT-2 fixture for the supervised tuning tests (skipped without it).",
+    "MODELLAB_CLOUDFLARE_EVIDENCE": "The folder of Cloudflare pages saved on 26 December 2026, which the Workers AI rules record was checked against; its test checks each saved copy's SHA-256 and length and that it holds every quotation (skipped without it).",
     "MODELLAB_DEVELOPMENT_TEST_REPORT": "A frozen development-comparison report for its route test (skipped without it).",
     "MODELLAB_MINILM_TEST_ASSETS": "The complete pinned MiniLM base for the real-weight tests.",
     "MODELLAB_MINILM_TEST_XENOVA": "The two pinned tokeniser files for the MiniLM tokeniser comparison.",

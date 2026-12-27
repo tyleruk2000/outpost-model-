@@ -1,7 +1,8 @@
 /**
- * Train → Run elsewhere (lab-4gh.10, phase 1) through the real server: the answer comes
- * first, every check opens by keyboard, the page has no sideways scroll at 390 px in
- * either theme, and nothing is sent anywhere: the page asks for nothing from another
+ * Train → Run elsewhere (lab-4gh.10, phases 1 and 2) through the real server: the answer
+ * comes first, every check opens by keyboard, the export section offers no export (nothing
+ * the lab trains can be exported) and lists none, the page has no sideways scroll at 390 px
+ * in either theme, and nothing is sent anywhere: the page asks for nothing from another
  * origin (not even an attempt the content security policy blocks) and makes no write.
  * That the server's route connects to nothing is checked in server/tests/test_remote_run_*.py.
  */
@@ -54,6 +55,14 @@ test("says first that nothing the lab trains can run there, by keyboard, at both
   await expect(kinds.getByRole("row")).toHaveCount(5);
   await expect(kinds.getByText("Cannot run there: wrong base")).toHaveCount(4);
   await expect(page.getByText("No saved adapters yet", { exact: true })).toBeVisible();
+
+  // Export (local): no adapter the lab trains can be exported, so no Export button is
+  // offered, and the real server lists no export.
+  const exportPart = page.locator("section", { has: page.getByRole("heading", { name: "Export (local)", exact: true }) });
+  await expect(exportPart.getByText(/No saved adapter can be exported, so no Export button is offered/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export for Workers AI", exact: true })).toHaveCount(0);
+  await expect(exportPart.getByText("No exports yet", { exact: true })).toBeVisible();
+  await expect(exportPart.getByText(/^Not verified against Cloudflare: /)).toBeVisible();
 
   await page.getByRole("link", { name: "Run elsewhere", exact: true }).focus();
   await tabTo(page, "Every check for the chat lesson adapter");

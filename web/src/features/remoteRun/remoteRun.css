@@ -28,11 +28,27 @@
 .run-elsewhere__verdict[data-verdict="can_export"], .run-elsewhere__outcome[data-outcome="pass"] {
   color: var(--status-ok-ink); background: var(--status-ok-wash);
 }
-.run-elsewhere__outcome:is([data-outcome="not_stated"], [data-outcome="not_worked_out"]) {
+.run-elsewhere__outcome:is([data-outcome="not_stated"], [data-outcome="not_worked_out"], [data-outcome="not_checked"]) {
   color: var(--status-warn-ink); background: var(--status-warn-wash);
 }
 
-.run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked {
+.run-elsewhere__export, .run-elsewhere__trip, .run-elsewhere__offers, .run-elsewhere__offer {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-inline-size: 0;
+}
+.run-elsewhere__exports { display: grid; gap: var(--space-5); padding: 0; list-style: none; margin: 0; }
+.run-elsewhere__export {
+  padding: var(--space-4); border-radius: var(--radius-md); border: var(--line-width) solid var(--line-1);
+}
+.run-elsewhere__offer { justify-items: start; }
+.run-elsewhere__code {
+  margin: 0; padding: var(--space-3); overflow-x: auto; max-inline-size: 100%;
+  background: var(--surface-sunken); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-1);
+}
+.run-elsewhere__tensors { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+
+.run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked,
+.run-elsewhere__copies {
   display: grid; gap: var(--space-2); padding-inline-start: var(--space-5); font-size: var(--text-sm);
 }
 .run-elsewhere__quotes { list-style: none; padding-inline-start: 0; gap: var(--space-3); }

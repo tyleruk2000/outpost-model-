@@ -375,7 +375,9 @@
    "made_in": "Train → Fine-tune a chat model",
    "link": "/train/chat-tuning",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "own_qwen",
@@ -383,7 +385,9 @@
    "made_in": "Train → Fine-tune a saved model → Own chat examples for Qwen",
    "link": "/train/fine-tune?origin=qwen",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "gpt2",
@@ -391,7 +395,9 @@
    "made_in": "Train → Fine-tune a saved model → Supported local pretrained model (GPT-2; off until the owner switches it on)",
    "link": "/train/fine-tune?origin=local",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   },
   {
    "id": "model_tree",
@@ -399,7 +405,9 @@
    "made_in": "Model tree, from a finished fine-tune of the lab's GPT",
    "link": "/model-tree",
    "error": null,
-   "adapters": []
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
   }
  ],
  "rules": {
@@ -408,81 +416,157 @@
   "read": "2026-12-26",
   "due": "2027-03-26",
   "how_read": "Each page was read once on 26 December 2026 as Cloudflare serves it in Markdown (the page address followed by index.md; the model schemas as the JSON files the model page links to), with a plain GET that sent nothing about this lab, its owner or the machine. Each quotation is copied word for word, Markdown marks included, and was checked against the saved page before this file was written. Nothing reads these pages again: the lab and its tests read only this file.",
+  "saved_copies": "The saved pages are not in the repository. Each page below names the saved copy its quotations were checked against on 26 December 2026: the file's name in the folder the pages were saved in, its SHA-256 and its length in bytes, so anyone holding a copy can tell whether it is the one that was checked.",
   "pages": {
    "loras": {
     "address": "https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/",
     "title": "Using LoRA adapters",
-    "date_modified": "2026-12-08"
+    "date_modified": "2026-12-08",
+    "saved_copy": {
+     "file": "workers-ai_features_fine-tunes_loras.md",
+     "sha256": "3361ea715913ab40658853780feb7c9e8dd8fa6ec15891866bd1327dce951767",
+     "bytes": 11211
+    }
    },
    "rest_api": {
     "address": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
     "title": "REST API",
-    "date_modified": "2026-12-24"
+    "date_modified": "2026-12-24",
+    "saved_copy": {
+     "file": "workers-ai_get-started_rest-api.md",
+     "sha256": "95cc24b7e671bbc60eaea808b9ece54b3c56ec736cfa5a60537f9113ae145101",
+     "bytes": 6551
+    }
    },
    "pricing": {
     "address": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
     "title": "Pricing",
-    "date_modified": "2026-12-23"
+    "date_modified": "2026-12-23",
+    "saved_copy": {
+     "file": "workers-ai_platform_pricing.md",
+     "sha256": "ce5fbd5c0db2c55f6a7120be74ef6784af64112084a30f8329a6fee37fb12fa3",
+     "bytes": 18237
+    }
    },
    "limits": {
     "address": "https://developers.cloudflare.com/workers-ai/platform/limits/",
     "title": "Limits",
-    "date_modified": "2026-12-11"
+    "date_modified": "2026-12-11",
+    "saved_copy": {
+     "file": "workers-ai_platform_limits.md",
+     "sha256": "9ec1c99d468a3972811ab4154185a5c0b07963870639221a39486cf567056042",
+     "bytes": 5999
+    }
    },
    "autotrain": {
     "address": "https://developers.cloudflare.com/workers-ai/guides/tutorials/fine-tune-models-with-autotrain/",
     "title": "Fine Tune Models With AutoTrain from HuggingFace",
-    "date_modified": "2026-12-08"
+    "date_modified": "2026-12-08",
+    "saved_copy": {
+     "file": "autotrain.md",
+     "sha256": "663c934b1382295a830eae15c69bce907b3fa570564b545b1711b921c0a795a5",
+     "bytes": 8039
+    }
    },
    "changelog_2025_04_11": {
     "address": "https://developers.cloudflare.com/changelog/post/2025-04-11-new-models-faster-inference/",
     "title": "Workers AI for Developer Week - faster inference, new models, async batch API, expanded LoRA support",
-    "date_modified": "2025-04-11"
+    "date_modified": "2025-04-11",
+    "saved_copy": {
+     "file": "changelog-2025-04-11.md",
+     "sha256": "493c565c2e0c8cac031ce0a0f894fa576c984a857e543864962beb4198bc12fa",
+     "bytes": 8452
+    }
    },
    "model_mistral_lora": {
     "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/",
     "title": "mistral-7b-instruct-v0.2-lora",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "models/mistral-7b-instruct-v0.2-lora.md",
+     "sha256": "b00ff58f3ea9c903c062bc826d2718f0de0f1db8aa7b180081ec5351478ff319",
+     "bytes": 8879
+    }
    },
    "model_mistral_lora_input": {
     "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/sync-input.json",
     "title": "SynchronousInput",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "mistral-sync-input.json",
+     "sha256": "c7de2b7a9896be57f44b1c0b5f7b0ab441d9b0167bcf5ac1cfa1df42ced6d401",
+     "bytes": 2105
+    }
    },
    "model_mistral_lora_output": {
     "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/sync-output.json",
     "title": "SynchronousOutput",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "mistral-sync-output.json",
+     "sha256": "2dd43eed95d47cd09b42459518488f3d03311f44ad083b359d81a81211876d4c",
+     "bytes": 873
+    }
    },
    "model_qwen_coder": {
     "address": "https://developers.cloudflare.com/workers-ai/models/qwen2.5-coder-32b-instruct/",
     "title": "qwen2.5-coder-32b-instruct",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "models/qwen2.5-coder-32b-instruct.md",
+     "sha256": "de904824ffca47a09f54f8500c06bf98a382fb841406b1734139b347ccd78d41",
+     "bytes": 9492
+    }
    },
    "model_llama_vision": {
     "address": "https://developers.cloudflare.com/workers-ai/models/llama-3.2-11b-vision-instruct/",
     "title": "llama-3.2-11b-vision-instruct",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "models/llama-3.2-11b-vision-instruct.md",
+     "sha256": "02853919d280477150b78737466d44f5e90a0ba080fe68b219e761642a4debfd",
+     "bytes": 9843
+    }
    },
    "model_llama_guard": {
     "address": "https://developers.cloudflare.com/workers-ai/models/llama-guard-3-8b/",
     "title": "llama-guard-3-8b",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "models/llama-guard-3-8b.md",
+     "sha256": "d705348c1a62442508502de35ce2899554b36aae41f35b2e9376f0a443ae2228",
+     "bytes": 7529
+    }
    },
    "api_create": {
     "address": "https://developers.cloudflare.com/api/ai/finetunes/methods/create/",
     "title": "Create a new Finetune",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "api-create.md",
+     "sha256": "e6121dc42409f1ac16a5175dfe191c44ec381cb022915eae66fdb2134972b1e2",
+     "bytes": 4737
+    }
    },
    "api_asset_upload": {
     "address": "https://developers.cloudflare.com/api/ai/finetunes/assets/methods/create/",
     "title": "Upload a Finetune Asset",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "api-asset-create.md",
+     "sha256": "848f92a7d277fe1a9b53569fab0d9aa2da43aac54cfedee543b22023d8b4941c",
+     "bytes": 3980
+    }
    },
    "api_delete": {
     "address": "https://developers.cloudflare.com/api/ai/finetunes/methods/delete/",
     "title": "Delete a Finetune",
-    "date_modified": null
+    "date_modified": null,
+    "saved_copy": {
+     "file": "api-finetunes-delete.md",
+     "sha256": "02815eddbfbdfb3d035b1c6bd93650f87bc4b1f3116139e64f689394afca57a1",
+     "bytes": 2370
+    }
    }
   },
   "facts": [

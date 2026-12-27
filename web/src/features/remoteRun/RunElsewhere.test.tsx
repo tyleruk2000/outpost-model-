@@ -5,16 +5,21 @@ import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
-import type { RemoteRunAdapters } from "./api";
+import type { RemoteRunAdapters, RemoteRunExports } from "./api";
+import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
 // The real route's reply on a fresh lab, 26 December 2026 (server/tests/test_remote_run_routes.py checks the route).
 const reply = fresh as unknown as RemoteRunAdapters;
 const PATH = "/api/remote-run/adapters";
+// The exports route on a fresh lab (server/tests/test_remote_run_export_routes.py checks it);
+// the export section's own states are in ExportSection.test.tsx.
+const noExports = exportsEmpty as unknown as RemoteRunExports;
+const EXPORTS = "/api/remote-run/exports";
 
 function mount(routes: Replies = {}) {
-  const net = fakeFetch({ [PATH]: { body: reply }, ...routes });
+  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, ...routes });
   renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
   return net;
 }
@@ -46,9 +51,11 @@ it("shows the server's error with a retry", async () => {
 it("says first, honestly, that nothing the lab trains can run there, then the smallest real path", async () => {
   mount();
   const answer = await screen.findByText("Nothing this lab trains today can run on Workers AI.");
+  await screen.findByText("No exports yet");
   const headings = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
-  // The empty state names itself with its own heading (StateViews `Empty`).
-  expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet", "Cloudflare's rules, as recorded"]);
+  // The empty states name themselves with their own headings (StateViews `Empty`).
+  expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
+    "Export (local)", "No exports yet", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;
   expect(section).toHaveTextContent("4 models, as recorded from Cloudflare's pages on 26 December 2026");
   expect(section).toHaveTextContent("The lab trains adapters for Qwen3-0.6B, GPT-2 or The lab's own GPT, and none of those is on the list.");
@@ -110,12 +117,41 @@ it("lists saved adapters with their verdicts, and says which store could not be 
   expect(screen.queryByText("No saved adapters yet")).not.toBeInTheDocument();
 });
 
+it("says how many saved adapters a long list leaves out, and where to find them", async () => {
+  const chat = reply.lab_kinds.find(kind => kind.id === "chat_lesson")!;
+  const adapters = Array.from({ length: 50 }, (_, index) => ({
+    id: index.toString(16).padStart(12, "0"), steps: [12], rank: null, link: `/runs/${index}`, assessment: chat.assessment }));
+  mount({ [PATH]: { body: { ...reply, saved: reply.saved.map(source => source.id === "chat_lesson"
+    ? { ...source, adapters, total: 1234, left_out: 1184 } : source) } } });
+  const heading = await screen.findByRole("heading", { name: "Chat lesson adapters" });
+  const list = heading.parentElement!;
+  expect(within(list).getAllByRole("listitem")).toHaveLength(50);
+  expect(list).toHaveTextContent("Showing 50 of 1,234; 1,184 more are not listed here. Open them where they were made.");
+  expect(within(list).getByRole("link", { name: "Open them where they were made" })).toHaveAttribute("href", "/train/chat-tuning");
+});
+
+it("says nothing is left out of a short list", async () => {
+  mount({ [PATH]: { body: withSaved() } });
+  await screen.findByRole("heading", { name: "Chat lesson adapters" });
+  expect(screen.queryByText(/not listed here/)).not.toBeInTheDocument();
+});
+
 it("says when the rules record is due for a fresh check, and lists what was not checked", async () => {
   const user = userEvent.setup();
   mount({ [PATH]: { body: { ...reply, rules: { ...reply.rules, overdue: true } } } });
   expect(await screen.findByRole("note")).toHaveTextContent("This record was due for a fresh check on 26 March 2027.");
   await user.click(screen.getByText(`Not checked (${reply.rules.not_checked.length})`));
   expect(screen.getByText("The tensor names and the number type Cloudflare expects inside adapter_model.safetensors.")).toBeVisible();
+});
+
+it("names the saved copy of each page the quotations were checked against, without the page itself", async () => {
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByText(`The saved pages (${Object.keys(reply.rules.pages).length})`));
+  const loras = reply.rules.pages.loras!;
+  const item = screen.getByText(loras.saved_copy.sha256).closest("li")!;
+  expect(item).toHaveTextContent(`Using LoRA adapters, ${loras.address}: saved as ${loras.saved_copy.file}, 11,211 bytes, SHA-256 ${loras.saved_copy.sha256}`);
+  expect(screen.getByText(/The saved pages are not in the repository/)).toBeVisible();
 });
 
 it("shows no band while the record is not yet due", async () => {

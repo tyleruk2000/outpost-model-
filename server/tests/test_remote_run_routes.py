@@ -110,10 +110,28 @@ def test_a_damaged_tree_is_left_out_as_the_model_tree_list_leaves_it_and_hides_n
     assert [(item["id"], item["rank"]) for item in found["model_tree"]["adapters"]] == [("a" * 32, 4)]
 
 
-def test_many_saved_adapters_are_all_listed(tmp_path):
+def test_many_saved_adapters_are_listed_up_to_a_bound_with_the_count_left_out(tmp_path):
     runs = [_run(f"{index:012x}", "chat_tuning", [0, 12]) for index in range(500)]
     found = {source["id"]: source for source in saved.saved_adapters(lambda: runs, tmp_path, qwen=lambda: [])}
-    assert len(found["chat_lesson"]["adapters"]) == 500
+    chat = found["chat_lesson"]
+    assert saved.MAX_LISTED == 50
+    # The store lists runs newest first; the first 50 it gives are the ones shown.
+    assert [item["id"] for item in chat["adapters"]] == [run.id for run in runs[:50]]
+    assert (chat["total"], chat["left_out"]) == (500, 450)
+    assert (found["gpt2"]["total"], found["gpt2"]["left_out"]) == (0, 0)
+
+
+def test_a_source_at_the_bound_leaves_nothing_out(tmp_path):
+    runs = [_run(f"{index:012x}", "chat_tuning", [12]) for index in range(saved.MAX_LISTED)]
+    chat = next(s for s in saved.saved_adapters(lambda: runs, tmp_path, qwen=lambda: []) if s["id"] == "chat_lesson")
+    assert (len(chat["adapters"]), chat["total"], chat["left_out"]) == (50, 50, 0)
+
+
+def test_a_store_that_cannot_be_read_counts_nothing(tmp_path):
+    def broken():
+        raise OSError("damaged")
+    chat = next(s for s in saved.saved_adapters(broken, tmp_path, qwen=lambda: []) if s["id"] == "chat_lesson")
+    assert (chat["adapters"], chat["total"], chat["left_out"]) == ([], None, None)
 
 
 FIXTURE = Path(__file__).resolve().parents[2] / "web" / "src" / "features" / "remoteRun" / "fixtures" / "fresh.json"

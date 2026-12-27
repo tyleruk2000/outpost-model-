@@ -1582,6 +1582,10 @@ saved-rank comparison it is the `top_k` field of the evaluation request, also 1 
 different setting with the same letter: it limits the candidate tokens when generating.
 Defined here from this repository's code.
 
+### Round trip (of an export)
+
+Reading an exported file back and checking that it gives the same numbers as the original it was made from, within a tolerance stated before the comparison. On Train → Run elsewhere, every export for Workers AI is read back from disk and each adapted layer's change, (alpha / r) B A x, is worked out from the exported float16 numbers and from the lab's own float32 ones on the same fixed inputs; every difference must be within a bound worked out from float16 rounding. A second round trip, in the standard-tools tests, loads the exported files with PEFT into a tiny randomly initialised Mistral model and compares its logits with the lab's adapter merged by hand. Defined here from this repository's code (`server/modellab/remote_run/roundtrip.py`, `examples/standard_tools/remote_run/roundtrip.py`).
+
 ### Row group (rows in a knowledge source)
 
 Consecutive rows of one part (training or validation) of a Hugging Face Hub split that a

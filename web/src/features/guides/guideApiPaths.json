@@ -130,6 +130,8 @@
   "/api/recorder/sessions/{sid}/export",
   "/api/recorder/sessions/{sid}/turns/{tid}/result",
   "/api/remote-run/adapters",
+  "/api/remote-run/exports",
+  "/api/remote-run/exports/{export_id}",
   "/api/roots",
   "/api/runs",
   "/api/runs/{run_id}",

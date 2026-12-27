@@ -239,6 +239,28 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   (`modellab.tuning.chat_export_check`), and with a fake Ollama in tests; it has not been
   run against the owner's own Ollama store. Storage deletes a step's export under
   Other saved records; an imported model stays in Ollama (`ollama rm <name>` removes it).
+- **Run an adapter elsewhere.** Train's sixth tab, **Run elsewhere**
+  (`/train/run-elsewhere`), asks whether an adapter trained here could run on Cloudflare
+  Workers AI, and answers first: nothing the lab trains today can, because Workers AI
+  applies adapters only to its own accepted bases (four models, recorded from Cloudflare's
+  pages on 26 December 2026) and the lab's adapters are for Qwen3-0.6B, GPT-2 or the
+  lab's own GPT. It checks each kind of adapter the lab trains, and each saved one, by the
+  recipe that made it (base, `model_type`, rank, worked-out size; the number type is shown
+  as not stated by Cloudflare), shows the smallest real path (a rank-8 adapter on Mistral 7B
+  Instruct v0.2, worked out, not measured, and not yet possible here) and every quotation
+  each rule rests on, from a dated record in the repository
+  (`server/modellab/remote_run/workers_ai_rules.json`, due for a fresh check on 26 March
+  2027). Its **Export (local)** part describes the export: exactly `adapter_config.json`
+  and `adapter_model.safetensors` in float16, in `remote-run/exports/<id>/files` in the
+  data folder, every rule checked before writing and again on the files read back, with a
+  round trip of each adapted layer within a bound worked out from float16 rounding. The
+  tensor names and float16 follow PEFT's own files and are labelled as not verified
+  against Cloudflare, whose pages do not state them; an export holds the adapter's
+  numbers, learnt from the text it was trained on. No Export button is offered today, because no adapter the lab trains meets
+  the base rule, and the export route refuses every kind the lab trains before reading a
+  file; saved exports (at most 20 and 1 GB) are listed there and deleted in Storage.
+  Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and it has
+  no account, deploy or upload step.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the

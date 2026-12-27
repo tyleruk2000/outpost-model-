@@ -10,7 +10,19 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] }, "/api/deletions/outpost-chat-set": { body: [] }, "/api/deletions/outpost-chat-comparison": { body: [] }, "/api/deletions/knowledge-snapshot": { body: [] }, "/api/deletions/knowledge-search": { body: [] }, "/api/deletions/knowledge-comparison": { body: [] }, "/api/deletions/qwen-example-set": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/hub-lesson-download": { body: [] },"/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] }, "/api/deletions/outpost-chat-set": { body: [] }, "/api/deletions/outpost-chat-comparison": { body: [] }, "/api/deletions/knowledge-snapshot": { body: [] }, "/api/deletions/knowledge-search": { body: [] }, "/api/deletions/knowledge-comparison": { body: [] }, "/api/deletions/qwen-example-set": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/hub-lesson-download": { body: [] },"/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] }, "/api/deletions/remote-run-export": { body: [] } };
+
+it("lists exports for Workers AI with where they were made and that nothing was sent", async () => {
+  const row: CatalogueRow = { id: "a".repeat(32), name: "Export for Workers AI: Mistral adapter ffffffffffff, step 12", bytes: 6_833_000, used_by: [] };
+  fakeFetch({ ...empty, "/api/deletions/remote-run-export": { body: [row] } });
+  renderWithApp(<SavedRecords />);
+  const group = within(await screen.findByRole("region", { name: "Exports for Workers AI" }));
+  expect(await group.findByText("Export for Workers AI: Mistral adapter ffffffffffff, step 12")).toBeVisible();
+  expect(group.getByText(/The lab never sends them anywhere/)).toBeVisible();
+  expect(group.getByText(/the adapter's numbers, learnt from the text it was trained on/)).toBeVisible();
+  expect(group.getByRole("link", { name: "Train, Run elsewhere" })).toHaveAttribute("href", "/train/run-elsewhere");
+  expect(group.getByRole("button", { name: `Delete: ${row.name}` })).toBeVisible();
+});
 
 it("shows each group with what it takes and what still uses it", async () => {
   fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
