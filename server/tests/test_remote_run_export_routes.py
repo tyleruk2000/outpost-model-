@@ -152,8 +152,9 @@ def test_the_web_fixture_of_no_exports_is_the_route_s_whole_reply_on_a_fresh_lab
 
 def test_the_web_fixture_of_an_export_is_what_the_export_reports(tmp_path):
     """The screen's tests draw this report; it must not drift from what an export writes.
-    The round trip's measured numbers are compared to 1e-9 of themselves: float64 sums may
-    differ in their last bits between machines."""
+    The round trip's measured numbers are compared to one part in a hundred: they differ
+    between machines. GitHub's Linux runner measured 0.0001341798 where the Mac that made
+    the fixture measured 0.0001341604, about 1.4 parts in 10,000 (27 December 2026)."""
     made = replace(adapter(), source={**adapter().source, "name": "Fixture Mistral adapter"})
     report = export.export(tmp_path, made, rules.load(), now=NOW, new_id="a" * 32)
     fixture = json.loads((FIXTURES / "export-report.json").read_text(encoding="utf-8"))
@@ -161,7 +162,7 @@ def test_the_web_fixture_of_an_export_is_what_the_export_reports(tmp_path):
     assert {key: value for key, value in report["round_trip"].items() if key not in numbers} == \
         {key: value for key, value in fixture["round_trip"].items() if key not in numbers}
     for key in numbers:
-        assert report["round_trip"][key] == pytest.approx(fixture["round_trip"][key], rel=1e-9)
+        assert report["round_trip"][key] == pytest.approx(fixture["round_trip"][key], rel=1e-2)
     assert {**report, "round_trip": None, "checks_after": None} == {**fixture, "round_trip": None, "checks_after": None}
     assert [check for check in report["checks_after"] if check["id"] != "round_trip"] == \
         [check for check in fixture["checks_after"] if check["id"] != "round_trip"]
