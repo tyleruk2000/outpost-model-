@@ -30,7 +30,11 @@ export interface OllamaReferenceReply {
   capabilities: string[];
   /** From `/api/show`, as Ollama reports them. */
   details: { family: string | null; format: string | null; parameter_size: string | null; quantization_level: string | null };
-  /** Whether `/api/ps` listed the model before the reply. */
+  /**
+   * Whether `/api/ps` listed the model before the reply. Not whether the reply loaded it: Ollama
+   * loads a model again when it was loaded with other options (another lab's context size), which
+   * `metrics.load_duration` shows.
+   */
   loaded_before: boolean;
   /** `/api/ps` for this model before and after the reply, in bytes as Ollama reports them; null when not listed. */
   memory_before: OllamaMemory | null;
@@ -42,7 +46,10 @@ export interface OllamaReferenceReply {
   };
   done_reason: string | null;
   reply: { content: string; thinking: string };
-  /** The lab server's own clock from sending the chat to Ollama: its first byte, first text and last byte. */
+  /**
+   * The lab server's own clock from just before it connects to send the chat to Ollama: the reply
+   * body's first bytes, the first line with text, and the last byte.
+   */
   lab_clock: { first_byte_ms: number | null; first_token_ms: number | null; total_ms: number };
   conditions: {
     load_before: number[] | null; load_after: number[] | null; platform: string; machine: string; cpu_count: number | null;

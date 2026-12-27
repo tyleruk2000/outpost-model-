@@ -718,7 +718,10 @@ networked session the owner allows; any that cannot be sourced is dropped.
    - `POST /api/edge/ollama-reference` (`model`, `prompt`; the lab's own page only,
      `hosts.require_page`, as other routes that connect to another program) makes four calls and
      nothing else: `/api/show` (details and capabilities; a model with any cloud or remote field
-     is refused here, before any generation), `/api/ps` (was it loaded), one **streamed** reply
+     is refused here, before any generation), `/api/ps` (was it listed in memory; a model another
+     lab loaded with other options, such as a larger context, may be loaded again for the reply,
+     which `load_duration` shows, so phase 4 says "already loaded" only beside `load_duration`),
+     one **streamed** reply
      (greedy, `num_predict` 64, and `think: false` for a model whose capabilities include
      thinking, so the 64 tokens are the answer's), then `/api/ps` again, because a model loaded
      by the reply is listed with its `size` and `size_vram` only afterwards. Streamed rather than
@@ -740,7 +743,11 @@ networked session the owner allows; any that cannot be sourced is dropped.
      other's check and its start; a second reference at once is refused. A training run, the
      knowledge-base lab or a tree growing is recorded (`conditions.overlap`, before and after),
      with the load average before and after.
-   - There is no Stop: the call runs to its end or its limit (4 minutes at most for the reply).
+   - There is no Stop: the call runs to its end or its limit (4 minutes at most for the reply,
+     a minute for each of the three metadata calls, so a bench can be refused for up to 7
+     minutes). It runs on if the page goes away. The shared lock is held only while it checks
+     and starts; what refuses a bench meanwhile is an in-memory flag, cleared on every path
+     (a `finally`), and a restart clears it.
    - `edgeApi.ts` `timeChatReplyThroughLab` sends one Chat reply (greedy, seed 0, 64 tokens at
      most, `measure_inference` on), times it on the browser's clock from just before sending
      to the first step's event and to the last event, and gives `outside_server_ms` (the
