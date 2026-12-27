@@ -21,7 +21,7 @@
  },
  "format": {
   "number_type": "F16",
-  "naming": "base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight",
+  "naming": "base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.weight",
   "unverified": "Tensor names and number type follow PEFT's own adapter files (PEFT 0.18.1); Cloudflare's pages do not state them, so they are not verified against Cloudflare.",
   "metadata": {
    "format": "pt"
@@ -210,7 +210,7 @@
   {
    "id": "tensor_names",
    "label": "Tensor names",
-   "value": "PEFT's own names: base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight",
+   "value": "PEFT's own names: base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.weight",
    "outcome": "not_stated",
    "rule": "Not stated by Cloudflare",
    "facts": [

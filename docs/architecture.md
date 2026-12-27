@@ -888,7 +888,15 @@ it starts nothing and does not import the app.
   the local Ollama's models (`GET /api/outpost-chat/models`) and the coding
   runner's status (`GET /api/coding-runner/status`), all through
   `hosts.require_page`. A GET without it is refused with `page_request_required`
-  and connects nowhere. Downloads that were already
+  and connects nowhere. Train, Run elsewhere connects to `api.cloudflare.com` only
+  from three POSTs carrying the person's account ID and API token
+  (`/api/remote-run/exports/{id}/deploy`, `/api/remote-run/compare` with `side: there`,
+  `/api/remote-run/deploys/{id}/delete`), through `server/modellab/remote_run/cloudflare.py`:
+  an injected transport, no redirects followed, the system's proxy settings ignored,
+  only `https://api.cloudflare.com/client/v4/` addresses, only the headers the plan shows
+  (httpx's own are removed), and overall time and reply-size limits. Those three POSTs also
+  need `X-Modellab-Page: 1` (`require_page`). In the browser tests' lab a stand-in answers
+  instead, and every deploy reply and record says `stand_in`. Its other routes, the plans included, build no client. Downloads that were already
   started can retry and resume later. Guides, scripts and diagram assets are
   served with the local build. [Downloads and tasks](downloads-and-tasks.md)
 - **One rule for what Continue must confirm.** `training/continue_confirmation.py`

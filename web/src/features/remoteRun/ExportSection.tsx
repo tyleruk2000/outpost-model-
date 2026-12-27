@@ -17,7 +17,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
   type ExportCheck, type ExportReport, type RemoteRunAdapters, type RemoteRunExports, type SavedAdapter,
-  remoteRunExportsQuery, startExport,
+  exportReadBackQuery, remoteRunExportsQuery, startExport,
 } from "./api";
 
 const OUTCOMES: Record<ExportCheck["outcome"], string> = {
@@ -54,6 +54,20 @@ function whenMade(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 }
 
+/** Whether the export's two files still have the size and SHA-256 its report recorded, read back now. */
+function ReadBack({ id }: { id: string }) {
+  const query = useQuery(exportReadBackQuery(id));
+  if (query.isPending) return <Loading label="Reading the files back" />;
+  if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
+  const { intact, changed, extra } = query.data;
+  return <p className={intact ? undefined : "run-elsewhere__band"} role="status">
+    {intact ? "Read back now: both files still have the size and SHA-256 recorded when they were written."
+      : <>Read back now: {changed.length ? <>{changed.map(name => <code key={name}>{name} </code>)}no longer {changed.length === 1 ? "has" : "have"} the recorded size and SHA-256. </> : null}
+        {extra.length ? <>The folder also holds {extra.map(name => <code key={name}>{name} </code>)}. </> : null}
+        This export can no longer be planned or deployed; make a new one.</>}
+  </p>;
+}
+
 function ExportCard({ report }: { report: ExportReport }) {
   const trip = report.round_trip;
   const source = report.source;
@@ -75,6 +89,7 @@ function ExportCard({ report }: { report: ExportReport }) {
       </table>
     </TableScroll>
     <p>In the lab's data folder at <code>{report.folder}</code>, to copy for an upload by hand. When it was written, the folder held these two files and nothing else.</p>
+    <ReadBack id={report.id} />
     <p className="run-elsewhere__band">Not verified against Cloudflare: {report.format.unverified}</p>
     <div className="run-elsewhere__trip">
       <h4><GlossaryTerm term="Round trip">Round trip</GlossaryTerm>: {trip.holds ? "holds" : "does not hold"}</h4>

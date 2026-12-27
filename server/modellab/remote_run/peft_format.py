@@ -32,8 +32,9 @@ MAX_HEADER_BYTES = 262144
 # names PEFT's `save_pretrained` writes for the same tensors.
 LAB_NAME = re.compile(r"base_model\.model\.model\.layers\.(\d+)\.(self_attn|mlp)\.([a-z_]+)\.lora_([AB])\.default\.weight")
 EXPORTED_NAME = re.compile(r"base_model\.model\.model\.layers\.(\d+)\.(self_attn|mlp)\.([a-z_]+)\.lora_([AB])\.weight")
-NAMING_RULE = ("base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as "
-               "base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight")
+# Said for both blocks `LAB_NAME` accepts (attention and feed-forward), not only attention.
+NAMING_RULE = ("base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.default.weight is written as "
+               "base_model.model.model.layers.<i>.<self_attn or mlp>.<module>.lora_<A or B>.weight")
 
 _SIZES = {"F16": 2, "F32": 4, "BF16": 2, "F64": 8, "U8": 1, "I64": 8, "I32": 4}
 FLOAT16_MAX = 65504.0

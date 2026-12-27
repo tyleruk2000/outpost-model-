@@ -1,10 +1,12 @@
 /**
- * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 and 2): could an
+ * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 to 3): could an
  * adapter trained here run on Cloudflare Workers AI? The answer comes first, then the
  * smallest real path, each kind of adapter the lab trains, the person's saved ones, the
- * local export (`ExportSection`) and the dated record of Cloudflare's rules every check
- * rests on. Nothing on this page connects out: the rules are a record in the lab, read
- * from Cloudflare's pages on one date, and an export is written in the lab's data folder.
+ * local export (`ExportSection`), the deploy plan, deploy and comparison (`DeploySection`)
+ * and the dated record of Cloudflare's rules every check rests on. The rules are a record
+ * in the lab, read from Cloudflare's pages on one date; an export is written in the lab's
+ * data folder. Only three presses in part 4 connect out, each with the person's own account
+ * ID and token.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +21,7 @@ import {
   type AdapterKind, type Assessment, type Outcome, type RemoteRunAdapters, type Rules,
   longDate, remoteRunAdaptersQuery,
 } from "./api";
+import { DeploySection } from "./DeploySection";
 import { ExportSection } from "./ExportSection";
 import "./remoteRun.css";
 
@@ -237,10 +240,11 @@ export function RunElsewhere({ navigation }: { navigation?: ReactNode }) {
     <LabKinds data={query.data} />
     <Saved data={query.data} retry={() => void query.refetch()} />
     <ExportSection data={query.data} />
+    <DeploySection data={query.data} />
     <Record rules={query.data.rules} />
   </>;
   return <Page title="Run an adapter elsewhere"
-    lede="Could an adapter trained here run on Cloudflare Workers AI? Checked against Cloudflare's published rules as recorded on one date. Nothing on this page connects out.">
+    lede="Could an adapter trained here run on Cloudflare Workers AI? Checked against Cloudflare's published rules as recorded on one date. Only Send to Cloudflare, Run on Workers AI and Delete it on Cloudflare connect out, each when you press it, with your own Cloudflare account.">
     {navigation}
     <div className="run-elsewhere">{body}</div>
   </Page>;

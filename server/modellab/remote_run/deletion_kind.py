@@ -2,8 +2,9 @@
 `modellab.deletion` by `deletion_kinds.py` (lab-4gh.10, phase 2).
 
 One deletion removes one export folder, `remote-run/exports/<id>/` (its two files and its
-report). Nothing was sent anywhere when it was made, so there is nothing outside the lab
-to remove. No export is deleted while one is being written.
+report), readable or damaged. It deletes nothing on Cloudflare: a fine-tune deployed from
+the export stays on the account, and its deploy record stays in the lab, where Delete on
+Workers AI removes it (Train, Run elsewhere). No export is deleted while one is being written.
 """
 from contextlib import contextmanager
 
@@ -28,12 +29,13 @@ def _name(report: dict) -> str:
 
 
 def _listing(state, item_id: str) -> list[Item]:
-    if not export.ID.fullmatch(item_id):
+    """Any export folder, readable or not: one whose report is damaged still counts against
+    the exports' room (`export.usage`), so it must be deletable too."""
+    if not export.ID.fullmatch(item_id) or item_id not in export.folder_ids(state.data_dir):
         raise _unknown(item_id)
     report = next((report for report in export.list_exports(state.data_dir) if report["id"] == item_id), None)
-    if report is None:
-        raise _unknown(item_id)
-    return [Item(NOUN, item_id, _name(report), (*export.ROOT, item_id))]
+    name = _name(report) if report is not None else f"Export for Workers AI {item_id} (its report cannot be read)"
+    return [Item(NOUN, item_id, name, (*export.ROOT, item_id))]
 
 
 def _working(state, item_id: str) -> str | None:
@@ -56,9 +58,9 @@ def _catalogue(state) -> list[dict]:
     from modellab import deletion
 
     rows = []
-    for report in export.list_exports(state.data_dir):
+    for item_id in export.folder_ids(state.data_dir):
         try:
-            item = deletion.measure(state.data_dir, _listing(state, report["id"])[0])
+            item = deletion.measure(state.data_dir, _listing(state, item_id)[0])
         except LabError:
             continue
         if item is not None:

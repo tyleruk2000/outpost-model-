@@ -75,6 +75,23 @@ it("shows the server's error for the saved exports with a retry", async () => {
   await waitFor(() => expect(net.mock.calls.length).toBeGreaterThan(calls));
 });
 
+it("reads each saved export's files back and says whether they are still intact", async () => {
+  const one = `${EXPORTS}/${report.id}`;
+  const saved = { body: { ...noExports, exports: [report], usage: { ...noExports.usage, count: 1, bytes: 9_000 } } };
+  mount({ [EXPORTS]: saved, [one]: { body: { ...report, intact: true, changed: [], extra: [] } } });
+  const card = (await screen.findByRole("heading", { name: "Fixture Mistral adapter ffffffffffff, step 12" })).closest("li")!;
+  expect(await within(card).findByText("Read back now: both files still have the size and SHA-256 recorded when they were written.")).toBeVisible();
+});
+
+it("says when a saved export's files no longer match their report", async () => {
+  const one = `${EXPORTS}/${report.id}`;
+  const saved = { body: { ...noExports, exports: [report], usage: { ...noExports.usage, count: 1, bytes: 9_000 } } };
+  mount({ [EXPORTS]: saved, [one]: { body: { ...report, intact: false, changed: ["adapter_model.safetensors"], extra: ["notes.txt"] } } });
+  const card = (await screen.findByRole("heading", { name: "Fixture Mistral adapter ffffffffffff, step 12" })).closest("li")!;
+  await waitFor(() => expect(card).toHaveTextContent(
+    "Read back now: adapter_model.safetensors no longer has the recorded size and SHA-256. The folder also holds notes.txt . This export can no longer be planned or deployed; make a new one."));
+});
+
 it("shows a saved export's two files with their sizes and SHA-256, its round trip and every check", async () => {
   const user = userEvent.setup();
   mount({ [EXPORTS]: { body: { ...noExports, exports: [report], usage: { ...noExports.usage, count: 1, bytes: 9_000 } } } });

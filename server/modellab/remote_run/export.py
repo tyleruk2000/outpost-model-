@@ -113,7 +113,7 @@ def _layers(tensors) -> tuple[dict, list[str]]:
     return groups, strangers
 
 
-def _planned(adapter: LabAdapter, rules: Rules):
+def plan_files(adapter: LabAdapter, rules: Rules):
     """The two files' contents if every check passes, and the checks made before writing."""
     checks = []
     accepted = rules.accepted(adapter.base_repository)
@@ -319,7 +319,7 @@ def export(data_dir, adapter: LabAdapter, rules: Rules, *, now=None, new_id=None
 
 
 def _export(data_dir, adapter, rules, now, export_id) -> dict:
-    files, config, converted, before = _planned(adapter, rules)
+    files, config, converted, before = plan_files(adapter, rules)
     failed = [check for check in before if check["outcome"] == "fail"]
     planned_bytes = sum(len(data) for data in files.values())
     room = usage(data_dir)
@@ -378,6 +378,15 @@ def _export(data_dir, adapter, rules, now, export_id) -> dict:
     return report
 
 
+def folder_ids(data_dir) -> list[str]:
+    """The id of every export folder, whether or not its report can be read, in name order."""
+    try:
+        with _folder(data_dir) as root:
+            return sorted(name for name in root.names() if ID.fullmatch(name))
+    except FileNotFoundError:
+        return []
+
+
 def list_exports(data_dir) -> list[dict]:
     """Every readable export's report, newest first; a damaged one is left out and hides no other."""
     found = []
@@ -433,6 +442,24 @@ def read_export(data_dir, export_id: str) -> dict:
     except (FileNotFoundError, ValueError, KeyError, TypeError, UnsafeFile):
         raise _unknown(export_id) from None
     return {**report, "intact": not changed and not extra, "changed": changed, "extra": extra}
+
+
+def read_files(data_dir, export_id: str) -> tuple[dict, dict[str, bytes]]:
+    """An intact export's report and its two files' bytes, each checked against the size and
+    SHA-256 it recorded; refused when anything differs (`read_export`'s `intact`)."""
+    report = read_export(data_dir, export_id)
+    if not report["intact"]:
+        raise LabError("remote_run_export_changed", "The export's files are not the ones it recorded.",
+                       "Make a new export. Nothing was sent.", status=409)
+    found = {}
+    with _folder(data_dir) as root, root.folder(export_id) as one, one.folder(FILES) as files:
+        for item in report["files"]:
+            data = _read_bounded(files, item["name"], item["bytes"])
+            if len(data) != item["bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+                raise LabError("remote_run_export_changed", f"{item['name']} changed while it was read.",
+                               "Make a new export. Nothing was sent.", status=409)
+            found[item["name"]] = data
+    return report, found
 
 
 def _unknown(export_id: str) -> LabError:

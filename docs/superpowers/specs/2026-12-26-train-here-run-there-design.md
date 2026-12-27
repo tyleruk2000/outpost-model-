@@ -337,7 +337,10 @@ adapter the button is absent and the reason is shown instead.
   ID shown), headers (`Authorization: Bearer ••••` and the last four characters),
   the JSON body or the form fields with file name, size and SHA-256. Also: "This
   creates a fine-tune named `modellab-<run>-step-<n>` on your account. Cloudflare allows
-  100; you have used: unknown until you press Deploy."
+  100; you have used: unknown." (Phase 3 as built says the lab does not know: it asks
+  Cloudflare nothing before or during a deploy. The plan also lists the headers the client
+  adds to every request, `User-Agent: modellab`, `Accept: application/json` and
+  `Accept-Encoding: identity`, and the client sends no other; review of 27 December 2026.)
 - **Deploy** is enabled only while the plan on screen is the plan the server holds (the
   request carries the plan's SHA-256). A confirmation states the address host and the
   bytes to be sent. Progress per request; each reply's status and Cloudflare's error
@@ -356,7 +359,10 @@ deploying (progress, Stop does not unsend a request already sent, and says so); 
 failed (which request, Cloudflare's status and its message cleaned of secrets, what was
 already created on the account and how to delete it); offline (a connection error says
 the lab could not reach `api.cloudflare.com`, nothing else). Keyboard: every control in
-reading order, the plan list is a real list, the confirmation is a dialog that traps
+reading order, the plan list is a real list (phase 3 as built: the confirmation is the
+lab's in-page question, `AskFirst`, as every other "ask first" in the lab: its heading takes
+focus, Escape or Not now closes it and gives focus back, and no stray Enter confirms it,
+since the focused heading has no action), the confirmation was designed as a dialog that traps
 focus and returns it. Both themes, tokens only.
 
 ## One worked example, end to end
@@ -493,7 +499,13 @@ fine-tune UUID.
   SHA-256 only, each request's method, path with `<account>` placeholder, status, time
   in milliseconds, the fine-tune name in full (settled point (b)), the fine-tune id as a SHA-256 plus its last four
   characters for display, created and deleted times). Never the token.
-- `compares/<id>.json`: the table above, the prompt, the replies, the settings.
+- `compares/<id>.json`: the table above, the prompt, the replies, the settings. **Not
+  built in phase 3, by decision of its review (27 December 2026):** a comparison is shown
+  on the page and not saved. Until phase 4 the two sides are different models (here a tiny
+  random-weight model with Mistral's layout, there Mistral 7B), so a saved table would keep
+  numbers that teach nothing about the adapter, and reply text from Cloudflare that the lab
+  has no use for. Phase 4, with the real base on both sides, decides whether to keep them,
+  and phase 6's recorded evidence holds the one comparison the lesson shows.
 - All written whole with the lab's durable write, as the agents lab does.
 
 ### Web
