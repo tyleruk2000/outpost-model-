@@ -97,7 +97,7 @@ def _example_rule(raw: bytes) -> dict | None:
     anything it does not accept."""
     try:
         value = json.loads(raw)
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):  # as requests.check catches them
         return None
     messages = value.get("messages") if isinstance(value, dict) else None
     example = experiments.EXAMPLE["body"]["messages"]

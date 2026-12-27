@@ -226,6 +226,19 @@ def test_the_worked_examples_question_is_checked_with_its_rule_and_no_other_requ
     assert lab.client.get(f"/api/gateway/requests/{refused.headers['x-gateway-request']}").json()["request"]["check"] is None
 
 
+def test_a_deeply_nested_body_is_refused_and_logged_not_a_server_error(gw):
+    """Looking for the worked example reads the body before the gateway's own check; JSON
+    nested past Python's recursion limit must reach that check (422, a logged line), not
+    end the request with a server error."""
+    lab, fake = gw
+    routed(lab, limit={"capacity": 10})
+    sent = send(lab, raw=b"[" * 200_000, caller="my-script")
+    assert sent.status_code == 422
+    line = lab.client.get(f"/api/gateway/requests/{sent.headers['x-gateway-request']}").json()["request"]
+    assert (line["outcome"], line["check"]) == ("refused_request", None)
+    assert fake.seen == []
+
+
 def test_the_fourth_request_from_one_caller_is_limited_with_retry_after(gw):
     lab, fake = gw
     routed(lab)
