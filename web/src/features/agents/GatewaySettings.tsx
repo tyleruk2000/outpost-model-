@@ -4,7 +4,7 @@
  * `settings.json` through `PUT /api/gateway/settings` and sends nothing to Ollama.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import type { Connection } from "./api";
@@ -27,6 +27,10 @@ export function routeProblem(model: RoutedModel, connection: Connection | undefi
 export function GatewaySettingsForm({ gateway, connection, locked }: { gateway: GatewayOverview; connection: Connection | undefined; locked: string | null }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<GatewaySettings>(gateway.settings);
+  // When the saved settings change (this form's Save, or another tab's), the form shows them; a read
+  // that finds them unchanged keeps what the person is editing.
+  const savedText = JSON.stringify(gateway.settings);
+  useEffect(() => { setDraft(JSON.parse(savedText) as GatewaySettings); }, [savedText]);
   const save = useMutation({ mutationFn: saveGatewaySettings, onSuccess: saved => {
     setDraft(saved.settings);
     void client.invalidateQueries({ queryKey: gatewayOverviewKey });

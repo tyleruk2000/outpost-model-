@@ -71,7 +71,7 @@ export function GatewayTab({ connection }: { overview: Overview; connection: Con
   const sections: GatewaySection[] = [
     { id: "ag-gw-what", title: "What a gateway is for", body: <Purpose gateway={g} /> },
     { id: "ag-gw-settings", title: "The gateway’s settings", body: <>
-      <GatewaySettingsForm key={JSON.stringify(g.settings)} gateway={g} connection={connection} locked={locked} />
+      <GatewaySettingsForm gateway={g} connection={connection} locked={locked} />
       <p className="ag-note">The front door’s address and a curl command are under <a href="#ag-gw-terminal">Try it from a terminal</a>.</p>
     </> },
     { id: "ag-gw-send", title: "Send one request", body: <>

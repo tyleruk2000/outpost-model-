@@ -100,7 +100,9 @@ it("links each of the lesson's terms to its glossary entry", async () => {
 
 it("saves a route from the models Connect listed, and saving sends nothing to Ollama", async () => {
   const saved: unknown[] = [];
-  fakeFetch(routes({ [`PUT ${gw}/settings`]: init => { saved.push(JSON.parse(String(init?.body))); return { body: fixture.settings_saved }; } }, fresh));
+  // The overview read after saving holds the saved settings, as the real server's does: the form and its "Saved" line stay.
+  fakeFetch(routes({ [`PUT ${gw}/settings`]: init => { saved.push(JSON.parse(String(init?.body))); return { body: fixture.settings_saved }; },
+    [gw]: () => ({ body: saved.length ? { ...fresh, settings: fixture.settings_saved.settings } : fresh }) }));
   draw();
   await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
   const settings = section("The gateway’s settings");
