@@ -84,15 +84,32 @@ def test_every_variant_has_a_file_whose_size_is_measured_and_worked_out(made, tr
     assert not any(path.name.startswith(store.STAGING_PREFIX) for path in store.root(trained_lab.data_dir).iterdir())
 
 
-def test_the_32_bit_loss_is_the_runs_own_validation_loss_on_the_cpu(made, trained_run):
+def test_the_32_bit_loss_is_the_runs_own_validation_loss_on_the_cpu(made, trained_run, trained_lab):
     saved, _ = made
     measured = saved["quality"][trained_run["id"]]
     check = measured["recorded_check"]
-    # The same device adds the same numbers in the same order: the match is exact.
-    assert check["evaluated_on"] == "cpu" and check["tolerance"] == quality.CPU_TOLERANCE == 0.0
-    assert check["within"] and check["difference"] == 0.0 and check["tolerance_basis"].startswith("exact"), check
-    assert measured["variants"]["f32"]["held_back_loss"] == trained_run["last_val_loss"]
+    assert check["evaluated_on"] == "cpu" and check["within"], check
     assert measured["variants"]["f32"]["chunked"] is False
+    from modellab.training.environment import read_environment
+
+    environment = read_environment(trained_lab.data_dir, trained_run["id"])
+    import platform
+
+    # A run made through the routes records its environment, so on the Mac where it was
+    # measured the exact rule applies and is tested here, not skipped.
+    assert environment is not None
+    if (platform.system(), platform.machine()) == quality.THREADS_MEASURED_ON:
+        assert quality.environment_matches(environment, 1)
+    if quality.environment_matches(environment, 1):
+        # The same build adds the same numbers in the same order: the match is exact.
+        assert check["environment_matches"] is True
+        assert check["tolerance"] == quality.CPU_TOLERANCE == 0.0
+        assert check["difference"] == 0.0 and check["tolerance_basis"].startswith("exact"), check
+        assert measured["variants"]["f32"]["held_back_loss"] == trained_run["last_val_loss"]
+    else:
+        # Another thread count on a platform where that was not measured (GitHub's Linux runner).
+        assert check["environment_matches"] is False
+        assert check["tolerance"] == quality.UNMEASURED_TOLERANCE and check["tolerance_basis"].startswith("not")
     assert measured["windows"] == {"batches": 20, "batch_size": trained_run["config"]["batch_size"],
                                    "context": trained_run["config"]["block_size"],
                                    "seed": trained_run["config"]["seed"] + 1}
@@ -392,7 +409,6 @@ def test_memory_is_read_in_the_right_unit_for_this_platform(made):
                 assert peak["unit"] == "KiB" and peak["bytes"] == 1024 * peak["ru_maxrss"]
             # The peak is at least what was resident after the build (both in bytes).
             assert peak["bytes"] >= memory["rss_after_build_bytes"] > 0
-            assert memory["model_added_bytes"] == memory["rss_after_build_bytes"] - memory["rss_after_imports_bytes"]
             assert memory["mps"] is None
 
 
@@ -509,3 +525,79 @@ def test_the_work_limits_grow_with_the_cost_of_attention_not_only_parameters():
     assert set(bench.QUALITY_RATE) == {variant.id for variant in variants.VARIANTS}
     config = GPTConfig(vocab_size=58, n_layer=2, n_head=2, n_embd=64, block_size=64, dropout=0.0)
     assert bench.timing_limit("f32", config, 107_904, 32, "mps") > bench.timing_limit("f32", config, 107_904, 32, "cpu")
+
+
+# ---------------------------------------------------------------- review of phase 2 (26 December 2026)
+
+def _environment(**changes):
+    import platform
+
+    here = {"torch_version": torch.__version__, "operating_system": platform.system(),
+            "machine": platform.machine(), "threads": 6}
+    return {**here, **changes}
+
+
+def test_exact_is_required_only_where_the_run_was_evaluated_with_this_build():
+    import platform
+
+    on_measured_mac = (platform.system(), platform.machine()) == ("Darwin", "arm64")
+    assert quality.environment_matches(_environment(threads=1), 1)
+    # Another PyTorch, operating system or processor type adds in another order: not measured.
+    for changed in ({"torch_version": "0.0.0"}, {"operating_system": "Plan 9"}, {"machine": "sparc"}):
+        assert not quality.environment_matches(_environment(**changed), 1), changed
+    assert not quality.environment_matches(None, 1)
+    # Another thread count was measured to give the same sums on the owner's Mac only.
+    assert quality.environment_matches(_environment(threads=6), 1) is on_measured_mac
+    tolerance, basis = quality.tolerance_for("cpu", False, 3.0, environment_matches=False)
+    assert tolerance == quality.UNMEASURED_TOLERANCE and basis.startswith("not measured")
+    tolerance, basis = quality.tolerance_for("mps", False, 3.0, environment_matches=False)
+    assert tolerance == quality.UNMEASURED_TOLERANCE and basis.startswith("not measured")
+
+
+def test_every_repetition_records_what_else_was_working_around_it(made):
+    saved, _ = made
+    for row in saved["variants"]:
+        for rep in row.get("timing", {}).get("repetitions", []):
+            assert set(rep["overlap"]) == {"before", "after"}
+            for seen in rep["overlap"].values():
+                assert set(seen) == {"training", "knowledge"} and all(isinstance(v, bool) for v in seen.values())
+
+
+def test_what_the_model_added_leaves_out_the_file_bytes_the_child_holds(made):
+    saved, _ = made
+    for row in saved["variants"]:
+        for rep in row.get("timing", {}).get("repetitions", []):
+            memory = rep["memory"]
+            assert memory["rss_after_receiving_bytes"] >= memory["rss_after_imports_bytes"] > 0
+            assert memory["model_added_bytes"] == memory["rss_after_build_bytes"] - memory["rss_after_receiving_bytes"]
+
+
+def test_a_failed_timing_child_is_recorded_and_a_stop_during_the_ladder_keeps_nothing(trained_run, trained_lab,
+                                                                                     monkeypatch):
+    original = host.run_child
+
+    def failing(request, *args, **kwargs):
+        if request["mode"] == "timing" and request["variant"] == "f16":
+            raise protocol.failure("edge_failed")
+        return original(request, *args, **kwargs)
+
+    monkeypatch.setattr(bench, "REPETITIONS", 1)
+    monkeypatch.setattr(bench, "WARM_REPLIES", 1)
+    monkeypatch.setattr(host, "run_child", failing)
+    saved = bench.make_bench(trained_lab.data_dir, {"run_ids": [trained_run["id"]]}, new_job())
+    rows = {row["id"]: row for row in saved["variants"]}
+    assert rows["f16"]["timing"]["code"] == "edge_failed" and rows["f16"]["timing"]["repetitions"] == []
+    assert len(rows["f32"]["timing"]["repetitions"]) == 1
+    shutil.rmtree(store.root(trained_lab.data_dir) / saved["id"])
+
+    job = new_job()
+
+    def stopping(request, *args, **kwargs):
+        if request["mode"] == "timing":
+            job.stop.set()
+        return original(request, *args, **kwargs)
+
+    monkeypatch.setattr(host, "run_child", stopping)
+    with pytest.raises(FitCancelled):
+        bench.make_bench(trained_lab.data_dir, {"run_ids": [trained_run["id"]]}, job)
+    assert not any(path.name.startswith(store.STAGING_PREFIX) for path in store.root(trained_lab.data_dir).iterdir())

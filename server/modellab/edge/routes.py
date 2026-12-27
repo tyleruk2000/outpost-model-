@@ -26,7 +26,9 @@ class Start(BaseModel):
     run_ids: list[RunId] = Field(min_length=1, max_length=bench.MAX_RUNS)
     step: int | None = Field(default=None, ge=0)
     device: Literal["cpu", "mps"] = "cpu"
-    threads: Literal[1, 4] = 1
+    # A strict whole number, then 1 or 4 (`bench.check_body`): `Literal[1, 4]` would take
+    # `true` and `4.0` as equal to 1 and 4.
+    threads: Annotated[int, Field(strict=True)] = 1
     prompt: str | None = Field(default=None, max_length=bench.MAX_PROMPT_CHARACTERS)
     confirm_private: bool = False
 

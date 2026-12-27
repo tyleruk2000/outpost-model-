@@ -141,7 +141,9 @@ def test_a_bench_through_the_routes_is_saved_whole_and_listed(trained_run, train
 def test_bad_bodies_are_refused_before_a_job_starts(trained_run, trained_lab):
     for body in ({"run_ids": []}, {"run_ids": ["nope"]}, {"run_ids": [trained_run["id"]], "threads": 2},
                  {"run_ids": [trained_run["id"]], "device": "cuda"}, {"run_ids": [trained_run["id"]], "extra": 1},
-                 {"run_ids": [trained_run["id"]], "step": -1}, {"run_ids": [trained_run["id"]], "prompt": "x" * 2001}):
+                 {"run_ids": [trained_run["id"]], "step": -1}, {"run_ids": [trained_run["id"]], "prompt": "x" * 2001},
+                 {"run_ids": [trained_run["id"]], "threads": True}, {"run_ids": [trained_run["id"]], "threads": 4.0},
+                 {"run_ids": [trained_run["id"], trained_run["id"]]}, {"run_ids": [trained_run["id"]], "step": True}):
         reply = trained_lab.client.post("/api/edge/benches", json=body)
         assert reply.status_code == 422, body
     assert trained_lab.app.state.edge.job is None or trained_lab.app.state.edge.job.status["state"] != "running"

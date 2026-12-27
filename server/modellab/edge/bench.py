@@ -331,11 +331,17 @@ def make_bench(data_dir: Path, body: dict, job, *, observe=None) -> dict:
     data_dir = Path(data_dir)
     overlap = {"training": False, "knowledge": False}
 
+    def look() -> dict:
+        """What else is working now; also added to the bench's record of what was seen at any point."""
+        seen = {key: bool(value) for key, value in observe().items()} if observe is not None else {
+            "training": False, "knowledge": False}
+        for key, value in seen.items():
+            overlap[key] = overlap.get(key, False) or value
+        return seen
+
     def stage(name, done=0, total=0):
         job.check_stop()
-        if observe is not None:
-            for key, value in observe().items():
-                overlap[key] = overlap.get(key, False) or bool(value)
+        look()
         job.progress(name, done, total)
 
     stage("opening")
@@ -388,7 +394,7 @@ def make_bench(data_dir: Path, body: dict, job, *, observe=None) -> dict:
             quality_rows[run.id] = _measure(runs, run, step, adapter.model, made, windows, shared,
                                             prompt if index == 0 else windows.default_prompt, request["threads"],
                                             stage, job)
-        _ladder(making, first_adapter.model, first_made, prompt, request, stage, job)
+        _ladder(making, first_adapter.model, first_made, prompt, request, stage, job, look)
         bench = {
             "version": VERSION, "id": bench_id, "made_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "runs": [row for *_rest, row in opened],
@@ -481,7 +487,8 @@ def _measure(runs, run, step, model, made, windows, shared, prompt, threads, sta
             if "greedy_ids" in row:
                 row["first_difference"] = first_difference(row["greedy_ids"], reference_ids)
     f32 = measured.get("f32", {})
-    check = (quality.recorded_check(runs, run, step, f32["held_back_loss"], chunked=f32.get("chunked", False))
+    check = (quality.recorded_check(runs, run, step, f32["held_back_loss"], chunked=f32.get("chunked", False),
+                                    threads=threads)
              if "held_back_loss" in f32 else None)
     return {"windows": {**windows.shape(), "seed": windows.seed}, "variants": measured, "recorded_check": check}
 
@@ -499,8 +506,12 @@ def _repetition(number: int, measured: dict) -> dict:
             "load_after": measured["load_after"]}
 
 
-def _ladder(making, model, made, prompt, request, stage, job) -> None:
-    """The cold-start ladder of each made variant of the followed run, added to its row as `timing`."""
+def _ladder(making, model, made, prompt, request, stage, job, look) -> None:
+    """The cold-start ladder of each made variant of the followed run, added to its row as `timing`.
+
+    `look()` says whether a training run or the knowledge-base lab is working now; it is
+    read just before and just after each repetition and kept with it (`overlap`).
+    """
     config, parameters, device = model.config, model.parameter_count(), request["device"]
     available = [entry for entry, raw in made if raw is not None]
     total = len(available) * REPETITIONS
@@ -521,9 +532,11 @@ def _ladder(making, model, made, prompt, request, stage, job) -> None:
         try:
             for repetition in range(REPETITIONS):
                 stage("timing", number * REPETITIONS + repetition, total)
+                before = look()
                 measured = host.run_timing(child_request, making, entry["file"], check_stop=job.check_stop,
                                            timeout=limit)
-                repetitions.append(_repetition(repetition + 1, measured))
+                repetitions.append(_repetition(repetition + 1, measured) | {"overlap": {"before": before,
+                                                                                         "after": look()}})
         except LabError as error:
             if error.code == "edge_not_started":
                 raise

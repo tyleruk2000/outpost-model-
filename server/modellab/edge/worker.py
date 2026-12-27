@@ -19,7 +19,9 @@ the model, builds it again from the bytes it still holds (`rebuilt_ms`) and make
 token again (`first_token_again_ms`); then it makes `warm_replies` greedy replies from
 the built model. Each rung has its wall and processor milliseconds; `marks` gives each
 rung's end in milliseconds from the ready byte, so their order can be checked. Memory:
-resident memory after the imports and after the first build (psutil), the peak from
+resident memory after the imports, after receiving the bytes and after the first build
+(psutil; what the model added is the last less the one before, so the file's bytes the
+process holds are not counted as the model), the peak over the process's life from
 `getrusage` with its unit (bytes on macOS, KiB on Linux), and on MPS PyTorch's own
 figures after the first build.
 """
@@ -257,8 +259,8 @@ def _build(variant_raw: bytes, variant_id: str, config: GPTConfig, engine, devic
     return model
 
 
-def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[float, float], at_imports: int | None
-            ) -> dict:
+def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[float, float], at_imports: int | None,
+            at_receiving: int | None = None) -> dict:
     """The cold-start ladder of one variant in this new process, then its warm replies.
 
     `origin` is the wall clock just after the ready byte was written; `received` is the
@@ -296,6 +298,7 @@ def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[fl
     mark("model_built_ms", *clock.lap())
     after_build = _rss()
     mps = _mps_memory() if device == "mps" else None
+    clock.lap()  # the memory readings above are in no rung
     first = _first_token(model, prompt)
     mark("first_token_ms", first, clock.lap()[1])
     # The loaded process: drop the model, then build it again from the bytes this
@@ -305,7 +308,8 @@ def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[fl
     if device == "mps":
         torch.mps.empty_cache()
     clock.lap()
-    rebuilding = time.perf_counter()
+    # The same instant the rebuild's own rung starts from, so the span is never shorter than its parts.
+    rebuilding = clock.wall
     model = _build(variant_raw, variant_id, config, engine, device)
     mark("rebuilt_ms", *clock.lap())
     again = _first_token(model, prompt)
@@ -321,8 +325,9 @@ def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[fl
     peak = max_rss()
     return {"mode": "timing", "variant": variant_id, "device": device, "rungs": rungs, "cpu_ms": cpu,
             "marks": marks, "warm": replies,
-            "memory": {"rss_after_imports_bytes": at_imports, "rss_after_build_bytes": after_build,
-                       "model_added_bytes": (after_build - at_imports) if None not in (after_build, at_imports)
+            "memory": {"rss_after_imports_bytes": at_imports, "rss_after_receiving_bytes": at_receiving,
+                       "rss_after_build_bytes": after_build,
+                       "model_added_bytes": (after_build - at_receiving) if None not in (after_build, at_receiving)
                        else None,
                        "max_rss": peak, "mps": mps},
             "threads": torch.get_num_threads(), "torch": torch.__version__}
@@ -349,7 +354,7 @@ def _run(ready: _Clock | None = None, at_imports: int | None = None) -> bytes:
     if request["mode"] == "timing":
         if reference_size or window_size:
             raise Failure("edge_request")
-        report = _timing(request, variant_raw, origin, received, at_imports)
+        report = _timing(request, variant_raw, origin, received, at_imports, _rss())
     else:
         report = _quality(request, reference_raw, variant_raw, window_raw)
     data = json.dumps(report, allow_nan=False).encode()

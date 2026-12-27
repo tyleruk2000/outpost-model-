@@ -14,6 +14,7 @@ and the last), the 32-bit variant's loss is compared with that record.
 """
 
 import math
+import platform
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,6 +50,13 @@ SHARED_BATCH_SIZE = 8
 #   one that leaves the loss as it was, is not found by this check.
 # - CUDA was not measured, and not every run records its device: those keep the wide
 #   bound phase 1 set (`UNMEASURED_TOLERANCE`), and the check says it was not measured.
+# - All of the above was measured with one PyTorch build on one kind of machine (macOS on
+#   Apple silicon). Another PyTorch version, operating system or processor type, or
+#   another thread count where that was not measured (an x86 BLAS may split its sums by
+#   thread), can add in another order, so exact and the measured bound apply only where
+#   the run's `environment.json` records this bench's PyTorch version, operating system
+#   and processor type (`environment_matches`); otherwise the bound is the unmeasured
+#   one, said so, rather than a correct run reported as differing (review, 26 December).
 CPU_TOLERANCE = 0.0
 RELATIVE_TOLERANCE = 4 * 2.0**-23
 UNMEASURED_TOLERANCE = 1e-4
@@ -130,8 +138,32 @@ def evaluated_on(run: RunInfo) -> str | None:
     return device if device in ("cpu", "mps", "cuda") else None
 
 
-def tolerance_for(device: str | None, chunked: bool, recorded: float) -> tuple[float, str]:
+# Where 1, 4 and 8 threads were measured to give the same sums (the owner's Mac).
+THREADS_MEASURED_ON = ("Darwin", "arm64")
+OTHER_BUILD = ("not measured: the run did not record its PyTorch version, operating system and processor type, "
+               "or they differ from this bench's, or it used another thread count where that was not measured")
+
+
+def environment_matches(environment: dict | None, threads: int) -> bool:
+    """Whether the run's recorded environment is this bench's build, so the measured bounds apply.
+
+    `environment` is the run's `environment.json` (`training/environment.py`), or None;
+    `threads` is the bench's quality child's thread count.
+    """
+    if not isinstance(environment, dict):
+        return False
+    here = (platform.system(), platform.machine())
+    if (environment.get("torch_version") != str(torch.__version__)
+            or (environment.get("operating_system"), environment.get("machine")) != here):
+        return False
+    return environment.get("threads") == threads or here == THREADS_MEASURED_ON
+
+
+def tolerance_for(device: str | None, chunked: bool, recorded: float, *, environment_matches: bool = True
+                  ) -> tuple[float, str]:
     """The bound for the 32-bit loss against the run's record, and in words what it rests on."""
+    if device in ("cpu", "mps") and not environment_matches:
+        return UNMEASURED_TOLERANCE, OTHER_BUILD
     if device == "cpu" and not chunked:
         return CPU_TOLERANCE, "exact: the same device adds the same numbers in the same order"
     if device == "cpu":
@@ -145,7 +177,8 @@ def tolerance_for(device: str | None, chunked: bool, recorded: float) -> tuple[f
     return UNMEASURED_TOLERANCE, "not measured: no difference was measured for this device"
 
 
-def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float, *, chunked: bool = False) -> dict:
+def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float, *, chunked: bool = False,
+                   threads: int = 1) -> dict:
     """The 32-bit loss against the run's own validation loss at `step`, where the run recorded one."""
     rows = [row for row in store.read_metrics(run.id) if row.get("type") == "run.eval" and row.get("step") == step]
     recorded = rows[-1].get("val_loss") if rows else None
@@ -154,7 +187,11 @@ def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float, *,
         return {"recorded_validation_loss": None, "evaluated_on": device,
                 "reason": f"The run recorded no evaluation at step {step}; it evaluates every "
                           f"{run.config.get('eval_interval')} steps and at its last."}
-    tolerance, basis = tolerance_for(device, chunked, recorded)
+    from modellab.training.environment import read_environment
+
+    matches = environment_matches(read_environment(store.root.parent, run.id), threads)
+    tolerance, basis = tolerance_for(device, chunked, recorded, environment_matches=matches)
     difference = abs(measured - recorded)
     return {"recorded_validation_loss": recorded, "evaluated_on": device, "difference": difference,
-            "tolerance": tolerance, "tolerance_basis": basis, "within": difference <= tolerance}
+            "tolerance": tolerance, "tolerance_basis": basis, "environment_matches": matches,
+            "within": difference <= tolerance}
