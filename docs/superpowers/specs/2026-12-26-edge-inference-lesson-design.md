@@ -338,10 +338,10 @@ real run of it on the owner's Mac and the page's example then shows those number
 | First token | Child: from calling `generate` to its first `GenStep`; on MPS, the first call includes PyTorch's own first-use work, so cold and warm are shown apart | Measured |
 | Later tokens per second | Child: (tokens − 1) over the time from the first to the last `GenStep`, as `generationSpeed.ts` defines it | Measured |
 | Repetitions | 3 new processes per variant, 5 warm replies in each (`call`) | Median and range of the measured values |
-| Peak resident memory | Child: `resource.getrusage(RUSAGE_SELF).ru_maxrss` (bytes on macOS, KiB on Linux) and `psutil` RSS after imports and after the model is built; their difference is shown as "what the model added" | Measured |
+| Peak resident memory | Child: `resource.getrusage(RUSAGE_SELF).ru_maxrss` (bytes on macOS, KiB on Linux) and `psutil` RSS after imports, after the bytes are received and after the model is built; the last less the one before is shown as "what the model added" (so the file's bytes the child holds are not counted as the model; phase 2 review) | Measured |
 | MPS memory | Child: `torch.mps.current_allocated_memory()` and `driver_allocated_memory()` after building | Measured; unified memory may be counted twice if added to RSS, said on screen |
 | Processor time | Child: `time.process_time()` beside wall time per rung | Measured |
-| Conditions | `os.getloadavg()` before and after, thread count, device, PyTorch and Python versions, `platform.machine()`, whether a lab training run or knowledge job was active (the overlap flags Chat already uses) | Recorded with every bench |
+| Conditions | `os.getloadavg()` before and after (the bench and each repetition), thread count, device, PyTorch and Python versions, `platform.machine()`, whether a lab training run or knowledge job was active (the overlap flags Chat already uses; for each repetition, read just before and after it, and for the bench, seen at any stage) | Recorded with every bench and every repetition |
 | File sizes | `stat` of each written file | Measured; beside the worked-out figure |
 | Held-back loss | `estimate_loss` on the run's own windows (`EVAL_BATCHES` 20, seed plus `EVAL_SEED_OFFSET`), run in the quality child at each variant's own number format on the CPU | Measured; the 32-bit figure checked against the run's record where it has one |
 | Top-token agreement, largest score difference | Every position of the same windows, each variant against 32-bit | Measured |
@@ -460,7 +460,13 @@ rounding steps of the loss (4 × 2⁻²³ of it, 1.4e-6 at a loss of 3, about te
 largest measured). That finds a fault that moves the mean loss by more, such as one wrong
 window among 640 whose own loss moved by more than about 0.001; it cannot find a smaller
 one. CUDA and runs that record no device were not measured and keep 1e-4, and the check
-says so (`tolerance_basis`).
+says so (`tolerance_basis`). (Phase 2 review, 26 December 2026: all of this was measured with one PyTorch build on
+macOS on Apple silicon, so exact and the measured bound apply only where the run's
+`environment.json` records the bench's PyTorch version, operating system and processor
+type, and either the same thread count or the Mac where 1, 4 and 8 threads were measured;
+otherwise, as for a run made before that record existed, the bound is 1e-4, labelled not
+measured, and `environment_matches` says which. A correct run on another build, such as
+GitHub's Linux runner at another thread count, is not reported as differing.)
 
 ## Quality: which evaluation the lab already has
 
