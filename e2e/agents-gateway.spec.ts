@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
+import { WIDER } from "./widen-text";
 
 const fixture = JSON.parse(readFileSync(new URL("../web/src/features/agents/gatewayFixture.json", import.meta.url), "utf-8"));
 const gw = "/api/gateway";
@@ -29,9 +30,15 @@ const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", loca
  */
 async function guard(page: Page, baseURL: string, { log = false, damaged = false } = {}) {
   const origin = new URL(baseURL).origin;
-  const state = { sent: [] as string[], real: [] as string[], chats: [] as string[] };
+  const state = { sent: [] as string[], real: [] as string[], chats: [] as string[], elsewhere: [] as string[], anyPost: [] as string[] };
   const answers = [fixture.sends.miss, fixture.sends.hit, fixture.sends.one_space];
-  await page.context().route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  // Every request the page makes, whatever its path: a POST anywhere is counted, not only under the routes faked below.
+  page.on("request", req => { if (req.method() !== "GET") state.anyPost.push(`${req.method()} ${new URL(req.url()).pathname}`); });
+  await page.context().route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    state.elsewhere.push(route.request().url());
+    return route.abort();
+  });
   await page.route(url => url.pathname.startsWith("/api/agents") || url.pathname.startsWith(gw) || url.pathname.startsWith("/api/deletions/agent-gateway"), async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -69,6 +76,11 @@ async function fits(page: Page) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await noPageOverflow(page, width);
   }
+  // Wider text (the suite's own measure, e2e/widen-text.ts) and the reader’s text at one and a half times its size, at 390 px; then back.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const wider = await page.addStyleTag({ content: `${WIDER}\nhtml { font-size: 150% !important; }` });
+  await noPageOverflow(page, 390, "wider text at one and a half times the size");
+  await wider.evaluate(node => node.remove());
 }
 
 const press = async (page: Page, name: string) => {
@@ -85,7 +97,16 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await expect(page.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeAttached();
   await expect(page.getByRole("heading", { name: "5. The request log" })).toBeVisible();
   await expect(page.getByText("Nothing sent from this tab yet")).toBeVisible();
+  await expect(page.getByText("No requests yet: send one").or(page.getByRole("table", { name: /^The request log, newest first/ }))).toBeVisible();
+  // Opening the tab sends nothing but GETs, and nothing polls: no request at all while it sits open.
   expect(state.sent).toEqual([]);
+  expect(state.anyPost).toEqual([]);
+  let later = 0;
+  const count = () => { later += 1; };
+  page.on("request", count);
+  await page.waitForTimeout(3000);
+  page.off("request", count);
+  expect(later).toBe(0);
   await fits(page);
 
   await press(page, "Connect to local Ollama");
@@ -98,16 +119,17 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await ttl.selectOption((await ttl.inputValue()) === "3600" ? "600" : "3600");
   await press(page, "Save the gateway’s settings");
   await expect(page.getByText("Saved. Nothing was sent to Ollama.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Saved. Nothing was sent to Ollama.", { exact: true })).toBeFocused();
   expect(state.real).toEqual([`PUT ${gw}/settings`]);
   // The real server now routes to the saved models.
   await expect(page.getByText(/the first model is qwen3:1\.7b and the fallback qwen3:0\.6b/)).toBeVisible();
 
   await press(page, "Send through the gateway");
-  await expect(page.getByRole("heading", { name: /^Send 1, request g-\d{8}-0002: HTTP 200, answered by the first model$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Send 1, request g-\d{8}-0002: HTTP 200, answered by the first model$/ })).toBeFocused();
   await expect(page.getByLabel("Reply text of send 1", { exact: true })).toHaveText("That is 24 litres a day.");
   await expect(page.getByText(/Code check, by the lab’s code/)).toContainText("passed");
   await press(page, "Send the same again");
-  await expect(page.getByRole("heading", { name: /^Send 2, .*: HTTP 200, answered from the cache$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Send 2, .*: HTTP 200, answered from the cache$/ })).toBeFocused();
   await press(page, "Send with one space added");
   await expect(page.getByRole("heading", { name: /^Send 3, / })).toBeVisible();
   expect(state.chats[1]).toBe(state.chats[0]);
@@ -120,6 +142,7 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await expect(page.getByLabel("The curl command", { exact: true })).toContainText(`${new URL(baseURL!).origin}/api/gateway/chat`);
   await expect(page.getByLabel("The curl command", { exact: true })).toContainText("-H 'content-type: application/json'");
   await fits(page);
+  expect(state.elsewhere).toEqual([]);
 });
 
 test("the log: where each line came from, page lines from the network said plainly, details and kept bytes by keyboard, damage named", async ({ page, baseURL }) => {
@@ -127,10 +150,10 @@ test("the log: where each line came from, page lines from the network said plain
   await page.goto("/agents/gateway");
   const table = page.getByRole("table", { name: /^The request log, newest first/ });
   await expect(table.getByRole("rowheader")).toHaveText(lines.map(l => l.id));
-  await expect(page.getByText(/Some lines with caller page came from the network and not from this tab/)).toBeVisible();
+  await expect(page.getByText(/Some lines with caller page came from the network and are not among this tab’s sends since it was opened/)).toBeVisible();
   const id = fixture.request_miss.request.id;
   const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: id, exact: true }) });
-  await expect(row).toContainText("Caller page, from the network: not sent from this tab.");
+  await expect(row).toContainText("Caller page, from the network, not among this tab’s sends since it was opened.");
   await press(page, `Details of ${id}`);
   await press(page, "Show the bytes attempt 1 sent to Ollama");
   await expect(page.getByLabel(`Attempt 1 of ${id}, request, exact bytes`, { exact: true })).toContainText('"model":"qwen3:1.7b"');
@@ -140,4 +163,5 @@ test("the log: where each line came from, page lines from the network said plain
   await expect(page.getByRole("button", { name: "Delete the gateway’s records", exact: true })).toBeVisible();
   expect(state.sent).toEqual([]);
   await fits(page);
+  expect(state.elsewhere).toEqual([]);
 });
