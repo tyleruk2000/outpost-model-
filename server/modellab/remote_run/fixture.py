@@ -53,7 +53,7 @@ def adapter() -> export.LabAdapter:
 
 def files(rules) -> dict[str, bytes]:
     """The two files an export of the test adapter writes, made in memory; nothing is written."""
-    planned, _, _, checks = export._planned(adapter(), rules)
+    planned, _, _, checks = export.plan_files(adapter(), rules)
     failed = [check["id"] for check in checks if check["outcome"] == "fail"]
     if failed:
         raise ValueError(f"the test adapter fails {', '.join(failed)}")

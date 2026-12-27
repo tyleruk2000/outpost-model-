@@ -53,7 +53,7 @@ def test_the_test_adapter_s_files_are_the_same_on_every_machine():
     files = fixture.files(RULES)
     assert {name: (len(data), hashlib.sha256(data).hexdigest()) for name, data in files.items()} == FIXTURE_FILES
     # Its float16 copy loses nothing: every number is a whole multiple of 2^-14 of at most 1,000.
-    _, _, converted, _ = export._planned(fixture.adapter(), RULES)
+    _, _, converted, _ = export.plan_files(fixture.adapter(), RULES)
     lab = fixture.adapter().tensors
     import struct
     for name, (_, _, data) in lab.items():

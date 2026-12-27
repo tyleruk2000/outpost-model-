@@ -173,7 +173,7 @@ def test_an_eligible_adapter_is_written_as_exactly_the_two_recorded_files(tmp_pa
 
 
 def test_the_report_labels_the_unverified_choices_in_one_place():
-    checks = {check["id"]: check for check in export._planned(adapter(), RULES)[3]}
+    checks = {check["id"]: check for check in export.plan_files(adapter(), RULES)[3]}
     for check_id in ("number_type", "tensor_names"):
         assert checks[check_id]["outcome"] == "not_stated"
         assert checks[check_id]["detail"] == peft_format.UNVERIFIED
@@ -336,7 +336,7 @@ def test_a_hidden_folder_a_killed_export_left_is_never_listed_and_goes_at_the_ne
 
 
 def test_written_files_that_differ_from_the_plan_are_refused_and_removed(tmp_path, monkeypatch):
-    real = export._planned
+    real = export.plan_files
 
     def planned_then_tampered(*args):
         files, config, converted, checks = real(*args)
@@ -345,7 +345,7 @@ def test_written_files_that_differ_from_the_plan_are_refused_and_removed(tmp_pat
         dtype, shape, data = converted[name]
         converted[name] = (dtype, shape, bytes(len(data)))
         return files, config, converted, checks
-    monkeypatch.setattr(export, "_planned", planned_then_tampered)
+    monkeypatch.setattr(export, "plan_files", planned_then_tampered)
     with pytest.raises(export.ExportRefused) as refused:
         export.export(tmp_path, adapter(), RULES, now=NOW)
     failed = {check["id"] for check in refused.value.checks if check["outcome"] == "fail"}

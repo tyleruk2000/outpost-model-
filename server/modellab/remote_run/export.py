@@ -113,7 +113,7 @@ def _layers(tensors) -> tuple[dict, list[str]]:
     return groups, strangers
 
 
-def _planned(adapter: LabAdapter, rules: Rules):
+def plan_files(adapter: LabAdapter, rules: Rules):
     """The two files' contents if every check passes, and the checks made before writing."""
     checks = []
     accepted = rules.accepted(adapter.base_repository)
@@ -319,7 +319,7 @@ def export(data_dir, adapter: LabAdapter, rules: Rules, *, now=None, new_id=None
 
 
 def _export(data_dir, adapter, rules, now, export_id) -> dict:
-    files, config, converted, before = _planned(adapter, rules)
+    files, config, converted, before = plan_files(adapter, rules)
     failed = [check for check in before if check["outcome"] == "fail"]
     planned_bytes = sum(len(data) for data in files.values())
     room = usage(data_dir)

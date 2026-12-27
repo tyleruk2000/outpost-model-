@@ -43,15 +43,15 @@ def _refuse(message):
 
 
 def _adapter(data_dir, export_id):
-    report = export.read_export(data_dir, export_id)
-    if not report["intact"]:
-        raise _refuse("The export's files are not the ones it recorded, so the lab will not run them.")
-    with export._folder(data_dir) as root, root.folder(export_id) as one, one.folder(export.FILES) as folder:
-        item = next(entry for entry in report["files"] if entry["name"] == "adapter_model.safetensors")
-        raw = export._read_bounded(folder, item["name"], item["bytes"])
-        config = json.loads(export._read_bounded(folder, "adapter_config.json", 64 * 1024))
-    if hashlib.sha256(raw).hexdigest() != item["sha256"]:
-        raise _refuse("The export's weights file changed while it was read.")
+    try:
+        # Both files read bounded and checked against their recorded size and SHA-256.
+        report, files = export.read_files(data_dir, export_id)
+    except LabError as error:
+        if error.code != "remote_run_export_changed":
+            raise
+        raise _refuse("The export's files are not the ones it recorded, so the lab will not run them.") from None
+    raw = files["adapter_model.safetensors"]
+    config = json.loads(files["adapter_config.json"])
     tensors, _ = peft_format.read_safetensors(raw)
     layers: dict[int, dict] = {}
     for name, (dtype, shape, data) in tensors.items():
