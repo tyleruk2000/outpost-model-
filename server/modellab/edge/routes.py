@@ -1,22 +1,33 @@
 """The speed, size and quality lesson's routes: what can be benched, the disk before Start, the job, saved benches.
 
 Nothing here contacts anything outside the lab or starts a process except `POST
-/benches`, which starts one bench job (its children start one at a time). The overview
-and the plan read the runs' records and the edge folder only. A bench is deleted from
+/benches`, which starts one bench job (its children start one at a time), and `POST
+/ollama-reference`, which times one reply in the local Ollama (`ollama_reference.py`)
+and is sent only from the person's button. The overview and the plan read the runs'
+records and the edge folder only. A bench is deleted from
 Storage (the `edge-bench` deletion kind).
 """
 
 import os
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.edge import bench, host, protocol, store, variants
+from modellab.hosts import require_page
 from modellab.training.runs import RunStore
 
 router = APIRouter(prefix="/api/edge")
 RunId = Annotated[str, Field(pattern=r"^[0-9a-f]{12}$")]
+
+
+class Reference(BaseModel):
+    """One reply to time in the local Ollama: the model's full local tag and the person's prompt."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    model: str = Field(min_length=1, max_length=256)
+    prompt: str = Field(min_length=1, max_length=bench.MAX_PROMPT_CHARACTERS)
 
 
 class Start(BaseModel):
@@ -105,3 +116,11 @@ def benches(request: Request):
 def saved(bench_id: str, request: Request, confirm_private: bool = False):
     """One saved bench, whole: its `bench.json`."""
     return store.read_bench(request.app.state.data_dir, bench_id, confirm_private=confirm_private)
+
+
+@router.post("/ollama-reference", dependencies=[Depends(require_page)])
+def ollama_reference(body: Reference, request: Request):
+    """Time one reply in the local Ollama, as Ollama reports it, beside the lab's own clock. Saves nothing.
+
+    It connects to another program, so only the lab's own page may ask (`hosts.require_page`)."""
+    return request.app.state.edge_ollama.time_reply(body.model, body.prompt)

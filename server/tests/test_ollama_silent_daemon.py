@@ -9,8 +9,8 @@ whatever the daemon does. Which wait ended it decides what the person reads:
   (``ollama_connection``), as before;
 - the overall limit ended it: the caller's own time-limit message (``ollama_timeout``).
 
-These tests prove it on real loopback sockets for the three limits lab-zsv added and
-each caller, with the waits shortened (the callers read their ``Limits`` from module
+These tests prove it on real loopback sockets for the three limits lab-zsv added, the
+edge lesson's reference reply (``EDGE_REFERENCE``, lab-4gh.9) and each caller, with the waits shortened (the callers read their ``Limits`` from module
 globals, replaced here). The real limits are unchanged: every read wait is shorter
 than its overall limit, so a silent daemon is still ended by the read wait.
 """
@@ -29,6 +29,8 @@ import pytest
 
 from modellab.agents import ollama_tools
 from modellab.agents.ollama_tools import AgentOllama
+from modellab.edge import ollama_reference
+from modellab.edge.ollama_reference import OllamaReference
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport
 from modellab.outpost_chat import replay
@@ -138,7 +140,7 @@ def daemon(monkeypatch):
 
 def shorten(monkeypatch, name, read, overall):
     limits = dataclasses.replace(getattr(ollama_transport, name), read_seconds=read, overall_seconds=overall)
-    for module in (ollama_tools, replay):
+    for module in (ollama_tools, replay, ollama_reference):
         if hasattr(module, name):
             monkeypatch.setattr(module, name, limits)
     return limits
@@ -167,7 +169,15 @@ def replay_case(tmp_path):
     return result["error"]
 
 
-CALLERS = [("AGENTS", agents_call), ("WARM_UP", warm_up), ("REPLAY", replay_case)]
+def edge_reference(tmp_path):
+    # The reference's reply alone: its show and ps calls before it have their own, shorter limits.
+    with pytest.raises(LabError) as ended:
+        OllamaReference()._chat({"model": "qwen3:0.6b", "messages": [{"role": "user", "content": "x"}],
+                                 "stream": True, "options": {"temperature": 0, "num_predict": 64}})
+    return {"code": ended.value.code, "message": ended.value.message}
+
+
+CALLERS = [("AGENTS", agents_call), ("WARM_UP", warm_up), ("REPLAY", replay_case), ("EDGE_REFERENCE", edge_reference)]
 IDS = [name for name, _ in CALLERS]
 
 
@@ -185,7 +195,8 @@ def assert_overall_limit(error, name):
 
 def test_every_read_wait_is_shorter_than_its_overall_limit():
     # So a silent daemon is ended by the read wait, inside the overall limit.
-    for name, read, overall in (("REPLAY", 120, 15 * 60), ("WARM_UP", 120, 3 * 60), ("AGENTS", 180, 4 * 60)):
+    for name, read, overall in (("REPLAY", 120, 15 * 60), ("WARM_UP", 120, 3 * 60), ("AGENTS", 180, 4 * 60),
+                                ("EDGE_REFERENCE", 120, 4 * 60), ("EDGE_METADATA", 30, 60)):
         limits = getattr(ollama_transport, name)
         assert (limits.read_seconds, limits.overall_seconds) == (read, overall)
         assert limits.read_seconds < limits.overall_seconds
@@ -428,3 +439,28 @@ def test_an_httpx_without_the_connection_pool_the_limit_relies_on_is_refused_by_
 def test_the_lab_client_connects_through_the_deadline_backend():
     with ollama_transport.client(ollama_transport.AGENTS) as session:
         assert isinstance(session._transport.inner._pool._network_backend, ollama_transport._DeadlineBackend)
+
+
+def whole_reference(tmp_path):
+    # The whole reference, from its first call (/api/show, under EDGE_METADATA).
+    with pytest.raises(LabError) as ended:
+        OllamaReference().time_reply("qwen3:0.6b", "x")
+    return {"code": ended.value.code, "message": ended.value.message}
+
+
+@pytest.mark.parametrize("mode", ["silent", "headers"])
+def test_the_references_metadata_calls_are_ended_at_their_own_overall_limit(tmp_path, daemon, monkeypatch, mode):
+    shorten(monkeypatch, "EDGE_METADATA", read=30, overall=0.5)
+    server = daemon(mode, gap=0.1)
+    error, took = timed(whole_reference, tmp_path)
+    assert server.received and server.received[0].startswith(b"POST /api/show ")
+    assert 0.5 <= took < 0.5 + SLACK
+    assert_overall_limit(error, "EDGE_METADATA")
+
+
+def test_a_silent_daemon_ends_the_references_metadata_call_by_its_read_wait(tmp_path, daemon, monkeypatch):
+    shorten(monkeypatch, "EDGE_METADATA", read=0.5, overall=60)
+    daemon()
+    error, took = timed(whole_reference, tmp_path)
+    assert 0.5 <= took < 0.5 + SLACK
+    assert error["code"] == "ollama_connection" and error["message"].startswith("Ollama is not answering at ")

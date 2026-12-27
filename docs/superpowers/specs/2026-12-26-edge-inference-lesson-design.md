@@ -714,7 +714,50 @@ networked session the owner allows; any that cannot be sourced is dropped.
      at `/api/deletions/edge-bench`).
 3. **Ollama reference and the loopback row** (server and a little web). `ollama_reference.py`
    and its route; the browser-timed Chat reply helper in `edgeApi.ts`; fakes only, plus one
-   skipped-without-Ollama real test.
+   skipped-without-Ollama real test. As built (27 December 2026):
+   - `POST /api/edge/ollama-reference` (`model`, `prompt`; the lab's own page only,
+     `hosts.require_page`, as other routes that connect to another program) makes four calls and
+     nothing else: `/api/show` (details and capabilities; a model with any cloud or remote field
+     is refused here, before any generation), `/api/ps` (was it listed in memory; a model another
+     lab loaded with other options, such as a larger context, may be loaded again for the reply,
+     which `load_duration` shows, so phase 4 says "already loaded" only beside `load_duration`),
+     one **streamed** reply
+     (greedy, `num_predict` 64, and `think: false` for a model whose capabilities include
+     thinking, so the 64 tokens are the answer's), then `/api/ps` again, because a model loaded
+     by the reply is listed with its `size` and `size_vram` only afterwards. Streamed rather than
+     `stream: false`, so the transport's overall limit, not the read wait alone, ends a slow
+     reply, and the lab's own clock (first byte, first text, last byte, labelled the lab's)
+     sits beside Ollama's durations. Ollama's METRICS are returned as reported (nanoseconds and
+     counts), a value that is not a whole number as null; tokens per second is worked out from
+     them in `edgeApi.ts`. The limits are the transport's `EDGE_REFERENCE` (120 s for the next
+     bytes, 4 minutes in all, 1 MiB) and `EDGE_METADATA` (30 s, a minute), and the silent-daemon
+     tests run the reply on real sockets.
+   - **Not saved.** The reply is returned and kept by the page; `bench.json`'s optional `ollama`
+     field is not written (a saved bench is not changed after it is made). Phase 4 shows it
+     beside the bench; phase 6 records one in `edgeEvidence.json`.
+   - **The model list** is not a new route: phase 4 uses the agents lab's Connect
+     (`POST /api/agents/connect`), which lists local models with `parameter_size` and
+     `quantization` and leaves cloud aliases out. The reference checks the tag again itself.
+   - A reference and a bench **refuse each other** (each would change the other's timings),
+     through the lock the bench shares with the Model tree, so neither starts between the
+     other's check and its start; a second reference at once is refused. A training run, the
+     knowledge-base lab or a tree growing is recorded (`conditions.overlap`, before and after),
+     with the load average before and after.
+   - There is no Stop: the call runs to its end or its limit (4 minutes at most for the reply,
+     a minute for each of the three metadata calls, so a bench can be refused for up to 7
+     minutes). It runs on if the page goes away. The shared lock is held only while it checks
+     and starts; what refuses a bench meanwhile is an in-memory flag, cleared on every path
+     (a `finally`), and a restart clears it.
+   - `edgeApi.ts` `timeChatReplyThroughLab` sends one Chat reply (greedy, seed 0, 64 tokens at
+     most, `measure_inference` on), times it on the browser's clock from just before sending
+     to the first step's event and to the last event, and gives `outside_server_ms` (the
+     browser's first token less the server's `time_to_first_token_ms`) only when both exist.
+     Chat ends a reply at a newline, so it can be shorter than 64 tokens.
+   - The `edge_variants` and `edge_ladder` excerpts and the Storage screen's row for
+     `edge-bench` stay with phase 4, the screen, as phase 2 recorded.
+   - Run once against the real local Ollama (`qwen3:0.6b`, already installed; nothing
+     pulled) on the owner's Mac, load average about 12 on 12 cores: the opt-in test passed.
+     Its figures are not evidence; phase 6 records them.
 4. **The screen** (web). `/edge`, sections 1 to 10, every state, `edgeFixture.json` from
    phases 1 to 3, nav, Map cards, links from Chat and the Model tree, `e2e/edge.spec.ts`, and the glossary entries
    for the terms the screen uses (the glossary test needs them when it ships).
