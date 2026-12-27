@@ -108,6 +108,26 @@ AGENTS = Limits(
     too_large=lambda: LabError("ollama_reply_large", "Ollama returned more data than the lab keeps.",
                                "Try a smaller output limit.", 502),
     too_slow=_too_slow("this model call", 4, "Check that Ollama is still answering, or try a smaller model or context size."))
+# The speed, size and quality lesson times one streamed reply of at most 64 tokens
+# (``edge/bench.py`` MAX_NEW_TOKENS) in a model that may first have to load: the replay's
+# two-minute wait for the first bytes (the load and the prompt), then 64 tokens, which at
+# a little over one token a second take about another minute; four minutes in all. Each
+# streamed line holds one small piece (about 200 bytes), so 64 of them and the final
+# counts are some 15 KB; 1 MiB leaves room for a model that thinks despite ``think: false``
+# until its 64 tokens are spent.
+EDGE_REFERENCE = Limits(
+    read_seconds=120, max_reply_bytes=1024 * 1024, overall_seconds=4 * 60,
+    too_large=lambda: LabError("edge_ollama_large", "Ollama's reply is larger than the lab keeps for one reference reply.",
+                               status=502),
+    too_slow=_too_slow("this reference reply", 4, "Check that Ollama is still answering, or choose a smaller model."))
+# Its metadata calls (``/api/show`` and ``/api/ps``) answer from what the daemon holds, at
+# once over the loopback: half a minute for the bytes, a minute in all. Their bodies are
+# read within MAX_METADATA_BYTES by the caller.
+EDGE_METADATA = Limits(
+    read_seconds=30, max_reply_bytes=MAX_METADATA_BYTES, overall_seconds=60,
+    too_large=lambda: large_reply(),
+    too_slow=lambda: LabError("ollama_timeout", "Ollama did not describe the model within a minute, the lab's limit.",
+                              "Check that Ollama is still answering, then try again.", 504))
 
 # The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
 monotonic = time.monotonic

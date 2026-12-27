@@ -329,7 +329,8 @@ Every Ollama call the lab makes goes through one transport,
 `server/modellab/knowledge/ollama_transport.py`: the knowledge-base lab and the
 thinking lesson (`OllamaProvider` in `ollama.py`, which reads bounded JSON and NDJSON
 and checks the model's tag and digest before and after generating), Outpost chat's
-replay and the agents lab (`stream_chat`, which sends a body's exact bytes to
+replay, the agents lab and the speed, size and quality lesson's reference reply
+(`edge/ollama_reference.py`) (`stream_chat`, which sends a body's exact bytes to
 `/api/chat` and keeps the reply's bytes as they arrive). It holds the guards they
 share: a numeric loopback address only (`endpoint`), no proxy settings from the
 environment, no redirects, an identity encoding, the cloud-alias filter for installed
@@ -340,7 +341,9 @@ for the next bytes and 180 s in all, with 2 MiB per reply; the replay (`REPLAY`)
 120 s for the next bytes and 15 minutes in all (Stop ends it sooner) and keeps up to
 8 MiB; its warm-up (`WARM_UP`) is read as it arrives, at most 64 KiB and 3 minutes;
 the agents lab (`AGENTS`) sends with `stream: false` and so waits up to 180 s for the
-first byte, 4 minutes in all, with 2 MiB. On the synchronous clients every socket wait
+first byte, 4 minutes in all, with 2 MiB; the lesson's reference reply (`EDGE_REFERENCE`)
+streams at most 64 tokens, 120 s for the next bytes, 4 minutes in all, 1 MiB, and its
+`/api/show` and `/api/ps` calls (`EDGE_METADATA`) 30 s and a minute. On the synchronous clients every socket wait
 (the connect, each write, each read) is cut to the time left before the overall limit,
 so the limit ends a request whatever the daemon does (silent, headers or body a byte at
 a time, a request it never reads), with the caller's time-limit message; a read wait

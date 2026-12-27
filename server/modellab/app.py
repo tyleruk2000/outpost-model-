@@ -87,6 +87,7 @@ from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.edge import routes as edge_routes
+from modellab.edge.ollama_reference import OllamaReference
 from modellab.edge.service import EdgeBenchService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -412,9 +413,18 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         excluded=lambda: "A speed, size and quality bench is running" if app.state.edge.busy() else None)
     app.state.edge = EdgeBenchService(
         data_dir, admission=heavy_gpt_work,
-        excluded=lambda: "A tree is growing on the Model tree" if app.state.model_tree.busy() else None,
+        excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
+                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy() else None),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy()})
+    # One reply timed in the local Ollama, only from the person's button. It and a bench
+    # refuse each other (each would change the other's timings), through the same lock;
+    # a training run, the knowledge-base lab or a tree growing is recorded, not refused.
+    app.state.edge_ollama = OllamaReference(
+        admission=heavy_gpt_work,
+        excluded=lambda: "A speed, size and quality bench is running" if app.state.edge.busy() else None,
+        observe=lambda: {"training": app.state.worker.active_run_id is not None,
+                         "knowledge": app.state.knowledge.busy(), "tree": app.state.model_tree.busy()})
     app.state.knowledge = KnowledgeService(data_dir)
     app.state.knowledge.store.register("searches", SearchReceipt)
     app.state.knowledge.store.register("comparisons", Comparison)

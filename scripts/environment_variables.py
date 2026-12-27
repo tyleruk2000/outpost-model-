@@ -80,7 +80,7 @@ VARIABLES: dict[str, tuple[str, str, str, str]] = {
         "The name this lab gives itself to other labs of a fleet: a machine's name in its answer to a control lab, and a control lab's name with each machine it checks and each dataset and run it sends. It crosses the network readable. Control and direction-override characters are removed and it is cut to 80 characters. Read at each check of a machine and at each send's preview, whose name the send keeps; the computer's host name is never sent.",
         "`Model lab`", OPERATOR),
     "MODELLAB_OLLAMA_URL": ("Optional local tools and models",
-        "The address of the Ollama server for Knowledge, Agents, Thinking and the Outpost chat comparison. Knowledge reads it when the lab starts; Agents and the chat comparison read it on each request.",
+        "The address of the Ollama server for Knowledge, Agents, Thinking, the Outpost chat comparison and the reference reply of Speed, size and quality. Knowledge reads it when the lab starts; Agents, the chat comparison and the reference reply read it on each request.",
         "`http://127.0.0.1:11434`", OPERATOR),
     "MODELLAB_OLLAMA_LOCAL_ONLY": ("Optional local tools and models",
         "`1` is the operator's statement that Ollama's cloud features are turned off. Without it the lab lists Ollama's models but refuses to generate with them.",
