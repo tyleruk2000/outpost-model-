@@ -189,6 +189,13 @@ watchdog text with lab-dte's (c31ae737).
   there. Kept: the 12 GB of attempt 3, and the older copies of the lab under
   `~/.modellab-owner-lab`.
 
+- **GitHub on b8e5a584** (run 52087234411) passed in all three jobs, and the lab on 8321
+  was idle and now runs `0.1.0+b8e5a584b24e`.
+- **Next, in this order:** lab-c51's whole acceptance while the machine is quiet; then
+  gateway phases 4 and 5, edge phase 4 onwards, and train phase 4 (the owner approved
+  the 14.48 GB Mistral download once 25 GiB stays free; 77 GiB was free) and phase 5.
+  Train phase 6, the real deploy, waits for the owner to be present.
+
 ## The run of 26 December 2026
 
 **What the owner asked.** Work every open ticket that needs no owner decision, hardware
