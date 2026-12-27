@@ -13,7 +13,10 @@ design's decision 2 is never to unload a model other work shares):
 1. `/api/show`: the model's details as Ollama reports them (`parameter_size`,
    `quantization_level`) and its capabilities; a model with any cloud or remote field
    is refused here, before any generation.
-2. `/api/ps`: whether the model was already in memory before the reply.
+2. `/api/ps`: whether the model was already in memory before the reply. Only that: a
+   model another lab loaded with other options (a larger context, say) may be loaded
+   again for this reply, which Ollama's `load_duration` shows, so "loaded before" is not
+   "no load was timed".
 3. `/api/chat`: one streamed reply, greedy (temperature 0), at most 64 tokens as the
    bench makes, with `think: false` for a model that can think, so the 64 tokens are the
    answer's.
@@ -85,11 +88,21 @@ def _metadata(session: httpx.Client, method: str, path: str, payload=None) -> tu
     return status, data
 
 
+def _short(name):
+    """A tag as `/api/ps` lists it: a library model without `registry.ollama.ai/library/`."""
+    if not isinstance(name, str):
+        return None
+    name = name.removeprefix("registry.ollama.ai/")
+    return name.removeprefix("library/")
+
+
 def _memory(running: dict, model: str) -> dict | None:
     rows = running.get("models") or []
     if not isinstance(rows, list):
         raise reply_error()
-    row = next((r for r in rows if isinstance(r, dict) and model in (r.get("name"), r.get("model"))), None)
+    wanted = _short(model)
+    row = next((r for r in rows if isinstance(r, dict) and wanted in (_short(r.get("name")), _short(r.get("model")))),
+               None)
     return None if row is None else {key: _whole(row.get(key)) for key in MEMORY}
 
 

@@ -114,6 +114,19 @@ def test_a_model_already_in_memory_is_reported_as_loaded_and_a_model_without_thi
     assert body["details"] == {"family": None, "format": None, "parameter_size": None, "quantization_level": None}
 
 
+@pytest.mark.parametrize("model", ["registry.ollama.ai/library/qwen3:0.6b", "library/qwen3:0.6b"])
+def test_a_model_asked_for_by_its_full_name_is_found_in_what_ollama_lists_by_its_short_name(lab, reference, model):
+    # Ollama's /api/ps lists a library model by its short name, whichever name the request used.
+    reference(FakeOllama(show=SHOW, ps=[PS_ROW], script=reply_script))
+    body = _post(lab, model=model).json()
+    assert body["loaded_before"] is True and body["memory_after"]["size"] == 1_500_000_000
+
+
+def test_a_model_in_another_namespace_is_not_taken_for_the_library_model(lab, reference):
+    reference(FakeOllama(show=SHOW, ps=[PS_ROW], script=reply_script))
+    assert _post(lab, model="someone/qwen3:0.6b").json()["loaded_before"] is False
+
+
 def test_generation_needs_the_local_only_statement_and_contacts_nothing_without_it(lab, reference, monkeypatch):
     fake = reference(FakeOllama(show=SHOW, script=reply_script))
     monkeypatch.delenv("MODELLAB_OLLAMA_LOCAL_ONLY")
@@ -174,16 +187,16 @@ def test_a_refused_chat_reports_ollamas_own_words(lab, reference):
     assert response.json()["error"]["code"] == "edge_ollama_refused" and "model is too large" in response.json()["error"]["message"]
 
 
-@pytest.mark.parametrize("reply", [
-    b"not json\n",
-    ndjson({"model": MODEL, "message": {"role": "assistant", "content": "x"}, "done": False}),
-    ndjson({"error": "something broke"}),
+@pytest.mark.parametrize("reply, code", [
+    (b"not json\n", "ollama_reply"),
+    (ndjson({"model": MODEL, "message": {"role": "assistant", "content": "x"}, "done": False}), "edge_ollama_unfinished"),
+    (ndjson({"error": "something broke"}), "edge_ollama_refused"),
 ])
-def test_a_broken_or_unfinished_reply_is_not_reported_as_a_measurement(lab, reference, reply):
+def test_a_broken_or_unfinished_reply_is_not_reported_as_a_measurement(lab, reference, reply, code):
     reference(FakeOllama(show=SHOW, script=lambda body: reply))
     response = _post(lab)
     assert response.status_code == 502
-    assert response.json()["error"]["code"] in {"ollama_reply", "edge_ollama_unfinished", "edge_ollama_refused"}
+    assert response.json()["error"]["code"] == code
 
 
 def test_a_metric_that_is_not_a_whole_number_is_left_out_rather_than_trusted(lab, reference):

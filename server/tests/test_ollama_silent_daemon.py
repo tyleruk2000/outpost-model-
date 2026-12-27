@@ -439,3 +439,28 @@ def test_an_httpx_without_the_connection_pool_the_limit_relies_on_is_refused_by_
 def test_the_lab_client_connects_through_the_deadline_backend():
     with ollama_transport.client(ollama_transport.AGENTS) as session:
         assert isinstance(session._transport.inner._pool._network_backend, ollama_transport._DeadlineBackend)
+
+
+def whole_reference(tmp_path):
+    # The whole reference, from its first call (/api/show, under EDGE_METADATA).
+    with pytest.raises(LabError) as ended:
+        OllamaReference().time_reply("qwen3:0.6b", "x")
+    return {"code": ended.value.code, "message": ended.value.message}
+
+
+@pytest.mark.parametrize("mode", ["silent", "headers"])
+def test_the_references_metadata_calls_are_ended_at_their_own_overall_limit(tmp_path, daemon, monkeypatch, mode):
+    shorten(monkeypatch, "EDGE_METADATA", read=30, overall=0.5)
+    server = daemon(mode, gap=0.1)
+    error, took = timed(whole_reference, tmp_path)
+    assert server.received and server.received[0].startswith(b"POST /api/show ")
+    assert 0.5 <= took < 0.5 + SLACK
+    assert_overall_limit(error, "EDGE_METADATA")
+
+
+def test_a_silent_daemon_ends_the_references_metadata_call_by_its_read_wait(tmp_path, daemon, monkeypatch):
+    shorten(monkeypatch, "EDGE_METADATA", read=0.5, overall=60)
+    daemon()
+    error, took = timed(whole_reference, tmp_path)
+    assert 0.5 <= took < 0.5 + SLACK
+    assert error["code"] == "ollama_connection" and error["message"].startswith("Ollama is not answering at ")
