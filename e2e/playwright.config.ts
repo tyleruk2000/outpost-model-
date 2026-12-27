@@ -53,7 +53,10 @@ export default defineConfig({
     // The Hub lesson's environment is named at a path that does not exist, so its step 3
     // reads "not installed" the same on the owner's Mac, where it may be installed, as on
     // Linux (where "not available on this computer" comes first).
-    env: { PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1", MODELLAB_HUB_MODELS_PYTHON: "/nonexistent/modellab-e2e/hub-models/python" },
+    env: { PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1", MODELLAB_HUB_MODELS_PYTHON: "/nonexistent/modellab-e2e/hub-models/python",
+      // Train, Run elsewhere answers Cloudflare's requests with an in-process stand-in; the
+      // server refuses this unless its data folder is this run's disposable one.
+      MODELLAB_REMOTE_RUN_FAKE_CLOUDFLARE: "1" },
     reuseExistingServer: false,
     timeout: 120_000,
     // What Ctrl-C sends. A run still training saves a checkpoint first; past this the
