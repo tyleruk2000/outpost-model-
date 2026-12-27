@@ -262,8 +262,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   still read back intact, and deleted in Storage (a damaged one too). Its **Deploy and
   compare (connects out)** part shows the deploy plan before anything is sent: each of the
   three requests (create the fine-tune, upload each file) with its method, address, headers
-  (the token as a placeholder), body and exact size, and the quotation each part rests on
-  or "Not verified". Deploy is offered only while that plan is on screen and asks first;
+  (the token as a placeholder, and the few the client adds, which are the only others
+  sent), body and exact size, and the quotation each part rests on or "Not verified". Deploy is offered only while that plan is on screen and asks first;
   the lab then sends exactly that plan with the person's own account ID and API token,
   follows no redirect, and stops at 10 s to connect, 30 s per wait, 120 s per request, 300 s
   per action and 1 MiB per reply. The token is never written, logged or returned, and is
@@ -272,6 +272,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   **Delete on Workers AI** finds the fine-tune again after a restart. **Run here** runs the
   prompt on a tiny model with Mistral's layout and random weights with the export applied
   (Mistral 7B's weights are not on this machine); **Run on Workers AI** sends it there.
+  The two sides are different models until the real base is on this machine, and the
+  screen says so; a comparison is shown, not saved.
   With no account the part shows the plan for the lab's test adapter in place of a recorded
   run, which does not exist yet. No deploy from the lab has reached Cloudflare: the
   automated tests use an in-process stand-in, and only the three presses named on the tab
