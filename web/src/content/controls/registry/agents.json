@@ -132,6 +132,269 @@
    "connectsOut": false,
    "source": "web/src/features/agents/actorApi.ts discardTurn; server/modellab/agents/actor_host.py ActorHost.discard"
   },
+  "agents.gateway.cache_on": {
+   "kind": "setting",
+   "label": "Cache",
+   "short": "Whether the gateway looks for a kept reply under the request's cache key before asking a model, and keeps each new reply.",
+   "choices": [
+    [
+     "On",
+     "A request whose key has a kept reply is answered from it with no model asked (a hit); a miss is sent to a model and its reply is kept."
+    ],
+    [
+     "Off",
+     "Every request that is let through goes to a model and nothing is kept; the reply header x-gateway-cache says off. Kept replies stay on disk."
+    ]
+   ],
+   "defaultValue": "On",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's worked example starts with a miss and its hits (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "On or off. Takes effect only when Save the gateway's settings is pressed. While the cache's index is damaged it is not used either way until Delete the gateway's records clears it.",
+   "term": "Exact-match cache",
+   "notMeasured": "A switch, not an amount; each request's lookup time is in its log line.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/core.py validate_settings, Gateway._handle"
+  },
+  "agents.gateway.ttl": {
+   "kind": "setting",
+   "label": "Time to live",
+   "short": "How long a reply kept from now on may answer repeats; a request that finds only an expired reply is a miss.",
+   "choices": [
+    [
+     "1 minute",
+     "A kept reply answers repeats for one minute after it was kept."
+    ],
+    [
+     "10 minutes",
+     "For ten minutes."
+    ],
+    [
+     "1 hour",
+     "For an hour."
+    ],
+    [
+     "1 day",
+     "For a day."
+    ]
+   ],
+   "defaultValue": "10 minutes",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's starting values list it (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "Only these four (core.py TTL_CHOICES); another value is refused with gateway_settings. Takes effect only when Save the gateway's settings is pressed. It applies to replies kept after saving; one kept before keeps its own expiry.",
+   "term": "Time to live",
+   "notMeasured": "A length of time chosen, not a measurement.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/cache.py Cache.put"
+  },
+  "agents.gateway.capacity": {
+   "kind": "setting",
+   "label": "Permits in the bucket",
+   "short": "The most permits each caller's bucket holds; every request takes one before the cache is looked in, so a full bucket lets this many through at once.",
+   "up": "More requests from one caller in a burst are let through before any is refused with 429.",
+   "down": "Fewer: with 1, a second request inside the refill time is refused at once.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: with 3, the design's burst of 8 shows both outcomes (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "1 to 10 (core.py CAPACITY); another value is refused with gateway_settings. Takes effect only when Save the gateway's settings is pressed. Buckets live in memory: a restart fills every bucket.",
+   "term": "Token bucket",
+   "notMeasured": "A count chosen, not a measurement; each line records the permits before and after.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/bucket.py Buckets.take"
+  },
+  "agents.gateway.refill": {
+   "kind": "setting",
+   "label": "One permit added every",
+   "short": "How often each caller's bucket gains one permit, up to its capacity; a refused request's Retry-After is the whole seconds until the next one.",
+   "up": "A longer wait: a caller that has used its permits is refused for longer.",
+   "down": "A shorter wait: a caller's bucket fills again sooner.",
+   "defaultValue": "10 seconds",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's starting values list it (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "1, 2, 5, 10, 30 or 60 seconds (core.py REFILL_CHOICES); another value is refused with gateway_settings. Takes effect only when Save the gateway's settings is pressed.",
+   "term": "Rate limit",
+   "notMeasured": "A length of time chosen, not a measurement.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/bucket.py Buckets.take"
+  },
+  "agents.gateway.first": {
+   "kind": "setting",
+   "label": "First model",
+   "short": "The model, by name and digest, every miss is sent to first; a request must name it or the fallback, or it is refused.",
+   "choices": [
+    [
+     "A model Connect listed",
+     "Saved with its digest; the digest is part of every cache key, so replies kept for other weights stop matching."
+    ]
+   ],
+   "defaultValue": "None (no model is routed until one is saved)",
+   "defaultWhy": "Nothing can be routed before Connect has listed the installed models (server/modellab/agents/gateway/core.py DEFAULTS has route null).",
+   "range": "The models Connect listed and the saved one; a name with a space or a character a reply header cannot carry is refused with gateway_settings. Takes effect only when Save the gateway's settings is pressed. With none saved every request is refused with gateway_no_route (409).",
+   "term": "Model digest",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/core.py validate_settings, Gateway._handle"
+  },
+  "agents.gateway.fallback": {
+   "kind": "setting",
+   "label": "Fallback model",
+   "short": "A second model tried in the time left when the first attempt ran out of time, Ollama did not answer, or Ollama failed with a 5xx status.",
+   "choices": [
+    [
+     "No fallback",
+     "A failed first attempt ends the request: 504 when it ran out of time, 502 otherwise."
+    ],
+    [
+     "A model Connect listed",
+     "Tried once after such a failure; a request that names it goes to it alone, in one attempt."
+    ]
+   ],
+   "defaultValue": "No fallback",
+   "defaultWhy": "Nothing can be routed before Connect has listed the installed models (server/modellab/agents/gateway/core.py DEFAULTS has route null).",
+   "range": "Any listed model other than the first; the same model twice is refused with gateway_settings. Takes effect only when Save the gateway's settings is pressed. A refusal by Ollama (4xx), a reply too large or not JSON, and the local-only refusal never fall back.",
+   "term": "Fallback",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/core.py Gateway._attempts, FALL_BACK_ON"
+  },
+  "agents.gateway.attempt": {
+   "kind": "setting",
+   "label": "Attempt limit",
+   "short": "The most one request to one model may take; the gateway's own watchdog shuts the attempt's connection when it has passed.",
+   "up": "A slow model has longer to answer before the gateway gives up on it or falls back.",
+   "down": "A slow attempt is ended sooner and the fallback, if any, gets more of the overall time.",
+   "defaultValue": "20 seconds",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's starting values list it (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "2, 5, 10, 20 or 60 seconds (core.py ATTEMPT_CHOICES), never more than the overall limit (refused with gateway_settings). Takes effect only when Save the gateway's settings is pressed. Each attempt gets the smaller of this and what is left of the overall limit.",
+   "term": "Time limit",
+   "notMeasured": "A limit chosen, not a measurement; each attempt's measured end is in its log line.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/core.py Gateway._attempts; server/modellab/agents/gateway/upstream.py send"
+  },
+  "agents.gateway.overall": {
+   "kind": "setting",
+   "label": "Overall limit",
+   "short": "The most a whole request may take across its attempts; with less than one second left no further attempt is made.",
+   "up": "Room for a fallback after a slow first attempt.",
+   "down": "A request ends sooner, perhaps before a fallback can be tried.",
+   "defaultValue": "45 seconds",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's starting values list it, inside the Agents lab's 4-minute limit (server/modellab/agents/gateway/core.py DEFAULTS).",
+   "range": "5, 10, 30, 45, 90 or 180 seconds (core.py OVERALL_CHOICES), never less than the attempt limit (refused with gateway_settings). Takes effect only when Save the gateway's settings is pressed.",
+   "term": "Time limit",
+   "notMeasured": "A limit chosen, not a measurement.",
+   "source": "web/src/features/agents/GatewaySettings.tsx GatewaySettingsForm; server/modellab/agents/gateway/core.py Gateway._attempts, MIN_ATTEMPT_SECONDS"
+  },
+  "agents.gateway.question": {
+   "kind": "setting",
+   "label": "Question",
+   "short": "The user message of the request the page sends; any change in it, one space included, makes a different cache key.",
+   "choices": [
+    [
+     "The worked example's question",
+     "Its reply is checked by the lab's code: it must contain 24."
+    ],
+    [
+     "Any other text",
+     "Sent the same way; its reply is not checked, since its answer is not known."
+    ]
+   ],
+   "defaultValue": "Greenhouse A has 48 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?",
+   "defaultWhy": "The worked example's question, from server/modellab/agents/gateway/fixtures/example.json, whose check rule is the number 24.",
+   "range": "1 to 8,000 characters (request.py MAX_CONTENT_CHARACTERS); longer is refused with gateway_request before any model is asked.",
+   "term": "Cache key",
+   "notMeasured": "Text, not an amount.",
+   "source": "web/src/features/agents/GatewaySend.tsx bodyFor; server/modellab/agents/gateway/request.py check; server/modellab/agents/gateway/routes.py _example_rule"
+  },
+  "agents.gateway.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "The seed sent in the request's options for Ollama's sampling; it is part of the cache key, so a different seed is a different request.",
+   "up": "A different number: a different key, so a miss; the model may write a different reply.",
+   "down": "The same: whether Ollama repeats a reply exactly for the same seed has not been measured here.",
+   "defaultValue": "1",
+   "defaultWhy": "The worked example's, from server/modellab/agents/gateway/fixtures/example.json.",
+   "range": "0 to 2,147,483,647 (request.py check); the field keeps an entry inside that range.",
+   "term": "Seed",
+   "notMeasured": "A number chosen, not a measurement.",
+   "source": "web/src/features/agents/GatewaySend.tsx bodyFor; server/modellab/agents/gateway/request.py check"
+  },
+  "agents.gateway.num_predict": {
+   "kind": "setting",
+   "label": "Most tokens to write",
+   "short": "Ollama's num_predict for the request: the most tokens the model writes in its reply; part of the cache key.",
+   "up": "A longer reply is allowed, and a miss may take longer.",
+   "down": "The reply stops sooner; too few may cut the answer before its number.",
+   "defaultValue": "64",
+   "defaultWhy": "The worked example's, from server/modellab/agents/gateway/fixtures/example.json: enough for a one-sentence answer.",
+   "range": "1 to 512 (request.py MAX_NUM_PREDICT); the field keeps an entry inside that range.",
+   "term": "Token",
+   "notMeasured": "A bound chosen; the tokens written are reported by Ollama in each attempt's row.",
+   "source": "web/src/features/agents/GatewaySend.tsx bodyFor; server/modellab/agents/gateway/request.py check"
+  },
+  "agents.gateway.log_caller": {
+   "kind": "setting",
+   "label": "Caller",
+   "short": "Shows only the log lines of one caller name, read from the server; the name is whatever the sender gave, or page for the lab's own page.",
+   "choices": [
+    [
+     "Every caller",
+     "Every line."
+    ],
+    [
+     "A caller's name",
+     "Only that caller's lines."
+    ]
+   ],
+   "defaultValue": "Every caller",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The names the gateway holds buckets for, page, and the names on the lines read so far.",
+   "term": null,
+   "noTermReason": "A filter of the view, not a setting of the gateway.",
+   "notMeasured": "A filter, not an amount.",
+   "source": "web/src/features/agents/gatewayApi.ts useGatewayLog; server/modellab/agents/gateway/routes.py requests_page"
+  },
+  "agents.gateway.log_outcome": {
+   "kind": "setting",
+   "label": "Outcome",
+   "short": "Shows only the log lines that ended one way, such as answered from the cache or refused with no permit left, read from the server.",
+   "choices": [
+    [
+     "Every outcome",
+     "Every line."
+    ],
+    [
+     "One outcome",
+     "Only lines that ended that way."
+    ]
+   ],
+   "defaultValue": "Every outcome",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The outcomes the gateway records (core.py OUTCOMES).",
+   "term": null,
+   "noTermReason": "A filter of the view, not a setting of the gateway.",
+   "notMeasured": "A filter, not an amount.",
+   "source": "web/src/features/agents/gatewayApi.ts useGatewayLog; server/modellab/agents/gateway/routes.py requests_page"
+  },
+  "agents.gateway.save": {
+   "kind": "action",
+   "label": "Save the gateway’s settings",
+   "does": "Writes the gateway's settings file (agents/gateway/settings.json). Nothing is sent to Ollama, and kept replies are not deleted.",
+   "undo": "Change the settings back and save again. Refused while an experiment runs or the gateway's records are being deleted (409).",
+   "connectsOut": false,
+   "source": "web/src/features/agents/gatewayApi.ts saveGatewaySettings; server/modellab/agents/gateway/routes.py save_settings; server/modellab/agents/gateway/core.py Gateway.save_settings"
+  },
+  "agents.gateway.send": {
+   "kind": "action",
+   "label": "Send through the gateway",
+   "does": "Sends the request shown to the lab's gateway as caller page, taking one permit; on a miss the gateway sends it to the route's models in Ollama. Its line goes in the request log.",
+   "undo": "The line stays in the log and a reply may be kept in the cache; Delete the gateway's records removes both.",
+   "connectsOut": "Only on a miss, to the Ollama on this computer at its local address; a hit or a refusal asks no model.",
+   "source": "web/src/features/agents/gatewayApi.ts sendThroughGateway; server/modellab/agents/gateway/routes.py chat; server/modellab/agents/gateway/core.py Gateway.handle"
+  },
+  "agents.gateway.send_again": {
+   "kind": "action",
+   "label": "Send the same again",
+   "does": "Sends the last request's exact bytes again as caller page, taking one permit: with the cache on and the reply kept, a hit with no model asked.",
+   "undo": "The line stays in the log; Delete the gateway's records removes it.",
+   "connectsOut": "Only on a miss (the cache off, or the reply expired or not kept), to the Ollama on this computer at its local address.",
+   "source": "web/src/features/agents/GatewaySend.tsx GatewaySend; server/modellab/agents/gateway/routes.py chat"
+  },
+  "agents.gateway.send_space": {
+   "kind": "action",
+   "label": "Send with one space added",
+   "does": "Sends the last request with one space added at the end of the question, as caller page: a different cache key, so a miss sent to a model.",
+   "undo": "The line stays in the log and the reply may be kept; Delete the gateway's records removes both.",
+   "connectsOut": "Only on a miss, to the Ollama on this computer at its local address.",
+   "source": "web/src/features/agents/GatewaySend.tsx GatewaySend; server/modellab/agents/gateway/request.py key"
+  },
   "agents.ollama.connect": {
    "kind": "action",
    "label": "Connect to local Ollama",

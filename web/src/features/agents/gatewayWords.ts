@@ -1,0 +1,75 @@
+/**
+ * Plain words for the gateway's records (`server/modellab/agents/gateway/core.py` OUTCOMES,
+ * `upstream.py` outcomes, `routes.py` `from`). Each says what the code did, nothing more.
+ */
+import type { AttemptEnd, CacheState, From, LogLine, Outcome } from "./gatewayApi";
+
+export const OUTCOME_WORDS: Record<Outcome, string> = {
+  answered: "Answered by the first model",
+  answered_by_fallback: "Answered by the fallback",
+  cached: "Answered from the cache",
+  limited: "Refused: no permit left",
+  timed_out: "Ended by a time limit",
+  failed: "Failed: no model answered",
+  refused_request: "Refused before any model was asked",
+  full: "Refused: the gateway was full",
+};
+
+export const CACHE_WORDS: Record<CacheState, string> = {
+  hit: "Hit: answered from a kept reply",
+  miss: "Miss: sent to a model",
+  off: "Not looked up",
+  skip: "Skipped for this request",
+  damaged: "Not used: the cache's index is damaged",
+};
+
+export const ATTEMPT_WORDS: Record<AttemptEnd, string> = {
+  ok: "Answered",
+  timed_out: "Ended at its time limit",
+  not_answering: "Ollama did not answer",
+  refused: "Ollama refused it (4xx)",
+  server_error: "Ollama failed (5xx)",
+  too_large: "Reply over the size bound",
+  bad_reply: "Reply was not a JSON object",
+  injected: "The lab refused this attempt itself, before sending it: no model was asked",
+  refused_by_lab: "Not sent: the lab has not been told Ollama is local-only",
+};
+
+export const TTL_WORDS: Record<number, string> = { 60: "1 minute", 600: "10 minutes", 3600: "1 hour", 86400: "1 day" };
+export const ttlWords = (seconds: number) => TTL_WORDS[seconds] ?? `${seconds.toLocaleString("en-GB")} seconds`;
+
+export const fromWords = (from: From) => from ?? "the lab’s own code";
+
+/**
+ * Who sent a line, honestly. The gateway knows only the caller's name and whether the
+ * socket was this computer's own: a program can send the page's header and be caller
+ * page, so only a request this tab sent (its id is known here) is said to be yours.
+ */
+export function senderWords(line: Pick<LogLine, "id" | "caller" | "from" | "source">, sentHere: ReadonlySet<string>): string {
+  if (sentHere.has(line.id)) return "Sent from this tab";
+  if (line.caller === "page") {
+    return line.from === "network"
+      ? "Caller page, from the network: not sent from this tab. It may be this page open on another computer, or a program on the network that sent the page’s header; the gateway cannot tell them apart."
+      : "Caller page, from this computer: not sent from this tab (another tab, or a program sending the page’s header).";
+  }
+  if (line.source === "experiment") return "An experiment of this lab";
+  return line.from === "network" ? "A program on another computer" : line.from === "this computer" ? "A program on this computer" : "—";
+}
+
+/** The answer in the lab's error shape, if it is one. */
+export function errorOf(text: string): { code: string; message: string; hint: string | null } | null {
+  try {
+    const value = JSON.parse(text) as { error?: { code?: unknown; message?: unknown; hint?: unknown } };
+    const e = value?.error;
+    if (e && typeof e.code === "string" && typeof e.message === "string") return { code: e.code, message: e.message, hint: typeof e.hint === "string" ? e.hint : null };
+  } catch { /* not JSON */ }
+  return null;
+}
+
+/** The reply's text from an Ollama chat reply, if it holds one. */
+export function replyText(text: string): string | null {
+  try {
+    const value = JSON.parse(text) as { message?: { content?: unknown } };
+    return typeof value?.message?.content === "string" ? value.message.content : null;
+  } catch { return null; }
+}

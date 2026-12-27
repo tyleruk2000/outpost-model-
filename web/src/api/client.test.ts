@@ -93,6 +93,28 @@ describe("api.postJsonText", () => {
   });
 });
 
+describe("api.postJsonExchange", () => {
+  it("sends the text exactly as JSON from the page and returns any status with its headers and body", async () => {
+    const calls = fakeFetch({ "POST /api/gateway/chat": () => new Response('{"error":{"code":"gateway_limited","message":"No permit.","hint":null}}',
+      { status: 429, headers: { "x-gateway-request": "g-20261227-0001", "Retry-After": "10" } }) });
+    const answer = await api.postJsonExchange("/api/gateway/chat", '{"model":"m"}', { "x-gateway-cache": "skip" });
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get("retry-after")).toBe("10");
+    expect(answer.text).toContain("gateway_limited");
+    const [, init] = calls.mock.calls[0]!;
+    const headers = new Headers(init?.headers);
+    expect(init?.body).toBe('{"model":"m"}');
+    expect([headers.get("content-type"), headers.get(PAGE_HEADER), headers.get("x-gateway-cache")]).toEqual(["application/json", "1", "skip"]);
+  });
+
+  it("throws when the server cannot be reached or asks for the access token", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(api.postJsonExchange("/api/gateway/chat", "{}")).rejects.toMatchObject({ code: "server_unreachable" });
+    fakeFetch({ "POST /api/gateway/chat": { status: 401, body: { error: { code: "access_required", message: "Token.", hint: null } } } });
+    await expect(api.postJsonExchange("/api/gateway/chat", "{}")).rejects.toMatchObject({ status: 401, code: "access_required" });
+  });
+});
+
 describe("NDJSON transfers", () => {
   it("posts exactly the selected file bytes with an abort signal", async () => {
     const file = new File(["{\"name\":\"café\"}\n"], "corpus.jsonl");

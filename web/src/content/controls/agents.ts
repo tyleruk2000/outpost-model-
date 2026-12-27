@@ -9,12 +9,14 @@
  */
 
 import { agentsActorEntries } from "./agentsActor";
+import { agentsGatewayEntries } from "./agentsGateway";
 import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
 
 export const agentsControls = {
   ...agentsActorEntries,
+  ...agentsGatewayEntries,
   "agents.ollama.connect": {
     kind: "action",
     label: "Connect to local Ollama",
