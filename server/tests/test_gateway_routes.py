@@ -142,6 +142,7 @@ def test_the_overview_of_a_fresh_lab_whole(gw):
                                          "x-gateway-attempts", "x-gateway-ms", "x-gateway-log", "Retry-After"]},
         "outcomes": ["answered", "answered_by_fallback", "cached", "limited", "timed_out", "failed",
                      "refused_request", "full"],
+        "example": {"body": EXAMPLE["body"], "check": EXAMPLE["check"]},
     }
     assert fake.seen == []
 
@@ -196,6 +197,46 @@ def test_a_miss_a_hit_and_one_space_more_whole_replies(gw):
     line = lab.client.get(f"/api/gateway/requests/{miss.headers['x-gateway-request']}").json()["request"]
     assert (line["caller"], line["source"], line["from"], line["outcome"]) == ("my-script", "front_door", "network",
                                                                                  "answered")
+
+
+def test_the_worked_examples_question_is_checked_with_its_rule_and_no_other_request_is(gw):
+    """The page's three sends (the example, the same again, one space added) and the same
+    question from a program are checked with the example's rule, as the experiments are;
+    another question has no rule, so its line's check stays empty."""
+    lab, fake = gw
+    routed(lab, limit={"capacity": 10})
+    spaced = body()
+    spaced["messages"][1]["content"] += " "
+    edited = body()
+    edited["messages"][1]["content"] = "How many litres do 10 plants need?"
+    reseeded = body(options={"num_ctx": 2048, "num_predict": 32, "seed": 7})
+    sent = [send(lab, page=True), send(lab, page=True), send(lab, spaced, page=True),
+            send(lab, reseeded, caller="my-script"), send(lab, edited, caller="my-script")]
+    lines = [lab.client.get(f"/api/gateway/requests/{r.headers['x-gateway-request']}").json()["request"] for r in sent]
+    passed = {"rule": {"number": 24}, "passed": True}
+    assert [line["cache"] for line in lines] == ["miss", "hit", "miss", "miss", "miss"]
+    assert [line["check"] for line in lines] == [passed, passed, passed, passed, None]
+    fake.script = lambda b: dict(reply_for(b), message={"role": "assistant", "content": "About 20 litres."})
+    wrong = send(lab, body(options={"num_ctx": 2048, "num_predict": 64, "seed": 2}), caller="my-script")
+    line = lab.client.get(f"/api/gateway/requests/{wrong.headers['x-gateway-request']}").json()["request"]
+    assert line["check"] == {"rule": {"number": 24}, "passed": False}
+    # Not a body the gateway accepts: refused before any check, and nothing is checked.
+    refused = send(lab, raw=b"[1]", caller="my-script")
+    assert refused.status_code == 422
+    assert lab.client.get(f"/api/gateway/requests/{refused.headers['x-gateway-request']}").json()["request"]["check"] is None
+
+
+def test_a_deeply_nested_body_is_refused_and_logged_not_a_server_error(gw):
+    """Looking for the worked example reads the body before the gateway's own check; JSON
+    nested past Python's recursion limit must reach that check (422, a logged line), not
+    end the request with a server error."""
+    lab, fake = gw
+    routed(lab, limit={"capacity": 10})
+    sent = send(lab, raw=b"[" * 200_000, caller="my-script")
+    assert sent.status_code == 422
+    line = lab.client.get(f"/api/gateway/requests/{sent.headers['x-gateway-request']}").json()["request"]
+    assert (line["outcome"], line["check"]) == ("refused_request", None)
+    assert fake.seen == []
 
 
 def test_the_fourth_request_from_one_caller_is_limited_with_retry_after(gw):

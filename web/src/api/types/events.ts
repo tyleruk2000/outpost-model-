@@ -153,6 +153,8 @@ export interface StorageItem {
   saved_steps_hold_text?: boolean;
   /** A dataset or tokeniser only: the name the control lab that sent it gave itself ("" for none), or null when none sent it. */
   received_from?: string | null;
+  /** The agents item only: the bytes of the gateway's files among its own (`agents/gateway/`), or null when they could not be measured. */
+  gateway_bytes?: number | null;
   error?: ErrorInfo;
 }
 

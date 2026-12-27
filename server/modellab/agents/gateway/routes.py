@@ -31,6 +31,7 @@ records `from`: "this computer" (a loopback address) or "network" (any other), a
 lab's MCP server and chat API record it.
 """
 
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Query, Request
@@ -87,6 +88,30 @@ async def _bounded(request: Request) -> bytes:
     return bytes(raw[:requests.MAX_BODY_BYTES + 1])
 
 
+def _example_rule(raw: bytes) -> dict | None:
+    """The worked example's code check, for a request whose messages are the example's
+    (spaces at the end of the question allowed, as the page's "Send with one space added"
+    sends), from any caller: the line's `check` then records the agents lab's rule and
+    whether the reply passed, as the experiments' lines do. Another question has no known
+    answer, so it is not checked. Reads the body only; the gateway's own check refuses
+    anything it does not accept."""
+    try:
+        value = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, RecursionError):  # as requests.check catches them
+        return None
+    messages = value.get("messages") if isinstance(value, dict) else None
+    example = experiments.EXAMPLE["body"]["messages"]
+    if not isinstance(messages, list) or len(messages) != len(example):
+        return None
+    for sent, wanted in zip(messages, example, strict=True):
+        if not isinstance(sent, dict) or sent.get("role") != wanted["role"] or not isinstance(sent.get("content"), str):
+            return None
+        content = sent["content"].rstrip(" ") if wanted["role"] == "user" else sent["content"]
+        if content != wanted["content"]:
+            return None
+    return dict(experiments.EXAMPLE["check"])
+
+
 @router.post("/chat")
 async def chat(request: Request):
     """The front door: an Ollama chat body in; Ollama's reply bytes, or an error in the lab's
@@ -110,8 +135,8 @@ async def chat(request: Request):
                                "Send skip to bypass the cache for one request, or leave the header out.", 422)
     raw = await _bounded(request)
     answer = await run_in_threadpool(_gateway(request).handle, raw, caller, "page" if page else "front_door",
-                                     cache_mode=cache_mode, origin="this computer" if loopback(peer) else "network",
-                                     refused=refused)
+                                     cache_mode=cache_mode, check_rule=_example_rule(raw),
+                                     origin="this computer" if loopback(peer) else "network", refused=refused)
     return Response(answer.body, status_code=answer.status, headers=answer.headers, media_type="application/json")
 
 
@@ -155,6 +180,8 @@ def overview(request: Request):
         "front_door": {"path": "/api/gateway/chat", "caller_header": CALLER_HEADER, "cache_header": CACHE_HEADER,
                        "reserved_callers": list(core.RESERVED_CALLERS), "reply_headers": list(REPLY_HEADERS)},
         "outcomes": list(core.OUTCOMES),
+        # The worked example the page starts from (fixtures/example.json): its body and code check.
+        "example": {"body": experiments.EXAMPLE["body"], "check": experiments.EXAMPLE["check"]},
     }
 
 

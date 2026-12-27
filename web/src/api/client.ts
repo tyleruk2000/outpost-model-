@@ -178,6 +178,31 @@ export const api = {
     });
     return response.blob();
   },
+  /**
+   * POST JSON text exactly as given and return the answer whatever its status, with its
+   * headers and its body as text: for a screen that shows what a route answered, a refusal
+   * included (the gateway's front door). Throws only when the server cannot be reached, or
+   * when it asks for the access token (which opens the sign-in, as every other request does).
+   */
+  async postJsonExchange(path: string, text: string, headers: Record<string, string> = {}, options: RequestOptions = {}):
+    Promise<{ status: number; headers: Headers; text: string }> {
+    const generation = sessionGeneration();
+    const sent = new Headers({ Accept: "application/json", "Content-Type": "application/json", ...headers });
+    sent.set(PAGE_HEADER, "1");
+    let response: Response;
+    try {
+      response = await fetch(path, { method: "POST", headers: sent, body: text, signal: options.signal ?? null, cache: "no-store" });
+    } catch (error) {
+      if (options.signal?.aborted) throw options.signal.reason ?? error;
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      throw unreachable("The lab's server did not answer.");
+    }
+    if (response.status === 401) {
+      const refused = await errorFromResponse(response.clone(), generation);
+      if (refused.code === "access_required") throw refused;
+    }
+    return { status: response.status, headers: response.headers, text: await response.text() };
+  },
   /** PUT a JSON settings change and return the saved values. */
   put<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("PUT", path, body, options);

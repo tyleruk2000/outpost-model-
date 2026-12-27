@@ -69,6 +69,10 @@ A system "where LLMs and tools are orchestrated through predefined code paths": 
 
 The ordinary program around a model in an agent. It sends the requests, reads the model's tool calls, checks each one (is the tool allowed, are the arguments right) and runs only those that pass, then sends the results back. The model itself only writes text. In the [agents lab](concepts/agents.md) the host is `server/modellab/agents/tools.py` `run_tool` and `runner.py`.
 
+### AI gateway (gateway)
+
+One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly.
+
 ### API (application programming interface)
 
 An agreed way for one program to ask another to do something. The lab’s optional chat API lets a program list models and request a continuation. An SSH tunnel can reach the lab’s loopback listener from another computer, with access controlled by the SSH login. A direct non-loopback call requires network mode and a Bearer token. See [calling the chat API](chat-and-generation.md#call-the-chat-api) and [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
@@ -231,6 +235,14 @@ A tokeniser that can use a fixed set of 256 IDs, one for each possible byte. In 
 ### Byte-pair encoding (BPE)
 
 A method that learns to join frequent neighbouring pairs into longer tokens. The lab starts with the 256 possible bytes, so a common word can become one token while a rare spelling can use individual bytes. See [tokens](concepts/tokens.md).
+
+### Cache hit and miss (cache hit, cache miss)
+
+A hit is a request answered from a kept reply; a miss is one with no kept reply under its [cache key](#cache-key), so it goes to a model, and its reply may be kept for the next time. In the lab's gateway a hit returns the kept reply's bytes unchanged and asks no model; a miss is sent to the route's first model (`server/modellab/agents/gateway/core.py`).
+
+### Cache key
+
+The value a cache finds a kept reply by. The lab's gateway works it out as the SHA-256 of everything in a request that can change the reply, written as canonical JSON: the model the attempt goes to and its digest, every message exactly, the options as sent, and `think`. One added space or one changed option gives a different key; the caller's name is not in it, so two callers share kept replies (`server/modellab/agents/gateway/request.py`).
 
 ### Call budget (step budget)
 
@@ -639,6 +651,10 @@ each split, a 200-token sample, and every parameter's size and spread. See
 
 A platform taking something out of memory to free room, keeping only what it had stored. An object or actor that is evicted is built again from its stored state when it is next needed. The Agents lab does not evict anything: its agent that sleeps has no process to evict between wakes. See [Agents that sleep](concepts/agents-that-sleep.md).
 
+### Exact-match cache
+
+A cache that answers a request only when its [cache key](#cache-key) is exactly that of an earlier one, so two questions that mean the same but are written differently are two entries. The lab's gateway keeps at most 64 replies in `agents/gateway/cache/` in the lab's data folder, each until its [time to live](#time-to-live-ttl) ends, and they outlast a restart. A semantic cache, which matches by meaning, is the other kind: see [response cache](#response-cache-semantic-cache-embedding-cache).
+
 ### EXIF (picture metadata)
 
 Data a camera or phone stores in a JPEG (and sometimes a PNG) beside its pixels: when and
@@ -650,6 +666,10 @@ drawing the same way (`createImageBitmap` with `imageOrientation: "from-image"`)
 sends none of it off the computer, but keeps the picture as it was chosen, EXIF
 included, in the run's job folder until the run is cleared or replaced by the next one,
 or the lab removes it when it starts, once it is 24 hours old.
+
+### Fallback (model fallback)
+
+Sending a request to a second model when the first attempt failed in a way another model could help with. The lab's gateway falls back when the first attempt ran out of time, Ollama did not answer, or Ollama failed with a 5xx status, but not when the request itself was refused (a 4xx, such as a prompt longer than the context); the fallback gets what is left of the overall [time limit](#time-limit-deadline-timeout-attempt-limit-overall-limit) (`server/modellab/agents/gateway/core.py`).
 
 ### Fan-out and gather (parallel workers, orchestrator-workers)
 
@@ -1528,6 +1548,10 @@ neuron’s activation. With final layer norm, the lab centres its output column,
 applies the learned scale and holds the positive divisor at one. Without the norm,
 it projects the raw column. Later computations can change the actual prediction. See [the residual stream](concepts/residual-stream.md).
 
+### Rate limit
+
+A bound on how often a caller may send requests; a request over it is refused rather than run. The lab's gateway keeps one per caller as a [token bucket](#token-bucket-permit) and refuses at once with status 429 and a [Retry-After](#retry-after-http-429) time; it keeps no queue. Not the same as the download manager's [speed limit](#speed-limit-download-rate-limit-max-overall-download-limit), which limits bytes per second.
+
 ### ReAct (reason, act, observe)
 
 A way of prompting a model to write a reasoning step and then an action, read the action's result (the observation) and repeat. From Yao and others, "ReAct: Synergizing Reasoning and Acting in Language Models" (2022, https://arxiv.org/abs/2210.03629). The written reasoning is output text, not a record of the model's internal calculation. See the [agents lab](concepts/agents.md).
@@ -1558,6 +1582,10 @@ Recomputing a number the lab shows with your own program, from the same saved fi
 and checking that you get the same value. It is how you know a screen is not making a
 number up. See [reproduce the lab's numbers by hand](reproduce-by-hand.md).
 
+### Request log
+
+A record of every request a service received, whatever happened to it. The lab's gateway writes one JSON line per request in `agents/gateway/log.jsonl` in the lab's data folder, at most 2,000 lines: the caller, whether the request came from this computer or the network, the outcome, what the cache and the bucket did, and each attempt's times and Ollama's counts, but never the question or the reply's text (`server/modellab/agents/gateway/log.py`).
+
 ### Residual stream (residual connections, No residual connections, `use_residual`)
 
 Each token's running vector, shape `(T, C)`, from the embeddings to the end; every block
@@ -1581,6 +1609,10 @@ saved-rank comparison it is the `top_k` field of the evaluation request, also 1 
 (`server/modellab/embeddings/scratch_inspect.py`). Sampling's [top-k](#top-k) is a
 different setting with the same letter: it limits the candidate tokens when generating.
 Defined here from this repository's code.
+
+### Retry-After (HTTP 429)
+
+A reply header giving the number of seconds to wait before asking again. The lab's gateway sends it, with status 429, when a caller's [token bucket](#token-bucket-permit) holds no permit: the whole seconds until the next permit is added (`server/modellab/agents/gateway/core.py`).
 
 ### Round trip (of an export)
 
@@ -1916,6 +1948,10 @@ includes the wait for the first token, which Chat's later-token rate leaves out.
 (<https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html>, tokens per second),
 read on 5 December 2026.
 
+### Time limit (deadline, timeout, attempt limit, overall limit)
+
+The most a request may take before it is ended. The lab's gateway has two: the attempt limit, the most one request to one model may take, and the overall limit, the most the whole request may take across its attempts. Each attempt gets the smaller of its own limit and what is left of the overall one; an attempt that runs out is ended and recorded as timed out, and when no model answered in time the gateway answers 504 (`server/modellab/agents/gateway/upstream.py`, `core.py`).
+
 ### Time to first token (TTFT)
 
 How long a person waits before the first token of a reply: a latency. The NVIDIA
@@ -1926,6 +1962,10 @@ wall-clock figure also counts opening the saved model and preparing the input to
 Source: NVIDIA NIM LLM benchmarking documentation, Metrics
 (<https://docs.nvidia.com/nim/benchmarking/llm/latest/metrics.html>, time to first token),
 read on 5 December 2026.
+
+### Time to live (TTL)
+
+How long a kept copy may be used before it expires. In the lab's gateway a kept reply expires 1 minute, 10 minutes, 1 hour or 1 day after it was kept, as its settings say; a request that finds only an expired reply is a miss (`server/modellab/agents/gateway/cache.py`).
 
 ### Time travel (tables)
 
@@ -1958,6 +1998,10 @@ often go together. See [tokens](concepts/tokens.md).
 Google's Machine Learning Glossary ("token", <https://developers.google.com/machine-learning/glossary>,
 read 18 December 2026): "In a language model, the atomic unit that the model is training on and making
 predictions on", typically a word, a character or a subword.
+
+### Token bucket (permit)
+
+A way to keep a [rate limit](#rate-limit): each caller has a bucket holding up to a set number of permits, one permit is added at a steady pace, and each request takes one; with none left the request is refused. The usual name calls them tokens; the lab calls them permits, because in this lab a token is always a model's token. The lab's gateway starts every bucket full (by default 3 permits, one added every 10 seconds), takes a permit before it looks in the cache, so a hit uses one too, and keeps the buckets in memory only, so a restart fills them again (`server/modellab/agents/gateway/bucket.py`).
 
 ### Token budget
 
@@ -2589,8 +2633,9 @@ Keeping a model's answer, or the vectors an encoder worked out for a passage, so
 same request later is answered from the kept copy instead of running the model again.
 GPTCache describes itself as "a project dedicated to building a semantic cache for
 storing LLM responses", where requests are matched by meaning rather than exact text.
-The lab keeps no such cache: its knowledge search encodes every passage again for each
-search, and Chat writes every reply afresh. Source: GPTCache README
+The lab keeps no semantic cache. It keeps an [exact-match cache](#exact-match-cache) in
+its gateway only (the Agents lab's tab A gateway); its knowledge search encodes every
+passage again for each search, and Chat writes every reply afresh. Source: GPTCache README
 (<https://github.com/zilliztech/GPTCache>), read on 6 December 2026. See
 [engineering patterns](engineering-patterns.md).
 

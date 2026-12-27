@@ -1,0 +1,41 @@
+/* The gateway tab (GatewayTab.tsx and its parts). Tokens only (web/src/app/tokens.css); no coloured side stripes. */
+@import "../../app/breakpoints.css";
+
+/* The drawing keeps a readable size and scrolls inside its own box (.br-scroll), never the page. */
+.ag-gw-diagram { display: block; max-inline-size: none; }
+.ag-gw-diagram__gate { fill: var(--surface-sunken); }
+
+.ag-gw-fields {
+  display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+.ag-gw-fields > legend { padding: 0 var(--space-1); font-weight: var(--weight-medium); }
+.ag-gw-question { grid-column: 1 / -1; }
+.ag-gw-question textarea { inline-size: 100%; font: inherit; }
+
+.ag-gw-card { padding: var(--space-4); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-raised); }
+.ag-gw-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.ag-gw-facts dd, .ag-gw-details { overflow-wrap: anywhere; min-inline-size: 0; }
+
+/* Where the time went: one row per stage, its bar placed on the request's own time axis. The words carry the numbers. */
+.ag-gw-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.ag-gw-bars__row { display: grid; gap: var(--space-1); grid-template-columns: minmax(0, 1fr); }
+.ag-gw-bars__label { font-size: var(--text-sm); color: var(--ink-1); overflow-wrap: anywhere; }
+.ag-gw-bars__track {
+  position: relative; display: block; block-size: var(--space-3); border-radius: var(--radius-sm);
+  background: var(--surface-sunken); overflow: hidden;
+}
+.ag-gw-bars__bar { position: absolute; inset-block: 0; border-radius: var(--radius-sm); background: var(--series-1); }
+.ag-gw-bars__bar--check { background: var(--series-2); }
+.ag-gw-bars__bar--cache { background: var(--series-4); }
+.ag-gw-bars__bar--ok { background: var(--status-ok); }
+.ag-gw-bars__bar--failed { background: var(--status-danger); }
+.ag-gw-bars__bar--whole { background: var(--status-idle); }
+
+.ag-gw-log { min-inline-size: 72rem; }
+.ag-gw-log td, .ag-gw-log th { vertical-align: top; }
+
+@media (--phone) {
+  .ag-gw-card { padding: var(--space-3); }
+}

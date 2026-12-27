@@ -123,5 +123,10 @@
   "count": 1,
   "reason": "view",
   "why": "Opens that turn's saved run below: its calls sent and replayed, its side effects and its steps. Reads saved files only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/GatewayLog.tsx :: GatewayLog :: button :: Show older requests": {
+  "count": 1,
+  "reason": "paging",
+  "why": "Reads the next 50 older lines of the gateway's request log from the server and adds them below. Nothing is written or sent to Ollama."
  }
 }
