@@ -48,12 +48,12 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
 
 - Work on `main` in small commits. Do not open a pull request unless the owner asks.
 - Commit with explicit paths, in small steps, with tests green.
-- Gates, last measured on 26 December 2026 on the owner's Mac:
-  `cd server && uv run pytest` (9,649 passed, 46 skipped, 1 expected failure, about 6 minutes on a quiet machine);
-  `cd web && pnpm test && pnpm typecheck && pnpm build` (3,678 tests);
-  `pnpm --dir e2e exec playwright test --trace off` (234 tests: 224 passed and 10
+- Gates, last measured on 27 December 2026 on the owner's Mac:
+  `cd server && uv run pytest` (10,082 passed, 47 skipped, about 8 minutes on a quiet machine);
+  `cd web && pnpm test && pnpm typecheck && pnpm build` (3,708 tests);
+  `pnpm --dir e2e exec playwright test --trace off` (235 tests: 225 passed and 10
   skipped without optional prerequisites, about 12 minutes);
-  `cd examples/standard_tools && uv run --locked --offline pytest -q` (629 passed,
+  `cd examples/standard_tools && uv run --locked --offline pytest -q` (643 passed,
   9 skipped; it needs `uv sync --locked --python 3.13` there first). The first three
   run on GitHub for every push (`.github/workflows/gates.yml`); the examples suite
   does not, so run it yourself when you touch `examples/` or a source lock.

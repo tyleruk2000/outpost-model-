@@ -98,6 +98,52 @@ the lab on 8321.
 Real model runs by different agents must not overlap: the evening's agents took turns
 with a lock folder, and one waited about 90 minutes behind the GPT-2 acceptance.
 
+### Carried out on the second answers, 26 and 27 December
+
+Each item was built by one Opus agent in a worktree and read by a second, which fixed
+what it found, unless a row says otherwise. Merge commits are on `main`.
+
+| Item | Merge | What changed | Left |
+|---|---|---|---|
+| lab-9qy | 95c4b28a | Narrow entries for explore, learning, tokenisers, embeddings and train; the web import exception list fell from 145 to 86. The review changed nothing. | 86 listed cases. |
+| lab-6id, lab-4dn | c7e55712 | The continued-training check has its own message when its process never started. A Hub run whose exit was confirmed but whose slot is held says so before a restart too. The review changed nothing. | The owner has not read the lab-4dn wording. `RunStep.tsx` still has an older line, "so no other model work starts beside it". |
+| Held-slot line | d19f3aa3 | "Until then, training and other jobs that need the model slot do not start." | The coordinator's edit; not read by a second agent. |
+| lab-dte | 5890240d | An Ollama call's overall limit ends it whatever the daemon does (`_DeadlineBackend` in `knowledge/ollama_transport.py`); the expected failure of lab-zsv now passes. | The recorder proxy and `chat_export_check` are not covered. The transport sets a private field of the HTTP pool. |
+| lab-559 | c320414d | A code-mode program that only defines functions ends `not_called` and is reported to the model (at most five names); the rules sentence names the program's own functions. Third set of 60 real runs: tool calls, one dataset, 1.7b 5 of 5; code mode, loss drop, 1.7b 1 of 5; every other arm 0 of 5. | A seeded reply changes when any part of the request changes (28 of 30 code-mode first replies did), so the three sets do not show what any one change did. The guide's comparisons with set 2 rest on scratch files no test pins. |
+| lab-05p | 5ecdf9e7 | The sleeping agent runs the first tool of a reply and answers the others "Not run"; step limit 6 to 8; evidence recorded again at load 37.7 to 63.7. Worked example: 1 of 5 by the code check on `qwen3:1.7b`, 0 of 5 on 0.6b. | The one pass never looked up `water-per-plant`; the check reads files, not steps. The five runs are close to one run made five times. |
+| lab-hy8, lab-x6v | 1eb21f33 | The Outpost stage receipt leaves out `node_modules/.bin` folders (pin 0f6ff00d to 29c31c1e); the bundled example is the confined record of 26 December, with the same ranks, scores and metrics. | A stage made before this is refused with "A frozen development input changed." The one under `~/.modellab-owner-lab/minilm-export/development/outpost` must be staged again. The rerun's time-limit message is poor (lab-edz). |
+| lab-c51 | 580f4317 | Source-locked, approved: `JobService.close` joins a job thread for 15 s, not 3. `gpt2_product` relocked, 95ea89d3 to 1a91366a; the other seven locks unmoved. Stopping a lab with a GPT-2 job mid-exit can take about 18 s. | **No acceptance has passed for 1a91366a.** Two tries were refused before any stage (load 30 to 65, under 6 GiB free). The scripts are in `.evidence/gpt2-acceptance-2026-12-26-job-join/`, with worktree paths to correct. The ticket stays open until a run passes, is recorded beside the earlier reports and is read by a second agent. |
+| lab-4gh.8 gateway, phases 1 and 2 | c31ae737, da5fd8e7 | `server/modellab/agents/gateway/`: bucket, cache, fallback, log and kept bytes; routes under `/api/gateway`, four experiments, a deletion kind, reset, Storage, the web fixture and its drift test. | No tab; no real Ollama run. The front door is behind the Agents lab's access rules, not loopback only as the design first said: with no access token, another computer on the network can send chats, claim the caller `page`, read kept requests and start experiments. The owner decides. |
+| lab-4gh.9 edge inference, phases 1 and 2 | bbdce935, 89c3861b | `server/modellab/edge/`: six precision variants, quality in a child process, the cold-start ladder, routes under `/api/edge`, limits of 20 benches and 1 GiB; `model_tree/files.py` reads and writes F16 and BF16. | No web. Not run on Linux x86. The exact loss match is required only where the run recorded this PyTorch version, system and processor type. |
+| lab-4gh.10 train here, run there, phases 1 and 2 | a66957ea, 25dbb35a | `server/modellab/remote_run/`: Cloudflare's rules as dated quotes (saved pages in the git-ignored `.evidence/cloudflare-docs-2026-12-26/`), eligibility, the Train tab's "Run elsewhere", and the local export with its round trips. Nothing connects out. | No Export button: every adapter the lab trains is refused for its base. Float16 and tensor names are not stated by Cloudflare. The whole-model round trip runs only in the examples suite. A damaged export counts against room but cannot be deleted in Storage. |
+| LabError import | d856e630 | `inspect/model_debugger_process.py` named `LabError` in an annotation without importing it. | The coordinator's one-line fix; not read by a second agent. |
+| Gate fixes | 7b0af3b5 | `MODELLAB_WRITE_GATEWAY_FIXTURE` described; the run-elsewhere spec no longer needs an empty server. | The coordinator's; not read by a second agent. |
+
+Also not read by a second agent: the coordinator's merge of the gateway design's
+watchdog text with lab-dte's (c31ae737).
+
+### Gates on these merges
+
+- **GitHub on 5a3bff0b failed** (run 52013059657): server 51 failed and 12 errors, end
+  to end 3 failed. One cause: the `LabError` annotation above, which Python 3.13
+  evaluates when the function is defined and the Mac's newer Python does not. The run
+  on c31ae737 (52020221394) passed in all three jobs. Since then each wave runs
+  `scripts/server-tests-py313.sh` before it is pushed.
+- **A full disk failed tests.** Each agent's worktree and the test runner's kept
+  temporary folders (10 GB) took free space to between 4 and 7 GiB. GPT-2 tests then
+  failed with "not enough space" (67 on cfde3f92, 62 under 3.13 on 89c3861b) and one
+  examples test with "insufficient volume space". They read the machine's real free
+  space and fail where they should skip (lab-trd). Twenty-nine merged worktrees of this
+  session and the temporary folders were removed; the worktrees of 20 to 25 December
+  stay.
+- **On 89c3861b, quiet,** two real faults: the variables test and the run-elsewhere
+  spec, which had passed alone and failed in both whole runs because earlier specs save
+  adapters. Fixed in 7b0af3b5.
+- **On 7b0af3b5, quiet, 27 December:** every lock unchanged (`gpt2_product` at
+  1a91366a); server 10,082 passed, 47 skipped; the same under Python 3.13; web 3,708
+  passed, typecheck and build clean; end to end 225 passed, 10 skipped; the saved-file
+  limit spec 1 passed; examples 643 passed, 9 skipped.
+
 ## The run of 26 December 2026
 
 **What the owner asked.** Work every open ticket that needs no owner decision, hardware
