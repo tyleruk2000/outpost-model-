@@ -144,6 +144,30 @@ watchdog text with lab-dte's (c31ae737).
   passed, typecheck and build clean; end to end 225 passed, 10 skipped; the saved-file
   limit spec 1 passed; examples 643 passed, 9 skipped.
 
+- **GitHub after the push of 27 December.** The run on 326a548e (52036680440) failed one
+  server test, `test_the_web_fixture_of_an_export_is_what_the_export_reports`: the test
+  adapter's numbers differ on the Linux runner (a round-trip figure of 0.0001341798
+  against the Mac's 0.0001341604), so the 1e-9 comparison failed, and after that was
+  loosened (edb00101, run 52039080322) the weights file's SHA-256 did. The test now
+  compares the figures to one part in a hundred and the file's name and size, not its
+  hash (aad8b64f). The run on aad8b64f (52041342824) passed in all three jobs. Neither
+  fix was read by a second agent. Python 3.13 on the Mac does not show this kind of
+  difference; only GitHub's run does.
+- **The lab on 8321** was idle and now runs `0.1.0+326a548e4018`. It runs in network
+  mode with no access token, so the gateway's front door answers the home network.
+  The Outpost app under `~/.modellab-owner-lab/minilm-export/development/outpost` was
+  not staged again; the embeddings rerun from the lab is refused until it is.
+- **lab-c51's acceptance, second try, 27 December: not passed, stopped.** On a clean
+  worktree at 326a548e, with every lock unchanged and the pinned inputs equal to their
+  record, `derisk`, `main`, `fault-deadline` and `fault-resource` passed. The gate
+  before `fault-corrupt` refused for load (about 11 against a limit of 8), and the run
+  was stopped there when free disk fell below 9 GiB: another project's tests were
+  running on the Mac. Nothing was launched after the refusal. No launch count or audit
+  exists, so 1a91366a still has no acceptance. Logs:
+  `.evidence/gpt2-acceptance-2026-12-27-job-join/` (`STOPPED.txt`). A new try needs a
+  fresh evidence folder, the whole sequence, and about an hour and a half with load
+  under 8 and free disk well above 8 GiB.
+
 ## The run of 26 December 2026
 
 **What the owner asked.** Work every open ticket that needs no owner decision, hardware
