@@ -175,15 +175,22 @@ it("runs here on the tiny model and shows each row with what it is", async () =>
 it("deletes a deployed fine-tune only with the account ID and a token, after asking", async () => {
   const user = userEvent.setup();
   const id = "d".repeat(32);
+  // The record is first seen sending (and polled until it ends), then deployed, then deleted.
+  let listed = record({ state: "sending", live: true });
   const net = mount({
     "/api/remote-run/exports": { body: withExport },
-    "/api/remote-run/deploys": { body: { ...noDeploys, deploys: [record()] } },
-    [`POST /api/remote-run/deploys/${id}/delete`]: { body: { record: record({ state: "deleted" }), requests: [], outcome: "deleted" } },
+    "/api/remote-run/deploys": () => ({ body: { ...noDeploys, deploys: [listed] } }),
+    [`/api/remote-run/deploys/${id}`]: () => { listed = record(); return { body: listed }; },
+    [`POST /api/remote-run/deploys/${id}/delete`]: () => {
+      listed = record({ state: "deleted" });
+      return { body: { record: listed, requests: [], outcome: "deleted" } };
+    },
   });
   const section = await part();
   const card = (await within(section).findByRole("heading", { name: `${plan.finetune_name}: Deployed: Cloudflare accepted all three requests` })).closest("li")!;
+  expect(net.mock.calls.some(([url]) => String(url).endsWith(`/deploys/${id}`))).toBe(true);
   expect(card).toHaveTextContent(`A fine-tune named ${plan.finetune_name} is on your account.`);
-  await user.click(within(card).getByText("Delete on Workers AI", { selector: "summary" }));
+  await user.click(within(card).getByText("Delete it from your account"));
   const remove = within(card).getByRole("button", { name: "Delete on Workers AI" });
   expect(remove).toBeDisabled();
   expect(card).toHaveTextContent("cf ai finetunes delete <FINETUNE_ID>");
@@ -191,7 +198,8 @@ it("deletes a deployed fine-tune only with the account ID and a token, after ask
   await user.type(within(section).getByLabelText("API token"), TOKEN);
   await user.click(remove);
   await user.click(await within(card).findByRole("button", { name: "Delete it on Cloudflare" }));
-  expect(await within(card).findByText("Deleted on Workers AI.")).toBeVisible();
+  expect(await within(section).findByRole("heading", { name: `${plan.finetune_name}: Deleted on Workers AI` })).toBeVisible();
+  expect(section).toHaveTextContent("The fine-tune was deleted from your account.");
   expect(bodyOf(net, `POST /api/remote-run/deploys/${id}/delete`)).toEqual({ account_id: ACCOUNT, api_token: TOKEN });
   expect((within(section).getByLabelText("API token") as HTMLInputElement).value).toBe("");
 });

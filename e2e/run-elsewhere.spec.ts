@@ -1,5 +1,5 @@
 /**
- * Train → Run elsewhere (lab-4gh.10, phases 1 and 2) through the real server: the answer
+ * Train → Run elsewhere (lab-4gh.10, phases 1 to 3) through the real server: the answer
  * comes first, every check opens by keyboard, the export section offers no export (nothing
  * the lab trains can be exported) and lists none, the page has no sideways scroll at 390 px
  * in either theme, and nothing is sent anywhere: the page asks for nothing from another
@@ -61,11 +61,16 @@ test("says first that nothing the lab trains can run there, by keyboard, at both
   await expect(saved.getByText("Meets every stated rule")).toHaveCount(0);
 
   // Export (local): no adapter the lab trains can be exported, so no Export button is
-  // offered, and the real server lists no export.
+  // offered. Another spec may have written an export of the test adapter on this server
+  // (run-elsewhere-deploy.spec.ts deletes its own), so the list is empty or shows exports.
   const exportPart = page.locator("section", { has: page.getByRole("heading", { name: "Export (local)", exact: true }) });
   await expect(exportPart.getByText(/No saved adapter can be exported, so no Export button is offered/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Export for Workers AI", exact: true })).toHaveCount(0);
-  await expect(exportPart.getByText("No exports yet", { exact: true })).toBeVisible();
+  await expect(exportPart.getByText("No exports yet", { exact: true }).or(exportPart.getByText(/^Read back now:/).first())).toBeVisible();
+  // Part 4 offers nothing to send until an account ID, a plan and a token are given.
+  const deployPart = page.locator("section", { has: page.getByRole("heading", { name: "Deploy and compare (connects out)", exact: true }) });
+  await expect(deployPart.getByText(/^No recorded run yet\./)).toBeVisible();
+  await expect(deployPart.getByRole("button", { name: "Show what will be sent", exact: true })).toBeDisabled();
   await expect(exportPart.getByText(/^Not verified against Cloudflare: /)).toBeVisible();
 
   await page.getByRole("link", { name: "Run elsewhere", exact: true }).focus();

@@ -258,9 +258,24 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   against Cloudflare, whose pages do not state them; an export holds the adapter's
   numbers, learnt from the text it was trained on. No Export button is offered today, because no adapter the lab trains meets
   the base rule, and the export route refuses every kind the lab trains before reading a
-  file; saved exports (at most 20 and 1 GB) are listed there and deleted in Storage.
-  Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and it has
-  no account, deploy or upload step.
+  file; saved exports (at most 20 and 1 GB) are listed there, each with whether its files
+  still read back intact, and deleted in Storage (a damaged one too). Its **Deploy and
+  compare (connects out)** part shows the deploy plan before anything is sent: each of the
+  three requests (create the fine-tune, upload each file) with its method, address, headers
+  (the token as a placeholder), body and exact size, and the quotation each part rests on
+  or "Not verified". Deploy is offered only while that plan is on screen and asks first;
+  the lab then sends exactly that plan with the person's own account ID and API token,
+  follows no redirect, and stops at 10 s to connect, 30 s per wait, 120 s per request, 300 s
+  per action and 1 MiB per reply. The token is never written, logged or returned, and is
+  dropped when the action ends; a deploy record keeps the fine-tune's name, the account ID
+  and the fine-tune's id only as SHA-256, and each request's status and time, which is how
+  **Delete on Workers AI** finds the fine-tune again after a restart. **Run here** runs the
+  prompt on a tiny model with Mistral's layout and random weights with the export applied
+  (Mistral 7B's weights are not on this machine); **Run on Workers AI** sends it there.
+  With no account the part shows the plan for the lab's test adapter in place of a recorded
+  run, which does not exist yet. No deploy from the lab has reached Cloudflare: the
+  automated tests use an in-process stand-in, and only the three presses named on the tab
+  connect out. The lab never fetches Cloudflare's pages.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the

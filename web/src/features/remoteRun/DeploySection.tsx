@@ -52,6 +52,11 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
+/** Text with its control characters (other than a line break or tab) written as `\x` and their code, so none is drawn invisibly. */
+export function visible(text: string): string {
+  return text.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, c => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
+}
+
 function milliseconds(value: number): string {
   return `${value < 10 ? value.toFixed(2) : value.toFixed(0)} ms`;
 }
@@ -196,7 +201,9 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
   // While a deploy sends, its record is read again every half second until it ends.
   const live = useQuery({ ...deployQuery(record.id), enabled: record.live,
     refetchInterval: query => query.state.data && !query.state.data.live ? false : 500 });
-  const shown = live.data ?? record;
+  // The polled copy only while the list still says sending; after that the list's copy is newer
+  // (a delete changes it, and the polled copy would still say deployed).
+  const shown = record.live && live.data ? live.data : record;
   const ended = record.live && live.data !== undefined && !live.data.live;
   useEffect(() => { if (ended) void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey }); }, [ended, client]);
   const gone = shown.state === "deleted" || shown.state === "not_found";
@@ -217,7 +224,7 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
       {stop.isSuccess ? <p role="status">{stop.data.note}</p> : null}
     </> : null}
     {!gone ? <details>
-      <summary>Delete on Workers AI</summary>
+      <summary>Delete it from your account</summary>
       <p>
         Type the account ID this deploy used and a token above. The lab checks the account ID against its record before
         anything is sent, then sends these two requests. After a restart it finds the fine-tune again by its name.
@@ -284,9 +291,9 @@ function Comparison({ here, there, rules }: { here: HereResult | null; there: Th
     ["Price", "no price: electricity is not worked out",
       `No published rate for this model, as recorded on ${longDate(rules.read)}. Cloudflare's LoRA page: "${free?.quote ?? ""}"`,
       "Never measured"],
-    ["Reply", here ? <span className="run-elsewhere__reply">{here.runs[0]!.text}</span> : "not run",
-      there ? <span className="run-elsewhere__reply">{there.runs[0]?.text ?? "no text in the reply"}</span> : "not run",
-      "Measured: the text each side returned"],
+    ["Reply", here ? <span className="run-elsewhere__reply">{visible(here.runs[0]!.text)}</span> : "not run",
+      there ? <span className="run-elsewhere__reply">{visible(there.runs[0]?.text ?? "no text in the reply")}</span> : "not run",
+      "Measured: the text each side returned. Here it means nothing: the tiny model's weights are random. Control characters are shown as \\x and their code"],
   ];
   return <>
     <TableScroll label="Here and there, side by side">
