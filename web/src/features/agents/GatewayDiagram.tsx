@@ -54,11 +54,11 @@ export function GatewayDiagram() {
         <caption>The same drawing as a table</caption>
         <thead><tr><th scope="col">Stage</th><th scope="col">What the lab’s gateway does</th><th scope="col">What the caller gets if it stops here</th></tr></thead>
         <tbody>
-          <tr><th scope="row">1. Check and log</th><td>Checks the body against the fields it accepts, gives the request an id and starts its line in the request log.</td>
+          <tr><th scope="row">1. Check and log</th><td>Gives the request an id and starts its line in the request log, checks the body against the fields it accepts and works out its cache key.</td>
             <td>A refusal naming the field (422), before any model is asked.</td></tr>
           <tr><th scope="row">2. Rate limit</th><td>Takes one permit from the caller’s bucket. A hit takes one too: the limit is on how often a caller asks.</td>
             <td>429 at once, with Retry-After: the seconds until the next permit.</td></tr>
-          <tr><th scope="row">3. Cache</th><td>Works out the cache key from everything that can change the reply and looks for a kept reply under it.</td>
+          <tr><th scope="row">3. Cache</th><td>Looks for a kept reply under the request’s cache key, worked out at the check from everything that can change the reply.</td>
             <td>A hit: the kept reply’s bytes, with no request to a model.</td></tr>
           <tr><th scope="row">4. Route, time limits</th><td>A miss goes to the first model, the attempt given the smaller of its attempt limit and what is left of the overall limit.</td>
             <td>The model’s reply, kept in the cache for its time to live.</td></tr>

@@ -11,7 +11,7 @@ const HEADER_WORDS: Record<string, string> = {
   "x-gateway-request": "The request’s id: its line in the request log.",
   "x-gateway-cache": "hit (answered from a kept reply), miss (sent to a model), off (not looked up: the cache is off or damaged, or the request ended before the cache) or skip (bypassed for this request).",
   "x-gateway-model": "The model that answered, when one did: the first model, or the fallback.",
-  "x-gateway-attempts": "How many requests the gateway sent to models for this one: 0 for a hit or a refusal, 2 after a fallback.",
+  "x-gateway-attempts": "How many attempts the gateway recorded for this one: 0 for a hit or a refusal, 2 after a fallback. An attempt the lab refused itself, before sending it, counts too.",
   "x-gateway-ms": "The time from the gateway receiving the request to its answer being ready, in milliseconds, measured in the lab’s server.",
   "x-gateway-log": "not-kept when the gateway could not write the request’s line in its log; absent otherwise.",
   "Retry-After": "On a 429 refusal: the whole seconds until this caller’s bucket holds a permit again.",
