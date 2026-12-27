@@ -1,0 +1,2735 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_gateway_fixture.py) through its real routes, with the gateway's real upstream call in front of the tests' fake Ollama: the model's reply was written by hand, so its counts (61 tokens read, 14 written, 1.79 s) are not a real model's, and a slow attempt is the fake refusing to wait, so no time here is a real time limit's. The checks, the bucket, the cache, the fallback, the log, the kept bytes, the experiments' summaries and the deletion preview are the code's own output. Times are from the machine that made it. Remake it with MODELLAB_WRITE_GATEWAY_FIXTURE=1.",
+ "made_with": "fake Ollama in process",
+ "real_model": false,
+ "overview_empty": {
+  "settings": {
+   "v": 1,
+   "cache": {
+    "on": true,
+    "ttl_seconds": 600
+   },
+   "limit": {
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "route": null,
+   "limits": {
+    "attempt_seconds": 20,
+    "overall_seconds": 45
+   }
+  },
+  "choices": {
+   "capacity": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "refill_seconds": [
+    1,
+    2,
+    5,
+    10,
+    30,
+    60
+   ],
+   "ttl_seconds": [
+    60,
+    600,
+    3600,
+    86400
+   ],
+   "attempt_seconds": [
+    2,
+    5,
+    10,
+    20,
+    60
+   ],
+   "overall_seconds": [
+    5,
+    10,
+    30,
+    45,
+    90,
+    180
+   ]
+  },
+  "damage": {
+   "settings": null,
+   "log": null,
+   "log_unreadable_lines": 0,
+   "bodies": null,
+   "cache": null,
+   "cache_dropped": []
+  },
+  "buckets": [],
+  "in_flight": 0,
+  "busy": 0,
+  "experiment": null,
+  "log": {
+   "lines": 0,
+   "unreadable_lines": 0
+  },
+  "cache": {
+   "entries": 0
+  },
+  "storage": {
+   "bytes": 0,
+   "kept_bodies": {
+    "requests": 0,
+    "bytes": 0
+   }
+  },
+  "limits": {
+   "body_bytes": 262144,
+   "messages": 32,
+   "content_characters": 8000,
+   "context_choices": [
+    1024,
+    2048,
+    4096,
+    8192
+   ],
+   "num_predict": 512,
+   "callers": 16,
+   "in_flight": 8,
+   "min_attempt_seconds": 1,
+   "reply_bytes": 2097152,
+   "cache_entries": 64,
+   "cache_reply_bytes": 262144,
+   "log_lines": 2000,
+   "log_drop": 500,
+   "kept_bodies": 200,
+   "kept_bodies_bytes": 67108864,
+   "burst_sizes": [
+    4,
+    8,
+    12
+   ],
+   "experiments_kept": 50
+  },
+  "front_door": {
+   "path": "/api/gateway/chat",
+   "caller_header": "x-gateway-caller",
+   "cache_header": "x-gateway-cache",
+   "reserved_callers": [
+    "page",
+    "experiment",
+    "burst"
+   ],
+   "reply_headers": [
+    "x-gateway-request",
+    "x-gateway-cache",
+    "x-gateway-model",
+    "x-gateway-attempts",
+    "x-gateway-ms",
+    "x-gateway-log",
+    "Retry-After"
+   ]
+  },
+  "outcomes": [
+   "answered",
+   "answered_by_fallback",
+   "cached",
+   "limited",
+   "timed_out",
+   "failed",
+   "refused_request",
+   "full"
+  ]
+ },
+ "settings_saved": {
+  "settings": {
+   "v": 1,
+   "cache": {
+    "on": true,
+    "ttl_seconds": 600
+   },
+   "limit": {
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "route": {
+    "first": {
+     "name": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "fallback": {
+     "name": "qwen3:0.6b",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   },
+   "limits": {
+    "attempt_seconds": 20,
+    "overall_seconds": 45
+   }
+  }
+ },
+ "sends": {
+  "no_route": {
+   "status": 409,
+   "headers": {
+    "x-gateway-request": "g-20261226-0001",
+    "x-gateway-cache": "off",
+    "x-gateway-attempts": "0",
+    "x-gateway-ms": "0.7"
+   },
+   "body": {
+    "error": {
+     "code": "gateway_no_route",
+     "message": "The gateway has no models to send to yet.",
+     "hint": "Press Connect, choose a first model and save the gateway's settings."
+    }
+   }
+  },
+  "miss": {
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261226-0002",
+    "x-gateway-cache": "miss",
+    "x-gateway-model": "qwen3:1.7b",
+    "x-gateway-attempts": "1",
+    "x-gateway-ms": "4.9"
+   },
+   "body": {
+    "model": "qwen3:1.7b",
+    "created_at": "2026-12-26T09:00:00Z",
+    "message": {
+     "role": "assistant",
+     "content": "That is 24 litres a day."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 61,
+    "prompt_eval_cached_count": 0,
+    "eval_count": 14,
+    "total_duration": 1790000000,
+    "load_duration": 1200000,
+    "prompt_eval_duration": 90000000,
+    "eval_duration": 1600000000
+   }
+  },
+  "hit": {
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261226-0003",
+    "x-gateway-cache": "hit",
+    "x-gateway-model": "qwen3:1.7b",
+    "x-gateway-attempts": "0",
+    "x-gateway-ms": "1.1"
+   },
+   "body": {
+    "model": "qwen3:1.7b",
+    "created_at": "2026-12-26T09:00:00Z",
+    "message": {
+     "role": "assistant",
+     "content": "That is 24 litres a day."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 61,
+    "prompt_eval_cached_count": 0,
+    "eval_count": 14,
+    "total_duration": 1790000000,
+    "load_duration": 1200000,
+    "prompt_eval_duration": 90000000,
+    "eval_duration": 1600000000
+   }
+  },
+  "one_space": {
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261226-0004",
+    "x-gateway-cache": "miss",
+    "x-gateway-model": "qwen3:1.7b",
+    "x-gateway-attempts": "1",
+    "x-gateway-ms": "2.9"
+   },
+   "body": {
+    "model": "qwen3:1.7b",
+    "created_at": "2026-12-26T09:00:00Z",
+    "message": {
+     "role": "assistant",
+     "content": "That is 24 litres a day."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 61,
+    "prompt_eval_cached_count": 0,
+    "eval_count": 14,
+    "total_duration": 1790000000,
+    "load_duration": 1200000,
+    "prompt_eval_duration": 90000000,
+    "eval_duration": 1600000000
+   }
+  },
+  "limited": {
+   "status": 429,
+   "headers": {
+    "x-gateway-request": "g-20261226-0005",
+    "x-gateway-cache": "off",
+    "x-gateway-attempts": "0",
+    "x-gateway-ms": "0.1",
+    "retry-after": "10"
+   },
+   "body": {
+    "error": {
+     "code": "gateway_limited",
+     "message": "This caller has no permit left; the next comes in 10 s.",
+     "hint": "Wait for the time in Retry-After and send again."
+    }
+   }
+  },
+  "refused_field": {
+   "status": 422,
+   "headers": {
+    "x-gateway-request": "g-20261226-0006",
+    "x-gateway-cache": "off",
+    "x-gateway-attempts": "0",
+    "x-gateway-ms": "0.1"
+   },
+   "body": {
+    "error": {
+     "code": "gateway_request",
+     "message": "The gateway does not accept this request: tools the gateway does not carry tool calls.",
+     "hint": "Correct the field named and send it again."
+    }
+   }
+  },
+  "off_route": {
+   "status": 422,
+   "headers": {
+    "x-gateway-request": "g-20261226-0007",
+    "x-gateway-cache": "off",
+    "x-gateway-attempts": "0",
+    "x-gateway-ms": "0.1"
+   },
+   "body": {
+    "error": {
+     "code": "gateway_model",
+     "message": "This gateway does not route that model.",
+     "hint": "Name the gateway's first model or its fallback."
+    }
+   }
+  },
+  "skip": {
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261226-0008",
+    "x-gateway-cache": "skip",
+    "x-gateway-model": "qwen3:1.7b",
+    "x-gateway-attempts": "1",
+    "x-gateway-ms": "2.2"
+   },
+   "body": {
+    "model": "qwen3:1.7b",
+    "created_at": "2026-12-26T09:00:00Z",
+    "message": {
+     "role": "assistant",
+     "content": "That is 24 litres a day."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 61,
+    "prompt_eval_cached_count": 0,
+    "eval_count": 14,
+    "total_duration": 1790000000,
+    "load_duration": 1200000,
+    "prompt_eval_duration": 90000000,
+    "eval_duration": 1600000000
+   }
+  },
+  "fallback": {
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261226-0009",
+    "x-gateway-cache": "miss",
+    "x-gateway-model": "qwen3:0.6b",
+    "x-gateway-attempts": "2",
+    "x-gateway-ms": "5.6"
+   },
+   "body": {
+    "model": "qwen3:0.6b",
+    "created_at": "2026-12-26T09:00:00Z",
+    "message": {
+     "role": "assistant",
+     "content": "That is 24 litres a day."
+    },
+    "done": true,
+    "done_reason": "stop",
+    "prompt_eval_count": 61,
+    "prompt_eval_cached_count": 0,
+    "eval_count": 14,
+    "total_duration": 1790000000,
+    "load_duration": 1200000,
+    "prompt_eval_duration": 90000000,
+    "eval_duration": 1600000000
+   }
+  },
+  "failed": {
+   "status": 502,
+   "headers": {
+    "x-gateway-request": "g-20261226-0010",
+    "x-gateway-cache": "miss",
+    "x-gateway-attempts": "2",
+    "x-gateway-ms": "4.6"
+   },
+   "body": {
+    "error": {
+     "code": "gateway_server_error",
+     "message": "Ollama failed with HTTP 500.",
+     "hint": "Check Ollama and the gateway's route, then send again."
+    }
+   }
+  }
+ },
+ "requests": {
+  "requests": [
+   {
+    "v": 1,
+    "id": "g-20261226-0010",
+    "at": "2026-12-26T23:21:52.839Z",
+    "caller": "other-script",
+    "source": "front_door",
+    "from": "network",
+    "experiment": null,
+    "key": "51ea87f24cdf4ade1b93a056bc0a1e00cd7073be09346d4969e756dbf623e2c2",
+    "outcome": "failed",
+    "status": 502,
+    "error": "gateway_server_error",
+    "model_asked": "qwen3:1.7b",
+    "model_answered": null,
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "miss",
+    "gateway_ms": 4.6,
+    "check_ms": 0.1,
+    "lookup_ms": 0.0,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "limit_s": 20,
+      "started_ms": 0.1,
+      "ended_ms": 2.2,
+      "ended": "server_error",
+      "status": 500,
+      "wall_ms": 0.2,
+      "usage": null,
+      "timings_ns": null,
+      "done_reason": null,
+      "request_bytes": 313,
+      "response_bytes": 16,
+      "request_sha256": "371e8e2230820a98a311364c873910e86556c0e435ba10f138f728030a28d7e9",
+      "response_sha256": "fa33eaf6faeace5db196a664a00597a695057ea9dcb3923b48b4cfc70d588298"
+     },
+     {
+      "n": 2,
+      "model": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "limit_s": 20,
+      "started_ms": 2.2,
+      "ended_ms": 4.6,
+      "ended": "server_error",
+      "status": 500,
+      "wall_ms": 0.6,
+      "usage": null,
+      "timings_ns": null,
+      "done_reason": null,
+      "request_bytes": 313,
+      "response_bytes": 16,
+      "request_sha256": "7375e40e872b75b97dc4a32982250d73fd2347a9497b5a67a5d803d8e4dab89d",
+      "response_sha256": "fa33eaf6faeace5db196a664a00597a695057ea9dcb3923b48b4cfc70d588298"
+     }
+    ],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0009",
+    "at": "2026-12-26T23:21:52.829Z",
+    "caller": "my-script",
+    "source": "front_door",
+    "from": "network",
+    "experiment": null,
+    "key": "1f6182071ba5e5c14e3fea54e4681e15d83327441d93a86c41426915ac425771",
+    "outcome": "answered_by_fallback",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:0.6b",
+    "bucket": {
+     "before": 2.001,
+     "after": 1.001,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "miss",
+    "gateway_ms": 5.6,
+    "check_ms": 0.2,
+    "lookup_ms": 0.0,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 2.4,
+      "ended": "timed_out",
+      "status": null,
+      "wall_ms": 0.4,
+      "usage": null,
+      "timings_ns": null,
+      "done_reason": null,
+      "request_bytes": 338,
+      "response_bytes": 0,
+      "request_sha256": "339be9fe7ce5a2462037186daa51ca2cdd167cbdaff220744d0ceebe4103946a",
+      "response_sha256": null
+     },
+     {
+      "n": 2,
+      "model": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "limit_s": 20,
+      "started_ms": 2.4,
+      "ended_ms": 4.0,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 0.4,
+      "usage": {
+       "prompt_eval_count": 61,
+       "prompt_eval_cached_count": 0,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 1790000000,
+       "load_duration": 1200000,
+       "prompt_eval_duration": 90000000,
+       "eval_duration": 1600000000
+      },
+      "done_reason": "stop",
+      "request_bytes": 338,
+      "response_bytes": 364,
+      "request_sha256": "56f7f2cd9bbe44e34ca50ed7e5dd8d0c6ca487d940251db8ce7e91a97fb91754",
+      "response_sha256": "688db9d761ddecf3fba850a41f28403dcc42b082088a534d55990e49b90579b4"
+     }
+    ],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0008",
+    "at": "2026-12-26T23:21:52.819Z",
+    "caller": "my-script",
+    "source": "front_door",
+    "from": "network",
+    "experiment": null,
+    "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "skip",
+    "gateway_ms": 2.2,
+    "check_ms": 0.1,
+    "lookup_ms": null,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "limit_s": 20,
+      "started_ms": 0.1,
+      "ended_ms": 2.1,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 0.2,
+      "usage": {
+       "prompt_eval_count": 61,
+       "prompt_eval_cached_count": 0,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 1790000000,
+       "load_duration": 1200000,
+       "prompt_eval_duration": 90000000,
+       "eval_duration": 1600000000
+      },
+      "done_reason": "stop",
+      "request_bytes": 339,
+      "response_bytes": 364,
+      "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+      "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+     }
+    ],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0007",
+    "at": "2026-12-26T23:21:52.815Z",
+    "caller": "my-script",
+    "source": "front_door",
+    "from": "network",
+    "experiment": null,
+    "key": null,
+    "outcome": "refused_request",
+    "status": 422,
+    "error": "gateway_model",
+    "model_asked": "llama3",
+    "model_answered": null,
+    "bucket": null,
+    "retry_after": null,
+    "cache": null,
+    "gateway_ms": 0.1,
+    "check_ms": 0.1,
+    "lookup_ms": null,
+    "attempts": [],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0006",
+    "at": "2026-12-26T23:21:52.787Z",
+    "caller": "my-script",
+    "source": "front_door",
+    "from": "network",
+    "experiment": null,
+    "key": null,
+    "outcome": "refused_request",
+    "status": 422,
+    "error": "gateway_request",
+    "model_asked": null,
+    "model_answered": null,
+    "bucket": null,
+    "retry_after": null,
+    "cache": null,
+    "gateway_ms": 0.1,
+    "check_ms": 0.1,
+    "lookup_ms": null,
+    "attempts": [],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0005",
+    "at": "2026-12-26T23:21:52.774Z",
+    "caller": "page",
+    "source": "page",
+    "from": "network",
+    "experiment": null,
+    "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "outcome": "limited",
+    "status": 429,
+    "error": "gateway_limited",
+    "model_asked": "qwen3:1.7b",
+    "model_answered": null,
+    "bucket": {
+     "before": 0.004,
+     "after": 0.004,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": 10,
+    "cache": null,
+    "gateway_ms": 0.1,
+    "check_ms": 0.1,
+    "lookup_ms": null,
+    "attempts": [],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0004",
+    "at": "2026-12-26T23:21:52.756Z",
+    "caller": "page",
+    "source": "page",
+    "from": "network",
+    "experiment": null,
+    "key": "a90e336aa098ae2617b5999edb00117d5351c7464fd5f9fad162d8cc35d74b30",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 1.003,
+     "after": 0.003,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "miss",
+    "gateway_ms": 2.9,
+    "check_ms": 0.2,
+    "lookup_ms": 0.0,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 2.0,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 0.6,
+      "usage": {
+       "prompt_eval_count": 61,
+       "prompt_eval_cached_count": 0,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 1790000000,
+       "load_duration": 1200000,
+       "prompt_eval_duration": 90000000,
+       "eval_duration": 1600000000
+      },
+      "done_reason": "stop",
+      "request_bytes": 340,
+      "response_bytes": 364,
+      "request_sha256": "1c172d31c6160f777a7b93aa01d99a3e51ca3fe536861fc9e86ff79515a29316",
+      "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+     }
+    ],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0003",
+    "at": "2026-12-26T23:21:52.745Z",
+    "caller": "page",
+    "source": "page",
+    "from": "network",
+    "experiment": null,
+    "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "outcome": "cached",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 2.001,
+     "after": 1.001,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "hit",
+    "gateway_ms": 1.1,
+    "check_ms": 0.3,
+    "lookup_ms": 0.8,
+    "attempts": [],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0002",
+    "at": "2026-12-26T23:21:52.730Z",
+    "caller": "page",
+    "source": "page",
+    "from": "network",
+    "experiment": null,
+    "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "miss",
+    "gateway_ms": 4.9,
+    "check_ms": 0.2,
+    "lookup_ms": 0.0,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 3.1,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 1.8,
+      "usage": {
+       "prompt_eval_count": 61,
+       "prompt_eval_cached_count": 0,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 1790000000,
+       "load_duration": 1200000,
+       "prompt_eval_duration": 90000000,
+       "eval_duration": 1600000000
+      },
+      "done_reason": "stop",
+      "request_bytes": 339,
+      "response_bytes": 364,
+      "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+      "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+     }
+    ],
+    "check": null,
+    "other_ollama_work": false
+   },
+   {
+    "v": 1,
+    "id": "g-20261226-0001",
+    "at": "2026-12-26T23:21:52.698Z",
+    "caller": "page",
+    "source": "page",
+    "from": "network",
+    "experiment": null,
+    "key": null,
+    "outcome": "refused_request",
+    "status": 409,
+    "error": "gateway_no_route",
+    "model_asked": null,
+    "model_answered": null,
+    "bucket": null,
+    "retry_after": null,
+    "cache": null,
+    "gateway_ms": 0.7,
+    "check_ms": 0.7,
+    "lookup_ms": null,
+    "attempts": [],
+    "check": null,
+    "other_ollama_work": false
+   }
+  ],
+  "next": null,
+  "unreadable_lines": 0,
+  "damage": null
+ },
+ "request_miss": {
+  "request": {
+   "v": 1,
+   "id": "g-20261226-0002",
+   "at": "2026-12-26T23:21:52.730Z",
+   "caller": "page",
+   "source": "page",
+   "from": "network",
+   "experiment": null,
+   "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+   "outcome": "answered",
+   "status": 200,
+   "error": null,
+   "model_asked": "qwen3:1.7b",
+   "model_answered": "qwen3:1.7b",
+   "bucket": {
+    "before": 3.0,
+    "after": 2.0,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "miss",
+   "gateway_ms": 4.9,
+   "check_ms": 0.2,
+   "lookup_ms": 0.0,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 0.2,
+     "ended_ms": 3.1,
+     "ended": "ok",
+     "status": 200,
+     "wall_ms": 1.8,
+     "usage": {
+      "prompt_eval_count": 61,
+      "prompt_eval_cached_count": 0,
+      "eval_count": 14
+     },
+     "timings_ns": {
+      "total_duration": 1790000000,
+      "load_duration": 1200000,
+      "prompt_eval_duration": 90000000,
+      "eval_duration": 1600000000
+     },
+     "done_reason": "stop",
+     "request_bytes": 339,
+     "response_bytes": 364,
+     "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+     "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "kept": {
+   "1": {
+    "request": true,
+    "response": true
+   }
+  }
+ },
+ "request_fallback": {
+  "request": {
+   "v": 1,
+   "id": "g-20261226-0009",
+   "at": "2026-12-26T23:21:52.829Z",
+   "caller": "my-script",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "1f6182071ba5e5c14e3fea54e4681e15d83327441d93a86c41426915ac425771",
+   "outcome": "answered_by_fallback",
+   "status": 200,
+   "error": null,
+   "model_asked": "qwen3:1.7b",
+   "model_answered": "qwen3:0.6b",
+   "bucket": {
+    "before": 2.001,
+    "after": 1.001,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "miss",
+   "gateway_ms": 5.6,
+   "check_ms": 0.2,
+   "lookup_ms": 0.0,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 0.2,
+     "ended_ms": 2.4,
+     "ended": "timed_out",
+     "status": null,
+     "wall_ms": 0.4,
+     "usage": null,
+     "timings_ns": null,
+     "done_reason": null,
+     "request_bytes": 338,
+     "response_bytes": 0,
+     "request_sha256": "339be9fe7ce5a2462037186daa51ca2cdd167cbdaff220744d0ceebe4103946a",
+     "response_sha256": null
+    },
+    {
+     "n": 2,
+     "model": "qwen3:0.6b",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "limit_s": 20,
+     "started_ms": 2.4,
+     "ended_ms": 4.0,
+     "ended": "ok",
+     "status": 200,
+     "wall_ms": 0.4,
+     "usage": {
+      "prompt_eval_count": 61,
+      "prompt_eval_cached_count": 0,
+      "eval_count": 14
+     },
+     "timings_ns": {
+      "total_duration": 1790000000,
+      "load_duration": 1200000,
+      "prompt_eval_duration": 90000000,
+      "eval_duration": 1600000000
+     },
+     "done_reason": "stop",
+     "request_bytes": 338,
+     "response_bytes": 364,
+     "request_sha256": "56f7f2cd9bbe44e34ca50ed7e5dd8d0c6ca487d940251db8ce7e91a97fb91754",
+     "response_sha256": "688db9d761ddecf3fba850a41f28403dcc42b082088a534d55990e49b90579b4"
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "kept": {
+   "1": {
+    "request": true,
+    "response": true
+   },
+   "2": {
+    "request": true,
+    "response": true
+   }
+  }
+ },
+ "attempt_bytes": {
+  "request": "{\"model\":\"qwen3:1.7b\",\"messages\":[{\"role\":\"system\",\"content\":\"You help run a community garden. Answer in one sentence.\"},{\"role\":\"user\",\"content\":\"Greenhouse A has 48 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?\"}],\"stream\":false,\"think\":false,\"options\":{\"num_ctx\":2048,\"num_predict\":64,\"seed\":1}}",
+  "response": "{\"model\": \"qwen3:1.7b\", \"created_at\": \"2026-12-26T09:00:00Z\", \"message\": {\"role\": \"assistant\", \"content\": \"That is 24 litres a day.\"}, \"done\": true, \"done_reason\": \"stop\", \"prompt_eval_count\": 61, \"prompt_eval_cached_count\": 0, \"eval_count\": 14, \"total_duration\": 1790000000, \"load_duration\": 1200000, \"prompt_eval_duration\": 90000000, \"eval_duration\": 1600000000}"
+ },
+ "cache": {
+  "entries": [
+   {
+    "key": "991dc23366fc89ac3e74a4d317c64bed7163179b8e2b8680ffacfbbc389cbed0",
+    "model": "qwen3:0.6b",
+    "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "request_sha256": "991dc23366fc89ac3e74a4d317c64bed7163179b8e2b8680ffacfbbc389cbed0",
+    "reply_sha256": "688db9d761ddecf3fba850a41f28403dcc42b082088a534d55990e49b90579b4",
+    "size": 364,
+    "created": 1798327312.833915,
+    "expires": 1798327912.833915,
+    "hits": 0,
+    "last_hit": null,
+    "expired": false,
+    "routed": true
+   },
+   {
+    "key": "a90e336aa098ae2617b5999edb00117d5351c7464fd5f9fad162d8cc35d74b30",
+    "model": "qwen3:1.7b",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "request_sha256": "a90e336aa098ae2617b5999edb00117d5351c7464fd5f9fad162d8cc35d74b30",
+    "reply_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a",
+    "size": 364,
+    "created": 1798327312.758795,
+    "expires": 1798327912.758795,
+    "hits": 0,
+    "last_hit": null,
+    "expired": false,
+    "routed": true
+   },
+   {
+    "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "model": "qwen3:1.7b",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "request_sha256": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+    "reply_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a",
+    "size": 364,
+    "created": 1798327312.733921,
+    "expires": 1798327912.733921,
+    "hits": 1,
+    "last_hit": 1798327312.74579,
+    "expired": false,
+    "routed": true
+   }
+  ],
+  "damage": null,
+  "dropped": [],
+  "limits": {
+   "entries": 64,
+   "reply_bytes": 262144
+  }
+ },
+ "experiments": {
+  "cache": {
+   "v": 1,
+   "id": "e-20261226-232152904-fcbfcf",
+   "kind": "cache",
+   "options": {},
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:52.904Z",
+   "ended_at": "2026-12-26T23:21:52.923Z",
+   "steps": [
+    {
+     "role": "miss",
+     "request": "g-20261226-0011"
+    },
+    {
+     "role": "hit",
+     "request": "g-20261226-0012"
+    },
+    {
+     "role": "hit",
+     "request": "g-20261226-0013"
+    },
+    {
+     "role": "hit",
+     "request": "g-20261226-0014"
+    },
+    {
+     "role": "hit",
+     "request": "g-20261226-0015"
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "miss",
+      "request": "g-20261226-0011",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "miss",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 7.7,
+      "lookup_ms": 0.0,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 5.4,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.3,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0012",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.2,
+      "lookup_ms": 0.2,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0013",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 1.8,
+      "lookup_ms": 1.7,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0014",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.3,
+      "lookup_ms": 0.2,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0015",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.2,
+      "lookup_ms": 0.2,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 61,
+     "eval_count": 14,
+     "total_duration": 1790000000,
+     "attempts": 1
+    },
+    "miss_ms": 7.7,
+    "hit_ms": [
+     0.2,
+     1.8,
+     0.3,
+     0.2
+    ],
+    "hit_median_ms": null,
+    "estimated_not_spent": {
+     "label": "estimated: assumes each hit would have cost what the miss did",
+     "hits": 4,
+     "prompt_eval_count": 244,
+     "eval_count": 56,
+     "total_duration": 7160000000
+    }
+   },
+   "error": null,
+   "removed_first": true
+  },
+  "burst": {
+   "v": 1,
+   "id": "e-20261226-232152968-9e14ba",
+   "kind": "burst",
+   "options": {
+    "size": 8
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:52.968Z",
+   "ended_at": "2026-12-26T23:21:52.999Z",
+   "steps": [
+    {
+     "role": "burst",
+     "request": "g-20261226-0019",
+     "k": 4,
+     "offset_ms": 2.983
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0020",
+     "k": 5,
+     "offset_ms": 3.152
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0021",
+     "k": 7,
+     "offset_ms": 3.354
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0022",
+     "k": 2,
+     "offset_ms": 4.013
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0023",
+     "k": 6,
+     "offset_ms": 4.382
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0016",
+     "k": 8,
+     "offset_ms": 0.0
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0017",
+     "k": 1,
+     "offset_ms": 1.081
+    },
+    {
+     "role": "burst",
+     "request": "g-20261226-0018",
+     "k": 3,
+     "offset_ms": 1.968
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "burst",
+      "request": "g-20261226-0016",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 14.7,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 28.0
+       },
+       "passed": false
+      },
+      "bucket": {
+       "before": 3.0,
+       "after": 2.0,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.2,
+        "ended_ms": 14.7,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.6,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ],
+      "k": 8,
+      "offset_ms": 0.0
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0017",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 17.2,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24.5
+       },
+       "passed": false
+      },
+      "bucket": {
+       "before": 2.0,
+       "after": 1.0,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 17.2,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.5,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ],
+      "k": 1,
+      "offset_ms": 1.081
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0018",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 19.8,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 25.5
+       },
+       "passed": false
+      },
+      "bucket": {
+       "before": 1.0,
+       "after": 0.0,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 19.8,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.6,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ],
+      "k": 3,
+      "offset_ms": 1.968
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0019",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 0.1,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.0,
+       "after": 0.0,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 4,
+      "offset_ms": 2.983
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0020",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 4.7,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.001,
+       "after": 0.001,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 5,
+      "offset_ms": 3.152
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0021",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 6.8,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.001,
+       "after": 0.001,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 7,
+      "offset_ms": 3.354
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0022",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 6.3,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.001,
+       "after": 0.001,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 2,
+      "offset_ms": 4.013
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0023",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 6.3,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.001,
+       "after": 0.001,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 6,
+      "offset_ms": 4.382
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 183,
+     "eval_count": 42,
+     "total_duration": 5370000000,
+     "attempts": 3
+    },
+    "size": 8,
+    "outcomes": {
+     "limited": 5,
+     "answered": 3
+    },
+    "admitted": 3,
+    "limited": 5,
+    "parallel": {
+     "span_ms": 21.6,
+     "attempt_ms_added": 1.7,
+     "ollama_working_ns_added": 5070000000
+    }
+   },
+   "error": null
+  },
+  "fallback_time": {
+   "v": 1,
+   "id": "e-20261226-232153039-9c792b",
+   "kind": "fallback",
+   "options": {
+    "failure": "time"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:53.039Z",
+   "ended_at": "2026-12-26T23:21:53.054Z",
+   "steps": [
+    {
+     "role": "direct_to_fallback",
+     "request": "g-20261226-0024"
+    },
+    {
+     "role": "fallback",
+     "request": "g-20261226-0025"
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0024",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:0.6b",
+      "gateway_ms": 1.9,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:0.6b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 1.9,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.6,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0025",
+      "outcome": "answered_by_fallback",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:0.6b",
+      "gateway_ms": 6.0,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 1,
+        "started_ms": 0.2,
+        "ended_ms": 3.7,
+        "ended": "timed_out",
+        "status": null,
+        "wall_ms": 0.4,
+        "prompt_eval_count": null,
+        "eval_count": null,
+        "total_duration": null,
+        "load_duration": null,
+        "prompt_eval_duration": null,
+        "eval_duration": null
+       },
+       {
+        "n": 2,
+        "model": "qwen3:0.6b",
+        "limit_s": 20,
+        "started_ms": 3.7,
+        "ended_ms": 5.9,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.5,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 122,
+     "eval_count": 28,
+     "total_duration": 3580000000,
+     "attempts": 3
+    },
+    "failure": "time",
+    "injected": null,
+    "first_answered_in_time": false,
+    "fell_back": true,
+    "time_lost_ms": 3.7,
+    "fallback_load_duration": 1200000,
+    "baseline_ms": 1.9,
+    "with_fallback_ms": 6.0
+   },
+   "error": null
+  },
+  "fallback_in_time": {
+   "v": 1,
+   "id": "e-20261226-232153070-0f5643",
+   "kind": "fallback",
+   "options": {
+    "failure": "time"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:53.071Z",
+   "ended_at": "2026-12-26T23:21:53.077Z",
+   "steps": [
+    {
+     "role": "direct_to_fallback",
+     "request": "g-20261226-0026"
+    },
+    {
+     "role": "fallback",
+     "request": "g-20261226-0027"
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0026",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:0.6b",
+      "gateway_ms": 1.6,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:0.6b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 1.6,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.3,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0027",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 2.4,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 1,
+        "started_ms": 0.1,
+        "ended_ms": 2.4,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.2,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 122,
+     "eval_count": 28,
+     "total_duration": 3580000000,
+     "attempts": 2
+    },
+    "failure": "time",
+    "injected": null,
+    "first_answered_in_time": true,
+    "fell_back": false,
+    "time_lost_ms": null,
+    "fallback_load_duration": null,
+    "baseline_ms": 1.6,
+    "with_fallback_ms": 2.4
+   },
+   "error": null
+  },
+  "fallback_injected": {
+   "v": 1,
+   "id": "e-20261226-232153089-0eaa51",
+   "kind": "fallback",
+   "options": {
+    "failure": "injected"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:53.089Z",
+   "ended_at": "2026-12-26T23:21:53.110Z",
+   "steps": [
+    {
+     "role": "direct_to_fallback",
+     "request": "g-20261226-0028"
+    },
+    {
+     "role": "fallback",
+     "request": "g-20261226-0029"
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0028",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:0.6b",
+      "gateway_ms": 7.2,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:0.6b",
+        "limit_s": 20,
+        "started_ms": 0.2,
+        "ended_ms": 7.2,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.6,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0029",
+      "outcome": "answered_by_fallback",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:0.6b",
+      "gateway_ms": 7.5,
+      "lookup_ms": null,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 0.1,
+        "ended": "injected",
+        "status": null,
+        "wall_ms": 0.0,
+        "prompt_eval_count": null,
+        "eval_count": null,
+        "total_duration": null,
+        "load_duration": null,
+        "prompt_eval_duration": null,
+        "eval_duration": null
+       },
+       {
+        "n": 2,
+        "model": "qwen3:0.6b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 7.4,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.7,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 122,
+     "eval_count": 28,
+     "total_duration": 3580000000,
+     "attempts": 3
+    },
+    "failure": "injected",
+    "injected": "The lab refused this attempt itself, before sending it: no model was asked.",
+    "first_answered_in_time": false,
+    "fell_back": true,
+    "time_lost_ms": 0.1,
+    "fallback_load_duration": 1200000,
+    "baseline_ms": 7.2,
+    "with_fallback_ms": 7.5
+   },
+   "error": null
+  },
+  "time_limit": {
+   "v": 1,
+   "id": "e-20261226-232153118-ac3672",
+   "kind": "time_limit",
+   "options": {},
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "state": "complete",
+   "started_at": "2026-12-26T23:21:53.118Z",
+   "ended_at": "2026-12-26T23:21:53.126Z",
+   "steps": [
+    {
+     "role": "long",
+     "request": "g-20261226-0030"
+    },
+    {
+     "role": "probe",
+     "request": "g-20261226-0031"
+    }
+   ],
+   "summary": {
+    "rows": [
+     {
+      "role": "long",
+      "request": "g-20261226-0030",
+      "outcome": "timed_out",
+      "status": 504,
+      "error": "gateway_timed_out",
+      "cache": "skip",
+      "model_answered": null,
+      "gateway_ms": 2.8,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 3.0,
+        "started_ms": 0.1,
+        "ended_ms": 2.8,
+        "ended": "timed_out",
+        "status": null,
+        "wall_ms": 0.2,
+        "prompt_eval_count": null,
+        "eval_count": null,
+        "total_duration": null,
+        "load_duration": null,
+        "prompt_eval_duration": null,
+        "eval_duration": null
+       }
+      ]
+     },
+     {
+      "role": "probe",
+      "request": "g-20261226-0031",
+      "outcome": "answered",
+      "status": 200,
+      "error": null,
+      "cache": "skip",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 2.6,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": null,
+      "retry_after": null,
+      "attempts": [
+       {
+        "n": 1,
+        "model": "qwen3:1.7b",
+        "limit_s": 20,
+        "started_ms": 0.1,
+        "ended_ms": 2.6,
+        "ended": "ok",
+        "status": 200,
+        "wall_ms": 0.5,
+        "prompt_eval_count": 61,
+        "eval_count": 14,
+        "total_duration": 1790000000,
+        "load_duration": 1200000,
+        "prompt_eval_duration": 90000000,
+        "eval_duration": 1600000000
+       }
+      ]
+     }
+    ],
+    "spent": {
+     "prompt_eval_count": 61,
+     "eval_count": 14,
+     "total_duration": 1790000000,
+     "attempts": 2
+    },
+    "limit_s": 3.0,
+    "ended_ms": 2.8,
+    "ended": "timed_out",
+    "timed_out": true,
+    "probe_wall_ms": 0.5,
+    "probe_total_duration": 1790000000,
+    "probe_load_duration": 1200000
+   },
+   "error": null
+  }
+ },
+ "experiments_list": {
+  "experiments": [
+   {
+    "v": 1,
+    "id": "e-20261226-232153118-ac3672",
+    "kind": "time_limit",
+    "options": {},
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:53.118Z",
+    "ended_at": "2026-12-26T23:21:53.126Z",
+    "steps": [
+     {
+      "role": "long",
+      "request": "g-20261226-0030"
+     },
+     {
+      "role": "probe",
+      "request": "g-20261226-0031"
+     }
+    ],
+    "error": null
+   },
+   {
+    "v": 1,
+    "id": "e-20261226-232153089-0eaa51",
+    "kind": "fallback",
+    "options": {
+     "failure": "injected"
+    },
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:53.089Z",
+    "ended_at": "2026-12-26T23:21:53.110Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0028"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0029"
+     }
+    ],
+    "error": null
+   },
+   {
+    "v": 1,
+    "id": "e-20261226-232153070-0f5643",
+    "kind": "fallback",
+    "options": {
+     "failure": "time"
+    },
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:53.071Z",
+    "ended_at": "2026-12-26T23:21:53.077Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0026"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0027"
+     }
+    ],
+    "error": null
+   },
+   {
+    "v": 1,
+    "id": "e-20261226-232153039-9c792b",
+    "kind": "fallback",
+    "options": {
+     "failure": "time"
+    },
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:53.039Z",
+    "ended_at": "2026-12-26T23:21:53.054Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261226-0024"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261226-0025"
+     }
+    ],
+    "error": null
+   },
+   {
+    "v": 1,
+    "id": "e-20261226-232152968-9e14ba",
+    "kind": "burst",
+    "options": {
+     "size": 8
+    },
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:52.968Z",
+    "ended_at": "2026-12-26T23:21:52.999Z",
+    "steps": [
+     {
+      "role": "burst",
+      "request": "g-20261226-0019",
+      "k": 4,
+      "offset_ms": 2.983
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0020",
+      "k": 5,
+      "offset_ms": 3.152
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0021",
+      "k": 7,
+      "offset_ms": 3.354
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0022",
+      "k": 2,
+      "offset_ms": 4.013
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0023",
+      "k": 6,
+      "offset_ms": 4.382
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0016",
+      "k": 8,
+      "offset_ms": 0.0
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0017",
+      "k": 1,
+      "offset_ms": 1.081
+     },
+     {
+      "role": "burst",
+      "request": "g-20261226-0018",
+      "k": 3,
+      "offset_ms": 1.968
+     }
+    ],
+    "error": null
+   },
+   {
+    "v": 1,
+    "id": "e-20261226-232152904-fcbfcf",
+    "kind": "cache",
+    "options": {},
+    "settings": {
+     "v": 1,
+     "cache": {
+      "on": true,
+      "ttl_seconds": 600
+     },
+     "limit": {
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "route": {
+      "first": {
+       "name": "qwen3:1.7b",
+       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "fallback": {
+       "name": "qwen3:0.6b",
+       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     },
+     "limits": {
+      "attempt_seconds": 20,
+      "overall_seconds": 45
+     }
+    },
+    "state": "complete",
+    "started_at": "2026-12-26T23:21:52.904Z",
+    "ended_at": "2026-12-26T23:21:52.923Z",
+    "steps": [
+     {
+      "role": "miss",
+      "request": "g-20261226-0011"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0012"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0013"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0014"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261226-0015"
+     }
+    ],
+    "error": null,
+    "removed_first": true
+   }
+  ],
+  "running": null
+ },
+ "overview": {
+  "settings": {
+   "v": 1,
+   "cache": {
+    "on": true,
+    "ttl_seconds": 600
+   },
+   "limit": {
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "route": {
+    "first": {
+     "name": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "fallback": {
+     "name": "qwen3:0.6b",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   },
+   "limits": {
+    "attempt_seconds": 20,
+    "overall_seconds": 45
+   }
+  },
+  "choices": {
+   "capacity": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "refill_seconds": [
+    1,
+    2,
+    5,
+    10,
+    30,
+    60
+   ],
+   "ttl_seconds": [
+    60,
+    600,
+    3600,
+    86400
+   ],
+   "attempt_seconds": [
+    2,
+    5,
+    10,
+    20,
+    60
+   ],
+   "overall_seconds": [
+    5,
+    10,
+    30,
+    45,
+    90,
+    180
+   ]
+  },
+  "damage": {
+   "settings": null,
+   "log": null,
+   "log_unreadable_lines": 0,
+   "bodies": null,
+   "cache": null,
+   "cache_dropped": []
+  },
+  "buckets": [
+   {
+    "caller": "burst",
+    "permits": 0.017
+   },
+   {
+    "caller": "my-script",
+    "permits": 1.033
+   },
+   {
+    "caller": "other-script",
+    "permits": 2.031
+   },
+   {
+    "caller": "page",
+    "permits": 0.042
+   }
+  ],
+  "in_flight": 0,
+  "busy": 0,
+  "experiment": null,
+  "log": {
+   "lines": 31,
+   "unreadable_lines": 0
+  },
+  "cache": {
+   "entries": 3
+  },
+  "storage": {
+   "bytes": 58907,
+   "kept_bodies": {
+    "requests": 17,
+    "bytes": 12044
+   }
+  },
+  "limits": {
+   "body_bytes": 262144,
+   "messages": 32,
+   "content_characters": 8000,
+   "context_choices": [
+    1024,
+    2048,
+    4096,
+    8192
+   ],
+   "num_predict": 512,
+   "callers": 16,
+   "in_flight": 8,
+   "min_attempt_seconds": 1,
+   "reply_bytes": 2097152,
+   "cache_entries": 64,
+   "cache_reply_bytes": 262144,
+   "log_lines": 2000,
+   "log_drop": 500,
+   "kept_bodies": 200,
+   "kept_bodies_bytes": 67108864,
+   "burst_sizes": [
+    4,
+    8,
+    12
+   ],
+   "experiments_kept": 50
+  },
+  "front_door": {
+   "path": "/api/gateway/chat",
+   "caller_header": "x-gateway-caller",
+   "cache_header": "x-gateway-cache",
+   "reserved_callers": [
+    "page",
+    "experiment",
+    "burst"
+   ],
+   "reply_headers": [
+    "x-gateway-request",
+    "x-gateway-cache",
+    "x-gateway-model",
+    "x-gateway-attempts",
+    "x-gateway-ms",
+    "x-gateway-log",
+    "Retry-After"
+   ]
+  },
+  "outcomes": [
+   "answered",
+   "answered_by_fallback",
+   "cached",
+   "limited",
+   "timed_out",
+   "failed",
+   "refused_request",
+   "full"
+  ]
+ },
+ "deletion_preview": {
+  "kind": "agent-gateway",
+  "id": "records",
+  "noun": "set of gateway records",
+  "items": [
+   {
+    "kind": "gateway records",
+    "id": "records",
+    "name": "The gateway's request log",
+    "path": "agents/gateway/log.jsonl",
+    "files": 1,
+    "bytes": 27811,
+    "used_by": []
+   },
+   {
+    "kind": "gateway records",
+    "id": "records",
+    "name": "The gateway's kept request and reply bytes",
+    "path": "agents/gateway/bodies",
+    "files": 40,
+    "bytes": 12044,
+    "used_by": []
+   },
+   {
+    "kind": "gateway records",
+    "id": "records",
+    "name": "The gateway's cache of replies",
+    "path": "agents/gateway/cache",
+    "files": 4,
+    "bytes": 2401,
+    "used_by": []
+   },
+   {
+    "kind": "gateway records",
+    "id": "records",
+    "name": "The gateway's experiments' records",
+    "path": "agents/gateway/experiments",
+    "files": 6,
+    "bytes": 16162,
+    "used_by": []
+   }
+  ],
+  "files": 51,
+  "bytes": 58418,
+  "elsewhere": [],
+  "used_by": [],
+  "working": null,
+  "blocked": false,
+  "expires_in": 600
+ }
+}

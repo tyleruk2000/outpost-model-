@@ -25,6 +25,17 @@ are left for the person to see until ``empty`` removes them. A reply file that i
 changed (its SHA-256 or size differs from the index) or unsafe is a miss: the entry is
 dropped and the drop recorded in ``dropped``.
 
+A hit writes nothing (phase 2). Its count, its time and its move to the most recently used
+end are kept in memory and reach the index with the next change that writes it (a reply
+kept, an entry removed or expired) or with ``flush``, which the lab calls when it stops. A
+hit therefore costs opening and reading the reply file and checking its SHA-256. Measured on
+the owner's Mac on 26 December 2026 (60 hits on a small reply, the Mac busy with other
+work): the lookup's median was 0.3 and 0.4 ms in two runs, and the whole hit's
+(``gateway_ms``) 0.45 and 0.65 ms, where writing the index durably on every hit had made
+them 0.95 and 1.1 ms. A lab that stops without ``flush`` (a
+crash, a power cut) loses only the hit counts and order since the last write; every kept
+reply and its expiry were written durably when it was kept.
+
 The cache holds a lock around every operation; two identical requests at once are both
 misses and both go to the model (no request waits for another's reply), and the later
 reply replaces the earlier entry.
@@ -69,6 +80,7 @@ class Cache:
         self._entries: dict[str, dict] = {}  # insertion order is least recently used first
         self.damage: str | None = None
         self.dropped: list[str] = []
+        self._unsaved_hits = False
         self._load()
 
     # ---- files ----
@@ -117,6 +129,7 @@ class Cache:
                          separators=(",", ":")).encode("utf-8")
         with self._folder(create=True) as folder:
             folder.write(INDEX, raw, durable=True)
+        self._unsaved_hits = False
 
     def _drop(self, key: str, why: str | None = None) -> None:
         self._entries.pop(key, None)
@@ -152,8 +165,14 @@ class Cache:
             entry["hits"] += 1
             entry["last_hit"] = now
             self._entries[key] = self._entries.pop(key)  # now the most recently used
-            self._save_index()
+            self._unsaved_hits = True  # written with the next change, or by flush
             return raw
+
+    def flush(self) -> None:
+        """Write the hit counts and order a hit kept in memory only."""
+        with self._lock:
+            if self._unsaved_hits and self.damage is None:
+                self._save_index()
 
     def put(self, key: str, meta: dict, reply: bytes, ttl_seconds: float) -> bool:
         """Keep ``reply`` under ``key`` for ``ttl_seconds``; False when it is not kept (too
@@ -202,3 +221,4 @@ class Cache:
             self._entries.clear()
             self.damage = None
             self.dropped = []
+            self._unsaved_hits = False

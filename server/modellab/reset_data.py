@@ -28,7 +28,7 @@ COLLECTIONS = {
     "captures": "Recorder sessions, questions, supplied passages and raw model replies",
     "recorder": "Recorder ownership and image preparation records",
     "outpost_chat": "Frozen Outpost case sets, model comparisons and their exact requests and replies",
-    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, and the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes)",
+    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes), and the gateway's settings, request log, kept request and reply bytes, cache and experiments",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
     "ngram": "Saved N-gram lab models and frozen tokenisers",
@@ -200,6 +200,11 @@ def _assert_idle(state):
         raise busy()
     if state.storage._threads:
         raise busy()
+    # Every request going through the gateway, not only those with Ollama: one may still be
+    # writing its log line or its cache entry. And an experiment, which sends requests itself.
+    gateway = getattr(state, "gateway", None)
+    if gateway is not None and (gateway.busy() or state.gateway_experiments.running() is not None):
+        raise busy()
     service = state.downloads
     if service is not None:
         with service._lock:
@@ -313,7 +318,9 @@ def reset(body: ResetRequest, request: Request):
                 # The Hub lesson's published folders are read-only (0500): writable again first.
                 from modellab.hub_lesson.assets import make_removable
                 make_removable(root)
-                with Folder.at(root) as holder:
+                # No gateway request starts while its files go (each is answered 503).
+                gateway = getattr(state, "gateway", None)
+                with gateway.paused() if gateway is not None else nullcontext(), Folder.at(root) as holder:
                     for entry in entries:
                         holder.remove_folder(entry["path"])
                 retention_browser.clear(state.data_dir)
@@ -322,6 +329,10 @@ def reset(body: ResetRequest, request: Request):
             state.model_tree.reset()
             state.knowledge.reset()
             state.recorder.reset()
+            if getattr(state, "gateway", None) is not None:
+                # Its settings, log and cache are read again from the emptied folder; every
+                # caller's bucket starts full.
+                state.gateway.reopen(forget_buckets=True)
             state.storage = StorageService(state.data_dir, state.bus)
             with state.tasks._lock:
                 state.tasks._seen.clear()

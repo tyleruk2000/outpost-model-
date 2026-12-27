@@ -21,6 +21,19 @@ In order (the design's worked example, stages 1 to 7):
 Clocks: ``clock`` (monotonic seconds: the bucket, the overall limit and every measured
 time) and ``wall`` (seconds since 1970: the cache's expiry, which outlasts a restart, and
 each line's ``at``) are given, so a test controls both.
+
+**Keeping things while the files are damaged (phase 2).** A request is answered whatever
+happens to the gateway's own files: when its log line, its kept bytes or its cache entry
+cannot be written (the log is a folder or a link, the disk is full), the answer still goes
+back, with ``x-gateway-log: not-kept`` when the line was lost, and ``damage()`` names each
+failure for the page until **Delete the gateway's records** (``reopen`` afterwards) clears it.
+
+**Pausing (phase 2).** ``busy()`` counts the requests being handled now, from the moment
+``handle`` is entered to the moment its answer is ready (the log line written), not only
+those with Ollama. ``paused()`` holds the gateway closed while its records are deleted: a
+request that arrives then is answered 503 ``gateway_paused`` and writes nothing, and the
+deletion refuses to start while ``busy()`` is not zero, as the lab's other deletions refuse
+while their feature is working.
 """
 
 import hashlib
@@ -28,6 +41,7 @@ import json
 import re
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -58,7 +72,16 @@ DEFAULTS = {"v": 1, "cache": {"on": True, "ttl_seconds": 600}, "limit": {"capaci
 # The first attempt's ends after which the fallback is tried (the design's table).
 FALL_BACK_ON = {"timed_out", "not_answering", "server_error", "injected"}
 CALLER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+# A routed model's name goes back in the reply's x-gateway-model header, so it is printable
+# ASCII with no space (as Ollama's names are): no character a header cannot carry.
+MODEL_NAME = re.compile(r"[\x21-\x7e]+\Z")
+# The caller names the lab's own page and its experiments use: a program sending to the
+# front door may not take one, so it cannot spend their permits.
+RESERVED_CALLERS = ("page", "experiment", "burst")
 SOURCES = ("page", "front_door", "experiment")
+# Where a request came from, as the lab's MCP server and chat API record it.
+FROM = ("this computer", "network")
+CACHE_MODES = (None, "skip")
 OUTCOMES = ("answered", "answered_by_fallback", "cached", "limited", "timed_out", "failed", "refused_request", "full")
 
 
@@ -69,7 +92,7 @@ def _settings_error(what: str) -> LabError:
 
 def _model(value, what: str) -> dict:
     if not isinstance(value, dict) or set(value) != {"name", "digest"} or not isinstance(value["name"], str) \
-            or not 1 <= len(value["name"]) <= requests.MAX_MODEL_CHARACTERS \
+            or not 1 <= len(value["name"]) <= requests.MAX_MODEL_CHARACTERS or not MODEL_NAME.fullmatch(value["name"]) \
             or not (value["digest"] is None or (isinstance(value["digest"], str) and len(value["digest"]) <= 128)):
         raise _settings_error(f"{what} must name a model and its digest")
     return {"name": value["name"], "digest": value["digest"]}
@@ -146,16 +169,115 @@ def _ms(seconds: float) -> float:
     return round(seconds * 1000, 1)
 
 
+def folder_bytes(data_dir) -> int:
+    """Every byte under ``agents/gateway/``, following no link (a link counts as itself)."""
+    def size(source) -> int:
+        total = 0
+        for entry in source.scan():
+            if entry.is_dir(follow_symlinks=False):
+                with source.folder(entry.name) as child:
+                    total += size(child)
+            else:
+                total += entry.stat(follow_symlinks=False).st_size
+        return total
+    try:
+        with store.folder(data_dir, "gateway") as folder:
+            return size(folder)
+    except FileNotFoundError:
+        return 0
+
+
+def _agents_working(lab) -> bool:
+    """Whether the Agents lab has a batch going now (its record of the last one stays after it ends)."""
+    if lab is None:
+        return False
+    active = lab.active()
+    return bool(active) and active.get("state") in ("running", "stopping")
+
+
+PAUSED = LabError("gateway_paused", "The gateway's records are being deleted, so it is not taking requests for a moment.",
+                  "Send again in a few seconds.", 503)
+
+
 class Gateway:
     def __init__(self, data_dir, lab=None, *, clock=time.perf_counter, wall=time.time, upstream=send):
         self.data_dir, self.lab, self.clock, self.wall, self.upstream = data_dir, lab, clock, wall, upstream
-        self.settings_damage: str | None = None
-        self.settings = self._load_settings()
-        self.buckets = Buckets(clock)
-        self.cache = Cache(data_dir, wall)
-        self.log = Log(data_dir)
         self._lock = threading.Lock()
         self.in_flight = 0
+        self._handling = 0
+        self._paused = False
+        self._failures: dict[str, str] = {}
+        self.buckets = Buckets(clock, reserved=RESERVED_CALLERS)
+        self._open()
+
+    def _open(self) -> None:
+        self.settings_damage: str | None = None
+        self.settings = self._load_settings()
+        self.cache = Cache(self.data_dir, self.wall)
+        self.log = Log(self.data_dir)
+
+    # ---- busy, paused, damage ----
+
+    def busy(self) -> int:
+        """How many requests are being handled now (with Ollama or not)."""
+        with self._lock:
+            return self._handling
+
+    @contextmanager
+    def paused(self):
+        """No new request is taken while this is held (each is answered 503 and writes
+        nothing); requests already being handled carry on, so the holder checks ``busy``."""
+        with self._lock:
+            if self._paused:
+                raise RuntimeError("the gateway is already paused")
+            self._paused = True
+        try:
+            yield self
+        finally:
+            with self._lock:
+                self._paused = False
+
+    def is_paused(self) -> bool:
+        with self._lock:
+            return self._paused
+
+    def reopen(self, forget_buckets: bool = False) -> None:
+        """Read the settings, cache and log again from disk (after their files were deleted),
+        clearing every failure recorded. Call it while ``paused`` with nothing ``busy``."""
+        with self._lock:
+            if self._handling:
+                raise RuntimeError("the gateway is still handling requests")
+            self._failures = {}
+            if forget_buckets:
+                self.buckets = Buckets(self.clock, reserved=RESERVED_CALLERS)
+            self._open()
+
+    def _failed(self, part: str, message: str) -> None:
+        with self._lock:
+            self._failures[part] = message
+
+    def clear_failure(self, part: str) -> None:
+        """Forget a recorded failure once its cause is gone (the cache emptied)."""
+        with self._lock:
+            self._failures.pop(part, None)
+
+    def damage(self) -> dict:
+        """What is wrong with the gateway's files, part by part (None where nothing is)."""
+        with self._lock:
+            failures = dict(self._failures)
+        return {"settings": self.settings_damage,
+                "log": self.log.damage or failures.get("log"),
+                "log_unreadable_lines": self.log.damaged,
+                "bodies": failures.get("bodies"),
+                "cache": self.cache.damage or failures.get("cache"),
+                "cache_dropped": list(self.cache.dropped)}
+
+    def close(self) -> None:
+        """At shutdown: write the cache's hit counts, which a hit keeps in memory only."""
+        try:
+            self.cache.flush()
+        except OSError:
+            pass
 
     # ---- settings ----
 
@@ -189,18 +311,38 @@ class Gateway:
 
     def handle(self, raw: bytes, caller: str, source: str, experiment: str | None = None,
                cache_mode: str | None = None, check_rule: dict | None = None,
-               overrides: dict | None = None) -> Answer:
+               overrides: dict | None = None, origin: str | None = None,
+               refused: LabError | None = None) -> Answer:
         """Answer one request; never raises for anything the request or Ollama did.
 
         ``cache_mode`` "skip" bypasses the cache for this request, read and write.
         ``overrides`` (experiments only): ``attempt_seconds`` and ``overall_seconds`` (whole
-        seconds, 1 to 180), ``fallback`` (False for none) and ``inject_failure`` (True: the
-        lab refuses the first attempt itself, before sending it)."""
+        seconds, 1 to 180), ``first_attempt_seconds`` (the first attempt's limit alone),
+        ``fallback`` (False for none), ``inject_failure`` (True: the lab refuses the first
+        attempt itself, before sending it) and ``limit`` (False: the request takes no permit).
+        ``origin`` is where the request came from (``FROM``), recorded in the line's
+        ``from``. ``refused``: a refusal the front door made before the body was read (a
+        header it does not accept), answered and logged as ``refused_request``."""
+        if source not in SOURCES:
+            raise ValueError(f"unknown source {source!r}")
+        if origin not in (None, *FROM):
+            raise ValueError(f"unknown origin {origin!r}")
+        with self._lock:
+            if self._paused:
+                return Answer(PAUSED.status, _error_body(PAUSED), {})
+            self._handling += 1
+        try:
+            return self._handle(raw, caller, source, experiment, cache_mode, check_rule, overrides, origin, refused)
+        finally:
+            with self._lock:
+                self._handling -= 1
+
+    def _handle(self, raw, caller, source, experiment, cache_mode, check_rule, overrides, origin, refused) -> Answer:
         started = self.clock()
         at = datetime.fromtimestamp(self.wall(), UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         with self._lock:
             settings = self.settings
-        line = {"v": 1, "id": self.log.next_id(at), "at": at, "caller": None, "source": source,
+        line = {"v": 1, "id": self.log.next_id(at), "at": at, "caller": None, "source": source, "from": origin,
                 "experiment": experiment, "key": None, "outcome": None, "status": None, "error": None,
                 "model_asked": None, "model_answered": None, "bucket": None, "retry_after": None, "cache": None,
                 "gateway_ms": None, "check_ms": None, "lookup_ms": None, "attempts": [], "check": None,
@@ -218,19 +360,29 @@ class Gateway:
                 headers["x-gateway-model"] = line["model_answered"]
             if error is not None:
                 body = _error_body(error)
-            self.log.append(line)
+            try:
+                self.log.append(line)
+            except (OSError, ValueError):
+                # The answer still goes back; the page names the damage until it is cleared.
+                headers["x-gateway-log"] = "not-kept"
+                self._failed("log", "The gateway could not write its request log, so the latest requests "
+                                    "are not in it.")
             return Answer(status, body, headers, line)
 
         # 1. check
-        if source not in SOURCES:
-            raise ValueError(f"unknown source {source!r}")
         if not isinstance(caller, str) or not CALLER.fullmatch(caller):
             return finish(422, b"", "refused_request", LabError(
                 "gateway_caller", "The caller's name must be 1 to 64 letters, digits, dots, dashes or underscores, "
                 "starting with a letter or digit.", "Change the x-gateway-caller header.", 422))
         line["caller"] = caller
+        if source == "front_door" and caller in RESERVED_CALLERS:
+            return finish(422, b"", "refused_request", LabError(
+                "gateway_caller", f"The caller name {caller} is kept for the lab's own page and experiments.",
+                "Choose another name in the x-gateway-caller header.", 422))
+        if refused is not None:
+            return finish(refused.status, b"", "refused_request", refused)
         try:
-            if cache_mode not in (None, "skip"):
+            if cache_mode not in CACHE_MODES:
                 raise ValueError(f"unknown cache mode {cache_mode!r}")
             options = self._overrides(overrides or {}, settings)
             checked = requests.check(raw)
@@ -256,21 +408,22 @@ class Gateway:
             return finish(error.status, b"", "refused_request", error)
         line["check_ms"] = _ms(self.clock() - started)
 
-        # 3. limit
-        limit = settings["limit"]
-        taken = self.buckets.take(caller, limit["capacity"], limit["refill_seconds"])
-        line["bucket"] = {"before": round(taken.before, 3), "after": round(taken.after, 3),
-                          "capacity": limit["capacity"], "refill_seconds": limit["refill_seconds"]}
-        if not taken.allowed:
-            if taken.reason == "callers":
-                error = LabError("gateway_callers", "The gateway is keeping a bucket for as many callers as it can.",
-                                 "Send as one of the callers it knows, or wait until one's bucket is full again.", 429)
-                return finish(429, b"", "limited", error)
-            line["retry_after"] = taken.retry_after
-            headers["Retry-After"] = str(taken.retry_after)
-            return finish(429, b"", "limited", LabError(
-                "gateway_limited", f"This caller has no permit left; the next comes in {taken.retry_after} s.",
-                "Wait for the time in Retry-After and send again.", 429))
+        # 3. limit (an experiment other than the burst takes no permit: options["limit"] False)
+        if options["limit"]:
+            limit = settings["limit"]
+            taken = self.buckets.take(caller, limit["capacity"], limit["refill_seconds"])
+            line["bucket"] = {"before": round(taken.before, 3), "after": round(taken.after, 3),
+                              "capacity": limit["capacity"], "refill_seconds": limit["refill_seconds"]}
+            if not taken.allowed:
+                if taken.reason == "callers":
+                    error = LabError("gateway_callers", "The gateway is keeping a bucket for as many callers as it can.",
+                                     "Send as one of the callers it knows, or wait until one's bucket is full again.", 429)
+                    return finish(429, b"", "limited", error)
+                line["retry_after"] = taken.retry_after
+                headers["Retry-After"] = str(taken.retry_after)
+                return finish(429, b"", "limited", LabError(
+                    "gateway_limited", f"This caller has no permit left; the next comes in {taken.retry_after} s.",
+                    "Wait for the time in Retry-After and send again.", 429))
 
         # 4. cache
         looked = self.clock()
@@ -281,7 +434,11 @@ class Gateway:
         elif self.cache.damage is not None:
             line["cache"] = "damaged"
         else:
-            kept = self.cache.get(key)
+            try:
+                kept = self.cache.get(key)
+            except OSError:
+                kept = None
+                self._failed("cache", "The gateway could not read or update its cache's files.")
             line["cache"] = "hit" if kept is not None else "miss"
             line["lookup_ms"] = _ms(self.clock() - looked)
             if kept is not None:
@@ -302,7 +459,7 @@ class Gateway:
                 "gateway_full", "The gateway is full: as many requests as it allows are with Ollama now.",
                 "Send again when one has finished.", 503))
         try:
-            line["other_ollama_work"] = bool(other or (self.lab is not None and self.lab.active()))
+            line["other_ollama_work"] = bool(other or _agents_working(self.lab))
             attempt, model = self._attempts(line, checked, chain, options, started)
         finally:
             with self._lock:
@@ -314,26 +471,31 @@ class Gateway:
             if line["cache"] == "miss":
                 answered_key = requests.key(checked, model["name"], model["digest"])
                 canonical = requests.canonical(checked, model["name"], model["digest"])
-                self.cache.put(answered_key, {"model": model["name"], "digest": model["digest"],
-                                              "request_sha256": hashlib.sha256(canonical).hexdigest()},
-                               attempt.response, settings["cache"]["ttl_seconds"])
+                try:
+                    self.cache.put(answered_key, {"model": model["name"], "digest": model["digest"],
+                                                  "request_sha256": hashlib.sha256(canonical).hexdigest()},
+                                   attempt.response, settings["cache"]["ttl_seconds"])
+                except OSError:
+                    self._failed("cache", "The gateway could not keep a reply in its cache.")
             self._check(line, check_rule, attempt.response)
             return finish(200, attempt.response, "answered" if len(line["attempts"]) == 1 else "answered_by_fallback")
         return finish(*self._failure(attempt, line))
 
     def _overrides(self, overrides: dict, settings: dict) -> dict:
-        unknown = set(overrides) - {"attempt_seconds", "overall_seconds", "fallback", "inject_failure"}
+        unknown = set(overrides) - {"attempt_seconds", "overall_seconds", "first_attempt_seconds", "fallback",
+                                    "inject_failure", "limit"}
         if unknown:
             raise ValueError(f"unknown overrides {sorted(unknown)}")
         options = {"attempt_seconds": settings["limits"]["attempt_seconds"],
-                   "overall_seconds": settings["limits"]["overall_seconds"], "fallback": True, "inject_failure": False}
-        for name in ("attempt_seconds", "overall_seconds"):
+                   "overall_seconds": settings["limits"]["overall_seconds"], "first_attempt_seconds": None,
+                   "fallback": True, "inject_failure": False, "limit": True}
+        for name in ("attempt_seconds", "overall_seconds", "first_attempt_seconds"):
             if name in overrides:
                 value = overrides[name]
                 if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_OVERRIDE_SECONDS:
                     raise ValueError(f"{name} must be a whole number of seconds from 1 to {MAX_OVERRIDE_SECONDS}")
                 options[name] = value
-        for name in ("fallback", "inject_failure"):
+        for name in ("fallback", "inject_failure", "limit"):
             if name in overrides:
                 if not isinstance(overrides[name], bool):
                     raise ValueError(f"{name} must be true or false")
@@ -348,7 +510,9 @@ class Gateway:
             if left < MIN_ATTEMPT_SECONDS:
                 line["overall_ended"] = True
                 break
-            seconds = min(options["attempt_seconds"], left)
+            limit = options["first_attempt_seconds"] if n == 1 and options["first_attempt_seconds"] else \
+                options["attempt_seconds"]
+            seconds = min(limit, left)
             begun = self.clock()
             if n == 1 and options["inject_failure"]:
                 attempt = Attempt("injected", None, b"", b"", None, 0.0)
@@ -365,7 +529,10 @@ class Gateway:
                                              "request_sha256": None, "response_sha256": None})
                     line["refusal"] = error
                     return None, model
-                self.log.keep_bodies(line["id"], n, attempt.request, attempt.response)
+                try:
+                    self.log.keep_bodies(line["id"], n, attempt.request, attempt.response)
+                except OSError:
+                    self._failed("bodies", "The gateway could not keep the exact bytes of its latest attempts.")
             usage, timings, reason = _usage(attempt.reply)
             line["attempts"].append({
                 "n": n, "model": model["name"], "digest": model["digest"], "limit_s": round(seconds, 3),

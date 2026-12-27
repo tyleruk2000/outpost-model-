@@ -50,6 +50,9 @@ from modellab.agents import routes as agents_routes
 from modellab.agents import mcp_client as agents_mcp_client
 from modellab.agents import mcp_routes as agents_mcp_routes
 from modellab.agents.actor_host import ActorHost
+from modellab.agents.gateway import routes as gateway_routes
+from modellab.agents.gateway.core import Gateway
+from modellab.agents.gateway.experiments import Experiments as GatewayExperiments
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
@@ -164,6 +167,16 @@ def system(request: Request, response: Response) -> dict:
         "threads": request.app.state.threads,
         "fleet": _fleet_summary(state),
     }
+
+
+def _shares_ollama(state) -> str | None:
+    """Other work of the Agents lab that would share Ollama with a gateway experiment."""
+    active = state.agents.active()
+    if active and active.get("state") in ("running", "stopping"):
+        return "An agents run is going"
+    if state.actors.held() is not None:
+        return "An agent that sleeps is awake"
+    return None
 
 
 def _fleet_summary(state) -> dict:
@@ -318,6 +331,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
+        # No further experiment request is sent (one already sent ends at its limit); the
+        # cache's hit counts, kept in memory, are written.
+        await stop_owned(app.state.gateway_experiments.shutdown)
+        await stop_owned(app.state.gateway.close)
         await stop_owned(locations.stop_benchmarks, data_dir)
         await stop_owned(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
@@ -402,6 +419,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.agents = AgentsLab(data_dir, app.state.recorder)
     app.state.agents.mcp_log = agents_mcp_client.call_log(app)
     app.state.actors = ActorHost(data_dir, app.state.agents)
+    # The gateway lesson: reads its files (a damaged one is named, never fatal) and sends nothing.
+    app.state.gateway = Gateway(data_dir, app.state.agents)
+    app.state.gateway_experiments = GatewayExperiments(
+        app.state.gateway, data_dir, others=lambda: _shares_ollama(app.state))
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -579,6 +600,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         agents_routes.router,
         agents_mcp_routes.router,
         actor_routes.router,
+        gateway_routes.router,
         coding_runner_router,
         mcp_calls.router,
         # The MCP server for other programs; it matches only while switched on.

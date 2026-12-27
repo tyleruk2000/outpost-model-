@@ -221,3 +221,48 @@ def test_the_ninth_concurrent_request_finds_the_gateway_full(daemon, data):
     statuses = sorted(a.status for a in answers)
     assert statuses == [200] * 8 + [503] and server.received == 8
     assert next(a for a in answers if a.status == 503).line["outcome"] == "full"
+
+
+# ---- phase 2: the front door and an experiment, on real sockets ----
+
+
+def _route(lab, **limits):
+    settings = json.loads(json.dumps(core.DEFAULTS))
+    settings["route"] = {"first": {"name": "qwen3:1.7b", "digest": None}, "fallback": None}
+    settings["limits"].update(limits)
+    assert lab.client.put("/api/gateway/settings", json=settings).status_code == 200
+
+
+def test_the_front_door_ends_a_silent_daemon_at_its_attempt_limit_with_the_gateways_headers(daemon, lab):
+    daemon("silent")
+    _route(lab, attempt_seconds=2, overall_seconds=5)
+    started = time.monotonic()
+    answer = lab.client.post("/api/gateway/chat", content=body(1),
+                             headers={"content-type": "application/json", "x-gateway-caller": "my-script"})
+    elapsed = time.monotonic() - started
+    assert answer.status_code == 504 and answer.json()["error"]["code"] == "gateway_timed_out"
+    assert 2 - 0.05 <= elapsed <= 2 + SLACK, elapsed
+    assert answer.headers["x-gateway-attempts"] == "1" and answer.headers["x-gateway-cache"] == "miss"
+    line = lab.client.get(f"/api/gateway/requests/{answer.headers['x-gateway-request']}").json()["request"]
+    assert [a["ended"] for a in line["attempts"]] == ["timed_out"] and line["attempts"][0]["limit_s"] == 2
+
+
+def test_the_burst_experiment_releases_its_requests_together_on_real_sockets(daemon, lab):
+    server = daemon(delay=0.2)
+    _route(lab)
+    started = lab.client.post("/api/gateway/experiments", json={"kind": "burst", "size": 8})
+    assert started.status_code == 202
+    for _ in range(500):
+        record = lab.client.get(f"/api/gateway/experiments/{started.json()['id']}").json()
+        if record["state"] != "running":
+            break
+        time.sleep(0.02)
+    summary = record["summary"]
+    assert record["state"] == "complete" and summary["admitted"] == 3 and summary["limited"] == 5
+    assert server.received == 3
+    # Released together: every arrival within a second of the first (within milliseconds on a
+    # quiet machine; the allowance is for a loaded test machine).
+    assert max(r["offset_ms"] for r in summary["rows"]) < 1000
+    # The three with the daemon overlapped: their span is shorter than their times added up.
+    parallel = summary["parallel"]
+    assert parallel["span_ms"] < parallel["attempt_ms_added"]

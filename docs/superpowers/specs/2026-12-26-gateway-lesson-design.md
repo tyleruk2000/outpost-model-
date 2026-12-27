@@ -7,7 +7,9 @@ under "Decisions for the owner" with the options, a recommendation and the reaso
 
 **Later the same day:** the owner approved building it, with each decision's
 recommendation taken. Phase 1 (the server core) is built; where building it settled or
-corrected something, the section says so in a note marked "phase 1".
+corrected something, the section says so in a note marked "phase 1". Phase 2 (the routes,
+the experiments, the deletion kind, the reset and the web fixture) is built too; its notes
+are marked "phase 2".
 
 Every statement about the lab is read from the code at `f1ab4991` (the commit after it on
 `main`, `33316d83`, changes only the ledger and tickets). The agent had no network
@@ -151,7 +153,8 @@ The page uses each plain name first, with the industry term beside it.
 - **Gateway**: one program that every model call goes through on its way to the models.
 - **Caller**: the program sending a request; it names itself in a header
   (`x-gateway-caller`), or is `anonymous`. The page's buttons are caller `page`; an
-  experiment's requests are `burst-1` and so on, or `experiment`.
+  experiment's requests are `experiment`, and a burst's are all `burst` (one caller, so the
+  bucket can refuse some: **corrected in phase 2**, where this said `burst-1` and so on).
 - **Request log**: one line per request the gateway received, whatever happened to it.
 - **Exact-match cache**: kept replies, each found by its **cache key**; a **hit** is
   answered from the copy, a **miss** goes to a model; a kept reply expires after its
@@ -278,6 +281,25 @@ as the transport's `monotonic` is):
 - Separately, at most 8 attempts may be in flight to Ollama at once; a ninth is answered
   503 "the gateway is full". This is a guard, not the lesson, and is said once.
 
+**Who the caller is (phase 2, `gateway/routes.py`).** A request with the lab's page header
+(`x-modellab-page: 1`, which the page sends on every request) is caller `page`; any other is
+the name in `x-gateway-caller`, or `anonymous`, whether it comes from this computer or another.
+The names `page`, `experiment` and `burst` are refused from the front door (422), so a program
+cannot spend the page's or an experiment's permits. A program can send the page's header as
+well, and is then the page: no more than it could already do with the lab's own API. Each line
+records `from`, "this computer" (a loopback address) or "network", as the lab's MCP server and
+chat API do. Only the burst experiment takes permits; the cache, fallback and time-limit
+experiments pass `limit: False` (their lines' `bucket` is null), so the rate limit never hides
+what they measure, and the burst's caller starts with a full bucket each time. **Review of
+phase 2:** the buckets of `page`, `experiment` and `burst` are kept outside the 16-caller
+bound, so a program that invents a name per request cannot leave the page or the burst
+without a bucket; the front door takes `content-type: application/json` only (415
+`gateway_content_type` otherwise, logged as `refused_request`), as the Agents lab's routes
+read their bodies, so a form on another site cannot post to it; a routed model's name must be
+printable ASCII with no space, since it goes back in `x-gateway-model`; and the settings and
+the cache cannot be changed while the gateway's records are being deleted (409
+`gateway_paused`).
+
 ## Time limits and fallback
 
 **Route.** A first model and at most one fallback, both chosen from the models Connect
@@ -358,7 +380,8 @@ replacement through `safefs`, as every other lab write). Each line:
  "check": {"rule": {"number": 24}, "passed": true}, "other_ollama_work": false}
 ```
 
-(The numbers in this example are illustration.) `outcome` is one of `answered`,
+(The numbers in this example are illustration.) **Phase 2:** a line also holds `from`
+("this computer", "network", or null for the page's own code and experiments). `outcome` is one of `answered`,
 `answered_by_fallback`, `cached`, `limited`, `timed_out`, `failed`, `refused_request`,
 `full`. `other_ollama_work` is true when an agents run (`AgentsLab.active()`) or another
 gateway attempt was in flight when this one started, so the page can say its timing may
@@ -375,6 +398,17 @@ only the caller's name, the models and digests, the key, counts, times, statuses
 bytes' SHA-256 and sizes, at most 16 KiB. Ids count on per day of `at` (UTC) from the log as
 read at start. A line that cannot be read (a crash mid-append) is skipped and counted,
 and the next append starts on a new line. Requests in flight at once append as they finish, so pages go by the ids, not the file's order. A log or bodies folder that is not a plain file or folder is named as damage and read as empty, rather than stopping the gateway from starting.
+
+**As built in phase 2.** *The kept bytes are bounded in bytes too*: at most 64 MiB for all
+kept requests together as well as the newest 200 (without it, 200 requests of two attempts
+with 256 KiB requests and 2 MiB replies could hold about 900 MiB); past either bound the
+oldest request's bytes go first, all its attempts and both sides together, and its line
+keeps the SHA-256 and sizes. The sizes are counted in memory from a listing at start and
+from each write. *A damaged log does not stop a request*: when its line, its kept bytes or
+its cache entry cannot be written (the log is a folder or a link, the disk is full), the
+request is still answered or refused in the lab's shape, with `x-gateway-log: not-kept` when
+its line was lost; `GET /api/gateway` names each failure under `damage` until **Delete the
+gateway's records** clears it (the gateway reads its emptied folder again afterwards).
 
 ## The cache's storage
 
@@ -397,6 +431,16 @@ entry is dropped. A damaged index makes the cache read as empty and keep nothing
 log's `cache` is `damaged`) until **Empty the cache** removes it; it is left on disk for
 the person to see.
 
+**Corrected in phase 2: a hit writes nothing.** As built in phase 1, every hit wrote the
+index durably (its count, time and place in the least-recently-used order), and a hit
+measured about 1 ms. Now a hit keeps those in memory; they reach the index with the next
+change that writes it (a reply kept, an entry removed or expired) or when the lab stops. A
+lab that stops without that (a crash, a power cut) loses only those counts and that order;
+every kept reply and its expiry were written durably when it was kept. Measured on the
+owner's Mac on 26 December 2026, 60 hits on a small reply with the Mac busy with other
+work: the lookup's median 0.3 and 0.4 ms in two runs, the whole hit (`gateway_ms`) 0.45 and
+0.65 ms, against 0.95 and 1.1 ms with the durable write.
+
 `agents/gateway/settings.json`: `{"v": 1, "cache": {"on": true, "ttl_seconds": 600},
 "limit": {"capacity": 3, "refill_seconds": 10}, "route": {"first": {"name", "digest"},
 "fallback": {"name", "digest"} | null}, "limits": {"attempt_seconds": 20,
@@ -406,6 +450,29 @@ the person to see.
 started and ended times, state (`running`, `complete`, `stopped`, `failed`), and the
 summary the page shows (computed by the server from the log lines, so the page and the
 evidence file cannot disagree).
+
+**As built in phase 2** (`gateway/experiments.py`): ids are `e-<yyyymmdd>-<hhmmssmmm>-<6 hex>`,
+so they sort in the order the experiments started; a record is at most 64 KiB (one past it
+is kept as `failed` without its summary) and at most 50 are kept, the oldest going first;
+one left `running` by a stopped lab reads as `interrupted`. What each sends: **cache**
+removes the example's kept reply first (`removed_first`), so its first request is a miss
+whatever was sent before, then sends the example five times one after another (refused
+while the cache is off or its index damaged); **burst** sends 4, 8 or 12 different
+questions released together, all skipping the cache (read and write), so every admitted
+request reaches the model and a burst run twice measures the model twice; **fallback** first
+sends the example directly to the fallback model (the baseline), then the example with only
+the first attempt given 1 s (`first_attempt_seconds`; the fallback attempt keeps the
+settings' attempt limit, which a 1 s limit for both would have defeated) or refused by the
+lab before it is sent (`injected`, whose summary says "The lab refused this attempt itself,
+before sending it: no model was asked."); **time_limit** sends the long answer
+(`fixtures/example.json` `long`, `num_predict` 512) with a 3 s attempt and overall limit and
+no fallback, then the one-token probe (`probe`) to the same model. The fallback and time-limit
+experiments skip the cache. Each is bounded: 5, at most 12, 2 and 2 requests; each request
+within its overall limit (at most 180 s); each reply at most 2 MiB. **Stop** sends no further
+request; a burst once released has sent all of its requests. None starts while an agents run
+is going or an agent that sleeps is awake, without the local-only statement (403), while
+another experiment runs, or while the gateway's records are being deleted. While one runs,
+the settings cannot be saved and the cache cannot be emptied or changed by hand (409).
 
 ## What is measured and how it is labelled
 
@@ -511,7 +578,8 @@ Connect panel at the top of the Agents lab gives the models.
    and each outside gateway read (decision 8). Each outside cell is a dated quotation with
    its link, or "not stated in the pages read". Before the last phase checks them, the
    column is not shown.
-9. **Try it from a terminal.** A curl command with `x-gateway-caller: my-script` and
+9. **Try it from a terminal.** A curl command with `x-gateway-caller: my-script`,
+   `content-type: application/json` (the front door refuses any other, review of phase 2) and
    `-w '%{time_total}'`, and what the reply's `x-gateway-*` headers mean.
 
 **Reply headers** on every front-door answer: `x-gateway-request` (the log id),
@@ -572,6 +640,16 @@ colour and type tokens only, reduced motion respected.
   `reset_data.py` (only the agents description text, if it lists what is removed),
   `docs/glossary.md`. `service.py`, `routes.py`, `ollama_tools.py` and the transport are
   not edited.
+- **As built in phase 2.** The deletion kind's one record is `records` (the log, `bodies/`,
+  `cache/`, `experiments/`), listed in `GET /api/deletions/agent-gateway`; it is refused while
+  any request is being handled (`Gateway.busy()`, which counts every request from entering
+  `handle` to its line being written, not only those with Ollama) or an experiment runs;
+  while it runs the gateway is paused (each request answered 503 `gateway_paused`, writing
+  nothing) and afterwards reads its folder again. `reset_data.py` also refuses while the
+  gateway is busy or an experiment runs, pauses the gateway while the files go, and then
+  reopens it with every bucket full. `storage_routes.py` gives the agents row's
+  `gateway_bytes`. The guide's API path list gains the gateway's GET routes; no environment
+  variable is added. At shutdown the experiment is stopped and the cache's hit counts written.
 
 ### Routes
 
@@ -579,7 +657,7 @@ colour and type tokens only, reduced motion respected.
 | --- | --- | --- |
 | `GET /api/gateway` | Settings, route, buckets now, in flight, the running experiment, log and cache counts, storage bytes | No |
 | `PUT /api/gateway/settings` | Validate and save | No |
-| `POST /api/gateway/chat` | The front door: an Ollama chat body; reply bytes and headers; errors in the lab's shape with the gateway's headers; loopback callers only, even in network mode **(call)** | On a miss |
+| `POST /api/gateway/chat` | The front door: an Ollama chat body; reply bytes and headers; errors in the lab's shape with the gateway's headers; behind exactly the access rules of the Agents lab's other model-calling routes (**corrected in phase 2**, see below) | On a miss |
 | `GET /api/gateway/requests?before=&limit=&caller=&outcome=` | Log page | No |
 | `GET /api/gateway/requests/{id}` and `/{id}/attempts/{n}/{side}` | One line; exact bytes while kept | No |
 | `GET /api/gateway/cache`, `DELETE /api/gateway/cache`, `DELETE /api/gateway/cache/{key}` | Entries; empty; remove one | No |
@@ -587,6 +665,19 @@ colour and type tokens only, reduced motion respected.
 | `GET /api/gateway/experiments`, `/{id}`; `POST /{id}/stop` | List, one, stop | No |
 
 Models come from the Agents lab's existing `POST /api/agents/connect`.
+
+**Corrected in phase 2: who can reach the front door.** This table said "loopback callers
+only, even in network mode". As built, the front door sits behind exactly the rules of the
+Agents lab's other model-calling routes (`POST /api/agents/runs`): the host and origin checks
+and the browser's cross-site marking (`hosts.py`), the access token when the lab requires one
+(`access.py`, which lets this computer in without it) and the data reset's gate. In network
+mode the owner's own browser reaches the lab at the machine's network address, not at
+loopback, so a loopback-only door would refuse his page, while a computer on the network
+could still start an agents run; it would add a refusal without closing anything. As built,
+`GET /api/gateway/requests/{request_id}/attempts/{n}/{side}` gives the kept bytes,
+`DELETE /api/gateway/cache/{key}` removes one entry, and the burst's `size` and the fallback's
+`failure` (`time` or `injected`) are the only experiment options. Phases 3 and 4 read the
+replies' shapes from `web/src/features/agents/gatewayFixture.json`.
 
 ### Web
 
@@ -610,7 +701,8 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
   experiment's start, and a request a program on this computer sends to the front door, each
   the direct result of something a person did. No timer sends a request.
 - **Local only.** Every attempt goes through the transport's guards and
-  `local_only_required`; the front door refuses callers that are not loopback.
+  `local_only_required`; the front door is reachable only where the Agents lab's other
+  model-calling routes are (corrected in phase 2, see "Routes").
 - **Source locks.** None touched; `python scripts/relock.py --check` unchanged after each
   phase.
 - **Fresh clone on Linux.** Every test uses a fake Ollama (in process through
@@ -626,7 +718,8 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
 
 ## Risks
 
-- **Hits look too good.** A hit takes well under a millisecond in the server and a few in
+- **Hits look too good.** A hit took 0.45 to 0.65 ms in the server on the owner's Mac
+  (phase 2, measured with the Mac busy; see "The cache's storage"), and will take a few in
   the browser; the page shows both and says what the hit skipped and what it may get
   wrong, beside the number.
 - **Ollama's one slot.** If the runner has one slot (as recorded on 0.40.16), admitted
