@@ -118,6 +118,10 @@ what it found, unless a row says otherwise. Merge commits are on `main`.
 | lab-4gh.10 train here, run there, phases 1 and 2 | a66957ea, 25dbb35a | `server/modellab/remote_run/`: Cloudflare's rules as dated quotes (saved pages in the git-ignored `.evidence/cloudflare-docs-2026-12-26/`), eligibility, the Train tab's "Run elsewhere", and the local export with its round trips. Nothing connects out. | No Export button: every adapter the lab trains is refused for its base. Float16 and tensor names are not stated by Cloudflare. The whole-model round trip runs only in the examples suite. A damaged export counts against room but cannot be deleted in Storage. |
 | LabError import | d856e630 | `inspect/model_debugger_process.py` named `LabError` in an annotation without importing it. | The coordinator's one-line fix; not read by a second agent. |
 | Gate fixes | 7b0af3b5 | `MODELLAB_WRITE_GATEWAY_FIXTURE` described; the run-elsewhere spec no longer needs an empty server. | The coordinator's; not read by a second agent. |
+| lab-4gh.9 edge inference, phase 3 | e82fc954 | The reference run through Ollama (`edge/ollama_reference.py`): whether the model is loaded is read by its registry name, and the metadata limits are tested against a socket. The docs state the 7-minute bound. | No web. |
+| lab-4gh.8 gateway, phase 3 | 27df9580 | The Agents lab's tab "A gateway" (`web/src/features/agents/Gateway*.tsx`). The review fixed a 500 on a deeply nested body, the reload wording, focus after Send and Save, and the spec. | No experiment views, bucket chart or cost table (insert points are marked in `GatewayTab.tsx`). At 200% text the app's theme control overflows at 390 px on every page (lab-clq). |
+| lab-4gh.10 train here, run there, phase 3 | 6d43d7e5 | The deploy plan, the Cloudflare client and the deploy records, tested only against a stand-in (`remote_run/plan.py`, `cloudflare.py`, `fake_cloudflare.py`, `deploys.py`, `run_here.py`). The review found the client sending headers the plan did not show, a record that said nothing was created after a crash mid-deploy (now "unknown", written before sending), and no sign of the stand-in (now in replies, records, the screen and the start-up log). | **Never sent to the real Cloudflare.** A 300 MB upload on a slow link would pass the 120 s limit for one request. Comparisons are not saved. In the merge the coordinator kept both glossary entries, renamed `_planned` to `plan_files` in the controls registry and added four routes to `guideApiPaths.json`; no second agent read these. |
+| Import boundary | 6449d013 | `features/edge/edgeApi.ts` imported `features/chat/queries.ts`; it now uses a narrow entry, `features/chat/index.send.ts`. The build's 357 chunks have the same names and sizes before and after. | The coordinator's; not read by a second agent. |
 
 Also not read by a second agent: the coordinator's merge of the gateway design's
 watchdog text with lab-dte's (c31ae737).
@@ -167,6 +171,23 @@ watchdog text with lab-dte's (c31ae737).
   `.evidence/gpt2-acceptance-2026-12-27-job-join/` (`STOPPED.txt`). A new try needs a
   fresh evidence folder, the whole sequence, and about an hour and a half with load
   under 8 and free disk well above 8 GiB.
+
+- **On 6d43d7e5 and 6449d013, 27 December,** the three phase 3 merges together: every
+  lock unchanged; server 10,198 passed, 48 skipped, and the same under Python 3.13; end
+  to end 228 passed, 10 skipped; the saved-file limit spec 1 passed; examples 643
+  passed, 9 skipped. Web on 6d43d7e5 failed one test, the import boundary above, which
+  each branch had passed alone; on 6449d013 web is 3,746 passed, typecheck and build
+  clean. The machine was not quiet (load 5 to 23, the other project).
+- **Disk, 27 December.** Free space fell to 2 GiB. With the owner's say, every agent
+  worktree was removed, those of 18 to 25 December included (all merged and clean), and
+  the finished acceptance workspaces and test caches in the temporary folder. Evidence
+  folders that existed only in two of those worktrees were moved to main's `.evidence/`
+  first: `chat-mps-comparison-2026-12-25`, `hub-models-2026-12-25`,
+  `tests-2026-12-25`, `gpt2-acceptance-2026-12-25-batch-4` and its attempts 2 and 3,
+  `hub-models-2026-12-25-batch-4`, `review-2026-12-25-batch-4`, the two relock listings
+  and `examples-suite-2.log`. Where an older row names a worktree for evidence, look
+  there. Kept: the 12 GB of attempt 3, and the older copies of the lab under
+  `~/.modellab-owner-lab`.
 
 ## The run of 26 December 2026
 
