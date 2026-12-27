@@ -629,6 +629,67 @@ register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, 
               staging=(("model_tree",),)))
 
 
+# ---------------------------------------------------------------- speed, size and quality benches
+# edge/<id>/ (edge/store.py): bench.json and the variant files of one bench. A bench holds
+# its own copies of the variants, so deleting it leaves the runs it measured alone, and no
+# run or other record names a bench. An unfinished bench is the `.making-<id>` folder a lab
+# stopped while making one leaves behind (its ID here is `unfinished-<id>`); it is listed,
+# counted in what the benches keep, and deleted the same way. While a bench runs nothing
+# here is deleted, since its own `.making-<id>` folder is being written.
+
+def _bench_listing(state, item_id: str) -> list[Item]:
+    from modellab.edge import store
+
+    hex_id = item_id[len(store.UNFINISHED_PREFIX):] if item_id.startswith(store.UNFINISHED_PREFIX) else item_id
+    if not _HEX32.fullmatch(hex_id):
+        raise _unknown("speed, size and quality bench", item_id)
+    folder_name = hex_id if hex_id == item_id else f"{store.STAGING_PREFIX}{hex_id}"
+    folder = state.data_dir / store.FOLDER / folder_name
+    if not folder.is_dir() and not folder.is_symlink():
+        raise _unknown("speed, size and quality bench", item_id)
+    if hex_id != item_id:
+        name = "Unfinished speed, size and quality bench (left by a lab that stopped while making it)"
+    else:
+        try:
+            # Read as the bench's own routes read it: by descriptor, following no link.
+            bench = store.read_bench(state.data_dir, hex_id, confirm_private=True)
+            runs = ", ".join(f"run {run['run_id']} step {run['step']}" for run in bench["runs"])
+            name = f"Speed, size and quality bench of {runs} ({bench['settings']['device'].upper()})"
+        except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
+            name = "Speed, size and quality bench (its record could not be read)"
+    return [Item("speed, size and quality bench", item_id, name, (store.FOLDER, folder_name))]
+
+
+def _bench_working(state, item_id: str) -> str | None:
+    return "A speed, size and quality bench is running in this lab" if state.edge.busy() else None
+
+
+def _bench_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.edge import store
+
+    root = state.data_dir / store.FOLDER
+    rows = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if _HEX32.fullmatch(path.name):
+            item_id = path.name
+        elif path.name.startswith(store.STAGING_PREFIX) and _HEX32.fullmatch(path.name[len(store.STAGING_PREFIX):]):
+            item_id = store.UNFINISHED_PREFIX + path.name[len(store.STAGING_PREFIX):]
+        else:
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _bench_listing(state, item_id)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": list(item.used_by)})
+    return rows
+
+
+register(Kind("edge-bench", "speed, size and quality bench", _bench_listing, working=_bench_working,
+              catalogue=_bench_catalogue, staging=(("edge",),)))
+
+
 # ---------------------------------------------------------------- agents lab runs
 # agents/runs/<id>/ (agents/store.py): record.json, calls/ with the exact request and reply
 # bytes, a durable run's journal and notes, and a browser run's `site-state.json`. One kind

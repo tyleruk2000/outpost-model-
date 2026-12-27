@@ -121,6 +121,23 @@ def worked_out_bytes(config: GPTConfig, variant_id: str) -> int | None:
     return total
 
 
+def dynamic_numbers_bytes(config: GPTConfig) -> int:
+    """The bytes of numbers PyTorch's dynamic 8-bit file holds for a model of `config`, from the shapes.
+
+    Every `nn.Linear` weight at one byte a number and its bias at four; every other learned
+    number at four. A tied output projection is the token table: the table stays at 32
+    bits and the projection gets its own 8-bit copy, so both are counted. PyTorch's own
+    file layout comes on top (`bench.DYNAMIC_ALLOWANCE`).
+    """
+    with torch.device("meta"):
+        model = GPT(config)
+    total = 0
+    for module in model.modules():
+        for name, parameter in module.named_parameters(recurse=False):
+            total += parameter.numel() * (1 if isinstance(module, nn.Linear) and name == "weight" else 4)
+    return total
+
+
 def stored_tensors(model: GPT, variant_id: str) -> dict[str, np.ndarray]:
     """What `variant_id`'s safetensors file holds for `model`: each learned tensor once, by name."""
     tensors = {}

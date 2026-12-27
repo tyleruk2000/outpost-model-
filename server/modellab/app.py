@@ -86,6 +86,8 @@ from modellab.hub_lesson import assets as hub_lesson_assets
 from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
+from modellab.edge import routes as edge_routes
+from modellab.edge.service import EdgeBenchService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
@@ -140,7 +142,7 @@ def system(request: Request, response: Response) -> dict:
     # These registers have separate locks. This describes observed activity and
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
-                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.recorder.activity_busy
+                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
                 or state.hub_runs.busy())
     response.headers["Cache-Control"] = "no-store"
@@ -328,6 +330,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.ngram.shutdown)
         await stop_owned(app.state.classic.shutdown)
         await stop_owned(app.state.model_tree.shutdown)
+        await stop_owned(app.state.edge.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
@@ -400,7 +403,18 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
     app.state.classic = ClassicService(data_dir)
-    app.state.model_tree = ModelTreeService(data_dir)
+    # A tree growing and a speed, size and quality bench exclude each other (each is a
+    # long processor-bound pass over a lab GPT's save that would change the other's
+    # timings); the shared lock stops both starting at once.
+    heavy_gpt_work = Lock()
+    app.state.model_tree = ModelTreeService(
+        data_dir, admission=heavy_gpt_work,
+        excluded=lambda: "A speed, size and quality bench is running" if app.state.edge.busy() else None)
+    app.state.edge = EdgeBenchService(
+        data_dir, admission=heavy_gpt_work,
+        excluded=lambda: "A tree is growing on the Model tree" if app.state.model_tree.busy() else None,
+        observe=lambda: {"training": app.state.worker.active_run_id is not None,
+                         "knowledge": app.state.knowledge.busy()})
     app.state.knowledge = KnowledgeService(data_dir)
     app.state.knowledge.store.register("searches", SearchReceipt)
     app.state.knowledge.store.register("comparisons", Comparison)
@@ -543,6 +557,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         classic_routes.router,
         model_tree_routes.router,
         remote_run_routes.router,
+        edge_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,

@@ -47,6 +47,14 @@ needs_quantised_engine = pytest.mark.skipif(
     reason="needs a PyTorch build with a quantised engine for 8-bit matrix products (none is offered here)",
 )
 
+def _mps() -> bool:
+    import torch
+    return torch.backends.mps.is_available()
+
+
+# Apple's GPU through PyTorch: present on Apple silicon Macs only.
+needs_mps = pytest.mark.skipif(not _mps(), reason="needs PyTorch's MPS device (Apple silicon); none is offered here")
+
 needs_measured_mac = pytest.mark.skipif(
     (platform.system(), platform.machine(), platform.mac_ver()[0]) != MEASURED_MAC,
     reason="needs the measured Mac the device probe accepts (macOS 15.6.1 on Apple silicon)",

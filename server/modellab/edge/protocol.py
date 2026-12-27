@@ -3,7 +3,8 @@
 The child writes `READY` once Python, PyTorch and the lab's model code have imported.
 Only then does the parent send, in one go: `LENGTHS` (four unsigned 32-bit counts), the
 request as JSON, the 32-bit reference file (empty when the variant is the 32-bit model
-itself), the variant's file, and the held-back windows as little-endian 32-bit token ids.
+itself, and in timing mode), the variant's file, and the held-back windows as
+little-endian 32-bit token ids (empty in timing mode).
 The child answers with one JSON object: the measurements, or `{"error": code}` with a
 code from `ERRORS`.
 """
@@ -30,7 +31,9 @@ ERRORS = {
     "edge_request": ("The bench sent its child a request it could not read.", 503),
     "edge_variant_unreadable": ("The variant's file does not hold this model in its number format.", 409),
     "edge_no_engine": ("PyTorch here has no engine for 8-bit matrix products, so this variant cannot run.", 409),
-    "edge_nonfinite": ("The variant gave a score that is not a finite number.", 409),
+    "edge_no_device": ("This variant cannot run on the chosen device here: MPS is not available, or PyTorch's "
+                       "dynamic 8-bit layers run on the CPU only.", 409),
+    "edge_nonfinite":("The variant gave a score that is not a finite number.", 409),
     "edge_failed": ("The child that measures the variant did not return a complete result.", 503),
     "edge_timeout": ("Measuring the variant took longer than its time limit, so it was stopped.", 503),
     "edge_budget": ("The variant's file or held-back windows are larger than the bench allows.", 413),

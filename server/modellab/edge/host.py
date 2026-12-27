@@ -4,7 +4,12 @@ Each call starts `modellab.edge.worker` through `child_exchange.exchange`, which
 the ready byte within `STARTUP_SECONDS`, then sends the request and the files, then
 gives the work its own limit counted from the ready byte, and on every path (a failure,
 a limit, the person pressing Stop) kills the child's whole process group and collects it
-before returning. Phase 2 of the lesson adds the timing mode on the same exchange.
+before returning.
+
+`run_timing` is one repetition of the cold-start ladder: the parent reads the variant's
+file (`file_read_ms`, through `store.Staging`, so by descriptor and following no link),
+then starts a new child and times it to its ready byte (`new_process_ms`), and the child
+times the rest (`worker._timing`). The machine's load average is read before and after.
 """
 
 import json
@@ -85,6 +90,18 @@ def run_child(request: dict, reference: bytes, variant: bytes, windows: bytes, *
     if report.get("mode") != request["mode"] or report.get("variant") != request["variant"]:
         raise failure("edge_failed")
     return ChildResult(report, (clock["ready"] - clock["start"]) * 1000, status["exit"])
+
+
+def run_timing(request: dict, staging, name: str, *, check_stop: Callable[[], None], timeout: float,
+               startup: float = STARTUP_SECONDS) -> dict:
+    """One repetition of the ladder for the variant in file `name` of `staging`: the parent's and the child's rungs."""
+    load_before = load_average()
+    started = time.perf_counter()
+    raw = staging.read(name)
+    file_read_ms = (time.perf_counter() - started) * 1000
+    result = run_child(request, b"", raw, b"", check_stop=check_stop, timeout=timeout, startup=startup)
+    return {"file_read_ms": file_read_ms, "new_process_ms": result.started_to_ready_ms, "child": result.report,
+            "load_before": load_before, "load_after": load_average()}
 
 
 def load_average() -> list[float] | None:

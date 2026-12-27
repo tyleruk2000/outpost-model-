@@ -14,9 +14,16 @@ from modellab.ngram.service import Job
 class ModelTreeService:
     """The most recent grow job: running, finished with its tree, failed or stopped."""
 
-    def __init__(self, data_dir):
-        """Serve the lab in `data_dir`; nothing runs until a tree is grown."""
+    def __init__(self, data_dir, *, excluded=None, admission=None):
+        """Serve the lab in `data_dir`; nothing runs until a tree is grown.
+
+        `excluded()` returns, as a sentence, other work a tree must not grow beside (the
+        app passes a speed, size and quality bench running), or None. `admission` is a
+        lock shared with that work's service, so the two cannot both start at once.
+        """
         self.data_dir = Path(data_dir)
+        self.excluded = excluded or (lambda: None)
+        self.admission = admission or threading.Lock()
         self._host = catalogue_owner.current()
         self.lock = threading.Lock()
         self.job = None
@@ -30,10 +37,14 @@ class ModelTreeService:
 
     def grow(self, body: dict) -> str:
         """Start growing a tree; return the job's ID. Refuses a second job at once."""
-        with self.lock:
+        with self.admission, self.lock:
             if self.closed or self.worker is not None:
                 raise LabError("model_tree_busy", "A tree is already growing.",
                                "Wait for it to finish, or stop it and try again.", status=409)
+            reason = self.excluded()
+            if reason:
+                raise LabError("model_tree_excluded", f"{reason}, so a tree cannot grow now.",
+                               "Wait for it to finish, or stop it, then grow the tree.", status=409)
             job = Job(self.lock, "opening", None)
             thread = threading.Thread(target=self._run, args=(job, body), name="model-tree-grow", daemon=True)
             self.job, self.worker = job, thread
