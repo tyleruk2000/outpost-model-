@@ -4,18 +4,20 @@ deletion (phase 3).
 
 Every route here is local except three, each a POST that the person's own press sends with
 the account ID and token they typed: `/exports/{id}/deploy`, `/compare` with `side`
-"there", and `/deploys/{id}/delete`. Only those enter `cloudflare.connecting_allowed()`.
+"there", and `/deploys/{id}/delete`. Only those enter `cloudflare.connecting_allowed()`,
+and, as every route that connects out, each needs the lab page's header (`require_page`).
 The token is read from the body (never a header or the address), held as a `SecretStr`,
 passed to the action and never written, logged or returned.
 """
 from dataclasses import replace
 from datetime import date
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from modellab.errors import LabError
+from modellab.hosts import require_page
 from modellab.fine_tuning import qwen_saved
 
 from . import cloudflare, deploys, eligibility, export, fixture, lab_adapters, peft_format, plan as plans
@@ -161,6 +163,12 @@ def _transport(request: Request):
     return found if found is not None else cloudflare.real_transport()
 
 
+def _stand_in(request: Request) -> bool:
+    """Whether this lab's requests to Cloudflare are answered by the stand-in, said on every
+    reply that shows deploys, so a lab answering with it never looks like a real deploy."""
+    return getattr(request.app.state, "remote_run_transport", None) is not None
+
+
 def _sent_failure(error: deploys.SendFailed) -> JSONResponse:
     return JSONResponse(status_code=error.status, content={"error": {
         "code": error.code, "message": error.message, "hint": error.hint, "failure": error.failure,
@@ -192,7 +200,7 @@ class DeployRequest(BaseModel):
     api_token: SecretStr = Field(min_length=1, max_length=400)
 
 
-@router.post("/exports/{export_id}/deploy")
+@router.post("/exports/{export_id}/deploy", dependencies=[Depends(require_page)])
 def deploy(export_id: str, body: DeployRequest, request: Request):
     """Send the held plan with this SHA-256 to Cloudflare: three requests, sent in the
     background and followed on `GET /deploys/{id}`. Connects out; only a press on Deploy."""
@@ -201,13 +209,13 @@ def deploy(export_id: str, body: DeployRequest, request: Request):
     with cloudflare.connecting_allowed():
         transport = _transport(request)
     return deploys.start_deploy(request.app.state.data_dir, body.plan_sha256, body.api_token.get_secret_value(), transport,
-                                export_id=export_id)
+                                export_id=export_id, stand_in=_stand_in(request))
 
 
 @router.get("/deploys")
 def list_deploys(request: Request):
     """The deploy records this lab keeps (no token, no account ID), newest first. Local."""
-    return dict(deploys=deploys.list_records(request.app.state.data_dir), sending=deploys.sending(),
+    return dict(deploys=deploys.list_records(request.app.state.data_dir), sending=deploys.sending(), stand_in=_stand_in(request),
                 max_deploys=deploys.MAX_DEPLOYS,
                 limits=dict(per_request_seconds=cloudflare.PER_REQUEST_SECONDS, per_action_seconds=cloudflare.PER_ACTION_SECONDS,
                             max_reply_bytes=cloudflare.MAX_REPLY_BYTES, connect_seconds=cloudflare.TIMEOUT.connect,
@@ -237,7 +245,7 @@ class SecretRequest(BaseModel):
     api_token: SecretStr = Field(min_length=1, max_length=400)
 
 
-@router.post("/deploys/{record_id}/delete")
+@router.post("/deploys/{record_id}/delete", dependencies=[Depends(require_page)])
 def delete_deploy(record_id: str, body: SecretRequest, request: Request):
     """Delete the deployed fine-tune from the account: list, find it by its recorded name,
     check its id, delete it. Connects out; only a press on Delete on Workers AI."""
@@ -276,7 +284,7 @@ class CompareRequest(BaseModel):
     api_token: SecretStr | None = Field(default=None, min_length=1, max_length=400)
 
 
-@router.post("/compare")
+@router.post("/compare", dependencies=[Depends(require_page)])
 def compare(body: CompareRequest, request: Request):
     """Run the same prompt here (on the tiny stand-in model: local) or there (on Workers AI
     with the deployed fine-tune: connects out, only on a press on Run on Workers AI)."""
@@ -314,7 +322,8 @@ def evidence(request: Request):
     """What a person with no account can read: a recorded real run when there is one (none
     yet), and the plan for the lab's test adapter, with placeholders. Local."""
     record = _rules()
-    return dict(recorded=None, recorded_why=NO_RECORDED_RUN, example=dict(label=fixture.LABEL, plan=example_plan(record)))
+    return dict(recorded=None, recorded_why=NO_RECORDED_RUN, example=dict(label=fixture.LABEL, plan=example_plan(record)),
+                stand_in=_stand_in(request))
 
 
 @router.get("/fake-cloudflare")

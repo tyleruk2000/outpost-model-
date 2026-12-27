@@ -21,6 +21,7 @@ ACCOUNT = "0123456789abcdef0123456789abcdef"
 OTHER = "fedcba9876543210fedcba9876543210"
 TOKEN = "tok_SECRET_value_9f8e7d6c5b4a"
 ORIGIN = {"Origin": "http://testserver"}
+PAGE = {**ORIGIN, "X-Modellab-Page": "1"}
 FIXTURES = Path(__file__).resolve().parents[2] / "web" / "src" / "features" / "remoteRun" / "fixtures"
 
 
@@ -41,7 +42,7 @@ def lab(tmp_path):
 
 
 def post(lab, path, body):
-    return lab.client.post(path, json=body, headers=ORIGIN)
+    return lab.client.post(path, json=body, headers=PAGE)
 
 
 def planned(lab, account=ACCOUNT):
@@ -345,7 +346,9 @@ def test_the_evidence_route_says_no_run_is_recorded_and_shows_the_test_adapter_s
     assert body["recorded"] is None and body["recorded_why"].startswith("No recorded run yet.")
     assert body["example"]["label"] == "Example plan from the lab's test adapter, not a real model"
     assert body["example"]["plan"]["account"] == "<account>"
-    assert json.loads((FIXTURES / "evidence.json").read_text(encoding="utf-8")) == body
+    # The screen's fixture is of a lab without the stand-in; this lab has it (tested on its own).
+    assert body["stand_in"] is True
+    assert json.loads((FIXTURES / "evidence.json").read_text(encoding="utf-8")) == {**body, "stand_in": False}
 
 
 def test_the_stand_in_s_log_is_served_only_in_the_browser_tests_lab(lab):
@@ -378,3 +381,116 @@ def test_the_web_fixtures_of_a_plan_and_a_deploy_are_what_the_routes_return(lab)
     report = {**lab.export, "id": "c" * 32}
     expected = plan.deploy(report, files, rules.load(), ACCOUNT)
     assert json.loads((FIXTURES / "deploy-plan.json").read_text(encoding="utf-8")) == expected
+
+
+# ------------------------------------------------------------------ review, 27 December 2026
+
+
+def _headers_planned(made: dict, request: dict, token: str) -> list[tuple[str, str]]:
+    """Every header the plan says a request carries, with the token and the boundary filled in."""
+    found = []
+    for header in request["headers"]:
+        value = header["value"]
+        if header["name"] == "Authorization":
+            value = f"Bearer {token}"
+        elif "boundary=" in value:
+            value = "multipart/form-data; boundary=" + plan.multipart(request["body"]["file"]["name"], b"")[0].split("=", 1)[1]
+        found.append((header["name"].lower(), value))
+    for header in made["client_headers"]:
+        value = str(request["body"]["bytes"]) if header["name"] == "Content-Length" else header["value"]
+        if header["name"] == "Content-Length" and request["body"]["kind"] == "none":
+            continue
+        found.append((header["name"].lower(), value))
+    return sorted(found)
+
+
+def test_a_deploy_sends_no_header_the_plan_does_not_show(lab):
+    """The client library's own headers (its name and version as User-Agent, compression,
+    keep-alive) were sent without being in the plan; now every header sent is listed."""
+    made = planned(lab)
+    deploys.start_deploy(lab.data_dir, made["sha256"], TOKEN, lab.fake.transport(), export_id=lab.export["id"], wait=True)
+    sent = lab.fake.log(headers=True)
+    assert len(sent) == 3
+    for request, received in zip(made["requests"], sent):
+        expected = _headers_planned(made, request, TOKEN)
+        if request["body"]["kind"] == "multipart":
+            # The boundary is made from the file's SHA-256, which the test fills in from the plan's own value.
+            boundary = f"modellab-{request['body']['file']['sha256'][:32]}"
+            expected = sorted((name, f"multipart/form-data; boundary={boundary}" if name == "content-type" else value)
+                              for name, value in expected)
+        assert sorted(received["headers"]) == expected, request["n"]
+    assert all(dict(item["headers"])["user-agent"] == "modellab" for item in sent)
+    assert all(dict(item["headers"])["accept-encoding"] == "identity" for item in sent)
+
+
+def test_the_record_says_a_fine_tune_may_exist_while_the_create_is_in_flight(lab):
+    """A lab killed after request 1 left but before its reply was recorded must not say
+    nothing was created: the record on disk says "unknown" from just before it is sent."""
+    import httpx
+    seen = []
+
+    def look_at_the_record(request):
+        (stored,) = list((lab.data_dir / "remote-run" / "deploys").glob("*.json"))
+        seen.append(json.loads(stored.read_text())["created_on_account"])
+        return httpx.Response(200, json={"result": {"id": "497f6eca-6276-4993-bfeb-53cbbbba6f08"}, "success": True})
+    record = _deploy_failing(lab, "POST", r".*/ai/finetunes", look_at_the_record)
+    assert seen == ["unknown"] and record["created_on_account"] is True
+
+
+@pytest.mark.parametrize("status, made", [(401, False), (403, False), (404, False)])
+def test_a_create_refused_with_4xx_still_says_nothing_was_made(lab, status, made):
+    import httpx
+    record = _deploy_failing(lab, "POST", r".*/ai/finetunes", lambda request: httpx.Response(status, json={"success": False}))
+    assert record["created_on_account"] is made
+
+
+def _timeout(request):
+    import httpx
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+@pytest.mark.parametrize("reply", [
+    lambda request: __import__("httpx").Response(401, json={"success": False, "errors": [{"message": f"bad token {TOKEN} {ACCOUNT}"}]}),
+    lambda request: __import__("httpx").Response(403, json={"errors": [f"no access for {ACCOUNT} with {TOKEN}"]}),
+    lambda request: __import__("httpx").Response(500, text=f"<html>{TOKEN} {ACCOUNT}</html>"),
+    lambda request: __import__("httpx").Response(200, content=b"{\"result\": {\"id\": " + TOKEN.encode()),
+    _timeout,
+], ids=["401", "403", "500", "malformed", "timeout"])
+def test_no_failure_of_a_deploy_puts_the_token_or_the_account_id_anywhere(lab, caplog, reply):
+    caplog.set_level(logging.DEBUG)
+    record = _deploy_failing(lab, "POST", r".*/ai/finetunes", reply)
+    assert record["state"] == "failed"
+    listed = lab.client.get("/api/remote-run/deploys").text
+    assert_no_secret(lab, json.dumps(record), listed, caplog.text, repr(record))
+
+
+def test_the_lab_says_when_a_stand_in_answers_for_cloudflare(lab):
+    """A lab whose requests go to the stand-in must never look like one that deployed for real."""
+    assert lab.client.get("/api/remote-run/deploys").json()["stand_in"] is True
+    assert lab.client.get("/api/remote-run/evidence").json()["stand_in"] is True
+    made = planned(lab)
+    reply = post(lab, f"/api/remote-run/exports/{lab.export['id']}/deploy", {"plan_sha256": made["sha256"], "api_token": TOKEN})
+    for _ in range(200):
+        record = lab.client.get(f"/api/remote-run/deploys/{reply.json()['id']}").json()
+        if not record["live"]:
+            break
+    assert record["stand_in"] is True
+    (stored,) = list((lab.data_dir / "remote-run" / "deploys").glob("*.json"))
+    assert json.loads(stored.read_text())["stand_in"] is True
+    lab.app.state.remote_run_transport = None
+    assert lab.client.get("/api/remote-run/deploys").json()["stand_in"] is False
+
+
+@pytest.mark.parametrize("path, body", [
+    ("/api/remote-run/exports/{export}/deploy", {"plan_sha256": "0" * 64, "api_token": TOKEN}),
+    ("/api/remote-run/deploys/" + "b" * 32 + "/delete", {"account_id": ACCOUNT, "api_token": TOKEN}),
+    ("/api/remote-run/compare", {"export_id": "{export}", "prompt": "x", "side": "there", "deploy_id": "b" * 32,
+                                 "account_id": ACCOUNT, "api_token": TOKEN}),
+])
+def test_the_routes_that_send_need_the_lab_s_own_page(lab, path, body):
+    """As every other route that connects out: a request without the lab page's header is refused."""
+    path = path.replace("{export}", lab.export["id"])
+    body = {key: value.replace("{export}", lab.export["id"]) if isinstance(value, str) else value for key, value in body.items()}
+    reply = lab.client.post(path, json=body, headers=ORIGIN)
+    assert reply.status_code == 403 and reply.json()["error"]["code"] == "page_request_required"
+    assert lab.fake.log() == []

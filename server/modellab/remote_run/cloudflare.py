@@ -34,6 +34,7 @@ from urllib.parse import quote
 
 import httpx
 
+from . import plan as plans
 from .plan import HOST
 
 API_BASE = f"https://{HOST}/client/v4/"
@@ -125,6 +126,12 @@ class Action:
         self._per_request, self._per_action = per_request, per_action
         self._started = clock()
         self._client = httpx.Client(transport=transport, follow_redirects=False, trust_env=False, timeout=TIMEOUT)
+        # Only the headers the plan shows: httpx's own (its name and version as User-Agent,
+        # compression, keep-alive) are removed; Host and Content-Length are added per request.
+        for name in list(self._client.headers):
+            del self._client.headers[name]
+        self._client.headers.update({name: value for name, value, _ in plans.CLIENT_HEADERS
+                                     if name not in ("Host", "Content-Length")})
 
     # ------------------------------------------------------------ secrets
 

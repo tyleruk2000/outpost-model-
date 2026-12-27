@@ -40,8 +40,11 @@ class FakeCloudflare:
 
     def _log(self, request: httpx.Request, body: bytes, path: str) -> None:
         bearer = request.headers.get("authorization", "")
+        # Each header's name and value as sent (for the server tests' comparison with the plan),
+        # never served: `log()` leaves them out unless asked, and the lab's route does not ask.
+        headers = [(name.decode("latin-1").lower(), value.decode("latin-1")) for name, value in request.headers.raw]
         self.received.append(dict(method=request.method, host=request.url.host, path=path, bytes=len(body),
-                                  bearer=bearer.startswith("Bearer ") and len(bearer) > 7))
+                                  bearer=bearer.startswith("Bearer ") and len(bearer) > 7, headers=headers))
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         body = request.read()
@@ -96,9 +99,9 @@ class FakeCloudflare:
                 "total_tokens": len(fields["prompt"].split()) + len(REPLY.split())}}, "success": True})
         return httpx.Response(404, json={"success": False, "errors": [{"message": "No such route"}]})
 
-    def log(self) -> list[dict]:
+    def log(self, headers: bool = False) -> list[dict]:
         with self._lock:
-            return [dict(item) for item in self.received]
+            return [{key: value for key, value in item.items() if headers or key != "headers"} for item in self.received]
 
 
 def _identity(path: str) -> str:

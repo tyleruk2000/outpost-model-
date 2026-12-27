@@ -10,7 +10,9 @@ from, the plan's SHA-256, the account ID as a SHA-256 only, the fine-tune's name
 (the lab made it; it holds no secret), the fine-tune's id as a SHA-256 and its last four
 characters, and each request's method, its path with `<account>` and `<finetune>` in place
 of the identifiers, its status and its time. Never the token, and never the account ID or
-the fine-tune's id themselves.
+the fine-tune's id themselves. `stand_in` says whether the lab's stand-in for Cloudflare
+answered (only ever in the browser tests' disposable lab), so such a record never reads as
+a real deploy.
 
 **How the lab deletes what it deployed, after a restart.** The person types the account ID
 and a token again. The lab (1) checks the account ID hashes to the recorded one, and refuses
@@ -201,7 +203,7 @@ def _step(n, purpose, method, path):
 
 
 def start_deploy(data_dir, plan_sha: str, token: str, transport, *, export_id: str | None = None,
-                 clock=time.monotonic, wait=False) -> dict:
+                 clock=time.monotonic, wait=False, stand_in: bool = False) -> dict:
     """Send a held plan: refused before anything is sent unless the plan is current and for
     this export, the export's files still have the plan's SHA-256 and nothing else is sending."""
     held = take_plan(plan_sha, clock)
@@ -228,6 +230,8 @@ def start_deploy(data_dir, plan_sha: str, token: str, transport, *, export_id: s
             model_id=made["model_id"], account_sha256=sha(account_id), finetune_name=made["finetune_name"],
             finetune_id_sha256=None, finetune_id_last4=None, state="sending", created_at=_now(), finished_at=None,
             deleted_at=None, created_on_account=False, failure=None, total_bytes=made["total_bytes"],
+            # True when the lab's stand-in answered instead of Cloudflare (the browser tests' lab only).
+            stand_in=bool(stand_in),
             requests=[_step(item["n"], item["purpose"], item["method"], item["path"]) for item in made["requests"]])
         _write(data_dir, record)
         job = Job()
@@ -303,14 +307,19 @@ def _send_deploy(data_dir, record, made, account_id, action):
 def _sent(data_dir, record, index, action, send):
     step = record["requests"][index]
     step["outcome"] = "sending"
+    if index == 0:
+        # From before the create is sent until its reply is read, the record says a fine-tune
+        # may exist: a lab killed in between must not say after a restart that nothing was made.
+        record["created_on_account"] = "unknown"
     _write(data_dir, record)
     try:
         reply = send()
     except Failure as failure:
         step.update(status=failure.status, outcome="failed" if failure.may_have_arrived else "not sent")
-        if index == 0 and failure.may_have_arrived and (failure.kind != "refused_by_cloudflare" or (failure.status or 0) >= 500):
-            # The create may have reached Cloudflare without its reply reaching the lab.
-            record["created_on_account"] = "unknown"
+        if index == 0 and (not failure.may_have_arrived or (failure.kind == "refused_by_cloudflare" and (failure.status or 0) < 500)):
+            # Not sent, or refused by Cloudflare: nothing was made. Otherwise the create may
+            # have reached Cloudflare without its reply reaching the lab, and it stays "unknown".
+            record["created_on_account"] = False
         raise
     step.update(status=reply.status, milliseconds=round(reply.milliseconds, 1), outcome="done")
     _write(data_dir, record)

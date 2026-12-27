@@ -274,7 +274,7 @@
   "used": {
    "value": null,
    "not_verified": "finetune_count_used",
-   "why": "How many your account holds is unknown until you press Deploy: the lab asks nothing before."
+   "why": "How many your account holds already is not known: the lab asks Cloudflare nothing to make this plan, and Deploy does not ask either."
   }
  },
  "no_edit": {
@@ -284,7 +284,34 @@
  },
  "not_sent": [
   "your token (typed for this action only; shown here as a placeholder)",
-  "anything about this lab, its runs or this machine beyond the two files and the fine-tune's name"
+  "anything about you, your runs or this machine beyond the two files, the fine-tune's name (which holds the run's id and step) and the headers listed"
  ],
- "sha256": "d4c34cf7ee8c6c157416d3262222da10543b2f6511ee52a057bcd4c21b91288a"
+ "client_headers": [
+  {
+   "name": "Host",
+   "value": "api.cloudflare.com",
+   "why": "The address's host."
+  },
+  {
+   "name": "User-Agent",
+   "value": "modellab",
+   "why": "The lab's name only: no version, machine or person."
+  },
+  {
+   "name": "Accept",
+   "value": "application/json",
+   "why": "The lab reads only JSON replies."
+  },
+  {
+   "name": "Accept-Encoding",
+   "value": "identity",
+   "why": "Replies uncompressed, so the lab's limit on a reply's size is a limit on what it holds."
+  },
+  {
+   "name": "Content-Length",
+   "value": "the body's size in bytes, as shown",
+   "why": "Sent only with a body."
+  }
+ ],
+ "sha256": "a2be2de7c787405550d0bf161ca7591235a12ed4b71746d3f3f7619f5d680897"
 }

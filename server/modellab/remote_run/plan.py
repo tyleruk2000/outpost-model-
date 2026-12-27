@@ -38,6 +38,17 @@ MAX_TOKENS = 32
 SEED = 42
 MAX_PROMPT_BYTES = 2000
 VERSION = 1
+# The headers the client itself adds to every request, besides those each request lists:
+# fixed here and sent exactly so (`cloudflare.Action` removes the client library's own,
+# which named the library and its version). Content-Length is each body's size, as shown.
+USER_AGENT = "modellab"
+CLIENT_HEADERS = (
+    ("Host", HOST, "The address's host."),
+    ("User-Agent", USER_AGENT, "The lab's name only: no version, machine or person."),
+    ("Accept", "application/json", "The lab reads only JSON replies."),
+    ("Accept-Encoding", "identity", "Replies uncompressed, so the lab's limit on a reply's size is a limit on what it holds."),
+    ("Content-Length", "the body's size in bytes, as shown", "Sent only with a body."),
+)
 
 
 class PlanRefused(ValueError):
@@ -93,6 +104,7 @@ def _request(n, purpose, method, path, headers, body, reply, facts, not_verified
 
 
 def _sealed(plan: dict) -> dict:
+    plan = {**plan, "client_headers": [dict(name=name, value=value, why=why) for name, value, why in CLIENT_HEADERS]}
     return {**plan, "sha256": _sha(canonical_bytes(plan))}
 
 
@@ -142,10 +154,10 @@ def deploy(report: dict, files: dict[str, bytes], rules: Rules, account_id: str 
         creates=dict(text=f"This creates a fine-tune named {name} on your account.",
                      limit=dict(value=rules.max_adapters, facts=["lora_adapter_count"]),
                      used=dict(value=None, not_verified="finetune_count_used",
-                               why="How many your account holds is unknown until you press Deploy: the lab asks nothing before.")),
+                               why="How many your account holds already is not known: the lab asks Cloudflare nothing to make this plan, and Deploy does not ask either.")),
         no_edit=dict(facts=["lora_no_edit"]),
         not_sent=["your token (typed for this action only; shown here as a placeholder)",
-                  "anything about this lab, its runs or this machine beyond the two files and the fine-tune's name"]))
+                  "anything about you, your runs or this machine beyond the two files, the fine-tune's name (which holds the run's id and step) and the headers listed"]))
 
 
 def run(model_id: str, finetune: str, prompt: str, account_id: str | None) -> dict:

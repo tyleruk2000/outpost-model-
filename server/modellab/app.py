@@ -402,6 +402,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # disposable lab a stand-in answers instead (refused anywhere else, stopping the start).
     app.state.remote_run_fake = FakeCloudflare() if fake_cloudflare_mode(data_dir) else None
     app.state.remote_run_transport = app.state.remote_run_fake.transport() if app.state.remote_run_fake else None
+    if app.state.remote_run_fake is not None:
+        logging.getLogger(__name__).warning(
+            "Train, Run elsewhere: Cloudflare's requests are answered by the lab's stand-in (browser tests only); "
+            "nothing is sent to Cloudflare and no deploy in this lab is real.")
     app.state.embedding_corpus_lock = Lock()
     app.state.embedding_inspect_lock = Lock()
     app.state.threads = threads
