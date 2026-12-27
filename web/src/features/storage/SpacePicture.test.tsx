@@ -59,6 +59,15 @@ describe("where the space goes", () => {
     expect(await screen.findByRole("link", { name: "Agents lab runs, journals and notes" })).toHaveAttribute("href", "/agents/workflows");
   });
 
+  it("says the agents part holds the gateway's records, how much of it they take, and where they are deleted", async () => {
+    const agents = { type: "agents", id: "agents", name: "Agents lab runs, journals and notes", bytes: 2_000_000, archived: false, gateway_bytes: 58_907 };
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [agents], archive: null, transfers: [] } } });
+    renderWithApp(<StorageScreen />);
+    const note = await screen.findByText(/the gateway’s request log, kept bytes, cache and experiments/);
+    expect(note).toHaveTextContent("of which the gateway’s files take 59 kB");
+    expect(within(note).getByRole("link", { name: "A gateway" })).toHaveAttribute("href", "/agents/gateway");
+  });
+
   it("counts every other file in the data folder once, so the total is the whole folder", async () => {
     const rest = [{ type: "other", id: "ngram", name: "Saved N-gram lab models and frozen tokenisers", bytes: 500_000 },
       { type: "other", id: "embedding_corpora", name: "Embedding corpora, copied source text, questions and grades", bytes: 1_500_000 }] as const;

@@ -74,7 +74,10 @@ export function StorageItemRow(props: Props) {
       <div><h3><Link to="/agents/workflows">{item.name}</Link></h3>
         <p className="section__note">Every agents lab run: its record, the exact requests and replies, for a durable steps run its journal and
           notes files, and for a browser run the shop’s saved state. To delete one run, open it in the agents lab (Show beside it) and choose
-          Delete this run; a data reset removes them all.</p></div>
+          Delete this run; a data reset removes them all.</p>
+        <p className="section__note">It also holds the gateway’s request log, kept bytes, cache and experiments, and its settings
+          {item.gateway_bytes == null ? "" : `, of which the gateway’s files take ${formatBytes(item.gateway_bytes)}`}. Delete the gateway’s records, on
+          the Agents lab’s tab <Link to="/agents/gateway">A gateway</Link>, removes all but its settings.</p></div>
       <span className="storage-item__size num">{item.bytes === null ? "Size unknown" : formatBytes(item.bytes)}</span>
     </div>
   </li>;
