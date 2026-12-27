@@ -185,6 +185,7 @@ function compare(graph: readonly Edge[], list: readonly string[]) {
  */
 const NARROW: Record<string, readonly string[]> = {
   "features/chat/index.replay.ts": ["features/chat/ReplyPlayback.tsx", "features/chat/ReplyWalkthrough.tsx"],
+  "features/chat/index.send.ts": ["features/chat/queries.ts"],
   "features/embeddings/index.minilm.ts": ["features/embeddings/minilmApi.ts"],
   "features/embeddings/index.scratch.ts": ["features/embeddings/scratchApi.ts"],
   "features/explore/index.generate.ts": ["features/explore/queries.ts"],

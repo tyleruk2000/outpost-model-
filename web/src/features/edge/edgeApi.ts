@@ -14,7 +14,7 @@
 
 import { api, ApiError } from "../../api/client";
 import type { ChatMeasurement, ChatRequest } from "../../api/types";
-import { chat } from "../chat/queries";
+import { chat } from "../chat/index.send";
 
 /** At most this many new tokens, greedy, as the bench makes (`edge/bench.py` MAX_NEW_TOKENS). */
 export const NEW_TOKENS = 64;
