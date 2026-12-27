@@ -1,20 +1,26 @@
-"""Train → Run elsewhere: the lab's adapters against Workers AI's recorded rules, and the
-local export of an eligible one (phases 1 and 2).
+"""Train → Run elsewhere: the lab's adapters against Workers AI's recorded rules, the local
+export of an eligible one (phases 1 and 2), and the deploy plan, deploy, comparison and
+deletion (phase 3).
 
-Every route here is local: it reads the dated rules record and the lab's own stores, or
-writes an export into the data folder, and connects to nothing.
+Every route here is local except three, each a POST that the person's own press sends with
+the account ID and token they typed: `/exports/{id}/deploy`, `/compare` with `side`
+"there", and `/deploys/{id}/delete`. Only those enter `cloudflare.connecting_allowed()`.
+The token is read from the body (never a header or the address), held as a `SecretStr`,
+passed to the action and never written, logged or returned.
 """
 from dataclasses import replace
 from datetime import date
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from modellab.errors import LabError
 from modellab.fine_tuning import qwen_saved
 
-from . import eligibility, export, lab_adapters, peft_format, rules as rules_record
+from . import cloudflare, deploys, eligibility, export, fixture, lab_adapters, peft_format, plan as plans
+from . import rules as rules_record
+from .run_here import run_here
 from .saved import saved_adapters
 
 router = APIRouter(prefix="/api/remote-run")
@@ -139,3 +145,182 @@ def make_export(body: ExportRequest, request: Request):
     except export.ExportRefused as refused:
         return JSONResponse(status_code=refused.status, content={"error": {
             "code": refused.code, "message": refused.message, "hint": refused.hint, "checks": refused.checks}})
+
+
+# ---------------------------------------------------------------- deploy plan, deploy, compare, delete (phase 3)
+
+ACCOUNT_PATTERN = r"^[A-Za-z0-9]{1,64}$"
+NO_RECORDED_RUN = ("No recorded run yet. A real deploy needs the owner's own Cloudflare account and is a later part of this "
+                   "lesson; until then this part shows the plan for the lab's test adapter, so the requests can still be read.")
+
+
+def _transport(request: Request):
+    """The stand-in when there is one (tests, and the browser tests' lab); otherwise a real
+    transport, which only the three sending routes may make."""
+    found = getattr(request.app.state, "remote_run_transport", None)
+    return found if found is not None else cloudflare.real_transport()
+
+
+def _sent_failure(error: deploys.SendFailed) -> JSONResponse:
+    return JSONResponse(status_code=error.status, content={"error": {
+        "code": error.code, "message": error.message, "hint": error.hint, "failure": error.failure,
+        "requests": error.requests}})
+
+
+class PlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_id: str = Field(pattern=ACCOUNT_PATTERN)
+
+
+@router.post("/exports/{export_id}/plan")
+def make_plan(export_id: str, body: PlanRequest, request: Request):
+    """Every request a deploy of this export would send, made from the export's files as they
+    are now and the recorded rules. Local: nothing is sent. The plan, with the account ID in
+    its addresses, is held in memory for ten minutes so Deploy can send exactly it."""
+    report, files = export.read_files(request.app.state.data_dir, export_id)
+    try:
+        made = plans.deploy(report, files, _rules(), body.account_id)
+    except plans.PlanRefused as refused:
+        raise LabError("remote_run_plan_refused", str(refused), "Nothing was sent.", status=409) from None
+    deploys.hold_plan(made, body.account_id)
+    return made
+
+
+class DeployRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    api_token: SecretStr = Field(min_length=1, max_length=400)
+
+
+@router.post("/exports/{export_id}/deploy")
+def deploy(export_id: str, body: DeployRequest, request: Request):
+    """Send the held plan with this SHA-256 to Cloudflare: three requests, sent in the
+    background and followed on `GET /deploys/{id}`. Connects out; only a press on Deploy."""
+    if not export.ID.fullmatch(export_id):
+        raise LabError("remote_run_export_not_found", f"There is no export {export_id!r}.", "Nothing was sent.", status=404)
+    with cloudflare.connecting_allowed():
+        transport = _transport(request)
+    return deploys.start_deploy(request.app.state.data_dir, body.plan_sha256, body.api_token.get_secret_value(), transport,
+                                export_id=export_id)
+
+
+@router.get("/deploys")
+def list_deploys(request: Request):
+    """The deploy records this lab keeps (no token, no account ID), newest first. Local."""
+    return dict(deploys=deploys.list_records(request.app.state.data_dir), sending=deploys.sending(),
+                max_deploys=deploys.MAX_DEPLOYS,
+                limits=dict(per_request_seconds=cloudflare.PER_REQUEST_SECONDS, per_action_seconds=cloudflare.PER_ACTION_SECONDS,
+                            max_reply_bytes=cloudflare.MAX_REPLY_BYTES, connect_seconds=cloudflare.TIMEOUT.connect,
+                            wait_seconds=cloudflare.TIMEOUT.read))
+
+
+@router.get("/deploys/{record_id}")
+def one_deploy(record_id: str, request: Request):
+    return deploys.read_record(request.app.state.data_dir, record_id)
+
+
+@router.post("/deploys/{record_id}/stop")
+def stop_deploy(record_id: str, request: Request):
+    """Stop a deploy before the next part it sends. Local; what was sent stays sent."""
+    return deploys.stop(request.app.state.data_dir, record_id)
+
+
+@router.post("/deploys/{record_id}/forget")
+def forget_deploy(record_id: str, request: Request):
+    """Remove the lab's record of a deploy. Local: it deletes nothing on Cloudflare."""
+    return deploys.forget(request.app.state.data_dir, record_id)
+
+
+class SecretRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_id: str = Field(pattern=ACCOUNT_PATTERN)
+    api_token: SecretStr = Field(min_length=1, max_length=400)
+
+
+@router.post("/deploys/{record_id}/delete")
+def delete_deploy(record_id: str, body: SecretRequest, request: Request):
+    """Delete the deployed fine-tune from the account: list, find it by its recorded name,
+    check its id, delete it. Connects out; only a press on Delete on Workers AI."""
+    with cloudflare.connecting_allowed():
+        transport = _transport(request)
+    try:
+        return deploys.delete(request.app.state.data_dir, record_id, body.account_id, body.api_token.get_secret_value(),
+                              transport)
+    except deploys.SendFailed as failed:
+        return _sent_failure(failed)
+
+
+class ComparePlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    deploy_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    prompt: str = Field(min_length=1, max_length=plans.MAX_PROMPT_BYTES)
+
+
+@router.post("/compare/plan")
+def compare_plan(body: ComparePlanRequest, request: Request):
+    """The request Run on Workers AI would send for this prompt, with placeholders. Local."""
+    record = deploys.read_record(request.app.state.data_dir, body.deploy_id)
+    try:
+        return plans.run(record["model_id"], record["finetune_name"], body.prompt, None)
+    except plans.PlanRefused as refused:
+        raise LabError("remote_run_prompt", str(refused), "Shorten the prompt.", status=422) from None
+
+
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    export_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    prompt: str = Field(min_length=1, max_length=plans.MAX_PROMPT_BYTES)
+    side: str = Field(pattern=r"^(here|there)$")
+    deploy_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    account_id: str | None = Field(default=None, pattern=ACCOUNT_PATTERN)
+    api_token: SecretStr | None = Field(default=None, min_length=1, max_length=400)
+
+
+@router.post("/compare")
+def compare(body: CompareRequest, request: Request):
+    """Run the same prompt here (on the tiny stand-in model: local) or there (on Workers AI
+    with the deployed fine-tune: connects out, only on a press on Run on Workers AI)."""
+    data_dir = request.app.state.data_dir
+    if body.side == "here":
+        if body.api_token is not None or body.account_id is not None:
+            raise LabError("remote_run_here_takes_no_token", "Run here sends nothing, so it takes no account ID or token.",
+                           "Leave them out.", status=422)
+        return run_here(data_dir, body.export_id, body.prompt)
+    if body.deploy_id is None or body.account_id is None or body.api_token is None:
+        raise LabError("remote_run_there_needs_account", "Run on Workers AI needs the deploy, your account ID and a token.",
+                       "Type them, then press Run on Workers AI. Nothing was sent.", status=422)
+    record = deploys.read_record(data_dir, body.deploy_id)
+    if record["export_id"] != body.export_id:
+        raise LabError("remote_run_deploy_other_export", "That deploy is of another export.", "Nothing was sent.", status=409)
+    with cloudflare.connecting_allowed():
+        transport = _transport(request)
+    try:
+        return deploys.run_there(data_dir, body.deploy_id, body.account_id, body.api_token.get_secret_value(), body.prompt,
+                                 transport)
+    except deploys.SendFailed as failed:
+        return _sent_failure(failed)
+
+
+def example_plan(record) -> dict:
+    """The deploy plan for the lab's test adapter, with placeholders: made in memory, nothing written."""
+    files = fixture.files(record)
+    report = dict(id="0" * 32, source=dict(id=fixture.SOURCE_ID, step=fixture.STEP, name=fixture.NAME),
+                  base=dict(model_id=record.accepted(fixture.adapter().base_repository)["model_id"]))
+    return plans.deploy(report, files, record, None)
+
+
+@router.get("/evidence")
+def evidence(request: Request):
+    """What a person with no account can read: a recorded real run when there is one (none
+    yet), and the plan for the lab's test adapter, with placeholders. Local."""
+    record = _rules()
+    return dict(recorded=None, recorded_why=NO_RECORDED_RUN, example=dict(label=fixture.LABEL, plan=example_plan(record)))
+
+
+@router.get("/fake-cloudflare")
+def fake_log(request: Request):
+    """What the stand-in for Cloudflare was sent, without the token: only in the browser tests' lab."""
+    fake = getattr(request.app.state, "remote_run_fake", None)
+    if fake is None:
+        raise LabError("not_found", "There is no such page.", None, status=404)
+    return dict(received=fake.log(), finetunes=sorted(item["name"] for item in fake.finetunes.values()))

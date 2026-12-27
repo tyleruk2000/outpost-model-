@@ -82,6 +82,7 @@ from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
 from modellab.remote_run import routes as remote_run_routes
+from modellab.remote_run.fake_cloudflare import FakeCloudflare, fake_mode as fake_cloudflare_mode
 from modellab.hub_lesson import assets as hub_lesson_assets
 from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
@@ -397,6 +398,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # Off, nothing fleet-related is made or served.
     app.state.fleet = load_fleet_peer(data_dir) if network.fleet_peer else None
     app.state.data_dir = data_dir
+    # Train → Run elsewhere sends to Cloudflare only on a press. In the browser tests' own
+    # disposable lab a stand-in answers instead (refused anywhere else, stopping the start).
+    app.state.remote_run_fake = FakeCloudflare() if fake_cloudflare_mode(data_dir) else None
+    app.state.remote_run_transport = app.state.remote_run_fake.transport() if app.state.remote_run_fake else None
     app.state.embedding_corpus_lock = Lock()
     app.state.embedding_inspect_lock = Lock()
     app.state.threads = threads

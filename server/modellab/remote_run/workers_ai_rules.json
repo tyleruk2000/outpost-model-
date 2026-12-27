@@ -493,6 +493,66 @@
    "topic": "limits",
    "page": "limits",
    "quote": "- 300 requests per minute, unless the model requires the Workers Paid plan"
+  },
+  {
+   "id": "api_create_path",
+   "topic": "requests",
+   "page": "api_create",
+   "quote": "`POST /accounts/{account_id}/ai/finetunes`"
+  },
+  {
+   "id": "api_create_reply_id",
+   "topic": "requests",
+   "page": "api_create",
+   "quote": "  - `id` (`workers-ai-create-finetune.response.200.result.id`; string, required)"
+  },
+  {
+   "id": "api_create_reply_success",
+   "topic": "requests",
+   "page": "api_create",
+   "quote": "- `success` (`workers-ai-create-finetune.response.200.success`; boolean, required)"
+  },
+  {
+   "id": "api_asset_upload_path",
+   "topic": "requests",
+   "page": "api_asset_upload",
+   "quote": "`POST /accounts/{account_id}/ai/finetunes/{finetune_id}/finetune-assets`"
+  },
+  {
+   "id": "api_asset_upload_form",
+   "topic": "requests",
+   "page": "api_asset_upload",
+   "quote": "## Request body (multipart/form-data)"
+  },
+  {
+   "id": "api_asset_upload_file",
+   "topic": "requests",
+   "page": "api_asset_upload",
+   "quote": "- `file` (`workers-ai-upload-finetune-asset.file`; string, required) — File to upload."
+  },
+  {
+   "id": "api_delete_reply",
+   "topic": "requests",
+   "page": "api_delete",
+   "quote": "Finetune deleted successfully."
+  },
+  {
+   "id": "api_delete_not_found",
+   "topic": "requests",
+   "page": "api_delete",
+   "quote": "Finetune not found."
+  },
+  {
+   "id": "mistral_output_response",
+   "topic": "calling",
+   "page": "model_mistral_lora_output",
+   "quote": "\"response\":{\"type\":\"string\",\"description\":\"The generated text response from the model\"}"
+  },
+  {
+   "id": "api_asset_upload_reply",
+   "topic": "requests",
+   "page": "api_asset_upload",
+   "quote": "- `success` (`workers-ai-upload-finetune-asset.response.200.success`; boolean, required)"
   }
  ],
  "catalogue_survey": {
@@ -713,6 +773,26 @@
    "id": "lora_rate_limits",
    "what": "Any rate limit specific to adapters or fine-tunes.",
    "why": "The limits page gives 300 requests a minute for text generation and nothing specific to adapters."
+  },
+  {
+   "id": "list_reply_shape",
+   "what": "The shape of the reply to listing fine-tunes (GET .../ai/finetunes): which fields hold each fine-tune's id and name.",
+   "why": "The API reference page for listing fine-tunes came back empty when it was saved on 26 December 2026; the LoRA page shows the request only. The lab reads result as a list of objects with id and name, which is not verified."
+  },
+  {
+   "id": "run_reply_envelope",
+   "what": "Whether the reply to running the Mistral LoRA model wraps response and usage in result.",
+   "why": "The REST API page shows a reply wrapped in result for another model; the Mistral LoRA model's output schema lists response and usage without saying how the reply is wrapped."
+  },
+  {
+   "id": "upload_path_slash",
+   "what": "Whether the asset upload address ends with a slash.",
+   "why": "The LoRA page's example ends it with finetune-assets/ and the API reference with finetune-assets; the lab sends the API reference's form."
+  },
+  {
+   "id": "finetune_count_used",
+   "what": "How many fine-tunes an account already holds, before anything is sent.",
+   "why": "Only a request to the account can tell; the lab sends none until a press."
   }
  ]
 }

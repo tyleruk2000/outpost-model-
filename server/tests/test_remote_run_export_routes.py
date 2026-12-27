@@ -134,6 +134,21 @@ def test_an_export_is_deleted_through_the_shared_preview_and_storage_lists_it(la
     assert lab.client.get(f"/api/deletions/remote-run-export/{report['id']}").status_code == 404
 
 
+def test_a_damaged_export_that_counts_against_room_can_be_deleted_in_storage(lab, eligible):
+    """Phase 2 left this: a folder whose report cannot be read still counted against the
+    exports' room, but Storage did not list it, so it could not be deleted."""
+    report = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "ffffffffffff", "step": 12}).json()
+    (lab.data_dir / "remote-run" / "exports" / report["id"] / "export.json").write_text("{damaged", encoding="utf-8")
+    assert lab.client.get(PATH).json()["exports"] == [] and lab.client.get(PATH).json()["usage"]["count"] == 1
+    rows = lab.client.get("/api/deletions/remote-run-export").json()
+    assert [row["id"] for row in rows] == [report["id"]]
+    assert rows[0]["name"] == f"Export for Workers AI {report['id']} (its report cannot be read)"
+    preview = lab.client.get(f"/api/deletions/remote-run-export/{report['id']}").json()
+    done = lab.client.post(f"/api/deletions/remote-run-export/{report['id']}", json={"token": preview["token"]})
+    assert done.status_code == 200, done.json()
+    assert lab.client.get(PATH).json()["usage"]["count"] == 0
+
+
 def test_no_export_is_deleted_while_one_is_being_written(lab, eligible):
     report = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "ffffffffffff", "step": 12}).json()
     preview = lab.client.get(f"/api/deletions/remote-run-export/{report['id']}").json()

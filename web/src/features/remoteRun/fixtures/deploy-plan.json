@@ -1,0 +1,290 @@
+{
+ "version": 1,
+ "kind": "deploy",
+ "export_id": "cccccccccccccccccccccccccccccccc",
+ "model_id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+ "finetune_name": "modellab-test-adapter-step-12-cccccccc",
+ "account": "0123456789abcdef0123456789abcdef",
+ "account_shown": true,
+ "host": "api.cloudflare.com",
+ "requests": [
+  {
+   "n": 1,
+   "purpose": "Create the fine-tune: an empty, named record on your account that will hold the two files.",
+   "method": "POST",
+   "host": "api.cloudflare.com",
+   "path": "/accounts/0123456789abcdef0123456789abcdef/ai/finetunes",
+   "address": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/finetunes",
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "Bearer <your API token>",
+     "facts": [
+      "rest_create"
+     ],
+     "not_verified": null,
+     "why": "Your token goes here, typed for this action only; it is not part of the plan."
+    },
+    {
+     "name": "Content-Type",
+     "value": "application/json",
+     "facts": [
+      "rest_create"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "body": {
+    "kind": "json",
+    "bytes": 101,
+    "text": "{\"model\":\"@cf/mistral/mistral-7b-instruct-v0.2-lora\",\"name\":\"modellab-test-adapter-step-12-cccccccc\"}",
+    "fields": [
+     {
+      "name": "model",
+      "value": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+      "facts": [
+       "api_create_body",
+       "rest_create",
+       "mistral_id"
+      ],
+      "not_verified": null,
+      "why": ""
+     },
+     {
+      "name": "name",
+      "value": "modellab-test-adapter-step-12-cccccccc",
+      "facts": [
+       "api_create_body",
+       "rest_create"
+      ],
+      "not_verified": "fine_tune_name_rules",
+      "why": "Which characters and length a name may have is not stated; this one is lower-case letters, digits and hyphens."
+     }
+    ]
+   },
+   "reply_used": [
+    {
+     "name": "result.id",
+     "value": "the new fine-tune's id, used in the next two addresses",
+     "facts": [
+      "api_create_reply_id"
+     ],
+     "not_verified": null,
+     "why": ""
+    },
+    {
+     "name": "success",
+     "value": "true, or the request failed",
+     "facts": [
+      "api_create_reply_success"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "facts": [
+    "rest_create",
+    "api_create_path"
+   ],
+   "not_verified": []
+  },
+  {
+   "n": 2,
+   "purpose": "Upload adapter_config.json to the fine-tune.",
+   "method": "POST",
+   "host": "api.cloudflare.com",
+   "path": "/accounts/0123456789abcdef0123456789abcdef/ai/finetunes/<finetune>/finetune-assets",
+   "address": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/finetunes/<finetune>/finetune-assets",
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "Bearer <your API token>",
+     "facts": [
+      "rest_upload"
+     ],
+     "not_verified": null,
+     "why": "Your token goes here, typed for this action only; it is not part of the plan."
+    },
+    {
+     "name": "Content-Type",
+     "value": "multipart/form-data; boundary=<made from the file's SHA-256>",
+     "facts": [
+      "rest_upload",
+      "api_asset_upload_form"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "body": {
+    "kind": "multipart",
+    "bytes": 604,
+    "fields": [
+     {
+      "name": "file_name",
+      "value": "adapter_config.json",
+      "facts": [
+       "api_upload_file_name",
+       "rest_upload_each"
+      ],
+      "not_verified": null,
+      "why": ""
+     },
+     {
+      "name": "file",
+      "value": "adapter_config.json: 273 bytes, SHA-256 a106a304d1c2715960f65f380777fad58683ab73f5def736014353c30800b7df",
+      "facts": [
+       "api_asset_upload_file",
+       "rest_upload"
+      ],
+      "not_verified": null,
+      "why": ""
+     }
+    ],
+    "file": {
+     "name": "adapter_config.json",
+     "bytes": 273,
+     "sha256": "a106a304d1c2715960f65f380777fad58683ab73f5def736014353c30800b7df"
+    },
+    "framing_bytes": 331
+   },
+   "reply_used": [
+    {
+     "name": "success",
+     "value": "true, or the request failed",
+     "facts": [
+      "api_asset_upload_reply"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "facts": [
+    "api_asset_upload_path",
+    "rest_upload",
+    "rest_upload_name_or_id"
+   ],
+   "not_verified": [
+    "upload_path_slash"
+   ]
+  },
+  {
+   "n": 3,
+   "purpose": "Upload adapter_model.safetensors to the fine-tune.",
+   "method": "POST",
+   "host": "api.cloudflare.com",
+   "path": "/accounts/0123456789abcdef0123456789abcdef/ai/finetunes/<finetune>/finetune-assets",
+   "address": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/finetunes/<finetune>/finetune-assets",
+   "headers": [
+    {
+     "name": "Authorization",
+     "value": "Bearer <your API token>",
+     "facts": [
+      "rest_upload"
+     ],
+     "not_verified": null,
+     "why": "Your token goes here, typed for this action only; it is not part of the plan."
+    },
+    {
+     "name": "Content-Type",
+     "value": "multipart/form-data; boundary=<made from the file's SHA-256>",
+     "facts": [
+      "rest_upload",
+      "api_asset_upload_form"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "body": {
+    "kind": "multipart",
+    "bytes": 8535,
+    "fields": [
+     {
+      "name": "file_name",
+      "value": "adapter_model.safetensors",
+      "facts": [
+       "api_upload_file_name",
+       "rest_upload_each"
+      ],
+      "not_verified": null,
+      "why": ""
+     },
+     {
+      "name": "file",
+      "value": "adapter_model.safetensors: 8,192 bytes, SHA-256 d6ecea3255fa734f8680c63e7cebe101d4ebe10faae95e3a1627cf4492325081",
+      "facts": [
+       "api_asset_upload_file",
+       "rest_upload"
+      ],
+      "not_verified": null,
+      "why": ""
+     }
+    ],
+    "file": {
+     "name": "adapter_model.safetensors",
+     "bytes": 8192,
+     "sha256": "d6ecea3255fa734f8680c63e7cebe101d4ebe10faae95e3a1627cf4492325081"
+    },
+    "framing_bytes": 343
+   },
+   "reply_used": [
+    {
+     "name": "success",
+     "value": "true, or the request failed",
+     "facts": [
+      "api_asset_upload_reply"
+     ],
+     "not_verified": null,
+     "why": ""
+    }
+   ],
+   "facts": [
+    "api_asset_upload_path",
+    "rest_upload",
+    "rest_upload_name_or_id"
+   ],
+   "not_verified": [
+    "upload_path_slash"
+   ]
+  }
+ ],
+ "total_bytes": 9240,
+ "files": [
+  {
+   "name": "adapter_config.json",
+   "bytes": 273,
+   "sha256": "a106a304d1c2715960f65f380777fad58683ab73f5def736014353c30800b7df"
+  },
+  {
+   "name": "adapter_model.safetensors",
+   "bytes": 8192,
+   "sha256": "d6ecea3255fa734f8680c63e7cebe101d4ebe10faae95e3a1627cf4492325081"
+  }
+ ],
+ "creates": {
+  "text": "This creates a fine-tune named modellab-test-adapter-step-12-cccccccc on your account.",
+  "limit": {
+   "value": 100,
+   "facts": [
+    "lora_adapter_count"
+   ]
+  },
+  "used": {
+   "value": null,
+   "not_verified": "finetune_count_used",
+   "why": "How many your account holds is unknown until you press Deploy: the lab asks nothing before."
+  }
+ },
+ "no_edit": {
+  "facts": [
+   "lora_no_edit"
+  ]
+ },
+ "not_sent": [
+  "your token (typed for this action only; shown here as a placeholder)",
+  "anything about this lab, its runs or this machine beyond the two files and the fine-tune's name"
+ ],
+ "sha256": "d4c34cf7ee8c6c157416d3262222da10543b2f6511ee52a057bcd4c21b91288a"
+}
