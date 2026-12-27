@@ -4,7 +4,7 @@
  * `settings.json` through `PUT /api/gateway/settings` and sends nothing to Ollama.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import type { Connection } from "./api";
@@ -31,10 +31,13 @@ export function GatewaySettingsForm({ gateway, connection, locked }: { gateway: 
   // that finds them unchanged keeps what the person is editing.
   const savedText = JSON.stringify(gateway.settings);
   useEffect(() => { setDraft(JSON.parse(savedText) as GatewaySettings); }, [savedText]);
+  // Save is disabled once saved (nothing has changed), which drops its focus: the "Saved" line takes it.
+  const savedLine = useRef<HTMLParagraphElement>(null);
   const save = useMutation({ mutationFn: saveGatewaySettings, onSuccess: saved => {
     setDraft(saved.settings);
     void client.invalidateQueries({ queryKey: gatewayOverviewKey });
   } });
+  useEffect(() => { if (save.isSuccess) savedLine.current?.focus(); }, [save.isSuccess]);
   const saved = gateway.settings;
   const choices = gateway.choices;
   // The models to choose from: what Connect listed, and the saved route's models (so the saved choice is always shown).
@@ -138,7 +141,7 @@ export function GatewaySettingsForm({ gateway, connection, locked }: { gateway: 
     </Explained>
     {(locked || overallTooShort) && <p className="note">{blocked}</p>}
     <p className="visually-hidden" role="status" aria-live="polite">{save.isSuccess ? "The gateway’s settings were saved. Nothing was sent to Ollama." : ""}</p>
-    {save.isSuccess && <p className="ag-note">Saved. Nothing was sent to Ollama.</p>}
+    {save.isSuccess && <p ref={savedLine} className="ag-note" tabIndex={-1}>Saved. Nothing was sent to Ollama.</p>}
     {save.isError && <ErrorState error={save.error} />}
   </div>;
 }

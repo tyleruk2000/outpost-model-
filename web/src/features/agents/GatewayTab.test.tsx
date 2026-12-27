@@ -112,6 +112,8 @@ it("saves a route from the models Connect listed, and saving sends nothing to Ol
   await userEvent.click(within(settings).getByRole("button", { name: "Save the gateway’s settings" }));
   await waitFor(() => expect(saved).toEqual([fixture.settings_saved.settings]));
   expect(await within(settings).findByText("Saved. Nothing was sent to Ollama.")).toBeVisible();
+  // Save is then disabled (nothing has changed), so focus moves to the line that says it was saved, not to the page.
+  await waitFor(() => expect(within(settings).getByText("Saved. Nothing was sent to Ollama.")).toHaveFocus());
 });
 
 it("refuses an overall limit below the attempt limit before saving, and shows the server's refusal while an experiment runs", async () => {
@@ -149,6 +151,8 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   expect(within(send).getByRole("button", { name: "Send the same again" })).toBeDisabled();
   await userEvent.click(within(send).getByRole("button", { name: "Send through the gateway" }));
   const first = await within(send).findByRole("heading", { name: /^Send 1, request g-\d{8}-0002: HTTP 200, answered by the first model$/ });
+  // The buttons are disabled while the request is out, so focus moves to the result's heading rather than being lost.
+  await waitFor(() => expect(first).toHaveFocus());
   const card = first.closest("article")!;
   expect(within(card).getByLabelText("Reply text of send 1")).toHaveTextContent("That is 24 litres a day.");
   expect(within(card).getByText(/^miss: Miss: sent to a model$/)).toBeVisible();
@@ -164,7 +168,7 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   expect(within(hit.closest("article")!).getByText(/No attempt was made: the reply came from the cache/)).toBeVisible();
 
   await userEvent.click(within(send).getByRole("button", { name: "Send with one space added" }));
-  await within(send).findByRole("heading", { name: /^Send 3, / });
+  await waitFor(() => expect(within(send).getByRole("heading", { name: /^Send 3, / })).toHaveFocus());
   expect(JSON.parse(posted[2]!).messages[1].content).toBe(`${routed.example.body.messages[1]!.content} `);
   const table = within(send).getByRole("table", { name: /^Every send from this tab/ });
   expect(within(table).getAllByRole("row").slice(1).map(r => within(r).getAllByRole("cell")[4]!.textContent))
@@ -201,8 +205,8 @@ it("the log: newest first, where each line came from, network page lines said pl
   expect(within(table).getAllByRole("rowheader").map(h => h.textContent)).toEqual(lines.map(l => l.id));
   const pageRow = within(table).getByRole("rowheader", { name: id }).closest("tr")!;
   expect(within(pageRow).getByText("network")).toBeVisible();
-  expect(within(pageRow).getByText(/^Caller page, from the network: not sent from this tab\./)).toBeVisible();
-  expect(screen.getByText(/Some lines with caller page came from the network and not from this tab/)).toBeVisible();
+  expect(within(pageRow).getByText(/^Caller page, from the network, not among this tab’s sends since it was opened\./)).toBeVisible();
+  expect(screen.getByText(/Some lines with caller page came from the network and are not among this tab’s sends since it was opened/)).toBeVisible();
   const details = within(pageRow).getByRole("button", { name: `Details of ${id}` });
   details.focus();
   await userEvent.keyboard("{Enter}");
@@ -219,7 +223,14 @@ it("the log: newest first, where each line came from, network page lines said pl
 it("marks only the requests this tab sent as its own", () => {
   const page = lines.find(l => l.caller === "page" && l.outcome === "answered")!;
   expect(senderWords(page, new Set([page.id]))).toBe("Sent from this tab");
-  expect(senderWords({ ...page, from: "this computer" }, new Set())).toMatch(/^Caller page, from this computer: not sent from this tab/);
+  // After a reload the tab knows none of its earlier ids: a page line is then neither claimed nor said to be someone else's.
+  const local = senderWords({ ...page, from: "this computer" }, new Set());
+  expect(local).toMatch(/^Caller page, from this computer, not among this tab’s sends since it was opened/);
+  expect(local).toMatch(/this tab before it was reloaded/);
+  const network = senderWords({ ...page, from: "network" }, new Set());
+  expect(network).toMatch(/this tab before it was reloaded/);
+  expect(network).toMatch(/the gateway cannot tell them apart/);
+  for (const words of [local, network]) expect(words).not.toMatch(/not sent from this tab/);
   expect(senderWords({ ...page, caller: "my-script", source: "front_door", from: "network" }, new Set())).toBe("A program on another computer");
   expect(senderWords({ ...page, caller: "experiment", source: "experiment", from: null }, new Set())).toBe("An experiment of this lab");
 });

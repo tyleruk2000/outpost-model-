@@ -7,7 +7,7 @@
  * miss. The result's line is then read from the log (`GET /api/gateway/requests/{id}`).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -109,8 +109,11 @@ function SentCard({ sent, example }: { sent: Sent; example: GatewayOverview["exa
   const error = exchange.status === 200 ? null : errorOf(exchange.text);
   const text = exchange.status === 200 ? replyText(exchange.text) : null;
   const id = h["x-gateway-request"];
+  // The Send buttons are disabled while the request is out, which drops their focus: the new result's heading takes it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   return <article className="ag-block ag-gw-card" aria-labelledby={`ag-gw-sent-${sent.n}`}>
-    <h3 id={`ag-gw-sent-${sent.n}`} tabIndex={-1}>Send {sent.n}{id ? `, request ${id}` : ""}: HTTP {exchange.status}, {outcomeOf(sent).toLowerCase()}</h3>
+    <h3 ref={heading} id={`ag-gw-sent-${sent.n}`} tabIndex={-1}>Send {sent.n}{id ? `, request ${id}` : ""}: HTTP {exchange.status}, {outcomeOf(sent).toLowerCase()}</h3>
     <dl className="ag-defs ag-gw-facts">
       <div><dt>What was sent</dt><dd>{SEND_WORDS[sent.kind]}: {formatBytes(exchange.sentBytes)} of JSON to <code>{gatewayBase}/chat</code> as caller page</dd></div>
       <div><dt>Cache (<code>x-gateway-cache</code>)</dt><dd>{h["x-gateway-cache"] ? `${h["x-gateway-cache"]}: ${CACHE_WORDS[h["x-gateway-cache"] as keyof typeof CACHE_WORDS] ?? ""}` : "Not given"}</dd></div>
@@ -175,8 +178,8 @@ export function GatewaySend({ gateway, sends, onSent }: { gateway: GatewayOvervi
     <p>The worked example: a community garden’s helper asks the model how much water Greenhouse A needs. Its answer should contain 24, which the lab’s
       code checks. Press <strong>Send through the gateway</strong> once (a <GlossaryTerm term="Cache hit and miss">miss</GlossaryTerm>: a model is asked),
       then <strong>Send the same again</strong> (a hit: the kept reply comes back without asking a model), then <strong>Send with one space added</strong>:
-      one space makes a different <GlossaryTerm term="Cache key">cache key</GlossaryTerm>, so it is a miss again. Every press takes one permit from caller
-      page’s bucket.</p>
+      one space makes a different <GlossaryTerm term="Cache key">cache key</GlossaryTerm>, so it is a miss again. Every press that passes the gateway’s check takes one
+      permit from caller page’s bucket, a hit included.</p>
     <div className="ag-fields">
       <Explained id="agents.gateway.question">
         {control => <label className="field ag-gw-question"><span className="field__label">Question</span>

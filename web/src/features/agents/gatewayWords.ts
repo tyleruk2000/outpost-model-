@@ -43,14 +43,16 @@ export const fromWords = (from: From) => from ?? "the lab’s own code";
 /**
  * Who sent a line, honestly. The gateway knows only the caller's name and whether the
  * socket was this computer's own: a program can send the page's header and be caller
- * page, so only a request this tab sent (its id is known here) is said to be yours.
+ * page, so only a request this tab sent (its id is known here) is said to be yours. The
+ * ids are held in this tab's memory only, so after a reload the tab's earlier requests
+ * are among the page lines it cannot place, and the words never say whose they are not.
  */
 export function senderWords(line: Pick<LogLine, "id" | "caller" | "from" | "source">, sentHere: ReadonlySet<string>): string {
   if (sentHere.has(line.id)) return "Sent from this tab";
   if (line.caller === "page") {
     return line.from === "network"
-      ? "Caller page, from the network: not sent from this tab. It may be this page open on another computer, or a program on the network that sent the page’s header; the gateway cannot tell them apart."
-      : "Caller page, from this computer: not sent from this tab (another tab, or a program sending the page’s header).";
+      ? "Caller page, from the network, not among this tab’s sends since it was opened. It may be this page open in a browser on a computer other than the lab’s (this tab before it was reloaded, if it is one), or a program on the network that sent the page’s header; the gateway cannot tell them apart."
+      : "Caller page, from this computer, not among this tab’s sends since it was opened: this tab before it was reloaded, another tab, or a program on this computer sending the page’s header.";
   }
   if (line.source === "experiment") return "An experiment of this lab";
   return line.from === "network" ? "A program on another computer" : line.from === "this computer" ? "A program on this computer" : "—";

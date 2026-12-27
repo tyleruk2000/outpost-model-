@@ -103,9 +103,9 @@ export function GatewayLog({ gateway, sentHere }: { gateway: GatewayOverview; se
       ({formatCount(gateway.log.lines)} now{gateway.storage.bytes != null ? `; the gateway’s files take ${formatBytes(gateway.storage.bytes)}` : ""}).</p>
     <p className="ag-note">Each line says where its request came from, read from the connection: <strong>this computer</strong> or <strong>network</strong>.
       The caller’s name is whatever the sender says. The lab’s own page is caller page; a program can send the page’s header too and be page. So only a
-      request this tab sent is marked as sent from this tab.</p>
-    {networkPage && <p className="note">Some lines with caller page came from the network and not from this tab. They may be this page open on another
-      computer, or a program on the network sending the page’s header: the gateway cannot tell them apart.</p>}
+      request this tab sent since it was opened is marked as sent from this tab: the tab keeps their ids in its memory, and a reload forgets them.</p>
+    {networkPage && <p className="note">Some lines with caller page came from the network and are not among this tab’s sends since it was opened. They may
+      be this page open in a browser on a computer other than the lab’s, or a program on the network sending the page’s header: the gateway cannot tell them apart.</p>}
     {damage.length > 0 && <div className="note" role="note">
       <p><strong>Part of the gateway’s records is damaged.</strong> Requests are still answered; the rest is shown. Delete the gateway’s records (below) clears it.</p>
       <ul className="ag-list">{damage.map(d => <li key={d}>{d}</li>)}</ul>
