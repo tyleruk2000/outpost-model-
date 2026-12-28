@@ -556,16 +556,16 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
+    # The gateway answers this computer only, in every mode (the owner's decision, 28 December
+    # 2026): inside the access check, so a remote caller without the token gets the lab's usual
+    # refusal, and one with it is told why (modellab/agents/gateway/local_only.py).
+    app.add_middleware(GatewayLocalOnlyMiddleware, container=not network.enabled and network.bind == "0.0.0.0")
     if network.enabled:
         app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
                            fleet_peer=app.state.fleet is not None)
         app.include_router(access.signin_router)
         app.include_router(openai_routes.settings_router)
     app.include_router(access.router)
-    # The gateway answers this computer only, in every mode (the owner's decision, 28 December
-    # 2026): outside the access check, so a remote caller is refused with its own reason, token
-    # or not (modellab/agents/gateway/local_only.py).
-    app.add_middleware(GatewayLocalOnlyMiddleware)
     if app.state.fleet is not None:
         # Between the Host and origin checks (outside) and the access check (inside):
         # the machine API is signed with the fleet key, never the browser's token.

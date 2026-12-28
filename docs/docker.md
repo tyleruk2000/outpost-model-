@@ -140,7 +140,8 @@ address as the lab sees them. Inside a container that is a program in the same
 container. A browser on the Docker host reaches the lab through Docker's port
 mapping; if the lab sees it arrive from the Docker gateway address, as it sees
 the network's computers, that tab is refused with the code
-`gateway_this_computer_only` while the rest of the lab works. This was not tried
+`gateway_this_computer_only` while the rest of the lab works, and the tab's
+refusal says so. This was not tried
 in a container ([an AI gateway](concepts/an-ai-gateway.md#who-can-reach-the-front-door)).
 
 The [network guide](running-on-another-machine.md#what-crosses-the-network)

@@ -687,8 +687,10 @@ token is required) is settled more widely. As built after the decision, every ga
 `/api/deletions/agent-gateway` and `/api/deletions/agent-gateway/records`) refuses a socket
 peer that is not a loopback address with 403 and code `gateway_this_computer_only`, in every
 network mode and whatever the bind address, allowed hosts or access token
-(`agents/gateway/local_only.py`, a middleware outside the access check, so the token is never
-asked for first). The peer is the socket's (`access.loopback`, uvicorn runs with
+(`agents/gateway/local_only.py`, a middleware; review of 28 December: moved inside the access
+check, so a remote caller without the token gets the lab's usual `access_required` and learns
+nothing more, and in container mode the refusal's hint says what a browser on the Docker host
+meets). The peer is the socket's (`access.loopback`, uvicorn runs with
 `proxy_headers=False`), so no header makes another computer this one. The rest of the lab is
 reachable from the network exactly as before. The cost, said on the page and in the guide: in
 network mode the owner's own browser on another computer sees the gateway refused, and in a

@@ -121,3 +121,100 @@ def test_in_the_default_mode_too_only_this_computer_reaches_the_gateway(tmp_path
 ])
 def test_which_paths_are_the_gateway_s(path, gateway):
     assert local_only.is_gateway_path(path) is gateway
+
+
+def every_route(app) -> list[tuple[str, set[str]]]:
+    """(path, methods) for every route in the app's own route table, schema or not (a route left
+    out of the schema, a websocket, a mount), with included routers' prefixes added up."""
+    found, routes = [], [("", route) for route in app.routes]
+    while routes:
+        prefix, route = routes.pop()
+        if hasattr(route, "original_router"):
+            routes.extend((prefix + route.include_context.prefix, child) for child in route.original_router.routes)
+            continue
+        if hasattr(route, "path"):
+            found.append((prefix + route.path, set(getattr(route, "methods", None) or {"WEBSOCKET"})))
+    return found
+
+
+def test_every_route_in_the_table_that_names_the_gateway_is_one_the_rule_covers(tmp_path):
+    """Not only the schema's: any route whose path names the gateway is under a refused prefix,
+    so a route added later outside /api/gateway (a /v1 door, say) fails here until it is covered."""
+    app = create_app(tmp_path / "lab", allowed_hosts=("testserver",))
+    routes = every_route(app)
+    assert len(routes) > 100
+    named = [path for path, _ in routes if "gateway" in path.lower()]
+    assert named and all(local_only.is_gateway_path(path) for path in named), named
+    # The shared deletion routes are the gateway's only when their kind is (checked below by path).
+    assert {"/api/deletions/{name}", "/api/deletions/{name}/{item_id}"} <= {path for path, _ in routes}
+
+
+def test_a_remote_caller_without_the_token_gets_the_lab_s_usual_refusal_and_learns_nothing_more(network):
+    app = create_app(network)
+    with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
+        for method, path in gateway_routes(app):
+            reply = call(remote, method, path)
+            assert reply.status_code == 401, (method, path)
+            assert reply.json()["error"]["code"] == "access_required", (method, path)
+            assert local_only.CODE not in reply.text and "gateway" not in reply.text.lower(), (method, path)
+        # A CORS preflight from another computer is answered the same way: no route, no headers.
+        preflight = remote.options("/api/gateway/chat", headers={"Origin": "http://lab.test", "Access-Control-Request-Method": "POST"})
+        assert preflight.status_code == 401 and "access-control-allow-origin" not in preflight.headers
+
+
+def test_a_cors_preflight_from_another_site_is_refused_before_the_gateway(network, monkeypatch):
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
+    app = create_app(network)
+    with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
+        reply = local.options("/api/gateway/chat", headers={"Origin": "http://elsewhere.test", "Access-Control-Request-Method": "POST"})
+        assert reply.status_code == 403 and local_only.CODE not in reply.text
+        assert "access-control-allow-origin" not in reply.headers
+
+
+@pytest.mark.parametrize("client", [None, ("",  0), ("::127.0.0.1", 1), ("0.0.0.0", 1), ("fe80::1", 1), ("localhost", 1)])
+def test_a_client_the_socket_does_not_name_as_loopback_is_refused(client):
+    """`client` None is what uvicorn gives for a Unix socket: refused, never taken for this computer.
+    `::127.0.0.1` (IPv4-compatible, not IPv4-mapped) is not loopback either, nor is a name."""
+    import asyncio
+
+    reached, sent = [], []
+
+    async def inner(scope, receive, send):
+        reached.append(scope["path"])
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "path": "/api/gateway/chat", "method": "POST", "headers": [], "client": client}
+    asyncio.run(local_only.GatewayLocalOnlyMiddleware(inner)(scope, None, send))
+    assert not reached and sent[0]["status"] == 403
+    assert local_only.CODE in sent[1]["body"].decode()
+
+
+def test_a_websocket_to_a_gateway_path_from_another_computer_is_closed():
+    import asyncio
+
+    reached, sent = [], []
+
+    async def inner(scope, receive, send):
+        reached.append(scope["path"])
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "websocket", "path": "/api/gateway", "headers": [], "client": ("192.0.2.15", 1)}
+    asyncio.run(local_only.GatewayLocalOnlyMiddleware(inner)(scope, None, send))
+    assert not reached and sent == [{"type": "websocket.close", "code": 1008}]
+
+
+def test_in_container_mode_the_refusal_says_what_a_browser_on_the_docker_host_meets(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    monkeypatch.setenv("MODELLAB_BIND", "0.0.0.0")
+    app = create_app(tmp_path / "lab", allowed_hosts=("testserver",))
+    with TestClient(app, client=("172.17.0.1", 32001)) as docker_host:
+        reply = docker_host.get("/api/gateway")
+        assert reply.status_code == 403 and reply.json()["error"]["code"] == local_only.CODE
+        hint = reply.json()["error"]["hint"]
+        assert hint == local_only.CONTAINER_HINT and "Docker host" in hint and "not tried in a container" in hint
+    with TestClient(app, client=("127.0.0.1", 32001)) as inside:
+        assert inside.get("/api/gateway").status_code == 200

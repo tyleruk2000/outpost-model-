@@ -821,11 +821,13 @@ def _routed_app(data, **kwargs):
 
 def test_with_a_token_required_another_computer_is_refused_even_with_it_and_this_computer_needs_none(network):
     """The owner's decision (28 December 2026): the gateway answers this computer only. An
-    agents run from another computer still needs only the token, as before."""
+    agents run from another computer still needs only the token, as before. Without the token
+    the front door gives the lab's usual refusal, as every route does (the gateway's own
+    refusal sits inside the access check)."""
     app, fake = _routed_app(network)
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
         door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
-        assert door.status_code == 403 and error(door)["code"] == "gateway_this_computer_only"
+        assert door.status_code == 401 and error(door)["code"] == "access_required"
         assert remote.post("/api/agents/runs", json={}).status_code == 401
         token = (network / "access-token").read_text().strip()
         signed = remote.post("/api/gateway/chat", content=json.dumps(body()),

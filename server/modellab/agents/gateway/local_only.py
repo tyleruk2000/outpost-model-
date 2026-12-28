@@ -14,10 +14,16 @@ and `Forwarded` do not change the peer, and `Host` does not either.
 
 **What this means in a container.** Loopback is the container's own, so a program inside
 it reaches the gateway; a request the lab sees arrive from the container network's gateway
-address is refused (`docs/docker.md`; not tried in a container).
+address is refused (`docs/docker.md`; not tried in a container). In container mode the
+refusal's hint says so, since the person reading it is on the Docker host.
 
-It sits outside the access check, so a remote caller is told why with this code whether or
-not it sent the access token.
+A client the scope does not name (`client` None, which uvicorn gives for a Unix socket; the
+lab listens on TCP only) is refused, never taken for this computer. Starlette's test client
+names itself "testclient", which is refused too: the tests pass "127.0.0.1" for this computer.
+
+It sits inside the access check (in network mode), so a remote caller without the token gets
+the lab's usual sign-in refusal and learns nothing more; one that sent it, such as a signed-in
+tab on another computer, is told why with this code.
 """
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -30,6 +36,9 @@ CODE = "gateway_this_computer_only"
 MESSAGE = "The gateway answers this computer only: this request came from another computer on the network."
 HINT = ("Send it from the computer the lab runs on (to 127.0.0.1 or localhost). The rest of the lab is "
         "reachable from the network as before; the gateway is not, by the owner's choice.")
+CONTAINER_HINT = ("This lab runs in a container, so the gateway answers only programs inside the container. A browser on "
+                  "the Docker host that the lab sees arrive from Docker's network address is refused as another computer "
+                  "is; this was not tried in a container. The rest of the lab works as before.")
 
 
 def is_gateway_path(path: str) -> bool:
@@ -39,13 +48,14 @@ def is_gateway_path(path: str) -> bool:
 class GatewayLocalOnlyMiddleware:
     """Refuse a gateway request from any peer that is not a loopback address (403)."""
 
-    def __init__(self, app: ASGIApp):
+    def __init__(self, app: ASGIApp, container: bool = False):
         self.app = app
+        self.hint = CONTAINER_HINT if container else HINT
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and is_gateway_path(scope.get("path", "")):
             peer = (scope.get("client") or ("unknown",))[0]
             if not loopback(peer):
-                await refuse(scope, send, 403, CODE, MESSAGE, HINT)
+                await refuse(scope, send, 403, CODE, MESSAGE, self.hint)
                 return
         await self.app(scope, receive, send)

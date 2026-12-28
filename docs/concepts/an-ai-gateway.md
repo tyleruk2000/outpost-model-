@@ -195,7 +195,9 @@ a request from another computer with 403 and the code `gateway_this_computer_onl
 front door, the overview and settings, the log and the kept bytes, the cache, the
 experiments and the deletion of the gateway's records. That holds whether or not the lab
 listens on the network (`MODELLAB_NETWORK=1`), whatever address it is bound to and whatever
-hosts it allows, and whether or not the request carries the access token. The lab tells
+hosts it allows, and whether or not the request carries the access token (where the lab
+asks for the token and the request has none, it gets the lab's usual sign-in refusal first,
+as on any other route). The lab tells
 this computer apart by the connection's own address (a loopback address such as
 `127.0.0.1` or `::1`), not by any header the sender sets. The rest of the lab is reachable
 from the network exactly as before; only the gateway is not.
@@ -204,7 +206,7 @@ Two things follow. On a lab that listens on the network, a browser on another co
 the owner's own included, sees the **A gateway** tab refused while the other tabs work.
 And in a container ([Docker](../docker.md)), a loopback address is the container's own, so
 a program inside the same container reaches the gateway; a request from outside it that the
-lab sees arrive from the container network's address is refused (not tried in a container). The host and origin checks still stop a web
+lab sees arrive from the container network's address is refused, and the refusal says so (not tried in a container). The host and origin checks still stop a web
 page on another site from sending to it from this computer.
 
 Programs on this computer can still name themselves caller `page` and so spend the page's
