@@ -176,6 +176,7 @@ TEST_ONLY = {
     "MODELLAB_MINILM_TEST_EXPORT": "`1` includes the ONNX export in the MiniLM tests.",
     "MODELLAB_WRITE_ACTOR_FIXTURE": "`1` makes the actor process test rewrite `web/src/features/agents/actorFixture.json` from runs against the scripted stand-in for Ollama (about two minutes: it waits for a real timer).",
     "MODELLAB_WRITE_EDGE_FIXTURE": "`1` makes the edge fixture test rewrite `web/src/features/edge/edgeFixture.json` from a real bench of two tiny test runs, measured on this machine, and a scripted stand-in for Ollama.",
+    "MODELLAB_WRITE_EVALUATION_FIXTURE": "`1` makes the evaluation fixture test rewrite `web/src/features/evaluation/evaluationFixture.json` from the evaluation routes' own replies, with the runner's calls sent to a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_GATEWAY_FIXTURE": "`1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES": "`1` makes the pass-rate known-values test copy `server/modellab/evaluation/known_values.json` over `web/src/components/passRateKnownValues.json`, byte for byte.",
