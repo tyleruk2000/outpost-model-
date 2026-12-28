@@ -89,7 +89,7 @@ function UploadByHand({ shown, rules, title }: { shown: ByHand; rules: Rules; ti
       <ol className="run-elsewhere__commands" aria-label={`${group.title}: commands for ${title}`}>
         {group.commands.map(command => <li key={command.does}>
           <p>{command.does}</p>
-          <pre className="run-elsewhere__code">{command.text}</pre>
+          <pre className="run-elsewhere__code" tabIndex={0} aria-label={`${group.title}: ${command.does}`}>{command.text}</pre>
         </li>)}
       </ol>
     </div>)}

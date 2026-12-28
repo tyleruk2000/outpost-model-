@@ -170,6 +170,8 @@ it("shows Cloudflare's own commands for an upload by hand, filled in for this ex
   for (const group of byHand.groups) {
     const list = within(card).getByRole("list", { name: `${group.title}: commands for ${name}` });
     expect(within(list).getAllByRole("listitem")).toHaveLength(group.commands.length);
+    // Each command scrolls sideways in its own box, reachable by keyboard.
+    for (const command of group.commands) expect(within(list).getByLabelText(`${group.title}: ${command.does}`)).toHaveAttribute("tabindex", "0");
   }
   // Cloudflare's advice on which tool to use, quoted, and where every command came from.
   expect(card).toHaveTextContent("Use `cf` for new projects.");
