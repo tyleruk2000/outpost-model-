@@ -386,6 +386,19 @@ snapshot at step 2 and a final full checkpoint at step 3. The screenshot compare
 0 and 3. The workspace's summary describes those saved files; use its separately
 labelled Explore links to follow a prompt's calculation through the model.
 
+### Follow the same next tokens through a run's saves
+
+Open a run's **Timeline** in **Runs** and choose **Follow the next-token chances**.
+The panel takes the five likeliest next tokens after the attention prompt at the
+last saved step, then reads those same tokens' chances at every saved step. Move the
+step control to see the table for that step; every other token's share is beside them.
+
+![The run timeline's step control at step 30 of 0 to 60, with the five tokens likeliest at step 60 and their chances at every saved step](docs/screenshots/timeline-chances-1440-light.png)
+
+The picture comes from an authored CPU run with a Character tokeniser, saved at
+steps 0, 15, 30, 45 and 60. [Dark view](docs/screenshots/timeline-chances-1440-dark.png) ·
+[Narrow view of the panel](docs/screenshots/timeline-chances-390-light.png).
+
 ### Follow your text into the training questions
 
 In **Model microscope → Training data and targets**, choose a readable text
