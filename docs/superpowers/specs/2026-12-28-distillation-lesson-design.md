@@ -1172,6 +1172,184 @@ None reaches the page until a phase with the owner's permission to connect reads
 3. **Student, evaluation and routes** (server). `train.py`, `counts.py`, `evaluate.py`, students in
    `store.py`, every route, deletion kinds, reset, Save as a dataset; one real training
    timed and the training bound set; `distilFixture.json` from the code.
+
+   **As built, 28 December 2026 (not yet reviewed): the students and the one test read.
+   Routes, the students' store and job, deletion kinds, reset, Save as a dataset and
+   `distilFixture.json` are not built** (see "Not done" below). Code in
+   `server/modellab/distil/`: `train.py` (the GPT student), `counts.py` (the word counter),
+   `evaluate.py` (every score through `modellab.evaluation.stats`, and `TestReads`, the
+   record of each opening of the test split), `experiment.py` (the development candidates,
+   the choice, the frozen configuration and `final`). Tests: `test_distil_students.py`,
+   `test_distil_evaluate.py`, `test_distil_final_record.py` (recomputes the record below).
+   Record: `server/tests/fixtures/distil/students/`. No route, screen, `MODELLAB_*`
+   variable or source-locked file touched.
+
+   - **Training data**: the recorded set cleaned again at the protect threshold 0.6 (phase
+     2's review): 1,067 lines `split: train`, 117 held back (the teacher-written test); the
+     training rows' SHA-256 is in `frozen.json` and a test rebuilds it.
+   - **The GPT student as built**: the lab's GPT and presets, the character tokeniser over
+     the 43 characters and id 0 as padding, `make_optimiser`, `update_weights` and `lr_at`
+     reused; the forward pass gathers the scores at ">" and the loss is −Σ target · log
+     softmax over all 44 characters (hard: one-hot on the label's initial; soft: the
+     teacher's seven-label distribution on the seven initials). Batches are drawn with
+     replacement by a generator seeded with the seed; the seed also fixes the starting
+     weights. Tests: the design's hand-worked losses (0.693, 0.362, 0.223), padding leaves
+     the answer scores unchanged, the read-out is held to the labels, Tiny has 107,008
+     parameters and Small 815,360, Stop and the time limit end between updates.
+   - **The word counter as built**: multinomial naive Bayes over `rule.words` (no stop
+     list), add-one smoothing, words never seen in training left out, ties to the label
+     first in the task's order; soft adds the teacher's probabilities as fractional counts.
+     "Heaviest words" are those whose log P(w | label) most exceeds its mean over the other
+     six labels (the design did not define it).
+   - **Shared statistics** (the contract wins over this design's older text): Wilson for
+     every rate, Bonett and Price with McNemar's exact p for every paired difference (not a
+     paired bootstrap), an interval from 5 cases. Seeds are never pooled: each seed is
+     scored over the items and the headline is the median seed.
+   - **No student trained on the development set alone**: the design has no such arm.
+
+   **Every setting was chosen on the development split.** One timing run first (the design's
+   default, Tiny, 2,000 updates, seed 0, 8 threads, 228 s at a load average of 46 to 62):
+   16 of 70 development queries right at the end (18 to 21 at the checks between) while the
+   loss fell to 0.001, so the student learnt its lines by heart. Then four candidates were
+   declared in `experiment.CANDIDATES` with their rule and committed (`29a6139c`) before any
+   was trained: the highest median over seeds 0, 1 and 2 of development right at the last
+   update, a tie to the earlier candidate. Each trained its hard arm with 4 CPU threads,
+   four processes at once, load average 54 at the start and 55 to 66 at the ends, on 12 cores:
+
+   | Candidate | Development right, seeds 0, 1, 2 (of 70) | Median | Teacher-written held back right at the end (of 117) | Seconds a seed |
+   | --- | --- | --- | --- | --- |
+   | Tiny, 2,000 updates (the design's default) | 22, 19, 19 | 19 | 77, 76, 67 | 333 to 398 |
+   | Tiny, 500 updates | 19, 20, 20 | 20 | 72, 63, 65 | 77 to 89 |
+   | Tiny, 2,000 updates, dropout 0.2 | 22, 18, 20 | 20 | 73, 74, 75 | 424 to 485 |
+   | **Small, 1,000 updates, dropout 0.2 (chosen)** | 23, 23, 22 | 23 | 75, 76, 79 | 689 to 758 |
+
+   For comparison on the same 70: the keyword rule 25, the word counter 39 (hard) and 40
+   (soft), the teacher 59 (an optimistic figure, phase 1). Four candidates were compared on
+   70 queries and the gaps are a few queries, so the chosen median of 23 is itself optimistic
+   and the choice could as well have gone another way; it is the rule's choice, not a
+   finding that Small is better. Learning rate, batch, warm-up, decay and clipping are the
+   Train form's defaults for the preset, not chosen. **Frozen at commit `6b17b17e`**
+   (`frozen.json`: the candidate and its settings, seeds 0 to 2 for the hard arm, seed 0 for
+   the soft arm, both word counters, the training rows' SHA-256, 4 threads, the teacher's
+   model, version and digest, the labelling request, the authored files' SHA-256), before
+   the test split was opened. `121dab59`, also before the read, only lets `final` take
+   students trained in separate processes (the first try to train the four in one process
+   was stopped after 25 minutes at a load average of 73, having used 7 minutes of CPU,
+   before it opened the test split; `test_reads.json` shows no read from it).
+
+   **The bounds as set**: one student at most 20,000 updates and 50 minutes (the slowest
+   development student, 758 s, times four, rounded up; on this busy Mac a Small student
+   can be starved past it, as above, so the record's students were trained with a longer
+   limit in separate processes and `final` refuses any student that did not end
+   complete). A training job, when phase 3b builds one, would hold four such students.
+
+   **The test split is opened once.** `evaluate.TestReads` keeps every opening in
+   `test_reads.json` with the configuration's SHA-256: a second opening with the same
+   configuration is recorded as a repeat, with another it is refused unless the change and
+   its reason are recorded. `final` trains (or takes) every student first and refuses to
+   open the test if any ended short of its updates; a test reads the source of `train.py`,
+   `counts.py` and `experiment.py` and finds no `.test` and no `load_authored` in them.
+
+   **The one test read: 28 December 2026, 08:55 to 08:58 UTC**, `test_reads.json` holds
+   exactly one opening, with `frozen.json`'s SHA-256 (`05ecc4c6…9dd3`). The four students
+   were trained first, in four processes with 4 threads each (859 to 878 s each, load
+   average 64 to 75); then the lock folder was taken and the teacher (`qwen3:1.7b`, Ollama
+   0.40.16, digest `8f68893c…30e7` checked against `frozen.json`, on its GPU runner:
+   `size_vram` equal to `size`, 1,451,533,270 bytes) labelled the 210 test queries and the
+   50 nonsense and out-of-library strings with phase 1's labelling call, and answered the
+   20 general requests; the lab's local-only setting on, nothing pulled. This was the only
+   time the test split was sent to any model. The trained hard students' development
+   scores (23, 23, 22) equal the development runs' at the last update, so the students
+   scored are the ones the choice saw. Compacted replies: `teacher_test.jsonl` (each
+   call's label, its reading at the label's token, its content and the SHA-256 of the
+   request and the reply); the full replies stayed in the builder's scratch folder, not
+   committed. Every answer per item is in `final.json`, and
+   `test_distil_final_record.py` recomputes every score from them, the keyword rule's and
+   the word counter's answers exactly from the training rows, and the teacher's from its
+   replies.
+
+   | On the 210 authored test queries | Right | 95% interval (Wilson) | Minus the teacher, paired (Bonett and Price), verdict | Teacher-written held back (117, graded against the teacher's labels) | Agrees with the teacher |
+   | --- | --- | --- | --- | --- | --- |
+   | Teacher `qwen3:1.7b` | 175 | 0.777 to 0.878 | | (its own labels) | |
+   | Keyword rule | 93 | 0.377 to 0.510 | −0.390, −0.460 to −0.314, teacher more | 77 | 103 of 210 |
+   | Word counter, hard | 126 | 0.533 to 0.664 | −0.233, −0.308 to −0.154, teacher more | 106 | 120 |
+   | Word counter, soft | 127 | 0.537 to 0.668 | −0.229, −0.302 to −0.151, teacher more | 106 | 122 |
+   | GPT student, hard, seed 0 | 61 | 0.233 to 0.355 | −0.543, −0.610 to −0.466, teacher more | 75 | 69 |
+   | **GPT student, hard, seed 1 (median seed)** | **66** | 0.255 to 0.380 | −0.519, −0.591 to −0.437, teacher more | 76 | 67 |
+   | GPT student, hard, seed 2 | 74 | 0.291 to 0.419 | −0.481, −0.550 to −0.403, teacher more | 79 | 82 |
+   | GPT student, soft, seed 0 (one seed) | 69 | 0.269 to 0.395 | −0.505, −0.577 to −0.423, teacher more | 74 | 70 |
+   | GPT student, untrained (update 0, seed 0) | 32 | 0.110 to 0.207 | −0.681 | 12 | 35 |
+
+   Paired on the same 210: teacher minus rule +0.390 (0.314 to 0.460, p 2×10⁻²⁰, `a-more`);
+   word counter (hard) minus rule +0.157 (0.077 to 0.234, p 0.0002, `a-more`); GPT student
+   (hard) minus word counter −0.310, −0.286, −0.248 for seeds 0, 1, 2 (every interval below
+   zero, `b-more`); GPT student minus rule −0.152, −0.129, −0.090 (every seed `b-more`);
+   soft minus hard, seed 0 against seed 0, +0.038 (−0.016 to 0.091, p 0.22): "On this set
+   the two kinds of target cannot be told apart" (one seed; another may differ); the word
+   counter's soft minus hard +0.005, cannot tell (they differ on 3 queries).
+
+   - **Per label** (of 30; teacher, rule, word counter, GPT seed 1): water 19, 18, 24, 11;
+     food 23, 10, 16, 11; power 28, 10, 17, 12; medical 29, 12, 23, 7; hazard 26, 12, 19,
+     8; contact 25, 10, 17, 9; other 25, 21, 10, 8. **Per tag**: `no keyword` (118) 92, 21,
+     57, 27; `slip` (52) 41, 18, 27, 18; `long` (53) 43, 17, 33, 13; `plain` (62) 55, 49,
+     47, 26. A per-label count of 30 carries an interval of about ±0.15, so per-label gaps
+     of a few queries cannot be told apart.
+   - **What it copied** (the teacher got 35 of 210 wrong; 12 of them it called `other`,
+     the phase 1 pattern): the median GPT student gave the teacher's same wrong label on 8,
+     another wrong label on 20 and the right one on 7; even spread over the six wrong
+     labels would give 4.7 of the 28 it got wrong, worked out. Seeds 0 and 2: 11 and 12
+     same, against 5.3 and 5.2. The word counter: 9 same, 11 other, 15 right, against 3.3.
+     The rule: 15 same against 5.0, which shows the comparison's limit: the rule learnt
+     nothing from the teacher and still "copies" it, because both say `other` when they
+     do not know. The eight the median student copied include three water queries about
+     boiling the teacher called `power` and three `other` queries the teacher put in the
+     library ("medical school entry requirements" as medical, "fire pit for the patio" as
+     hazard, "light fittings for a kitchen" as power).
+   - **What it lost** (outside the task). Labelled `other`: the teacher 29 of 30 nonsense
+     strings (mean top probability 1.000) and 20 of 20 out-of-library searches; the GPT
+     students 1, 9 and 2 of 30 nonsense (soft 3) and 3, 4 and 2 of 20 out-of-library (soft
+     2), with mean top probabilities 0.75 to 0.90: they give a confident library label to
+     strings they cannot read; the word counter 1 of 30 and 3 of 20, with mean top
+     probabilities 0.16 and 0.28 (an unknown word has no count, so its answer is the prior).
+     The teacher passed 12 of the 20 general requests by the code check; several fails are
+     the 64-token limit cutting the reply before the answer ("spell water backwards" opens
+     "Sure! If you spell "water" backwards, you…"), so 12 is a floor, not its skill. The
+     students give a label only, by design. Outpost's 23 questions were not read.
+   - **The trade**, on this Mac with the load recorded: the GPT student (Small) 815,360
+     parameters, 3,261,440 bytes as 32-bit numbers, a median of 67.7 ms a query (8.9 to
+     452 ms) one at a time on the CPU with 4 threads, load average 69 before and 64 after;
+     the word counter 868 words and 1,389 stored numbers, a median of 0.11 ms a query (0.03
+     to 188 ms); the teacher 2,031,739,904 parameters (Q4_K_M, as Ollama reports), Ollama's
+     prompt and generation time a median of 215 ms (135 to 377, reported by Ollama), the
+     lab's clock a median of 284 ms (176 to 2,978, the slowest with 2,735 ms of loading), on
+     Ollama's GPU runner. Two processors, so no ratio (decision 12).
+   - **The teacher on the test**: 175 of 210 (0.833) against 59 of 70 (0.843) on
+     development, so the development figure, chosen after four attempts, was not visibly
+     optimistic here. 208 of 210 replies readable at the label's token; 12 with top
+     probability below 0.9; no reply without a label.
+
+   **What surprised me, said plainly.** The GPT student is the weakest trained model here:
+   on queries the teacher never wrote it is below the keyword rule (every seed, intervals
+   below zero) and far below a word counter fitted on the same 1,067 lines, while on the
+   teacher's own held-back lines it scores 75 to 79 of 117 (64 to 68 per cent) against 29 to
+   35 per cent on the authored test. The word counter shows the same gap more mildly (106
+   of 117 against 126 of 210). So the lesson's central warning, that grading on the
+   teacher's writing flatters the student, is measured here at full size; but the page's
+   intended story (the student keeps most of the teacher's skill) is not what this set
+   shows. Likely reasons, none tested: 1,067 short lines are few for a character-level
+   model trained from nothing, which must learn spelling before topics, and the teacher's
+   lines use the label's own name far more often than the authored test does (phase 2:
+   every kept water line contains "water", against 18 of 30 in the test). These are for the
+   owner and phase 5, which may make a larger set; nothing here was tuned after the read.
+
+   **Not done in phase 3, for a phase 3b before the screen** (the routes and their
+   integration were left so the experiment could be done once and recorded): the students'
+   store (`<data>/distil/students/`) and training job with Stop and Resume, every
+   `/api/distil` route, the deletion kinds, the reset collection, Save as a dataset,
+   `distilFixture.json`, wiring `others()` and the edge lock in `app.py`, and timing the
+   Tiny student per query (the record times the chosen Small one). The students' weights
+   were not committed (3.3 MB each); `frozen.json` and the code reproduce them on this
+   machine's thread count. The teacher's licence was not read.
 4. **The screen** (web). `/distil`, sections 1 to 11, every state, the flow diagram, Map
    cards, nav, settings inventory, glossary entries, `e2e/distil.spec.ts`.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
