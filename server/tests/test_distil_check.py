@@ -103,6 +103,24 @@ def test_an_unreadable_reply_counts_as_wrong_and_is_counted_apart(local):
     assert row["teacher"] is None and row["teacher_right"] is False and row["unmatched"] == pytest.approx(1.0)
 
 
+def test_entropy_and_the_uncertain_share_are_over_readable_replies_only(local):
+    # An unreadable reply can still put a little mass on one label ("The" 0.9, "water" 0.05):
+    # renormalised, that looks certain, so it must not count towards the teacher's certainty.
+    preamble = {item.query for item in AUTHORED.dev[:35]}
+
+    def script(body):
+        q = query_of(body)
+        if q in preamble:
+            alternatives = [alt("The", 0.9), alt("water", 0.05)]
+            return {**answer("water"), "logprobs": [{**alternatives[0], "top_logprobs": alternatives}]}
+        return answer(GOLD[q], p=0.6)
+    _, result = run(script)
+    readout = result.record["readout"]
+    assert readout["unreadable"] == 35 and readout["readable"] == 35
+    assert readout["uncertain"] == 35 and readout["uncertain_share"] == pytest.approx(1.0)
+    assert readout["mean_entropy"] == pytest.approx(-(0.6 * math.log(0.6) + 0.4 * math.log(0.4)))
+
+
 def test_the_readout_figures_entropy_uncertain_share_and_the_soft_arm(local):
     uncertain = {item.query for item in AUTHORED.dev[:7]}  # exactly one in ten
 

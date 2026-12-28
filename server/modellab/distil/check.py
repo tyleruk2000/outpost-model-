@@ -10,7 +10,8 @@ interval for teacher minus rule lies above zero and the exact paired test's p is
 
 Also recorded, from the same replies, as the design asks before generation is built:
 the teacher's mean label entropy and the share of queries whose top label had less than
-0.9 (fewer than one in ten makes the soft-target arm an advanced note, decision 6); the
+0.9, both over the readable replies only (fewer than one in ten makes the soft-target arm
+an advanced note, decision 6); the
 unmatched mass and the five worst queries by it; the first tokens the teacher wrote for
 each label and whether any token started two labels; five queries labelled again at
 temperature 1 to see whether the returned log-probabilities change with temperature; the
@@ -129,8 +130,10 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
             table[row["label"]][predicted] = table[row["label"]].get(predicted, 0) + 1
         return table
 
-    distributions = [row for row in rows if row["entropy"] is not None]
-    uncertain = sum(1 for row in rows if row["top_p"] is None or row["top_p"] < UNCERTAIN_BELOW)
+    # The teacher's certainty is read from readable replies only: an unreadable one may hold
+    # a little mass on one label, which renormalised would look certain.
+    readable = [row for row in rows if row["readable"]]
+    uncertain = sum(1 for row in readable if row["top_p"] < UNCERTAIN_BELOW)
     first_labels: dict[str, set] = {}
     for row in rows:
         if row["first_token"] is not None:
@@ -165,11 +168,12 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
                          "minus rule is above zero and the exact paired test's p is below 0.05"},
         "per_label": per_label, "confusion": {"teacher": confusion("teacher"), "rule": confusion("rule")},
         "readout": {
-            "unreadable": sum(1 for row in rows if not row["readable"]),
-            "mean_entropy": statistics.fmean(r["entropy"] for r in distributions) if distributions else None,
-            "uncertain": uncertain, "uncertain_share": uncertain / n if n else None,
-            "uncertain_below": UNCERTAIN_BELOW,
-            "soft_arm": "advanced note" if n and uncertain / n < SOFT_ARM_SHARE else "full arm",
+            "unreadable": n - len(readable), "readable": len(readable),
+            "mean_entropy": statistics.fmean(r["entropy"] for r in readable) if readable else None,
+            "uncertain": uncertain, "uncertain_share": uncertain / len(readable) if readable else None,
+            "uncertain_below": UNCERTAIN_BELOW, "certainty_basis": "readable replies only",
+            "soft_arm": ("advanced note" if readable and uncertain / len(readable) < SOFT_ARM_SHARE
+                         else "full arm" if readable else None),
             "mean_unmatched": statistics.fmean(r["unmatched"] for r in rows) if rows else None,
             "max_unmatched": max((r["unmatched"] for r in rows), default=None),
             "mean_unlisted": statistics.fmean(r["unlisted"] for r in rows if r["unlisted"] is not None)

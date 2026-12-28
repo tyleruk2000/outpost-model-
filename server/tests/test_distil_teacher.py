@@ -191,6 +191,8 @@ def recorded():
 def test_the_recorded_replies_were_made_by_the_tasks_own_request(recorded):
     assert recorded["model"] == "qwen3:1.7b"
     assert len(recorded["replies"]) >= 5
+    # Both kinds the real teacher gave: a reply that names a label, and one that does not.
+    assert {entry["expected"]["readable"] for entry in recorded["replies"]} == {True, False}
     dev = {item.query for item in task.load_authored().dev}
     for entry in recorded["replies"]:
         assert entry["query"] in dev  # dev queries only: the test split is never sent
@@ -204,7 +206,11 @@ def test_read_labels_on_the_recorded_real_replies(recorded):
         body = json.loads(entry["reply"])
         reading = teacher.read_labels(body["logprobs"][0])
         assert reading.top == entry["expected"]["top"], entry["query"]
-        assert reading.top_p == pytest.approx(entry["expected"]["top_p"], abs=1e-9)
+        assert reading.readable == entry["expected"]["readable"], entry["query"]
+        if entry["expected"]["top_p"] is None:
+            assert reading.top_p is None
+        else:
+            assert reading.top_p == pytest.approx(entry["expected"]["top_p"], abs=1e-9)
         assert reading.unmatched == pytest.approx(entry["expected"]["unmatched"], abs=1e-9)
         assert len(body["logprobs"][0]["top_logprobs"]) == task.TOP_LOGPROBS
 
