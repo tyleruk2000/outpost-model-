@@ -76,6 +76,7 @@ function Comparison({ report }: { report: Report }) {
       source="The server’s report of this set’s scoring runs, one outcome per case at each setting’s smallest seed" />}
     {top && others.length > 0 && <>
       <p>Each other setting paired with the one with the highest pass rate on these cases, {settingLabel(top)}, on the {formatCount(report.finished.cases)} tuning cases every setting has finished. The highest of several on the same cases is expected to be a little high (below), so the pairs say only what these cases show.</p>
+      <p className="ev-summary">Prompt texts tried on this set’s tuning cases so far: {formatCount(report.prompts_tried)}. Choosing one of them on these same cases is itself tuning: these cases have shaped the choice, so only the held-out cases can check it.</p>
       <TableScroll label="Each setting paired with the highest">
         <table className="data-table teaching-table">
           <caption>Paired on the same tuning cases, one outcome per case at each setting’s smallest seed</caption>
@@ -102,7 +103,7 @@ function Comparison({ report }: { report: Report }) {
 function Optimism({ report }: { report: Report }) {
   return <div className="ev-part">
     <h3>What choosing the highest of several does to its score</h3>
-    <p>Each prompt tried on the tuning cases is one more chance for one of them to do well by luck. A simulation shows how much: if k prompts were all equally good, at your average pass rate, the highest one’s score on these cases would on average be this far above their true rate. One run cannot show it, because one held-out pass rate moves by more than this; it is a simulation, labelled as one.</p>
+    <p>Each prompt tried on the tuning cases is one more chance for one of them to do well by luck. A simulation shows how much: if k prompts were all equally good, at your average pass rate, the highest one’s score on these cases would on average be this far above their true rate. One run cannot show it, because one held-out pass rate moves by more than this, so these figures are simulated, not measured on your prompts.</p>
     <p>Prompt texts tried on this set’s tuning cases so far, an edited prompt counted again: {formatCount(report.prompts_tried)}.</p>
     {report.optimism.length === 0 ? <p>Nothing scored on the tuning cases yet.</p>
       : <ul className="ev-readings">{report.optimism.map(o => <li key={`${o.model}-${o.temperature}-${o.num_predict}`}>

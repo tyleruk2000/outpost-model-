@@ -231,6 +231,15 @@ it("says nothing of a held-out reply cut off, and sends the held-out check to th
   expect(within(grid).queryByText(/cut off/)).toBeNull();
   expect(screen.getByText(/checked once, with the one setting chosen on the tuning cases, at the foot of the Prompts step/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Check on the held-out cases" })).toBeNull();
+  // A link there, by keyboard; arriving, the focus is on the check's heading (review of phase 5).
+  const link = screen.getByRole("link", { name: "Go to the held-out check" });
+  expect(link).toHaveAttribute("href", "/evaluation/prompts?set=garden#ev-held-out");
+});
+
+it("puts the focus on the held-out check when the address names it", async () => {
+  mount({}, "/evaluation/prompts?set=garden#ev-held-out");
+  const heading = await screen.findByRole("heading", { name: "Check once on the held-out cases" });
+  await waitFor(() => expect(heading).toHaveFocus());
 });
 
 it("says the count of looks follows each case across sets, and what deleting every set does", async () => {
@@ -246,7 +255,7 @@ it("shows how often the cases were looked at in another set, and refuses a held-
     [`${B}/sets/garden-2/report?scorer=tolerant&simulations=false`]: { body: { ...fixture.report, set_id: "garden-2", lab_looks: copy.lab_looks } } },
   "/evaluation/prompts?set=garden-2");
   expect((await screen.findAllByText(/All 100 of these held-out cases have been looked at in this lab, counting every set that holds them: each once\./)).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(/1 of them is a tuning case of another set/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/1 of them is also a tuning case of another set, or was in a tuning run’s plan in this lab/).length).toBeGreaterThan(0);
 });
 
 it("says the lab's count cannot be read, in the server's words, and shows no held-out figure", async () => {

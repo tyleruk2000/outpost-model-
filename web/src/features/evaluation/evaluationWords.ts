@@ -43,7 +43,7 @@ export const STATE_WORDS: Record<RunState, string> = {
  * (`server/modellab/evaluation/looks.py`, phase 5). It replaced phase 4's sentence saying the
  * count was the set's own.
  */
-export const LOOKS_FOLLOW_CASES = "The count follows each case’s question and expected answer, not the set: the same cases in another set, a case renamed or respaced, or this set made again after it was deleted, carry their count. Deleting a set, or every set, keeps it; only resetting the lab’s data removes it. A case whose expected answer is changed counts as another case.";
+export const LOOKS_FOLLOW_CASES = "The count follows each case’s question and expected answer, not the set: the same cases in another set, a case renamed or respaced, or this set made again after it was deleted, carry their count. Deleting a set, or every set, keeps it; only resetting the lab’s data removes it. A case whose question is reworded (beyond capitals and spacing) or whose expected answer is changed counts as another case, and starts at 0.";
 
 const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${formatCount(n)} times`;
 
@@ -55,8 +55,9 @@ export function labLooksSentence(looks: LabLooks | undefined): string {
   if (!looks) return "The lab’s count of looks at these held-out cases was not sent.";
   if (looks.error) return `${looks.error.message}${looks.error.hint ? ` ${looks.error.hint}` : ""}`;
   if (!looks.cases) return "This set has no held-out cases.";
+  const one = looks.tuning_elsewhere === 1;
   const elsewhere = looks.tuning_elsewhere
-    ? ` ${formatCount(looks.tuning_elsewhere)} of them ${looks.tuning_elsewhere === 1 ? "is a tuning case" : "are tuning cases"} of another set, whose report shows ${looks.tuning_elsewhere === 1 ? "its outcome" : "their outcomes"} without a look, so ${looks.tuning_elsewhere === 1 ? "it is" : "they are"} not unseen.` : "";
+    ? ` ${formatCount(looks.tuning_elsewhere)} of them ${one ? "is" : "are"} also ${one ? "a tuning case" : "tuning cases"} of another set, or ${one ? "was" : "were"} in a tuning run’s plan in this lab (in a set kept now or deleted since), so ${one ? "its outcome" : "their outcomes"} may have been seen without a look: ${one ? "it is" : "they are"} not unseen.` : "";
   if (!looks.looked) return `None of these ${formatCount(looks.cases)} held-out cases has been looked at anywhere in this lab.${elsewhere}`;
   const every = "counting every set that holds them";
   if (looks.looked < looks.cases) {

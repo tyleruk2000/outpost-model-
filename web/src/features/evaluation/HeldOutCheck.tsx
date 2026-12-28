@@ -19,6 +19,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -28,6 +29,9 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { heldOut, reportQuery, resume, type CaseSet, type HeldOutAnswer, type RunRecord, type SettingReport } from "./evaluationApi";
 import { sentInterval } from "./ScorerTable";
 import { labLooksSentence, LOOKS_FOLLOW_CASES, runLabel, settingLabel } from "./evaluationWords";
+
+/** The check's heading id, which an address's fragment names to land on it (the Score step's link). */
+export const HELD_OUT_ANCHOR = "ev-held-out";
 
 function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,6 +71,14 @@ const ENDED_EARLY = new Set(["stopped", "failed", "interrupted"]);
 
 export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; onRun: (id: string) => void; going: boolean; runs?: readonly RunRecord[] }) {
   const client = useQueryClient();
+  const { hash } = useLocation();
+  const landing = useRef<HTMLHeadingElement>(null);
+  // Arriving from the Score step's link (or any address naming the check), the focus lands on it.
+  useEffect(() => {
+    if (hash !== `#${HELD_OUT_ANCHOR}`) return;
+    landing.current?.scrollIntoView?.({ block: "start" });
+    landing.current?.focus();
+  }, [hash]);
   const report = useQuery(reportQuery(set.id, "tolerant"));
   const settings = (report.data?.settings ?? []).filter(s => s.rate.n > 0);
   const [setting, setSetting] = useState("");
@@ -108,8 +120,8 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
   const notOk = latest?.state === "complete" ? latest.progress?.not_ok ?? 0 : 0;
   const answer = look;
   const looks = look?.lab_looks ?? started?.lab_looks ?? report.data?.lab_looks;
-  return <section className="ev-section" aria-labelledby="ev-held-out">
-    <h2 id="ev-held-out">Check once on the held-out cases</h2>
+  return <section className="ev-section" aria-labelledby={HELD_OUT_ANCHOR}>
+    <h2 id={HELD_OUT_ANCHOR} tabIndex={-1} ref={landing}>Check once on the held-out cases</h2>
     <p>The <GlossaryTerm term="Held-out cases">held-out cases</GlossaryTerm> are kept for one look at the end, with one setting only: the one you chose on the tuning cases. Their outcomes are never in the grid, the scorer table, a reply, the Noise step or the judge’s sample. Each time the page shows them, every held-out case the figure covers gets one more look in the lab’s count.</p>
     <p className="ev-summary">{looks ? labLooksSentence(looks) : report.isPending ? "Reading how often these held-out cases have been looked at…" : labLooksSentence(undefined)}{set.held_out_looks > 0 ? ` Looks through this set itself: ${formatCount(set.held_out_looks)}.` : ""}</p>
     <p className="ev-caption">{LOOKS_FOLLOW_CASES}</p>

@@ -19,6 +19,7 @@ import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CasesTab } from "./Cases";
 import { overviewQuery, setQuery } from "./evaluationApi";
+import { HELD_OUT_ANCHOR } from "./HeldOutCheck";
 import { JudgeTab } from "./Judge";
 import { NoiseTab } from "./Noise";
 import { PromptsTab } from "./Prompts";
@@ -73,7 +74,7 @@ export function EvaluationScreen() {
             : <>
               {asked && chosen && asked !== chosen.id && <p role="status">The address named set {asked}, which this lab does not keep, so {chosen.name ?? chosen.id} is open instead.</p>}
               {tab === "cases" && <CasesTab overview={overview.data} chosen={chosen} set={set} onChoose={choose} next={carry("/evaluation/score")} />}
-              {tab === "score" && <ScoreTab overview={overview.data} chosen={chosen} set={set} cases={cases} next={carry("/evaluation/noise")} />}
+              {tab === "score" && <ScoreTab overview={overview.data} chosen={chosen} set={set} cases={cases} next={carry("/evaluation/noise")} heldOut={`${carry("/evaluation/prompts")}#${HELD_OUT_ANCHOR}`} />}
               {tab === "noise" && <NoiseTab chosen={chosen} set={set} cases={cases} next={carry("/evaluation/judge")} />}
               {tab === "judge" && <JudgeTab overview={overview.data} chosen={chosen} set={set} cases={cases} next={carry("/evaluation/prompts")} />}
               {tab === "prompts" && <PromptsTab overview={overview.data} chosen={chosen} set={set} cases={cases} />}

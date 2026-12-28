@@ -177,7 +177,7 @@ function TwoSettings({ report, a, b }: { report: Report; a: FullSetting; b: Full
       source="The server’s report: Bonett and Price’s interval on the paired counts, Newcombe’s from the two Wilson intervals" />}
     {disagreements > 0 && p.p_exact != null && <div className="ev-part">
       <h3>The disagreements as coins</h3>
-      <p>If the two settings were equally likely to be right, each of the {formatCount(disagreements)} disagreements would be a fair coin: heads {names.a}, tails {names.b}. Here it came up {formatCount(p.only_a)} to {formatCount(p.only_b)}. The exact chance of a split at least this lopsided, either way, is {p.p_exact.toFixed(4)}{pair.coin != null ? `; in 1,000 simulated runs of ${formatCount(disagreements)} fair coins (seed 0), ${formatPercent(pair.coin, { significant: 3 })} were at least as lopsided, so the formula matches a measurement` : ""}.</p>
+      <p>If the two settings were equally likely to be right, each of the {formatCount(disagreements)} disagreements would be a fair coin: heads {names.a}, tails {names.b}. Here it came up {formatCount(p.only_a)} to {formatCount(p.only_b)}. The exact chance of a split at least this lopsided, either way, is {p.p_exact.toFixed(4)}{pair.coin != null ? `; in 1,000 simulated runs of ${formatCount(disagreements)} fair coins (seed 0), ${formatPercent(pair.coin, { significant: 3 })} were at least as lopsided: a measurement to set beside the formula’s exact value` : ""}.</p>
     </div>}
     {pair.shares && "low" in pair.shares && <p>With every seed: {names.a}’s share of right outcomes per case minus {names.b}’s, averaged over {formatCount(pair.shares.cases)} cases, is {formatDifference(pair.shares.difference)}; 2,000 paired resamples of cases put it from {formatDifference(pair.shares.low)} to {formatDifference(pair.shares.high)}. A picture, not a test: no sentence is chosen from it.</p>}
   </div>;
@@ -217,11 +217,11 @@ function HowManyCases({ report, setting, pair }: { report: Report; setting: Full
               : `To tell ${formatRate(needed.data.p1)} from ${formatRate(needed.data.p2)} with two separate sets of cases, at 95% and with a power of 80%: ${formatCount(needed.data.cases)} cases per setting. A normal approximation that assumes independent cases.`}</p>}
     </div>
     <div className="ev-part">
-      <h3>Pairs found by the exact test, by number of cases</h3>
+      <h3>How often the exact test would find this difference, by number of cases</h3>
       {!pair ? <p>Choose two settings above to see how often the paired test finds their difference.</p>
         : !pair.power ? <p>Not drawn: fewer than 10 scored pairs.</p>
           : <>
-            <p>From your own pair counts, {formatCount(pair.cases)} cases drawn again 1,000 times (seeded) at each size: the share of draws in which the exact paired test gives p below 0.05. A simulation, labelled as one. That “cannot tell” on 40 cases is the expected result for a modest difference, not a failure of the lesson.{pair.paired.only_a + pair.paired.only_b === 0 ? " Here the two settings never disagreed, so no draw can find a difference and every share is 0%." : ""}</p>
+            <p>A simulation, not a measurement: it takes the shares of both right, only one right and both not right in your {formatCount(pair.cases)} paired cases as if they were the true ones; for each number of cases below, it draws that many independent cases 1,000 times (seeded) and counts the share of draws in which the exact paired test gives p below 0.05. Your shares are themselves uncertain, so the curve is a rough guide. A “cannot tell” on 40 cases is the expected result for a modest difference, not a failure of the lesson.{pair.paired.only_a + pair.paired.only_b === 0 ? " Here the two settings never disagreed, so no draw can find a difference and every share is 0%." : ""}</p>
             <LineChart series={[{ name: "Share of draws with p below 0.05", points: pair.power.map(w => ({ x: w.cases, y: w.share })), dots: true }]}
               xLabel="Cases" yLabel="Share found" logX formatY={v => formatPercent(v)} references={[{ y: 1, label: "every draw" }]} />
             <TableScroll label="Statistical power by number of cases">
