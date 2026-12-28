@@ -174,6 +174,101 @@ export interface ChangedResult {
   summary: { rebuild: Spread | null; reuse: Spread | null; comparison: Verdict };
 }
 
+/** One batch step of `batched.write_together`: counts from the shapes the loop sent. */
+export interface BatchStep {
+  index: number; forward_ms: number; pick_ms: number;
+  computed_positions: number; key_slots: number; masked_key_slots: number; rows_finished: number;
+}
+export interface BatchRepetition {
+  batch_size: number; warmup: boolean;
+  together: {
+    steps: BatchStep[]; load_before: number[] | null; load_after: number[] | null;
+    total_ms: number; tokens: number; tokens_per_second: number; first_token_ms: number[]; step_wait_ms: number[];
+  };
+  alone: {
+    replies: { forward_ms: number[]; pick_ms: number[] }[]; load_before: number[] | null; load_after: number[] | null;
+    total_ms: number; tokens: number; tokens_per_second: number; first_token_ms: number[];
+  };
+}
+/** Per reply over the kept repetitions (`batched._per_reply`). */
+export interface PerReply { median: number[]; min: number[]; max: number[] }
+export interface PaddingShares {
+  prefill: { pad_positions: number; positions: number; share: number };
+  decode: { masked_key_slots: number; key_slots: number; share: number };
+  endings: { row_steps_after_end: number; row_steps: number; share: number };
+}
+export interface BatchSize {
+  batch_size: number; prompt_lengths: number[]; reply_lengths: number[];
+  together: { tokens_per_second: Spread | null; total_ms: Spread | null; first_token_ms: PerReply; step_wait_ms: Spread | null };
+  alone: { tokens_per_second: Spread | null; total_ms: Spread | null; first_token_ms: PerReply };
+  /** Alone over together, by the lesson's rule (`cache_lab.overlap_verdict`). */
+  comparison: Verdict;
+  padding: PaddingShares;
+  same: { tokens_equal: boolean; parted_at: number | null; worst_gap: Gap; worst_gap_by_reply: number[] };
+}
+/** Section 6 (`batched.batching`). */
+export interface BatchingResult {
+  machine: Machine;
+  settings: { batch_sizes: number[]; prompt_length: number; reply_length: number; uneven_prompts: boolean; uneven_replies: boolean; repetitions: number };
+  repetitions: BatchRepetition[];
+  summary: { by_batch_size: BatchSize[] };
+}
+
+/** One setting of section 8 (and of section 7's columns): `top_k` null is off, `top_p` 1 keeps every token. */
+export interface SamplingSetting { temperature: number; top_k: number | null; top_p: number }
+export interface SeedReply { seed: number; tokens: number[]; log_probabilities: number[]; forward_ms: number; pick_ms: number }
+/** Section 8 (`sampling_lab.seed_sweep`). */
+export interface SeedsResult {
+  machine: Machine; prompt: number[]; seeds: number; max_new_tokens: number;
+  by_setting: {
+    settings: SamplingSetting; replies: SeedReply[]; load_before: number[] | null; load_after: number[] | null;
+    summary: {
+      distinct_replies: number | null; distinct_2: number | null;
+      repeated_4gram_share: Spread | null; mean_surprise_bits: Spread | null; first_difference: number | null;
+    };
+  }[];
+}
+
+export interface Listed { id: number; text: string; prob: number }
+/** One forced step (`constrained.forced_reply`). */
+export interface ForcedStep {
+  index: number; token: number; text: string; state: string; vocab_size: number;
+  allowed_count: number; budget_removed: number; forced: boolean;
+  /** The model's own probability (temperature 1, no cuts) on the allowed tokens, and on the rest. */
+  allowed_share: number; removed_share: number;
+  /** The five likeliest by the model's own probability, before the mask. */
+  wanted: Listed[];
+  /** The five likeliest allowed, after the mask and the settings, with the model's own probability. */
+  allowed_top: (Listed & { model_prob: number })[];
+  forward_ms: number; mask_ms: number; first_visit_ms: number; pick_ms: number;
+}
+export interface Checks { valid: boolean; shaped: boolean; right: boolean | null }
+export interface ForcedReply {
+  seed: number;
+  forced: { tokens: number[]; text: string; steps: ForcedStep[]; complete: boolean; cut_off: boolean; stopped: string; wall_ms: number };
+  free: { tokens: number[]; text: string; steps: { index: number; token: number; forward_ms: number; pick_ms: number }[]; wall_ms: number };
+  load_before: number[] | null; load_between: number[] | null; load_after: number[] | null;
+  checks: { forced: Checks; free: Checks };
+}
+export interface Counts { valid: number; shaped: number; right: number | null }
+/** Section 9 (`worker.py` with `constrained.py`, tallied by `jobs._tally`). */
+export interface ForcedResult {
+  machine: Machine;
+  feasibility: { feasible: boolean; fewest_tokens: number | null; stuck_after: string | null; missing: string | null; message: string | null };
+  preparation_ms: number;
+  replies: ForcedReply[];
+  /** Null when nothing was written (the shape cannot be written in these tokens). */
+  tally: { replies: number; free: Counts; forced: Counts & { cut_off: number } } | null;
+  summary?: Record<"forced_forward_ms" | "forced_mask_ms" | "forced_pick_ms" | "free_forward_ms" | "free_pick_ms", Spread | null>;
+}
+/** Section 9's prompt as kept: the record cards with their values, or the typed prompt. */
+export interface CardsPrompt {
+  source: "record cards" | "typed";
+  cards?: { prompt: string; values: Record<string, unknown>; ids: number[]; unknown_positions: number[] }[];
+  ids?: number[];
+  unknown_positions?: number[];
+}
+
 export interface Conditions {
   load_before: number[] | null; load_after: number[] | null; cpu_count: number | null;
   python: string; torch: string; machine: string; platform: string;
