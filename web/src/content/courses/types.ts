@@ -242,6 +242,8 @@ export interface Step {
   facts?: readonly FactId[];
   /** Outside documents the step quotes, shown as links under its text. */
   sources?: readonly Source[];
+  /** One link to a screen in the lab that goes further than the step, shown after its text. */
+  further?: { href: string; label: string; text: string };
 }
 
 export interface Lesson {

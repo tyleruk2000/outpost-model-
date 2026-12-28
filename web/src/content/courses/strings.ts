@@ -17,6 +17,7 @@ export interface StepString {
 /** The step's prose, in the order the screen shows it (feedback last). */
 export function stepStrings(step: Step): StepString[] {
   const strings: StepString[] = step.text.map((text, index) => ({ key: `text.${index}`, text }));
+  if (step.further) strings.push({ key: "further", text: step.further.text });
   const exercise = step.exercise;
   if (!exercise) return strings;
   if ("prompt" in exercise) strings.push({ key: "prompt", text: exercise.prompt });

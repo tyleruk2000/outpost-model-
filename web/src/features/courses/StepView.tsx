@@ -6,6 +6,7 @@
  * checked answer is saved as right or wrong.
  */
 import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { GlossedText } from "../../components/GlossedText";
 import { stepKind, type Course, type Lesson, type Source, type Step } from "../../content/courses/types";
 import { stepStrings, termsByString } from "../../content/courses/strings";
@@ -78,6 +79,7 @@ export function StepView({ course, lesson, step, progress, lab, makeHref, review
     <h2 id={`step-${step.id}`} ref={heading} tabIndex={-1} className="course-step__title">{step.title}</h2>
     <div className="course-step__text">{step.text.map((_, index) => <p key={index}>{gloss(`text.${index}`)}</p>)}</div>
     {step.sources && <StepSources sources={step.sources} />}
+    {step.further && <p className="course-step__further">{gloss("further")} <Link to={step.further.href}>{step.further.label}</Link></p>}
     {step.widget && <CourseWidget widget={step.widget} lab={lab.lab} labState={lab} where={where} makeHref={makeHref} onRan={onRan} />}
     {exercise && (() => {
       switch (exercise.kind) {

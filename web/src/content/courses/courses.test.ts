@@ -155,6 +155,7 @@ describe("course content", () => {
       if (step.widget && !WIDGET_KINDS.includes(step.widget.kind)) problems.push(`${where}: no widget ${step.widget.kind}`);
       if (step.widget?.kind === "checklist") for (const item of step.widget.items) { checkRef(where, item.check.name); link(where, item.go.href); }
       if (step.exercise?.kind === "doit") { checkRef(where, step.exercise.check.name); link(where, step.exercise.go.href); }
+      if (step.further) link(where, step.further.href);
       if (step.exercise?.kind === "try" && !step.widget) problems.push(`${where}: a try step needs its widget`);
       if (step.exercise?.kind === "doit" && step.exercise.fresh && !lesson.build) problems.push(`${where}: only a build's do-it asks for something made in its lesson`);
     }
