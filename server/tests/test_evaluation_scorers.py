@@ -37,6 +37,24 @@ def test_the_fixture_covers_the_spikes_160_replies():
     assert ("wrong-answer", "wrong-answer", "wrong-answer") in outcomes
 
 
+def test_the_same_replies_score_differently_by_rule():
+    # The spike's finding, from the kept last lines and the scorers themselves (not the
+    # fixture's stored outcomes): of the 160 replies, the strict line passes 25 (0 + 0 + 4
+    # + 21 in the design's table) and the tolerant line 60 (19 + 8 + 12 + 21), and the strict
+    # line reads no answer in 121. "Right number anywhere" needs the whole reply's working,
+    # which is not kept, so on last lines alone it passes 87, not the table's 138.
+    def passed(scorer, outcome="right"):
+        return sum(row["replies"] for row in ENDINGS if scorer(row["ending"], row["expected"]) == outcome)
+
+    assert passed(strict_answer_line) == 25
+    assert passed(tolerant_answer_line) == 60
+    assert passed(strict_answer_line, "no-answer") == 121
+    assert passed(number_anywhere) == 87
+    assert sum(row["replies"] for row in ENDINGS
+               if strict_answer_line(row["ending"], row["expected"])
+               != tolerant_answer_line(row["ending"], row["expected"])) == 51
+
+
 @pytest.mark.parametrize("row", ENDINGS, ids=lambda r: f"{r['ending']}={r['expected']}")
 def test_each_spike_ending_under_each_scorer(row):
     assert strict_answer_line(row["ending"], row["expected"]) == row["strict"]

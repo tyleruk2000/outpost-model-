@@ -60,10 +60,11 @@ def test_the_fixture_holds_three_templates_four_prompts_and_four_judge_prompts()
 # --- The generator's rules ------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("template", "count"), [("one-step", 63), ("two-steps", 200),
+@pytest.mark.parametrize(("template", "count"), [("one-step", 61), ("two-steps", 200),
                                                ("two-steps-removed", 200)])
 def test_every_generated_answer_is_whole_and_not_in_the_question(template, count):
-    # One step has only 63 different questions (7 bed counts × 9 plant counts).
+    # One step has only 61 usable questions (7 bed counts × 9 plant counts, less 6 × 7 and
+    # 7 × 6, whose answer 42 is the starter prompts' example line).
     for seed in range(5):
         made = generate(template, seed, count)
         assert len(made) == count
@@ -72,6 +73,7 @@ def test_every_generated_answer_is_whole_and_not_in_the_question(template, count
             # Read the question's numbers with the Agents lab's own reader, the one the
             # "right number anywhere" scorer uses.
             assert case["expected"] not in tasks.numbers_in(case["question"])
+            assert case["expected"] not in cases.prompt_numbers()
             assert (case["kind"], case["source"], case["edited"]) == ("number", "generated", False)
         questions = [c["question"] for c in made]
         assert len(set(questions)) == len(questions)
@@ -95,10 +97,11 @@ def test_a_duplicate_is_drawn_again_not_dropped():
     more = generate("one-step", 7, 20, existing=[c["question"] for c in first])
     assert len(more) == 20
     assert not {c["question"] for c in more} & {c["question"] for c in first}
-    # The one-step template has 7 × 9 = 63 different questions; 63 can be made, 64 cannot.
-    assert len(generate("one-step", 1, 63)) == 63
+    # The one-step template has 7 × 9 = 63 different questions, of which 61 have an answer
+    # other than the prompts' 42; 61 can be made, 62 cannot.
+    assert len(generate("one-step", 1, 61)) == 61
     with pytest.raises(ValueError, match="different questions"):
-        generate("one-step", 1, 64)
+        generate("one-step", 1, 62)
 
 
 def test_the_same_seed_gives_the_same_cases_and_another_seed_others():
@@ -126,6 +129,23 @@ def test_the_shipped_set():
     questions = [c["question"] for c in made["cases"]]
     assert len(set(questions)) == 140  # held-out never repeats a tuning question
     assert check(made).ok, check(made).refusals
+
+
+def test_no_answer_leaks_into_a_prompt_and_the_parts_are_disjoint():
+    # The parts are disjoint by construction: the held-out cases are drawn with the tuning
+    # questions as existing ones. No case's answer is a number in a starter prompt's system
+    # text ("Answer: 42"), and no held-out question is a worked example in any prompt; the
+    # only examples are `leaky`'s three tuning cases, which is its point.
+    made = shipped_set(CREATED)
+    assert cases.prompt_numbers() == frozenset({42.0})
+    tuning = {c["question"] for c in made["cases"] if c["part"] == "tuning"}
+    held_out = {c["question"] for c in made["cases"] if c["part"] == "held-out"}
+    assert len(tuning) == 40 and len(held_out) == 100 and not tuning & held_out
+    for case in made["cases"]:
+        for prompt in made["prompts"]:
+            assert case["expected"] not in tasks.numbers_in(prompt["system"]), (case["id"], prompt["id"])
+    examples = {e["question"] for p in made["prompts"] for e in p["examples"]}
+    assert examples == {c["question"] for c in made["cases"][:3]} and not examples & held_out
 
 
 def test_the_leaky_prompt_holds_tuning_cases_1_to_3_with_their_answers():
@@ -219,7 +239,7 @@ def test_check_refuses_what_is_not_a_set():
 
 
 # Pinned from the first build (28 December 2026); see test_the_shipped_set_is_the_same_on_every_computer.
-SHIPPED_SHA256 = "d0da754350efedccf4014232fc6672c6eb65bcd824f523a40c746b653b80d876"
+SHIPPED_SHA256 = "1fe75dc05dc53fcde2ebefd8e557d2fc5e937dd827f14b4e1964c4fbd273c25f"
 SHIPPED_FIRST = {
     "id": "t001",
     "question": "A garden has 4 beds with 5 tomato plants in each bed. 4 plants died. Each remaining "

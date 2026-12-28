@@ -91,6 +91,16 @@ def _template(template: str) -> dict:
     raise ValueError(f"no template {template!r}; the templates are {', '.join(template_ids())}")
 
 
+@cache
+def prompt_numbers() -> frozenset[float]:
+    """Every number written in the starter prompts' system texts, such as 42 in "Answer: 42".
+
+    No generated case has one of these as its answer: a model that copies the prompt's
+    example line would otherwise be scored right on that case by every scorer."""
+    return frozenset(number for prompt in garden()["prompts"] if "system" in prompt
+                     for number in tasks.numbers_in(prompt["system"]))
+
+
 def _draw_one(entry: dict, rng: random.Random) -> dict[str, Fraction]:
     values = {}
     for number in entry["numbers"]:  # in the order the fixture lists them
@@ -125,6 +135,8 @@ def _draw(template: str, seed: int, count: int, existing: Iterable[str]
             continue
         if float(answer) in tasks.numbers_in(question):  # or "anywhere" passes a repeat
             continue
+        if float(answer) in prompt_numbers():  # or copying "Answer: 42" passes
+            continue
         if question in seen:  # a duplicate is drawn again, not dropped
             continue
         seen.add(question)
@@ -137,7 +149,8 @@ def generate(template: str, seed: int, count: int, *, existing: Iterable[str] = 
 
     Numbers are drawn with `random.Random(seed)` in the order the template lists them
     (`randint` for a range, `choice` for a list). A draw is made again when its answer is
-    not a whole number, when its answer is written in the question, or when its question
+    not a whole number, when its answer is written in the question or in a starter prompt's
+    system text (`prompt_numbers`), or when its question
     equals one already made or one in `existing` (compared after trimming), so a set
     always gets the count asked for. ValueError when the template cannot make that many
     different questions. The cases have no id or part: the set gives them those."""
