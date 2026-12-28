@@ -57,13 +57,13 @@ export function OllamaResult({ result }: { result: OllamaRowResult }) {
     <p>With the schema, the request also carries Ollama’s <code>format</code> field:</p>
     <pre tabIndex={0} aria-label="The schema sent in format" className="inside-quote">{JSON.stringify(result.schema, null, 1)}</pre>
     <TableScroll label="Section 9's Ollama replies">
-      <table className="data-table teaching-table">
+      <table className="data-table teaching-table inside-replies">
         <caption>Each card’s reply without and with the schema, with its checks (shown as written)</caption>
         <thead><tr><th scope="col">Card</th><th scope="col">Without a schema</th><th scope="col">Checks</th><th scope="col">With the schema</th><th scope="col">Checks</th></tr></thead>
         <tbody>{result.replies.map(row => <tr key={row.seed}>
-          <th scope="row">{row.seed + 1}: {row.values.name}, {formatCount(row.values.count)}</th>
-          <td className="inside-quote">{row.plain.content}</td><td>{marks(row.plain.checks)}</td>
-          <td className="inside-quote">{row.schema.content}</td><td>{marks(row.schema.checks)}</td>
+          <th scope="row" data-label="Card">{row.seed + 1}: {row.values.name}, {formatCount(row.values.count)}</th>
+          <td className="inside-quote" data-label="Without a schema">{row.plain.content}</td><td data-label="Checks">{marks(row.plain.checks)}</td>
+          <td className="inside-quote" data-label="With the schema">{row.schema.content}</td><td data-label="Checks">{marks(row.schema.checks)}</td>
         </tr>)}</tbody>
       </table>
     </TableScroll>

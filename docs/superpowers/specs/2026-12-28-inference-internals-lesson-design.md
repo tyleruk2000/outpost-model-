@@ -1355,6 +1355,27 @@ measured)**.
      worked out from them; the lead's sentences are rebuilt from them). Excerpt markers
      `batched_forward`, `top_p`, `json_machine`, `allowed_set` and `mask`; `kv-cache.md` and
      `sampling.md` link to it; the constrained-decoding Map card's manual is the guide.
+   - **Review, 28 December 2026: the row run for real.** In a scratch lab (port 18695, a
+     temporary data folder, `MODELLAB_OLLAMA_URL=http://127.0.0.1:11434`,
+     `MODELLAB_OLLAMA_LOCAL_ONLY=1`), driven by keyboard in a throwaway spec on the two installed
+     models, Ollama 0.40.16, nothing downloaded; 16 cards, temperature 1, 64 tokens, the row's
+     defaults. qwen3:0.6b (digest 7df6b6e09427, 20:09 UTC, 6.9 s, 1-minute load 21.3 before and
+     20.6 after on 12 hardware threads): without the schema 2 of 16 valid, shaped and right (the
+     other 14 wrapped the object in a Markdown fence, which the free rule does not read past);
+     with it 16 of 16 right and each one whole object. qwen3:1.7b (digest 8f68893c685c, 20:11 UTC,
+     9.6 s, load 18.8 and 19.3): 16 of 16 right both ways. One row each, at one seed per card, on
+     a loaded machine: what was seen, not a rate for either model, and not in the guide. The
+     screenshots (1440 and 390 px, both themes, normal and twice the text size) showed every
+     state drawn; the fixes the review made: section 9's two replies tables are one block a
+     reply at 390 px, each cell named by its column, replies keeping their spaces and new lines
+     (before, the free reply's column was a few letters wide and the table scrolled sideways);
+     a reply Ollama sent that the lab cannot read as a chat answer is refused
+     (`inference_ollama_unreadable`) instead of counted as one that failed every check; a page
+     opened again follows the kept row without taking the focus, and a setup read again starts
+     no second chain of reads. Memory is bounded: one row, at most 32 cards × 2 replies of at
+     most 2,000 characters. The lab's busy flag is on while it is asked, and a reset is refused
+     then (its thread's name). Not changed: pressing Ask disables the button, so the focus is
+     not moved to the "Asking" line until the row ends.
    - **Outside claims: none read** (no network in this run), so none is on the page or in the
      guide: no sentence about what Ollama's `prompt_eval_cached_count` counts, how libraries
      order the settings, the nucleus sampling paper, or what production servers do.

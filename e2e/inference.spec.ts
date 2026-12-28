@@ -246,6 +246,11 @@ test("looks for Ollama, asks the row by keyboard, follows it to its counts and f
   await expect(nine.getByText(/measured from the outside, on one model at one version of Ollama/)).toBeVisible();
   await expect(nine.getByRole("table", { name: /Each card’s reply without and with the schema/ })).toBeVisible();
   await fits(page, "the Ollama row's counts");
+  // At 390 px each reply is one block, its cells named by their column: the table does not scroll sideways.
+  await page.setViewportSize({ width: 390, height: 1000 });
+  const replies = nine.getByRole("region", { name: "Section 9's Ollama replies" });
+  await expect.poll(() => replies.evaluate(box => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 1000 });
   expect(asked.slice(0, 2)).toEqual(["POST /api/inference/ollama/look", "POST /api/inference/ollama/jobs"]);
   expect(errors).toEqual([]);
 });
