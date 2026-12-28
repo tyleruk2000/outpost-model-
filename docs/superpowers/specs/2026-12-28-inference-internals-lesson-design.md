@@ -889,7 +889,9 @@ measured)**.
      D tokens; the limit is N"). `mask(ids, V)`. `forced_reply` and `free_reply` (same
      seed and settings; the mask is added before `sampling.adjust`, so top-k counts among
      allowed tokens; a model without the causal mask runs uncached; `P + N ≤ block_size`
-     refused; `NotFeasible` before any step). Each forced step records the allowed count,
+     refused; `NotFeasible` before any step). Each forced step records the allowed count
+     (after the budget rule), `budget_removed` (tokens the grammar allowed there that the
+     budget rule took away, 0 until the steps left run short),
      `forced`, `allowed_share` (the model's own temperature-1 probability on allowed
      tokens) and `removed_share`, `wanted` (the five likeliest overall) and `allowed_top`
      (the five likeliest allowed after mask and settings, with the model's own
@@ -898,7 +900,8 @@ measured)**.
      Every state's set is first computed while `distance` is worked out, so a job's
      "first visit" cost is paid once, before the first step. Checkers: `free_value`
      (leading spaces, tabs and line breaks removed, `raw_decode`, objects only, so "3
-     apples" is not valid), `forced_value` (`json.loads`, objects only), `has_shape` (exact
+     apples" is not valid; `NaN` and `Infinity`, which Python's `json` reads, are not
+     valid either), `forced_value` (`json.loads`, objects only), `has_shape` (exact
      key set in any order; an integer that is not a boolean), `is_right` (equal and of the
      same type, so 3.0 and true are not 3), `tally`. `cards.py`: 32 seeded cards from fixed
      lists of 26 names and 31 counts, `Name: Ada. Count: 3.\nJSON: `.
@@ -911,7 +914,11 @@ measured)**.
      never cut off; at exactly `distance(start)` it is that long; a word vocabulary that has
      `name` only as one piece needs 14 tokens for `{"name":"","count":0}`, and one without
      `count` is refused naming `c` and `count":0}`. A test with the budget rule turned off
-     fails on all six kind-and-grammar pairs (checked once by hand, not kept).
+     fails on all six kind-and-grammar pairs (checked once by hand, not kept). **(Review,
+     28 December 2026)** a stand-in model that always scores highest the token furthest
+     from finishing (or any token of letters) is closed within the budget on every
+     tokeniser kind and both grammars; with the budget rule turned off all 12 cases fail
+     (checked once by hand).
    - **Mask cost, 8,192-token byte-pair vocabulary** (made from random merges of printable
      ASCII, at most 12 bytes a token, since training one that size is slow; letters inside
      a string are the hard case), one state at a time: inside a text value about 7,000
