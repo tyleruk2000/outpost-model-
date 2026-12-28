@@ -94,12 +94,21 @@ class Plan:
     manifest: Manifest
     tokeniser: ReadyTokeniser
     pair: TokenisedPair | None
-    letters: dict[str, int] | None = None  # mode "average": each letter's and the bar's token id
+    letters: dict[str, int] | None = None  # modes "average" and a probed "patch": each letter's and the bar's token id
+    # Mode "patch": why the probe is not drawn beside this map (None: it is). "not_copying": the
+    # run was not trained on the lab's copying text; "tokeniser": its tokeniser does not read each
+    # letter as one token; "other_shape": the pair is not of the written pairs' shape.
+    probe_reason: str | None = "not_copying"
 
 
 def average_run_count(n_layer: int, n_head: int) -> int:
     """Patched runs over the written pairs: each pair's residual and heads maps."""
     return copying.AVERAGE_PAIRS * ((n_layer + 1) * copying.PROMPT_LENGTH + n_layer * n_head)
+
+
+def probe_work(manifest: Manifest) -> int:
+    """Multiply-adds of the probe's training and test prompts (its Adam steps are not counted)."""
+    return (copying.PROBE_TRAIN + copying.PROBE_TEST) * forward_macs(manifest.architecture, copying.PROMPT_LENGTH)
 
 
 def average_work(manifest: Manifest) -> int:
@@ -152,7 +161,10 @@ def outlined_cells(differences: list[list[float | None]], shares: list[list[floa
 class InterventionCalculation:
     """The request-local callbacks for `checkpoint.evaluation_admission()`."""
 
-    def __init__(self, request: InterventionRequest, progress: Progress | None = None):
+    def __init__(self, request: InterventionRequest, progress: Progress | None = None,
+                 planned: Callable[[bool], None] | None = None):
+        """`planned(probe)` is told, once `prepare` has read the run's tokeniser, whether a map
+        draws the probe beside it, so a job can set its time limit from what will run."""
         if request.mode not in MODES:
             raise _problem("intervention_bad_request", f"There is no mode {request.mode!r}: the modes are "
                            "check, suggest, patch and average.", "Send one of those modes.", status=422)
@@ -162,6 +174,7 @@ class InterventionCalculation:
                            f"Name {MAX_REVERSE_CELLS} cells or fewer, or none to let the lab choose.", status=422)
         self.request = request
         self._progress = progress or (lambda done, total, stage: None)
+        self._planned = planned or (lambda probe: None)
         self.sources = (Source(request.run_id, StateRequest(
             step=request.step, expected_revision=request.expected_revision, confirm_private=request.confirm_private)),)
 
@@ -172,13 +185,16 @@ class InterventionCalculation:
             return self._prepare_average(manifest, tokeniser)
         pair = tokenise_pair(tokeniser.tokeniser, context=a.block_size, clean=r.clean, corrupted=r.corrupted,
                              clean_answer=r.clean_answer, corrupted_answer=r.corrupted_answer)
+        letters, reason = self._probe_plan(tokeniser, pair)
+        if r.mode == "patch":
+            self._planned(letters is not None)
         if pair.usable and r.mode == "patch":
             length = len(pair.clean_ids)
             runs = _runs(manifest, length)
             if runs > MAX_PATCHED_RUNS:
                 raise _problem("intervention_budget", f"This map needs {runs:,} runs. The lesson's limit is "
                                f"{MAX_PATCHED_RUNS:,}.", "Use a shorter pair or a smaller saved model.")
-            work = runs * forward_macs(a, length)
+            work = runs * forward_macs(a, length) + (probe_work(manifest) if letters is not None else 0)
             if work > MAX_MACS:
                 raise _problem("intervention_budget", f"This map needs about {work:,} multiply-adds. The lesson's "
                                f"limit is {MAX_MACS:,}.", "Use a shorter pair or a smaller saved model.")
@@ -190,7 +206,24 @@ class InterventionCalculation:
                         f"layers run from 0 (after the embeddings) to {a.n_layer} and its positions from 0 to "
                         f"{length - 1}.", "Choose cells on the residual stream map, or none to let the lab choose.",
                         status=422)
-        return Plan(manifest, tokeniser, pair)
+        return Plan(manifest, tokeniser, pair, letters, reason)
+
+    def _probe_plan(self, tokeniser: ReadyTokeniser, pair: TokenisedPair) -> tuple[dict[str, int] | None, str | None]:
+        """The letters' token ids when the probe is drawn beside this pair's map, and why not otherwise.
+
+        Only on a run trained on the lab's copying text, whose tokeniser reads each letter as one
+        token, and only for a pair of the written pairs' shape (`copying.written_shape`): the probe
+        is trained on written pairs, so only there does a position mean what it meant to the probe.
+        """
+        r = self.request
+        if r.copying is None:
+            return None, "not_copying"
+        letters = copying.letter_ids(tokeniser.tokeniser)
+        if letters is None:
+            return None, "tokeniser"
+        if not copying.written_shape(r.clean, r.corrupted) or len(pair.clean_ids) != copying.PROMPT_LENGTH:
+            return None, "other_shape"
+        return letters, None
 
     def evaluate(self, model: GPT, plan: Plan, check_stop: Callable[[], None]) -> dict:
         started, load = time.perf_counter(), os.getloadavg()
@@ -237,13 +270,24 @@ class InterventionCalculation:
             runs = _runs(manifest, len(pair.clean_ids))
             reply["plan"] = {"runs": runs, "multiply_adds": runs * forward_macs(manifest.architecture,
                                                                                  len(pair.clean_ids)),
-                             "max_runs": MAX_PATCHED_RUNS, "max_multiply_adds": MAX_MACS}
+                             "max_runs": MAX_PATCHED_RUNS, "max_multiply_adds": MAX_MACS,
+                             "probe": plan.letters is not None}
         if not judged.usable or self.request.mode == "check":
             return reply
         reply.update(self._maps(model, plan, clean, corrupted, judged, check_stop))
+        probe = None
+        if plan.letters is not None:
+            steps = 2 * copying.PROBE_STEPS  # the probe at every site, then its control
+            self._progress(0, steps, "probe")
+            probe = {**copying.probe_map(model, plan.letters, check_stop,
+                                         progress=lambda finished: self._progress(finished, steps, "probe")),
+                     "position_labels": copying.position_labels(), "rows": reply["maps"]["resid"]["rows"]}
+        reply["readings"].update(probe=probe, probe_reason=plan.probe_reason)
         reply["conditions"] = {"threads": torch.get_num_threads(), "load_before": load[0],
                                "load_after": os.getloadavg()[0], "seconds": time.perf_counter() - started,
                                "torch": torch.__version__}
+        if probe is not None:
+            reply["conditions"]["probe_seconds"] = probe["seconds"]
         return reply
 
     def _suggest(self, model: GPT, plan: Plan, check_stop: Callable[[], None]) -> dict:
@@ -423,10 +467,7 @@ class InterventionCalculation:
             return {**found, "mean": stacked.mean(0).tolist(), "p10": torch.quantile(stacked, 0.1, dim=0).tolist(),
                     "p90": torch.quantile(stacked, 0.9, dim=0).tolist()}
 
-        labels = (["line start"] * len(copying.LEAD)
-                  + [f"letter {i + 1}" + (" (changed)" if i == copying.CHANGED_LETTER else "")
-                     for i in range(copying.PAIR_LETTERS)] + ["bar"]
-                  + [f"copy {i + 1}" for i in range(copying.COPIED)])
+        labels = copying.position_labels()
         blocks = [f"block {layer}" for layer in range(c.n_layer)]
         usable = sum(pair["usable"] for pair in pairs)
         steps = 2 * copying.PROBE_STEPS  # the probe at every site, then its control, trained together

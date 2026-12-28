@@ -215,6 +215,10 @@ class InterventionJobs:
                                "the lab's written pairs mean nothing to it.", "Make the copying dataset in section 8, "
                                "train a run on it, then average over that run.", status=409)
             request = replace(request, copying=found)
+        elif (found := self.copying(request.run_id)) is not None:
+            # A map on a copying-task run draws the probe beside it when the pair is of the
+            # written pairs' shape (`job.InterventionCalculation._probe_plan`).
+            request = replace(request, copying=found)
         with self._lock:
             if self._closed:
                 raise _closed()
@@ -227,11 +231,16 @@ class InterventionJobs:
             prior = self._job
             try:
                 now = self.clock()
-                limit = self.average_deadline if request.mode == "average" else self.deadline
+                # The probe beside a map of a written-shape pair on a copying-task run trains as the
+                # average's does, so such a map takes the average's limit. This is the guess from the
+                # pair's text; `_planned` sets the limit from the plan once the run's tokeniser is read.
+                probed = request.copying is not None and copying.written_shape(request.clean, request.corrupted)
+                limit = self.average_deadline if request.mode == "average" or probed else self.deadline
                 job = _Job(request, token_urlsafe(24), private, config, now, now + limit,
                            training_at_start=training, limit=limit)
                 calculation = InterventionCalculation(request, progress=lambda done, total, stage:
-                                                      self._progress(job, done, total, stage))
+                                                      self._progress(job, done, total, stage),
+                                                      planned=lambda probe: self._planned(job, probe))
                 worker = threading.Thread(target=self._run, args=(job, calculation, observe, lease),
                                           name="interventions-map", daemon=True)
                 job.worker = worker
@@ -269,6 +278,12 @@ class InterventionJobs:
             raise _Stopped
         if self.clock() >= job.deadline:
             raise _TimedOut
+
+    def _planned(self, job: _Job, probe: bool) -> None:
+        """A map's time limit from its plan: the average's when the probe is drawn beside it, else the map's."""
+        limit = self.average_deadline if probe else self.deadline
+        with self._lock:
+            job.limit, job.deadline = limit, job.started + limit
 
     def _progress(self, job: _Job, done: int, total: int, stage: str) -> None:
         with self._lock:
@@ -312,7 +327,9 @@ class InterventionJobs:
                 # A refused pair is ready too: its checks are the result, and there is no map to save.
                 job.state, job.error, job.result = state, error, result
                 if state == READY and result is not None and "conditions" in result and "maps" in result:
-                    self._last = {"seconds": result["conditions"]["seconds"],
+                    # The map's own time, without the probe's, so the next estimate scales the patched runs only.
+                    self._last = {"seconds": result["conditions"]["seconds"]
+                                  - result["conditions"].get("probe_seconds", 0.0),
                                   "multiply_adds": result.get("plan", {}).get("multiply_adds"),
                                   "threads": result["conditions"]["threads"]}
 
@@ -408,6 +425,8 @@ class InterventionJobs:
             raise LabError("intervention_bad_request", "Only the check and the search run at once.",
                            "Start a job to draw the maps.", status=422)
         config, _ = _admissible(self.data_dir, request)
+        if request.mode == "check" and (found := self.copying(request.run_id)) is not None:
+            request = replace(request, copying=found)  # so the plan says whether the probe would be drawn
         with self._lock:
             if self._closed:
                 raise _closed()

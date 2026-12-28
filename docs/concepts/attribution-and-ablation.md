@@ -64,6 +64,18 @@ Look at the active mode in the panel before comparing. Which head has
 a bigger direct bar? Which one changes your chosen token’s probability more?
 **Reproduce this** can replay the original attribution or the edited pass.
 
+## Patching, the next step
+
+The direct bars are a reading of one forward pass: what a part adds straight to a
+score, not whether the answer depends on it. Ablation asks whether a part is needed
+at all on this prompt. [Activation patching](activation-patching.md) asks a third
+question: run the model on two prompts that differ in one fact, copy one vector from
+the first run into the second, and measure how much of the first answer's margin
+comes back. A head can be needed (switching it off lowers the margin) and still carry
+none of what differs between the two prompts (copying it restores nothing).
+**Swap one activation** (`/intervene`), linked from **Switch parts off**, sets the two
+side by side for every head.
+
 ## Read it
 
 - [`server/modellab/model/gpt.py`](../../server/modellab/model/gpt.py), excerpt `block`, shows where branch outputs add to the stream.

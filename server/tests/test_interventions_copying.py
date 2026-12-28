@@ -150,3 +150,33 @@ def test_the_probes_accuracy_is_its_count_of_right_test_pairs_worked_by_hand():
     test_x, test_y = torch.tensor([[-1.0], [30.0], [11.0]]), torch.tensor([0, 1, 0])
     found = probe_accuracy(train_x, train_y, test_x, test_y, classes=2)
     assert found == {"right": 2, "tested": 3, "accuracy": 2 / 3}
+
+
+# Section 6's third map: the probe beside a single pair's maps, only for a pair of the written shape.
+
+
+def test_every_written_pair_has_the_written_shape():
+    for pair in written_pairs(0, 50):
+        assert copying.written_shape(pair.clean, pair.corrupted)
+    assert copying.written_shape("\nabcdefgh|abc", "\nabczefgh|abc")
+
+
+@pytest.mark.parametrize("clean, corrupted", [
+    ("\nabcdefgh|abc", "\nabcdefgh|abc"),  # nothing changed
+    ("\nabcdefgh|abc", "\nabzdefgh|abz"),  # the third letter changed, not the fourth
+    ("\nabcdefgh|abc", "\nabczefgh|abd"),  # the copy changed as well
+    ("\nabcdefgh|abc", "\nabcfefgh|abc"),  # the new letter is already in the line
+    ("abcdefgh|abc", "abczefgh|abc"),  # no newline in front
+    ("\nabcdefgh|ab", "\nabczefgh|ab"),  # two letters copied, not three
+    ("\nabcdefgg|abc", "\nabczefgg|abc"),  # a letter twice
+    ("\nabcdefgh|abc", "\nabczefgh|abc "),  # lengths differ
+    ("\nABCDEFGH|ABC", "\nABCZEFGH|ABC"),  # not the lab's letters
+])
+def test_a_pair_of_another_shape_is_not_the_written_shape(clean, corrupted):
+    assert not copying.written_shape(clean, corrupted)
+
+
+def test_the_position_labels_name_the_line_start_the_changed_letter_and_the_bar():
+    labels = copying.position_labels()
+    assert len(labels) == PROMPT_LENGTH and labels[0] == "line start"
+    assert labels[CHANGED] == "letter 4 (changed)" and labels[9] == "bar" and labels[-1] == "copy 3"

@@ -181,5 +181,22 @@ test("makes the copying dataset, opens Train with it, writes a pair and averages
   await expect(copying.getByRole("heading", { name: "Residual stream, averaged" })).toBeVisible();
   await fits(page, "copying-averaged", shots);
 
+  // A map of the written pair on that learnt run, with the probe beside it in section 6 (the
+  // server's reply, the same fixture): three maps side by side at 1440 px, stacked at 390 px.
+  const mapped = { ...trained.map_ready.result, source: { ...trained.map_ready.result.source, run_id: run.id, step: 20 } };
+  await page.unroute("**/api/interventions/status");
+  await page.route("**/api/interventions/check", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(mapped) }));
+  await page.route("**/api/interventions/start", route => route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ ...trained.map_ready, result: mapped }) }));
+  await page.route("**/api/interventions/status", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...trained.map_ready, result: mapped }) }));
+  await copying.getByRole("button", { name: "Check a pair the lab writes", exact: true }).press("Enter");
+  await main.getByRole("button", { name: "Check the pair", exact: true }).press("Enter");
+  await expect(main.getByText("The pair is usable: every check passed.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText(/a linear probe and its control are trained at every site for section 6/)).toBeVisible();
+  await main.getByRole("button", { name: "Patch every place", exact: true }).press("Enter");
+  const differs = main.getByRole("region", { name: /6\. It differs here, but does it matter here\?/ });
+  await expect(differs.getByRole("heading", { name: "How well a probe reads the changed letter" })).toBeVisible({ timeout: 30_000 });
+  await expect(differs.getByText(/Outlined on all three maps:/)).toBeVisible();
+  await fits(page, "copying-probe-map", shots);
+
   expect(errors).toEqual([]);
 });

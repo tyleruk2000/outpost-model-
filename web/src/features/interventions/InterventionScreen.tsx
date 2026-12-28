@@ -3,7 +3,8 @@
  * that differ in one fact, then run the second again with one vector copied in from the first,
  * place by place, and see where the answer comes back. Sections 1 to 9 of the design
  * (`docs/superpowers/specs/2026-12-28-intervening-in-a-model-lesson-design.md`), with the
- * copying task as section 8 (`CopyingTask`); the recorded example is a later phase.
+ * copying task as section 8 (`CopyingTask`) and the lab's own recorded runs in section 9
+ * (`RecordedRuns`, from `interventionsEvidence.json`).
  *
  * Opening the screen reads the runs, the overview and the saved maps only. Choosing a saved
  * step reads its identity (the microscope's `model-state`); a check, a search and a map each
@@ -24,6 +25,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
+import { guideHref } from "../../content/guideSlugs";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -39,6 +41,7 @@ import {
 import { PairChecks } from "./PairChecks";
 import { PatchMaps } from "./PatchMaps";
 import { patchRequest } from "./reproducePatch";
+import { RecordedRuns } from "./RecordedRuns";
 import { RunsFlow } from "./RunsFlow";
 import { three } from "./sentences";
 import type { Site } from "./threeRunsFlow";
@@ -61,6 +64,7 @@ const STAGES: Record<string, string> = {
   heads: "now the heads",
   "one head by position": "now one head by position",
 };
+
 
 function readLastPair(): PairInput | null {
   try {
@@ -187,11 +191,12 @@ function PatchJob({ job, check, stale, overview, onStart }: {
   const stop = useExplained("interventions.map.stop", "action");
   const line = useRef<HTMLDivElement>(null);
   const s = job.status;
-  const deadline = overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
-  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   const plan = check?.usable ? check.plan : undefined;
+  // A map with the probe beside it (a written-shape pair on a copying-task run) takes the average's limit.
+  const deadline = plan?.probe ? overview?.limits.average_deadline_seconds ?? 240 : overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
+  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   return <div className="intervene-part">
-    {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed), stopped if it passes {deadline} seconds.{plan.estimate
+    {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed){plan.probe ? "; then, because this run was trained on the copying text and this pair has the written pairs’ shape, a linear probe and its control are trained at every site for section 6, as Average over 50 pairs does" : ""}. It is stopped if it passes {deadline} seconds.{plan.estimate
       ? ` Estimate, not a measurement: about ${plan.estimate.seconds < 1 ? plan.estimate.seconds.toFixed(2) : plan.estimate.seconds.toFixed(1)} s, scaled from the last map this lab drew (${plan.estimate.from_seconds.toFixed(2)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
       : " No map has been drawn in this lab since it started, so there is no estimate of the time yet."}</p>}
     <p>While a map runs it holds the lab’s one saved-model slot, so the Model microscope’s views wait and try again.</p>
@@ -209,8 +214,10 @@ function PatchJob({ job, check, stale, overview, onStart }: {
       {job.starting && !s && "Starting the map…"}
       {s && (s.state === "running" || s.state === "stopping") && <>
         {s.state === "stopping" ? "Stopping at the next check. Nothing will be kept. " : ""}
-        {s.total ? `${formatCount(s.done)} of ${formatCount(s.total)} patched runs; ${STAGES[s.stage] ?? s.stage}` : STAGES[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s of at most {s.deadline_seconds.toFixed(0)} s.
-        {s.total ? <progress value={s.done} max={s.total} aria-label="Patched runs done" /> : null}
+        {s.stage === "probe"
+          ? `Patched runs done; training the probe and its control: ${formatCount(s.done)} of ${formatCount(s.total ?? 0)} steps`
+          : s.total ? `${formatCount(s.done)} of ${formatCount(s.total)} patched runs; ${STAGES[s.stage] ?? s.stage}` : STAGES[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s of at most {s.deadline_seconds.toFixed(0)} s.
+        {s.total ? <progress value={s.done} max={s.total} aria-label={s.stage === "probe" ? "Probe steps done" : "Patched runs done"} /> : null}
       </>}
       {s?.state === "stopped" && "Stopped. Nothing was kept."}
     </div>
@@ -436,7 +443,10 @@ export function InterventionScreen() {
         {savedSummary && saved.record.isPending && !saved.needs && <Loading label="Opening the saved map" />}
         {saved.record.isError && <ErrorState error={saved.record.error} retry={() => void saved.record.refetch()} />}
         {savedSummary && saved.record.data && <p><a href={recordPath(savedSummary.id, saved.confirmed)} target="_blank" rel="noreferrer">Open this saved map’s JSON</a>: every check, margin and share, with the raw margins each share was worked out from.</p>}
+        <h3>The lab’s own runs</h3>
+        <RecordedRuns />
         <h3>The code</h3>
+        <p><Link to={guideHref("docs/concepts/activation-patching.md")}>Read the guide: Activation patching</Link>, with the arithmetic and what these runs showed.</p>
         <CodeExcerpt name="pair_checks" disclosureTitle="Checking that a pair of prompts can be patched" />
         <CodeExcerpt name="patch_hooks" disclosureTitle="Copying one activation from one run into another" />
         <CodeExcerpt name="restored_share" disclosureTitle="How much of the clean answer a patch brings back" />

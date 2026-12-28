@@ -163,6 +163,15 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: Right on the authored test queries with a 95% interval for the teacher, the keyword rule and each student, paired differences, what each kept, lost and copied of the teacher, and its size and time a query.
 - In the lab: A 2-billion-parameter local teacher and students of under a million parameters, on one seven-label task; one teacher and three seeds. See [Distillation](concepts/distillation.md).
 
+### Activation patching
+
+**Runs here.** Run a model on two prompts that differ in one fact, then copy one number-vector from the first run into the second and see whether the answer comes back.
+
+- Real-world name: Activation patching.
+- Where: Swap one activation (`/intervene`).
+- Measures: For every place in the residual stream, the attention and MLP outputs and the heads: the share of the clean answer's margin restored, with the raw margins; how different the two runs are; each head switched off by zero and mean ablation; on a copying-task run, a linear probe's held-out accuracy beside a shuffled-label control.
+- In the lab: The lab's own GPT of 2 to 6 layers on this computer's processor, one pair at a time or 50 written pairs averaged; GPT-2 and models served by Ollama are not patched. See [Activation patching](concepts/activation-patching.md).
+
 ### Training in batches
 
 **Runs here.** Train on several pieces of text at once instead of one at a time, so each update is steadier and the computer stays busy.

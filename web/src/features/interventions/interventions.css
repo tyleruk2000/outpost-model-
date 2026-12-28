@@ -34,3 +34,6 @@
 .intervene-pair > * { min-inline-size: 0; }
 .intervene-twin > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); }
 .intervene-twin[open] > summary { margin-block-end: var(--space-3); }
+/* The lab's own runs (section 9): prompts wrap at spaces and the long cells keep a readable width; the table scrolls inside its frame. */
+.intervene-recorded .intervene-quote { min-width: 14ch; overflow-wrap: normal; }
+.intervene-recorded .intervene-wide { min-width: 32ch; }

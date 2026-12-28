@@ -78,6 +78,18 @@ describe("architecture panel", () => {
     expect(second.parentElement).not.toHaveAttribute("open");
   });
 
+  it("links a layer to Swap one activation with the run and step kept", async () => {
+    const user = userEvent.setup();
+    setup({ primary });
+    const map = await screen.findByRole("region", { name: "Architecture map" });
+    await user.click(within(map).getByRole("button", { name: "Inspect Layer 1" }));
+    const layer = screen.getByText("Layer 1", { selector: "summary" }).parentElement!;
+    expect(within(layer).getByRole("link", { name: "Swap one activation" })).toHaveAttribute("href", `/intervene?run=${runId}&step=0`);
+    await user.click(within(map).getByRole("button", { name: "Inspect Vocabulary scores" }));
+    const scores = screen.getByText("Vocabulary scores", { selector: "summary" }).parentElement!;
+    expect(within(scores).queryByRole("link", { name: "Swap one activation" })).toBeNull();
+  });
+
   it("opens every ancestor and focuses the selected head with its own saved layer", async () => {
     const user = userEvent.setup();
     const { fetch } = setup({ primary });

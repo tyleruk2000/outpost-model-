@@ -6,7 +6,7 @@
  * letter shows the letter is linearly readable there, not that the model uses it there.
  */
 import { formatCount } from "../../components/format";
-import type { AverageResult, CopyingRun, CopyingTries, ProbeResult } from "./interventionsApi";
+import type { AverageResult, CopyingRun, CopyingTries, ProbeReason, ProbeResult } from "./interventionsApi";
 import { DOES_NOT_MATTER, MATTERS, three } from "./sentences";
 
 /** A probe "reads" the letter at a site when it names it in at least this share of the test pairs (this phase's call). */
@@ -49,7 +49,17 @@ export function averageWhereSentence(mean: number[][] | null, rows: string[], la
  * exactly one position, and at different positions.
  */
 export function averageMovedSentence(mean: number[][] | null, rows: string[], labels: string[]): string | null {
-  if (!mean) return null;
+  const moved = mean ? movedInside(mean) : null;
+  if (!mean || !moved) return null;
+  const { block, from: p, to: q } = moved;
+  return `${capital(rows[block]!)}, the mean reaches ${MATTERS} only at ${placeName(p, labels)}; ${rows[block + 1]}, only at ${placeName(q, labels)}, where it is ${three(mean[block + 1]![q]!)}. So, averaged over these pairs, inside block ${block} the position where copying brings the answer back moved from ${p} to ${q}.`;
+}
+
+/**
+ * The rule of `averageMovedSentence`: the first block where the row before it and the row after
+ * it each reach `MATTERS` (printed) at exactly one position, and at different positions. Null when none.
+ */
+export function movedInside(mean: number[][]): { block: number; from: number; to: number } | null {
   const only = (row: number[]) => {
     const found = row.flatMap((value, col) => printed(value) >= MATTERS ? [col] : []);
     return found.length === 1 ? found[0]! : null;
@@ -58,7 +68,7 @@ export function averageMovedSentence(mean: number[][] | null, rows: string[], la
     const p = only(mean[k - 1]!);
     const q = only(mean[k]!);
     if (p === null || q === null || p === q) continue;
-    return `${capital(rows[k - 1]!)}, the mean reaches ${MATTERS} only at ${placeName(p, labels)}; ${rows[k]}, only at ${placeName(q, labels)}, where it is ${three(mean[k]![q]!)}. So, averaged over these pairs, inside block ${k - 1} the position where copying brings the answer back moved from ${p} to ${q}.`;
+    return { block: k - 1, from: p, to: q };
   }
   return null;
 }
@@ -87,12 +97,13 @@ export function readsButNotNeeded(probe: ProbeResult, mean: number[][] | null): 
   return found.sort((a, b) => own(a) - own(b) || b.accuracy - a.accuracy || a.row - b.row || a.col - b.col).slice(0, 2);
 }
 
-export function readsSentence(cell: ProbeCell, probe: ProbeResult, residual: boolean): string {
+/** `averaged`: the share is the mean over the written pairs (section 8); otherwise it is this one pair's (section 6). */
+export function readsSentence(cell: ProbeCell, probe: ProbeResult, residual: boolean, averaged = true): string {
   const right = Math.round(cell.accuracy * probe.test.pairs);
   const where = `${capital(probe.rows[cell.row] ?? `layer ${cell.row}`)}, at ${placeName(cell.col, probe.position_labels)}`;
   const own = residual && cell.col === probe.label_position
     ? " This is the changed position: the letter’s own embedding is still in the stream here, carried by the residual connection." : "";
-  return `${where}, the probe names the changed letter in ${right} of ${probe.test.pairs} test pairs (${three(cell.accuracy)}), yet copying that vector into the corrupted run restores ${three(cell.share ?? 0)} on average: copying it alone brings almost none of the answer back.${own}`;
+  return `${where}, the probe names the changed letter in ${right} of ${probe.test.pairs} test pairs (${three(cell.accuracy)}), yet copying that vector into the corrupted run restores ${three(cell.share ?? 0)}${averaged ? " on average" : " for this pair"}: copying it alone brings almost none of the answer back.${own}`;
 }
 
 /** Where the probe reads the letter at all, when there is no average to set it beside. */
@@ -107,6 +118,15 @@ export function readsWhereSentence(probe: ProbeResult): string {
 export function controlSentence(probe: ProbeResult): string {
   const top = Math.max(...probe.control.flat());
   return `The control, the same probe trained on the same vectors with the labels shuffled, scores at most ${three(top)} at any site; chance is 1 in 26 (${three(probe.chance)}).`;
+}
+
+/** Why section 6 draws no probe map beside this pair's maps (the server's `probe_reason`; undefined: saved before the lab drew one). */
+export function probeAbsentSentence(reason: ProbeReason | null | undefined): string {
+  const which = "On a run trained on the lab’s copying text (section 8), a third map here shows how well a linear probe reads the changed letter at each site, for a pair of the written pairs’ shape.";
+  if (reason === "not_copying") return `${which} This run was not trained on that text, so no probe is drawn.`;
+  if (reason === "tokeniser") return `${which} This run’s tokeniser does not read each letter as one token, so no probe is drawn.`;
+  if (reason === "other_shape") return `${which} This pair is not of that shape (a newline, 8 different letters, the bar and the first 3 again, with the fourth letter changed to one not in the line), so its positions do not mean what they meant to the probe, and no probe is drawn. Check a pair the lab writes, in section 8, to see it.`;
+  return `${which} This map was saved before the lab drew one.`;
 }
 
 export const LINEARLY_READABLE = "A probe that names the letter at a site shows the letter is linearly readable there: a straight cut through the vectors separates the letters. It does not show that the model uses it there. Copying the vector, as the map above does, is what tests that.";

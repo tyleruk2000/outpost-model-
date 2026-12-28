@@ -51,6 +51,7 @@ CONCEPTS = [
     "agents-and-mcp",
     "an-ai-gateway",
     "agent-safety",
+    "activation-patching",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.
