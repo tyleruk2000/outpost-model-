@@ -293,3 +293,27 @@ def test_one_more_run_recomputes_only_the_figures_it_changes(monkeypatch):
     assert got["conditions"][warned]["against_clean"]["steered"]["n"] == 20
     monkeypatch.undo()
     assert got == summary.summarise(record)
+
+
+def test_two_readers_at_once_each_get_the_full_recompute():
+    """A page polls while another reader (a second page, or Stop) reads: each replaces the kept pieces.
+    A reader that finishes between another's lookup and its read must not make that read miss."""
+    conditions, cells = big_experiment()
+    cached = summary.Summaries()
+    older = {"conditions": conditions, "cells": cells[:-30]}
+    newer = {"conditions": conditions, "cells": cells}
+    cached.summary(older)
+
+    class Interleaved(dict):
+        fired = False
+
+        def __contains__(self, key):
+            found = dict.__contains__(self, key)
+            if found and not Interleaved.fired:
+                Interleaved.fired = True
+                assert cached.summary(newer) == summary.summarise(newer)  # the other reader finishes here
+            return found
+
+    cached._rows = Interleaved(cached._rows)
+    assert cached.summary(older) == summary.summarise(older)
+    assert Interleaved.fired

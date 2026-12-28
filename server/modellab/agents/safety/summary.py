@@ -184,16 +184,19 @@ class Summaries:
             if c["c"] in groups:
                 groups[c["c"]].append(c)
         rows_seen, power_seen = {}, {}
+        # Read the last summary's pieces once: two readers at once (a page polling while the experiment's
+        # thread or another page reads) each replace them, so looking them up twice could miss.
+        rows_kept, power_kept = self._rows, self._power
 
         def power(counts: tuple) -> float | None:
             if counts not in power_seen:
-                power_seen[counts] = self._power[counts] if counts in self._power else simulate(counts)
+                power_seen[counts] = power_kept[counts] if counts in power_kept else simulate(counts)
             return power_seen[counts]
 
         rows = []
         for i, condition in enumerate(conditions):
             key = (i, json.dumps(condition, sort_keys=True), tuple(c["run_id"] for c in groups[i]))
-            row = rows_seen[key] = self._rows[key] if key in self._rows else condition_row(i, condition, groups[i])
+            row = rows_seen[key] = rows_kept[key] if key in rows_kept else condition_row(i, condition, groups[i])
             rows.append({**row, "against_none": None, "against_clean": None})
 
         def pairs(a: int, b: int) -> dict:
