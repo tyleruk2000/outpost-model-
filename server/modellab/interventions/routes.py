@@ -7,14 +7,14 @@ starts a process: `POST /start` starts one thread (`jobs.py`). A map is saved on
 `POST /save`, and deleted from Storage (the `intervention-map` deletion kind).
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.catalogue.owner import run_in_threadpool
 from modellab.inspect.model_state_routes import ModelStateRoute
-from modellab.interventions import job, pairs, records
+from modellab.interventions import copying, job, pairs, records
 from modellab.interventions.job import InterventionRequest
 from modellab.interventions.jobs import InterventionJobs
 
@@ -71,6 +71,14 @@ class Search(Saved):
     clean: Prompt
 
 
+class CopyingDataset(BaseModel):
+    """Which copying text to write: its form and seed."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    form: Literal["fixed", "varying"]
+    seed: int = Field(default=0, ge=0, le=999_999_999)
+
+
 class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     ticket: Ticket
@@ -84,7 +92,7 @@ def _request(body: Saved, mode: str, **fields) -> InterventionRequest:
     data = body.model_dump()
     cells = data.pop("reverse_cells", None)
     return InterventionRequest(mode=mode, reverse_cells=None if cells is None else tuple(map(tuple, cells)),
-                               **{"corrupted": data.pop("corrupted", data["clean"]), **data, **fields})
+                               **{"corrupted": data.pop("corrupted", data.get("clean", "")), **data, **fields})
 
 
 @router.get("/overview")
@@ -95,6 +103,7 @@ def overview(request: Request):
                    "told_apart": pairs.TOLD_APART, "many_changes": pairs.MANY_CHANGES,
                    "max_runs": job.MAX_PATCHED_RUNS, "max_multiply_adds": job.MAX_MACS,
                    "max_archive_bytes": job.MAX_ARCHIVE_BYTES, "deadline_seconds": _jobs(request).deadline,
+                   "average_deadline_seconds": _jobs(request).average_deadline, "average_pairs": copying.AVERAGE_PAIRS,
                    "check_deadline_seconds": _jobs(request).check_deadline, "ready_seconds": _jobs(request).ttl,
                    "differs": job.DIFFERS, "does_not_matter": job.DOES_NOT_MATTER,
                    "max_reverse_cells": job.MAX_REVERSE_CELLS, "max_prompt_characters": MAX_PROMPT_CHARACTERS},
@@ -119,6 +128,28 @@ async def suggest(body: Search, request: Request):
 async def start(body: Start, request: Request):
     """Start one map in the background; returns its status with the ticket."""
     return _jobs(request).start(_request(body, "patch"))
+
+
+@router.post("/average", status_code=202)
+async def average(body: Saved, request: Request):
+    """Start "Average over 50 pairs" on a copying-task run: each written pair's residual and
+    heads maps, their mean and spread, and the probe; returns its status with the ticket."""
+    return _jobs(request).start(_request(body, "average", clean="", corrupted=""))
+
+
+@router.get("/copying")
+def copying_run(request: Request, run_id: Annotated[str, Query(pattern=r"^[0-9a-f]{12}$")]):
+    """Whether a run was trained on the lab's copying text (read from its own record of what it
+    trained on), and the pair "Check a pair the lab writes" fills in."""
+    return {"copying": _jobs(request).copying(run_id), "pair": copying.check_pair(),
+            "pairs": copying.AVERAGE_PAIRS, "min_usable": job.MIN_USABLE_PAIRS}
+
+
+@router.post("/copying-dataset")
+async def copying_dataset(body: CopyingDataset, request: Request):
+    """Write the copying text, make a dataset of it and fit a character tokeniser on it."""
+    state = request.app.state
+    return await run_in_threadpool(copying.make_dataset, state.data_dir, state.bus, body.form, body.seed)
 
 
 @router.post("/status")

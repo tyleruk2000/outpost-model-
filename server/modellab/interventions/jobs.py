@@ -28,7 +28,7 @@ import logging
 import os
 import threading
 from contextlib import ExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from secrets import compare_digest, token_urlsafe
 from time import monotonic
@@ -39,6 +39,7 @@ from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.inspect import checkpoint
 from modellab.inspect.model_prompt_provider import DEADLINE_SECONDS as CHECK_DEADLINE_SECONDS
+from modellab.interventions import copying
 from modellab.interventions import job as calculation_module
 from modellab.interventions import records
 from modellab.interventions.job import InterventionCalculation, InterventionRequest
@@ -55,6 +56,8 @@ logger = logging.getLogger("modellab")
 # 5.1 to 5.8 s. The limit is four times the slowest of five (the design's rule), 73 s,
 # rounded up to 75.
 DEADLINE_SECONDS = 75.0
+# "Average over 50 pairs" on a copying-task run: MEASURED BELOW (phase 4).
+AVERAGE_DEADLINE_SECONDS = 240.0
 READY_TTL = 120.0  # seconds a finished map is held for Save (as the microscope's projections)
 
 RUNNING, STOPPING = "running", "stopping"
@@ -167,12 +170,14 @@ class _Job:
 class InterventionJobs:
     """The most recent patching job of this lab: running, ready to save, saved, stopped or failed."""
 
-    def __init__(self, data_dir, *, deadline: float = DEADLINE_SECONDS, ttl: float = READY_TTL,
+    def __init__(self, data_dir, *, deadline: float = DEADLINE_SECONDS, average_deadline: float = AVERAGE_DEADLINE_SECONDS,
+                 ttl: float = READY_TTL,
                  check_deadline: float = CHECK_DEADLINE_SECONDS, clock=monotonic, training=None):
         """`training()` says whether a training run is working now: recorded beside a map,
         not refused (the map reads one save into memory and writes nothing a run reads)."""
         self.data_dir = Path(data_dir)
         self.deadline = deadline
+        self.average_deadline = average_deadline
         self.ttl = ttl
         self.check_deadline = check_deadline
         self.clock = clock
@@ -195,10 +200,18 @@ class InterventionJobs:
 
     def start(self, request: InterventionRequest) -> dict:
         """Take the saved-state slot and start one map in the background; return its status with the ticket."""
-        if request.mode != "patch":
-            raise LabError("intervention_bad_request", "A background job draws the maps (mode patch).",
-                           "Check a pair with the check route.", status=422)
+        if request.mode not in ("patch", "average"):
+            raise LabError("intervention_bad_request", "A background job draws the maps (mode patch) or averages "
+                           "them over written pairs (mode average).", "Check a pair with the check route.",
+                           status=422)
         config, private = _admissible(self.data_dir, request)
+        if request.mode == "average":
+            found = self.copying(request.run_id)
+            if found is None:
+                raise LabError("intervention_not_copying", "This run was not trained on the lab's copying text, so "
+                               "the lab's written pairs mean nothing to it.", "Make the copying dataset in section 8, "
+                               "train a run on it, then average over that run.", status=409)
+            request = replace(request, copying=found)
         with self._lock:
             if self._closed:
                 raise _closed()
@@ -211,7 +224,8 @@ class InterventionJobs:
             prior = self._job
             try:
                 now = self.clock()
-                job = _Job(request, token_urlsafe(24), private, config, now, now + self.deadline,
+                limit = self.average_deadline if request.mode == "average" else self.deadline
+                job = _Job(request, token_urlsafe(24), private, config, now, now + limit,
                            training_at_start=training)
                 calculation = InterventionCalculation(request, progress=lambda done, total, stage:
                                                       self._progress(job, done, total, stage))
@@ -228,6 +242,16 @@ class InterventionJobs:
             if prior is not None:
                 prior.result = None  # a newer job replaces a finished map that was not saved
             return self._status(job)
+
+    def copying(self, run_id: str) -> dict | None:
+        """The copying form and seed a run was trained on (`copying.provenance`), or None."""
+        from modellab.training.runs import RunStore
+
+        try:
+            run = RunStore(self.data_dir).get(run_id, measure=False, recover_placed=False)
+        except (LabError, OSError, ValueError):
+            return None
+        return copying.provenance(run.config) if run.kind == "gpt" else None
 
     def _training(self) -> bool | None:
         """Whether a training run is working now; None when that cannot be read (it is only recorded)."""
@@ -284,7 +308,7 @@ class InterventionJobs:
                     error = _failed()
                 # A refused pair is ready too: its checks are the result, and there is no map to save.
                 job.state, job.error, job.result = state, error, result
-                if state == READY and result is not None and "conditions" in result:
+                if state == READY and result is not None and "conditions" in result and "maps" in result:
                     self._last = {"seconds": result["conditions"]["seconds"],
                                   "multiply_adds": result.get("plan", {}).get("multiply_adds"),
                                   "threads": result["conditions"]["threads"]}
@@ -302,12 +326,13 @@ class InterventionJobs:
     def _status(self, job: _Job) -> dict:
         now = job.ended if job.ended is not None else self.clock()
         status = {"ticket": job.ticket, "state": job.state, "stage": job.stage, "done": job.done,
-                  "total": job.total, "elapsed_seconds": now - job.started, "deadline_seconds": self.deadline,
+                  "total": job.total, "elapsed_seconds": now - job.started, "deadline_seconds": job.deadline - job.started,
                   "holds_saved_state_slot": job.worker is not None}
         if job.ended is not None:
             status["kept_seconds"] = max(0.0, job.ended + self.ttl - self.clock())
         if job.state == TIMED_OUT:
-            message = (f"The map passed this lesson's time limit of {self.deadline:.0f} seconds after "
+            what = "average" if job.request.mode == "average" else "map"
+            message = (f"The {what} passed this lesson's time limit of {job.deadline - job.started:.0f} seconds after "
                        f"{now - job.started:.1f} seconds, so it stopped. Nothing was kept.")
             hint = "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."
             if job.load_at_end is not None:

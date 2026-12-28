@@ -130,6 +130,7 @@ TITLES: dict[str, str] = {
     "patch_hooks": "Copying one activation from one run into another",
     "restored_share": "How much of the clean answer a patch brings back",
     "pair_checks": "Checking that a pair of prompts can be patched",
+    "linear_probe": "Training a linear probe to read a letter from activations",
 }
 
 REQUIRED: list[str] = list(TITLES)
