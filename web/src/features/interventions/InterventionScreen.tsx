@@ -384,7 +384,7 @@ export function InterventionScreen() {
       <p>This is <GlossaryTerm term="Activation patching">activation patching</GlossaryTerm>. Each place a <GlossaryTerm term="Vector">vector</GlossaryTerm> can be read or replaced is a <GlossaryTerm term="Site (in a model)">site</GlossaryTerm>; each map below shows, for every site, the <GlossaryTerm term="Restored share (fraction of the logit difference restored)">restored share</GlossaryTerm>: how much of the clean answer’s margin came back when only that one vector was copied.</p>
 
       <Section id="intervene-choose" number={1} title="Choose a saved model">
-        <p>Every number on this page comes from runs of this saved step on this computer’s processor.</p>
+        <p>Every number in sections 2 to 8 comes from runs of this saved step on this computer’s processor; section 9 also shows the lab’s own recorded runs.</p>
         {runsQuery.isError ? <ErrorState error={runsQuery.error} retry={() => void runsQuery.refetch()} />
           : runsQuery.isPending ? <Loading label="Reading your saved GPT runs" />
           : !run ? <Empty title="No saved GPT yet" hint="Train one on Train: once it has saved a step, it can be patched here." action={<Link className="button" to="/train/lesson">Train a GPT</Link>} />

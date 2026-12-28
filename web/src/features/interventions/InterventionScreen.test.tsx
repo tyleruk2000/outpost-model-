@@ -84,6 +84,8 @@ it("opens without running the model: only the step's identity is read until a bu
   // The first full drawing of the screen in a test process loads its chunks: wait longer than the default.
   await screen.findByText(new RegExp(`^Step 40, revision ${source.revision.slice(0, 12)}: 2 layers, 2 heads, 32 wide`), {}, { timeout: 5000 });
   expect(sent(net).filter(call => call.startsWith("POST "))).toEqual([`POST /api/runs/${RUN}/model-state`]);
+  // Section 9 also shows the lab's own recorded runs, so section 1 does not claim every number on the page.
+  expect(screen.getByText("Every number in sections 2 to 8 comes from runs of this saved step on this computer’s processor; section 9 also shows the lab’s own recorded runs.")).toBeInTheDocument();
   expectEveryControlExplained();
   await expectGlossaryAtFirstUseSoon();
 });
