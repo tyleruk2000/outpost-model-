@@ -453,14 +453,14 @@ it("draws the run opened beside the same task by the other method: two lanes, to
   fakeFetch(pairRoutes());
   open(pair.code_mode);
   const flow = await screen.findByRole("group", { name: /^The steps of this run: / });
-  expect(screen.getByText("The two runs are from the same batch, on the same seed.")).toBeVisible();
+  expect(screen.getByText(/^The two runs are from the same batch, on the same seed\. Matched on the task and its question, the model and its digest, .* One pair’s times do not show which method is faster/)).toBeVisible();
   const [loop, code] = within(flow).getAllByRole("group");
   expect(loop).toHaveAccessibleName("Tool calls");
   expect(code).toHaveAccessibleName("Code mode");
   expect(within(loop!).getAllByRole("button", { name: /^Model call\./ })).toHaveLength(3);
   expect(within(code!).getAllByRole("button", { name: /^Model call\./ })).toHaveLength(2);
   expect(within(loop!).getAllByRole("button", { name: /^Tool\. get_run\(/ })).toHaveLength(3);
-  const tools = within(code!).getByRole("button", { name: /^Tool\. The program’s tool calls\. Done\. list_datasets, list_runs, get_run, get_run, get_run\. Ran 5 times\./ });
+  const tools = within(code!).getByRole("button", { name: /^Tool\. The program’s tool calls\. Done\. 5 calls: list_datasets, list_runs, get_run, get_run, get_run\./ });
   const total = (words: RegExp) => screen.getByText((_, el) => el?.className === "pf__total" && words.test(el.textContent ?? ""));
   expect(total(/^Tool calls, the whole run: model calls: 3; MCP tool calls: 5; time on the lab’s clock: /)).toBeVisible();
   expect(total(/^Code mode, the whole run: model calls: 2; MCP tool calls: 5; time on the lab’s clock: /)).toBeVisible();

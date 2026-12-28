@@ -12,7 +12,7 @@ import type { RunSummary } from "./api";
 import type { McpMethod, McpRecord } from "./mcpApi";
 import fixture from "./mcpFixture.json";
 import flows from "./mcpFlowFixture.json";
-import { mcpFlow, mcpPair, partnerOf } from "./mcpFlow";
+import { mcpFlow, mcpPair, partnerDiffers, partnerOf } from "./mcpFlow";
 
 const runs = fixture.runs as unknown as Record<string, McpRecord>;
 const both = flows.both as unknown as Record<McpMethod, McpRecord>;
@@ -37,7 +37,7 @@ describe("mcpFlow", () => {
       // Tool calls: one box a tool request. Code mode: one box for each program's tool calls.
       const tools = run.steps.filter(s => s.kind === "tool");
       if (run.pattern === "tool_loop") expect(flow.nodes.filter(n => n.kind === "tool").length, name).toBe(tools.length + 1);
-      else expect(flow.nodes.filter(n => n.label === "The program’s tool calls").reduce((t, n) => t + n.rounds!, 0), name).toBe(tools.length);
+      else expect(Object.values(flow.boxes).reduce((t, b) => t + (b.kind === "program_tools" ? b.steps.length : 0), 0), name).toBe(tools.length);
     }
   });
 
@@ -71,7 +71,9 @@ describe("mcpFlow", () => {
     expect(node(flow, "program-1").stateNote).toBeUndefined();
     const tools = node(flow, "program-1-tools");
     const added = run.steps.filter(s => s.kind === "tool").reduce((t, s) => t + exchange(run, (s as { mcp: number }).mcp).ms, 0);
-    expect(tools).toMatchObject({ rounds: 5, state: "done", stateNote: "list_datasets, list_runs, get_run, get_run, get_run",
+    // Five different calls, not one call run five times: a count in words, not the component's "Ran 5 times".
+    expect(tools.rounds).toBeUndefined();
+    expect(tools).toMatchObject({ state: "done", stateNote: "5 calls: list_datasets, list_runs, get_run, get_run, get_run",
       figures: [{ label: "time, added up", value: Math.round(added * 10) / 10, basis: "worked_out" }] });
     expect(flow.edges.map(e => [e.from, e.to, e.label])).toContainEqual(["program-1", "program-1-tools", "its tool calls"]);
     expect(flow.edges.map(e => [e.from, e.to, e.label])).toContainEqual(["program-1-tools", "call-2", "only what it printed"]);
@@ -89,7 +91,7 @@ describe("mcpFlow", () => {
     expect(code.edges.find(e => e.from === "program-1")!.label).toBe("how it ended");
     // The saved runs' other endings.
     expect(node(mcpFlow(runs.code_limit!), "program-1").stateNote).toBe("Stopped at a limit (steps)");
-    expect(node(mcpFlow(runs.code_error!), "program-1-tools")).toMatchObject({ state: "failed", stateNote: "Ran, the MCP server reported an error" });
+    expect(node(mcpFlow(runs.code_error!), "program-1-tools")).toMatchObject({ state: "failed", stateNote: "1 call; Ran, the MCP server reported an error" });
     expect(node(mcpFlow(runs.code_stopped!), "program-1")).toMatchObject({ state: "stopped", stateNote: "Stop was pressed" });
     const none = mcpFlow(runs.code_no_program!);
     expect(node(none, "program-1")).toMatchObject({ state: "skipped", label: "The host looks for a program in call 1’s reply" });
@@ -145,6 +147,18 @@ describe("the pair", () => {
     // While a batch runs, its tool-calls run has no partner yet; its code-mode run has the finished one.
     const codeLive = live.find(r => r.record.pattern === "code_mode")!.record;
     expect(partnerOf(codeLive, summaries, { sameBatch: true })!.id).toBe(both.tool_loop.id);
+  });
+
+  it("a partner found by the list is checked on its record: another digest, question, tool list or server version is named, not drawn", () => {
+    expect(partnerDiffers(both.code_mode, both.tool_loop)).toEqual([]);
+    const pulled = { ...both.tool_loop, model: { ...both.tool_loop.model, digest: "e".repeat(64) } };
+    expect(partnerDiffers(both.code_mode, pulled)).toEqual(["the model’s digest"]);
+    const asked = { ...both.tool_loop, task: { ...both.tool_loop.task, question: "Another question?" } };
+    expect(partnerDiffers(both.code_mode, asked)).toEqual(["the question"]);
+    const listed = { ...both.tool_loop, mcp: { ...both.tool_loop.mcp!, tools: both.tool_loop.mcp!.tools.slice(1) } };
+    expect(partnerDiffers(both.code_mode, listed)).toEqual(["the tools the server listed"]);
+    const version = { ...both.tool_loop, mcp: { ...both.tool_loop.mcp!, server: { ...both.tool_loop.mcp!.server, version: "0.0.0-other" } } };
+    expect(partnerDiffers(both.code_mode, version)).toEqual(["the server’s version"]);
   });
 
   it("two lanes, tool calls first, that share only the listing, so they start on the same row", () => {

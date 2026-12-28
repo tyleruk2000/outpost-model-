@@ -322,7 +322,9 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
 test("keeps the MCP tab's pair of flows within 390 px when text is wider", async ({ page, baseURL }) => {
   // Two batches of both methods made by the server against the scripted fake (server/tests/test_agents_mcp_flow_fixture.py).
   const flows = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFlowFixture.json", import.meta.url), "utf-8"));
-  const saved = [...Object.values(flows.both), ...Object.values(flows.refusals)] as { id: string }[];
+  // A tool with a long one-word name, in the flow and in the list's Discover row (a copy of a saved run, renamed).
+  const long = { ...JSON.parse(JSON.stringify(flows.refusals.tool_loop).replaceAll("get_run", "get_training_run_with_every_measurement_recorded")), id: "long-tool-name-run" };
+  const saved = [...Object.values(flows.both), ...Object.values(flows.refusals), long] as { id: string }[];
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const { wide, check } = checker(page);
@@ -341,6 +343,13 @@ test("keeps the MCP tab's pair of flows within 390 px when text is wider", async
   await page.goto(`/agents/mcp?run=${flows.refusals.tool_loop.id}`);
   await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Code\. Program, round 1\. Failed\./ })).toBeVisible();
   await check("/agents/mcp, the pair with refusals");
+  await page.goto(`/agents/mcp?run=${long.id}`);
+  await expect(page.getByRole("button", { name: /^Tool\. get_training_run_with_every_measurement_recorded\(/ }).first()).toBeVisible();
+  for (const size of ["100%", "200%"]) {
+    const tag = await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+    await check(`/agents/mcp, a long tool name at ${size}`);
+    await tag.evaluate(node => node.remove());
+  }
   expect(wide).toEqual([]);
 });
 

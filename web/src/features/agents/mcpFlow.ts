@@ -142,9 +142,10 @@ export function mcpFlow(record: McpRecord, { prefix = "", method }: McpFlowOptio
         const timed = made.map(([s]) => s.mcp != null ? exchanges.get(s.mcp)?.ms : undefined).filter((ms): ms is number => ms != null);
         label = "its tool calls";
         follow(add(`program-${i}-tools`, { label: "The program’s tool calls", kind: "tool", state: failed.length ? "failed" : "done",
-          stateNote: failed.length ? `${verdictWord[failed[0]![0].verdict]}${failed.length > 1 ? `, and ${failed.length - 1} more` : ""}`
-            : `${made.map(([s]) => s.tool).join(", ")}`,
-          rounds: made.length,
+          // A count in words: "Ran 5 times" (the component's `rounds`) would say one call ran five times.
+          stateNote: `${made.length === 1 ? "1 call" : `${made.length} calls`}${failed.length
+            ? `; ${verdictWord[failed[0]![0].verdict]}${failed.length > 1 ? `, and ${failed.length - 1} more` : ""}`
+            : `: ${made.map(([s]) => s.tool).join(", ")}`}`,
           ...(timed.length ? { figures: [{ label: "time, added up", value: round1(timed.reduce((a, b) => a + b, 0)), unit: "ms", basis: "worked_out" }] } : {}) },
         { kind: "program_tools", program: i, steps: made.map(([, j]) => j) }));
       }
@@ -226,7 +227,7 @@ const sameSettings = (a: object, b: object) => {
  * The saved run of the same task by the other method that can be put beside this one: the same
  * task, model, server, settings and seed (as the comparison groups runs, plus the seed), not
  * running. One from the same batch first (a batch of both methods runs each seed by both), else
- * the newest. The model's digest is not in the list: the screen checks it on the record it opens.
+ * the newest. What the list does not hold is checked on the record it opens (`partnerDiffers`).
  */
 export function partnerOf(record: McpRecord, runs: readonly RunSummary[], { sameBatch = false } = {}): RunSummary | undefined {
   const candidates = runs.filter(r => r.kind === "mcp" && r.id !== record.id && r.state !== "running" && methodOf(r) !== record.pattern
@@ -235,6 +236,22 @@ export function partnerOf(record: McpRecord, runs: readonly RunSummary[], { same
   const batch = candidates.filter(r => r.group === record.group);
   if (sameBatch) return batch[0];
   return batch[0] ?? [...candidates].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+}
+
+/**
+ * What the list of runs cannot show and the two records must agree on before they are drawn
+ * together: the model's digest (a re-pull under the same name is another model), the task's
+ * question, the tools the server listed and the server's version. Empty when they agree.
+ */
+export function partnerDiffers(record: McpRecord, other: McpRecord): string[] {
+  const words: string[] = [];
+  if (other.model.digest !== record.model.digest) words.push("the model’s digest");
+  const question = (r: McpRecord) => (r.task as { question?: string }).question ?? null;
+  if (question(other) !== question(record)) words.push("the question");
+  const tools = (r: McpRecord) => JSON.stringify([...(r.mcp?.tools ?? [])].sort());
+  if (tools(other) !== tools(record)) words.push("the tools the server listed");
+  if ((other.mcp?.server?.version ?? null) !== (record.mcp?.server?.version ?? null)) words.push("the server’s version");
+  return words;
 }
 
 /** Two lanes, tool calls first; only "discover" is shared, so they start on the same row. */

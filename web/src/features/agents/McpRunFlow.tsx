@@ -16,7 +16,7 @@ import { shortId } from "../../components/recordNames";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { type RunSummary, useRun } from "./api";
 import { isTool, type McpMethod, type McpRecord, type McpToolStep, type ProgramStep } from "./mcpApi";
-import { type McpBox, mcpPair, partnerOf } from "./mcpFlow";
+import { type McpBox, mcpPair, partnerDiffers, partnerOf } from "./mcpFlow";
 import { count, ms, verdictWord } from "./shared";
 
 /** The id of a row of the MCP run's list: "discover", the step's place in `record.steps`, or "end". The flow's detail links here. */
@@ -113,9 +113,10 @@ export interface McpRunFlowProps {
 export function McpRunFlow({ record, runs, methods, label, inList = false, sameBatch = false, onInspect, onOpen }: McpRunFlowProps) {
   const partnerId = partnerOf(record, runs, { sameBatch })?.id;
   const partner = useRun(partnerId);
-  // The model's digest is not in the list of runs: a partner of another digest is not put beside it.
-  const other = partner.data && partner.data.id === partnerId && (partner.data as unknown as McpRecord).model.digest === record.model.digest
-    ? partner.data as unknown as McpRecord : undefined;
+  // The list of runs has no digest, question or tool list: a partner whose record differs in one is not put beside it.
+  const theirs = partner.data && partner.data.id === partnerId ? partner.data as unknown as McpRecord : undefined;
+  const differs = theirs ? partnerDiffers(record, theirs) : [];
+  const other = theirs && !differs.length ? theirs : undefined;
   const records = useMemo(() => other ? [record, other] : [record], [record, other]);
   const lanes = useMemo(() => mcpPair(records, methods), [records, methods]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -124,10 +125,17 @@ export function McpRunFlow({ record, runs, methods, label, inList = false, sameB
   useEffect(() => { setSelected(opening ? flowKey(at, opening, true) : null); }, [record.id, lanes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (partnerId && partner.isPending) return <Loading label="Opening the same task by the other method" />;
   if (partnerId && partner.isError) return <ErrorState error={partner.error} retry={() => void partner.refetch()} />;
-  const otherWords = !other ? (sameBatch ? "" : ` No saved run by ${methods[record.pattern === "tool_loop" ? "code_mode" : "tool_loop"]?.title.toLowerCase() ?? "the other method"} has the same task, model, server, settings and seed yet: run Both to draw the two side by side.`)
-    : other.group === record.group ? " The two runs are from the same batch, on the same seed." : " The other run is from another batch with the same task, model, server, settings and seed.";
+  const otherMethod = methods[record.pattern === "tool_loop" ? "code_mode" : "tool_loop"]?.title.toLowerCase() ?? "the other method";
+  const matched = "Matched on the task and its question, the model and its digest, the server and the tools it listed, the settings and the seed.";
+  // One pair's times say nothing about which method is faster in general: section 7 compares the saved runs of both methods.
+  const onePair = "One pair’s times do not show which method is faster; section 7 compares the saved runs of both methods.";
+  const otherWords = differs.length ? `The newest saved run by ${otherMethod} with the same task, model, server, settings and seed differs in ${
+    differs.join(" and ")}, so it is not drawn beside this one.`
+    : !other ? (sameBatch ? "" : `No saved run by ${otherMethod} has the same task, model, server, settings and seed yet: run Both to draw the two side by side.`)
+      : other.group === record.group ? `The two runs are from the same batch, on the same seed. ${matched} ${onePair}`
+        : `The other run is from another batch, made at another time: its times also depend on what else the computer was doing then. ${matched} ${onePair}`;
   return <div className="ag-stack">
-    {otherWords && <p className="ag-note">{otherWords.trim()}</p>}
+    {otherWords && <p className="ag-note">{otherWords}</p>}
     <ProcessFlow label={label} lanes={lanes.map(({ title, record: flow }) => ({ title, record: flow }))} selected={selected} onSelect={setSelected}
       detail={(node, lane) => <BoxDetail box={lanes[lane]?.record.boxes[node.id]} run={lanes[lane]!.run} opened={lanes[lane]!.run.id === record.id}
         inList={inList} onInspect={onInspect} onOpen={onOpen} />} />

@@ -86,6 +86,9 @@ def _shape(record: dict) -> dict:
 def test_the_mcp_flow_fixture_is_made_by_the_server_against_the_fake(agents):
     lab, fake = agents
     made = _make(lab, fake)
+    # No machine's folder in what is saved in the repository.
+    text = json.dumps(made)
+    assert str(lab.data_dir) not in text and "/private/" not in text and "/Users/" not in text and "/home/" not in text
     both, refusals = made["both"], made["refusals"]
     assert [r["pattern"] for r in both.values()] == ["tool_loop", "code_mode"]
     assert both["tool_loop"]["group"] == both["code_mode"]["group"]
