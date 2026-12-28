@@ -1251,6 +1251,19 @@ session the owner allows and quotes it with the date; any that cannot be sourced
 6. **Sources** (docs). The outside claims read in a session the owner allows and quoted
    with dates, or dropped; the mechanism names kept or removed accordingly.
 
+   **Not done (28 December 2026), and it cannot be done without connecting out.** No outside
+   source has been read, so none is quoted: the page, the guide, the Map card and the
+   engineering-patterns entry cite no paper and name no mechanism (no "circuit", "induction
+   head", "previous-token head" or "causal tracing"; `test_activation_patching_guide.py` and
+   `RecordedRuns.test.tsx` reject them). The lesson
+   stands on the lab's own measurements alone. What phase 6 would add, in a session the
+   owner allows: each claim under "Outside claims" read and quoted with its date, or dropped;
+   the names' origin, so that decision 10's mechanism names could appear where phase 4's rule
+   holds on the measured attention patterns (they do not now, on one seed of three); the
+   noising and denoising terms for the two directions of patching; Hewitt and Liang's control
+   tasks beside the lab's shuffled-label control; and GPT-2's GELU, which bears on decision 4.
+   Without it, the ticket can be judged on phases 1 to 5.
+
 **As built, phase 5 (28 December 2026, not yet reviewed by a second agent):**
 
 - *Section 6's third map.* A map (Patch every place) on a run whose record says it trained on
@@ -1289,6 +1302,40 @@ session the owner allows and quotes it with the date; any that cannot be sourced
   to the wrong file on the Mac's case-insensitive disk.
 - *Not done.* Phase 6 (no outside source read: nothing may connect out); the acceptance review
   by a second agent; a quiet-machine rerun of the evidence.
+
+**Review of phase 5 (28 December 2026, a second agent).** Every number on section 9 and in the
+guide was worked out again from `interventionsEvidence.json` by the reviewer's own script and
+agrees; the sentences say where copying worked for these six Tiny runs on these written pairs,
+not how a model copies. Fixed in the branch:
+- *The limit followed the pair's text, not the plan.* A written-shape pair on a copying run
+  whose tokeniser does not read one letter a token drew no probe but took 240 s. The plan now
+  sets the job's limit once `prepare` has read the tokeniser (`InterventionCalculation(planned=)`,
+  `InterventionJobs._planned`); still reported from the stored `limit`. New tests stop a map,
+  time it out (past 75 s it carries on, past 240 s it stops, saying 240) and shut the lab down
+  with the probe running; each fails with a planted leaked slot or a stuck busy flag. (A slot
+  merely not released by `with lease` is released anyway when the generator is collected, so
+  the plant keeps a reference.)
+- *Times without their load.* The page's and the guide's training minutes are gone (the record
+  keeps them beside their loads); the guide test allows no figure taken from a time.
+- *Said now:* the size (Tiny, 2 layers, 2 heads, 64 wide) and "six runs of one task at one size";
+  the probe on the page as well as in the guide, with chance (1 in 26, 0.038), its control and
+  that reading is not use. The guide test compares whole table rows, the Tiny and Small lines
+  and the chance; three planted figures (0.996, 0.058, 1.984) and the width each fail it.
+- *The Small run.* The search's three offers were all last-token changes, whose map restores
+  1.000 at the last position by construction. The page keeps that map, saying it shows nothing
+  about how the model answers and is there because it is what the search offered. The builder's
+  question (is there a prose pair that passes every check?) was answered: on the same run,
+  retrained (validation loss 1.9841141819953918, identical), every one-character change of the
+  three clean prompts at every position but the last, over 56 characters, gave 593 of 3,960
+  passing every check (153, 214 and 226; e.g. "the kettle pull", gap 4.08, and "Being ready is
+  not the game as", gap 1.12). The writer now checks every one-letter change (lower case) at least
+  3 positions before the last, 101 of 1,325 passing, and maps the largest gap, "the kettle qull"
+  (position 11, gap 6.422): copying restores 1.000 at position 11 after the embeddings and 0.904
+  to 1.010 at position 14 after each block. The record was remade by its writer (33 minutes at
+  load 18 to 35); every earlier entry is the same but for its times and loads.
+- *Not fixed, outside this phase:* at twice the text size at 390 px a `Heatmap`'s row labels
+  overlap each other beside its few-pixel rows (the shared component's labels scale, its rows do
+  not); the readout and the table twin hold every value. The same in sections 5 to 8.
 
 Order: 1, 2, then 3 and 4 in either order (3 needs only 2's fixture), then 5, then 6.
 Phase 6 can be skipped and the lesson stands on measurements alone. **Outside order
