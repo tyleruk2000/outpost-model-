@@ -24,7 +24,7 @@ export function WherePanel() {
   return <section className="edge-section" aria-labelledby="edge-where-heading">
     <h2 id="edge-where-heading">Where a model can run</h2>
     <p>A team adding a small model to a notes app, say one that suggests how a sentence goes on, must decide where it runs: on the person’s own device, on a server in a city near them, or in one large data centre far away. Each place changes how long the person waits before the first word, what the first request after a quiet spell costs, and how much of the model fits. Running it close to the person is <GlossaryTerm term="Edge inference">edge inference</GlossaryTerm>.</p>
-    <p>This page measures the machine’s own work on this computer, on a GPT you trained: its <GlossaryTerm term="Time to first token">time to first token</GlossaryTerm>, its later tokens a second, a <GlossaryTerm term="Cold start">cold start</GlossaryTerm> in three rungs, its memory, and what storing it in fewer bits changes. It cannot measure the network between the person and the machine; the last part of the page says which parts of the wait it leaves out.</p>
+    <p>This page measures the machine’s own work on this computer, on a GPT you trained: its <GlossaryTerm term="Time to first token">time to first token</GlossaryTerm>, its later tokens a second, a <GlossaryTerm term="Cold start">cold start</GlossaryTerm> in three rungs, its memory, and what storing it in fewer bits changes. It cannot measure the network between the person and the machine; under a saved bench, “Near or far” says which parts of the wait it leaves out.</p>
     <figure className="edge-places">
       <svg viewBox="0 0 720 230" role="img" aria-labelledby="edge-places-title edge-places-description">
         <title id="edge-places-title">Illustration: three places a model can run</title>
@@ -45,7 +45,7 @@ export function WherePanel() {
           </g>;
         })}
       </svg>
-      <figcaption className="edge-caption">Illustration, not to scale. Only the green part is measured on this page, and only on this computer.</figcaption>
+      <figcaption className="edge-caption">Illustration, not to scale. Only the inner boxes, “the machine’s work”, are measured on this page, and only on this computer.</figcaption>
     </figure>
     <TableScroll label="The three places, as a table">
       <table className="data-table teaching-table">

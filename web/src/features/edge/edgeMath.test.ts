@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./edgeFixture.json";
 import type { Bench } from "./edgeApi";
-import { dominantRung, fromNothing, ladder, median, ms, parseRoundTrip, speed, spread, withRoundTrip } from "./edgeMath";
+import { dominantRung, fromNothing, ladder, median, ms, msSpread, parseRoundTrip, speed, spread, withRoundTrip } from "./edgeMath";
 
 const bench = fixture.bench as unknown as Bench;
 const f32 = bench.variants.find(variant => variant.id === "f32")!;
@@ -13,6 +13,12 @@ describe("medians and ranges worked out from the raw rows", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 3, 2])).toBe(2.5);
     expect(spread([5, 1, 3])).toEqual({ median: 3, min: 1, max: 5, count: 3 });
+  });
+
+  it("says how many values a median is of, and that one value is no median", () => {
+    expect(msSpread({ median: 15.5, min: 14.9, max: 16.1, count: 2 })).toBe("15.5 ms (14.9 to 16.1, 2 values)");
+    expect(msSpread({ median: 15.5, min: 15.5, max: 15.5, count: 1 })).toBe("15.5 ms (one value)");
+    expect(msSpread({ median: 1234.4, min: 1234.4, max: 1234.4, count: 1 }, "tokens a second")).toBe("1,234 tokens a second (one value)");
   });
 
   it("recomputes every rung of the saved ladder from its repetitions", () => {

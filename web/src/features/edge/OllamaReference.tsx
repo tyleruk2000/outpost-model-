@@ -21,7 +21,7 @@ export function ReferenceFigures({ reply }: { reply: OllamaReferenceReply }) {
   const rate = ollamaTokensPerSecond(reply.metrics);
   const memory = reply.memory_after ?? reply.memory_before;
   const rows: [string, string, string][] = [
-    ["Load time (load_duration)", `${nanoseconds(reply.metrics.load_duration)}. ${reply.loaded_before ? "Ollama listed the model as loaded before the reply" : "Ollama did not list the model as loaded before the reply"}; Ollama can load a model again for a reply that asks for other options, which this time shows.`, "Reported by Ollama"],
+    ["Load time (load_duration)", `${nanoseconds(reply.metrics.load_duration)}. ${reply.loaded_before ? "Ollama listed the model as loaded before the reply" : "Ollama did not list the model as loaded before the reply"}. Listed or not, this load time is Ollama’s own figure for this reply.`, "Reported by Ollama"],
     ["Reading the prompt (prompt_eval_duration)", `${nanoseconds(reply.metrics.prompt_eval_duration)} for ${reply.metrics.prompt_eval_count === null ? "a number of tokens it did not report" : `${formatCount(reply.metrics.prompt_eval_count)} tokens`}`, "Reported by Ollama"],
     ["Tokens written a second (eval_count over eval_duration)", rate === null ? "Not reported" : `${formatCount(Math.round(rate))} (${formatCount(reply.metrics.eval_count ?? 0)} tokens in ${nanoseconds(reply.metrics.eval_duration)})`, "Worked out from figures reported by Ollama"],
     ["Whole reply (total_duration)", nanoseconds(reply.metrics.total_duration), "Reported by Ollama"],

@@ -128,9 +128,9 @@ export function ms(value: number): string {
   return `${Number(value.toPrecision(3)).toString()} ms`;
 }
 
-/** A median with its range: "15.5 ms (14.9 to 16.1, 2 runs)". */
+/** A median with its range and count: "15.5 ms (14.9 to 16.1, 2 values)"; a single value says so. */
 export function msSpread(value: Spread, unit: "ms" | "tokens a second" = "ms"): string {
   const show = (n: number) => unit === "ms" ? ms(n).replace(/ ms$/, "") : Math.round(n).toLocaleString("en-GB");
   const middle = unit === "ms" ? ms(value.median) : `${show(value.median)} tokens a second`;
-  return value.count > 1 ? `${middle} (${show(value.min)} to ${show(value.max)}, ${value.count} values)` : middle;
+  return value.count > 1 ? `${middle} (${show(value.min)} to ${show(value.max)}, ${value.count} values)` : `${middle} (one value)`;
 }

@@ -40,16 +40,18 @@ function Plan({ runIds, variants }: { runIds: string[]; variants: EdgeOverview["
   const plan = useQuery(planQuery(runIds));
   if (plan.isPending) return <Loading label="Working out the files the bench will write" />;
   if (plan.isError) return <ErrorState error={plan.error} retry={() => void plan.refetch()} />;
-  const label = (id: string) => variants.find(variant => variant.id === id)?.label ?? id;
+  const about = (id: string) => variants.find(variant => variant.id === id);
+  const label = (id: string) => about(id)?.label ?? id;
   const { data } = plan;
   return <div className="edge-part">
     <TableScroll label="What the bench will write, worked out before it runs">
       <table className="data-table teaching-table">
         <caption>What the bench will write, worked out from the shapes before it runs</caption>
-        <thead><tr><th scope="col">Run</th><th scope="col">Variant</th><th scope="col">Numbers, worked out</th><th scope="col">File, at most</th></tr></thead>
+        <thead><tr><th scope="col">Run</th><th scope="col">Variant</th><th scope="col">Stores</th><th scope="col">Computes in</th><th scope="col">Numbers, worked out</th><th scope="col">File, at most</th></tr></thead>
         <tbody>{data.runs.flatMap((run, index) => run.files.map(file => <tr key={`${run.run_id}-${file.id}`}>
           <td>{index === 0 ? "Chosen run" : `Run ${index + 1}`}</td>
           <th scope="row">{label(file.id)}</th>
+          <td>{about(file.id)?.stores ?? "—"}</td><td>{about(file.id)?.computes_in ?? "—"}</td>
           {file.available
             ? <><td className="edge-figure">{file.worked_out_bytes === null ? "Measured only (PyTorch’s own format)" : `${formatCount(file.worked_out_bytes)} bytes`}</td><td className="edge-figure">{formatBytes(file.at_most_bytes)}</td></>
             : <td colSpan={2}>Not made here: {file.reason}</td>}
@@ -79,6 +81,9 @@ export function BenchForm({ overview, initialRun, onMade }: { overview: EdgeOver
     hint="The bench measures a GPT you trained. Train one on Train; when it has saved a step, come back."
     action={<Link className="button" to="/train/lesson">Train a GPT</Link>} />;
   const followed = runs.find(row => row.run_id === runId) ?? runs[0]!;
+  // A link from Chat or the Model tree names its run; one that is not listed here (deleted,
+  // archived, or with no saved step) is said, not silently swapped for the first run.
+  const unlisted = initialRun && runId === initialRun && !runs.some(row => row.run_id === initialRun) ? initialRun : null;
   const chosenStep = step === "" ? followed.last_step : Number(step);
   const others = [second, third].filter(id => id && runs.some(row => row.run_id === id && !cannotCompare(row, followed)));
   const runIds = [followed.run_id, ...new Set(others)];
@@ -100,6 +105,7 @@ export function BenchForm({ overview, initialRun, onMade }: { overview: EdgeOver
   return <form className="edge-form" onSubmit={event => { event.preventDefault(); start(); }}>
     <fieldset disabled={busy} className="edge-fields">
       <legend>Choose your model</legend>
+      {unlisted && <p className="edge-caption edge-wide" role="status">The link named run {unlisted}, which is not a saved lab GPT in this lab (it may have been deleted or archived, or have no saved step), so the first run in the list is chosen instead.</p>}
       <Explained id="edge.bench.run">{control => <label>Run to bench<select {...control} value={followed.run_id} onChange={event => { setRunId(event.target.value); setStep(""); setConfirmed(false); }}>
         {runs.map(row => <option key={row.run_id} value={row.run_id}>{runChoiceLabel(row, names)}</option>)}
       </select></label>}</Explained>

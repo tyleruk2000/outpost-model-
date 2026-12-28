@@ -66,6 +66,10 @@ it("opens without contacting Ollama or starting anything, and draws the saved be
   // The plan is worked out before Start: the 32-bit file's numbers from the shapes.
   expect(await screen.findByRole("region", { name: "What the bench will write, worked out before it runs" })).toHaveTextContent(
     `${plan.runs[0]!.files[0]!.available ? (plan.runs[0]!.files[0] as { worked_out_bytes: number }).worked_out_bytes.toLocaleString("en-GB") : ""} bytes`);
+  // What each variant stores and computes in, as the server describes it, before anything runs.
+  const planned = screen.getByRole("region", { name: "What the bench will write, worked out before it runs" });
+  expect(within(planned).getByRole("rowheader", { name: "8-bit storage" }).closest("tr")).toHaveTextContent("32-bit floats (turned back before running)");
+  expect(within(planned).getByRole("rowheader", { name: "16-bit (F16)" }).closest("tr")).toHaveTextContent("16-bit floats16-bit floats");
   const quality = screen.getByRole("region", { name: "Quality by variant, table" });
   const q = bench.quality[first!.run_id] as { variants: Record<string, { held_back_loss: number }> };
   expect(within(quality).getByRole("rowheader", { name: "4-bit storage" }).closest("tr")).toHaveTextContent(
@@ -107,6 +111,21 @@ it("outlines the first token that differs and names it in words, not by colour a
   expect(within(screen.getByRole("region", { name: "Quality by variant, table" })).getByRole("rowheader", { name: "4-bit storage" }).closest("tr")).toHaveTextContent("First differs at token position 3 (from 0)");
 });
 
+it("compares the 32-bit loss with the run's own record: an exact match where one is required, else within a stated tolerance", async () => {
+  const own = bench.quality[first!.run_id] as unknown as { recorded_check: Record<string, unknown> };
+  expect(own.recorded_check.tolerance).toBe(0);
+  mount();
+  expect(await screen.findByText(/: the same number exactly, as an exact match was required \(exact: the same device adds the same numbers in the same order\)\.$/)).toBeInTheDocument();
+});
+
+it("states a non-zero tolerance and whether the difference is within it", async () => {
+  const changed = structuredClone(bench);
+  const own = changed.quality[first!.run_id] as unknown as { recorded_check: Record<string, unknown> };
+  Object.assign(own.recorded_check, { difference: 0.00002, tolerance: 0.0001, tolerance_basis: "not measured: no difference was measured for this device", within: true });
+  mount({ [`/api/edge/benches/${bench.id}`]: { body: changed } });
+  expect(await screen.findByText(/: a difference of 0\.00002, within the tolerance of 0\.0001 \(not measured: no difference was measured for this device\)\.$/)).toBeInTheDocument();
+});
+
 it("says quality is not available when the run's held-back text is gone, and keeps the speed", async () => {
   mount({ [`/api/edge/benches/${bench.id}`]: { body: { ...bench, quality: { [first!.run_id]: { unavailable: "Not available: the held-back text this run trained against is no longer in the lab." } } } } });
   expect(await screen.findByText(/^Not available: the held-back text this run trained against is no longer in the lab\./)).toBeInTheDocument();
@@ -120,6 +139,19 @@ it("asks before opening a private bench", async () => {
   await user.click(await screen.findByRole("checkbox", { name: "Open this private bench" }));
   expect(await screen.findByRole("table", { name: /^The ladder of/ })).toBeInTheDocument();
   expect(sent(net)).not.toContain(`GET /api/edge/benches/${bench.id}`);
+});
+
+it("says so when the run a link names is not a saved GPT here, rather than benching another without a word", async () => {
+  mount({}, "/edge?run=0123456789ab");
+  expect(await screen.findByText(/^The link named run 0123456789ab, which is not a saved lab GPT in this lab/)).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Run to bench" })).toHaveValue(overview.runs[0]!.run_id);
+});
+
+it("chooses the run a link names when it is a saved GPT here", async () => {
+  const named = overview.runs[1]!.run_id;
+  mount({ [`/api/edge/plan?run_ids=${named}`]: { body: { ...plan, runs: plan.runs.slice(0, 1) } } }, `/edge?run=${named}`);
+  expect(await screen.findByRole("combobox", { name: "Run to bench" })).toHaveValue(named);
+  expect(screen.queryByText(/^The link named run/)).toBeNull();
 });
 
 it("hides MPS with a sentence when this computer has none", async () => {

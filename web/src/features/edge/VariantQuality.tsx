@@ -8,10 +8,19 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { formatCount } from "../../components/format";
 import { partNumber } from "../../components/partNumbers";
 import { TableScroll } from "../../components/TableScroll";
-import { vocabQuery, type Bench, type MeasuredQuality, type VocabToken } from "./edgeApi";
+import { vocabQuery, type Bench, type MeasuredQuality, type RecordedCheck, type VocabToken } from "./edgeApi";
 
 /** A loss or score to six significant figures, as the bench recorded it. */
 export const figure = (value: number) => Number(value.toPrecision(6)).toString();
+
+/** How the 32-bit loss compares with the run's record: an exact match where the bound is 0, else the difference and the bound. */
+export function recordedComparison(check: RecordedCheck): string {
+  if (check.difference === undefined || check.tolerance === undefined) return "not compared";
+  if (check.tolerance === 0) return check.difference === 0
+    ? "the same number exactly, as an exact match was required"
+    : `a difference of ${figure(check.difference)} where an exact match was required`;
+  return `a difference of ${figure(check.difference)}, ${check.within ? "within" : "outside"} the tolerance of ${figure(check.tolerance)}`;
+}
 
 export const UNAVAILABLE = "Not available: the held-back text this run trained against is no longer in the lab.";
 
@@ -47,7 +56,7 @@ function Measured({ bench, quality, vocab, vocabMissing }: { bench: Bench; quali
     <p>Each variant was measured against the 32-bit model in its own process on the {bench.settings.quality_device === "cpu" ? "CPU" : bench.settings.quality_device}, on the same {formatCount(quality.windows.batches)} <GlossaryTerm term="Batch">batches</GlossaryTerm> of {formatCount(quality.windows.batch_size)} windows of {formatCount(quality.windows.context)} tokens from the run’s own held-back text: its <GlossaryTerm term="Held-back loss">held-back loss</GlossaryTerm> (lower is better), its <GlossaryTerm term="Top-token agreement">top-token agreement</GlossaryTerm> with the 32-bit model, and the largest difference in any next-token score (<GlossaryTerm term="Logit">logit</GlossaryTerm>). A difference in the fourth decimal place of one small model’s loss is one measurement and may not show in the replies, so the replies are below.</p>
     {check && (check.recorded_validation_loss === null
       ? <p className="edge-caption">{check.reason}</p>
-      : <p className="edge-caption">The 32-bit loss, {f32?.held_back_loss === undefined ? "not measured" : figure(f32.held_back_loss)}, against the run’s own recorded validation loss at this step, {figure(check.recorded_validation_loss)}: a difference of {check.difference === undefined ? "—" : figure(check.difference)}, {check.within ? "within" : "outside"} the tolerance of {check.tolerance === undefined ? "—" : figure(check.tolerance)} ({check.tolerance_basis}).</p>)}
+      : <p className="edge-caption">The 32-bit loss, {f32?.held_back_loss === undefined ? "not measured" : figure(f32.held_back_loss)}, against the run’s own recorded validation loss at this step, {figure(check.recorded_validation_loss)}: {recordedComparison(check)} ({check.tolerance_basis}).</p>)}
     <TableScroll label="Quality by variant, table">
       <table className="data-table teaching-table">
         <caption>Quality by variant, against the 32-bit model on the same windows (measured)</caption>
