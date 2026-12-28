@@ -888,6 +888,34 @@ None reaches the page until a phase with the owner's permission to connect reads
      the dev and test splits; (c) a stronger teacher, which would need a download; (d) a
      label set or guide the teacher reads better. Each is another choice made on dev, and
      the dev split has already chosen among three prompts.
+
+   **Review, 28 December 2026 (the phase 1 reviewer).** Labels checked blind: the reviewer
+   labelled all 280 queries from the guide and the seven rules alone, shuffled, without ids
+   or labels, then compared: 280 of 280 agree, none disputed or removed. Seven test queries
+   were near-copies of dev ones ("sandbags for floods" against dev's "sandbags for
+   floodds"); the test side was reworded, labels kept, so dev and its recorded replies are
+   unchanged and attempts 1 to 3 stand as scored. The rule now gets 118 of 280 (25 of 70 on
+   dev, unchanged).
+
+   **Attempt 4, stated before it was run (the fourth and final attempt on these 70 dev
+   queries).** Decided by the orchestrating agent under the owner's delegation, because
+   16 to 42 of 70 replies in attempts 1 to 3 could not be read at all, so those failures
+   measured the reading method as much as the teacher (with prompt 1, 37 of the 47 readable
+   replies were right). Its only change is the reading method:
+   - the prompt is prompt 1 (written before any result was seen): the guide, then the
+     question, then `Query: {query}`, with only the sentence about the reply's form changed,
+     from "Answer with the topic only." to "Answer with a JSON object whose label is the
+     topic.";
+   - the request adds Ollama's `format`, a JSON schema for an object whose one required
+     field `label` is a string with the seven labels as its `enum`, and raises `num_predict`
+     from 4 to 16 (the object for the longest label is under ten tokens, estimated; the
+     schema's grammar allows white space between the parts; 16 still bounds the reply);
+   - the hard label is read from the parsed reply; a reply that does not parse as that
+     object is unreadable and counts as wrong, as before;
+   - no worked examples, no label-set or guide change, no other wording change.
+   It runs once, on dev only, with the same gate (`stats.paired` verdict `a-more`). If the
+   verdict is `edge` or `cannot-tell`, the gate fails and stays failed: nothing else is
+   tried on these 70 queries. The test split stays unsent either way.
 2. **Generation and the funnel** (server). `journal.py`, `generate.py`, `funnel.py`, the
    `Limits`, `store.py` for sets, the near-duplicate threshold measured on dev pairs; one
    real default set made and timed; the bounds re-set from the timing.
