@@ -5,7 +5,7 @@
  * The runs kept here are listed as links, so choosing one only changes the address.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Explained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
@@ -21,7 +21,7 @@ const STATE_WORDS: Record<string, string> = { queued: "waiting to start", traini
 const SPLIT_CHOICES = { both: ["new", "known"], new: ["new"], known: ["known"] } as const;
 type SplitChoice = keyof typeof SPLIT_CHOICES;
 
-export function TrainSection({ overview, runs, run, onChoose }: { overview: Overview; runs: RunListed[]; run: RunRecord | null; onChoose: (id: string | null) => void }) {
+export function TrainSection({ overview, runs, run, runSlot, onChoose }: { overview: Overview; runs: RunListed[]; run: RunRecord | null; runSlot?: ReactNode; onChoose: (id: string | null) => void }) {
   const client = useQueryClient();
   const frozenName = overview.frozen?.candidate.name ?? overview.candidates[0]?.name ?? "";
   const [candidate, setCandidate] = useState(frozenName);
@@ -35,7 +35,8 @@ export function TrainSection({ overview, runs, run, onChoose }: { overview: Over
   });
   const stop = useMutation({ mutationFn: (id: string) => stopRun(id), onSuccess: () => void client.invalidateQueries({ queryKey: narrowKey }) });
   const startFocus = useFocusOn(start.error);
-  const runFocus = useFocusOn(start.data ?? stop.data ?? stop.error);
+  // Focus the new run's status once it is drawn (its record is read after the start), not before.
+  const runFocus = useFocusOn((start.data && run?.id === start.data.id ? start.data : null) ?? stop.data ?? stop.error);
   return <div className="nm-stack">
     <p>The GPT is the lab’s Tiny model, {formatCount(RECORDED.trained["new-0"]?.parameters ?? 107008)} parameters, trained from nothing on this computer’s processor. Each line is a slip, “&gt;”, then the answer; the loss counts only the answer’s letters and the full stop, so the model is taught to answer, not to write slips.</p>
     <p>A falling loss is not a better corrector. What counts is the development cases right against the rule’s, at each check every 250 updates.</p>
@@ -73,8 +74,8 @@ export function TrainSection({ overview, runs, run, onChoose }: { overview: Over
       {overview.busy && <span className="nm-caption">A run is {overview.busy.kind} now; one at a time.</span>}
     </div>
     {start.error ? <Refusal ref={startFocus} error={start.error} /> : null}
-    {run ? <RunProgress run={run} focusRef={runFocus} error={stop.error} pending={stop.isPending} onStop={() => stop.mutate(run.id)} />
-      : <Empty title="No run yet" hint="Train one above. The recorded run is in What was measured." />}
+    {runSlot ?? (run ? <RunProgress run={run} focusRef={runFocus} error={stop.error} pending={stop.isPending} onStop={() => stop.mutate(run.id)} />
+      : <Empty title="No run yet" hint="Train one above. The recorded run is in What was measured." />)}
     {runs.length > 0 && <RunLinks runs={runs} current={run?.id ?? null} />}
   </div>;
 }

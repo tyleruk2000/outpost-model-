@@ -93,7 +93,7 @@ export function NarrowScreen() {
                       {section === "baselines" && <BaselinesSection overview={overview.data} />}
                       {(section === "train" || section === "score" || section === "costs" || section === "read") && runs.isError
                         && <ErrorState error={runs.error} retry={() => void runs.refetch()} />}
-                      {section === "train" && (runPart() ?? <TrainSection overview={overview.data} runs={runs.data ?? []} run={run.data ?? null} onChoose={chooseRun} />)}
+                      {section === "train" && <TrainSection overview={overview.data} runs={runs.data ?? []} run={run.data ?? null} runSlot={runPart()} onChoose={chooseRun} />}
                       {section === "score" && (runPart() ?? <ScoreSection overview={overview.data} run={run.data ?? null} />)}
                       {section === "costs" && (runPart() ?? <CostsSection run={run.data ?? null} />)}
                       {section === "read" && (runPart() ?? <ReadItSection overview={overview.data} run={run.data ?? null} />)}

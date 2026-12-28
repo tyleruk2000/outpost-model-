@@ -119,6 +119,16 @@ it("starts a run with the chosen settings, and shows a refusal in the server's w
   expectEveryControlExplained();
 });
 
+it("starts a run and, once the new run is drawn, moves focus to its status (the section is not remounted)", async () => {
+  const user = userEvent.setup();
+  const live = fixture.run_training;
+  mount({ [`${B}/runs`]: { body: [] }, [`POST ${B}/runs`]: { status: 202, body: live },
+    [`${B}/runs/${live.id}`]: { body: live } }, "/narrow?section=train");
+  await user.click(await screen.findByRole("button", { name: "Train" }));
+  const status = await screen.findByText(/It is training/);
+  await waitFor(() => expect(status.closest("[role=status]")).toHaveFocus());
+});
+
 it("shows a run training with Stop, and its curve as a table", async () => {
   const live = fixture.run_training;
   mount({ [`${B}/runs/${live.id}`]: { body: live } }, `/narrow?section=train&run=${live.id}`);
