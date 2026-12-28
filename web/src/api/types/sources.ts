@@ -113,7 +113,10 @@ export type ExcerptName =
   | "actor_turn_effect"
   | "actor_wake"
   | "edge_variants"
-  | "edge_ladder";
+  | "edge_ladder"
+  | "patch_hooks"
+  | "restored_share"
+  | "pair_checks";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {
