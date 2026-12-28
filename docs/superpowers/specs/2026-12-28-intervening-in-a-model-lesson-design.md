@@ -1038,6 +1038,25 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      waits for phase 3: its "Made on" link would lead to `/intervene`, which does not exist
      until the screen does; the deletion kind's catalogue it reads is built and tested.
      No `/copying-dataset` or `/average` (phase 4).
+
+   **Review of phase 2 (28 December 2026, a second agent).** Fixed in the branch: `start`
+   read whether a run was training after taking the saved-state slot, outside any `try`, so
+   a raise there held the slot for the life of the lab (it is read before the slot now,
+   null when unreadable, and every step between the slot and the thread releases it); the
+   worker ends its job in a `finally`; two saves at once wrote two records (one at a time
+   now); a timed-out map records the load average and cores in its status and words
+   (`load_at_end`, `cores`; above one task per core the hint says to patch again when the
+   computer is less busy first); a run deleted while its map runs is not refused (the
+   map holds the weights in memory, as every microscope view does) but the reader's
+   recheck fails the job, keeping nothing, worded "The saved step changed or was deleted
+   while it was being read"; the status names the stage being worked on before its first
+   batch ends. The tests trained 240 updates in each of three modules (34 s at load 60 to
+   65, past the runs tests' 30 s wait); one 40-update run at a learning rate of 0.03
+   (`conftest.intervention_files`, gap about 19, 8 to 11 s) is trained once per test
+   process with a 120 s wait. The reverse-patch test's exact 0 on a batch of two rows is
+   now the 1e-5 bound above (1.0e-7 measured on those weights). The job does not change
+   PyTorch's thread count: it uses the process's (`MODELLAB_THREADS`, half the cores),
+   which `torch.set_num_threads` would change for the whole server.
 3. **The screen** (web). Sections 1 to 7 and 9 against the fixture: the pair form and
    checks, the flow diagram (the `threeRunsFlow.ts` adapter on `processFlow`), the
    four maps (with `Heatmap`'s new `marks` prop), the readings, the ablation comparison,
