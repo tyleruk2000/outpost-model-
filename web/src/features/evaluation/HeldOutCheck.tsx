@@ -148,7 +148,7 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
                   {going && <span className="ev-caption">A run is going; resume when it has ended.</span>}
                 </div>
               </> : <>
-                <p>Pressing Check either starts a run of this one setting on the {formatCount(heldCount)} held-out cases not scored yet (no look is counted, and nothing held-out is shown), or, once every one is scored, shows the held-out pass rate and counts one look.</p>
+                <p>Pressing Check either starts a run of this one setting on those of the {formatCount(heldCount)} held-out cases not scored yet (no look is counted, and nothing held-out is shown), or, once every one is scored, shows the held-out pass rate and counts one look.</p>
                 <div className="ev-actions">
                   <Explained action="evaluation.score.held_out">{control => <button {...control} type="button" className="button" disabled={check.isPending || going} onClick={() => check.mutate()}>Check on the held-out cases</button>}</Explained>
                   {going && <span className="ev-caption">A run is going; check when it has ended.</span>}
