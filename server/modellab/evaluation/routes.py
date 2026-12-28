@@ -24,12 +24,15 @@ Deleting a set (with its runs) or the saved replies goes through Storage's delet
 question (`/api/deletions/evaluation/…`, `deletion_kinds.py`), never a route here.
 """
 
+import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
 
+from modellab.errors import LabError
 from modellab.hosts import require_page
 
 from . import cases as case_sets
@@ -49,8 +52,41 @@ Settings = Annotated[list[str] | None, Query(max_length=24)]
 Scorer = Annotated[str, Query(pattern=r"^(strict|tolerant|anywhere|exact-text)$")]
 
 
+SET_BODY_BYTES = 2 * case_sets.MAX_SET_BYTES  # a set's body, spaced as a page may send it
+PLAN_BODY_BYTES = 64 * 1024  # a plan's settings: ids, seeds and a few numbers
+
+
 def _lab(request: Request) -> EvaluationLab:
     return request.app.state.evaluation
+
+
+async def _body(request: Request, limit: int) -> object:
+    """The request's JSON, read only up to `limit` bytes (413 past it, before any is parsed);
+    not JSON, or nested too deep to read, is refused (422)."""
+    def too_large() -> LabError:
+        return LabError("evaluation_request_too_large", f"The request is larger than {limit // 1024} KiB, the "
+                        "most this lesson reads.", "Send fewer cases or shorter text.", 413)
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise too_large()
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > limit:
+            raise too_large()
+        raw.extend(chunk)
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError):
+        raise LabError("invalid_request", "The request was not valid JSON (or was nested too deep to read).",
+                       "Correct the request and try again.", 422) from None
+
+
+async def _plan_body(request: Request) -> "PlanRequest":
+    try:
+        return PlanRequest.model_validate(await _body(request, PLAN_BODY_BYTES))
+    except ValidationError:
+        raise LabError("invalid_request", "The request was not valid: it names a set (set_id) and a plan's "
+                       "settings (spec), and nothing else.", "Correct the fields named and try again.", 422) from None
 
 
 class Generate(BaseModel):
@@ -95,9 +131,10 @@ def connect(request: Request):
 
 
 @router.post("/sets")
-def make_set(request: Request, body: Annotated[dict, Body()]):
+async def make_set(request: Request):
     """Make a set: the garden set, a generated one, or one written on the page. 201 with the set."""
-    return JSONResponse(_lab(request).sets.create(body), status_code=201)
+    body = await _body(request, SET_BODY_BYTES)
+    return JSONResponse(await run_in_threadpool(_lab(request).sets.create, body), status_code=201)
 
 
 @router.get("/sets/{set_id}")
@@ -107,9 +144,10 @@ def one_set(set_id: SetPath, request: Request):
 
 
 @router.put("/sets/{set_id}")
-def change_set(set_id: SetPath, request: Request, body: Annotated[dict, Body()]):
+async def change_set(set_id: SetPath, request: Request):
     """Keep a set's new name, cases, prompts and own judge prompts, checked first."""
-    return _lab(request).sets.change(set_id, body)
+    body = await _body(request, SET_BODY_BYTES)
+    return await run_in_threadpool(_lab(request).sets.change, set_id, body)
 
 
 @router.post("/sets/{set_id}/generate")
@@ -149,16 +187,19 @@ def held_out(set_id: SetPath, body: HeldOut, request: Request):
 
 
 @router.post("/plans")
-def make_plan(body: PlanRequest, request: Request):
+async def make_plan(request: Request):
     """A plan's calls, how many are saved, the estimate and every refusal. Sends nothing."""
-    return views.plan(_lab(request), body.set_id, body.spec)
+    body = await _plan_body(request)
+    return await run_in_threadpool(views.plan, _lab(request), body.set_id, body.spec)
 
 
 @router.post("/runs", dependencies=[Depends(require_page)])
-def start(body: PlanRequest, request: Request):
+async def start(request: Request):
     """Start a planned run in the background (202): the models are listed again, then the calls sent."""
+    body = await _plan_body(request)
     lab = _lab(request)
-    return JSONResponse(lab.start(lab.sets.get(body.set_id), body.spec), status_code=202)
+    started = await run_in_threadpool(lambda: lab.start(lab.sets.get(body.set_id), body.spec))
+    return JSONResponse(started, status_code=202)
 
 
 @router.get("/runs/{run_id}")

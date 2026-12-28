@@ -175,6 +175,38 @@ def test_the_routes_take_ids_only(lab):
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "evaluation_set_missing"
 
 
+@pytest.mark.parametrize("path, method, limit", [
+    ("/api/evaluation/sets", "post", 512 * 1024), ("/api/evaluation/sets/garden", "put", 512 * 1024),
+    ("/api/evaluation/plans", "post", 64 * 1024), ("/api/evaluation/runs", "post", 64 * 1024),
+])
+def test_a_body_is_bounded_before_it_is_read_as_json(lab, path, method, limit):
+    """A set's body is at most twice the largest set kept, a plan's 64 KiB, refused (413) before
+    any of it is parsed; JSON nested too deep or not JSON is refused in the lab's shape."""
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    before = lab.client.get("/api/evaluation").json()["sets"]
+    send = getattr(lab.client, method)
+    headers = {"content-type": "application/json", **PAGE}
+    big = send(path, content=b'{"name": "' + b"a" * limit + b'"}', headers=headers)
+    assert big.status_code == 413 and big.json()["error"]["code"] == "evaluation_request_too_large"
+    deep = send(path, content=b"[" * 20_000 + b"]" * 20_000, headers=headers)
+    assert deep.status_code == 422 and deep.json()["error"]["code"] in ("invalid_request", "evaluation_set_refused")
+    broken = send(path, content=b"{not json", headers=headers)
+    assert broken.status_code == 422 and "error" in broken.json()
+    assert lab.client.get("/api/evaluation").json()["sets"] == before and lab.fake.requests == []
+
+
+def test_a_judge_prompt_with_a_format_field_is_refused_through_the_route(lab):
+    """Phase 2 refuses a judge prompt whose field has a format (`{reply:>99999999}` would grow
+    one prompt without bound) or an attribute; through the route too, naming the field."""
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    shipped = lab.client.get("/api/evaluation").json()["judge_prompts"]
+    kept["judge_prompts"] = [{**shipped[0], "text": shipped[0]["text"] + " {reply:>99999999} {0.__class__}"}]
+    changed = lab.client.put("/api/evaluation/sets/garden", json=kept)
+    assert changed.status_code == 422 and changed.json()["error"]["code"] == "evaluation_set_refused"
+    assert "judge_prompts[0].text" in changed.json()["error"]["message"]
+
+
 # ---- a run, its report and the held-out check ----
 
 
