@@ -3,7 +3,7 @@ import fixture from "./inferenceFixture.json";
 import type { SeedsResult } from "./inferenceApi";
 import {
   distribution, firstDifference, distinctReplies, distinct2, likeliestFirst, meanSurpriseBits, percent, probability, repeated4gramShare,
-  stages, topKKeep, topPKeep, nats,
+  stages, topKKeep, topKTie, topPKeep, nats,
 } from "./samplingMath";
 import { median } from "./timings";
 
@@ -47,6 +47,36 @@ describe("samplingMath against the server's numbers", () => {
       expect(steps.topP.kept).toBe(column.temperature < 1e-4 ? 1 : column.tokens_left);
       if (column.top_k !== null && column.top_k < row.length) expect(steps.topK.kept).toBe(column.top_k);
     }
+  });
+
+  // Seeded random rows under random settings, made by the server (review of phase 6): greedy
+  // and near-greedy, top-k from 1 to past the vocabulary, top-p from 1e-9 to 1, equal scores.
+  it.each(reference.random.map((row, index) => ({ index, ...row })))("matches the server on random row $index (temperature $temperature, top-k $top_k, top-p $top_p)", row => {
+    const mine = distribution(row.logits, row);
+    expect(mine.kept).toEqual(row.kept);
+    expect(mine.tokensLeft).toBe(row.tokens_left);
+    row.probabilities.forEach((expected, id) => {
+      expect(Math.abs(mine.probabilities[id]! - expected)).toBeLessThan(1e-12);
+      expect(probability(mine.probabilities[id]!)).toBe(probability(expected));
+    });
+    expect(probability(mine.topProbability)).toBe(probability(row.top_probability));
+    expect(nats(mine.entropy)).toBe(nats(row.entropy));
+    expect(percent(mine.massCut)).toBe(percent(row.mass_cut));
+  });
+
+  it("covers the edges the random rows are meant to reach", () => {
+    const rows = reference.random;
+    expect(rows.some(row => row.temperature === 0)).toBe(true);
+    expect(rows.some(row => row.top_k !== null && row.top_k > row.logits.length)).toBe(true);
+    expect(rows.some(row => row.top_p === 1e-9)).toBe(true);
+    expect(rows.some(row => row.top_p < 1 && new Set(row.logits).size < row.logits.length && row.tokens_left > 1)).toBe(true);
+  });
+
+  it("says when top-k cuts through equal scores, and how many of them it keeps", () => {
+    expect(topKTie([2, 1, 1, 1, 0.5], 2)).toEqual({ tied: 3, kept: 1 });
+    expect(topKTie([2, 1, 1, 1, 0.5], 4)).toBeNull();
+    expect(topKTie([2, 1, 1, 1, 0.5], null)).toBeNull();
+    expect(topKTie([1, 1, 1], 5)).toBeNull();
   });
 
   it("orders ties by score, then by the lowest id, as sampling.candidates does", () => {

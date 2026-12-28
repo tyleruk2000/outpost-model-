@@ -19,7 +19,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { readDistribution, type Distribution, type SamplingSetting } from "./inferenceApi";
 import { shownToken } from "./ChangedPrompt";
-import { distribution, GREEDY_BELOW, nats, percent, probability, stages } from "./samplingMath";
+import { distribution, GREEDY_BELOW, nats, percent, probability, stages, topKTie } from "./samplingMath";
 
 /** The design's three columns: the model's own; cooler with top-p 0.9; hotter with top-k 20. */
 export const DEFAULT_COLUMNS: SamplingSetting[] = [
@@ -113,6 +113,7 @@ function Chosen({ logits, texts, setting, name }: { logits: number[]; texts: str
   const result = distribution(logits, setting);
   const shownOrder = steps.order.slice(0, SHOWN);
   const greedy = setting.temperature < GREEDY_BELOW;
+  const tie = topKTie(logits, setting.top_k);
   const text = (id: number) => `“${shownToken(texts[id] ?? `#${id}`)}”`;
   const last = Math.min(V, Math.max(SHOWN, steps.topP.kept + 10, (setting.top_k ?? 0) + 10, 60));
   const markers: ChartMarker[] = [
@@ -127,7 +128,7 @@ function Chosen({ logits, texts, setting, name }: { logits: number[]; texts: str
         <thead><tr><th scope="col">Step</th><th scope="col">What the code does</th><th scope="col">Tokens left</th><th scope="col">Top token’s probability</th></tr></thead>
         <tbody>
           <tr><th scope="row">The model’s own</th><td>Softmax of the scores at temperature 1, nothing cut</td><td className="inside-num">{formatCount(steps.own.kept)}</td><td className="inside-num">{probability(steps.own.topProbability)}</td></tr>
-          <tr><th scope="row">1. Top-k</th><td>{setting.top_k && setting.top_k < V ? `Keeps the ${setting.top_k} highest scores; the rest get minus infinity, a probability of exactly 0` : "Off: every score is kept"}</td><td className="inside-num">{formatCount(steps.topK.kept)}</td><td className="inside-num">{probability(steps.topK.topProbability)}</td></tr>
+          <tr><th scope="row">1. Top-k</th><td>{setting.top_k && setting.top_k < V ? `Keeps the ${setting.top_k} highest scores; the rest get minus infinity, a probability of exactly 0` : "Off: every score is kept"}{tie ? `. ${formatCount(tie.tied)} tokens share the score at the cut, and top-k keeps ${formatCount(tie.kept)} of them: this page keeps those with the lowest ids, while the lab’s code keeps whichever PyTorch’s top-k returns, which need not be the same ones` : ""}</td><td className="inside-num">{formatCount(steps.topK.kept)}</td><td className="inside-num">{probability(steps.topK.topProbability)}</td></tr>
           <tr><th scope="row">2. Temperature</th><td>{greedy ? "Below 0.0001: greedy, all the probability on the highest score" : `Divides every kept score by ${setting.temperature} before softmax`}</td><td className="inside-num">{formatCount(steps.temperature.kept)}</td><td className="inside-num">{probability(steps.temperature.topProbability)}</td></tr>
           <tr><th scope="row">3. Top-p</th><td>{setting.top_p < 1 ? `Keeps the likeliest tokens until their running total first reaches ${setting.top_p}, then scales them back up to 1` : "1: every token is kept, the running total is not read"}</td><td className="inside-num">{formatCount(steps.topP.kept)}</td><td className="inside-num">{probability(steps.topP.topProbability)}</td></tr>
         </tbody>

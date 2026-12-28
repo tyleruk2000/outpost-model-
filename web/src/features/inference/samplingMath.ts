@@ -9,10 +9,12 @@
  * from the same scores). `samplingMath.test.ts` holds every cut set equal to the server's,
  * every probability within 1e-12, and every printed number to the same digits.
  *
- * Ties: top-k keeps the highest scores, equal scores by the lowest id (what PyTorch's
- * `torch.topk` gave for the fixture's tied row); every list is ordered by probability, then
- * score, then lowest id, as `sampling.candidates` orders it; greedy takes the first highest
- * score, as `torch.argmax` does.
+ * Ties: every list is ordered by probability, then score, then lowest id, as
+ * `sampling.candidates` orders it, and top-p's cut through equal probabilities keeps the same
+ * tokens as the server (held by the fixture's random rows); greedy takes the first highest
+ * score top-k kept, as `torch.argmax` does in `sampling.adjust`. When top-k cuts through equal
+ * scores, the server keeps whichever of them PyTorch's `torch.topk` returns (review of phase 6:
+ * on this Mac, among equal scores, it was neither the lowest nor the highest ids); this page keeps the lowest ids and says so (`topKTie`).
  */
 import { formatNumber, formatPercent } from "../../components/format";
 import type { SamplingSetting } from "./inferenceApi";
@@ -51,6 +53,19 @@ export function topKKeep(logits: readonly number[], k: number | null): boolean[]
   const kept = logits.map(() => false);
   for (const id of byScore(logits).slice(0, k)) kept[id] = true;
   return kept;
+}
+
+/**
+ * When top-k cuts through equal scores: how many tokens share the k-th highest score, and how
+ * many of them top-k keeps; null when the cut falls between two different scores (or top-k is off).
+ */
+export function topKTie(logits: readonly number[], k: number | null): { tied: number; kept: number } | null {
+  if (!k || k >= logits.length) return null;
+  const ordered = byScore(logits);
+  const edge = logits[ordered[k - 1]!]!;
+  if (logits[ordered[k]!] !== edge) return null;
+  const tied = logits.filter(value => value === edge).length;
+  return { tied, kept: k - ordered.slice(0, k).filter(id => logits[id]! > edge).length };
 }
 
 /** `sampling.adjust`: top-k, then temperature (greedy below `GREEDY_BELOW`). */
