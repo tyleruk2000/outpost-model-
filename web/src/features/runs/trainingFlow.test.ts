@@ -127,4 +127,20 @@ describe("trainingFlow", () => {
     expect(flow.total).toEqual([{ label: "steps", value: 24, unit: "count", basis: "planned" }]);
     expect(flow.note).toBe("Phase timing is on; the shares appear once the first interval, of up to ten steps, is written");
   });
+
+  it("live after one step: the arrow back is undecided, not 'not taken'", () => {
+    const run = runs.running!;
+    const flow = trainingFlow({ ...run, steps: run.steps.slice(0, 1), evals: [], saved: { checkpoints: [], snapshots: [] },
+      run: { ...run.run, step: 1, checkpoints: [] } });
+    expect(back(flow)).toMatchObject({ taken: null });
+    expect(back(flow).times).toBeUndefined();
+  });
+
+  it("interrupted: the lab stopped while it trained; the end says so and is stopped, not failed", () => {
+    const run = runs.stopped!;
+    const flow = trainingFlow({ ...run, run: { ...run.run, status: "interrupted", error: null } });
+    expect(node(flow, "end")).toMatchObject({ label: "Interrupted", state: "stopped",
+      stateNote: `The lab stopped after step ${run.steps.at(-1)!.step} was recorded` });
+  });
 });
+
