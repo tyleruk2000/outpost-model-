@@ -56,7 +56,6 @@ const local: Record<string, string[]> = {
   "(max-width: 74rem)": ["features/microscope/microscope.css"],
   "(min-width: 75rem)": ["features/chat/ReplyWalkthrough.css"],
   "(max-width: 80rem)": ["features/explore/walkthrough.css"],
-  "(min-width: 80rem)": ["app/Layout.css"],
 };
 
 describe("breakpoints", () => {

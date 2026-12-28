@@ -232,6 +232,10 @@ function LabLayout() {
   };
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
+    // The frame is what the shell's layouts are chosen by (Layout.css): its width in the page's
+    // own text size, so a wide window with large text gets the layout of the width it holds in
+    // that text (lab-tmd).
+    <div className="shell-frame">
     <div className="shell" data-compact-header={lessonScreen ? "true" : undefined}>
       <a className="skip-link" href="#main">
         Skip to the screen
@@ -247,12 +251,13 @@ function LabLayout() {
         <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"} onKeyDown={closeStatus}>
           {/* What the Device button folds: the computer and the device, and the hardware meter.
               It draws nothing of its own (Layout.css): its parts stand in the row as before, the
-              meter last. Only when the header is narrower than a phone in the reader's own text
-              size (twice the size at 1440 px, say) does it become one panel, opened over the page,
-              so the run's readout keeps its room (lab-97v). */}
+              meter last. Only when the shell is 48rem to 62rem wide in the reader's own text size
+              (1024 px at 125%, or 1440 px at 150% to 175%, say) does it become one panel, opened
+              over the page, so the run's readout keeps its room (lab-97v, lab-tmd). */}
           <div className="shell__fold">
-            {/* The computer and the device, one above the other; below 80rem they fold behind the
-                Device button and open over the page (Layout.css), so the run's readout keeps its room. */}
+            {/* The computer and the device, one above the other; below 84rem of the reader's text
+                they fold behind the Device button and open over the page (Layout.css), so the run's
+                readout keeps its room. */}
             <div className="shell__machine">
               {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
                 <span className="header-item__label">Computer</span>
@@ -332,6 +337,7 @@ function LabLayout() {
         {lesson && pathname !== "/learn/follow" && <p className="section__note"><Link to="/learn/follow">Return to your connected example</Link> · Its temporary lesson keeps the same saved model and inputs.</p>}
         <Outlet />
       </main>
+    </div>
     </div>
   );
 }
