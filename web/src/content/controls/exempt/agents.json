@@ -69,6 +69,21 @@
   "reason": "view",
   "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
  },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: Show this step in the list": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the keyboard to the same step in the list of steps below the flow. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: {`Inspect the context of call ${call.n}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: {`Open run ${shortId(run.id, \"agentRun\")}, the other method`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the saved run of the same task by the other method, the one drawn beside this run. Reads the saved run only; nothing is run or sent to Ollama."
+ },
  "web/src/features/agents/McpTab.tsx :: McpTab :: button :: {`Show MCP run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",

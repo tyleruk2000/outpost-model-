@@ -9,11 +9,43 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 
 const fixture = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFixture.json", import.meta.url), "utf-8"));
+// Two batches of both methods and one batch's reads while each call was out (server/tests/test_agents_mcp_flow_fixture.py).
+const flows = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFlowFixture.json", import.meta.url), "utf-8"));
 const root = "/api/agents";
 const runs: Record<string, { id: string }> = fixture.runs;
+
+type Pair = Record<"tool_loop" | "code_mode", { id: string; pattern: string }>;
+
+/** The pair fixture's runs, and with `live` its code-mode run going now: each read the next the server saved, the last finished. */
+async function servePair(page: Page, baseURL: string, live = false) {
+  const origin = new URL(baseURL).origin;
+  const sent: string[] = [];
+  const saved = [...Object.values(flows.both as Pair), ...Object.values(flows.refusals as Pair)];
+  const reads = [...(flows.live as { record: { pattern: string } }[]).filter(r => r.record.pattern === "code_mode").map(r => r.record), flows.both.code_mode];
+  let poll = 0;
+  await page.context().route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  await page.route(url => url.pathname.startsWith(root), async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") sent.push(`${req.method()} ${path}`);
+    if (path === root) {
+      const response = await route.fetch();
+      const done = poll >= reads.length;
+      return route.fulfill({ response, json: { ...(await response.json()), runs: flows.summaries, runs_total: flows.summaries.length,
+        active: live ? { ...flows.live.at(-1).active, ...(done ? { state: "complete", current: null, done: 2 } : {}) } : null } });
+    }
+    if (live && path === `${root}/runs/${flows.both.code_mode.id}`) return route.fulfill({ json: reads[Math.min(poll++, reads.length - 1)] });
+    const record = saved.find(r => path === `${root}/runs/${r.id}`);
+    if (record) return route.fulfill({ json: record });
+    if (path === `${root}/mcp/compare`) return route.fulfill({ json: fixture.compare });
+    return route.fallback();
+  });
+  return sent;
+}
 
 async function guard(page: Page, baseURL: string, saved = false) {
   const origin = new URL(baseURL).origin;
@@ -100,7 +132,8 @@ test("a code-mode run and a refused program: the program, the interpreter's word
   await fits(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/agents/mcp?run=${runs.code_refused!.id}`);
-  await expect(page.getByText("Refused before it ran", { exact: true })).toBeVisible();
+  // In the list of steps (the flow above it says the same on the program's box).
+  await expect(page.getByRole("list", { name: "Every step, in order" }).getByText("Refused before it ran", { exact: true })).toBeVisible();
   await expect(page.getByLabel("How program 1 ended", { exact: true })).toContainText("line 1: `import` is outside the lab's interpreter.");
   await expect(page.getByText("← line 1: the interpreter stopped here")).toBeVisible();
   await expect(page.getByRole("region", { name: "The program of round 2, 8 lines" })).toBeVisible();
@@ -122,4 +155,51 @@ test("the comparison table: whose count each figure is, best-run by both methods
   await expect(page).toHaveURL(/\?run=/);
   await expect(page.getByRole("heading", { level: 3, name: /^Code mode · run/ })).toBeFocused();
   await fits(page);
+});
+
+test("the same task by both methods as two lanes: model calls counted, one program's tool calls in one box, by keyboard", async ({ page, baseURL }) => {
+  const sent = await servePair(page, baseURL!);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/agents/mcp?run=${flows.both.code_mode.id}`);
+  const flow = page.getByRole("group", { name: /^The steps of this run: / });
+  const loop = flow.getByRole("group", { name: "Tool calls", exact: true });
+  const code = flow.getByRole("group", { name: "Code mode", exact: true });
+  await expect(loop.getByRole("button", { name: /^Model call\./ })).toHaveCount(3);
+  await expect(code.getByRole("button", { name: /^Model call\./ })).toHaveCount(2);
+  // Both lanes start on the same row: the listing is shared.
+  const top = (lane: typeof loop) => lane.getByRole("button", { name: /^Tool\. List the server’s tools\./ }).evaluate(el => el.getBoundingClientRect().top);
+  expect(await top(loop)).toBe(await top(code));
+  const first = loop.getByRole("button", { name: /^Tool\. List the server’s tools\./ });
+  await first.focus();
+  const tools = code.getByRole("button", { name: /^Tool\. The program’s tool calls\. Done\./ });
+  for (let i = 0; i < 20 && !(await tools.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press("ArrowRight");
+  await expect(tools).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(tools).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Show this step in the list", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Every step, in order" }).getByRole("listitem").filter({ has: page.getByRole("region", { name: "The program of round 1, 8 lines" }) })).toBeFocused();
+  await flowFits(page, "the pair on best-run");
+  await page.goto(`/agents/mcp?run=${flows.refusals.tool_loop.id}`);
+  await expect(page.getByRole("group", { name: "Tool calls", exact: true }).getByRole("button", { name: /^Tool\. get_run\(\{"run":"run-b"\}\)\. Failed\. Refused: wrong arguments; nothing sent to the server\./ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Code\. Program, round 1\. Failed\. Refused before it ran\./ })).toBeVisible();
+  await flowFits(page, "the pair with refusals");
+  expect(sent).toEqual([]);
+});
+
+test("a code-mode run going now beside its batch's tool-calls run: each poll adds a box below, the others stay, and so does focus", async ({ page, baseURL }) => {
+  await servePair(page, baseURL!, true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/agents/mcp");
+  const going = page.getByRole("group", { name: /^The run going now, step by step: / });
+  const code = going.getByRole("group", { name: "Code mode", exact: true });
+  const first = code.getByRole("button", { name: /^Model call\. Call 1\./ });
+  await expect(first).toBeVisible();
+  await expect(going.getByRole("group", { name: "Tool calls", exact: true }).getByRole("button", { name: /^End\. Gave an answer\./ })).toBeVisible();
+  const place = () => first.evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x + scrollX, top: r.y + scrollY }; });
+  const at = await place();
+  await first.focus();
+  await expect(code.getByRole("button", { name: /^Model call\. Call 2\. Running\. Sent; waiting for the reply\./ })).toBeVisible();
+  expect(await place()).toEqual(at);
+  await expect(first).toBeFocused();
+  await flowFits(page, "a code-mode run going now");
 });

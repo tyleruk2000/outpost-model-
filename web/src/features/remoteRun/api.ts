@@ -4,6 +4,10 @@
  * dated record of Cloudflare's rules for adapters on Workers AI. Local only.
  */
 import { api } from "../../api/client";
+import { guideHref } from "../../content/guideSlugs";
+
+/** The lesson's guide, linked from the path, the saved Mistral runs and each saved Qwen step's export. */
+export const GUIDE = guideHref("docs/run-an-adapter-elsewhere.md");
 
 export type Outcome = "pass" | "fail" | "not_stated" | "not_worked_out";
 export type Verdict = "cannot_run" | "can_export";
@@ -218,6 +222,27 @@ export const remoteRunMistralQuery = {
   queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunMistral>("/api/remote-run/mistral", { signal }),
 };
 export const startMistralDownload = () => api.post<{ downloads: string[] }>("/api/remote-run/mistral/download", { acknowledge: true });
+
+/**
+ * What `GET /api/remote-run/journey` reports (`server/modellab/remote_run/journey.py`): the
+ * path from training here to running there as the server's own list of steps, each with what
+ * this lab's records hold about it. Local.
+ */
+export type JourneyRecord = "done" | "not_done" | "changed" | "test_adapter_only" | "stand_in_only" | "not_recorded";
+export interface JourneyStep {
+  id: "download" | "train" | "export" | "check" | "upload" | "run";
+  label: string; kind: "model" | "code" | "check"; where: "this_computer" | "cloudflare";
+  does: string; record: JourneyRecord; note: string;
+  /** Mistral runs, exports of a Mistral run, or deploys to Cloudflare, where the step counts something. */
+  count?: number;
+  /** Exports of the test adapter, or deploys the stand-in answered, counted apart. */
+  other?: number;
+}
+export interface RemoteRunJourney { source: string; steps: JourneyStep[]; edges: { from: string; to: string; label: string }[] }
+export const remoteRunJourneyQuery = {
+  queryKey: ["remoteRun", "journey"] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunJourney>("/api/remote-run/journey", { signal }),
+};
 
 export const remoteRunAdaptersQuery = {
   queryKey: ["remoteRun", "adapters"] as const,

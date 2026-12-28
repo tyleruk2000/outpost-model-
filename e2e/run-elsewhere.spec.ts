@@ -52,6 +52,22 @@ test("says first that only a Mistral adapter could run there, by keyboard, at bo
   await expect(page).toHaveTitle("Run an adapter elsewhere · Model lab");
   await expect(page.getByText("Some adapters this lab trains could be exported for Workers AI.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Run elsewhere", exact: true })).toHaveAttribute("aria-current", "page");
+  // Where this sits (phase 5): the path as a flow from the server's steps, each box marked
+  // with what this lab's records hold. Another spec may have exported the test adapter or
+  // deployed to the stand-in on this server, so the later boxes say either.
+  const where = page.locator("section", { has: page.getByRole("heading", { name: "Where this sits", exact: true }) });
+  const flow = where.getByRole("group", { name: /From training here to running there/ });
+  const boxes = flow.getByRole("button");
+  await expect(boxes).toHaveCount(6);
+  await expect(boxes.nth(1)).toHaveAccessibleName(/Train the adapter\. Not reached\./);
+  await expect(boxes.nth(4)).toHaveAccessibleName(/Send to Cloudflare\. Not reached\./);
+  await expect(where).not.toContainText("Nothing has run yet");
+  await boxes.first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect(boxes.nth(4)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(where.getByRole("region", { name: "Details of Send to Cloudflare" })).toContainText("Runs on: Cloudflare.");
+  await expect(where.getByRole("link", { name: "Read the guide to running an adapter elsewhere" })).toHaveAttribute("href", "/guides/run-an-adapter-elsewhere");
   const kinds = page.getByRole("table", { name: "The lab's adapters against Workers AI's rules" });
   await expect(kinds.getByRole("row")).toHaveCount(6);
   await expect(kinds.getByText("Cannot run there: wrong base")).toHaveCount(4);
