@@ -127,6 +127,14 @@ it("states a non-zero tolerance and whether the difference is within it", async 
   expect(await screen.findByText(/: a difference of 0\.00002, within the tolerance of 0\.0001 \(not measured: no difference was measured for this device\)\.$/)).toBeInTheDocument();
 });
 
+it("shows PyTorch's own warning for the deprecated 8-bit compute variant, word for word", async () => {
+  const dynamic = bench.variants.find(variant => variant.id === "int8-dynamic")!;
+  expect(dynamic.deprecated && dynamic.note).toBeTruthy();
+  mount();
+  const speedSection = (await screen.findByRole("heading", { name: "Speed and memory by variant" })).closest("section")!;
+  expect(speedSection).toHaveTextContent(`${dynamic.label}: PyTorch ${bench.conditions.torch}’s own warning when this bench made it, word for word: “${dynamic.note}”`);
+});
+
 it("says quality is not available when the run's held-back text is gone, and keeps the speed", async () => {
   mount({ [`/api/edge/benches/${bench.id}`]: { body: { ...bench, quality: { [first!.run_id]: { unavailable: "Not available: the held-back text this run trained against is no longer in the lab." } } } } });
   // Said in the quality section, and again on the bench's flow, whose quality box is skipped with the record's reason.
