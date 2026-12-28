@@ -35,7 +35,8 @@ export function ProcessFlowTable({ label, lanes, across = [] }: ProcessFlowTable
             {lanes.length > 1 && <tr className="pf-table__lane"><th scope="rowgroup" colSpan={COLUMNS.length}>{lane.title}</th></tr>}
             {lane.order.map((id, n) => {
               const node = byId.get(id)!;
-              const elsewhere = acrossWords(l, id, asLanes, across);
+              const into = acrossWords(l, id, asLanes, across, "in");
+              const outOf = acrossWords(l, id, asLanes, across, "out");
               const state = STATE_WORDS[node.state].word;
               return <tr key={id} data-step={id}>
                 <td className="data-table__num">{n + 1}</td>
@@ -43,8 +44,8 @@ export function ProcessFlowTable({ label, lanes, across = [] }: ProcessFlowTable
                 <th scope="row">{node.label}</th>
                 <td>{node.stateNote ? `${state}: ${node.stateNote}` : state}</td>
                 <td>{[...(node.rounds != null ? [roundsWords(node.rounds)] : []), ...(node.figures ?? []).map(figureWords)].join("; ") || "—"}</td>
-                <td>{cameFromWords(node, lane.record, labelOf)}</td>
-                <td>{[wentOnWords(node, lane.record, labelOf), ...elsewhere.map(w => `${w}.`)].join(" ")}</td>
+                <td>{[cameFromWords(node, lane.record, labelOf), ...into].join("; ")}</td>
+                <td>{[wentOnWords(node, lane.record, labelOf), ...outOf.map(w => `${w}.`)].join(" ")}</td>
                 <td>{node.tags?.join(", ") || "—"}</td>
                 <td>{node.marks?.join(", ") || "—"}</td>
                 <td>{node.highlight ?? "—"}</td>

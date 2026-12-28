@@ -30,7 +30,10 @@ export interface ProcessFlowProps {
   record?: FlowRecord;
   /** Instead of `record`: two or three flows of the same task, side by side (stacked when narrow). */
   lanes?: FlowLane[];
-  /** Arrows between lanes, said in words on both boxes and in the table. */
+  /**
+   * Arrows between lanes, said in words on both boxes, in their descriptions and in the table;
+   * drawn as a line too when the two boxes share a row (lanes line up boxes that share an id).
+   */
   across?: FlowAcross[];
   /** The screen's query failed: shown with `retry`. */
   error?: unknown;
@@ -186,7 +189,10 @@ function Lanes({ lanes, across, many, base, chosen, tabStop, detailId, onChoose,
     return at;
   });
   const asLanes = lanes.map(l => ({ title: l.title ?? "", record: l.record }));
-  return <div className="pf-grid" style={{ "--pf-cols": Math.max(1, offset - (many ? 1 : 0)) } as CSSProperties}>
+  const total = Math.max(1, offset - (many ? 1 : 0));
+  const rowOf = (l: number, id: string) => head + 2 * (lanes[l]!.layout!.place[id]!.layer + lanes[l]!.shift) + 1;
+  const colOf = (l: number, id: string) => placed[l]! + lanes[l]!.layout!.place[id]!.col;
+  return <div className="pf-grid" style={{ "--pf-cols": total } as CSSProperties}>
     {lanes.map((lane, l) => {
       const layout = lane.layout;
       if (!layout) return null;
@@ -213,9 +219,12 @@ function Lanes({ lanes, across, many, base, chosen, tabStop, detailId, onChoose,
               </svg>
               <span className="pf-channel__arrow">↓</span>
               {labelledHere.map(id => {
-                const edge = lane.record.edges[layout.labelled[id]!]!;
+                const { edge: at, col } = layout.labelled[id]!;
+                const edge = lane.record.edges[at]!;
+                // An arrow not taken says so in words, not by its dashes alone.
                 const words = [edge.label, edge.figure ? figureWords(edge.figure) : null].filter(Boolean).join(", ");
-                return <span key={id} className="pf-channel__label" style={{ gridColumn: layout.place[id]!.col + 1 }}>{words}</span>;
+                return <span key={id} className={`pf-channel__label${edge.taken === false ? " pf-channel__label--untaken" : ""}`}
+                  style={{ gridColumn: col + 1 }}>{edge.taken === false ? `Not taken: ${words}` : words}</span>;
               })}
             </div>}
             <div className="pf-layer" data-grouped={ids.length > 1 ? "" : undefined}>
@@ -268,6 +277,28 @@ function Lanes({ lanes, across, many, base, chosen, tabStop, detailId, onChoose,
             })}
           </Fragment>;
         })}
+      </div>;
+    })}
+    {across.map((a, i) => {
+      // Drawn as a line only between boxes in the same row (lanes line up boxes that share an
+      // id), so its ends are known grid columns and nothing is measured; otherwise words only.
+      if (a.fromLane === a.toLane || !lanes[a.fromLane]?.layout || !lanes[a.toLane]?.layout) return null;
+      const row = rowOf(a.fromLane, a.from);
+      if (row !== rowOf(a.toLane, a.to)) return null;
+      const from = colOf(a.fromLane, a.from), to = colOf(a.toLane, a.to);
+      const way = to > from ? 1 : -1;
+      // The ends sit a quarter of a column off the boxes' centres, clear of their own arrows down.
+      const x1 = from + 0.5 + 0.25 * way, x2 = to + 0.5 - 0.25 * way;
+      const pct = (x: number) => `${(x / total) * 100}%`;
+      const target = lanes[a.toLane]!.layout!;
+      // Its words go in the empty column between lanes beside the box it points to.
+      const wordsAt = way > 0 ? placed[a.toLane]! - 1 : placed[a.toLane]! + target.cols + target.loops.length;
+      return <div key={`across-${i}`} className="pf-across" aria-hidden="true" data-across={`${a.fromLane}:${a.from}>${a.toLane}:${a.to}`}
+        style={{ gridRow: row + 1, gridColumn: `1 / span ${total}` }}>
+        <span className="pf-across__stub" style={{ insetInlineStart: pct(x1) }} />
+        <span className="pf-across__bar" style={{ insetInlineStart: pct(Math.min(x1, x2)), inlineSize: pct(Math.abs(x2 - x1)) }} />
+        <span className="pf-across__stub pf-across__stub--head" style={{ insetInlineStart: pct(x2) }} />
+        {wordsAt >= 0 && wordsAt < total && <span className="pf-across__label" style={{ gridColumn: wordsAt + 1 }}>{a.label}</span>}
       </div>;
     })}
   </div>;

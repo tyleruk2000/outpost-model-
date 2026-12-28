@@ -21,8 +21,11 @@ export interface Figure {
   value: number | null;
   /** Instead of a number, a shape the record holds: "(1, 4, 1, 16)". */
   text?: string;
-  /** "share" is a fraction of a whole (0.25), shown as a percentage. */
-  unit: "ms" | "s" | "tokens" | "bytes" | "count" | "permits" | "share";
+  /**
+   * "share" is a fraction of a whole (0.25), shown as a percentage; "score" a signed number
+   * with no unit of its own, such as a logit or a difference of two (shown "+8.92", "−8.87").
+   */
+  unit: "ms" | "s" | "tokens" | "bytes" | "count" | "permits" | "share" | "score";
   /**
    * measured: by the lab's own clock or count; reported: by another program (named in the
    * label, such as "tokens read, Ollama's count"); worked_out: from other figures, said

@@ -40,6 +40,7 @@ export function figureValue(figure: Figure): string {
     case "s": return `${formatNumber(v, { digits: 2 })} s`;
     case "bytes": return formatBytes(v);
     case "share": return formatPercent(v, { digits: 1 });
+    case "score": return `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatNumber(Math.abs(v), { digits: 2, minDigits: 2 })}`;
     case "permits": return formatNumber(v, { digits: 2 });
     case "tokens":
     case "count": return formatCount(v);
@@ -114,11 +115,11 @@ export function cameFromWords(node: FlowNode, record: FlowRecord, labelOf: (id: 
   return arriving.map(e => `${labelOf(e.from)}${e.back ? ", going back" : ""}, ${takenWords(e.taken)}${edgeNote(e)}`).join("; ");
 }
 
-/** The arrows between lanes that start or end at a box, in words. */
-export function acrossWords(lane: number, id: string, lanes: readonly FlowLane[], across: readonly FlowAcross[]): string[] {
+/** The arrows between lanes that start ("out") or end ("in") at a box, or both, in words. */
+export function acrossWords(lane: number, id: string, lanes: readonly FlowLane[], across: readonly FlowAcross[], which: "out" | "in" | "both" = "both"): string[] {
   const name = (l: number, node: string) => `${lanes[l]?.title ?? `lane ${l + 1}`}, ${lanes[l]?.record.nodes.find(n => n.id === node)?.label ?? node}`;
   return across.flatMap(a => [
-    ...(a.fromLane === lane && a.from === id ? [`${a.label}: to ${name(a.toLane, a.to)}`] : []),
-    ...(a.toLane === lane && a.to === id ? [`${a.label}: from ${name(a.fromLane, a.from)}`] : []),
+    ...(which !== "in" && a.fromLane === lane && a.from === id ? [`${a.label}: to ${name(a.toLane, a.to)}`] : []),
+    ...(which !== "out" && a.toLane === lane && a.to === id ? [`${a.label}: from ${name(a.fromLane, a.from)}`] : []),
   ]);
 }

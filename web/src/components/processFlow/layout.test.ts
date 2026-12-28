@@ -107,6 +107,36 @@ describe("order within a layer", () => {
   });
 });
 
+describe("append-stability with branches", () => {
+  it("a node appended beside an earlier edge's pass-through cell does not take its column (found in review)", () => {
+    // n2 → n5 passes layer 2; n6, appended later into layer 2, used to be placed before that pass and move it, and n5 with it.
+    const edges = ["n0>n1", "n0>n2", "n0>n3", "n0>n4", "n3>n4", "n4>n5", "n2>n5"].map(p => e(p.split(">")[0]!, p.split(">")[1]!));
+    const before = layoutFlow(ids("n0", "n1", "n2", "n3", "n4", "n5"), edges);
+    const after = layoutFlow(ids("n0", "n1", "n2", "n3", "n4", "n5", "n6"), [...edges, e("n2", "n6")]);
+    for (const [id, place] of Object.entries(before.place)) expect(after.place[id]).toEqual(place);
+    for (const pass of before.passes) expect(after.passes).toContainEqual(pass);
+  });
+
+  it("holds on 300 random graphs grown one node at a time, each with one or two edges from earlier nodes", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let graph = 0; graph < 300; graph++) {
+      const nodes = [{ id: "n0" }];
+      const edges: LayoutEdge[] = [];
+      let before = layoutFlow(nodes, edges);
+      for (let k = 1; k < 14; k++) {
+        nodes.push({ id: `n${k}` });
+        for (const parent of new Set([Math.floor(random() * k), Math.floor(random() * k)].slice(0, 1 + Math.floor(random() * 2)))) {
+          edges.push(e(`n${parent}`, `n${k}`));
+        }
+        const now = layoutFlow(nodes, edges);
+        for (const [id, place] of Object.entries(before.place)) expect(now.place[id], `graph ${graph}, node ${id}`).toEqual(place);
+        before = now;
+      }
+    }
+  });
+});
+
 describe("loops", () => {
   it("draws each back edge in its own gutter lane, the shortest span innermost", () => {
     // b ← c spans one layer; a ← d spans three.
@@ -134,11 +164,23 @@ describe("edge labels", () => {
   it("shows one label per receiving box, and none where several labelled edges arrive", () => {
     const layout = layoutFlow(ids("a", "b", "c", "t"),
       [e("a", "b", { label: "x" }), e("a", "c", { label: "y" }), e("b", "t", { label: "vote" }), e("c", "t", { label: "vote" })]);
-    expect(layout.labelled).toEqual({ b: 0, c: 1 });
+    expect(layout.labelled).toEqual({ b: { edge: 0, col: 0 }, c: { edge: 1, col: 1 } });
   });
 
-  it("shows the one labelled edge into a box that has others without labels", () => {
+  it("puts the one labelled edge into a box that has others on that edge's own line, where its last piece starts", () => {
+    // a → b → c, and a long edge a → c labelled "hit": its pass-through cell is in column 1, so its label is too.
     const layout = layoutFlow(ids("a", "b", "c"), [e("a", "b"), e("b", "c"), e("a", "c", { label: "hit" })]);
-    expect(layout.labelled).toEqual({ c: 2 });
+    expect(layout.passes).toEqual([{ edge: 2, layer: 1, col: 1 }]);
+    expect(layout.labelled).toEqual({ c: { edge: 2, col: 1 } });
+  });
+
+  it("drops such a label where a box's own label already sits", () => {
+    // d sits in column 1 of layer 2 with its own labelled edge; c's labelled long edge would start from column 1 too.
+    const layout = layoutFlow(ids("a", "b", "c", "d"),
+      [e("a", "b"), e("b", "c"), e("a", "c", { label: "hit" }), e("b", "d", { label: "own" })]);
+    expect(layout.passes).toEqual([{ edge: 2, layer: 1, col: 1 }]);
+    expect(layout.place.d).toEqual({ layer: 2, col: 1 });
+    expect(layout.labelled.d).toEqual({ edge: 3, col: 1 });
+    expect(layout.labelled.c).toBeUndefined();
   });
 });

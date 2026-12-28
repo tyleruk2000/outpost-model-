@@ -52,6 +52,14 @@ describe("states and words", () => {
     expect(table()).toHaveTextContent("a fourth: 1");
   });
 
+  it("says a score (a logit, a margin) with its sign and two places", () => {
+    render(<ProcessFlow label="Scores" record={recorded([node("a", { figures: [
+      { label: "logit difference", value: 8.9213, unit: "score", basis: "measured" },
+      { label: "corrupted", value: -8.87, unit: "score", basis: "measured" },
+      { label: "even", value: 0, unit: "score", basis: "measured" }] })], [])} />);
+    expect(screen.getByRole("button", { name: /Step a/ })).toHaveAccessibleName(/logit difference: \+8\.92; corrupted: −8\.87; even: 0\.00\./);
+  });
+
   it("says a worked-out or planned figure is one, a share as a percentage and a shape as its text", () => {
     render(<ProcessFlow label="Figures" record={recorded([node("a", { figures: [
       { label: "left over", value: 0.4, unit: "ms", basis: "worked_out" },
@@ -303,7 +311,8 @@ describe("arrows", () => {
     expect(container.querySelectorAll(".pf-edge--untaken").length).toBeGreaterThan(0);
     expect(container.querySelectorAll(".pf-pass--untaken")).toHaveLength(2);
     expect(screen.getByText("permit taken", { selector: ".pf-channel__label" })).toBeInTheDocument();
-    expect(screen.getByText("hit", { selector: ".pf-channel__label" })).toBeInTheDocument();
+    // An arrow not taken says so in words on the drawing, not by its dashes alone.
+    expect(screen.getByText("Not taken: hit", { selector: ".pf-channel__label" })).toBeInTheDocument();
     for (const svg of container.querySelectorAll("svg")) expect(svg.closest("[aria-hidden='true']")).not.toBeNull();
   });
 
@@ -333,8 +342,37 @@ describe("lanes", () => {
     const [a, b] = screen.getAllByRole("button", { name: /Step attn/ });
     expect(a!.style.gridRow).toBe(b!.style.gridRow);
     expect(within(table()).getByRole("rowheader", { name: "Corrupted" })).toBeInTheDocument();
+    // In the table, an arrow between lanes is in "goes to" on the box it leaves and "comes from" on the box it reaches.
+    const cells = (key: string, l: number) => within(within(table()).getAllByRole("row").filter(r => r.dataset.step === key)[l]!).getAllByRole("cell");
+    expect(cells("attn", 0)[5]).toHaveTextContent("copied from here: to Corrupted, Step out");
+    expect(cells("out", 1)[4]).toHaveTextContent("copied from here: from Clean, Step attn");
+    expect(cells("out", 1)[5]).not.toHaveTextContent("copied from here");
     await userEvent.click(b!);
     expect(screen.getByRole("region", { name: "Details of Step attn" })).toBeVisible();
+  });
+
+  it("draws an arrow between lanes as a line when its two boxes share a row, from one known column to the other, and in words only when not", () => {
+    // Three lanes of the same steps, so they line up; the arrow goes from the first lane's attn to the third's.
+    const three = [lane("Clean", [node("out")]), lane("Corrupted", [node("out")]), lane("Patched", [node("out", { highlight: "replaced here" })])];
+    const { container, rerender } = render(<ProcessFlow label="Three runs" lanes={three}
+      across={[{ fromLane: 0, from: "attn", toLane: 2, to: "attn", label: "one vector of 64 numbers" }]} />);
+    const line = container.querySelector<HTMLElement>(".pf-across")!;
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    // Each lane is one column wide with an empty column between: Clean 0, Corrupted 2, Patched 4, five in all.
+    const [attn] = screen.getAllByRole("button", { name: /Step attn/ });
+    expect(line.style.gridRow).toBe(String(Number(attn!.style.gridRow) + 1));
+    expect(line.style.gridColumn).toBe("1 / span 5");
+    const [from, bar, to] = [...line.querySelectorAll<HTMLElement>(".pf-across__stub, .pf-across__bar")];
+    expect(from!.style.insetInlineStart).toBe(`${(0.75 / 5) * 100}%`);
+    expect(to!.style.insetInlineStart).toBe(`${(4.25 / 5) * 100}%`);
+    expect(to).toHaveClass("pf-across__stub--head");
+    expect(bar!.style.inlineSize).toBe(`${(3.5 / 5) * 100}%`);
+    // Its words sit in the empty column just before the lane it points to.
+    expect(within(line).getByText("one vector of 64 numbers").style.gridColumn).toBe("4");
+    // Boxes in different rows: words on the boxes only, no line.
+    rerender(<ProcessFlow label="Three runs" lanes={three} across={[{ fromLane: 0, from: "prompt", toLane: 2, to: "out", label: "copied" }]} />);
+    expect(container.querySelector(".pf-across")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /Step out/ })[2]).toHaveTextContent("copied: from Clean, Step prompt");
   });
 
   it("refuses an arrow between lanes to a box that is not there, and applies the limit per lane", () => {

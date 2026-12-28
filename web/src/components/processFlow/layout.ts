@@ -7,13 +7,18 @@
  * 2. Layers: a node's layer is the longest path to it from a node with no incoming edge.
  * 3. Long edges: an edge over more than one layer gets a pass-through cell in each layer
  *    between, so it never crosses a box.
- * 4. Order: one sweep down. Within a layer the nodes, then the pass-through cells, are placed
- *    in the order the adapter gave them, each at the median of its parents' columns (the
- *    lower one of two) or the nearest free column to its right. An item is placed only after
- *    every item given before it, so appending nodes and edges never moves an earlier box.
+ * 4. Order: one sweep down. Within a layer the nodes and the pass-through cells are placed
+ *    in the order they came (a node by its place in the record, a pass by the later of its
+ *    edge's two ends), each at the median of its parents' columns (the lower one of two) or
+ *    the nearest free column to its right. An item is placed only after every item that came
+ *    before it, so appending nodes, with the edges into them, never moves an earlier box.
  * 5. Loops: each back edge gets its own gutter lane, the shortest span innermost.
  * 6. Narrow form: every layer with more than one box is one group.
- * 7. Edge labels: one per receiving box; where several labelled edges arrive, none.
+ * 7. Edge labels: one per receiving box, in the channel above it. Where one edge arrives, the
+ *    label sits at the box's column; where several arrive and one of them is labelled, at the
+ *    column its last piece starts from (a hit's long edge: on the line that passed the
+ *    attempts, not over the arrow from the last one), unless another label is there; where
+ *    several labelled edges arrive, none (the table and the detail say them).
  *
  * It reads only ids and edges, so a screen can memoise it on those and a poll that changes
  * states or figures does not lay the flow out again.
@@ -44,8 +49,8 @@ export interface FlowLayout {
   /** Columns of the grid (at least 1); the gutter's lanes are `loops.length` more. */
   cols: number;
   narrow: NarrowLayer[];
-  /** For each box with one labelled edge arriving, that edge's index. */
-  labelled: Record<string, number>;
+  /** For each box with one labelled edge arriving: that edge's index, and the column of its label in the channel above the box. */
+  labelled: Record<string, { edge: number; col: number }>;
 }
 
 /** A record the component will not draw: thrown by `layoutFlow`, shown as the error state. */
@@ -150,20 +155,32 @@ export function layoutFlow(nodes: readonly LayoutNode[], edges: readonly LayoutE
       taken.add(col);
       return col;
     };
-    for (const node of nodes) {
-      if (layerOf.get(node.id) !== layer) continue;
-      const parents = [...chains.values()].filter(cells => "node" in cells.at(-1)! && (cells.at(-1) as { node: string }).node === node.id)
-        .map(cells => colOf(cells.at(-2)!));
-      place[node.id] = { layer, col: take(parents.length ? lowerMedian(parents) : 0) };
-    }
-    for (const [edge, cells] of [...chains.entries()].sort((a, b) => a[0] - b[0])) {
+    // Nodes and pass-through cells in the order they came: a node by its place in the
+    // record, a pass by the later of its edge's two ends (an edge comes with the node it
+    // leads to), so a node appended later never takes the column of an earlier edge's pass.
+    type Item = { key: number; pass: boolean; edge: number; id?: string; at?: number };
+    const items: Item[] = [];
+    for (const node of nodes) if (layerOf.get(node.id) === layer) items.push({ key: index.get(node.id)!, pass: false, edge: -1, id: node.id });
+    for (const [edge, cells] of chains) {
       const at = cells.findIndex(cell => "pass" in cell && cell.layer === layer);
-      if (at < 0) continue;
-      const col = take(colOf(cells[at - 1]!));
-      passCol.set(`${edge}:${layer}`, col);
-      passes.push({ edge, layer, col });
+      if (at >= 0) items.push({ key: Math.max(index.get(edges[edge]!.from)!, index.get(edges[edge]!.to)!), pass: true, edge, at });
+    }
+    items.sort((a, b) => a.key - b.key || Number(a.pass) - Number(b.pass) || a.edge - b.edge);
+    for (const item of items) {
+      if (!item.pass) {
+        const id = item.id!;
+        const parents = [...chains.values()].filter(cells => "node" in cells.at(-1)! && (cells.at(-1) as { node: string }).node === id)
+          .map(cells => colOf(cells.at(-2)!));
+        place[id] = { layer, col: take(parents.length ? lowerMedian(parents) : 0) };
+      } else {
+        const cells = chains.get(item.edge)!;
+        const col = take(colOf(cells[item.at! - 1]!));
+        passCol.set(`${item.edge}:${layer}`, col);
+        passes.push({ edge: item.edge, layer, col });
+      }
     }
   }
+  passes.sort((a, b) => a.layer - b.layer || a.edge - b.edge);
 
   const segments: Segment[] = [];
   for (const [edge, cells] of [...chains.entries()].sort((a, b) => a[0] - b[0])) {
@@ -183,11 +200,24 @@ export function layoutFlow(nodes: readonly LayoutNode[], edges: readonly LayoutE
   }).sort((x, y) => (x.toLayer - x.fromLayer) - (y.toLayer - y.fromLayer) || x.edge - y.edge)
     .map((loop, lane) => ({ ...loop, lane }));
 
-  // 7. Labels: one labelled forward edge arriving.
-  const labelled: Record<string, number> = {};
-  for (const node of nodes) {
-    const arriving = forward.filter(edge => edge.to === node.id && (edge.label || edge.figure));
-    if (arriving.length === 1) labelled[node.id] = arriving[0]!.i;
+  // 7. Labels: one labelled forward edge arriving. First every box with one edge arriving
+  // (at its own column), then the others at the column their edge's last piece starts from.
+  const labelled: Record<string, { edge: number; col: number }> = {};
+  const claimed = new Set<string>();
+  const arrivals = nodes.map(node => ({ id: node.id, all: forward.filter(edge => edge.to === node.id) }));
+  for (const { id, all } of arrivals) {
+    if (all.length !== 1 || !(all[0]!.label || all[0]!.figure)) continue;
+    labelled[id] = { edge: all[0]!.i, col: place[id]!.col };
+    claimed.add(`${place[id]!.layer}:${place[id]!.col}`);
+  }
+  for (const { id, all } of arrivals) {
+    const words = all.filter(edge => edge.label || edge.figure);
+    if (all.length < 2 || words.length !== 1) continue;
+    const last = segments.find(s => s.edge === words[0]!.i && s.gap === place[id]!.layer)!;
+    const at = `${place[id]!.layer}:${last.fromCol}`;
+    if (claimed.has(at)) continue;
+    labelled[id] = { edge: words[0]!.i, col: last.fromCol };
+    claimed.add(at);
   }
 
   const cols = Math.max(1, ...Object.values(place).map(p => p.col + 1), ...passes.map(p => p.col + 1));
