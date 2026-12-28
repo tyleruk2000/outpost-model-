@@ -120,7 +120,7 @@ it("says no average is drawn when too few written pairs pass, lists the refused 
   await screen.findByText(/^Step 20, revision/, {}, { timeout: 5000 });
   await user.click(section().getByRole("button", { name: "Average over 50 pairs" }));
   expect(await section().findByText(/^0 of 50 written pairs passed every check\. The lesson draws averages only from 10/)).toBeInTheDocument();
-  expect(section().getByText("The 50 pairs refused, and which check each failed")).toBeInTheDocument();
+  expect(section().getByText("The 50 pairs refused, and which check each failed (each prompt starts with a newline, not shown)")).toBeInTheDocument();
   // The page says the run has not learnt the task, how it was trained against the suggestion, and why the probe still reads the letter.
   expect(section().getByText(/^This saved step has not learnt to copy/)).toHaveTextContent(
     /trained with a learning rate of 0\.003 \(the lesson suggests 0\.001\) and 20 updates \(the lesson suggests 2,000\)\..*validation loss near 2\.94.*shows nothing about how the task is done.*whether it copies or not\./);
@@ -149,4 +149,9 @@ it("draws the averaged maps of a run that learned to copy, with their tables and
   expect(section().getByText(new RegExp(`^On average over the ${usable} usable pairs, copying the residual stream restores 0\\.5 or more at after embeddings, letter 4 \\(changed\\) \\(position 4\\)`))).toBeInTheDocument();
   expect(section().getByRole("table", { name: /Residual stream, averaged: each cell is the mean restored share/ })).toBeInTheDocument();
   expect(section().getByText(/Shares do not add up|do not add/)).toBeInTheDocument();
+  // A mean that prints above 1 (block 0 head 1 in this fixture) is marked and listed, as on the single-pair maps.
+  const above = result.average.heads.mean!.flat().filter((value: number) => Number(value.toFixed(3)) > 1).length;
+  expect(above).toBeGreaterThan(0);
+  expect(section().getByText(/^▲ block 0, head 1: mean 1\.\d{3}\. ▲ marks a mean above 1/)).toBeInTheDocument();
+  expect(section().getByRole("table", { name: /Heads, averaged/ })).toHaveTextContent(/1\.\d{3} ▲/);
 });

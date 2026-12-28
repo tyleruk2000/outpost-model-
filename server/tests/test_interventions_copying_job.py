@@ -196,6 +196,9 @@ def test_an_average_past_the_time_limit_stops_cleanly(lab, copying_files, monkey
     service.wait(120)
     done = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
     assert done["state"] == "timed_out" and done["error"]["code"] == "intervention_timeout"
+    # Its words are the average's, with the limit and how busy the computer was.
+    assert done["error"]["message"].startswith("The average passed this lesson's time limit of 240 seconds")
+    assert "load average was" in done["error"]["message"] and done["error"]["hint"].startswith("Average again")
     assert slot_free() and not service.occupied and all(no_hooks(m) for m in models)
 
 

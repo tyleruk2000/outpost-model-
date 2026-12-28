@@ -334,7 +334,10 @@ class InterventionJobs:
             what = "average" if job.request.mode == "average" else "map"
             message = (f"The {what} passed this lesson's time limit of {job.deadline - job.started:.0f} seconds after "
                        f"{now - job.started:.1f} seconds, so it stopped. Nothing was kept.")
-            hint = "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."
+            average = job.request.mode == "average"
+            hint = ("Average again when the computer is less busy, or average a smaller saved model, such as the "
+                    "Tiny preset." if average else
+                    "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy.")
             if job.load_at_end is not None:
                 # The limit was set at four times the slowest map measured at a load of 36 to
                 # 48 on 12 cores, so a timed-out map says how busy the computer was.
@@ -342,10 +345,11 @@ class InterventionJobs:
                 message += (f" When it stopped, the computer's load average was {job.load_at_end:.1f}"
                             + (f" on {job.cores} cores." if job.cores else "."))
                 if job.cores and job.load_at_end > job.cores:
-                    message += (" That is more work waiting to run than the computer has cores, so the map "
+                    message += (f" That is more work waiting to run than the computer has cores, so the {what} "
                                 "shared them with other work.")
-                    hint = ("Patch again when the computer is less busy, or use a shorter pair or a smaller saved "
-                            "model.")
+                    if not average:
+                        hint = ("Patch again when the computer is less busy, or use a shorter pair or a smaller "
+                                "saved model.")
             status["error"] = {"code": "intervention_timeout", "message": message, "hint": hint}
         elif job.error is not None:
             status["error"] = {"code": job.error.code, "message": job.error.message, "hint": job.error.hint}

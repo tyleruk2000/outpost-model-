@@ -15,7 +15,7 @@ import { ApiError } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
-import { Heatmap } from "../../components/Heatmap";
+import { Heatmap, type HeatMark } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
@@ -27,8 +27,8 @@ import {
   type AverageResult, type AveragedTable, type CopyingRun, type Overview, type PairInput, type Pinned, type ProbeResult, useMapJob,
 } from "./interventionsApi";
 import { CHECK_NAMES } from "./PairChecks";
-import { SHARE_SCALE } from "./PatchMaps";
-import { asPrinted, DO_NOT_ADD, three } from "./sentences";
+import { SHARE_SCALE, SYMBOLS } from "./PatchMaps";
+import { asPrinted, beyondDomain, DO_NOT_ADD, three } from "./sentences";
 
 const FORMS: Record<CopyingRun["form"], string> = { fixed: "Fixed length", varying: "Varying length" };
 const FORM_WORDS: Record<CopyingRun["form"], string> = {
@@ -99,23 +99,28 @@ function AveragedMap({ table, title, what }: { table: AveragedTable; title: stri
   const p90 = table.p90;
   const labels = table.kind === "resid" ? table.columns.map((label, position) => `${position} ${label}`) : table.columns;
   const id = `intervene-average-${table.kind}`;
+  const { above, below } = beyondDomain(mean);
+  const beyond = [...above.map(cell => ({ ...cell, symbol: SYMBOLS.above })), ...below.map(cell => ({ ...cell, symbol: SYMBOLS.below }))];
+  const marks: HeatMark[] = beyond.map(cell => ({ row: cell.row, col: cell.col, symbol: cell.symbol, label: cell.symbol === SYMBOLS.above ? "above 1" : "below −1" }));
+  const symbol = (r: number, c: number) => beyond.filter(cell => cell.row === r && cell.col === c).map(cell => ` ${cell.symbol}`).join("");
   return <section className="intervene-map" aria-labelledby={id}>
     <h4 id={id}>{title}</h4>
     <p>{what}</p>
     <div className="intervene-frame">
       <Heatmap values={asPrinted(mean)} rowLabels={table.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
         label={`${title}: the mean share of the clean answer restored`} formatValue={three}
-        legendCaption={`mean ${SHARE_SCALE}`} />
+        legendCaption={`mean ${SHARE_SCALE}`} marks={marks} />
     </div>
+    {beyond.length > 0 && <p>{beyond.map(cell => `${cell.symbol} ${table.rows[cell.row]}, ${labels[cell.col]}: mean ${three(mean[cell.row]![cell.col]!)}`).join("; ")}. {SYMBOLS.above} marks a mean above 1 and {SYMBOLS.below} one below −1; the colour stops at the end of the scale.</p>}
     <details className="intervene-twin">
       <summary>The map as a table</summary>
       <TableScroll label={`${title}, every cell`}>
         <table className="data-table teaching-table">
-          <caption>{title}: each cell is the mean restored share, then the 10th and 90th percentile over the usable pairs</caption>
+          <caption>{title}: each cell is the mean restored share, then the 10th and 90th percentile over the usable pairs. {SYMBOLS.above} marks a mean above 1, {SYMBOLS.below} one below −1.</caption>
           <thead><tr><th scope="col">Row</th>{labels.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{table.rows.map((row, r) => <tr key={row}>
             <th scope="row">{row}</th>
-            {mean[r]!.map((value, c) => <td key={c} className="intervene-num">{three(value)}<br /><span className="intervene-caption">{three(p10[r]![c]!)} to {three(p90[r]![c]!)}</span></td>)}
+            {mean[r]!.map((value, c) => <td key={c} className="intervene-num">{three(value)}{symbol(r, c)}<br /><span className="intervene-caption">{three(p10[r]![c]!)} to {three(p90[r]![c]!)}</span></td>)}
           </tr>)}</tbody>
         </table>
       </TableScroll>
@@ -182,8 +187,8 @@ function AverageResultView({ result, run }: { result: AverageResult; run: Copyin
     <p>{countSentence(average)}</p>
     {average.usable < average.min_usable && <p className="note">{notLearntSentence(run, result.architecture.use_residual)}</p>}
     {refused.length > 0 && <details className="intervene-twin">
-      <summary>The {refused.length} {refused.length === 1 ? "pair" : "pairs"} refused, and which check each failed</summary>
-      <ul>{refused.map(pair => <li key={pair.clean}><q className="intervene-quote">{pair.clean}</q> and <q className="intervene-quote">{pair.corrupted}</q>: {refusedWords(pair)}</li>)}</ul>
+      <summary>The {refused.length} {refused.length === 1 ? "pair" : "pairs"} refused, and which check each failed (each prompt starts with a newline, not shown)</summary>
+      <ul>{refused.map(pair => <li key={pair.clean}><q className="intervene-quote">{pair.clean.trimStart()}</q> and <q className="intervene-quote">{pair.corrupted.trimStart()}</q>: {refusedWords(pair)}</li>)}</ul>
     </details>}
     {mean && <>
       <AveragedMap table={average.resid} title="Residual stream, averaged"
@@ -195,7 +200,7 @@ function AverageResultView({ result, run }: { result: AverageResult; run: Copyin
       <p>{DO_NOT_ADD} A mean over pairs can hide pairs that differ: the table gives the 10th and 90th percentile beside each mean.</p>
     </>}
     <ProbeMaps probe={probe} mean={mean} residual={result.architecture.use_residual} />
-    <p className="intervene-caption">Run {result.source.run_id}, step {formatCount(result.source.step)}: {result.conditions.seconds.toFixed(1)} s with {result.conditions.threads} threads, load average {result.conditions.load_before?.toFixed(1) ?? "not read"} before and {result.conditions.load_after?.toFixed(1) ?? "not read"} after.</p>
+    <p className="intervene-caption">Run {result.source.run_id}, step {formatCount(result.source.step)}: {result.conditions.seconds.toFixed(1)} s with {result.conditions.threads} {result.conditions.threads === 1 ? "thread" : "threads"}, load average {result.conditions.load_before?.toFixed(1) ?? "not read"} before and {result.conditions.load_after?.toFixed(1) ?? "not read"} after.</p>
   </div>;
 }
 
