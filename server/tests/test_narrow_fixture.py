@@ -58,6 +58,7 @@ def make(data_dir: Path, frozen_file: Path) -> dict:
         narrow = lab.app.state.narrow
         narrow._cache["cases"] = narrow.cases()[:12]
         narrow.items = lambda: STAND_IN
+        narrow.completion_words = lambda: narrow.split().train[:3]  # never the test words
         client = lab.client
         made = {"real_model": False, "about": __doc__.split("\n\n")[0]}
         made["overview_empty"] = client.get("/api/narrow").json()
@@ -125,6 +126,8 @@ def test_the_fixture_holds_every_state_the_screen_needs():
     assert saved["refused_not_frozen"]["error"]["code"] == "narrow_not_frozen"
     assert saved["refused_second_read"]["error"]["code"] == "narrow_second_read"
     assert saved["refused_busy"]["error"]["code"] == "narrow_busy"
+    # The stand-in read scored completion on three training words, never the test words.
+    assert saved["run_scored"]["test"]["completion"]["words"] == 3
     # No authored item's text is in the fixture.
     text = json.dumps(saved)
     assert all(query not in text for query in authored.queries() if len(query) > 12)

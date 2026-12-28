@@ -79,6 +79,7 @@ class NarrowLab:
 
     def __init__(self, data_dir, *, load: Callable[[], dict] = experiment.machine_load,
                  others: Callable[[], list[str]] = lambda: [], items: Callable[[], list[dict]] | None = None,
+                 completion_words: Callable[[], tuple] | None = None,
                  seed_seconds: float = train.MAX_SECONDS, clock: Callable[[], float] = time.monotonic):
         self.data_dir = data_dir
         self.store = RunStore(data_dir)
@@ -86,6 +87,9 @@ class NarrowLab:
         self.load = load
         self.others = others
         self.items = items or evaluate.authored_for_scoring
+        # The words whose prefixes the read scores for completion: the test words. A test that
+        # gives stand-in items gives stand-in words too, so no test scores the test words.
+        self.completion_words = completion_words or (lambda: self.split().test)
         self.seed_seconds = seed_seconds
         self.clock = clock
         self._lock = threading.Lock()
@@ -476,7 +480,7 @@ class NarrowLab:
         if evaluate.frozen() is None:  # the gate holds whatever gives the items
             raise evaluate.not_frozen()
         items = self.items()  # `authored_for_scoring` checks the frozen configuration again, and the file's hash
-        cases = scoring.completion_cases(self.split().test)
+        cases = scoring.completion_cases(self.completion_words())
         keys = [case_key(item["query"]) for item in items] + [case_key(case["prefix"], "complete") for case in cases]
         before = self.looks.summary(keys)
         self.looks.record(keys)  # counted before any figure is made; refused when it cannot be written
@@ -492,7 +496,7 @@ class NarrowLab:
         devs = {name: {"rate": {"k": k}} for name, k in dev["rights"].items()}
         result = scoring.test_scores(arms, items, devs)
         per_item = result.pop("per_item")
-        result["completion"] = scoring.completion(self.listed(), self.split().test,
+        result["completion"] = scoring.completion(self.listed(), self.completion_words(),
                                                   scoring.completer_for(self.lines("new").lines, self.listed()))
         result["outpost_slips"] = scoring.outpost_slips(arms)
         result["looks_before"] = before

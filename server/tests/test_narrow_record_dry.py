@@ -15,6 +15,9 @@ STAND_IN = [
 ]
 
 
+STAND_IN_WORDS = examples.split(words.sample()).train[:3]  # training words, never the test words
+
+
 def test_the_recorded_path_writes_a_whole_record_and_its_reduction_holds_counts_only(tmp_path, monkeypatch):
     frozen = tmp_path / "frozen.json"
     frozen.write_text(json.dumps({"candidate": {"name": "tiny-2000"}, "authored_sha256": authored.file_sha256()}),
@@ -23,7 +26,7 @@ def test_the_recorded_path_writes_a_whole_record_and_its_reduction_holds_counts_
     listed = words.sample()
     cases = examples.development_cases(listed, examples.split(listed))[:4]
     final = record.run(tmp_path / "data", tmp_path / "out", log=lambda line: None, steps=2,
-                       items=lambda: STAND_IN, cases=cases)
+                       items=lambda: STAND_IN, cases=cases, completion_words=lambda: STAND_IN_WORDS)
     kept = json.loads((tmp_path / "out" / record.FINAL).read_text(encoding="utf-8"))
     assert kept["test"]["per_item"]["t1"]["rule"] == {"vattery": "battery"}
     assert len(json.loads((tmp_path / "out" / record.READS).read_text())["reads"]) == 1
@@ -33,3 +36,4 @@ def test_the_recorded_path_writes_a_whole_record_and_its_reduction_holds_counts_
     assert set(reduced["trained"]) == {"new-0", "new-1", "new-2", "known-0", "known-1", "known-2"}
     assert reduced["verdicts"]["held-new"]["arms"] == ["held-new-0", "held-new-1", "held-new-2"]
     assert reduced["timing"]["arms"].keys() == {"rule", "counted", "held", "free"}
+    assert reduced["completion"]["words"] == 3

@@ -155,7 +155,8 @@ def full_run(lab):
 
 def test_the_test_is_refused_before_the_settings_are_frozen_and_no_look_is_counted(lab, narrow, monkeypatch, tmp_path):
     monkeypatch.setattr(evaluate, "FROZEN_FILE", tmp_path / "frozen.json")
-    narrow.items = lambda: STAND_IN  # the gate holds whatever gives the items
+    narrow.items = lambda: STAND_IN
+    narrow.completion_words = lambda: narrow.split().train[:3]  # never the test words
     run_id = full_run(lab)
     reply = lab.client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"})
     assert reply.status_code == 409 and error(reply)["code"] == "narrow_not_frozen"
@@ -167,6 +168,7 @@ def test_one_read_counts_a_look_per_case_and_a_second_needs_a_reason(lab, narrow
     frozen.write_text(json.dumps({"candidate": {"name": "tiny-2000"}}), encoding="utf-8")
     monkeypatch.setattr(evaluate, "FROZEN_FILE", frozen)
     narrow.items = lambda: STAND_IN
+    narrow.completion_words = lambda: narrow.split().train[:3]  # never the test words
     run_id = full_run(lab)
     read = lab.client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"})
     assert read.status_code == 200, read.json()
@@ -177,7 +179,7 @@ def test_one_read_counts_a_look_per_case_and_a_second_needs_a_reason(lab, narrow
     ledger = LookLedger(lab.data_dir)
     keys = [jobs.case_key(item["query"]) for item in STAND_IN]
     completion = [jobs.case_key(case["prefix"], "complete")
-                  for case in jobs.scoring.completion_cases(narrow.split().test)]
+                  for case in jobs.scoring.completion_cases(narrow.completion_words())]
     assert set(ledger.counts(keys)) == {1} and set(ledger.counts(completion)) == {1}
     again = lab.client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"})
     assert again.status_code == 409 and error(again)["code"] == "narrow_second_read"

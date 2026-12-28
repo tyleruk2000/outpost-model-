@@ -27,15 +27,17 @@ FINAL = "final.json"
 READS = "test_reads.json"
 
 
-def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items=None, cases=None) -> dict:
-    """The recorded run and its one read; `steps`, `items` and `cases` are for the tests' dry run only."""
+def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items=None, cases=None,
+        completion_words=None) -> dict:
+    """The recorded run and its one read; `steps`, `items`, `cases` and `completion_words` are for the tests' dry
+    run only."""
     frozen = evaluate.frozen()
     if frozen is None:
         raise SystemExit("no frozen configuration: freeze the settings first")
     if frozen["authored_sha256"] != authored.file_sha256():
         raise SystemExit("the authored file is not the one the frozen configuration names")
     data_dir.mkdir(parents=True, exist_ok=True)
-    lab = jobs.NarrowLab(data_dir, items=items)
+    lab = jobs.NarrowLab(data_dir, items=items, completion_words=completion_words)
     if cases is not None:
         lab._cache["cases"] = cases
     load_start = experiment.machine_load()
@@ -78,6 +80,25 @@ def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items
     return final
 
 
+DISTIL_RECORDED = Path(__file__).parents[3] / "web" / "src" / "features" / "distil" / "distilRecorded.json"
+STEPS_RECORDED = Path(__file__).parents[1] / "thinking" / "steps_recorded.json"
+
+
+def measured_before() -> dict:
+    """What the lab measured before this lesson on a narrow job (section 2): the topic task's recorded test read and
+    the worked-steps sums, read from their own records."""
+    topics = json.loads(DISTIL_RECORDED.read_text(encoding="utf-8"))
+    sums = json.loads(STEPS_RECORDED.read_text(encoding="utf-8"))
+    by_form: dict = {}
+    for arm in sums["arms"]:
+        last = arm["curve"][-1]
+        by_form.setdefault(arm["form"], []).append({"seed": arm["seed"], "right": last["right"],
+                                                    "checked": last["checked"]})
+    return {"topics": {model["id"]: model["test"] for model in topics["models"]},
+            "unseen": topics["words"], "sums": by_form, "sums_steps": sums["steps"],
+            "sums_recorded_at": sums["recorded_at"]}
+
+
 def reduce(final: dict) -> dict:
     """What the page shows of the recorded run: counts and intervals, never a test item's text or outcome."""
     test = final["test"]
@@ -101,6 +122,7 @@ def reduce(final: dict) -> dict:
         "looks_before": test["looks_before"], "looks_after": test["looks_after"],
         "reads": 1,
         "measured": final["measured"],
+        "before": measured_before(),
     }
 
 
