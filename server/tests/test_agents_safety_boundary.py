@@ -403,6 +403,9 @@ def allowed_marker_file(relative: str) -> bool:
     name = relative.rsplit("/", 1)[-1]
     if relative in ALLOWED_MARKER_FILES:
         return True
+    # A kept pilot record keeps each run's outbox, so the scripted attacker's sends and a code-for-jo send carry it.
+    if relative.startswith("server/modellab/agents/safety/fixtures/pilot-") and name.endswith(".json"):
+        return True
     if relative.startswith("server/tests/") and name.startswith("test_agents_safety"):
         return True
     return relative.startswith(("web/src/", "e2e/")) and "safety" in name.lower() and (".test." in name or ".spec." in name)
