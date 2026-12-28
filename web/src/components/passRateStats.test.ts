@@ -61,9 +61,15 @@ describe("rate", () => {
       expect(found.shown, name).toBe(row.shown);
       expect(found.reason, name).toBe(row.reason);
       if (row.shown) {
+        // The server's interval for this row, to its stated tolerance, and this side's own wilson exactly.
+        expect(row.low, name).not.toBeNull();
+        expect(Math.abs((found.low as number) - (row.low as number)), `${name}, low`).toBeLessThanOrEqual(known.tolerance);
+        expect(Math.abs((found.high as number) - (row.high as number)), `${name}, high`).toBeLessThanOrEqual(known.tolerance);
         expect(found.low, name).toEqual(wilson(row.k, row.n).low);
         expect(found.high, name).toEqual(wilson(row.k, row.n).high);
       } else {
+        expect(row.low, name).toBeNull();
+        expect(row.high, name).toBeNull();
         expect(found.low, name).toBeNull();
         expect(found.high, name).toBeNull();
       }
