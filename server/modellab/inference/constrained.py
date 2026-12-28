@@ -513,11 +513,12 @@ def has_shape(value: dict | None, fields: list[tuple[str, str]] | None) -> bool:
 
 
 def is_right(value: dict | None, expected: dict) -> bool:
-    """Whether `value` holds the card's values: each key present, text exactly equal,
-    numbers equal as integers (so 3.0 and true are not 3)."""
-    if not isinstance(value, dict):
+    """Whether `value` is the card's record: exactly the card's keys (an extra key is not
+    the record, so "right" counts only replies that also have the shape), text exactly
+    equal, numbers equal as integers (so 3.0 and true are not 3)."""
+    if not isinstance(value, dict) or set(value) != set(expected):
         return False
-    return all(key in value and type(value[key]) is type(want) and value[key] == want for key, want in expected.items())
+    return all(type(value[key]) is type(want) and value[key] == want for key, want in expected.items())
 
 
 def tally(free: list[str], forced: list[dict], fields: list[tuple[str, str]] | None,
@@ -525,9 +526,11 @@ def tally(free: list[str], forced: list[dict], fields: list[tuple[str, str]] | N
     """Counts over `S` replies each way: valid, shaped and right (None when there are no
     cards, as with the person's own prompt), and forced replies cut off by the limit.
     `free` holds the free replies' texts; `forced` the forced replies (`text`, `complete`);
-    `cards[i]` is the expected values for reply `i`."""
+    `cards[i]` is the expected values for reply `i`. A right reply is also shaped and
+    valid, so the three counts nest."""
     def counts(values: list[dict | None]) -> dict:
-        right = None if cards is None else sum(is_right(value, card) for value, card in zip(values, cards))
+        right = None if cards is None else sum(
+            has_shape(value, fields) and is_right(value, card) for value, card in zip(values, cards, strict=True))
         return {"valid": sum(value is not None for value in values),
                 "shaped": sum(has_shape(value, fields) for value in values), "right": right}
 
