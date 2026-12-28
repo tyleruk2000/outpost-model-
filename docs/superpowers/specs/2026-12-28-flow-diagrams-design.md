@@ -729,6 +729,69 @@ against a stand-in Ollama).
    `nodeState`'s tests and its state mapping; recorded labels; the plan's drift test;
    add figures. Existing `WorkflowsTab.test.tsx` and the agents end-to-end spec keep
    passing; one new spec step: votes at 5 and routing at 390 px with no page scroll.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/workflowFlow.ts` (`planFor`, `workflowPlan`, `workflowFlow`,
+     `CHECK`) and its test; `WorkflowDiagram.tsx` deleted with its styles (the `ag-node`
+     state, gate and focus rules, `ag-diagram__head`, `ag-flowrun`); the drawing styles the
+     tab's fixed idea drawings and the other tabs still use are kept.
+   - *A server-made fixture.* No fixture held a run of every workflow made by the server's
+     code (`workflowEvidence.json` is real runs, `durableEvidence.json` has no drift test),
+     so `server/tests/test_agents_workflow_fixture.py` writes `workflowFixture.json` through
+     the real routes against the fake Ollama: every workflow with every step reached, a chain
+     stopped at gate 1 on purpose, a misroute, no majority, the evaluator approving in round
+     2 and running out of rounds, an approval waiting, approved and rejected, a durable run,
+     and a chain read back while each of its calls was out (`live`). The drift test compares
+     each run's stages (id, label, kind, state, calls, source, altered), state, end and check.
+     No server code changed: stages already carry `started_ms` and `ended_ms`.
+   - *Plan and labels.* The plan uses the server's own stage labels, not `diagramFor`'s
+     (which had drifted: "Gate 1: numbers in the facts?" against the server's "Gate 1: are
+     the numbers in the facts?"), so a box has one name before and after a run; the test
+     checks every recorded stage's id and label against the plan and every planned step
+     against a recorded stage. The approval step is therefore "Waiting for your approval",
+     the server's label, even once decided (its state and note then say what you chose).
+   - *States and edges.* As this section's mapping, plus: a step a live or waiting run has
+     not reached is "Not started", not "Not reached"; a route the router did not choose is
+     skipped, "Not chosen", and the chosen edge says "chosen: a misroute" or "chosen: the
+     route the task was written for"; a run that ended before its last step gets one arrow
+     from the stage where it ended to the check, labelled with the tab's end word ("stopped
+     by a gate", "you rejected it"), since `execute` checks the answer after any end. A
+     stage's own `detail` is its note on the box (a gate's verdict, the route chosen, each
+     review's verdict, the tally), except a tool stage's (the durable write's idempotency
+     key). The component's "before a run" for an undecided edge reads "not yet" in a live
+     record (a change to `words.ts`).
+   - *Figures.* One a box: the stage's time, `ended_ms − started_ms`, basis measured (as the
+     gateway's attempts; this section said "worked out", but a duration read from one clock
+     twice is the clock's measurement); "not recorded" for a finished stage without times
+     (the approval's write); none while running or waiting. Tokens and each call's context
+     stay in the detail. The total: the run's time and model calls.
+   - *What `WorkflowDiagram` showed, and where it is now.* Each workflow's steps before a run
+     (section 3): now the plan, "Nothing has run yet". Ten states: mapped as above. A box
+     standing for every evaluator round with "· n rounds": now one box a round. "· injected":
+     the tag "injected". The loop arrow "not approved": the plan's loop; a run's rounds are
+     unrolled with "not approved" on each arrow. Taken edges thicker: still. Boxes with
+     stages as buttons with Enter and Space and every box a tab stop: one tab stop with
+     arrow keys (decision 4), every box selectable (a not-reached box's detail says so).
+     Opening on the stopped, waiting or running step, else the review: kept (the last
+     review). The detail beside the drawing, focused on choice: the component's detail
+     region, focus staying on the box (the design's rule); it keeps the stage's input,
+     output, calls, tokens and Inspect context. The list "The steps of this run in words":
+     replaced by the table twin. Sideways scroll for wide workflows: replaced by the narrow
+     groups. The unit and end-to-end tests that named boxes by the old names now use the
+     component's names.
+   - *Found by screenshots.* The plan's source line holds a file path, one long word that at
+     twice the text size widened the flow's grid past 390 px: `.pf__source` now wraps
+     anywhere and the flow's children may shrink (a change to `ProcessFlow.css`). Gates'
+     "passed" labels took the one label place under a failed gate, hiding "stopped by a
+     gate": removed. A running model stage said "No model call: code only" (its call is not
+     in the stage until the reply): it now says the call is out. A label ending "?" was
+     followed by "." in a box's description: fixed in `words.ts`.
+   - *Tests.* `workflowFlow.test.ts` (13); `WorkflowsTab.test.tsx` updated; the e2e spec gains
+     the plan at five votes and a votes and a routing run by keyboard with `flowFits` (390 px
+     both themes, wider text, twice the text size, 1440 px), moved to `e2e/helpers/flowFits.ts`
+     from the gateway spec; `wide-text.spec.ts` adds the two runs.
+   - *Not done.* Section 5 shows a live flow only for a running run opened from the list, as
+     before; following the batch's current run is phase 3's (agent patterns).
 3. **Agent patterns' rounds.** `patternFlow.ts`, unrolled, live during a run, folded past
    the limit; Vitest against recorded runs in the agents fixtures, including one grown
    round by round to check nothing moves; an end-to-end step on a fixed-workflow and a

@@ -282,7 +282,7 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
 
   await workflows.guard(page, baseURL!, true);
   await page.goto(`/agents/workflows?run=${workflows.evidence.chain.id}`);
-  await page.getByRole("button", { name: "Call 1: list the numbers: Done. Show its details.", exact: true }).press("Enter");
+  await page.getByRole("button", { name: /^Model call\. Call 1: list the numbers\. Done\./ }).press("Enter");
   await page.getByRole("button", { name: "Inspect the context of call 1", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
   await check("/agents/workflows, a chain's call context");
@@ -292,6 +292,13 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
   await page.goto(`/agents/workflows?run=${workflows.evidence.sections.id}`);
   await expect(page.getByRole("table", { name: "Each section, checked on its own" })).toBeVisible();
   await check("/agents/workflows, parallel sections");
+  // The widest flows a run draws: five votes side by side, and a route chosen out of three.
+  await page.goto(`/agents/workflows?run=${workflows.evidence.votes.id}`);
+  await expect(page.getByRole("button", { name: /^Model call\. Vote 5\. Done\./ })).toBeVisible();
+  await check("/agents/workflows, five votes");
+  await page.goto(`/agents/workflows?run=${workflows.evidence.routing.id}`);
+  await expect(page.getByRole("button", { name: /^Model call\. Call 2: Plants and water\. Skipped\./ })).toBeVisible();
+  await check("/agents/workflows, a route chosen");
   await page.unrouteAll({ behavior: "ignoreErrors" });
 
   await workflows.serveDurable(page, baseURL!);

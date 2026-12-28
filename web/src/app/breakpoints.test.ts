@@ -50,7 +50,7 @@ const local: Record<string, string[]> = {
   "(max-width: 58rem)": ["features/map/map.css"],
   "(min-width: 62rem)": ["features/tokenisers/tokeniserOrigin.css"],
   "(max-width: 64rem)": ["features/guides/guides.css", "features/train/TrainingDiagrams.css", "features/train/train.css"],
-  "(min-width: 64rem)": ["features/agents/agents.css", "features/train/train.css"],
+  "(min-width: 64rem)": ["features/train/train.css"],
   "(min-width: 1100px)": ["features/datasets/build-report.css"],
   "(min-width: 72rem)": ["features/embeddings/corpus.css"],
   "(max-width: 74rem)": ["features/microscope/microscope.css"],

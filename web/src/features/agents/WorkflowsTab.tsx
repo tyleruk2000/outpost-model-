@@ -6,9 +6,10 @@
  */
 import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
+import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -20,7 +21,7 @@ import { type Call, type Connection, decide, type InterruptPoint, type Overview,
   type Stage, startRuns, stopRuns, useNote, useNotes, useRun, type WorkflowId } from "./api";
 import { ContextInspector } from "./ContextInspector";
 import { count, DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
-import { WorkflowDiagram, diagramFor, nodeState, STATE_WORD } from "./WorkflowDiagram";
+import { CHECK, workflowFlow, workflowPlan } from "./workflowFlow";
 import { ANTHROPIC, ORCHESTRATOR_QUOTE, TEMPORAL, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
 import { shortId } from "../../components/recordNames";
 
@@ -131,27 +132,25 @@ function ParallelBars({ times }: { times: NonNullable<ReturnType<typeof parallel
   </figure>;
 }
 
-function StageDetail({ stages, record, onInspect }: { stages: Stage[]; record: RunRecord; onInspect: (n: number) => void }) {
+/** The rest of one step's detail, under the flow's own name and state: what went in and out, each call, its tokens and time. */
+function StageBody({ stage, record, onInspect, said }: { stage: Stage; record: RunRecord; onInspect: (n: number) => void; said?: string }) {
   const calls = new Map(record.calls.map(c => [c.n, c]));
-  return <div className="ag-stack">{stages.map(stage => {
-    const mine = stage.calls.map(n => calls.get(n)).filter((c): c is Call => !!c);
-    const read = mine.reduce((t, c) => t + (c.usage?.prompt_eval_count ?? 0), 0), wrote = mine.reduce((t, c) => t + (c.usage?.eval_count ?? 0), 0);
-    return <section key={stage.id} className="ag-step" aria-labelledby={`ag-stage-${stage.id}`}>
-      <div className="ag-step__head"><h4 id={`ag-stage-${stage.id}`}>{stage.label}</h4>
-        <span className={`ag-verdict ag-verdict--${stage.state === "done" ? "ok" : stage.state === "running" ? "warn" : "danger"}`}>
-          {stage.state === "running" && record.state === "waiting" ? "Waiting for you" : STATE_WORD[stage.state === "done" ? "done" : stage.state === "running" ? "running" : stage.state === "stopped" ? "stopped" : "failed"]}</span></div>
-      {stage.altered && <p className="note"><strong>Injected by the lab, wrong on purpose.</strong> {stage.altered}</p>}
-      {stage.detail && <p className="ag-step__body">{stage.detail}</p>}
-      <p className="ag-step__meta">{mine.length ? `${mine.length} model call${mine.length > 1 ? "s" : ""}: read ${formatCount(read)} tokens, wrote ${formatCount(wrote)} (Ollama’s counts)` : "No model call: code only"}
-        {stage.started_ms != null && stage.ended_ms != null ? ` · ${ms(stage.ended_ms - stage.started_ms)} on the lab’s clock` : ""}</p>
-      {stage.input && <><h5 className="ag-sub">Input</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Input of ${stage.label}`}>{stage.input}</pre></>}
-      {stage.output && <><h5 className="ag-sub">Output</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Output of ${stage.label}`}>{stage.output}</pre></>}
-      {mine.map(c => <p key={c.n} className="ag-step__head"><span className="ag-step__meta">Call {c.n} ({c.role}): {count(c.usage?.prompt_eval_count)} tokens read,
-        {" "}{count(c.usage?.eval_count)} written, {ms(c.wall_ms)}{c.error ? ` · Ollama refused: ${c.error}` : ""}</span>
-        <button type="button" className="button button--small" data-no-explain="view" aria-label={`Inspect the context of call ${c.n}`}
-          onClick={() => onInspect(c.n)}>Inspect context</button></p>)}
-    </section>;
-  })}</div>;
+  const mine = stage.calls.map(n => calls.get(n)).filter((c): c is Call => !!c);
+  const read = mine.reduce((t, c) => t + (c.usage?.prompt_eval_count ?? 0), 0), wrote = mine.reduce((t, c) => t + (c.usage?.eval_count ?? 0), 0);
+  return <div className="ag-stack">
+    {stage.altered && <p className="note"><strong>Injected by the lab, wrong on purpose.</strong> {stage.altered}</p>}
+    {stage.detail && stage.detail !== said && <p className="ag-step__body">{stage.detail}</p>}
+    <p className="ag-step__meta">{mine.length ? `${mine.length} model call${mine.length > 1 ? "s" : ""}: read ${formatCount(read)} tokens, wrote ${formatCount(wrote)} (Ollama’s counts)`
+      : stage.kind === "approval" ? "No model call: this step is yours" : stage.kind !== "call" ? "No model call: code only" : stage.altered ? "No model call: the lab wrote this output"
+        : stage.state === "running" ? "Its model call is out; the record holds its counts once the reply comes back" : "No model call recorded"}
+      {stage.started_ms != null && stage.ended_ms != null ? ` · ${ms(stage.ended_ms - stage.started_ms)} on the lab’s clock` : ""}</p>
+    {stage.input && <><h5 className="ag-sub">Input</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Input of ${stage.label}`}>{stage.input}</pre></>}
+    {stage.output && <><h5 className="ag-sub">Output</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Output of ${stage.label}`}>{stage.output}</pre></>}
+    {mine.map(c => <p key={c.n} className="ag-step__head"><span className="ag-step__meta">Call {c.n} ({c.role}): {count(c.usage?.prompt_eval_count)} tokens read,
+      {" "}{count(c.usage?.eval_count)} written, {ms(c.wall_ms)}{c.error ? ` · Ollama refused: ${c.error}` : ""}</span>
+      <button type="button" className="button button--small" data-no-explain="view" aria-label={`Inspect the context of call ${c.n}`}
+        onClick={() => onInspect(c.n)}>Inspect context</button></p>)}
+  </div>;
 }
 
 function ApprovalPanel({ record }: { record: RunRecord }) {
@@ -293,39 +292,32 @@ function Findings({ record, overview }: { record: RunRecord; overview: Overview 
 
 function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord; overview: Overview; onInspect: (n: number) => void; callN?: number }) {
   const pattern = record.pattern as WorkflowId;
-  const routes = Object.entries(overview.routes).map(([k, r]) => [k, r.title] as [string, string]);
-  const plan = diagramFor(pattern, record.settings.votes, routes);
-  // Open on the step that matters: where it stopped or waits, otherwise the first step.
-  const states = plan.nodes.map(n => ({ id: n.id, ...nodeState(n, record) })).filter(n => n.stages.length);
-  const first = (states.find(n => ["failed", "stopped", "waiting", "running"].includes(n.state))
-    ?? states.find(n => n.id === "review") ?? states[0])?.id;
+  const flow = useMemo(() => workflowFlow(record, overview.routes), [record, overview.routes]);
+  const stages = record.workflow?.stages ?? [];
+  // Open on the step that matters: where it stopped or waits, otherwise the evaluator's last review, otherwise the first step.
+  const first = (stages.find(s => s.state === "failed" || s.state === "stopped" || s.state === "running")
+    ?? stages.filter(s => s.id.startsWith("review-")).at(-1) ?? stages[0])?.id;
   const [selected, setSelected] = useState<string | undefined>(first);
   useEffect(() => setSelected(first), [record.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chosen = plan.nodes.find(n => n.id === selected);
-  const detail = useRef<HTMLDivElement>(null);
-  // Focus the details at once: a delayed focus could take it from a control the person has already moved to.
-  const choose = (id: string) => { setSelected(id); detail.current?.focus(); };
   const prefix = roleOf[pattern];
   const times = prefix ? parallelTimes(record.calls, prefix) : null;
   return <div className="ag-stack">
     <h3>Run {record.repeat} of {record.of} · {record.model.name} · seed {record.settings.seed}{record.settings.fault ? " · a step broken on purpose" : ""}</h3>
     <VisualReading
-      what={<>The workflow’s steps as the code runs them, with this run’s outcome in each box.</>}
-      how={<>Follow the arrows from the top. A green box ran; a red one is where it stopped; a dashed one was not reached. Choose a box to see its exact input and output below.</>}
+      what={<>The workflow’s steps as the code ran them, with this run’s outcome and time in each box.</>}
+      how={<>Follow the arrows from the top: the thick ones are the path this run took, the dashed ones a way it did not go. Each box says in words whether
+        it was done, failed, was skipped or not reached. Choose a box (or move between them with the arrow keys) to see its exact input and output beside it.</>}
       why={<>A workflow fails at a step. Seeing which step, with what it was given, tells you what to fix: the prompt, the gate, or the route.</>}
-      source={<>This run’s saved record: each stage’s input and output as sent and received, Ollama’s token counts, and the lab’s clock.</>}
-      limits={<>One run is one sample; the table further down counts passes over all your runs. A box shows what went in and out, not why the model wrote it.</>} />
-    <div className="ag-flowrun">
-      <div className="ag-stack">
-        <WorkflowDiagram pattern={pattern} record={record} routes={routes} selected={selected} onSelect={choose} />
-        <ol className="ag-list ag-note" aria-label="The steps of this run in words">{plan.nodes.map(n => { const s = nodeState(n, record);
-          return <li key={n.id}>{n.label}: {STATE_WORD[s.state]}{s.stages.length > 1 ? ` (${s.stages.length} times)` : ""}
-            {s.stages.some(x => x.altered) ? ", with an output injected by the lab, wrong on purpose" : ""}</li>; })}</ol>
-      </div>
-      <div ref={detail} tabIndex={-1} className="ag-stack ag-flowrun__detail" aria-live="polite" aria-label="The chosen step">
-        {chosen && <StageDetail stages={nodeState(chosen, record).stages} record={record} onInspect={onInspect} />}
-      </div>
-    </div>
+      source={<>This run’s saved record: each stage’s input and output as sent and received, its start and end on the lab’s clock, and Ollama’s token counts.</>}
+      limits={<>One run is one sample; the table further down counts passes over all your runs. A box shows what went in and out, not why the model wrote it.
+        Boxes side by side were sent together by the code; whether Ollama computed them at the same time is measured separately, below.</>} />
+    <ProcessFlow label="The steps of this run" record={flow} selected={selected ?? null} onSelect={setSelected}
+      detail={node => {
+        const stage = stages.find(s => s.id === node.id);
+        if (stage) return <StageBody stage={stage} record={record} onInspect={onInspect} said={node.stateNote} />;
+        if (node.id === CHECK.id && record.check) return <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>;
+        return null;
+      }} />
     {pattern === "approval" && <ApprovalPanel record={record} />}
     {pattern === "durable" && <DurablePanel record={record} />}
     <Findings record={record} overview={overview} />
@@ -497,7 +489,8 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
         <div className="ag-stack">
           <h3>{overview.workflows[pattern].title}</h3>
           <p>{overview.workflows[pattern].short}</p>
-          <WorkflowDiagram pattern={pattern} votes={votes} routes={Object.entries(overview.routes).map(([k, r]) => [k, r.title])} />
+          <ProcessFlow label="The steps of this workflow" record={workflowPlan(pattern, { votes, rounds,
+            routes: Object.entries(overview.routes).map(([k, r]) => [k, r.title]) })} />
         </div>
         <dl className="ag-defs">
           <div><dt>The source says</dt><dd>{text.quote} (<a href={(text.source ?? ANTHROPIC).href}>{text.source ? "Temporal" : "Anthropic"}</a>)</dd></div>

@@ -42,7 +42,6 @@ describe("selected states", () => {
       "components/CodeExcerpt.css: .code-excerpt__row[data-selected]",
       "components/CodeExcerpt.css: .source-listing__gutter > [data-selected]",
       // Marks in a drawing (SVG fills and strokes) or a chart.
-      "features/agents/agents.css: .ag-node[role=\"button\"]:focus-visible .ag-node__box, .ag-node[aria-current=\"step\"] .ag-node__box",
       "features/classic/classic.css: .classic-outline__item[aria-selected=\"true\"] > .classic-outline__text",
       // Underlined tabs.
       "features/datasets/datasets.css: .dataset-views a[aria-current=\"page\"]",

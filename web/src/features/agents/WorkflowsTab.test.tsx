@@ -7,7 +7,6 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
 import type { AgentContext, Overview, RunRecord } from "./api";
-import { diagramFor } from "./WorkflowDiagram";
 import { compareRuns, parallelTimes } from "./WorkflowsTab";
 import evidence from "./workflowEvidence.json";
 import durableEvidence from "./durableEvidence.json";
@@ -21,6 +20,8 @@ const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", loca
   models: [{ name: "qwen3:1.7b", digest: chain.model.digest, size: 1, parameter_size: "2.0B", quantization: "Q4_K_M",
     capabilities: ["completion", "tools"], tools: true }] };
 
+/** A step of the flow by the start of its accessible name: its kind, label and state word. */
+const box = (start: string) => screen.getByRole("button", { name: new RegExp(`^${start.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) });
 const draw = (path = "/agents/workflows") => renderWithApp(<Routes><Route path="/agents/*" element={<AgentsLab />} /></Routes>, { path });
 const opened = (r: RunRecord) => fakeFetch({ [base]: { body: overview }, [`${base}/runs/${r.id}`]: { body: r },
   [`${base}/runs/${r.id}/calls/1/context`]: { body: context } });
@@ -41,8 +42,9 @@ it("opens with the workflow drawn, nothing sent and empty states, every control 
   expect(screen.getByText("No finished runs on this task yet")).toBeVisible();
   expect(screen.getByText("No saved workflow runs")).toBeVisible();
   // Prompt chaining is drawn with its three gates before anything has run.
-  const drawing = screen.getByRole("group", { name: "The steps of this workflow" });
-  expect(within(drawing).getByRole("img", { name: "Gate 1: numbers in the facts?: Not run yet" })).toBeInTheDocument();
+  const drawing = screen.getByRole("group", { name: /^The steps of this workflow: one tab stop/ });
+  expect(within(drawing).getByRole("button", { name: "Check. Gate 1: are the numbers in the facts? Not started. Show details." })).toBeInTheDocument();
+  expect(screen.getByText("Nothing has run yet.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Run this workflow" })).toBeDisabled();
   expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expectEveryControlExplained();
@@ -68,13 +70,16 @@ it("shows where a real chain was stopped by a gate, and the context of its first
   opened(chain);
   draw(`/agents/workflows?run=${chain.id}`);
   const stopped = chain.workflow!.stages.find(s => s.state === "failed")!;
-  const box = await screen.findByRole("button", { name: `${diagramFor("chain").nodes.find(n => n.id === stopped.id)!.label}: Stopped here. Show its details.` });
-  fireEvent.click(box);
-  expect((await screen.findAllByText(stopped.detail))[0]).toBeVisible();
+  // The flow opens on the step where the run stopped.
+  const gate = await screen.findByRole("button", { name: new RegExp(`^Check\\. ${stopped.label.replace("?", "\\?")} Failed\\. ${stopped.detail}`) });
+  expect(gate).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(gate);
+  expect(screen.getByRole("region", { name: `Details of ${stopped.label}` })).toHaveTextContent(stopped.detail);
   expect(screen.getAllByText("Failed the check").length).toBeGreaterThan(0);
-  // Steps after the gate were never reached.
-  expect(screen.getByRole("img", { name: "Call 3: write the answer: Not reached" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Call 1: list the numbers: Done. Show its details." }));
+  // Steps after the gate were never reached; the check was, by the arrow from the gate.
+  expect(box("Model call. Call 3: write the answer. Not reached.")).toBeInTheDocument();
+  expect(box("Check. The code checks the answer. Failed. Failed the check.")).toHaveAccessibleDescription(/^The run ended here\.$/);
+  fireEvent.click(box("Model call. Call 1: list the numbers. Done."));
   fireEvent.click(await screen.findByRole("button", { name: "Inspect the context of call 1" }));
   expect(await screen.findByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
 });
@@ -85,7 +90,10 @@ it("shows a real misroute against the route the task was written for", async () 
   const route = routing.workflow!.route!;
   const title = (k: string | null) => overview.routes[k!]!.title;
   expect(await screen.findByText(`Misroute: chose ${title(route.chosen)}; the task was written for ${title(route.expected)}`)).toBeVisible();
-  expect(screen.getByRole("img", { name: "Route: Plants and water: Not reached" })).toBeInTheDocument();
+  // The routes not chosen were skipped: the code reached the choice and did not run them.
+  expect(box("Model call. Call 2: Plants and water. Skipped. Not chosen.")).toBeInTheDocument();
+  expect(box(`Model call. Call 1: choose a route. Done.`)).toHaveAccessibleDescription(
+    new RegExp(`^This one was chosen: Call 2: ${title(route.chosen)}\\.`));
 });
 
 it("grades a real evaluator round by round against the code", async () => {
@@ -99,7 +107,9 @@ it("grades a real evaluator round by round against the code", async () => {
     expect(r.code_passed).toBe(true);
   }
   // The first draft was written by the lab on purpose; the drawing says so.
-  expect(screen.getByRole("button", { name: /^Generator writes a draft: .* · injected\. Show its details\.$/ })).toBeInTheDocument();
+  expect(box("Model call. Draft 1. Done.")).toHaveAccessibleName(/injected\. Show details\.$/);
+  // Each round is its own pair of boxes, in order.
+  for (const r of rounds) expect(box(`Model call. Review ${r.round}. Done.`)).toBeInTheDocument();
 }, 10000);
 
 it("measures whether real parallel calls were computed at the same time", async () => {
@@ -133,7 +143,9 @@ it("keeps a real approval waiting, focuses it, and writes only when approved", a
   const heading = await screen.findByRole("heading", { name: "This run is waiting for your approval" });
   await waitFor(() => expect(heading).toHaveFocus());
   expect(screen.getByText(`write_run_note(${JSON.stringify(approval.approval!.arguments)})`)).toBeVisible();
-  expect(screen.getByRole("button", { name: "You approve or reject: Waiting for you. Show its details." })).toBeInTheDocument();
+  expect(box("You. Waiting for your approval. Waiting. Waiting for you to approve or reject it, below.")).toBeInTheDocument();
+  const run = screen.getByRole("group", { name: /^The steps of this run: / });
+  expect(within(run).getByRole("button", { name: /^Tool\. The code writes the line\. Not started\./ })).toBeInTheDocument();
   expect(screen.getByText("A run is waiting for your approval.")).toBeVisible();
   // Several waiting runs would otherwise show identical buttons: each shows which run it opens.
   expect(screen.getByRole("button", { name: `Show the waiting run ${approval.id.slice(0, 8)}` }))
@@ -267,8 +279,8 @@ it("draws which steps a resume replayed from the journal, what that saved, and t
   const { resumed } = durableRuns;
   durableOpen(resumed, durableRuns.notes);
   draw(`/agents/workflows?run=${resumed.id}`);
-  expect(await screen.findByRole("button", { name: "Call 1: list the numbers: Replayed from the journal. Show its details." })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Call 3: write the answer: Replayed from the journal. Show its details." })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /^Model call\. Call 1: list the numbers\. Done\. Replayed from the journal\./ })).toBeInTheDocument();
+  expect(box("Model call. Call 3: write the answer. Done. Replayed from the journal.")).toBeInTheDocument();
   const second = screen.getByRole("list", { name: "Steps of attempt 2" });
   expect(within(second).getAllByText("Replayed from the journal")).toHaveLength(3);
   expect(within(second).getByText("Ran for real")).toBeVisible();
