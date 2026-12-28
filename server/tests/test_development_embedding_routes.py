@@ -176,6 +176,132 @@ def test_rerun_launches_the_repository_evaluator_directly(lab, monkeypatch, tmp_
     assert seen[0][3:5] == ["/usr/bin/python3", str(development_routes._EXAMPLE)]
 
 
+# ---------------------------------------------------------------- lab-edz: what a failed rerun says
+
+
+def _configured_rerun(lab, monkeypatch, tmp_path, outcome):
+    """Post a rerun whose command ends as `outcome` does; return the reply and the job folder."""
+    from modellab.embeddings import development_routes, optional
+
+    config = {name: str(tmp_path) for name in ("base", "tuned", "scratch_data")}
+    config.update(core_python="/usr/bin/python3", node="/usr/bin/true", optional_python="/usr/bin/true",
+                  config=str(development_routes._EXAMPLE), scratch_run="run")
+    monkeypatch.setattr(development_routes, "_local_config", lambda: config)
+    seen = {}
+
+    def run(self, argv, **options):
+        seen.update(options, root=self.root)
+        (self.root / "receipt").mkdir()
+        (self.root / "receipt" / "vectors-base-pytorch.json").write_text("{}")  # part done, then ended
+        return outcome()
+    monkeypatch.setattr(optional.MiniLMExportSession, "run_command", run)
+    return lab.client.post(_ROUTE + "/rerun", json={}), seen
+
+
+def _raise(code):
+    from modellab.embeddings import optional
+
+    def fail():
+        raise optional._error(code)
+    return fail
+
+
+def test_a_rerun_at_its_time_limit_names_the_limit_and_says_nothing_was_kept(lab, monkeypatch, tmp_path):
+    from modellab.embeddings import development_routes
+
+    reply, seen = _configured_rerun(lab, monkeypatch, tmp_path, _raise("timeout"))
+    assert seen["timeout"] == development_routes._RERUN_SECONDS
+    assert reply.status_code == 503
+    error = reply.json()["error"]
+    assert error["code"] == "development_time_limit"
+    minutes = development_routes._RERUN_SECONDS // 60
+    assert error["message"] == f"Stopped: the rerun reached its {minutes}-minute time limit before it finished."
+    assert error["hint"] == ("Nothing from this attempt was kept, so the next rerun starts from the beginning. "
+                             "A comparison saved before is unchanged. Try again when the Mac is less busy.")
+    assert "checkpoint" not in json.dumps(error)
+    # Nothing to continue from: the job folder, with what the attempt had written, is gone,
+    # and no comparison was saved.
+    assert not seen["root"].exists()
+    assert lab.client.get(_ROUTE).json()["revision"] is None
+
+
+@pytest.mark.parametrize("code", ["worker", "protocol"])  # a failed exit; an oversized or replaced reply
+def test_a_rerun_that_fails_says_so_without_naming_a_checkpoint(lab, monkeypatch, tmp_path, code):
+    reply, seen = _configured_rerun(lab, monkeypatch, tmp_path, _raise(code))
+    assert reply.status_code == 503
+    error = reply.json()["error"]
+    assert error["code"] == "development_failed"
+    assert error["message"] == "The rerun stopped with an error before it finished, so no comparison was saved."
+    assert error["hint"] == ("Nothing from this attempt was kept. To see the error, run examples/embeddings/evaluate.py "
+                             "by hand with the same paths, as examples/embeddings/README.md describes.")
+    assert not seen["root"].exists()
+
+
+@pytest.mark.parametrize("said, message", [
+    (b"outpost-stage-changed\n",
+     "The staged Outpost app's stage-receipt.json is not the receipt this version of the lab expects, "
+     "so the rerun measured nothing and saved nothing."),
+    (b"outpost-stage-missing\n",
+     "The staged Outpost app has no readable stage-receipt.json, "
+     "so the rerun measured nothing and saved nothing."),
+])
+def test_a_refused_outpost_stage_says_what_was_compared_and_to_stage_again(lab, monkeypatch, tmp_path, said, message):
+    from modellab.embeddings import development_routes
+
+    reply, seen = _configured_rerun(lab, monkeypatch, tmp_path, lambda: said)
+    assert seen["allowed"] == (0, development_routes._STAGE_REFUSED)
+    assert reply.status_code == 409
+    error = reply.json()["error"]
+    assert error["code"] == "development_stage"
+    assert error["message"] == message
+    assert error["hint"] == ("Stage the Outpost app again with examples/embeddings/stage_development.py outpost-app "
+                             "into a new folder, point comparison.json at it, then rerun. A stage made before "
+                             "26 December 2026 is refused this way.")
+    assert not seen["root"].exists()
+
+
+def _evaluate_args(tmp_path, outpost):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(hybrid_evidence=None), {"outpost": str(outpost)}
+
+
+def test_evaluate_refuses_a_missing_or_stale_stage_before_measuring_anything(tmp_path, capsys):
+    """evaluate.py checks the stage receipt first, so a stale stage is refused in a moment,
+    not after the encoder half (66 s of it at load 88 on 28 December 2026)."""
+    evaluate = _evaluate_module()
+    stage = tmp_path / "outpost"
+    stage.mkdir()
+    for receipt, said in ((None, "outpost-stage-missing"), (b'{"entries":[]}', "outpost-stage-changed")):
+        if receipt is not None:
+            (stage / "stage-receipt.json").write_bytes(receipt)
+        with pytest.raises(SystemExit) as ended:
+            evaluate._check_stage(*_evaluate_args(tmp_path, stage))
+        assert ended.value.code == evaluate.STAGE_REFUSED
+        out, err = capsys.readouterr()
+        assert out == said + "\n"
+        assert "stage_development.py outpost-app" in err
+
+
+def test_evaluate_passes_a_stage_whose_receipt_is_the_pinned_one(tmp_path, monkeypatch, capsys):
+    evaluate = _evaluate_module()
+    stage = tmp_path / "outpost"
+    stage.mkdir()
+    (stage / "stage-receipt.json").write_bytes(b"pinned")
+    monkeypatch.setattr(evaluate, "OUTPOST_STAGE_SHA", hashlib.sha256(b"pinned").hexdigest())
+    evaluate._check_stage(*_evaluate_args(tmp_path, stage))
+    # Given recorded hybrid evidence, the stage is not read at all.
+    from types import SimpleNamespace
+    evaluate._check_stage(SimpleNamespace(hybrid_evidence=tmp_path), {"outpost": str(tmp_path / "absent")})
+    assert capsys.readouterr().out == ""
+
+
+def test_the_route_and_evaluate_agree_on_the_refusal_status():
+    from modellab.embeddings import development_routes
+
+    assert _evaluate_module().STAGE_REFUSED == development_routes._STAGE_REFUSED == 3
+
+
 # ---------------------------------------------------------------- lab-539: confined file writes
 #
 # A profile that refuses file writes outside the job's own folder, proved with stand-in
