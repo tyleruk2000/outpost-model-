@@ -1213,8 +1213,7 @@ Each is one builder and one reviewer, shippable and testable alone.
    - **Judge.** Spec `{kind: "judge", source_run, model, prompts?, replies? (2 to 60),
      pairs? (0 to 15), seeds? ([1, 2]), temperature? (0.7), sample_seed? (0)}`. A set may
      keep its own `judge_prompts` (at most 6, `{id, kind, inverted, text}`, checked by
-     `judge.check_prompts`; `cases.check` does not read that field yet, so phase 3's set
-     routes must call it); without them the four shipped ones are used. Pairs come from
+     `judge.check_prompts`, which `cases.check` calls since the review); without them the four shipped ones are used. Pairs come from
      cases with a right and a not-right reply (tolerant scorer) anywhere in the run, so the
      two replies may be of different prompts or seeds. The judged sample may hold two
      replies of one case (two prompts); the page's unit for its rates is replies.
@@ -1232,6 +1231,29 @@ Each is one builder and one reviewer, shippable and testable alone.
      on the owner's Mac at a load average of about 50 on 12 cores: 200 cases × 6 prompts × 5
      seeds with two settings in focus, 0.66 to 0.89 s, inside the design's 1 s, so no draws
      were reduced (a quiet machine was not available to measure).
+   - **Review of phase 2 (28 December 2026, a second agent).** Changed: (1) the plan
+     refuses more than one setting (model × prompt) on any held-out case (`held_out_rule`),
+     as the design says only the chosen prompt is run there, and the report makes every
+     comparison, interval, picture and the optimism on the **tuning** cases every compared
+     setting finished, the held-out cases only in `parts` and `held_out`; before, a run of
+     `cases: "both"` with six prompts compared (and so let a choice be made) on held-out
+     cases. (2) A line counts only while it is a result of the set as it is now
+     (`plan.current`: the set would send its key now, and the case's expected answer is the
+     one it was scored against; lines record `expected`); stale lines are counted per run
+     and never scored, and the judge sample leaves them out. (3) A setting is model **with
+     its digest**, prompt, temperature and `num_predict`: a model pulled again under its name
+     no longer merges with the first. (4) The bootstrap, variance split and paired shares
+     are on the finished cases, as the Wilson interval beside them. (5) Seeds run smallest
+     first, so a stopped run holds the report's seed. (6) Three **sent** calls in a row
+     that do not end `ok`, of any kind, end the run `failed` (`evaluation_calls_failing`
+     unless all three were time-outs or not answering): a model removed mid-run answered 404
+     at once and the run ended `complete` with nothing scored. (7) Other Ollama work is
+     asked at the send and at the reply; `shutdown()` refuses every later start
+     (`evaluation_closed`). (8) A judge prompt's field may not carry a format or conversion.
+     (9) `score_report(..., settings=)` keeps only the settings named. The one outcome per
+     case is the setting's smallest seed (not a majority or "any right"), so each interval is
+     over cases at that seed; the page must say so. The finished cases of a stopped run are
+     the first of an order shuffled in advance, a random part of the planned cases.
    - **Left to phase 3 and later**: routes, `app.py` wiring and `stop_services` (the lab has
      `shutdown()`), set storage (`sets/<id>.json`) and `held_out_looks`, the deletion kind,
      reset prefix, Storage row, the fixture; **Ask again**; the one-resample step-through and
