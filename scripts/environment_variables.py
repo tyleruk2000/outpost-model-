@@ -175,6 +175,7 @@ TEST_ONLY = {
     "MODELLAB_MINILM_TEST_SESSION": "`1` runs the pinned MiniLM app acceptance tests.",
     "MODELLAB_MINILM_TEST_EXPORT": "`1` includes the ONNX export in the MiniLM tests.",
     "MODELLAB_WRITE_ACTOR_FIXTURE": "`1` makes the actor process test rewrite `web/src/features/agents/actorFixture.json` from runs against the scripted stand-in for Ollama (about two minutes: it waits for a real timer).",
+    "MODELLAB_WRITE_BUILD_FLOW_FIXTURE": "`1` makes the dataset build flow fixture test rewrite `web/src/features/datasets/buildFlowFixture.json` from real background builds (one read at each stage's start, one refused, one cancelled).",
     "MODELLAB_WRITE_EDGE_FIXTURE": "`1` makes the edge fixture test rewrite `web/src/features/edge/edgeFixture.json` from a real bench of two tiny test runs, measured on this machine, and a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_INTERVENTIONS_FIXTURE": "`1` makes the interventions fixture test rewrite `web/src/features/interventions/interventionsFixture.json` from the Swap one activation routes' own replies on a small GPT trained in the test.",
     "MODELLAB_WRITE_EVALUATION_FIXTURE": "`1` makes the evaluation fixture test rewrite `web/src/features/evaluation/evaluationFixture.json` from the evaluation routes' own replies, with the runner's calls sent to a scripted stand-in for Ollama.",
