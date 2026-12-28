@@ -35,7 +35,8 @@ import pytest
 import torch
 
 from conftest import TINY_RUN_CONFIG, fit_bpe_tokeniser, train_to_completion, wait_until
-from modellab.edge import bench
+from modellab.edge import bench, quality
+from modellab.errors import LabError
 from modellab.inference import host, jobs, limits, sampling_lab, store
 from test_edge_fixture import names
 
@@ -50,7 +51,8 @@ ABOUT = ("Made by the lab's own server code (server/tests/test_inference_fixture
          "it was doing; none is a figure about a real model. Nothing was sent to Ollama. The other states are the "
          "routes' own replies with one thing made to happen by the test: each stage held until its status was read; "
          "Stop pressed while measuring; a child stopped after 0.05 seconds, with the load average read as 99, 0.5 or "
-         "not reported; a run said to be private; a child that wrote no result; a record limit of 1,000 bytes; the "
+         "not reported; a run said to be private; a child that wrote no result; the run's held-back text said to be "
+         "gone; MPS said to be absent; a record limit of 1,000 bytes; the "
          "records' count at its bound; a speed, size and quality bench said to be running; and a plan whose work was "
          "said to take 10,000 seconds. Remake it with MODELLAB_WRITE_INFERENCE_FIXTURE=1.")
 # The design's three columns of section 7: (temperature, top-k, top-p).
@@ -129,7 +131,24 @@ def _make(lab, runs: dict, monkeypatch) -> dict:
     out["job_running"] = out["job_stages"]["measuring"]
     out["job_timed_out"] = _timeouts(lab, char, monkeypatch)
     out["job_failed"] = _failures(lab, char, monkeypatch)
+    # States the page must show that this machine does not have of itself: MPS absent (as on
+    # GitHub's Linux runner), and a run whose held-back text is gone (phase 5).
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "devices", lambda: ["cpu"])
+        out["setup_without_mps"] = client.get("/api/inference/setup").json()
+    with monkeypatch.context() as patch:
+        _held_back_gone(patch)
+        out["distribution_refused"] = {"no_held_back": _error(client.post("/api/inference/distribution",
+                                                                          json={"run_id": char}))}
     return out
+
+
+def _held_back_gone(patch) -> None:
+    """The run's held-back text is no longer in the lab: its dataset cannot be read."""
+    def gone(*args, **kwargs):
+        raise LabError("dataset_not_found", "That dataset is not in the lab.", "Choose another dataset.", status=404)
+
+    patch.setattr(quality, "_inputs", gone)
 
 
 def _error(reply) -> dict:
@@ -235,6 +254,7 @@ def _failures(lab, run_id: str, monkeypatch) -> dict:
                                                                    program=[sys.executable, "-c", NO_RESULT])),
         "record_too_large": lambda patch: patch.setattr(store, "MAX_RECORD_BYTES", 1000),
         "no_room": lambda patch: patch.setattr(store, "MAX_RECORDS", store.kept(lab.data_dir)["records"]),
+        "no_held_back": _held_back_gone,
     }
     out = {}
     for name, arrange in cases.items():
@@ -269,6 +289,9 @@ def facts(made: dict) -> dict:
         "timed_out": {name: (status["state"], status["error"]["code"])
                       for name, status in made["job_timed_out"].items()},
         "failed": {name: (status["state"], status["error"]["code"]) for name, status in made["job_failed"].items()},
+        "devices": (made["setup"]["devices"][0], made["setup_without_mps"]["devices"]),
+        "distribution_refused": {name: (reply["status"], reply["error"]["code"])
+                                 for name, reply in made["distribution_refused"].items()},
     }
 
 
@@ -298,7 +321,11 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, t
     assert found["failed"] == {"private_unconfirmed": ("failed", "private_training_data"),
                                "child_wrote_no_result": ("failed", "inference_failed"),
                                "record_too_large": ("failed", "inference_record_too_large"),
-                               "no_room": ("failed", "inference_no_room")}
+                               "no_room": ("failed", "inference_no_room"),
+                               "no_held_back": ("failed", "inference_no_held_back")}
+    assert found["devices"] == ("cpu", ["cpu"])
+    assert found["distribution_refused"] == {"no_held_back": (409, "inference_no_held_back")}
+    assert "no longer in the lab" in made["job_failed"]["no_held_back"]["error"]["message"]
     assert {name: code for name, (_status, code, _room) in found["plan_refused"].items()} == {
         "bad_setting": "inference_bad_request", "unknown_setting": "inference_bad_request",
         "unknown_field": "invalid_request", "top_k_past_vocabulary": "inference_bad_request",
