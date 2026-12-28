@@ -47,7 +47,12 @@ VOCAB_SIZE = TOKENISER.vocab_size
 CHECK_EVERY = 250  # the curve's loss and development rate, every this many updates
 LOSS_WINDOW = 50
 MAX_STEPS = 8_000
-# A seed's time limit, set from phase 2's measured runs (see `jobs.py`).
+# A seed's time limit, set from measured runs. Phase 2 (tests/fixtures/narrow/development.json,
+# 28 December 2026, 8 threads, load average 12 to 50 on 12 cores, checks included): 2,000 updates
+# took 74 to 127 s and 8,000 took 156 to 310 s. The slowest rate this repository records for the
+# same model is the distillation lesson's, 398 s for 2,000 updates on 4 threads at load 54 to 57
+# (0.2 s an update), which gives about 1,590 s for the largest run allowed (8,000 updates); the
+# limit is above that.
 MAX_SECONDS = 30 * 60
 
 

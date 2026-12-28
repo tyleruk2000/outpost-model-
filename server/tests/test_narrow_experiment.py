@@ -1,5 +1,6 @@
 """The narrow lesson's experiment: the candidates, the choosing rule and that development never reads the test."""
 
+import inspect
 from pathlib import Path
 
 from modellab.narrow import experiment
@@ -27,5 +28,8 @@ def test_the_rule_takes_the_highest_median_and_a_tie_goes_to_the_earlier_candida
 
 
 def test_development_reads_no_authored_item():
+    # The module imports nothing that reads the authored file; only `frozen_configuration` is handed its hash.
     source = Path(experiment.__file__).read_text(encoding="utf-8")
-    assert "authored" not in source.split('"""', 2)[2]
+    assert "import authored" not in source and "authored." not in source and "authored_for_scoring" not in source
+    for function in (experiment.development, experiment.dev_check, experiment.rule_development, experiment.choose):
+        assert "authored" not in inspect.getsource(function)

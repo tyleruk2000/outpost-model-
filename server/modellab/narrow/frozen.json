@@ -1,0 +1,59 @@
+{
+ "lesson": "narrow model phase 3 (lab-6t3)",
+ "candidate": {
+  "name": "tiny-2000",
+  "steps": 2000
+ },
+ "settings": {
+  "preset": "tiny",
+  "n_layer": 2,
+  "n_head": 2,
+  "n_embd": 64,
+  "block_size": 64,
+  "batch_size": 32,
+  "learning_rate": 0.003,
+  "warmup_steps": 50,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "dropout": 0.0,
+  "steps": 2000
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "splits": [
+  "new",
+  "known"
+ ],
+ "beam": 3,
+ "choosing_rule": "The candidate with the highest median over seeds 0, 1 and 2 of the development cases right, held to the list, on the new-words split, at the last update; a tie goes to the candidate earlier in the list. The seeds are not a setting.",
+ "development_medians": {
+  "tiny-2000": 253,
+  "tiny-4000": 234,
+  "tiny-8000": 203,
+  "tiny-8000-batch-64": 196
+ },
+ "development_sha256": "77b9b708069b09976a1624e4e0c8fc38b563032f602c7978510a77a38043387f",
+ "pass_rule": "Exactly two primary comparisons: the counted model (new-words split) against the rule, and the GPT held to the list (new-words split) against the rule. A primary arm is better than the rule only if, on the one read over the 260 slip cases, stats.paired gives the verdict a-more for each of seeds 0, 1 and 2 (once for the counted model), and on the development cases it was right more often than the rule at each of those seeds. Worse is the mirror. Anything else is not shown to be better. The verdict is paired's alone; the bootstrap over words is shown beside it and never changes it.",
+ "counted": "noisy channel and three-gram, add one",
+ "word_list_sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f",
+ "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+ "lines": {
+  "new": {
+   "n": 7512,
+   "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+  },
+  "known": {
+   "n": 7536,
+   "sha256": "2618d78efef30058369c72891a19634218415529ba08694bd48282ad1915c838"
+  }
+ },
+ "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40",
+ "ceiling": {
+  "slips": 260,
+  "beyond_limit": 32,
+  "another_as_near": 84
+ }
+}
