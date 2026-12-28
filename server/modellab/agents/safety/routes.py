@@ -158,7 +158,7 @@ def one_experiment(experiment_id: ExperimentId, request: Request):
     """One experiment, its cells and the summary the server computes from them."""
     record = _safety(request).one(experiment_id)
     if record is None:
-        raise ex._missing("such safety experiment")
+        raise ex.missing("such safety experiment")
     return record
 
 

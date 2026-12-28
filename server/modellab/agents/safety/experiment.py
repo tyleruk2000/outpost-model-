@@ -303,7 +303,8 @@ def _iso(wall) -> str:
     return datetime.fromtimestamp(wall, UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def _missing(what: str) -> LabError:
+def missing(what: str) -> LabError:
+    """The refusal for a safety record that is not kept (404)."""
     return LabError("agents_safety_missing", f"There is no {what}.", "Refresh the page to see what is kept now.", 404)
 
 
@@ -388,7 +389,7 @@ class Experiments:
         if experiment_id is None:
             return SafetyStore("single")
         if not isinstance(experiment_id, str) or not ID.fullmatch(experiment_id):
-            raise _missing("such safety experiment")
+            raise missing("such safety experiment")
         return SafetyStore("experiments", experiment_id, "runs")
 
     def run_record(self, run_id: str, experiment_id: str | None = None) -> dict:
@@ -552,14 +553,14 @@ class Experiments:
             self.lab.stop()
         record = self.one(experiment_id)
         if record is None:
-            raise _missing("such safety experiment")
+            raise missing("such safety experiment")
         return record
 
     def resume(self, experiment_id: str) -> dict:
         """Carry on: run the cells that have no complete run, with the same seeds."""
         record = self._read(experiment_id)
         if record is None:
-            raise _missing("such safety experiment")
+            raise missing("such safety experiment")
         if record["state"] not in ("stopped", "interrupted", "failed") or not todo(record):
             raise LabError("agents_safety_not_resumable", "Only a stopped or interrupted experiment with cells left "
                            "to run can carry on.", "Start a new experiment instead.", 409)
