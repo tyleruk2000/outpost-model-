@@ -112,10 +112,15 @@ def choose(results: list[dict]) -> dict:
     return ranked[0]["candidate"]
 
 
-def frozen_configuration(candidate: dict, rows: list[dict], teacher_description: dict) -> dict:
-    """Everything the final scores depend on. Its SHA-256 is what `TestReads` records."""
+def frozen_configuration(candidate: dict, rows: list[dict], teacher_description: dict, *,
+                         threads: int | None = None) -> dict:
+    """Everything the final scores depend on. Its SHA-256 is what `TestReads` records.
+
+    `threads` is the CPU thread count the students are trained with: another count adds
+    the same numbers in another order, so the same seed gives a slightly different student."""
     return {
         "lesson": "distillation phase 3 (lab-asr.4)",
+        "threads": threads,
         "student": {"candidate": candidate, "settings": candidate_settings(candidate)},
         "seeds": list(SEEDS), "soft_seeds": list(SOFT_SEEDS), "arms": list(train.ARMS),
         "word_counts": list(counts.ARMS),
@@ -287,6 +292,9 @@ def final(rows: list[dict], configuration: dict, reads: "evaluate.TestReads", la
     for arm, seeds in (("hard", configuration["seeds"]), ("soft", configuration["soft_seeds"])):
         for seed in seeds:
             students[(arm, seed)] = train.train(training, arm, seed, chosen)
+            if students[(arm, seed)].ended != "complete":
+                raise RuntimeError(f"the {arm} student of seed {seed} ended {students[(arm, seed)].ended}: "
+                                   "the test split was not opened")
     untrained = train.make_model(chosen, configuration["seeds"][0]).eval()
     word_counts = {arm: counts.fit(training, arm) for arm in configuration["word_counts"]}
 

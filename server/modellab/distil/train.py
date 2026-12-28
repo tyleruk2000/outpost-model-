@@ -59,9 +59,10 @@ PAD = 0  # the tokeniser's "unknown": no line holds such a character
 CHECKS = 8  # checks during training, evenly spaced, besides the one at update 0
 LOSS_WINDOW = 50  # the curve's loss is averaged over this many updates
 MAX_STEPS = 20_000
-# One student (one arm, one seed). Set from the timing of this phase's runs: see the
-# design's phase 3 notes; the slowest real Tiny student of 2,000 updates is far below it.
-MAX_SECONDS = 15 * 60
+# One student (one arm, one seed). Set from phase 3's development runs (28 December 2026,
+# load average 46 to 66 on 12 cores, 4 threads): the slowest, a Small student of 1,000
+# updates, took 758 s; four times that, rounded up, is 50 minutes.
+MAX_SECONDS = 50 * 60
 
 TOKENISER = CharTokeniser(list(task.ALPHABET))
 INITIALS = tuple(label[0] for label in task.LABELS)

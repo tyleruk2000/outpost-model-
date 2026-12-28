@@ -1,0 +1,89 @@
+{
+ "lesson": "distillation phase 3 (lab-asr.4)",
+ "threads": 4,
+ "student": {
+  "candidate": {
+   "name": "small-1000-dropout-0.2",
+   "preset": "small",
+   "steps": 1000,
+   "dropout": 0.2
+  },
+  "settings": {
+   "preset": "small",
+   "n_layer": 4,
+   "n_head": 4,
+   "n_embd": 128,
+   "block_size": 128,
+   "batch_size": 32,
+   "learning_rate": 0.001,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.2,
+   "steps": 1000
+  }
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "soft_seeds": [
+  0
+ ],
+ "arms": [
+  "hard",
+  "soft"
+ ],
+ "word_counts": [
+  "hard",
+  "soft"
+ ],
+ "training_rows_sha256": "1decb90d93b3d54301a31e002da7c56a074b8e8c5aafea64973f00f5b0038570",
+ "training_rows": 1067,
+ "held_rows": 117,
+ "teacher": {
+  "model": "qwen3:1.7b",
+  "version": "0.40.16",
+  "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+ },
+ "labelling_request": {
+  "model": "qwen3:1.7b",
+  "messages": [
+   {
+    "role": "user",
+    "content": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: {query}"
+   }
+  ],
+  "stream": false,
+  "think": false,
+  "format": {
+   "type": "object",
+   "properties": {
+    "label": {
+     "type": "string",
+     "enum": [
+      "water",
+      "food",
+      "power",
+      "medical",
+      "hazard",
+      "contact",
+      "other"
+     ]
+    }
+   },
+   "required": [
+    "label"
+   ]
+  },
+  "logprobs": true,
+  "top_logprobs": 20,
+  "options": {
+   "temperature": 0,
+   "num_predict": 16
+  }
+ },
+ "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
+ "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d"
+}
