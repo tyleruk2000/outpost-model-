@@ -4,12 +4,15 @@
 development split), `frozen.json` (the configuration fixed before the test was read),
 `test_reads.json` (each time the test split was opened), `teacher_test.jsonl` (the
 teacher's labelling calls on the test split and the outside strings, compacted as phase 2
-compacted its labels) and `final.json` (every answer per item and every score). These
+compacted its labels), `teacher_test_replies.jsonl.gz` (each of those calls' raw reply,
+kept because the read cannot be repeated) and `final.json` (every answer per item and
+every score). These
 tests recompute what can be recomputed without training: the choice from the
 development figures, the training rows' hash, the keyword rule's and the word counter's
 answers exactly, the teacher's answers from its replies, and every score from the answers.
 """
 
+import gzip
 import json
 from pathlib import Path
 
@@ -106,6 +109,63 @@ def test_every_score_is_recomputed_from_the_answers(final):
     assert comparisons["teacher_minus_rule"] == evaluate.paired(test, answers["teacher"], answers["rule"])
     for seed, result in comparisons["gpt_hard_minus_word_counts_hard"].items():
         assert result == evaluate.paired(test, answers[f"gpt-hard-seed-{seed}"], answers["word-counts-hard"])
+
+
+def test_the_teachers_calls_are_recomputed_from_its_raw_replies():
+    """The test read cannot be repeated, so the teacher's raw replies are kept: each compacted call is remade from one."""
+    frozen = load("frozen.json")
+    compacted = read_lines(STUDENTS / "teacher_test.jsonl")
+    with gzip.open(STUDENTS / "teacher_test_replies.jsonl.gz", "rt", encoding="utf-8") as handle:
+        raw = [json.loads(line) for line in handle if line.strip()]
+    assert [entry["text"] for entry in raw] == [entry["text"] for entry in compacted]
+    for entry, kept in zip(raw, compacted):
+        body = teacher.encode(task.labelling_request(frozen["teacher"]["model"], entry["text"]))
+        call = teacher.read_reply(entry["text"], 0, body, entry["reply"].encode("utf-8"), 200, kept["lab_ms"])
+        assert experiment.compact(call) == kept, entry["text"]
+
+
+def test_the_headline_figures_and_every_comparison_are_recomputed(final):
+    """Every figure the design quotes, from the per-item answers and the authored labels alone."""
+    test = task.load_authored().test
+    answers = final["answers"]
+
+    def right(name):
+        return sum(answers[name][item.id] == item.label for item in test)
+
+    assert {name: right(name) for name in answers} == {
+        "teacher": 175, "rule": 93, "word-counts-hard": 126, "word-counts-soft": 127, "gpt-hard-seed-0": 61,
+        "gpt-hard-seed-1": 66, "gpt-hard-seed-2": 74, "gpt-soft-seed-0": 69, "gpt-untrained": 32}
+    comparisons = final["comparisons"]
+    assert comparisons["word_counts_hard_minus_rule"] == evaluate.paired(test, answers["word-counts-hard"], answers["rule"])
+    assert comparisons["word_counts_soft_minus_hard"] == evaluate.paired(
+        test, answers["word-counts-soft"], answers["word-counts-hard"])
+    for seed, result in comparisons["gpt_hard_minus_rule"].items():
+        assert result == evaluate.paired(test, answers[f"gpt-hard-seed-{seed}"], answers["rule"])
+    verdicts = {"teacher_minus_rule": comparisons["teacher_minus_rule"]["verdict"],
+                "word_counts_hard_minus_rule": comparisons["word_counts_hard_minus_rule"]["verdict"],
+                "word_counts_soft_minus_hard": comparisons["word_counts_soft_minus_hard"]["verdict"]}
+    assert verdicts == {"teacher_minus_rule": "a-more", "word_counts_hard_minus_rule": "a-more",
+                        "word_counts_soft_minus_hard": "cannot-tell"}
+    assert {result["verdict"] for result in comparisons["gpt_hard_minus_rule"].values()} == {"b-more"}
+    assert {result["verdict"] for result in comparisons["gpt_hard_minus_word_counts_hard"].values()} == {"b-more"}
+    soft = evaluate.soft_against_hard(test, {0: answers["gpt-soft-seed-0"]},
+                                      {seed: answers[f"gpt-hard-seed-{seed}"] for seed in (0, 1, 2)})
+    assert comparisons["soft_against_hard"] == soft and soft["by_seed"]["0"]["verdict"] == "cannot-tell"
+    hard = {seed: evaluate.accuracy(test, answers[f"gpt-hard-seed-{seed}"]) for seed in (0, 1, 2)}
+    assert final["gpt_hard_seeds"] == evaluate.over_seeds(hard)
+    assert comparisons["median_hard_seed"] == evaluate.median_seed(hard) == 1
+    # Every pair is over all 210 queries: no answer is missing, so no pair is dropped.
+    assert all(result["n"] == 210 for result in (comparisons["teacher_minus_rule"],
+                                                 *comparisons["gpt_hard_minus_rule"].values()))
+
+
+def test_the_teachers_certainty_is_recomputed_from_its_calls(final):
+    calls = {entry["text"]: entry for entry in read_lines(STUDENTS / "teacher_test.jsonl")}
+    readings = [calls[item.query]["reading"] for item in task.load_authored().test]
+    assert final["teacher_certainty"] == {
+        "readable": sum(1 for reading in readings if reading is not None and reading["readable"]),
+        "uncertain_below_0.9": sum(1 for reading in readings if reading is not None and reading["top_p"] < 0.9),
+        "unreadable_answers": 0}
 
 
 def test_the_record_says_what_it_rests_on(final):
