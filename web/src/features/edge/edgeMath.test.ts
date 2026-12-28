@@ -69,3 +69,13 @@ describe("the round trip the person types", () => {
     expect(ms(0.49133)).toBe("0.491 ms");
   });
 });
+
+// State review, 28 December 2026: a one-layer GPT is "1 layer" in the run picker.
+it("names a run's shape in the picker with one layer in the singular", async () => {
+  const { runChoiceLabel } = await import("./BenchForm");
+  const { noNames } = await import("../../components/recordNames");
+  const row = { run_id: "abcdefabcdef", status: "finished", steps: [20], last_step: 20, private: false, dataset_id: null, tokeniser_id: null,
+    n_layer: 1, n_head: 2, n_embd: 32, block_size: 16, vocab_size: 35, f32_bytes: 57_600 };
+  expect(runChoiceLabel(row, noNames)).toContain("1 layer × 32 wide, context 16");
+  expect(runChoiceLabel({ ...row, n_layer: 4 }, noNames)).toContain("4 layers × 32 wide");
+});
