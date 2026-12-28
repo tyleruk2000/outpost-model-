@@ -81,6 +81,10 @@ The ordinary program around a model in an agent. It sends the requests, reads th
 
 One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly. Cloudflare's AI Gateway is a hosted one, whose documentation names "caching, rate limiting, as well as request retries, model fallback, and more" among its features (<https://developers.cloudflare.com/ai-gateway/>, read on 28 December 2026); LiteLLM's proxy is an open-source one. See [an AI gateway](concepts/an-ai-gateway.md).
 
+### Allowed set
+
+The tokens a grammar allows at one step of a forced reply: each token's text fed through the grammar's machine from its current state, less any the budget rule removes so the reply can still finish in the tokens left. Shown step by step on Inside a reply (`/inference`, section 9; `server/modellab/inference/constrained.py` `Constraint.allowed`). See also Constrained decoding.
+
 ### API token (Cloudflare API token)
 
 A secret from a person's Cloudflare account that lets a program act on that account, sent as a [bearer token](#bearer-token). Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "You will need a Cloudflare API Token with `Workers AI: Edit` permissions to make calls to our REST API". The lab never stores it: on Train → Run elsewhere it is typed for one action, sent only in the `Authorization` header, and dropped when the action ends; it is never written, logged or returned.
@@ -433,6 +437,10 @@ few cases and a pass rate near 0 or 1 the share is lower. It says nothing about 
 different kind of case. The lab shows an interval only from 5 cases or seeds, and never for the same
 request sent again. See [evaluation and experiments](real-world/evaluation.md).
 
+### Constrained decoding (grammar-constrained decoding, forced output)
+
+Before each draw, every token a grammar would not allow next is given a score of minus infinity, so its probability is exactly 0 and it can never be drawn; the model only chooses among what the grammar allows. A forced reply is always valid for the grammar and can still be wrong. On Inside a reply (`/inference`, section 9) the grammar is the lesson's own pushdown machine (`server/modellab/inference/json_grammar.py`) and the mask is `server/modellab/inference/constrained.py`. See also Allowed set.
+
 ### Container
 
 A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
@@ -576,6 +584,10 @@ Replay is safe only if the workflow's code, run again with the same inputs, asks
 `cuda` (an NVIDIA card); `auto` picks the best available. Explore and Chat always run on
 the CPU. See [the architecture](architecture.md).
 
+### Distinct-2
+
+The number of different pairs of neighbouring tokens in a set of replies, divided by the number of such pairs (pairs never span two replies): 1 when no pair repeats, near 0 when the replies keep saying the same thing. Counted in tokens, so it depends on the tokeniser. Measured on Inside a reply (`/inference`, section 8; `server/modellab/inference/sampling_lab.py` `distinct_2`).
+
 ### Diffusion model
 
 A generative model trained to reverse a noising process. Image and audio diffusion are not implemented by this text lab. See [the learning path](learning-path.md).
@@ -657,7 +669,8 @@ confirmed. Nothing in the lab or the browser can make it. See
 ### Entropy (attention entropy)
 
 How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of it is on
-one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
+one entry; `ln n` when it is spread evenly over `n`. Inside a reply (`/inference`,
+section 7) works it out for a next-token distribution after the sampling settings. The timeline charts it for one
 attention head's row, step by step. See [attention](concepts/attention.md).
 
 ### Environment variable
@@ -1711,6 +1724,10 @@ A model that predicts a numerical value rather than a category or a generated to
 
 A nonlinear activation function that returns its input when positive and zero otherwise. It is another real activation choice; this lab's GPT and checkpoint lesson use GELU. See [neurons](concepts/neurons.md).
 
+### Repeated 4-gram share
+
+Of a reply's runs of four tokens, the share equal to a run that started earlier in the same reply: 0 when nothing repeats. Counted in tokens, not words, so a character model's and a byte-pair model's numbers mean different things. Measured on Inside a reply (`/inference`, section 8; `server/modellab/inference/sampling_lab.py` `repeated_4gram_share`).
+
 ### Reply budget (maximum new tokens)
 
 The most new tokens a single reply may write. Chat can end sooner at a newline,
@@ -1936,6 +1953,10 @@ Reading back an export can preserve existing splits.
 ### Standard error
 
 How much a figure such as a pass rate would typically move if the experiment were repeated, on the scale of the figure itself. The evaluation lesson's report works it out for the cases as they are, with unlimited seeds and with twice the cases, from its split of run-to-run and case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
+### Static batching
+
+Several prompts run through the model as one batch from the first token to the last: every reply starts together, and a finished reply's row keeps being computed until the longest reply ends. Prompts of different lengths are padded. Measured on Inside a reply (`/inference`, section 6; `server/modellab/inference/batched.py` `write_together`). See also Continuous batching.
 
 ### Statistical power
 
@@ -2224,6 +2245,10 @@ becomes 0. A `k` of 0 keeps them all (`server/modellab/model/sampling.py` `adjus
 [sampling](concepts/sampling.md). Source: Hugging Face Transformers, `GenerationConfig`
 (<https://huggingface.co/docs/transformers/main_classes/text_generation>, read 18 December 2026), `top_k`:
 "The number of highest probability vocabulary tokens to keep for top-k-filtering."
+
+### Top-p (nucleus sampling)
+
+Keep the smallest set of likeliest tokens whose probabilities add up to at least `p`, give the rest probability 0, and scale the kept ones back up to sum to 1; `p` = 1 keeps every token. In the lab only Inside a reply has it (`/inference`, sections 7 and 8), applied after top-k and temperature (`server/modellab/inference/sampling_lab.py` `top_p`).
 
 ### Total effect
 
@@ -3034,7 +3059,9 @@ search representation. Padding remains masked. See [passage encoding](embedding-
 Extra slots that make different-length inputs fit in a rectangular batch.
 The scratch encoder uses a separate padding ID and a mask so these slots do not
 contribute content to attention or pooling. An unknown text character is still
-content. See [passage encoding](embedding-training.md).
+content. See [passage encoding](embedding-training.md). A generation batch on Inside a
+reply (`/inference`, section 6) pads prompts on the left and hides the pad positions'
+keys from every query with a key mask (`server/modellab/inference/batched.py`).
 
 ### Mean pooling
 
