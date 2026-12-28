@@ -29,12 +29,13 @@ import socket
 import threading
 from pathlib import Path
 
+import httpx
 import pytest
 
 import distil_world as world
 from conftest import running_lab
 from modellab.distil import lab as distil_lab
-from modellab.distil import student_jobs, train
+from modellab.distil import store, student_jobs, students, train
 from modellab.knowledge import ollama_transport as ollama
 
 REPO = Path(__file__).resolve().parents[2]
@@ -217,6 +218,7 @@ def _make(lab, monkeypatch) -> dict:
     student_id = out["student_queued"]["id"]
     assert hold.entered.wait(300)
     out["student_training"] = client.get(f"/api/distil/students/{student_id}").json()
+    out["overview_busy"] = client.get("/api/distil/overview").json()
     refusals["second_student"] = _error(client.post("/api/distil/students", json={"set_id": set_id, **STUDENT}))
     refusals["evaluate_while_training"] = _error(client.post(f"/api/distil/students/{student_id}/evaluate", json={},
                                                              headers=page))
@@ -251,8 +253,138 @@ def _make(lab, monkeypatch) -> dict:
     out["deletion_sets"] = client.get("/api/deletions/distil-set").json()
     out["deletion_set_preview"] = client.get(f"/api/deletions/distil-set/{set_id}").json()
     out["deletion_students"] = client.get("/api/deletions/distil-student").json()
+    _more(lab, monkeypatch, out, set_id=set_id, failed_id=failed_id, fake=fake, teacher=teacher)
     out["recorded"] = _recorded()
     return out
+
+
+def _quick_student(lab, set_id: str, **body) -> str:
+    started = lab.client.post("/api/distil/students", json={"set_id": set_id, "candidate": "tiny-500", "steps": 2,
+                                                            "seeds": 1, "arms": "hard", **body})
+    assert started.status_code == 200, started.text
+    _idle(lab)
+    return started.json()["id"]
+
+
+def _more(lab, monkeypatch, out: dict, *, set_id: str, failed_id: str, fake, teacher) -> None:
+    """The states and refusals phase 3b's review found missing (added in phase 4, before the screen used them)."""
+    client, page = lab.client, world.PAGE
+    distil = lab.app.state.distil
+    refusals = out["refusals"]
+    out["plan_default"] = client.post("/api/distil/plan", json={}).json()
+    out["plan_refused"] = client.post("/api/distil/plan", json={"repeats": 20}).json()
+    out["set_lines"] = client.get(f"/api/distil/sets/{set_id}/lines", params={"limit": 20}).json()
+
+    # Refusals of a start: other Ollama work, the teacher held by another job, a lab stopping.
+    others = distil._others
+    distil._others = lambda: ["the evaluation lab is scoring a run"]
+    refusals["set_shared"] = _error(client.post("/api/distil/sets", json={}, headers=page))
+    distil._others = others
+    token = distil.gate.claim("A student is being scored with the teacher")
+    refusals["teacher_busy"] = _error(client.post("/api/distil/teacher-check", json={}, headers=page))
+    distil.gate.release(token)
+    distil._closed = True
+    refusals["closed"] = _error(client.post(f"/api/distil/sets/{set_id}/clean", json={}))
+    distil._closed = False
+    refusals["set_empty"] = _error(client.post("/api/distil/students", json={"set_id": failed_id}))
+
+    # A set a stopped lab left being written reads left running when the lab starts again.
+    left = world.write_set(lab.data_dir, [], state="running")
+    plans = store.SetStore(lab.data_dir)
+    plans.write_plan({**plans.read_plan(left), "phase": "generating"})
+    distil.sets.recover()
+    out["set_left_running"] = client.get(f"/api/distil/sets/{left}").json()
+
+    # Students that a stopped lab left training, that failed, and that met their time limit.
+    leaving = _quick_student(lab, set_id)
+    kept = students.StudentStore(lab.data_dir)
+    kept.write_record({**kept.record(leaving), "state": "training"})
+    distil.students.recover()
+    out["student_left_running"] = client.get(f"/api/distil/students/{leaving}").json()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a fault inside the trainer")
+
+    original = train.train
+    monkeypatch.setattr(train, "train", broken)
+    out["student_failed"] = client.get(f"/api/distil/students/{_quick_student(lab, set_id)}").json()
+    monkeypatch.setattr(train, "train", original)
+    monkeypatch.setattr(distil.students, "student_seconds", 0)
+    out["student_time_limit"] = client.get(f"/api/distil/students/{_quick_student(lab, set_id)}").json()
+    monkeypatch.setattr(distil.students, "student_seconds", train.MAX_SECONDS)
+
+    # A student scored while the knowledge-base lab starts work: the scoring waits for it.
+    scored = _quick_student(lab, set_id)
+    teacher.entered.clear()
+    teacher.release.clear()
+    teacher.hold_label_at = len(teacher.labelled) + 2
+
+    def reference_refused(body):
+        if body.get("model") == student_jobs.REFERENCE:
+            return httpx.Response(500, json={"error": "the stand-in refuses the reference"})
+        return teacher(body)
+
+    fake.script = reference_refused
+    started = client.post(f"/api/distil/students/{scored}/evaluate", json={"include_small_reference": True},
+                          headers=page)
+    assert started.status_code == 200, started.text
+    assert teacher.entered.wait(30)
+    out["student_scoring"] = client.get(f"/api/distil/students/{scored}").json()
+    knowledge, held, release = lab.app.state.knowledge, threading.Event(), threading.Event()
+    lease = threading.Thread(target=lambda: knowledge.inspect(lambda stop: (held.set(), release.wait(60))))
+    lease.start()
+    assert held.wait(10)
+    teacher.release.set()
+    teacher.hold_label_at = None
+    world.wait_for(lambda: "waiting" in ((client.get(f"/api/distil/students/{scored}").json().get("progress") or {})
+                                         .get("stage") or ""), 60)
+    out["student_scoring_waiting"] = client.get(f"/api/distil/students/{scored}").json()
+    release.set()
+    lease.join()
+    _idle(lab)
+    out["student_reference_error"] = client.get(f"/api/distil/students/{scored}").json()
+    fake.script = teacher
+
+    # The lab's count of test reads unreadable: the overview says so and scoring is refused.
+    reads = lab.data_dir / "distil" / student_jobs.LAB_READS
+    saved_reads = reads.read_bytes()
+    reads.write_bytes(b"{")
+    out["overview_count_unreadable"] = client.get("/api/distil/overview").json()
+    refusals["lab_reads_damaged"] = _error(client.post(f"/api/distil/students/{scored}/evaluate",
+                                                       json={"change": "a reason"}, headers=page))
+    reads.write_bytes(saved_reads)
+    # A student's own record of its reads unreadable, then its copied lines changed.
+    own = lab.data_dir / "distil" / "students" / scored / students.TEST_READS
+    saved_own = own.read_bytes()
+    own.write_bytes(b"{")
+    refusals["test_reads_damaged"] = _error(client.post(f"/api/distil/students/{scored}/evaluate",
+                                                        json={"change": "a reason"}, headers=page))
+    own.write_bytes(saved_own)
+    rows = lab.data_dir / "distil" / "students" / scored / "rows.jsonl"
+    saved_rows = rows.read_bytes()
+    rows.write_bytes(saved_rows.replace(b"water", b"watre", 1))
+    refusals["student_rows"] = _error(client.post(f"/api/distil/students/{scored}/evaluate",
+                                                  json={"change": "a reason"}, headers=page))
+    rows.write_bytes(saved_rows)
+    # A second scoring, with its reason, that fails after the read: the read is kept, the scores are not.
+    fake.script = lambda body: httpx.Response(500, json={"error": "the stand-in refuses"})
+    client.post(f"/api/distil/students/{scored}/evaluate", json={"change": "Ollama was restarted"}, headers=page)
+    _idle(lab)
+    out["evaluation_failed"] = client.get(f"/api/distil/students/{scored}").json()
+    fake.script = teacher
+
+    # The store full, then damaged records in both lists.
+    monkeypatch.setattr(student_jobs, "MAX_STUDENTS", len(kept.ids()))
+    refusals["students_full"] = _error(client.post("/api/distil/students", json={"set_id": set_id, **STUDENT}))
+    monkeypatch.setattr(student_jobs, "MAX_STUDENTS", students.MAX_STUDENTS)
+    damaged_set = lab.data_dir / "distil" / "sets" / "s-20261228-235959000-000000"
+    damaged_set.mkdir(parents=True)
+    (damaged_set / "plan.json").write_text('{"id": 5', encoding="utf-8")
+    out["sets_with_damaged"] = client.get("/api/distil/sets").json()
+    damaged_student = lab.data_dir / "distil" / "students" / "st-20261228-235959000-000000"
+    damaged_student.mkdir(parents=True)
+    (damaged_student / students.RECORD).write_text('{"id": 5', encoding="utf-8")
+    out["students_with_damaged"] = client.get("/api/distil/students").json()
 
 
 def _scrub(value, data_dir: str):
@@ -329,6 +461,41 @@ def test_the_fixture_holds_every_state_the_screen_needs():
         assert refusal["body"]["error"]["hint"], name
     assert saved["refusals"]["evaluate_again"]["body"]["error"]["code"] == "distil_test_read_again"
     assert saved["refusals"]["set_too_small"]["body"]["error"]["code"] == "distil_set_too_small"
+
+
+def test_the_fixture_holds_the_states_and_refusals_phase_3bs_review_found_missing():
+    """Phase 4 (the screen) needs each of these; the review of phase 3b listed them as absent."""
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert saved["plan_default"]["calls"] == 336 and saved["plan_default"]["first_call"]["number"] == 1
+    assert saved["plan_refused"]["refusals"] and saved["plan_refused"]["first_call"] is None
+    assert saved["set_lines"]["lines"] and saved["set_lines"]["total"] == saved["set_cleaned"]["funnel"]["counts"]["train"]
+    assert saved["set_left_running"]["state"] == "left_running"
+    assert saved["student_left_running"]["state"] == "left_running"
+    assert saved["student_failed"]["state"] == "failed" and saved["student_failed"]["error"]["code"] == "distil_failed"
+    assert saved["student_time_limit"]["state"] == "stopped"
+    assert saved["student_time_limit"]["error"]["code"] == "distil_time_limit"
+    assert saved["student_scoring"]["evaluation"]["state"] == "running"
+    assert saved["student_scoring"]["progress"]["stage"].startswith("the teacher labels")
+    assert saved["student_scoring_waiting"]["progress"]["stage"] == "waiting for the knowledge-base lab to finish its work"
+    assert saved["student_reference_error"]["result"]["reference_error"]["message"]
+    assert saved["evaluation_failed"]["evaluation"]["state"] == "failed"
+    # A second scoring that failed keeps the first one's scores, and both reads are counted.
+    failed = saved["evaluation_failed"]
+    assert failed["evaluation"]["error"]["hint"] and failed["evaluation"]["change"] == "Ollama was restarted"
+    assert failed["result"]["change"] is None and len(failed["test_reads"]) == 2
+    assert any(row.get("damaged") for row in saved["sets_with_damaged"])
+    assert any(row.get("damaged") for row in saved["students_with_damaged"])
+    busy = saved["overview_busy"]["busy"]
+    assert busy["student"] == {"id": saved["student_queued"]["id"], "kind": "training"}
+    assert busy["excluded"] is None and saved["overview_busy"]["counts"]["students"] == 1
+    unreadable = saved["overview_count_unreadable"]["test_split"]
+    assert unreadable["readable"] is False and unreadable["reads_in_this_lab"] is None
+    codes = {name: refusal["body"]["error"]["code"] for name, refusal in saved["refusals"].items()}
+    for name, code in {"set_shared": "distil_shared", "teacher_busy": "distil_teacher_busy",
+                       "students_full": "distil_students_full", "test_reads_damaged": "distil_test_reads_damaged",
+                       "lab_reads_damaged": "distil_lab_reads_damaged", "student_rows": "distil_student_rows",
+                       "set_empty": "distil_set_empty", "closed": "distil_closed"}.items():
+        assert codes.get(name) == code, name
 
 
 def test_the_fixtures_funnel_is_the_recorded_sets_and_its_record_says_what_is_stand_in():
