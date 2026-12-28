@@ -122,6 +122,14 @@ what it found, unless a row says otherwise. Merge commits are on `main`.
 | lab-4gh.8 gateway, phase 3 | 27df9580 | The Agents lab's tab "A gateway" (`web/src/features/agents/Gateway*.tsx`). The review fixed a 500 on a deeply nested body, the reload wording, focus after Send and Save, and the spec. | No experiment views, bucket chart or cost table (insert points are marked in `GatewayTab.tsx`). At 200% text the app's theme control overflows at 390 px on every page (lab-clq). |
 | lab-4gh.10 train here, run there, phase 3 | 6d43d7e5 | The deploy plan, the Cloudflare client and the deploy records, tested only against a stand-in (`remote_run/plan.py`, `cloudflare.py`, `fake_cloudflare.py`, `deploys.py`, `run_here.py`). The review found the client sending headers the plan did not show, a record that said nothing was created after a crash mid-deploy (now "unknown", written before sending), and no sign of the stand-in (now in replies, records, the screen and the start-up log). | **Never sent to the real Cloudflare.** A 300 MB upload on a slow link would pass the 120 s limit for one request. Comparisons are not saved. In the merge the coordinator kept both glossary entries, renamed `_planned` to `plan_files` in the controls registry and added four routes to `guideApiPaths.json`; no second agent read these. |
 | Import boundary | 6449d013 | `features/edge/edgeApi.ts` imported `features/chat/queries.ts`; it now uses a narrow entry, `features/chat/index.send.ts`. The build's 357 chunks have the same names and sizes before and after. | The coordinator's; not read by a second agent. |
+| lab-clq | 1698c42f | On a phone at twice the text size the theme control's "?" wraps under the switch and its open help takes a full row (`app/Layout.css`); `e2e/header-text-size.spec.ts`. The review made the keyboard test wait for the help panel itself. | Not checked in Firefox or Safari. Two other overflows at 390 px with wider text at 200% are ticketed, not fixed: the run list's figures (lab-8cd) and the Device fold's computer name. |
+| lab-8ds | none | 90 runs alone at load 41 to 84 all passed (0.7 to 2.1 s against a 5 s limit). | Not reproduced; cause unknown; nothing changed. |
+| lab-trd | 7b6689e5 | GPT-2 server tests state 64 GiB free for their own temporary folders (`stated_disk_free` in `server/tests/conftest.py`); no locked file edited. The review described `MODELLAB_TEST_MACHINE_DISK_FREE_BYTES` and covered one test outside `test_gpt2_*`. | Four examples tests still fail below about 5 GiB free (the floor is in the locked `gpt2_product/worker.py`; the examples suite has no `conftest.py`). The real-child test skips below 4 GiB + 256 MiB. |
+| lab-edz | 21688131 | The embeddings rerun's own messages (`development_routes.py`): the time limit named, nothing kept, a stale stage refused in about 11 s with "stage the app again". Limit 360 s to 600 s: reruns took 265 s and 279 s at load 60 to 96, 56 s on 26 December. | No stop control; the rerun holds the encoder for up to 10 minutes. Each tool inside `evaluate.py` keeps its own 300 s limit. A 10-minute request was not tried in a browser. |
+| lab-4gh.8 gateway, phase 4 | c8894cf8 | Sections 5 (experiments), 6 (what counts as the same) and 8 (cost) of the tab. The review fixed: Show on an older record stopped the running one being read; a failed read retried for ever; "arrived at" where the figure is when a request was released. | No real Ollama run; guide, sources and Map cards are phase 5. A price date in the future is accepted; the money column names no currency. |
+| lab-4gh.9 edge inference, phase 4 | 9d511955 | The screen `/edge`, its Map cards, Storage row and links in from Chat and the Model tree; `bench.json` keeps each child's request. The review fixed a `?run=` not listed silently benching the first run, and removed claims the code does not back. | No real bench or Ollama in its browser test. The overview sorts runs by id, so the default run is not the newest. Focus does not move after Start or Stop. |
+| lab-4gh.10 train here, run there, phase 4 | bc19a103 | `examples/standard_tools/mistral_lora/`, a ninth lock `runtime/mistral_lora` (it also names `remote_run/roundtrip.py`), the download on a press (huggingface.co, no token, refused if under 25 GiB would stay free), `GET /api/remote-run/mistral`, the section "Mistral 7B on this computer". The review made the export require Mistral's real shapes, added `rejoin()` after a restart, and corrected text that said more than was measured. | **The real training has not run and the lock has no acceptance.** The one probe (28 December, load about 50, 11 GB available) was stopped by its memory guard while loading: swap grew 3.37 GB against a 3 GiB limit; MPS reached 14.49 GB. Shapes are from file headers. The builder's copy of the files (14.5 GB) is in `~/.cache/modellab-mistral/`, outside Storage. Loading has no time bound; the guard watches system-wide swap; the runner is not sandboxed. The coordinator resolved one conflict in `SavedRecords.test.tsx` (deletion kinds from both branches); not read by a second agent. |
+| Dockerfile | 6c9fdafa | The web-build stage copies `runtime/mistral_lora/README.md`. | The coordinator's; not read by a second agent. |
 
 Also not read by a second agent: the coordinator's merge of the gateway design's
 watchdog text with lab-dte's (c31ae737).
@@ -195,6 +203,22 @@ watchdog text with lab-dte's (c31ae737).
   gateway phases 4 and 5, edge phase 4 onwards, and train phase 4 (the owner approved
   the 14.48 GB Mistral download once 25 GiB stays free; 77 GiB was free) and phase 5.
   Train phase 6, the real deploy, waits for the owner to be present.
+
+- **lab-c51's acceptance, third try, 28 December: not passed, stopped.** `derisk`
+  passed (23:47 to 23:51 UTC on 27 December). The gate before `main` refused for load
+  in all 182 readings over 30 minutes (one-minute load 22 to 62 against 8): another
+  project's tests. Evidence: `.evidence/gpt2-acceptance-2026-12-28-job-join/`. 1a91366a
+  still has no acceptance.
+- **On bc19a103, 28 December** (load 21 to 50): every one of the nine locks unchanged;
+  server 10,236 passed, 48 skipped and 1 failed
+  (`test_web_stage_copies_every_file_the_web_build_reads`, fixed in 6c9fdafa, where the
+  file's 22 tests pass); web 3,814 passed, typecheck and build clean; end to end 232
+  passed, 10 skipped; the saved-file limit spec 1 passed; examples 660 passed, 13
+  skipped. On 6c9fdafa under Python 3.13: 10,235 passed, 50 skipped.
+- **Asked on 28 December, design and build delegated:** five lessons under epic lab-asr
+  (evaluation, agent safety, inference internals, distillation, intervening in a
+  model) and flow diagrams wherever a screen shows a process with steps (lab-e5i).
+  Designs are being written as `docs/superpowers/specs/2026-12-28-*-design.md`.
 
 ## The run of 26 December 2026
 
