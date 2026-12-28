@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from modellab import storage
 from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
-from modellab.downloads.safefs import Folder
+from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.settings import read_settings
 from modellab.training import placed_weights
@@ -32,7 +32,7 @@ from modellab.training.lesson import is_training_lesson
 from modellab.training.retention.continuation import ContinuationProof, _issued
 from modellab.training.retention.preview import MAX_ENTRIES, _step
 from modellab.training.retention.staging import _NAME as _STAGE_NAME
-from modellab.training.retention.staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
+from modellab.training.retention.staging import Stage, no_room, storage_full, _checked_file, _identity, _owned_directory, _sync, _version
 
 logger = logging.getLogger(__name__)
 _CONTROL = ".checkpoint-retirement"
@@ -482,7 +482,13 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
             raise _refused()
         _settle_ownership(current, source)
     _clear_intent(catalogue, control, raw)
-    stage.finish(phase)
+    # The record is cleared, so the file is gone: a refusal while the stage and its
+    # receipt are tidied away cannot make it kept again, and must not be reported so.
+    try:
+        stage.finish(phase)
+    except (LabError, OSError):
+        logger.warning("A saved file was removed, but its private staging folder could not be tidied away",
+                       exc_info=True)
     return source.version[2]
 
 
@@ -535,7 +541,39 @@ def _restore(catalogue, control, intent, raw, target, stage):
     stage.discard_empty()
 
 
+def _storage_refused():
+    return LabError("retention_storage_refused",
+                    "The storage refused the saved-file removal before anything was moved.",
+                    "Check that the run's storage is connected, has free space and has not changed, then preview again.",
+                    status=409)
+
+
 def _retire(host, catalogue, approval: Approval, *, proof=None):
+    """`_retire_held`, with any refusal by the storage itself turned into a stated reason.
+
+    The storage can refuse at any step: a folder replaced by a link (which is never
+    followed), a location gone, a full disk. Before the intent is recorded nothing has
+    moved; once it is recorded, the interrupted removal is settled from its record.
+    """
+    try:
+        return _retire_held(host, catalogue, approval, proof=proof)
+    except OSError as error:
+        try:
+            with _control(catalogue) as control:
+                recorded = _read_intent(control) is not None
+        except (LabError, OSError):
+            recorded = True
+        if recorded:
+            raise _interrupted() from error
+        # A link or other unexpected entry where a lab folder or file should be.
+        if isinstance(error, UnsafeFile):
+            raise _refused() from error
+        # The staging folder maps its own full disk (on the run's storage); what is left
+        # here writes in the lab's data folder (the control folder and the record).
+        raise (storage_full("The lab's data folder") if no_room(error) else _storage_refused()) from error
+
+
+def _retire_held(host, catalogue, approval: Approval, *, proof=None):
     # The caller's real worker, owner and storage guards remain held through settlement.
     _check_full_proof(approval, proof)
     with _control(catalogue) as control:
@@ -724,10 +762,11 @@ def _recover_held(host, *, proof=None, complete=True):
         if found is None:
             return None
         intent, raw = found
-        with _target(host, catalogue, intent.approval.source) as target:
-            _sync(control)
-            with Stage.reopen(target.payload, intent.stage_name, intent.stage, parent=target.owner) as stage:
-                try:
+        # Any refusal by the storage (a location gone, a link, a full disk) keeps the record.
+        try:
+            with _target(host, catalogue, intent.approval.source) as target:
+                _sync(control)
+                with Stage.reopen(target.payload, intent.stage_name, intent.stage, parent=target.owner) as stage:
                     if _restorable(stage, raw):
                         _restore(catalogue, control, intent, raw, target, stage)
                         return "restored"
@@ -735,8 +774,8 @@ def _recover_held(host, *, proof=None, complete=True):
                         return "waiting"
                     _check_full_proof(intent.approval, proof)
                     _complete(host, catalogue, control, intent, raw, target, stage, proof=proof, recovering=True)
-                except OSError as error:
-                    raise _interrupted() from error
+        except OSError as error:
+            raise _interrupted() from error
         return "settled"
 
 

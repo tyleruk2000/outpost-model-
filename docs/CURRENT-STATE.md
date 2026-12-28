@@ -615,8 +615,20 @@ review (records in the ledger):
   A whole-feature review by a second agent on 18 December found no way to a wrong
   deletion. It could not check on this Mac the Linux copying and measuring path (`cp`,
   `du`, `df`) and ACLs, real MPS and CUDA runs, a drive unplugged mid-removal or a power
-  loss, and the five fixes the reviewer made were not reviewed again. Unplugging and
-  reconnecting a drive and a full disk were tried with stand-ins only; enrolling the
+  loss. A real MPS run was checked on 28 December: a tiny run trained on MPS has its
+  continued-training check refused and keeps every full checkpoint (only its snapshots
+  go), while the same run on the CPU is checked and loses its older full checkpoint
+  (`test_retention_check.py`, skipped without MPS); CUDA is still unchecked. The five fixes it made were reviewed by another agent on 28 December, which
+  put back each fixed fault and saw its test fail; that review found that a refusal by
+  the storage part-way through an apply (a run's folder replaced by a link out of the
+  lab, or a write refused before anything moved) ended in a server error that hid the
+  files already removed, and the apply now stops with its reason and lists them. A full
+  disk was tried on a real 20 MB disk image (`test_retention_full_disk.py`, macOS only):
+  filled before the apply, after the policy is written or after a file is moved aside,
+  retention refuses or stops with its reason, every saved file is kept byte for byte,
+  and the next start with space again puts a moved file back; a full disk now says it is
+  full rather than that the storage is unsupported. Unplugging and reconnecting a drive
+  was tried with stand-ins only; enrolling the
   owner's data folder still waits for the full gates, browser checks and the owner's
   fresh authorisation.
 - **Your own Qwen chat examples.** Checking, saving, preparing, training, the held-back

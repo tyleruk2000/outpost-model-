@@ -147,7 +147,10 @@ These are the owner's decisions of 6 December 2026:
   record. If the lab stops between the two, that folder is left empty. When the lab
   next starts in an enrolled data folder, it removes such a folder only if it is
   empty, is the lab's own private folder directly inside a run's folder, and no record
-  names it. Anything else stays where it is.
+  names it. Anything else stays where it is. Once a removal's record is cleared the
+  file is gone and is listed as removed; if the storage then refuses to let the lab
+  tidy the folder away, the folder stays with only the removal's small receipt in it,
+  the lab's log says so, and start-up leaves it, because it is not empty.
 - The training lesson's run, Tiny laboratory runs, other kinds of model, archived runs and runs
   whose storage is moving cannot have a limit.
 
@@ -244,11 +247,14 @@ every save.
 
 - The removal steps were tested on this Mac's APFS disk. Linux filesystems and their
   access-control lists have not been tested here.
-- No real MPS or CUDA run was checked; the refusal is tested with recorded devices.
+- A real MPS run was checked on a Mac: its check is refused and every full checkpoint is
+  kept, while a CPU run is checked and thinned. No real CUDA run was checked; there the
+  refusal is tested with recorded devices.
 - Unplugging a real external drive mid-removal was not tried; tests detach a temporary location.
 - Power loss: tests kill a child process with SIGKILL at each step of a removal, which
   does not prove that data written with `fsync` survives a power cut.
-- A full disk is tested by injecting the error, never by filling a real drive.
+- A full disk is tested by injecting the error and, on a Mac, by filling a small
+  disposable disk image, never a real drive.
 
 See also [Storage and training time](storage-and-timing.md) and the
 [glossary](glossary.md#checkpoint-retention-policy-retention-policy-save_total_limit-saved-file-limit).

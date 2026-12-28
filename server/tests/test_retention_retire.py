@@ -224,10 +224,43 @@ def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_r
         with monkeypatch.context() as failure:
             failure.setattr(retention_retire, "_write_intent", no_space)
             one["operation_generation"] = retention_sources.protected(managed_root, one["source"].run_id)[0]
-            with pytest.raises(OSError) as problem:
+            # A refusal by the storage before anything moved is a stated reason, not a server error.
+            with pytest.raises(LabError) as problem:
                 retention_retire.retire_snapshot(managed_root, authority(one))
-            assert problem.value.errno == errno.ENOSPC
+            assert problem.value.code == "retention_storage_full"
+            assert problem.value.__cause__.errno == errno.ENOSPC
+            # The record is written in the lab's data folder, which a named location's run does not share.
+            assert problem.value.message == "The lab's data folder is full, so the saved file was left in place."
+
+        def broken(*args):
+            raise OSError(errno.EIO, "injected input/output error")
+
+        # Second review of d16b1fa7: any other refusal before the record is written says so.
+        with monkeypatch.context() as failure:
+            failure.setattr(retention_retire, "_write_intent", broken)
+            with pytest.raises(LabError) as problem:
+                retention_retire.retire_snapshot(managed_root, authority(one))
+            assert problem.value.code == "retention_storage_refused"
+            assert problem.value.__cause__.errno == errno.EIO
+        assert not retention_retire.pending(managed_root, one["source"].run_id)
+
+        real = retention_retire._write_intent
+
+        def written_then_full(*args):
+            real(*args)
+            raise OSError(errno.ENOSPC, "injected after the record was published")
+
+        # A record that did reach the storage is settled from it, so the reason names the record.
+        with monkeypatch.context() as failure:
+            failure.setattr(retention_retire, "_write_intent", written_then_full)
+            with pytest.raises(LabError) as problem:
+                retention_retire.retire_snapshot(managed_root, authority(one))
+            assert problem.value.code == "retention_write_failed"
         assert step_file_version(one["snapshot"].stat()) == one["source"].version
+        assert retention_retire.pending(managed_root, one["source"].run_id)
+        # Nothing had moved; settling finishes the approved removal from its record.
+        assert retention_retire.recover(managed_root) == "settled"
+        assert not one["snapshot"].exists()
         assert step_file_version(one["checkpoint"].stat()) == one["published"].version
         assert not retention_retire.pending(managed_root, one["source"].run_id)
 

@@ -9,6 +9,7 @@ from modellab.errors import LabError
 from modellab.kinds.gpt_kind import GPTKind
 from modellab.training.retention import check as retention_check, continuation as retention_continuation, eligibility as retention_eligibility, retire as retention_retire
 from modellab.training.runs import RunStore
+from prerequisites import needs_mps
 from test_retention_full import stopped_with_older_full
 from test_retention_independent_review import fail_tokeniser
 from test_retention_preview import LIMIT, managed_root, native, running_lab, tree  # noqa: F401
@@ -248,3 +249,40 @@ def test_a_recorded_accelerator_after_the_check_removes_nothing(stopped_local, m
     applied = post(lab, run_id, "apply", {"token": token})
     assert applied.status_code == 409 and applied.json()["error"]["code"] == "retention_confirmation_changed"
     assert tree(owner) == before
+
+
+@needs_mps
+def test_a_run_trained_on_mps_keeps_every_full_checkpoint_and_a_cpu_run_is_checked_and_thinned(
+        managed_root, tmp_path, monkeypatch):
+    """D5 with a real accelerator: two tiny runs trained through the lab, one on MPS and one on the
+    CPU, each stopped at step 4 with checkpoints 0, 2 and 4. The MPS run's check is refused, so a
+    limit removes only its snapshots; the CPU run's check passes and its older full checkpoint goes."""
+    def checkpoints(owner):
+        return {path.name: path.read_bytes() for path in (owner / "checkpoints").iterdir()}
+
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local", device="mps") as (
+            lab, config, local, owner, old, newest, snap):
+        run_id = old.run_id
+        assert lab.client.get(f"/api/runs/{run_id}").json()["hardware_summary"]["device"] == "mps"
+        kept = checkpoints(owner)
+        refused = post(lab, run_id, "check", {})
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "retention_needs_accelerator"
+        proposed = post(lab, run_id, "propose", {"policy": LIMIT}).json()
+        confirmed = removals(proposed["preview"])
+        assert confirmed and all(format == "snapshot" for format, _ in confirmed)
+        applied = post(lab, run_id, "apply", {"token": proposed["token"]})
+        assert applied.status_code == 200 and applied.json()["stopped"] is None, applied.text
+        assert {(row["format"], row["step"]) for row in applied.json()["removed"]} == confirmed
+        assert checkpoints(owner) == kept
+
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local", device="cpu") as (
+            lab, config, local, owner, old, newest, snap):
+        run_id = old.run_id
+        assert lab.client.get(f"/api/runs/{run_id}").json()["hardware_summary"]["device"] == "cpu"
+        checked = post(lab, run_id, "check", {})
+        assert checked.status_code == 200, checked.text
+        proposed = post(lab, run_id, "propose", {"policy": LIMIT, "check": checked.json()["check"]}).json()
+        assert ("checkpoint", 2) in removals(proposed["preview"])
+        applied = post(lab, run_id, "apply", {"token": proposed["token"]})
+        assert applied.status_code == 200 and applied.json()["stopped"] is None, applied.text
+        assert sorted(checkpoints(owner)) == ["step_0.pt", "step_4.pt"]
