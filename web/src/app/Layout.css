@@ -657,12 +657,19 @@
     display: none;
   }
 
-  /* The computer's name is cut short at the row's edge as well as at its own limit (16rem,
-     wider than a phone at twice the text size); its whole text is still read out and shown
-     on hover (its title). */
+  /* The computer's name wraps within the row instead of being cut short: its own limit
+     (16rem) is wider than a phone at twice the text size, and a cut name could only be read
+     whole by hovering, which a keyboard or touch cannot do. A name with no spaces breaks
+     anywhere. */
   .shell__machine .header-item {
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  .shell__machine .machine-name {
+    max-inline-size: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* The switch and its "?" share a row while they fit. With larger text (twice the size, say)
