@@ -10,19 +10,20 @@ showed.
 
 ## What the lab's own runs showed
 
-On 28 December 2026 the lab trained its copying task through Train, three seeds of each
-form, with the lesson's suggestion, on a computer with 12 cores shared with other
-work (so the times below are not a speed measurement), and averaged each run over 50 pairs
-it writes. These are six runs; another seed, or another computer, may give other maps.
+On 28 December 2026 the lab trained its copying task through Train on the processor of a
+computer with 12 cores, three seeds of each form, all on the Tiny preset (2 layers, 2
+heads, 64 wide) with the lesson's suggestion, and averaged each run over 50 pairs it
+writes. These are six runs of one task at one size; another seed, another size or another
+computer may give other maps.
 
-| Form | Seed | Validation loss | Written pairs usable | Training, minutes | Head restoring most on average |
-| --- | --- | --- | --- | --- | --- |
-| Fixed | 0 | 1.676 | 50 of 50 | 1.2 | block 0 head 1, 1.003 |
-| Fixed | 1 | 1.714 | 50 of 50 | 1.5 | block 1 head 1, 1.052 |
-| Fixed | 2 | 1.672 | 50 of 50 | 0.7 | block 1 head 1, 1.066 |
-| Varying | 0 | 1.924 | 50 of 50 | 2.6 | block 1 head 1, 1.004 |
-| Varying | 1 | 1.902 | 50 of 50 | 2.3 | block 1 head 1, 0.996 |
-| Varying | 2 | 1.916 | 50 of 50 | 3.4 | block 1 head 1, 1.003 |
+| Form | Seed | Validation loss | Written pairs usable | Head restoring most on average |
+| --- | --- | --- | --- | --- |
+| Fixed | 0 | 1.676 | 50 of 50 | block 0 head 1, 1.003 |
+| Fixed | 1 | 1.714 | 50 of 50 | block 1 head 1, 1.052 |
+| Fixed | 2 | 1.672 | 50 of 50 | block 1 head 1, 1.066 |
+| Varying | 0 | 1.924 | 50 of 50 | block 1 head 1, 1.004 |
+| Varying | 1 | 1.902 | 50 of 50 | block 1 head 1, 0.996 |
+| Varying | 2 | 1.916 | 50 of 50 | block 1 head 1, 1.003 |
 
 Fixed form, seeds 0, 1 and 2 (50, 50 and 50 of 50 written pairs usable), averaged over the usable pairs: in seed 0 the one position where copying the residual stream restores 0.5 or more moved from 4 to 12 inside block 0; in seeds 1 and 2 no block has one such position before it and a different one after it.
 In fixed seeds 1 and 2, after block 0 the largest mean share is 0.243 and 0.289, spread
@@ -35,15 +36,19 @@ In the fixed form, the head whose output, copied at every position, restores mos
 
 In the varying form, the head whose output, copied at every position, restores most on average: seed 0, block 1 head 1 (1.004); seed 1, block 1 head 1 (0.996); seed 2, block 1 head 1 (1.003).
 
-So the same task, trained the same way, needed different places in different seeds of the
-fixed form, and the same place in all three seeds of the varying form. That is what these
-runs need on these pairs; it names no part of the model as the one that copies.
+So, on these written pairs, copying worked at different places in different seeds of the
+fixed form, and at the same places in all three seeds of the varying form. That is where
+these six runs needed the clean vector on these pairs; it is not a description of how a
+model copies, and it names no part of the model as the one that does.
 
 On fixed form seed 0's map of the pair the lab writes, switching off block 0 head 0 by mean ablation takes the clean margin from 9.521 to −0.073, yet copying that head's output from the clean run restores −0.004. Switching a head off and copying its output answer different questions.
 
-In every run a probe named the changed letter at its own position at every site (accuracy
-1.000), and after the last block at the last position. Its control, trained on shuffled
+In every run a linear probe named the changed letter in every test pair at the letter's own
+position, after the embeddings and after each block, and after the last block at the last
+position. Its control, the same probe trained on shuffled
 labels, read at most 0.058.
+Chance is 1 in 26 (0.038). A probe that names the letter shows it can be read there by a
+straight cut through the vectors, not that the model uses it there.
 
 ## The idea
 
@@ -135,7 +140,7 @@ line the model trained on follows one.
 The same day, the lab trained its Small preset (4 layers, 4 heads,
 128 wide) on the built-in sample with a character tokeniser and Train's
 defaults (500 updates at 0.001), to validation loss
-1.984 in 5.1 minutes. Three pairs were written by hand, each with
+1.984. Three pairs were written by hand, each with
 one letter changed.
 
 | Clean | Corrupted | Margin gap | Checks failed | Offered by the search |
@@ -151,9 +156,12 @@ position, and offers the one with the largest gap; all three changes it offered 
 of the last token itself. Mapped, the first of them (margin gap
 10.707) restores 1.000 at the last position on every row of the residual stream and 0
 elsewhere, which is true by construction: the last position is the only one that differs,
-and it is where the scores are read. A map that says more about a prose model needs a pair
-whose change sits earlier in the prompt and still passes every check; none of these six
-prompts was one on this run.
+and it is where the scores are read. That map shows nothing about how the model reaches its
+answer; it is here because it is what the search offered.
+
+The search offers only its largest gap, which here was always a change of the last token. So the lab also checked every one-letter change of each clean prompt (a lower-case letter for another) at least 3 positions before its last: 101 of 1,325 passed every check (15 of 250 for “the kettle full”, 44 of 550 for “You write the important number” and 42 of 525 for “Being ready is not the same as”).
+
+Mapped, the passing change with the largest gap, “the kettle full” against “the kettle qull” (position 11, margin gap 6.422): copying the residual stream restored 0.5 or more only at these sites: after embeddings, position 11 (1.000); after block 0, position 14 (0.904); after block 1, position 14 (0.938); after block 2, position 14 (1.010); after block 3, position 14 (1.000). So, for this one pair, inside block 0 the one position where copying restores 0.5 or more moved from 11 to 14. That is one pair on one run, chosen by its checks and not by its map; it is not a description of how the model reads prose.
 
 ## See it
 

@@ -148,6 +148,40 @@ def sample_sentence(sample: dict) -> str:
             f"corrupted prompt for {offered} of their {len(sample['pairs'])} clean prompts.")
 
 
+def _quoted(text: str) -> str:
+    return "“" + text.replace("\n", "⏎") + "”"
+
+
+def earlier_sentence(sample: dict) -> str:
+    """`recordedEvidence.earlierSentence`."""
+    found = sample["earlier"]
+    tried, passed = sum(item["tried"] for item in found), sum(item["passed"] for item in found)
+    each = _join([f"{item['passed']:,} of {item['tried']:,} for {_quoted(item['clean'])}" for item in found])
+    return ("The search offers only its largest gap, which here was always a change of the last token. So the lab also "
+            "checked every one-letter change of each clean prompt (a lower-case letter for another) at least "
+            f"{found[0]['earlier_gap']} positions before its last: {passed:,} of {tried:,} passed every check ({each}).")
+
+
+def strong_cells(grid: list[list[float]]) -> list[tuple[int, int, float]]:
+    return [(r, c, value) for r, row in enumerate(grid) for c, value in enumerate(row) if _printed(value) >= MATTERS]
+
+
+def earlier_map_sentence(sample: dict) -> str:
+    """`recordedEvidence.earlierMapSentence`."""
+    found = sample["earlier_map"]
+    mapped = found["map"]
+    best = next(item["best"] for item in sample["earlier"] if item["clean"] == found["clean"])
+    cells = [f"{mapped['resid']['rows'][r]}, position {c} ({_three(v)})" for r, c, v in strong_cells(mapped["resid"]["restored"])]
+    moved = moved_inside(mapped["resid"]["restored"])
+    where = f"only at these sites: {'; '.join(cells)}" if cells else "at no site"
+    move = (f" So, for this one pair, inside block {moved[0]} the one position where copying restores {MATTERS:g} or more "
+            f"moved from {moved[1]} to {moved[2]}.") if moved else ""
+    return (f"Mapped, the passing change with the largest gap, {_quoted(found['clean'])} against {_quoted(found['corrupted'])} "
+            f"(position {best['position']}, margin gap {_three(mapped['margins']['gap'])}): copying the residual stream "
+            f"restored {MATTERS:g} or more {where}.{move} That is one pair on one run, chosen by its checks and not by its "
+            "map; it is not a description of how the model reads prose.")
+
+
 def _prose(text: str) -> str:
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"`[^`]*`", " ", text)
@@ -165,10 +199,16 @@ def _forms(value) -> set[str]:
     return found
 
 
+# Timings depend on how busy the computer was (the record made them at load averages of 13 to
+# 54), so no figure of a time may come from the record into the guide.
+TIMINGS = {"seconds", "probe_seconds", "load_before", "load_after"}
+
+
 def _walk(value, out: set[str]) -> None:
     if isinstance(value, dict):
-        for item in value.values():
-            _walk(item, out)
+        for key, item in value.items():
+            if key not in TIMINGS:
+                _walk(item, out)
     elif isinstance(value, list):
         for item in value:
             _walk(item, out)
@@ -180,10 +220,9 @@ def _allowed() -> set[str]:
     record = _record()
     allowed: set[str] = set()
     _walk(record, allowed)
-    for entry in record["copying"]:
-        allowed |= _forms(entry["training"]["seconds"] / 60)
-    allowed |= _forms(record["sample"]["training"]["seconds"] / 60)
     allowed |= _forms(len(record["sample"]["pairs"]))
+    for key in ("tried", "passed"):
+        allowed |= _forms(sum(item[key] for item in record["sample"]["earlier"]))
     for value in (pairs.TOLD_APART, pairs.MIN_POSITIONS, pairs.MAX_POSITIONS, pairs.MANY_CHANGES, job.DIFFERS,
                   job.DOES_NOT_MATTER, MATTERS, READS, job.MAX_PATCHED_RUNS, jobs.DEADLINE_SECONDS,
                   jobs.AVERAGE_DEADLINE_SECONDS, copying.AVERAGE_PAIRS, job.MIN_USABLE_PAIRS, copying.PROBE_TRAIN,
@@ -226,6 +265,8 @@ def test_the_guide_leads_with_what_the_lab_measured_and_rebuilds_it_from_the_rec
                for entry in runs for row in entry["probe"]["accuracy"])
     control = max(max(max(row) for row in entry["probe"]["control"]) for entry in runs)
     assert f"labels, read at most {control:.3f}." in text
+    chance = {entry["probe"]["chance"] for entry in runs}
+    assert chance == {copying.CHANCE} and f"Chance is 1 in {len(copying.LETTERS)} ({_three(copying.CHANCE)})." in text
     spread = [max(entry["average"]["resid"]["mean"][1]) for entry in runs if entry["form"] == "fixed" and entry["seed"] in (1, 2)]
     assert f"after block 0 the largest mean share is {_three(spread[0])} and {_three(spread[1])}," in text
     found = record["sample"]["suggested_map"]["map"]
@@ -235,23 +276,52 @@ def test_the_guide_leads_with_what_the_lab_measured_and_rebuilds_it_from_the_rec
     offered = [pair["suggestion"]["best"] for pair in record["sample"]["pairs"]]
     assert all(best and best["position"] == len(pair["clean"]) - 1 for best, pair in zip(offered, record["sample"]["pairs"]))
     assert "all three changes it offered here were of the last token itself" in text
+    assert earlier_sentence(record["sample"]) in text and earlier_map_sentence(record["sample"]) in text
     assert not any(pair["usable"] for pair in record["sample"]["pairs"])
 
 
-def test_the_guides_table_is_the_records_rows():
+CHECK_NAMES = {"two_answers": "Two answers", "told_apart": "The two answers are told apart",
+               "clean_right": "The model gets the clean prompt right", "same_length": "Same length"}
+
+
+def test_the_guides_tables_are_the_records_rows_whole():
     text = GUIDE.read_text(encoding="utf-8")
     for entry in _record()["copying"]:
+        layer, head, value = top_head(entry["average"]["heads"]["mean"])
         row = (f"| {FORM[entry['form']].split()[0]} | {entry['seed']} | {entry['validation_loss']:.3f} | "
-               f"{entry['average']['usable']} of {entry['average']['pairs']} | "
-               f"{entry['training']['seconds'] / 60:.1f} |")
-        assert row in text, row
+               f"{entry['average']['usable']} of {entry['average']['pairs']} | block {layer} head {head}, {_three(value)} |")
+        assert f"\n{row}\n" in text, row
     for pair in _record()["sample"]["pairs"]:
         gap = "not measured" if pair["margins"] is None else _three(pair["margins"]["gap"])
-        assert f"| {pair['clean']} | {pair['corrupted']} | {gap} |" in text, pair["clean"]
+        failed = ", ".join(CHECK_NAMES[name] for name in pair["failed"]) or "none"
+        best = pair["suggestion"]["best"]
+        offered = f"“{best['text']}”, gap {_three(best['gap'])}" if best else "none"
+        row = f"| {pair['clean']} | {pair['corrupted']} | {gap} | {failed} | {offered} |"
+        assert f"\n{row}\n" in text, row
+
+
+def test_the_guides_copying_runs_are_the_records_size_and_count():
+    runs = _record()["copying"]
+    sizes = {(e["settings"]["n_layer"], e["settings"]["n_head"], e["settings"]["n_embd"]) for e in runs}
+    assert len(sizes) == 1
+    (layers, heads, width), = sizes
+    assert (f"all on the Tiny preset ({layers} layers, {heads} heads, {width} wide) with the lesson's suggestion, and "
+            f"averaged each run over {runs[0]['average']['pairs']} pairs it writes. These are {len(runs)} runs of one "
+            "task at one size;").replace("6 runs", "six runs") in _flat()
+    assert f"computer with {_record()['cores']} cores" in _flat()
+
+
+def test_the_guides_small_run_is_the_records():
+    sample = _record()["sample"]
+    s = sample["settings"]
+    assert (f"Small preset ({s['n_layer']} layers, {s['n_head']} heads, {s['n_embd']} wide) on the built-in sample "
+            f"with a character tokeniser and Train's defaults ({s['steps']} updates at {s['learning_rate']}), to "
+            f"validation loss {sample['validation_loss']:.3f}.") in _flat()
 
 
 def test_no_sentence_names_a_mechanism_or_says_a_probe_shows_use():
     text = _flat().lower()
-    for word in ("circuit", "induction", "previous-token", "the model knows", "the model thinks", "stores the"):
+    for word in ("circuit", "induction", "previous-token", "causal tracing", "the model knows", "the model thinks",
+                 "stores the"):
         assert not re.search(rf"\b{word}", text), word
     assert not re.search(r"probe (shows|proves) (that )?the model uses", text)

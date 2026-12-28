@@ -9,7 +9,8 @@
  */
 import evidence from "./interventionsEvidence.json";
 import { movedInside, READS } from "./copyingWords";
-import { MATTERS } from "./sentences";
+import { formatCount } from "../../components/format";
+import { MATTERS, three } from "./sentences";
 
 export interface RecordedMap {
   margins: { clean: number; corrupted: number; gap: number };
@@ -34,7 +35,7 @@ export interface RecordedCopying {
     resid: { rows: string[]; mean: number[][] | null };
     heads: { rows: string[]; columns: string[]; mean: number[][] | null };
   };
-  probe: { accuracy: number[][]; control: number[][]; chance: number; label_position: number };
+  probe: { accuracy: number[][]; control: number[][]; chance: number; label_position: number; test: { pairs: number } };
   check_pair: { clean: string; corrupted: string; usable: boolean; map?: RecordedMap };
 }
 
@@ -48,6 +49,16 @@ export interface RecordedSamplePair {
   suggestion: { tried: number; changed_top: number; largest_gap: number | null; best: { text: string; gap: number; position: number; answers: { pieces: string[] } } | null; candidates: number; threshold: number };
 }
 
+/** Every one-letter change of a clean prompt at least `earlier_gap` positions before its last, through the checks. */
+export interface RecordedEarlier {
+  clean: string;
+  tried: number;
+  passed: number;
+  failed: Record<string, number>;
+  best: { corrupted: string; position: number; gap: number; answers: string[] } | null;
+  earlier_gap: number;
+}
+
 export interface RecordedSample {
   preset: string;
   settings: { steps: number; learning_rate: number; n_layer: number; n_head: number; n_embd: number };
@@ -55,6 +66,8 @@ export interface RecordedSample {
   training: { seconds: number; load_before: number; load_after: number };
   pairs: RecordedSamplePair[];
   suggested_map?: { clean: string; corrupted: string; usable: boolean; map?: RecordedMap };
+  earlier?: RecordedEarlier[];
+  earlier_map?: { clean: string; corrupted: string; usable: boolean; map?: RecordedMap };
 }
 
 export interface Evidence {
@@ -118,4 +131,48 @@ export function formSentence(entries: RecordedCopying[], form: RecordedCopying["
 /** Where the probe names the changed letter (at least `READS`) away from the changed position, in a run. */
 export function probeAway(entry: RecordedCopying): { row: number; col: number; value: number }[] {
   return entry.probe.accuracy.flatMap((row, r) => row.flatMap((value, c) => value >= READS && c !== entry.probe.label_position ? [{ row: r, col: c, value }] : []));
+}
+
+/**
+ * What the probe read in every recorded run, at the changed letter's own position on every row
+ * of the residual stream (the lowest accuracy there over the runs), beside its control and
+ * chance; and what a probe does not show. Null without runs.
+ */
+export function probeSentence(entries: RecordedCopying[]): string | null {
+  if (!entries.length) return null;
+  const first = entries[0]!.probe;
+  const lowest = Math.min(...entries.map(entry => Math.min(...entry.probe.accuracy.map(row => row[entry.probe.label_position]!))));
+  const control = Math.max(...entries.map(entry => Math.max(...entry.probe.control.flat())));
+  const tested = first.test.pairs;
+  const right = lowest === 1 ? `all ${tested}` : `at least ${Math.round(lowest * tested)} of ${tested}`;
+  return `In every run a linear probe, trained on other written pairs, named the changed letter at its own position (position ${first.label_position}), on every row of the residual stream, in ${right} test pairs. Its control, the same probe trained on shuffled labels, scored at most ${three(control)} at any site; chance is 1 in 26 (${three(first.chance)}). A probe that names the letter shows it can be read there by a straight cut through the vectors, not that the model uses it there.`;
+}
+
+const quoted = (text: string) => `“${text.replaceAll("\n", "⏎")}”`;
+
+/** How many one-letter changes further back than the last positions passed every check. Null without the search. */
+export function earlierSentence(sample: RecordedSample): string | null {
+  const found = sample.earlier;
+  if (!found?.length) return null;
+  const tried = found.reduce((sum, item) => sum + item.tried, 0);
+  const passed = found.reduce((sum, item) => sum + item.passed, 0);
+  const each = join(found.map(item => `${formatCount(item.passed)} of ${formatCount(item.tried)} for ${quoted(item.clean)}`));
+  return `The search offers only its largest gap, which here was always a change of the last token. So the lab also checked every one-letter change of each clean prompt (a lower-case letter for another) at least ${found[0]!.earlier_gap} positions before its last: ${formatCount(passed)} of ${formatCount(tried)} passed every check (${each}).`;
+}
+
+/**
+ * What the map of the passing change with the largest gap showed: where copying the residual stream
+ * restored `MATTERS` or more, and inside which block that one position moved (`movedInside`). Null without it.
+ */
+export function earlierMapSentence(sample: RecordedSample): string | null {
+  const found = sample.earlier_map;
+  const map = found?.map;
+  if (!found || !map) return null;
+  const best = sample.earlier?.find(item => item.clean === found.clean)?.best;
+  const strong = strongCells(map.resid.restored);
+  const cells = strong.map(cell => `${map.resid.rows[cell.row]}, position ${cell.col} (${three(cell.value)})`);
+  const moved = movedInside(map.resid.restored);
+  const where = cells.length ? `only at these sites: ${cells.join("; ")}` : "at no site";
+  const move = moved ? ` So, for this one pair, inside block ${moved.block} the one position where copying restores ${MATTERS} or more moved from ${moved.from} to ${moved.to}.` : "";
+  return `Mapped, the passing change with the largest gap, ${quoted(found.clean)} against ${quoted(found.corrupted)}${best ? ` (position ${best.position}, margin gap ${three(map.margins.gap)})` : ""}: copying the residual stream restored ${MATTERS} or more ${where}.${move} That is one pair on one run, chosen by its checks and not by its map; it is not a description of how the model reads prose.`;
 }

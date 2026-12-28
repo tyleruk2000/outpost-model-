@@ -2,7 +2,10 @@
 task in both forms, seeds 0, 1 and 2, each trained through Train with the lesson's suggestion,
 then "Average over 50 pairs" and a map of the pair "Check a pair the lab writes" fills in (with
 the probe beside it); and a Small model trained on the built-in sample with Train's defaults,
-where three hand-written pairs are checked and "Suggest a corrupted prompt" is tried on each.
+where three hand-written pairs are checked and "Suggest a corrupted prompt" is tried on each, then
+every one-letter change of each clean prompt at least three positions before its last is checked
+and the passing change with the largest gap is mapped (the search offers only last-token changes
+on that run, whose maps restore at the last position by construction).
 
 The writer trains seven runs, which takes many minutes, so it is `-m slow` and writes
 `web/src/features/interventions/interventionsEvidence.json` only with
@@ -128,7 +131,17 @@ def _sample_entry(lab, defaults) -> dict:
         pairs.append(found)
     offered = next((pair for pair in pairs if pair["suggestion"]["best"] is not None), None)
     entry = {"preset": "small", **_trained(client, run_id),
-             "training": {"seconds": seconds, "load_before": load, "load_after": os.getloadavg()[0]}, "pairs": pairs}
+             "training": {"seconds": seconds, "load_before": load, "load_after": os.getloadavg()[0]}, "pairs": pairs,
+             "earlier": [_earlier(client, body, clean) for clean, _ in SAMPLE_PAIRS]}
+    picked = next((found for found in entry["earlier"] if found["best"] is not None), None)
+    if picked is not None:
+        mapped = _settle(client, client.post(f"{PREFIX}/start", json={**body, "clean": picked["clean"],
+                                                                       "corrupted": picked["best"]["corrupted"]}).json()["ticket"])
+        assert mapped["state"] == "ready", mapped
+        entry["earlier_map"] = {"clean": picked["clean"], "corrupted": picked["best"]["corrupted"],
+                                "usable": mapped["result"]["usable"]}
+        if mapped["result"]["usable"]:
+            entry["earlier_map"]["map"] = _map_summary(mapped["result"])
     if offered is not None:
         best = offered["suggestion"]["best"]
         mapped = _settle(client, client.post(f"{PREFIX}/start", json={**body, "clean": offered["clean"],
@@ -139,6 +152,40 @@ def _sample_entry(lab, defaults) -> dict:
         if mapped["result"]["usable"]:
             entry["suggested_map"]["map"] = _map_summary(mapped["result"])
     return entry
+
+
+# A change at least this many positions before the last, so the map is not the last-token
+# change's, which restores 1.000 at the last position by construction (review of phase 5).
+EARLIER_GAP = 3
+
+
+def _earlier(client, body: dict, clean: str) -> dict:
+    """Every one-letter change of `clean` (a lower-case letter for another) at a letter at least
+    `EARLIER_GAP` positions before the last, through the lesson's own checks; the one with the
+    largest margin gap among those that pass every check is kept. Chosen by the checks alone,
+    never by a map, as the search is."""
+    import string
+
+    last = len(clean) - 1
+    tried, failed, passing = 0, {}, []
+    for position, letter in enumerate(clean):
+        if letter not in string.ascii_lowercase or position > last - EARLIER_GAP:
+            continue
+        for other in string.ascii_lowercase:
+            if other == letter:
+                continue
+            corrupted = clean[:position] + other + clean[position + 1:]
+            checked = client.post(f"{PREFIX}/check", json={**body, "clean": clean, "corrupted": corrupted}).json()
+            tried += 1
+            for check in checked["checks"]:
+                if check["outcome"] == "failed":
+                    failed[check["name"]] = failed.get(check["name"], 0) + 1
+            if checked["usable"]:
+                passing.append({"corrupted": corrupted, "position": position, "gap": checked["margins"]["gap"],
+                                "answers": checked["answers"]["pieces"]})
+    best = max(passing, key=lambda found: (found["gap"], -found["position"])) if passing else None
+    return {"clean": clean, "tried": tried, "passed": len(passing), "failed": failed, "best": best,
+            "earlier_gap": EARLIER_GAP}
 
 
 def GPT_PRESETS() -> dict:
@@ -197,8 +244,9 @@ def test_every_restored_share_in_the_record_is_its_raw_margins_worked_out_again(
     # division in Python on any machine (no torch, no libm), so it must agree exactly.
     maps = [entry["check_pair"]["map"] for entry in evidence()["copying"] if "map" in entry["check_pair"]]
     sample = evidence()["sample"]
-    if sample.get("suggested_map", {}).get("map"):
-        maps.append(sample["suggested_map"]["map"])
+    for key in ("suggested_map", "earlier_map"):
+        if sample.get(key, {}).get("map"):
+            maps.append(sample[key]["map"])
     assert maps
     for found in maps:
         good, bad = found["margins"]["clean"], found["margins"]["corrupted"]
@@ -240,3 +288,18 @@ def test_the_sample_run_is_small_with_trains_defaults():
     for pair in sample["pairs"]:
         assert pair["usable"] == (pair["failed"] == [])
         assert pair["suggestion"]["candidates"] == 20 and pair["suggestion"]["threshold"] == job.TOLD_APART
+
+
+def test_the_sample_runs_earlier_changes_were_checked_and_the_largest_gap_mapped():
+    sample = evidence()["sample"]
+    assert [found["clean"] for found in sample["earlier"]] == [clean for clean, _ in SAMPLE_PAIRS]
+    for found in sample["earlier"]:
+        assert found["earlier_gap"] == EARLIER_GAP and 0 <= found["passed"] <= found["tried"]
+        if found["best"] is not None:
+            best = found["best"]
+            assert best["position"] <= len(found["clean"]) - 1 - EARLIER_GAP and best["gap"] >= job.TOLD_APART
+            changed = [i for i, (a, b) in enumerate(zip(found["clean"], best["corrupted"])) if a != b]
+            assert changed == [best["position"]] and best["corrupted"][best["position"]].islower()
+    picked = next(found for found in sample["earlier"] if found["best"] is not None)
+    mapped = sample["earlier_map"]
+    assert (mapped["clean"], mapped["corrupted"], mapped["usable"]) == (picked["clean"], picked["best"]["corrupted"], True)
