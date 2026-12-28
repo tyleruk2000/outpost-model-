@@ -482,7 +482,13 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
             raise _refused()
         _settle_ownership(current, source)
     _clear_intent(catalogue, control, raw)
-    stage.finish(phase)
+    # The record is cleared, so the file is gone: a refusal while the stage and its
+    # receipt are tidied away cannot make it kept again, and must not be reported so.
+    try:
+        stage.finish(phase)
+    except (LabError, OSError):
+        logger.warning("A saved file was removed, but its private staging folder could not be tidied away",
+                       exc_info=True)
     return source.version[2]
 
 

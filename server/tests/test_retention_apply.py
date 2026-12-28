@@ -266,6 +266,59 @@ def test_a_full_disk_stops_with_a_truthful_recoverable_state(managed_root, tmp_p
         refused_untouched(worker, managed_root, run_id, again, "retention_retirement_pending")
 
 
+def test_settling_through_a_link_swapped_in_keeps_the_record_and_says_why(managed_root, tmp_path, monkeypatch):
+    """Second review of d16b1fa7: a recorded removal whose snapshots folder is then replaced by a
+    link out of the lab. Settling it refuses with a stated reason (not a server error), keeps the
+    record and touches nothing at the link's far end; with the folder back it settles."""
+    import shutil
+
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
+
+        def full(self, *args, **kwargs):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        with monkeypatch.context() as disk:
+            disk.setattr(retention_staging.Stage, "record", full)
+            assert retention_apply.apply(worker, run_id, token).stopped.code == "retention_write_failed"
+        assert retention_retire.pending(managed_root, run_id)
+        outside = tmp_path / "outside-snapshots"
+        shutil.move(owner / "snapshots", outside)
+        (owner / "snapshots").symlink_to(outside, target_is_directory=True)
+        kept = {path.name: digest(path) for path in outside.iterdir()}
+        settled = lab.client.post(f"/api/runs/{run_id}/retention/settle", json={})
+        assert settled.status_code == 409, settled.text
+        assert settled.json()["error"]["code"] == "retention_write_failed"
+        assert retention_retire.pending(managed_root, run_id)
+        assert {path.name: digest(path) for path in outside.iterdir()} == kept
+        (owner / "snapshots").unlink()
+        shutil.move(outside, owner / "snapshots")
+        assert retention_retire.recover(managed_root) in {"restored", "settled"}
+        assert not retention_retire.pending(managed_root, run_id)
+
+
+@pytest.mark.parametrize("failure", ["storage", "changed"])
+def test_a_failure_tidying_the_stage_after_the_record_is_cleared_reports_the_file_as_removed(
+        managed_root, tmp_path, monkeypatch, failure):
+    """Second review of d16b1fa7: once the removal's record is cleared, the file is gone. A refusal
+    while the empty staging folder is tidied away afterwards must not report it as not removed."""
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        before = saves(owner)
+        _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
+
+        def untidy(self, receipt):
+            if failure == "storage":
+                raise OSError(errno.EIO, "Input/output error")
+            raise retention_staging._changed()
+
+        monkeypatch.setattr(retention_staging.Stage, "finish", untidy)
+        outcome = retention_apply.apply(worker, run_id, token)
+        assert outcome.stopped is None and outcome.not_removed == ()
+        assert sorted(item.source.step for item in outcome.removed) == [1, 2]
+        assert saves(owner) == {name: value for name, value in before.items() if not name.startswith("snapshots/")}
+        assert not retention_retire.pending(managed_root, run_id)
+
+
 def test_a_token_sent_for_another_run_is_not_used_up(managed_root, tmp_path):
     with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)

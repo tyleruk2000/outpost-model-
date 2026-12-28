@@ -229,6 +229,17 @@ def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_r
                 retention_retire.retire_snapshot(managed_root, authority(one))
             assert problem.value.code == "retention_storage_full"
             assert problem.value.__cause__.errno == errno.ENOSPC
+
+        def broken(*args):
+            raise OSError(errno.EIO, "injected input/output error")
+
+        # Second review of d16b1fa7: any other refusal before the record is written says so.
+        with monkeypatch.context() as failure:
+            failure.setattr(retention_retire, "_write_intent", broken)
+            with pytest.raises(LabError) as problem:
+                retention_retire.retire_snapshot(managed_root, authority(one))
+            assert problem.value.code == "retention_storage_refused"
+            assert problem.value.__cause__.errno == errno.EIO
         assert step_file_version(one["snapshot"].stat()) == one["source"].version
         assert step_file_version(one["checkpoint"].stat()) == one["published"].version
         assert not retention_retire.pending(managed_root, one["source"].run_id)
