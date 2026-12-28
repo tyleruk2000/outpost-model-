@@ -1130,6 +1130,59 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    updates at load averages of 33 to 69, outside Train, so about 25 to 60 minutes in all,
    to be measured through Train). A quiet machine is not needed: load changes the
    time, not the weights; the thread count can change the last digits and is recorded.
+
+   **As built (28 December 2026, not yet reviewed).** `server/modellab/interventions/
+   copying.py`: the text (20,000 lines, `random.Random("copying-{form}-{seed}")`, distinct
+   letters per line), its title, the written pairs (8 letters, bar, 3 copied; letter 4
+   changed), the probe's splits (check pair seed 0, averaged pairs seed 1 × 50, probe
+   training seed 2 × 1,500, test seed 3 × 400; no prompt shared), `make_dataset` (reuses a
+   ready dataset with the same title and text hash), and `provenance`: a run counts as a
+   copying run only when its record's dataset name parses as a copying title **and** the
+   sha256 of the regenerated training split equals the run's recorded `text_sha256.train`
+   (a dataset merely named alike is refused; tested). The probe (excerpt `linear_probe`)
+   is multinomial logistic regression on standardised vectors, all sites batched in one
+   `bmm`, 300 Adam steps at 0.05, seed 0, stop checked every 25 steps; the control is the
+   same probe on shuffled training labels. `hooks.residual_rows` reads the residual stream
+   for many prompts. Routes: `POST /copying-dataset`, `GET /copying?run_id=`, `POST
+   /average` (mode `average`: each written pair's residual and heads maps, refused pairs
+   counted and listed, mean and 10th/90th percentile only from 10 usable pairs, then the
+   probe; nothing to save). **The average has its own limit, 240 s:** measured 16.0 to 26.6 s
+   on four real runs at load 46 to 49 and up to 58 s inside the test suite at load 40 to 53,
+   so 4 × 58 ≈ 232, rounded up. The map's 75 s is unchanged. Snippet `patch` (Reproduce this
+   for the chosen cell): `test_interventions_reproduce.py` runs it for a cell of every map
+   kind and checks the saved margins and share to 1e-5.
+
+   **Slow-test decision.** Measured through Train: 32-wide runs of 200 to 1,200 updates never
+   learned to copy (at most 5 of 100 clean answers right, none usable), so the default tests
+   use a 20-update run for every path (refused pairs, no average drawn, probe shape, stop,
+   time limit, shutdown, **shutdown while the saved model is still being built**, which is
+   now tested for both modes), and the run that learns (Tiny with Train's defaults, 2,000
+   updates, seed 0, about 2.5 to 8 minutes) is `-m slow`, as is the writer of
+   `copyingTrainedFixture.json`.
+
+   **The six runs (Tiny, Train's defaults, through Train, 28 December 2026, load 22 to 54).**
+   Fixed form, 2,000 updates: seed 0 learned to copy (validation loss 1.759; 50 of 50
+   written pairs usable; residual mean 1.000 at the changed letter after the embeddings and at
+   the last position after blocks 0 and 1, 0.000 elsewhere; heads mean block 0 head 1 1.000,
+   block 1 head 1 0.054; probe 1.000 at the changed position at every layer and at the last
+   position after blocks 0 and 1, 0.10 to 0.14 at positions 4 to 7, control at most 0.053;
+   mean-ablating block 0 head 0 takes the clean margin from 16.59 to −0.54 while patching it
+   restores 0.000). A second seed-0 run in the slow test gave the same pattern. **Seeds 1 and 2
+   did not learn** (validation loss 2.936 and 2.935, gap on the check pair under 0.0001, 0 of
+   50 usable). Varying form, 6,000 updates: seed 0 reached validation loss 1.996 but got the
+   written pairs wrong (0 of 50 usable); seeds 1 and 2 had not finished training when this
+   was written. So the suggested updates learn the task for one seed in four measured: the
+   page says only what each run shows (no average is drawn below 10 usable pairs), but the
+   suggestion needs the owner's call (below).
+
+   **Mechanism names stay off the page.** Attention at the last position of the 50 pairs,
+   seed 0 fixed: block 0 head 1 puts 0.86 on the changed letter (8 positions back), block 0
+   head 0 0.93 on the bar. That fits a head looking back a fixed distance, but on one seed of
+   three, so no sentence names it; decision 10 still waits for phase 6's sources.
+   Web: `CopyingTask.tsx` is section 8 and Read it is now 9 (with the `linear_probe`
+   excerpt); sentences in `copyingWords.ts` (tested); controls `interventions.copying.*`;
+   glossary entries Copying task and Linear probe. Not done in phase 4: section 6's third
+   probe map (the probe is shown in section 8 only).
 5. **Real runs and the guide** (docs and evidence). The runs listed under "Real runs",
    `interventionsEvidence.json`, `docs/concepts/activation-patching.md`, the section in
    `attribution-and-ablation.md`, `docs/CURRENT-STATE.md`, Map card; the acceptance

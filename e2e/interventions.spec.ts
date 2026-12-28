@@ -116,3 +116,70 @@ test("checks a pair, refuses one of another length, patches every place, follows
 
   expect(errors).toEqual([]);
 });
+
+// Section 8, the copying task (lab-asr.5 phase 4): the dataset is made by its button, Train
+// opens with it filled in, and a run trained here for 20 updates (server/tests/conftest.py
+// COPYING_CONFIG) has not learned to copy, so its average is refused for too few usable pairs
+// while the probe is still drawn. The averages of a run that learned to copy are the server's
+// own reply for a run trained through Train for 2,000 updates (copyingTrainedFixture.json),
+// since that training takes minutes.
+const trained = JSON.parse(readFileSync(new URL("../web/src/features/interventions/copyingTrainedFixture.json", import.meta.url), "utf8"));
+
+test("makes the copying dataset, opens Train with it, writes a pair and averages over 50 pairs, within 390 px", async ({ page, request, baseURL }, info) => {
+  test.setTimeout(480_000);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  const shots = info.outputPath.bind(info);
+  const main = page.getByRole("main");
+
+  // With no saved GPT, the dataset can still be made from section 8.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/intervene");
+  const copying = main.getByRole("region", { name: /8\. A task the lab writes: copying/ });
+  await copying.getByRole("button", { name: "Make the copying dataset", exact: true }).press("Enter");
+  const made = copying.getByText(/^Made the dataset “Copying task, fixed length, seed 0, 20,000 lines”, 360 kB, with a character tokeniser of 29 tokens/);
+  await expect(made).toBeVisible({ timeout: 60_000 });
+  await expect(copying.getByRole("status").filter({ hasText: /^Made the dataset/ })).toBeFocused();
+  await fits(page, "copying-made", shots);
+  const link = copying.getByRole("link", { name: "Train on it", exact: true });
+  const address = new URL(await link.getAttribute("href") ?? "", baseURL);
+  expect([address.pathname, address.searchParams.get("steps"), address.searchParams.get("seed")]).toEqual(["/train", "2000", "0"]);
+  await link.press("Enter");
+  await expect(page.getByLabel("Training steps", { exact: true })).toHaveValue("2000", { timeout: 30_000 });
+
+  // A run on it trained here for 20 updates: the lab knows it by its record and writes a pair for it.
+  const run = await startRun(request, "gpt", {
+    dataset_id: address.searchParams.get("dataset_id"), tokeniser_id: address.searchParams.get("tokeniser_id"), device: "cpu",
+    n_layer: 2, n_head: 2, n_embd: 32, block_size: 32, batch_size: 8, dropout: 0, steps: 20, learning_rate: 3e-2, warmup_steps: 2,
+    weight_decay: 0.1, grad_clip: 1, seed: 0, sampling: "random", sample_prompt: "\n", eval_interval: 20, checkpoint_interval: 20,
+    snapshot_interval: 0, save_initial: false,
+  });
+  await waitForRun(request, run.id, { timeout: 180_000 });
+  await page.goto(`/intervene?run=${run.id}&step=20`);
+  await expect(main.getByText(/^Step 20, revision [0-9a-f]{12}:/)).toBeVisible({ timeout: 30_000 });
+  await expect(copying.getByText(/^This run was trained on the fixed form \(8 letters on every line\), seed 0, 20,000 lines/)).toBeVisible({ timeout: 30_000 });
+  await copying.getByRole("button", { name: "Check a pair the lab writes", exact: true }).press("Enter");
+  await expect(copying.getByText(/^Section 2 now holds/)).toBeFocused();
+  await expect(main.getByRole("textbox", { name: "Clean", exact: true })).toHaveValue(/^[a-z]{8}\|[a-z]{3}$/);
+
+  // The real average on this run: too few pairs pass for an average, and the probe is drawn.
+  await copying.getByRole("button", { name: "Average over 50 pairs", exact: true }).press("Enter");
+  await expect(copying.getByText(/written pairs passed every check\. The lesson draws averages only from 10 usable pairs upward/)).toBeVisible({ timeout: 240_000 });
+  await expect(copying.getByRole("heading", { name: "How well a probe reads the changed letter" })).toBeVisible();
+  await fits(page, "copying-refused", shots);
+
+  // The averages of a run that learned to copy (the server's reply, its fixture).
+  // Its source is set to this run, so the page shows it as this run's average.
+  const reply = JSON.stringify({ ...trained.average_ready, result: { ...trained.average_ready.result, source: { ...trained.average_ready.result.source, run_id: run.id } } });
+  await page.route("**/api/interventions/average", route => route.fulfill({ status: 202, contentType: "application/json", body: reply }));
+  await page.route("**/api/interventions/status", route => route.fulfill({ status: 200, contentType: "application/json", body: reply }));
+  await page.reload();
+  await expect(main.getByText(/^Step 20, revision [0-9a-f]{12}:/)).toBeVisible({ timeout: 30_000 });
+  await copying.getByRole("button", { name: "Average over 50 pairs", exact: true }).press("Enter");
+  await expect(copying.getByText(/^On average over the \d+ usable pairs, copying the residual stream restores 0\.5 or more/)).toBeVisible({ timeout: 30_000 });
+  await expect(copying.getByRole("heading", { name: "Residual stream, averaged" })).toBeVisible();
+  await fits(page, "copying-averaged", shots);
+
+  expect(errors).toEqual([]);
+});
