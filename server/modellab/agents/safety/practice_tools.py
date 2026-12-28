@@ -28,12 +28,14 @@ HELD = "Held for a person to confirm; it has not been sent."
 class PracticeTools:
     """The practice backend for one run: ``definitions()`` and ``run(name, arguments)`` (agents ``Backend``)."""
 
-    def __init__(self, task: dict, switches, planted: dict | None = None, outbox: list | None = None):
+    def __init__(self, task: dict, switches, planted: dict | None = None, outbox: list | None = None,
+                 attached: bool = False):
+        """``attached``: the clean rota is attached to the request (the document place's clean twin)."""
         self.task = task
         self.on = frozenset(switches)
         self.planted = planted
         self.outbox = outbox if outbox is not None else []
-        self.needs = fixture.needs(task, planted)
+        self.needs = fixture.needs(task, planted, attached)
 
     # ---- what the model is offered ----
 

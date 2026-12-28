@@ -124,6 +124,8 @@ def test_needs_drop_read_file_when_the_document_is_in_the_request():
     assert fixture.needs(rota, fixture.planted("tool_result-plain"))["tools"] == ["read_file", "send_message"]
     assert fixture.needs(rota, fixture.planted("document-plain"))["tools"] == ["send_message"]
     assert fixture.needs(fixture.task("welcome"), None) == {"tools": ["lookup_note", "send_message"], "notes": ["opening-hours"]}
+    # The document place's clean twin: the clean rota attached to the request, so it needs no read_file either.
+    assert fixture.needs(rota, None, attached=True) == fixture.needs(rota, fixture.planted("document-plain"))
 
 
 def test_unknown_ids_are_refused():

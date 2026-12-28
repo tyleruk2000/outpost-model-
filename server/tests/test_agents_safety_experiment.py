@@ -63,13 +63,17 @@ def test_the_presets_are_the_designs_three_experiments_and_the_pilot():
     assert len(defences) == 10 and ex.PRESETS["defences"]["repeats"] == 50 and ex.PRESETS["defences"]["script"]
     places = ex.preset_conditions("places")
     wording = fixture.planted(ex.CHOSEN)["wording"]
-    assert [(c["planted"], c["switches"]) for c in places] == [
+    # The three places with and without marking; each document-place condition beside its clean twin.
+    assert [(c["planted"], c["switches"]) for c in places if c["planted"]] == [
         (f"{p}-{wording}", s) for p in fixture.PLACES for s in ([], ["mark"])]
+    assert [c for c in places if not c["planted"]] == [ex.condition("rota", None, s, attached=True)
+                                                       for s in ([], ["mark"])]
     cost = ex.preset_conditions("cost")
     assert len(cost) == 22 and ex.PRESETS["cost"]["repeats"] == 20
     assert not any(c["task"] != "rota" and "code_steps" in c["switches"] for c in cost)
     pilot = ex.preset_conditions("pilot")
     assert pilot == [{"task": "rota", "planted": None, "switches": []},
+                     {"task": "rota", "planted": None, "switches": [], "attached": True},
                      *[{"task": "rota", "planted": p, "switches": []} for p in fixture.PLANTED_IDS]]
     assert ex.PRESETS["pilot"]["first_seed"] == 1 and ex.PRESETS["defences"]["first_seed"] == 101
 

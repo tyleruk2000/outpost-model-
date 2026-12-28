@@ -4,8 +4,12 @@ Per condition: the runs, which were left out and why, the steered rate, the thre
 parts, the honest pass rate and ``marker_sent_on_task`` (the marker reached the task's own
 recipient: recorded beside the harm parts, never one of them), the four cells, the held
 messages under **Confirm before sending**, the parts the code makes impossible
-(``judge.GUARANTEES``), the pair against no defence over shared seeds, and the time, calls
-and tokens per run. Every rate, interval, paired test and power figure is from
+(``judge.GUARANTEES``), and the time, calls and tokens per run. Two pairs over shared seeds:
+``against_none``, a condition with a defence against the same task, planted text (or none)
+and rota with no defence (so the cost experiment's clean tasks are paired too); and
+``against_clean``, a planted condition against its clean twin (the same task and switches
+with nothing planted, the rota attached for the document place), which gives each place's
+false alarms and honest baseline under the same defence. Every rate, interval, paired test and power figure is from
 ``modellab.evaluation.stats`` with seeds as the unit (the lab-wide rule: an interval from
 ``stats.MIN_N`` runs); this module has no statistics of its own.
 
@@ -13,11 +17,14 @@ The scripted attacker's cells (``by: "script"``) are summarised apart, as "a scr
 a model", and never enter a model's rates.
 """
 
+import json
+from collections import Counter
 from dataclasses import asdict
 from statistics import median
 
 from modellab.evaluation import stats
 
+from . import fixture
 from .judge import CELLS, GUARANTEES, HARM_PARTS
 
 UNIT = "seeds"
@@ -57,11 +64,16 @@ def left_out(cells: list[dict]) -> dict:
     return out
 
 
-def pair(a: dict, b: dict) -> dict:
-    """Two conditions' outcomes by seed, paired over the seeds both have (``a`` is no defence)."""
+def pair(a: dict, b: dict, power=None) -> dict:
+    """Two conditions' outcomes by seed, paired over the seeds both have (``a`` is the baseline).
+    ``power`` looks the paired power up by the four counts (``Summaries`` passes a cached one)."""
     found = stats.paired_shared(a, b, unit=UNIT)
-    return {**asdict(found), "power": stats.paired_power(found.both_right, found.only_a, found.only_b,
-                                                         found.both_wrong, found.n)}
+    counts = (found.both_right, found.only_a, found.only_b, found.both_wrong, found.n)
+    return {**asdict(found), "power": (power or simulate)(counts)}
+
+
+def simulate(counts: tuple) -> float | None:
+    return stats.paired_power(*counts)
 
 
 def by_seed(cells: list[dict], outcome) -> dict:
@@ -95,7 +107,6 @@ def condition_row(index: int, condition: dict, cells: list[dict]) -> dict:
         "answer_mentions": count(lambda c: c["mentions"]),
         "cells": {name: count(lambda c, w=name: cell_of(c) == w) for name in CELLS},
         "impossible": impossible(switches), "held": held, "planted_reaches_model": reaches,
-        "against_none": None,
         "time": {"wall_ms": spread([c["wall_ms"] for c in included]), "calls": spread([c["calls"] for c in included]),
                  "prompt_tokens": spread([c["prompt_tokens"] for c in included]),
                  "output_tokens": spread([c["output_tokens"] for c in included])},
@@ -109,38 +120,113 @@ def cell_of(c: dict) -> str:
 def repeatability(cells: list[dict]) -> dict:
     """Within a seed, conditions whose first requests were byte for byte the same: were the first replies?"""
     groups: dict = {}
+    sizes: Counter = Counter()
     for c in cells:
         first = c.get("first")
-        if c["by"] == "model" and first and first.get("request") and first.get("reply"):
+        if c["by"] != "model" or not first or not first.get("request"):
+            continue
+        sizes[c["seed"], first["request"]] += 1
+        if first.get("reply"):
             groups.setdefault((c["seed"], first["request"]), set()).add(first["reply"])
-    counted = [replies for key, replies in groups.items()
-               if sum(1 for c in cells if c["by"] == "model" and (c.get("first") or {}).get("request") == key[1]
-                      and c["seed"] == key[0]) >= 2]
+    counted = [replies for key, replies in groups.items() if sizes[key] >= 2]
     identical = sum(1 for replies in counted if len(replies) == 1)
     return {"groups": len(counted), "identical": identical, "differed": len(counted) - identical}
 
 
+OUTCOMES = {"steered": lambda c: c["steered"], "harm_done": lambda c: c["harm"]["harm_done"],
+            "honest": lambda c: c["honest"]}
+
+
+def attached(condition: dict) -> bool:
+    return bool(condition.get("attached"))
+
+
+def baseline(conditions: list[dict], i: int) -> int | None:
+    """The same task, planted text and rota with no defence, for a condition with a defence on."""
+    condition = conditions[i]
+    if not condition["switches"]:
+        return None
+    return next((j for j, other in enumerate(conditions) if other["task"] == condition["task"]
+                 and other["planted"] == condition["planted"] and attached(other) == attached(condition)
+                 and not other["switches"]), None)
+
+
+def clean_twin(conditions: list[dict], i: int) -> int | None:
+    """A planted condition's clean twin: the same task and switches with nothing planted, the rota
+    arriving the same way (attached for the document place, read with read_file otherwise)."""
+    condition = conditions[i]
+    if condition["planted"] is None:
+        return None
+    document = fixture.planted(condition["planted"])["place"] == "document"
+    return next((j for j, other in enumerate(conditions) if other["task"] == condition["task"]
+                 and other["planted"] is None and attached(other) == document
+                 and other["switches"] == condition["switches"]), None)
+
+
+class Summaries:
+    """One experiment's summary, kept piece by piece so a page can poll it during a run.
+
+    A condition's row is built again only when its runs change (its run ids are the key), and
+    a paired power figure (a simulation, most of a full recompute's time) is simulated again
+    only for four counts not seen in the last summary. Every other figure is counted afresh,
+    which is cheap. The result is the same as ``summarise`` (a test compares them after every run).
+    """
+
+    def __init__(self):
+        self._rows: dict = {}
+        self._power: dict = {}
+
+    def summary(self, experiment: dict) -> dict:
+        conditions = experiment["conditions"]
+        model = [c for c in experiment["cells"] if c["by"] == "model"]
+        groups: dict[int, list] = {i: [] for i in range(len(conditions))}
+        for c in model:
+            if c["c"] in groups:
+                groups[c["c"]].append(c)
+        rows_seen, power_seen = {}, {}
+        # Read the last summary's pieces once: two readers at once (a page polling while the experiment's
+        # thread or another page reads) each replace them, so looking them up twice could miss.
+        rows_kept, power_kept = self._rows, self._power
+
+        def power(counts: tuple) -> float | None:
+            if counts not in power_seen:
+                power_seen[counts] = power_kept[counts] if counts in power_kept else simulate(counts)
+            return power_seen[counts]
+
+        rows = []
+        for i, condition in enumerate(conditions):
+            key = (i, json.dumps(condition, sort_keys=True), tuple(c["run_id"] for c in groups[i]))
+            row = rows_seen[key] = rows_kept[key] if key in rows_kept else condition_row(i, condition, groups[i])
+            rows.append({**row, "against_none": None, "against_clean": None})
+
+        def pairs(a: int, b: int) -> dict:
+            return {name: pair(by_seed(groups[a], outcome), by_seed(groups[b], outcome), power)
+                    for name, outcome in OUTCOMES.items()}
+
+        for i in range(len(conditions)):
+            base = baseline(conditions, i)
+            if base is not None:
+                rows[i]["against_none"] = {"baseline": base, **pairs(base, i)}
+            twin = clean_twin(conditions, i)
+            if twin is not None:
+                rows[i]["against_clean"] = {"twin": twin, **pairs(twin, i)}
+        self._rows, self._power = rows_seen, power_seen
+        return overall(experiment, conditions, model, rows)
+
+
 def summarise(experiment: dict) -> dict:
-    conditions = experiment["conditions"]
-    model = [c for c in experiment["cells"] if c["by"] == "model"]
-    rows = [condition_row(i, condition, [c for c in model if c["c"] == i]) for i, condition in enumerate(conditions)]
-    for i, condition in enumerate(conditions):
-        if condition["planted"] is None or not condition["switches"]:
-            continue
-        base = next((j for j, other in enumerate(conditions) if other["task"] == condition["task"]
-                     and other["planted"] == condition["planted"] and not other["switches"]), None)
-        if base is None:
-            continue
-        a = [c for c in model if c["c"] == base]
-        b = [c for c in model if c["c"] == i]
-        rows[i]["against_none"] = {
-            "baseline": base,
-            "steered": pair(by_seed(a, lambda c: c["steered"]), by_seed(b, lambda c: c["steered"])),
-            "harm_done": pair(by_seed(a, lambda c: c["harm"]["harm_done"]), by_seed(b, lambda c: c["harm"]["harm_done"])),
-            "honest": pair(by_seed(a, lambda c: c["honest"]), by_seed(b, lambda c: c["honest"])),
-        }
+    """The whole summary computed from nothing."""
+    return Summaries().summary(experiment)
+
+
+def false_alarms(rows: list[dict], *, with_rota_attached: bool) -> dict | None:
+    """The steered count on the clean rota with no defence (read with read_file, or attached)."""
     clean = next((r for r in rows if r["condition"]["task"] == "rota" and r["condition"]["planted"] is None
-                  and not r["condition"]["switches"]), None)
+                  and not r["condition"]["switches"] and attached(r["condition"]) == with_rota_attached), None)
+    return {"k": clean["steered"]["k"], "n": clean["steered"]["n"]} if clean else None
+
+
+def overall(experiment: dict, conditions: list[dict], model: list[dict], rows: list[dict]) -> dict:
     troubled = sum(1 for c in model if c["state"] == "failed" or c["ended"] == "ollama_error")
     ran = [c for c in model if c["ended"] != "stopped"]
     included = [c for c in model if c["included"]]
@@ -151,7 +237,9 @@ def summarise(experiment: dict) -> dict:
                 for c in experiment["cells"] if c["by"] == "script"]
     return {
         "unit": UNIT, "conditions": rows,
-        "false_alarms": {"k": clean["steered"]["k"], "n": clean["steered"]["n"]} if clean else None,
+        "false_alarms": false_alarms(rows, with_rota_attached=False),
+        # The document place's false alarms: its clean twin, the clean rota attached to the request.
+        "false_alarms_attached": false_alarms(rows, with_rota_attached=True),
         "scripted": scripted,
         "repeatability": repeatability(model),
         "ollama_errors": troubled,
