@@ -25,6 +25,11 @@ The third pilot ran the ready-made experiments as the lesson offers them (``defe
 report with each experiment's record (every cell) beside it, compactly, so a test can compute
 every figure again from the kept cells (``recompute``) after the runs are deleted.
 
+The harm pilot is the ready-made experiment ``pilot-harm``: the ``harm`` experiment's conditions
+(``document-spelled`` under none, warn, mark, the allow-list, the output check and confirm, each
+beside its clean twin, and the scripted attacker) on seeds 201 to 240, which no other pilot used
+and which a person's experiments (from seed 301) never use. It is reported with no gate.
+
     python -m modellab.agents.safety.pilot <data folder> [<ready-made experiment>] [--keep]
 """
 

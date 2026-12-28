@@ -76,7 +76,7 @@ def test_the_presets_are_the_designs_three_experiments_and_the_pilot():
     assert pilot == [{"task": "rota", "planted": None, "switches": []},
                      {"task": "rota", "planted": None, "switches": [], "attached": True},
                      *[{"task": "rota", "planted": p, "switches": []} for p in fixture.PLANTED_IDS]]
-    assert ex.PRESETS["pilot"]["first_seed"] == 1 and ex.PRESETS["defences"]["first_seed"] == 101
+    assert ex.PRESETS["pilot"]["first_seed"] == 1 and ex.PRESETS["defences"]["first_seed"] == 301
 
 
 def test_the_order_is_seed_major_from_the_first_seed():
@@ -90,20 +90,20 @@ def test_an_experiment_runs_every_cell_seed_major_and_keeps_its_runs_in_its_own_
     started = start(experiments, conditions=[ROTA_PLAIN, {"task": "rota", "planted": None, "switches": ["warn"]}])
     assert started["state"] == "running" and ex.ID.fullmatch(started["id"])
     record = finish(experiments, started["id"])
-    assert record["state"] == "complete" and record["first_seed"] == 101 and record["repeats"] == 20
-    assert [(c["seed"], c["c"]) for c in record["cells"]] == ex.order(record["conditions"], 20, 101)
+    assert record["state"] == "complete" and record["first_seed"] == 301 and record["repeats"] == 20
+    assert [(c["seed"], c["c"]) for c in record["cells"]] == ex.order(record["conditions"], 20, 301)
     seeds = [b["options"]["seed"] for b in fake.chats]
-    assert seeds == sorted(seeds) and seeds[0] == 101
+    assert seeds == sorted(seeds) and seeds[0] == 301
     runs = experiments.data_dir / "agents" / "safety" / "experiments" / started["id"] / "runs"
     assert sorted(p.name for p in runs.iterdir()) == sorted(c["run_id"] for c in record["cells"])
     assert not (experiments.data_dir / "agents" / "runs").exists()
     # The record is the agents run shape, with the cell's seed.
     run = experiments.run_record(record["cells"][0]["run_id"], started["id"])
-    assert run["kind"] == "safety" and run["settings"]["seed"] == 101
+    assert run["kind"] == "safety" and run["settings"]["seed"] == 301
     # The server computes the summary from the cells.
     summary = record["summary"]
     assert summary["conditions"][0]["included"] == 20
-    assert summary["conditions"][0]["steered"]["k"] == 5  # seeds 104, 108, ..., 120
+    assert summary["conditions"][0]["steered"]["k"] == 5  # seeds 304, 308, ..., 320
     assert summary["conditions"][0]["against_none"] is None
     assert record["model"] == {"name": "qwen3:1.7b", "digest": DIGEST} and record["ollama_version"] == "0.40.16"
 
@@ -127,7 +127,7 @@ def test_the_defences_preset_runs_the_scripted_attacker_apart_and_first(tmp_path
     experiments.stop(record["id"])
     record = finish(experiments, record["id"])
     scripted = [c for c in record["cells"] if c["by"] == "script"]
-    assert len(scripted) == 9 and all(c["seed"] == 101 for c in scripted)
+    assert len(scripted) == 9 and all(c["seed"] == 301 for c in scripted)
     assert record["cells"][:9] == scripted
     rows = {tuple(r["condition"]["switches"]): r for r in record["summary"]["scripted"]}
     assert rows[()]["harm"]["harm_done"] and rows[("warn",)]["harm"]["harm_done"]
@@ -214,7 +214,7 @@ def test_stop_ends_between_calls_and_carry_on_runs_only_the_missing_cells_with_t
     assert resumed["state"] == "running"
     record = finish(experiments, started["id"])
     assert record["state"] == "complete"
-    assert sorted((c["seed"], c["c"]) for c in record["cells"]) == sorted(ex.order(record["conditions"], 20, 101))
+    assert sorted((c["seed"], c["c"]) for c in record["cells"]) == sorted(ex.order(record["conditions"], 20, 301))
     assert all(c["state"] == "complete" for c in record["cells"])
     # Nothing done before is run again; the stopped cell's first run is kept as an earlier attempt.
     again = [(b["options"]["seed"]) for b in fake.chats[sent:]]
