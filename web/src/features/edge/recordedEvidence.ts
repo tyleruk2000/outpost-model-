@@ -59,7 +59,10 @@ export function recordedSizes(entry: RecordedBenchEntry, evidence: EdgeEvidence 
 }
 
 export function recordedLabel(entry: RecordedBenchEntry, evidence: EdgeEvidence = recorded): string {
-  const [first, ...others] = recordedSizes(entry, evidence).map(size => size ?? "a GPT");
-  const names = others.length ? `${first} with ${inWords(others)}` : first;
-  return `Recorded example: ${names} on the ${entry.device === "cpu" ? "CPU" : "MPS device"} (${evidence.machine.label}, ${longDate(evidence.recorded_on)})`;
+  // "Small GPT on the CPU, compared for size with Tiny and Medium": the run timed first, then
+  // the runs measured beside it (review: "Small with Tiny and Medium" did not say how).
+  const [first, ...others] = recordedSizes(entry, evidence);
+  const timed = first ? `${first} GPT` : "A GPT";
+  const beside = others.length ? `, compared for size with ${inWords(others.map(size => size ?? "a GPT"))}` : "";
+  return `Recorded example: ${timed} on the ${entry.device === "cpu" ? "CPU" : "MPS device"}${beside} (${evidence.machine.label}, ${longDate(evidence.recorded_on)})`;
 }

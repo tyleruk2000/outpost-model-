@@ -218,10 +218,18 @@ it("names each recorded run by its size: Small, with Tiny and Medium beside it f
   const entry = recorded.benches[0]!;
   const presets = entry.bench.runs.map(run => recorded.training.find(row => row.run_id === run.run_id)!.preset);
   expect(presets).toEqual(["small", "tiny", "medium"]);
-  expect(recordedLabel(entry)).toMatch(/^Recorded example: Small with Tiny and Medium on the CPU \(/);
+  expect(recordedLabel(entry)).toMatch(/^Recorded example: Small GPT on the CPU, compared for size with Tiny and Medium \(/);
+  expect(recordedLabel(recorded.benches[1]!)).toMatch(/^Recorded example: Small GPT on the MPS device \(/);
   const heading = await screen.findByRole("heading", { name: new RegExp(`^Recorded on ${recorded.machine.label}`) });
   expect(heading.closest("section")!).toHaveTextContent(
-    "from a Small GPT trained for 500 updates, a Tiny GPT trained for 500 updates and a Medium GPT trained for 500 updates on the built-in sample");
+    "from a Small, a Tiny and a Medium GPT, each trained for 500 updates on the built-in sample");
+  // What the runs were, so a loss that rose with size is read as these runs on this sample.
+  expect(heading.closest("section")!).toHaveTextContent(
+    "What these runs were: each learned from the same 17,802 training tokens of the built-in sample (one token a character), with 1,977 held back. "
+    + "A larger size reads longer windows, so in 500 updates the Tiny GPT went over the training text about 58 times, the Small GPT about 115 "
+    + "and the Medium GPT about 230. At its last evaluation each run’s loss on the text it trained on, against the text held back, was: "
+    + "Tiny 1.785 against 1.885, Small 1.794 against 1.984 and Medium 0.794 against 2.518.");
+  expect(heading.closest("section")!).toHaveTextContent("not how a model’s size changes its loss in general");
   const runs = screen.getByRole("list", { name: "The runs this bench measured" });
   expect(within(runs).getAllByRole("listitem").map(item => item.textContent?.split(":")[0])).toEqual(
     ["Chosen run, the Small GPT", "Run 2, the Tiny GPT", "Run 3, the Medium GPT"]);

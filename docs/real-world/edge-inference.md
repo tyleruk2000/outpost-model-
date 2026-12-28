@@ -237,8 +237,11 @@ MPS bench, on 12 cores. Every time below was taken under that load; none is this
 best, and the record does not say how much faster a quiet machine would be. Sizes, losses
 and agreement do not depend on the load. Read the speed figures as one busy hour's,
 not as a ranking of the variants: on this record 32-bit made more later tokens a second
-than 16-bit (F16), the other way round from the first record that day, which is why one busy
-run says nothing about which variant is faster.
+than 16-bit (F16), the other way round from the first record that day. In that first record
+(the CPU bench at a load of 51.18 to 65.48), 32-bit made a median of 768 later tokens a
+second (163 to 1,709 over 15 warm replies) and F16 1,472 (139 to 1,752); in this one, 32-bit
+made 1,465 (498 to 1,544) and F16 1,213 (305 to 1,528). Each variant's replies spread over
+most of the other's range both times. So one busy run does not say which variant is faster.
 
 Measured on the CPU, from the saved bench (medians of the raw rows, as the screen works
 them out):
@@ -280,9 +283,14 @@ After 500 updates the three runs' losses on the same shared windows were the Tin
 (817,024 parameters, a 3,272,736-byte 32-bit file), and the Medium GPT's, 2.19146
 (6,085,152 parameters, a 24,347,512-byte 32-bit file). After the same number of updates at
 these settings each larger model's loss was higher, so a larger file did not buy a lower
-loss here. The Medium GPT's training loss at its last evaluation was 0.794 against a
-validation loss of 2.518: it fitted the sample's training text far better than text it had
-not seen. That is one set of runs on one small sample, not a rule.
+loss here. What these runs were matters: each learned from the same 17,802 training tokens
+of the built-in sample (one token a character), with 1,977 held back, and a larger preset
+reads longer windows, so in its 500 updates the Tiny GPT went over the training text about
+58 times, the Small GPT about 115 and the Medium GPT about 230. The Medium GPT's training
+loss at its last evaluation was 0.794 against a validation loss of 2.518 (the Tiny GPT's
+1.785 against 1.885, the Small GPT's 1.794 against 1.984): it fitted the text it trained on
+far more closely than text it had not seen. That is these three short runs on one small
+sample, and says nothing about larger models in general.
 
 One reply from `qwen3:0.6b` in the local Ollama, timed straight after the benches (load 73.69
 before, 73.69 after), reported a load time of 2.25 s (Ollama did not list it as loaded

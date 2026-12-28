@@ -893,7 +893,12 @@ networked session the owner allows; any that cannot be sourced is dropped.
      Medium GPT's training loss 0.794 against 2.518 on validation. The screen names a
      recorded bench's runs by size ("Chosen run, the Small GPT", the scatter's "Medium GPT")
      and the picker's label reads "Small with Tiny and Medium". One run of each; nothing
-     here generalises.
+     here generalises. Review (28 December 2026): the label now reads "Small GPT on the CPU,
+     compared for size with Tiny and Medium"; the recorded view says what the runs were
+     (17,802 training tokens, 1,977 held back, about 58, 115 and 230 passes over the text
+     in 500 updates, each run's training against validation loss) and that they show only
+     how these runs did; the guide says the same and keeps the first record's 32-bit and F16
+     speeds beside the second's (`test_edge_evidence.py` checks both).
 
 Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
 6. Phase 5 can be written without the network, with every outside claim kept off the page.
