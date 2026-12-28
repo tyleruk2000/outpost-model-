@@ -240,6 +240,10 @@ An agent whose actions are clicks and typing on web pages: it reads the page, ch
 
 Many requests arriving at almost the same moment. The lab's gateway has an experiment for one: 4, 8 or 12 different questions from one caller, released together by threads waiting at one barrier, so each takes a permit from the same [token bucket](#token-bucket-permit) and as many as it holds are let through while the rest are refused with 429 at once. Its record gives when each request was released, the bucket's level before and after, and whether Ollama worked on the requests let through at the same time (`server/modellab/agents/gateway/experiments.py`).
 
+### Bootstrap (resampling)
+
+A way to see how much a figure could move when the cases change: draw as many cases as you have from your own results, with repeats allowed, work the figure out again, and repeat many times. The spread of those figures is the bootstrap's picture. The lab's evaluation lesson draws 2,000 times with a fixed seed (`server/modellab/evaluation/stats.py`, `bootstrap_rate`), and uses the picture for teaching only: with few cases it is narrower than it should be, and it cannot show a failure your cases never had. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Byte
 
 Eight bits. The Downloads page counts how many bytes of a file have arrived and measures transfer speed in bytes per second.
@@ -314,6 +318,10 @@ Model lab example needs the matching checkout and its installed packages,
 as well as access to the data files named in the example. See
 [development setup](../CONTRIBUTING.md#set-up).
 
+### Case-to-case variation
+
+How much the cases of a test set differ from each other in how often a model gets them right: some cases are easy at every seed, some hard at every seed. More runs of the same cases do not reduce it; only more cases do. The evaluation lesson estimates it from cases scored at two or more seeds (`stats.variance_split`). See [evaluation and experiments](real-world/evaluation.md).
+
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
@@ -385,6 +393,10 @@ The passage counts before and after each selected cleaning step, in the order th
 
 The pair activation patching compares. The clean prompt gives the answer being studied; the corrupted prompt differs from it in one fact and gives another answer. Swap one activation needs the two to have the same number of tokens, so a vector can be copied from one position to the same position, and refuses a pair whose clean answer is not the model's top token or whose two margins differ by less than 1.0 (`server/modellab/interventions/pairs.py`).
 
+### Cohen's kappa (agreement)
+
+A number for how often two scorers, such as a judge model and a code scorer, give the same verdict, after taking away the agreement two scorers would reach by chance from how often each says right. 1 is full agreement, 0 is what chance alone gives. It depends on the share of right replies in the sample, so a kappa from a sample chosen half right, half not does not carry over to another mix. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Code mode
 
 A way for an agent to use an [MCP server](#mcp-server)'s tools: instead of asking for one tool at a time, the model is given the tools as a [typed interface](#typed-interface) and writes one short program that calls them; the host runs the program and sends back only what it printed. In the lab the program runs in the lab's own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits, and each tool call it makes goes through the same host checks as a tool request (`server/modellab/agents/code_mode/pattern.py`).
@@ -424,6 +436,10 @@ request sent again. See [evaluation and experiments](real-world/evaluation.md).
 ### Container
 
 A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
+
+### Coverage (of an interval)
+
+How often intervals made by a method contain the value they are meant to contain, over many repeats of the same kind of experiment. A 95% interval aims at 95 in 100; the lab's tests work out the real share exactly for its Wilson interval, which can fall to about 83 in 100 with 5 to 40 cases and a pass rate near 0 or 1 (`server/tests/test_evaluation_stats.py`). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Context engineering
 
@@ -885,6 +901,10 @@ Problems a model is checked on that were left out of its training text, so a rig
 
 Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file, and the last rows of a Hub split, whole. See [standard tools](standard-tools.md).
 
+### Held-out cases
+
+The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the set's count of looks, which is shown beside every held-out figure. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Hexadecimal (hex)
 
 A way to write numbers using sixteen digits: `0` to `9`, then `a` to `f`. Each byte fits in two hexadecimal digits. For example, `20` in hexadecimal is 32 in decimal, the UTF-8 byte for a space. Changing the notation does not change the stored byte. See [tokens](concepts/tokens.md).
@@ -1071,6 +1091,10 @@ the end (`ln_1`, `ln_2`, `ln_f`). The
 
 *(setting)* How many blocks are stacked. See
 [the residual stream](concepts/residual-stream.md).
+
+### Leak (test-set contamination)
+
+A case whose answer, or whose question, also shaped what is being scored, so its outcome no longer says how the model does on cases it has not seen: a worked example copied from a tuning case into the prompt, or a held-out case used to choose the prompt. The evaluation lesson refuses a plan whose prompt holds a planned case's question or answer as its scorers would read it (`server/modellab/evaluation/plan.py`), and counts the leaky prompt's own worked examples apart. See [data leakage](#data-leakage). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Learning rate (`learning_rate`)
 
@@ -1434,6 +1458,14 @@ Only the discordant cases, right under one setting and not the other, say which 
 right more often; pairing takes away the differences between cases that both settings
 share. See [evaluation and experiments](real-world/evaluation.md).
 
+### Pass rate
+
+The share of scored replies a scorer marked right, always shown with its counts ("21 of 40 cases"). A reply with no answer found counts as not right. In the evaluation lesson each interval takes one outcome per case, at the setting's smallest seed, because calls of one case at several seeds are not independent. See [evaluation and experiments](real-world/evaluation.md).
+
+### Paired interval (interval for a paired difference)
+
+A 95% interval for the difference in pass rate between two settings scored on the same cases, made from the counts of cases only one of them got right (`server/modellab/evaluation/stats.py`, `bonett_price`). The lab says one setting was right more often only when this interval leaves out zero and McNemar's test gives p below 0.05; when only one of the two holds, it says this is the edge of what the cases can show. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Partial file
 
 The bytes already saved from a download that has yet to finish. Pausing keeps this file so the lab can request the remaining bytes if the source supports resuming.
@@ -1483,6 +1515,10 @@ model are, so a neuron's top passages rarely add up to one tidy meaning. See [th
 ### Port (published port)
 
 A number used to reach a listening service at a network address. Docker's published-port mapping forwards a host port to a port inside the container. Publishing only on 127.0.0.1 limits that mapping to the host's loopback address, subject to the Docker version caveat in the guide. See [Docker](docker.md).
+
+### Position effect (order effect)
+
+A judge model's verdict changing with the order two replies are shown in, rather than with what they say. The evaluation lesson asks its pairwise judge both orders of each pair and counts the pairs where it picked the same place both times. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Position embedding (`pos_emb`, No position embeddings, `use_position`)
 
@@ -1739,6 +1775,10 @@ one document and held back the last tenth of its text, which can start partway t
 row, so the two are scored on different text. See
 [the data pipeline](data-pipeline.md#the-row-rule-for-hub-splits).
 
+### Run-to-run variation
+
+How much a model's outcome on the same case changes from one run to the next at the same settings, because of the seed and the temperature. More runs of the same cases reduce its share of the uncertainty; they do nothing about case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Run
 
 One training of one model with one set of settings, kept on disk with its metrics,
@@ -1793,6 +1833,10 @@ not acquire one retrospectively. See [one training step](concepts/one-training-s
 ### Scratchpad (worked steps)
 
 Intermediate steps a model writes before its final answer, such as the digits and carries of a column addition. Nye and others trained language models on text that included such steps and called it a scratchpad: "we train Transformers to perform multi-step computations by asking them to emit intermediate computation steps into a 'scratchpad'" ("Show Your Work: Scratchpads for Intermediate Computation with Language Models", 2021, <https://arxiv.org/abs/2112.00114>, read 6 December 2026). The lab's worked-steps exercise trains its Tiny GPT on addition written with and without the steps; see [thinking models](concepts/thinking-models.md#can-a-small-model-learn-to-show-its-working). Related: [chain-of-thought prompting](#chain-of-thought-prompting-chain-of-thought), which asks for steps in the prompt instead of training on them.
+
+### Scorer (code scorer)
+
+The rule that turns a model's reply into an outcome: right, wrong answer, or no answer found. The evaluation lesson's code scorers (`server/modellab/evaluation/scorers.py`) are a strict answer line, a tolerant answer line, the right number anywhere in the reply, and exact text; a judge model is a scorer too. The same replies can pass a different number of times under each, so a score belongs to the model, the prompt and the scorer together. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Schema
 
@@ -1880,6 +1924,14 @@ source reads rows from one publisher-provided split. For new documents the lab
 usually makes its own splits by holding back the last tenth of each document’s
 characters, rounded down; the rows of a Hub split are held back whole (the row rule).
 Reading back an export can preserve existing splits.
+
+### Standard error
+
+How much a figure such as a pass rate would typically move if the experiment were repeated, on the scale of the figure itself. The evaluation lesson's report works it out for the cases as they are, with unlimited seeds and with twice the cases, from its split of run-to-run and case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
+### Statistical power
+
+The chance that a test finds a difference of a given size when the difference is real. With few cases it is low, so "cannot tell" is the expected result for a modest difference. The evaluation lesson estimates it for a paired comparison by drawing cases from the person's own pair counts 1,000 times with a fixed seed (`stats.paired_power`). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Stateless MCP (MCP revision 2026-07-28)
 
@@ -2013,7 +2065,11 @@ starts other programmes. Each shell has its own variables, so setting
 
 ### Test set
 
-Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
+Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. The lab's training records training and validation splits and does not create a separate final test split; the Evaluation lab's held-out cases are a test set in this sense, looked at through a counted look (see [held-out cases](#held-out-cases)). See [the learning path](learning-path.md).
+
+### Test case (case)
+
+One input for a model with what counts as right: in the evaluation lesson, a question and its expected number or text. A test set is a list of cases, written down before any model runs; its two parts are the tuning cases and the held-out cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Thinking budget
 
@@ -2092,6 +2148,10 @@ The lab's own GPT, the transformer written by hand in `server/modellab/model/gpt
 in the shape of its Tiny [preset](#preset): 2 layers, 2 attention heads, width 64 and a
 context of 64 tokens. Train's short lesson run uses exactly this shape; a lesson that
 trains a narrower or otherwise changed copy says so.
+
+### Tuning cases (development set)
+
+The cases of a test set used while choosing: prompts, models and settings are compared on them as often as wanted. In the Evaluation lab (Build with models → Evaluation lab) every comparison and interval is made on the tuning cases; a choice made on them is then checked once on the held-out cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Token
 

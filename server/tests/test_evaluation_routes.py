@@ -393,6 +393,28 @@ def test_the_held_out_check_refuses_a_setting_not_scored_and_one_whose_model_cha
     assert lab.client.get("/api/evaluation/sets/garden").json()["held_out_looks"] == 0
 
 
+def test_resuming_a_stopped_held_out_run_keeps_the_model_it_was_chosen_with(lab):
+    """Resume plans again with the models as Ollama lists them now; for a held-out run that
+    must still be the digest the setting was scored with on the tuning cases, as the
+    held-out check's own start requires, or its calls would be another model's."""
+    scored(lab)
+    steps = setting_of(lab.client.get("/api/evaluation/sets/garden/report").json(), "steps")
+    gate = Gate(3)
+    lab.fake.script = gate
+    started = lab.client.post("/api/evaluation/sets/garden/held-out", json={"setting": steps}, headers=PAGE)
+    assert started.status_code == 202
+    run_id = started.json()["run"]["id"]
+    assert gate.entered.wait(30)
+    lab.client.post(f"/api/evaluation/runs/{run_id}/stop", headers=PAGE)
+    gate.release.set()
+    assert wait_for(lab, run_id)["state"] == "stopped"
+    lab.fake.models = [{"name": "qwen3:0.6b", "model": "qwen3:0.6b", "digest": "e" * 64, "size": 1}]
+    lab.client.post("/api/evaluation/connect", headers=PAGE)
+    refused = lab.client.post(f"/api/evaluation/runs/{run_id}/resume", headers=PAGE)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "evaluation_digest_changed"
+    assert lab.client.get("/api/evaluation/sets/garden").json()["held_out_looks"] == 0
+
+
 def test_ask_again_sends_one_call_and_keeps_nothing(lab):
     record = scored(lab)
     line = next(line for line in record["lines"] if line["prompt"] == "steps")

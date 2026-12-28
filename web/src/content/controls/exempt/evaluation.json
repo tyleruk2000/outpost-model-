@@ -1,0 +1,6 @@
+{
+ "web/src/features/evaluation/Cases.tsx :: CaseEditor :: button :: Close": { "count": 1, "reason": "view", "why": "Closes the case editor without keeping anything; the set is unchanged." },
+ "web/src/features/evaluation/Cases.tsx :: CaseTable :: button :: {`Edit case ${c.id}`}": { "count": 1, "reason": "disclosure", "why": "Opens the editor for that case, filled with its fields; nothing is kept until Save the case." },
+ "web/src/features/evaluation/Cases.tsx :: CasesTab :: button :: Write a new case": { "count": 1, "reason": "disclosure", "why": "Opens an empty case editor; nothing is kept until Add the case." },
+ "web/src/features/evaluation/ResultsGrid.tsx :: ResultsGrid :: button :: {shown.text} {shown.marks.length ? <span className=\"ev-marks\"> · {shown.ma}": { "count": 1, "reason": "view", "why": "Opens the saved reply of that cell's call with every scorer's reading, read from the saved replies; nothing is sent." }
+}

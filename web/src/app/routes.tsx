@@ -120,6 +120,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading Swap one activation" />,
           },
           {
+            path: "evaluation/*",
+            lazy: async () => ({ Component: (await import("../features/evaluation/EvaluationScreen")).EvaluationScreen }),
+            HydrateFallback: () => <Loading label="Loading the evaluation lab" />,
+          },
+          {
             path: "edge",
             lazy: async () => ({ Component: (await import("../features/edge/EdgeScreen")).EdgeScreen }),
             HydrateFallback: () => <Loading label="Loading Speed, size and quality" />,
