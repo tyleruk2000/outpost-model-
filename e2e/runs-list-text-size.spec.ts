@@ -65,4 +65,7 @@ test("the runs list's figures keep within 390 px with larger text, in both theme
       await noPageOverflow(page, 390, label);
     }
   }
+  // The list polls: a request this route is still answering when the test ends would
+  // otherwise fail the whole run with "route.fetch: Test ended".
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
