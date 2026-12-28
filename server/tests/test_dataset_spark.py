@@ -564,6 +564,10 @@ def test_spark_failure_and_retry_keep_selection_and_never_fall_back(lab, fake_ru
     assert finished["private"] is True
     assert finished["processor_receipt"]["engine"] == "spark"
     assert not request.exists()
+    # The manifest says "ready" before the build thread has removed its placement journal:
+    # it removes the request, syncs the folder, then removes the journal. Wait for that
+    # last step, then the folder must hold exactly the published files.
+    _wait_for(lambda: not (directory / builds.PLACEMENT_FILE).exists())
     assert set(path.name for path in directory.iterdir()) == {"info.json", "sources", "data"}
     assert lab.client.get("/api/datasets").json()[0]["processor_receipt"] == finished["processor_receipt"]
 
