@@ -21,7 +21,7 @@ import os
 from pathlib import Path
 
 import distil_world as world
-from modellab.distil import rule, task
+from modellab.distil import rule, task, teacher
 from test_distil_fixture import _recorded
 
 REPO = Path(__file__).resolve().parents[2]
@@ -30,8 +30,34 @@ STUDENTS = world.HERE / "students"
 SHOWN = ("teacher", "rule", "word-counts-hard", "gpt-hard-seed-1")
 
 
+COPIED_FIELDS = ("teacher_errors", "same_wrong_label", "other_wrong_label", "right", "both_wrong",
+                 "expected_same_if_even")
+# Every model that learnt from the teacher, and the rule, which learnt nothing from it: its count shows the measure's limit.
+COPIED_MODELS = ("rule", "word-counts-hard", "word-counts-soft", "gpt-hard-seed-0", "gpt-hard-seed-1", "gpt-hard-seed-2",
+                 "gpt-soft-seed-0", "gpt-untrained")
+# The confusion matrices the page draws: counts of (hand label, label given), no query.
+CONFUSION_MODELS = ("teacher", "rule", "word-counts-hard", "gpt-hard-seed-0", "gpt-hard-seed-1", "gpt-hard-seed-2")
+
+
 def _load(name: str) -> dict:
     return json.loads((STUDENTS / name).read_text(encoding="utf-8"))
+
+
+def _twenty_tokens() -> dict:
+    """The teacher's 20 listed tokens at the label's position, for the three real labelling replies of generated
+    lines that `generation_replies.json` keeps, read by the lab's own `teacher.read_reply` and `token_view`."""
+    saved = json.loads((world.HERE / "generation_replies.json").read_text(encoding="utf-8"))
+    lines = []
+    for entry in saved["replies"]:
+        if entry["kind"] != "label":
+            continue
+        call = teacher.read_reply(entry["text"], 0, entry["request"].encode("utf-8"), entry["reply"].encode("utf-8"),
+                                  200, 0.0)
+        lines.append({"text": entry["text"], "request_sha256": entry["request_sha256"], **teacher.token_view(call)})
+    return {"model": saved["model"], "recorded_on": saved["recorded_on"], "set_id": saved["set_id"],
+            "about": "Three labelling replies of lines the teacher wrote in the recorded set (generated lines, not "
+                     "authored queries), as the teacher returned them, read by the lab's code.",
+            "lines": lines}
 
 
 def _counts(rate: dict) -> dict:
@@ -49,9 +75,7 @@ def make() -> dict:
     rows = world.recorded_rows()
     vocabulary = {word for row in rows if row["split"] == "train" for word in rule.words(row["text"])}
     median = f"gpt-hard-seed-{final['comparisons']['median_hard_seed']}"
-    copied = {key: final["models"][median]["copied"][key] for key in
-              ("teacher_errors", "same_wrong_label", "other_wrong_label", "right", "both_wrong",
-               "expected_same_if_even")}
+    copied = {key: final["models"][median]["copied"][key] for key in COPIED_FIELDS}
     lost = {}
     for key in ("teacher", "word-counts-hard", "gpt-hard-seed-0", "gpt-hard-seed-1", "gpt-hard-seed-2",
                 "gpt-soft-seed-0"):
@@ -67,6 +91,10 @@ def make() -> dict:
         "per_tag": {key: {tag: _counts(value) for tag, value in final["models"][key]["test"]["by_tag"].items()}
                     for key in SHOWN},
         "copied": {"model": median, **copied},
+        "copied_by_model": {key: {field: final["models"][key]["copied"][field] for field in COPIED_FIELDS}
+                            for key in COPIED_MODELS},
+        "confusion": {key: final["models"][key]["test"]["confusion"] for key in CONFUSION_MODELS},
+        "twenty_tokens": _twenty_tokens(),
         "lost": lost,
         "trade": {"gpt": {key: trade["gpt"][key] for key in ("parameters", "bytes_as_32_bit", "processor")}
                   | {"ms": trade["gpt"]["time"]["ms"], "threads": trade["gpt"]["time"]["threads"],
@@ -129,3 +157,31 @@ def test_the_page_record_says_what_was_measured():
     assert round(100 * test["unseen"] / test["words"]) == 28 and round(1000 * kept["unseen"] / kept["words"]) == 46
     assert saved["copied"]["same_wrong_label"] == 8 and saved["development"]["chosen"] == "small-1000-dropout-0.2"
     assert saved["reads"] == 1 and saved["teacher"]["digest"].startswith("8f68893c")
+
+
+def test_the_page_record_keeps_what_each_model_copied_and_the_confusion_matrices_as_counts():
+    saved = json.loads(RECORDED.read_text(encoding="utf-8"))
+    copied = saved["copied_by_model"]
+    # The design's phase 3 figures: the rule "copies" too, because it and the teacher both say other when unsure.
+    assert (copied["rule"]["same_wrong_label"], copied["rule"]["expected_same_if_even"]) == (15, 5.0)
+    hard = copied["word-counts-hard"]
+    assert (hard["same_wrong_label"], hard["other_wrong_label"], hard["right"]) == (9, 11, 15)
+    assert [copied[f"gpt-hard-seed-{seed}"]["same_wrong_label"] for seed in (0, 1, 2)] == [11, 8, 12]
+    assert all(entry["teacher_errors"] == 35 for entry in copied.values())
+    right = {model["id"]: model["test"]["k"] for model in saved["models"]}
+    for key, matrix in saved["confusion"].items():
+        assert sorted(matrix) == sorted(task.LABELS)
+        assert all(sum(row.values()) == 30 for row in matrix.values()), key  # 30 test queries a label
+        assert sum(matrix[label][label] for label in task.LABELS) == right[key], key
+    # Kept and lost against the teacher come from each model's paired counts with it.
+    median = next(model for model in saved["models"] if model["id"] == "gpt-hard-seed-1")["minus_teacher"]
+    assert median["both_right"] + median["only_b"] == right["teacher"] == 175
+
+
+def test_the_twenty_tokens_are_three_real_labelling_replies_of_generated_lines():
+    saved = json.loads(RECORDED.read_text(encoding="utf-8"))["twenty_tokens"]
+    test = {item.query for item in task.load_authored().test}
+    assert [line["label"] for line in saved["lines"]] == ["water", "hazard", "power"]
+    for line in saved["lines"]:
+        assert line["text"] not in test and len(line["tokens"]) == task.TOP_LOGPROBS
+    assert round(saved["lines"][1]["top_p"], 2) == 0.42

@@ -237,6 +237,22 @@ def value_position(positions: list, content: str) -> int | None:
     return None
 
 
+def token_view(call: Call) -> dict | None:
+    """The teacher's listed tokens at the position where the label's value starts, each with its probability and
+    the label it was counted for (None: it starts no label, so its mass is unmatched), and what the read-out made of
+    them. None when the reply had no reading there. For the page's view of one labelling reply."""
+    reading = call.reading
+    if reading is None:
+        return None
+    return {"position": call.position, "label": call.label, "content": call.content,
+            "tokens": [{"text": token["text"], "logprob": token["logprob"], "p": math.exp(token["logprob"]),
+                        "label": token["label"]} for token in reading.tokens],
+            "raw": reading.raw, "listed": reading.listed, "unlisted": reading.unlisted,
+            "unmatched": reading.unmatched, "distribution": reading.distribution, "top": reading.top,
+            "top_p": reading.top_p, "entropy": reading.entropy, "readable": reading.readable,
+            "ambiguous": reading.ambiguous}
+
+
 def read_reply(query: str, temperature: float, body: bytes, received: bytes, status: int, lab_ms: float) -> Call:
     """A labelling call from the exact bytes sent and received: the hard label, its position and the reading there.
 
