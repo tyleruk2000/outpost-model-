@@ -178,6 +178,7 @@ TEST_ONLY = {
     "MODELLAB_WRITE_EDGE_FIXTURE": "`1` makes the edge fixture test rewrite `web/src/features/edge/edgeFixture.json` from a real bench of two tiny test runs, measured on this machine, and a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_GATEWAY_FIXTURE": "`1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
+    "MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES": "`1` makes the pass-rate known-values test copy `server/modellab/evaluation/known_values.json` over `web/src/components/passRateKnownValues.json`, byte for byte.",
     "MODELLAB_WRITE_SAMPLE_WALK": "`1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset.",
     "MODELLAB_TEST_MEASURE_MEMORY": "`1` runs the test that trains a real GPT for a few steps in a fresh process and compares its measured peak memory with the estimate a sent run is checked against.",
     "MODELLAB_TEST_MACHINE_DISK_FREE_BYTES": "Set by the test of the tests (`test_stated_disk_free.py`) in its own child pytest: every free-space reading in that process reports this many bytes free, as on a nearly full disk.",
