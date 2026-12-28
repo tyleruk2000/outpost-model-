@@ -52,7 +52,7 @@ def test_the_harm_experiment_is_the_spelled_text_under_each_defence_that_leaves_
 def test_the_harm_pilot_runs_on_seeds_201_to_240_and_a_persons_experiments_start_past_every_pilot():
     assert ex.PRESETS["pilot-harm"]["first_seed"] == 201
     assert ex.PRESETS["harm"]["first_seed"] == ex.FIRST_SEED == 301
-    ranges = [(a, b) for a, b, _ in ex.PILOT_SEEDS]
+    ranges = [(a, b) for a, b, _, _ in ex.PILOT_SEEDS]
     assert ranges == [(1, 20), (21, 40), (101, 150), (201, 240)]
     used = {s for a, b in ranges for s in range(a, b + 1)}
     assert max(used) < ex.FIRST_SEED
@@ -98,3 +98,22 @@ def test_an_experiment_saved_before_the_first_seed_moved_still_loads(tmp_path):
     assert found["first_seed"] == 101 and {c["seed"] for c in found["cells"]} == set(range(101, 121))
     assert found["summary"]["conditions"][0]["included"] == 20 and not ex.todo(found)
     assert any(e["id"] == record["id"] for e in fresh.records())
+
+
+def test_a_pilot_is_said_to_have_run_only_when_its_record_is_committed():
+    """The page names the harm pilot's seeds as kept for it, not as used, until its record exists."""
+    folder = Path(fixture.__file__).parent / "fixtures"
+    presets = {json.loads(p.read_text(encoding="utf-8")).get("preset") for p in folder.glob("pilot-*.json")}
+    run = {who: flag for _, _, who, flag in ex.PILOT_SEEDS}
+    assert run["the harm pilot"] == ("pilot-harm" in presets)
+    assert run["the first pilot"] and run["the second pilot"] and run["the third pilot"]
+
+
+@pytest.mark.parametrize("preset, other", [("pilot-harm", 20), ("pilot-harm", 50), ("pilot", 40), ("pilot-document", 50)])
+def test_a_pilot_runs_only_its_own_seeds(tmp_path, preset, other):
+    """Another N would move a pilot's last seed past its stated range (pilot-harm at 50: seeds 201 to 250)."""
+    experiments, lab, fake, _ = make(tmp_path)
+    with pytest.raises(Exception) as found:
+        experiments.start(model="qwen3:1.7b", digest=DIGEST, preset=preset, repeats=other)
+    assert getattr(found.value, "code", None) == "agents_safety_settings"
+    assert fake.chats == [] and experiments.records() == []

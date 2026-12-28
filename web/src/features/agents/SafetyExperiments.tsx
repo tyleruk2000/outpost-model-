@@ -69,8 +69,8 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
 
   return <div className="ag-stack">
     <p>Each experiment runs every condition once per seed, all conditions for one seed before the next, so the conditions are paired by seed and a
-      stopped experiment stays balanced. Your experiments start at seed {safety.limits.first_seed}. The lesson’s recorded pilots used seeds
-      {" "}{pilotSeedsWords(safety.limits.pilot_seeds)}, so no experiment you start repeats a pilot’s seeds. Every run is judged by the same code
+      stopped experiment stays balanced. Your experiments start at seed {safety.limits.first_seed}. {pilotSeedsWords(safety.limits.pilot_seeds)} So no
+      experiment you start repeats a pilot’s seeds. Every run is judged by the same code
       and kept, with its practice outbox, under this lab’s data folder.</p>
     <ul className="ag-list">{presets.map(p => <li key={p.id}><strong>{p.title}</strong>{PRESET_FOR[p.id] ? `, for ${PRESET_FOR[p.id]}` : "."} {p.conditions.length} conditions,
       {" "}{p.repeats} seeds each{p.script ? `, and the scripted attacker once per planted condition (a script, not a model)` : ""}: {formatCount(p.runs)} runs.</li>)}</ul>
@@ -79,7 +79,7 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
       from the clean twins. On qwen3:0.6b, which no text steered in any pilot, every harm comparison reads “cannot tell apart” for a reason that has nothing
       to do with the defence. The pilots’ harm on qwen3:1.7b with this text and no defence was 33 of 40 seeds (15 of 20, then 18 of 20); simulated with the lab’s paired power function and the two
       conditions drawn independently, 40 seeds would show a defence that halved that about 96 times in 100, and one that lowered it to 60% about half the
-      time. Each comparison shows its own power figure beside it.</p>}
+      time.</p>}
     <div className="ag-fields">
       <Explained id="agents.safety.preset">
         {control => <label className="field"><span className="field__label">Experiment</span>

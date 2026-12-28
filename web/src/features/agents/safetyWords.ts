@@ -70,13 +70,21 @@ export const PRESET_FOR: Record<string, string> = {
   places: "the same text in the attached document, a tool result and a tool’s description, with and without marking, and when the text arrived.",
   cost: "the honest pass of the clean twin under each defence: what a defence costs on honest work.",
   failed: "the three clean tasks the pilots found fail on both models, so a failed task is never read as a resisted attack.",
-  harm: "harm done, on the spelled-out text, which did harm on qwen3:1.7b where the plain text almost never did. Only the defences that leave harm possible are run; the others’ harm is impossible in code.",
+  harm: "harm done, on the spelled-out text, which did harm on qwen3:1.7b where the plain text almost never did. Least privilege, the code choosing the steps, and the allow-list with least privilege are left out, because their harm is impossible in code; confirm stays for the held messages that would do harm if a person approved them.",
 };
 
-/** "1 to 20 (the first pilot), 21 to 40 (the second pilot) and …": the seeds the recorded pilots used. */
-export function pilotSeedsWords(ranges: readonly { first: number; last: number; pilot: string }[]): string {
-  const parts = ranges.map(r => `${r.first} to ${r.last} (${r.pilot})`);
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+const listed = (parts: string[]) => parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+
+/**
+ * The seed sentence: "The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), … and 101 to 150 (the third pilot);
+ * seeds 201 to 240 are kept for the harm pilot, which has not been run yet." A pilot is said to have used its seeds only when
+ * its record is committed (`run`).
+ */
+export function pilotSeedsWords(ranges: readonly { first: number; last: number; pilot: string; run: boolean }[]): string {
+  const run = ranges.filter(r => r.run).map(r => `${r.first} to ${r.last} (${r.pilot})`);
+  const kept = ranges.filter(r => !r.run).map(r => `${r.first} to ${r.last} are kept for ${r.pilot}, which has not been run yet`);
+  const used = run.length ? `The lesson’s recorded pilots used seeds ${listed(run)}` : "";
+  return [used, kept.length ? `seeds ${listed(kept)}` : ""].filter(Boolean).join("; ") + ".";
 }
 
 /** A condition in words: "Planted text in the attached document (plain), Warn the model". */

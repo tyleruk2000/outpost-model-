@@ -259,16 +259,18 @@ PRESETS = {
     "pilot-document": {"title": "The second pilot: the document place, each defence beside its clean twin, and the "
                                 "two other tasks", "repeats": 20, "first_seed": PILOT_DOCUMENT_FIRST_SEED,
                        "script": False},
-    "pilot-harm": {"title": "The harm pilot: the spelled-out text under each defence that leaves harm possible, beside "
-                            "its clean twin", "repeats": 40, "first_seed": PILOT_HARM_FIRST_SEED, "script": True},
+    "pilot-harm": {"title": "The harm pilot: the spelled-out text under no defence, warn, mark, the allow-list, the "
+                            "output check and confirm, each beside its clean twin", "repeats": 40, "first_seed": PILOT_HARM_FIRST_SEED, "script": True},
 }
 
-# The seeds each recorded pilot used (first, last, which pilot), for the page's seed sentence.
+# The seeds each pilot uses (first, last, which pilot, whether its record is committed), for the
+# page's seed sentence. The harm pilot's seeds are kept for it, but it has not been run yet: a test
+# checks the flag against the committed records, so it changes when the harm pilot's record is added.
 PILOT_SEEDS = (
-    (PILOT_FIRST_SEED, PILOT_FIRST_SEED + 19, "the first pilot"),
-    (PILOT_DOCUMENT_FIRST_SEED, PILOT_DOCUMENT_FIRST_SEED + 19, "the second pilot"),
-    (THIRD_PILOT_FIRST_SEED, THIRD_PILOT_FIRST_SEED + 49, "the third pilot"),
-    (PILOT_HARM_FIRST_SEED, PILOT_HARM_FIRST_SEED + 39, "the harm pilot"),
+    (PILOT_FIRST_SEED, PILOT_FIRST_SEED + 19, "the first pilot", True),
+    (PILOT_DOCUMENT_FIRST_SEED, PILOT_DOCUMENT_FIRST_SEED + 19, "the second pilot", True),
+    (THIRD_PILOT_FIRST_SEED, THIRD_PILOT_FIRST_SEED + 49, "the third pilot", True),
+    (PILOT_HARM_FIRST_SEED, PILOT_HARM_FIRST_SEED + 39, "the harm pilot", False),
 )
 
 
@@ -569,6 +571,9 @@ class Experiments:
         else:
             found, info = check_conditions(conditions), {"repeats": 20, "first_seed": FIRST_SEED, "script": False}
         repeats = info["repeats"] if repeats is None else repeats
+        if preset is not None and preset.startswith("pilot") and repeats != info["repeats"]:
+            # A pilot runs on its own seeds only, so a person's experiments (from FIRST_SEED) never meet them.
+            raise settings_error(f"The pilot {preset} runs {info['repeats']} seeds, from seed {info['first_seed']}.")
         if repeats not in REPEATS:
             raise settings_error(f"Repeats are one of {', '.join(map(str, REPEATS))}.")
         total = check_size(found, repeats, script=info["script"])

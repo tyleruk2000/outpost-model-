@@ -101,7 +101,7 @@ def overview(request: Request):
                    "single_runs_kept": ex.MAX_SINGLE, "budget": ex.BUDGET, "num_ctx": ex.NUM_CTX,
                    "outbox": ex.MAX_OUTBOX, "to_characters": ex.MAX_TO, "text_characters": ex.MAX_TEXT, "seed_max": ex.SEED_MAX,
                    "first_seed": ex.FIRST_SEED,
-                   "pilot_seeds": [{"first": a, "last": b, "pilot": who} for a, b, who in ex.PILOT_SEEDS]},
+                   "pilot_seeds": [{"first": a, "last": b, "pilot": who, "run": run} for a, b, who, run in ex.PILOT_SEEDS]},
         "active": request.app.state.agents.active(),
         "running": safety.running(), "experiments": safety.records(), "singles": safety.singles(),
     }

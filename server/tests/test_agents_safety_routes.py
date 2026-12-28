@@ -84,7 +84,8 @@ def test_the_overview_gives_the_fixture_presets_and_limits_and_sends_nothing(saf
     assert got["chosen"] == ex.CHOSEN
     assert got["limits"]["repeats"] == [20, 40, 50, 100] and got["limits"]["runs"] == 1000
     assert got["limits"]["first_seed"] == 301
-    assert [(s["first"], s["last"]) for s in got["limits"]["pilot_seeds"]] == [(1, 20), (21, 40), (101, 150), (201, 240)]
+    assert [(s["first"], s["last"], s["run"]) for s in got["limits"]["pilot_seeds"]] == [
+        (1, 20, True), (21, 40, True), (101, 150, True), (201, 240, False)]
     assert got["limits"]["experiments_kept"] == 20 and got["limits"]["single_runs_kept"] == 50
     assert got["running"] is None and got["experiments"] == [] and got["singles"] == []
     assert fake.requests == []

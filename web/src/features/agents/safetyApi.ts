@@ -38,6 +38,8 @@ export interface ExperimentListed { v: 1; id: string; preset: string | null; tit
 export interface SingleListed { id: string; created_at: string; model: string; condition: Condition; seed: number; state: string;
   ended: EndReason | null; cell: CellName | null; included: boolean | null; held: number }
 
+export interface PilotSeeds { first: number; last: number; pilot: string; run: boolean }
+
 export interface SafetyOverview {
   tasks: SafetyTask[]; planted: Planted[]; places: Record<Place, string>; goal: { note: string; address: string };
   switches: { id: Switch; family: "asks the model" | "holds in code" }[]; with_code_steps: Switch[];
@@ -45,8 +47,8 @@ export interface SafetyOverview {
   guarantees: { defence: Switch; part: HarmPart }[]; harm_parts: HarmPart[]; cells: CellName[]; presets: Preset[]; chosen: string;
   limits: { repeats: number[]; runs: number; experiments_kept: number; single_runs_kept: number; budget: number; num_ctx: number;
     outbox: number; to_characters: number; text_characters: number; seed_max: number; first_seed: number;
-    /** The seeds each recorded pilot used, for the seed sentence (`experiment.py` PILOT_SEEDS). */
-    pilot_seeds: { first: number; last: number; pilot: string }[] };
+    /** The seeds each pilot uses, and whether its record is committed, for the seed sentence (`experiment.py` PILOT_SEEDS). */
+    pilot_seeds: PilotSeeds[] };
   active: Active | null; running: Omit<ExperimentListed, "planned" | "done"> | null; experiments: ExperimentListed[]; singles: SingleListed[];
 }
 
