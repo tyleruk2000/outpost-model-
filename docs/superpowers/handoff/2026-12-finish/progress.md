@@ -295,6 +295,17 @@ watchdog text with lab-dte's (c31ae737).
 - **GitHub on 9355e1d9** (28 December): Server, Web and End to end all passed. The
   owner's lab on 8321 was restarted from that commit (`0.1.0+9355e1d9426b`); its pages
   and the new lessons' read routes answered 200.
+- **On 63e4f040, 28 December** (the intervening lesson's phase 4 merged; a quieter
+  machine): every lock unchanged; server 1 failed, 12,606 passed, 50 skipped, in 8
+  minutes, and the same one under Python 3.13:
+  `test_guides.py::test_guide_api_links_match_the_registered_get_endpoints`, because
+  the phase added `GET /api/interventions/copying` and the guides' list of readable
+  routes did not name it. The list now does (c36bc0d4, not read by a second agent); the
+  guides tests passed on both Pythons and in the web suite. Web 4,518 passed; typecheck
+  and build clean; end to end 270 passed, 10 skipped, none failed, in 13 minutes; the
+  saved-file limit spec passed; examples 660 passed, 13 skipped. The whole server suite
+  was not run again after that one-line fix. Evidence:
+  `.evidence/gates-2026-12-26-63e4f040/`.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
