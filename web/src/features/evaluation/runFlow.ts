@@ -82,7 +82,8 @@ export function runFlow(run: RunView): FlowRecord {
   const summary = run.summary;
   const heldOut = run.spec.cases === "held-out";
   const sentOk = run.lines.filter(line => line.source === "sent" && line.ended === "ok").length;
-  const ended: StepState = run.state === "complete" ? "done" : run.state === "failed" ? "failed" : "stopped";
+  // A failed run failed at the call to Ollama (the send box says so); the other steps stopped with it.
+  const ended: StepState = run.state === "complete" ? "done" : "stopped";
   const going: StepState = live ? "running" : ended;
   const lastNotOk = summary.not_ok.at(-1);
   const sendNote = run.state === "failed" && run.error ? run.error.message

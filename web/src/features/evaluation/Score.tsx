@@ -11,6 +11,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { ApiError } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -177,7 +178,7 @@ function RunStatus({ view, error, retry, stopping, onStop, onResume, resuming, a
     <div className="ev-status" role="status" aria-live="polite" tabIndex={-1} ref={line}>
       {view ? <>{STATE_WORDS[view.state]}. {progressLine(view.summary)}{view.summary.held ? <progress value={view.summary.held} max={view.calls} aria-label="Calls held" /> : null}</> : null}
     </div>
-    {view?.error && <ErrorState error={view.error} />}
+    {view?.error && <ErrorState error={new ApiError({ status: 0, code: view.error.code, message: view.error.message, hint: view.error.hint ?? null })} />}
     {error != null && <ErrorState error={error} retry={retry} />}
     {actionError != null && <ErrorState error={actionError} />}
     <div className="ev-actions">

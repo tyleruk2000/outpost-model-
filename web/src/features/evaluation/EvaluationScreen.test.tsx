@@ -170,6 +170,10 @@ it("shows a failed run's error in the server's words", async () => {
   mount({}, `/evaluation/score?run=${fixture.run_failed.id}`);
   expect(await screen.findAllByText(fixture.run_failed.error!.message)).not.toHaveLength(0);
   expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument();
+  const alert = screen.getAllByRole("alert").find(a => a.textContent?.includes(fixture.run_failed.error!.message));
+  expect(alert).toBeDefined();
+  expect(within(alert!).getByText(fixture.run_failed.error!.code)).toBeInTheDocument();
+  expect(screen.queryByText("Something went wrong.")).toBeNull();
 });
 
 it("shows a finished run's grid in words, opens a reply by keyboard, and draws each setting's pass rate with the seed it uses", async () => {

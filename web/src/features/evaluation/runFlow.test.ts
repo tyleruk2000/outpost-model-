@@ -113,3 +113,9 @@ describe("the saved replies' branch in a run", () => {
     expect(fanOutWords(node(plan, "saved"), plan, id => id)).toBe("One of these is chosen");
   });
 });
+
+it("a failed run fails at the call to Ollama only: the steps after it stopped, they did not fail", () => {
+  const flow = runFlow(run("run_failed"));
+  expect(node(flow, "send").state).toBe("failed");
+  expect([node(flow, "saved").state, node(flow, "score").state]).toEqual(["stopped", "stopped"]);
+});
