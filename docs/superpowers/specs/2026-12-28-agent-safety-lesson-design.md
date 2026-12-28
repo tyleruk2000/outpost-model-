@@ -1499,8 +1499,9 @@ web work.)**
      older one is computed afresh when read (a test compares it with the full recompute).
    - **Fixed on the way.** The boundary test for the folder name `"safety"` failed on
      `main` since the evaluation lesson compared the agents slot's kind with that word
-     (`modellab/evaluation/runner.py`); the test now leaves out a comparison, which names no
-     folder.
+     (`modellab/evaluation/runner.py`). `main` fixed it first (bb85962f, which allows that one
+     file); the review kept `main`'s narrower fix and dropped this branch's, which left out
+     every comparison with the word anywhere.
    - **The web fixture** was remade through its writer: the worked example and the held
      run are now on `document-plain`; it adds a steered run with no defence, the
      tool-result run, the `defences` preset at 20 repeats (389 cells) and a `places`
@@ -1531,6 +1532,27 @@ web work.)**
    1440 and 390 px showed a task line with addresses overflowing 390 px at twice the text
    size (now wrapped); a complete `defences` experiment makes a very long section (about
    11,600 px at 1440 px), which a reviewer should judge.
+
+   **Review of option (c), server and screen (28 December 2026, a second agent; no model
+   run).** Screenshots of every state at 1440 and 390 px, both themes, normal and twice the
+   text size, read in viewport-sized pieces; no page scrolls sideways. Fixed: the results
+   now lead with one table (each condition's steered, harm-done and honest counts beside its
+   clean twin's honest pass and false alarms, and what is impossible in code) and one
+   `IntervalChart` of the three rates; every other figure (each condition in words with
+   `PassRate`, the paired comparisons with their count, least privilege, held messages, the
+   scripted attacker, when the text arrived, the cost) is in a fold closed until opened. The
+   complete fixture experiment's section went from about 11,600 to about 3,600 px at
+   1440 px. A planted row's name keeps its text when the rows have more than one (the
+   `places` experiment). The pilot figures on the page name their seeds and both models,
+   and say the experiments as offered have not been run on a model by the lesson; the seed's
+   help says what the pilots measured (the same first reply in 119 of 120 groups of identical
+   first requests), not that a seed always repeats. Section 5 reads the judge's arrival for
+   planted rows. A cell kept before `arrival` was judged counts as unknown (`n` counts only
+   cells that say when), so an older experiment does not read as "never arrived after".
+   Focus moves to the run's result after a held decision; the outbox reads at 390 px. The
+   environment variables reference was written again by its script (stale on `main`).
+   Still not built: the context inspector's highlight, section 8 (sources), the guide, the
+   Map cards and the course link; no pilot of the changed `defences` preset has run.
 3. **Routes, storage, deletion and the fixture (server).** `routes.py`, `app.py`, the
    routes' id-only bodies and their refusals, the deletion kind and the Storage share,
    reset text, the limits, `safetyFixture.json` and its drift test, the zero-requests test
