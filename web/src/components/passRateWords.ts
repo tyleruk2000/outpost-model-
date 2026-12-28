@@ -80,7 +80,7 @@ export function passRateWords(right: number, total: number, unit: Unit, of: stri
     return { count: `${right} of ${total}`, interval: null, after: "these counts cannot be a pass rate" };
   }
   if (found.reason === "nothing-scored") return { count: "Nothing scored yet", interval: null, after: null };
-  if (found.reason === "same-request") return { count: `${right} of ${total}, the same request repeated`, interval: null, after: reasonClause("same-request", of) };
+  if (found.reason === "same-request") return { count: `${right} of ${total}, the same request repeated`, interval: null, after: brief ? "no interval" : reasonClause("same-request", of) };
   const count = `${right} of ${total} ${plural(of, total)}`;
   if (found.reason === "too-few") return { count, interval: null, after: reasonClause("too-few", of) };
   const low = interval ? interval.low : (found.low as number);

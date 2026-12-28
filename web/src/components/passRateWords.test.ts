@@ -120,6 +120,8 @@ describe("a table's rows said briefly, with what the intervals cover said once u
     expect(passRateText(21, 40, "cases", "case", undefined, { brief: true })).toBe("21 of 40 cases (95% interval 0.37 to 0.67)");
     // The reasons for no interval are still said in the row.
     expect(passRateText(3, 4, "seeds", "run of this task", undefined, { brief: true })).toBe("3 of 4 runs of this task; no interval is shown below 5 runs of this task");
+    // The note under the table says why the same request repeated has none.
+    expect(passRateText(1, 5, "same-request", "run of this task", undefined, { brief: true })).toBe("1 of 5, the same request repeated: no interval");
   });
 
   it("says once what every interval in the table covers, and the rule for when none is shown", () => {

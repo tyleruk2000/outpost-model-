@@ -59,7 +59,7 @@ it("shows best-run by both methods with figures checked by hand, labelled with w
   // Both counted runs passed; the stopped one is why "every repeat passed" is not said.
   // Seed 1 twice is the same request repeated: never an interval.
   expect(cell(table, "Code mode", "Passed")).toBe(
-    "2 of 2, the same request repeated: no interval, because nothing says what an interval over repeats of one request would cover; not every repeat ran to its end");
+    "2 of 2, the same request repeated: no interval; not every repeat ran to its end");
   // What every interval covers, and the rule, said once under the table.
   expect(table.closest(".table-scroll")?.nextElementSibling ?? table.parentElement?.parentElement?.nextElementSibling).toHaveTextContent(
     /^Each 95% interval \(Wilson\) is for this task at these settings, over runs with different seeds; it says nothing about other tasks\. No interval is shown below 5 runs of this task, or for the same request repeated\.$/);
@@ -89,7 +89,7 @@ it("draws an interval for five runs at five different seeds, and none when a see
   draw();
   const table = await screen.findByRole("table", { name: /^One call answers it/ });
   expect(cell(table, "Tool calls", "Passed")).toBe("1 of 5 runs of this task (95% interval 0.04 to 0.62); not every repeat passed");
-  expect(cell(table, "Code mode", "Passed")).toBe("1 of 5, the same request repeated: no interval, because nothing says what an interval over repeats of one request would cover; not every repeat passed");
+  expect(cell(table, "Code mode", "Passed")).toBe("1 of 5, the same request repeated: no interval; not every repeat passed");
   expect(within(table).getByRole("link", { name: "95% interval" })).toHaveAttribute("href", "/evaluation/noise");
 });
 
@@ -99,14 +99,14 @@ it("says when a repeat failed its check, and opens a row's run by keyboard", asy
   draw(onShow);
   const table = await screen.findByRole("table", { name: /^One call answers it · qwen3:0\.6b .*practice records/ });
   // code_no_program failed, code_limit failed, both_code passed: 1 of 3, all at seed 1.
-  expect(cell(table, "Code mode", "Passed")).toBe("1 of 3, the same request repeated: no interval, because nothing says what an interval over repeats of one request would cover; not every repeat passed");
+  expect(cell(table, "Code mode", "Passed")).toBe("1 of 3, the same request repeated: no interval; not every repeat passed");
   const show = within(table).getByRole("button", { name: "Show a run of Code mode on One call answers it" });
   show.focus();
   await userEvent.keyboard("{Enter}");
   expect(onShow).toHaveBeenCalledWith(compare.rows.find(r => r.task_id === "one-dataset" && r.method === "code_mode")!.run_ids[0]);
   // loss-drop by code mode: code_error failed; code_not_called's first program defined main() and never called it.
   const drop = screen.getByRole("table", { name: /^One run, two numbers · qwen3:0\.6b/ });
-  expect(cell(drop, "Code mode", "Passed")).toBe("1 of 2, the same request repeated: no interval, because nothing says what an interval over repeats of one request would cover; not every repeat passed");
+  expect(cell(drop, "Code mode", "Passed")).toBe("1 of 2, the same request repeated: no interval; not every repeat passed");
   expect(cell(drop, "Code mode", "How programs ended")).toBe(
     "0 refused, 1 with functions never called, 0 at a limit, 1 failed, 0 crashed, 0 with no program");
   fireEvent.click(screen.getByText("How each figure is got"));
