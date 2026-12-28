@@ -38,8 +38,11 @@ test("opens a saved bench by keyboard at both widths in both themes, sends nothi
     // The round trip is the person's own figure: typed by keyboard, added in the page, never sent.
     const field = main.getByRole("spinbutton", { name: "Your round trip in milliseconds" });
     await field.focus();
-    await page.keyboard.type("40");
-    await expect(main.getByRole("rowheader", { name: "The network between the person and the machine" })).toBeVisible();
+    await page.keyboard.type("47.5");
+    await expect(main.getByRole("rowheader", { name: "The network between the person and the machine" }).locator("xpath=..")).toContainText("47.5 ms");
+    // The sum is worked out in the page, labelled as the person's figure added to a measurement.
+    await expect(main.getByRole("rowheader", { name: "The wait for the first token if the machine were that far away" }).locator("xpath=.."))
+      .toContainText("Worked out from your figure and the bench’s measurement (a sum)");
 
     // Choosing another variant's ladder by keyboard redraws it from the same bench.
     const variant = main.getByRole("combobox", { name: "Variant to draw" });
@@ -56,6 +59,7 @@ test("opens a saved bench by keyboard at both widths in both themes, sends nothi
 
     expect(sent.filter(request => request.path.includes("ollama") || request.path.startsWith("/api/agents")), "nothing asks Ollama on opening").toEqual([]);
     expect(sent.filter(request => request.method !== "GET" && request.path.startsWith("/api/")), "opening and typing a round trip send nothing but reads").toEqual([]);
+    expect(sent.filter(request => request.path.includes("47.5") || request.body.includes("47.5")), "the typed round trip is never sent").toEqual([]);
     expect(errors).toEqual([]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
