@@ -99,6 +99,13 @@ describe("patternFlow", () => {
     expect(drawable(flow)).toBe(true);
   });
 
+  it("a folded run going now, with no list under it, says where its steps are listed and that it has more to come", () => {
+    const run = { ...runs.budget!, state: "running", ended: null, check: null } as RunRecord;
+    const flow = patternFlow(run, { listBelow: false });
+    expect(flow.folded).toBe(true);
+    expect(flow.note).toBe("Folded: 12 rounds so far; each is a row in this run’s list of steps, shown under “What happened, step by step” once you choose the run");
+  });
+
   it("live: a call still out is drawn last, running and with no time; no end or check until the run ends", () => {
     const flow = patternFlow(live[1]!);
     expect(flow.mode).toBe("live");

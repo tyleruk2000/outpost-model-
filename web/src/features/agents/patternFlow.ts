@@ -60,7 +60,12 @@ function callNote(call: Call): string | undefined {
 export function isLiveRun(record: RunRecord) { return record.state === "running"; }
 
 /** The record's steps as boxes and arrows, unrolled; `boxes` says where each box came from. */
-export function patternFlow(record: RunRecord): FlowRecord & { boxes: Record<string, PatternBox>; folded: boolean } {
+export interface PatternFlowOptions {
+  /** Whether the run's list of steps (`Trajectory`) is under the flow, as in "What happened, step by step"; the run going now has none. */
+  listBelow?: boolean;
+}
+
+export function patternFlow(record: RunRecord, { listBelow = true }: PatternFlowOptions = {}): FlowRecord & { boxes: Record<string, PatternBox>; folded: boolean } {
   const live = isLiveRun(record);
   const calls = new Map(record.calls.map(c => [c.n, c]));
   const nodes: FlowNode[] = [];
@@ -151,11 +156,11 @@ export function patternFlow(record: RunRecord): FlowRecord & { boxes: Record<str
     { label: "model calls", value: totals.model_calls, unit: "count", basis: "measured" }] : [];
   const source = `Run ${shortId(record.id, "agentRun")} (${record.pattern}), from its saved record${live ? ", read again while it runs" : ""}`;
   const flow = { mode: live ? "live" as const : "recorded" as const, source, nodes, edges, ...(total.length ? { total } : {}), boxes, folded: false };
-  return nodes.length > LIMITS.nodes || edges.length > LIMITS.edges ? fold(record, flow) : flow;
+  return nodes.length > LIMITS.nodes || edges.length > LIMITS.edges ? fold(record, flow, listBelow) : flow;
 }
 
 /** Past the limit: one model-call box and one tool box, how many times each ran, and a loop back. */
-function fold(record: RunRecord, flow: ReturnType<typeof patternFlow>): ReturnType<typeof patternFlow> {
+function fold(record: RunRecord, flow: ReturnType<typeof patternFlow>, listBelow: boolean): ReturnType<typeof patternFlow> {
   const callsMade = record.calls.length;
   const tools = record.steps.filter((s): s is Extract<Step, { kind: "tool" }> => s.kind === "tool");
   const refused = tools.filter(t => t.verdict !== "ran").length;
@@ -171,6 +176,7 @@ function fold(record: RunRecord, flow: ReturnType<typeof patternFlow>): ReturnTy
   let last = "tools";
   for (const n of kept) { edges.push({ from: last, to: n.id, taken: true }); last = n.id; }
   return { ...flow, nodes: [...nodes, ...kept], edges, folded: true,
-    note: `Folded: ${callsMade} rounds; each is a row in the list of steps below`,
+    note: `Folded: ${callsMade} rounds${flow.mode === "live" ? " so far" : ""}; each is a row in ${listBelow ? "the list of steps below"
+      : "this run’s list of steps, shown under “What happened, step by step” once you choose the run"}`,
     boxes: { calls: { kind: "folded", of: "calls" }, tools: { kind: "folded", of: "tools" }, ...Object.fromEntries(kept.map(n => [n.id, flow.boxes[n.id]!])) } };
 }

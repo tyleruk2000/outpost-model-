@@ -47,7 +47,8 @@ function BoxDetail({ box, record, onInspect, inList }: { box: PatternBox | undef
     return <>{step.items && <ol className="ag-list">{step.items.map((item, j) => <li key={j}>{item}</li>)}</ol>}{link}</>;
   }
   if (box.kind === "parse_error") return <><p className="ag-note">The host sent the model a note saying so, and the loop went on.</p>{link}</>;
-  if (box.kind === "folded") return <p className="ag-note">Every one of these is a row in the list of steps below.</p>;
+  if (box.kind === "folded") return <p className="ag-note">{inList ? "Every one of these is a row in the list of steps below."
+    : "Every one of these is a row in this run’s list of steps, shown under “What happened, step by step” once you choose the run."}</p>;
   if (box.kind === "check" && record.check) return <><p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>{link}</>;
   return <>{record.answer != null && <p className="ag-note"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}{link}</>;
 }
@@ -58,7 +59,7 @@ function first(nodes: FlowNode[]) {
 }
 
 export function PatternRunFlow({ record, label, onInspect, inList = false }: { record: RunRecord; label: string; onInspect?: (n: number) => void; inList?: boolean }) {
-  const flow = useMemo(() => patternFlow(record), [record]);
+  const flow = useMemo(() => patternFlow(record, { listBelow: inList }), [record, inList]);
   const [selected, setSelected] = useState<string | null>(() => first(flow.nodes));
   useEffect(() => { setSelected(first(patternFlow(record).nodes)); }, [record.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <ProcessFlow label={label} record={flow} selected={selected} onSelect={setSelected}
