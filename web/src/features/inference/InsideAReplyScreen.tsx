@@ -15,7 +15,7 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
-import { Explained } from "../../components/ControlHelp";
+import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatCount, formatDate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
@@ -304,12 +304,15 @@ function BatchFieldsForm({ fields, onChange, setup, disabled }: { fields: BatchF
   const caps = setup.sections["6"]?.caps ?? {};
   const sizes = (setup.sections["6"]?.defaults.batch_sizes as number[] | undefined) ?? BATCH_SIZES;
   const text = (name: "prompt_length" | "reply_length") => ({ value: fields[name], onChange: (event: { target: { value: string } }) => onChange({ ...fields, [name]: event.target.value }) });
+  // One explanation for the five boxes, each of which points to it.
+  const sizeHelp = useExplained("inference.batch.size");
   return <fieldset className="inside-fields" disabled={disabled}>
     <legend>The batches (empty fields take the lab’s defaults)</legend>
     <fieldset className="inside-tabs inside-wide">
       <legend>Batch sizes</legend>
-      {sizes.map(size => <Explained key={size} id="inference.batch.size">{control => <label className="inside-check"><input {...control} type="checkbox" checked={fields.sizes.includes(size)}
-        onChange={event => onChange({ ...fields, sizes: event.target.checked ? [...fields.sizes, size] : fields.sizes.filter(entry => entry !== size) })} />{size}</label>}</Explained>)}
+      {sizes.map(size => <label key={size} className="inside-check"><input data-explain="inference.batch.size" aria-describedby={sizeHelp.help.describedId} type="checkbox" checked={fields.sizes.includes(size)}
+        onChange={event => onChange({ ...fields, sizes: event.target.checked ? [...fields.sizes, size] : fields.sizes.filter(entry => entry !== size) })} />{size}</label>)}
+      <ControlHelp {...sizeHelp.help} />
     </fieldset>
     <Explained id="inference.batch.prompt_length">{control => <label>Prompt length<input {...control} type="number" min={1} max={Number(caps.prompt_length ?? 64)} inputMode="numeric" placeholder="64, or half the context" {...text("prompt_length")} /></label>}</Explained>
     <Explained id="inference.batch.reply_length">{control => <label>Reply length<input {...control} type="number" min={1} max={Number(caps.reply_length ?? 64)} inputMode="numeric" placeholder="64, or half the context" {...text("reply_length")} /></label>}</Explained>

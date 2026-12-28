@@ -34,3 +34,16 @@
 .inside-twin > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); }
 .inside-twin[open] > summary { margin-block-end: var(--space-3); }
 .inside-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Bars named in words wrap their names; section 7's bars are named by token text, which keeps
+   its spaces. */
+.inside-section .bar-list__label { white-space: normal; }
+.inside-section .bar-list[aria-label$="likeliest tokens"] .bar-list__label { white-space: pre; }
+
+/* On a narrow screen, or at twice the text size, a bar's name takes its own line so the bar
+   and its values still fit (as Storage does). */
+@media (max-width: 480px) {
+  .inside-section .bar-list { grid-template-columns: minmax(0, 1fr) auto; }
+  .inside-section .bar-list--comparing { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .inside-section .bar-list .bar-list__label { grid-column: 1 / -1; white-space: normal; }
+}

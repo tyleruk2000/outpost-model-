@@ -66,7 +66,7 @@ export function ForcedFieldsForm({ fields, onChange, caps, disabled }: { fields:
 
 /** The counts' unit: record cards are cases drawn by the lab; one typed prompt repeated is seeds, or the same request when greedy. */
 function unitOf(prompt: CardsPrompt, temperature: number): { unit: Unit; of: string } {
-  if (prompt.source === "record cards") return { unit: "cases", of: "record card" };
+  if (prompt.source === "record cards") return { unit: "cases", of: "card" };
   return temperature < GREEDY_BELOW ? { unit: "same-request", of: "reply" } : { unit: "seeds", of: "seed" };
 }
 
