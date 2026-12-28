@@ -177,6 +177,13 @@ it("says there is no run to score when none exists", async () => {
   expect(await screen.findByText("No run to score")).toBeInTheDocument();
 });
 
+it("lists the runs kept here with their reads of the test in words", async () => {
+  const stopped = fixture.run_stopped;
+  mount({ [`${B}/runs/${stopped.id}`]: { body: stopped } }, `/narrow?section=train&run=${stopped.id}`);
+  expect(await screen.findByText("tiny-2000, stopped, 0 models trained, test not read")).toBeInTheDocument();
+  expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
+});
+
 it("says the look count in words, with no count of 0 times", async () => {
   const unread = { ...fixture.overview, looks: { readable: true, authored: { cases: 350, looked: 0, least: 0, most: 0 }, completion: { cases: 427, looked: 0, least: 0, most: 0 } } };
   mount({ [B]: { body: unread }, [`${B}/runs`]: { body: [] } }, "/narrow?section=score");
