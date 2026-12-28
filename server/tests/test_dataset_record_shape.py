@@ -92,9 +92,10 @@ def test_a_pre_fleet_dataset_prepares_for_gpt2_through_the_real_dataset_child(tm
     assert before == {str(path): path.read_bytes() for path in (data / "datasets").rglob("*") if path.is_file()}
 
 
-def test_a_pre_fleet_dataset_passes_gpt2_preparation_jobs(tmp_path, monkeypatch, inline):
+def test_a_pre_fleet_dataset_passes_gpt2_preparation_jobs(tmp_path, monkeypatch, inline, stated_disk_free):
     """Through the preparation service a person's Prepare reaches, with a dataset whose
-    `info.json` is in the pre-fleet shape (written without the key, as 658a1609 did)."""
+    `info.json` is in the pre-fleet shape (written without the key, as 658a1609 did).
+    The preparation refuses below 6 GiB free, so the free space is stated (lab-trd)."""
     from test_gpt2_prepare_jobs import setup
     from test_gpt2_preparation import ID
 

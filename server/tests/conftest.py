@@ -3,6 +3,7 @@
 import os
 import shutil
 import time
+from collections import namedtuple
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,8 +20,32 @@ from modellab.hosts import LOOPBACK_HOSTS
 # allowed too, so tests can check what a browser on this machine sends.
 TEST_HOSTS = (*LOOPBACK_HOSTS, "testserver")
 
+# For the test of the tests only (test_stated_disk_free.py): when set, every free-space
+# reading in this test process reports this many bytes free, as on a nearly full machine.
+MACHINE_DISK_FREE_ENV = "MODELLAB_TEST_MACHINE_DISK_FREE_BYTES"
+
+# What the GPT-2 tests tell the product is free under their own temporary directories.
+# The product refuses below 6 GiB plus each attempt's budget (gpt2_training.py,
+# gpt2_prepare_jobs.py, examples/standard_tools/gpt2_product/supervision.py); those files
+# are source-locked and read `shutil.disk_usage` directly, so the figure is given there.
+STATED_DISK_FREE_BYTES = 64 * 1024**3
+STATED_DISK_TOTAL_BYTES = 128 * 1024**3
+
+
+DiskUsage = namedtuple("usage", "total used free")
+
+
+def _machine_disk_usage(free: int):
+    def usage(path):
+        return DiskUsage(2 * free, free, free)
+
+    return usage
+
 
 def pytest_configure(config):
+    forced = os.environ.get(MACHINE_DISK_FREE_ENV)
+    if forced:
+        shutil.disk_usage = _machine_disk_usage(int(forced))
     if hasattr(config, "workerinput"):
         # Tiny models fit on one thread. Leave CPUs for the other workers and their
         # children. Respect thread counts the person running the suite chose.
@@ -85,6 +110,35 @@ def _continued_training_proofs_tolerate_a_busy_machine(monkeypatch):
     lab_limit = retention_continuation.TIMEOUT_SECONDS
     monkeypatch.setattr(retention_continuation, "TIMEOUT_SECONDS", PROOF_TIMEOUT_UNDER_TEST)
     return lab_limit
+
+
+@pytest.fixture
+def stated_disk_free(monkeypatch, tmp_path_factory):
+    """Free-space readings under this test's temporary directories report
+    STATED_DISK_FREE_BYTES, whatever the machine has; readings elsewhere stay real.
+
+    A test about refusing for low space patches `shutil.disk_usage` itself, which
+    replaces this; one that wraps the reading it finds gets this figure underneath."""
+    machine = shutil.disk_usage
+    root = Path(os.path.realpath(tmp_path_factory.getbasetemp()))
+
+    def usage(path):
+        if isinstance(path, (str, os.PathLike)) and Path(os.path.realpath(path)).is_relative_to(root):
+            return DiskUsage(STATED_DISK_TOTAL_BYTES, STATED_DISK_TOTAL_BYTES - STATED_DISK_FREE_BYTES,
+                             STATED_DISK_FREE_BYTES)
+        return machine(path)
+
+    monkeypatch.setattr(shutil, "disk_usage", usage)
+    return STATED_DISK_FREE_BYTES
+
+
+@pytest.fixture(autouse=True)
+def _gpt2_tests_state_their_free_space(request):
+    """The GPT-2 product refuses to start when the disk has under 6 GiB free plus the
+    attempt's budget. Its tests state the free space (see `stated_disk_free`), so they
+    pass or fail the same with 4 GiB free as with 70 (lab-trd)."""
+    if request.module.__name__.rpartition(".")[2].startswith("test_gpt2_"):
+        request.getfixturevalue("stated_disk_free")
 
 
 @pytest.fixture

@@ -7,12 +7,13 @@ authored documents. It runs every child command the product uses: probe,
 inspect, preflight, prepare, open, save, update, restore and compare. Only
 the parent-side facts that are not about the child are stood in for: the
 scheduler lease, the whole-attempt storage account and the parent's memory
-floor. Nothing is downloaded.
+and disk floors. Nothing is downloaded.
 """
 import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -80,6 +81,20 @@ def product(monkeypatch, tmp_path):
         monkeypatch.setitem(sys.modules, name, module)
     parent = Path(os.path.realpath(tmp_path)) / 'jobs'
     parent.mkdir()
+    # The parent's 6 GiB disk floor is about the machine too (lab-trd): state it for the
+    # job folder. The child checks the real disk itself before each write (worker.py,
+    # 6 GiB less the 2 GiB job allowance), which cannot be stood in for from here; with
+    # less than that floor and 256 MiB for this test's own writes, it skips.
+    real_usage = shutil.disk_usage
+    child_floor = supervision.POLICY['minimum_disk_free_bytes'] - supervision.POLICY['job_bytes']
+    if real_usage(parent).free < child_floor + 256 * 1024**2:
+        pytest.skip(f'needs {(child_floor >> 20) + 256:,} MiB free on the disk, for the real child\'s own floor')
+
+    def usage(path):
+        if isinstance(path, (str, os.PathLike)) and Path(os.path.realpath(path)).is_relative_to(parent):
+            return SimpleNamespace(total=128 * 1024**3, used=64 * 1024**3, free=64 * 1024**3)
+        return real_usage(path)
+    monkeypatch.setattr(shutil, 'disk_usage', usage)
     return supervision, parent
 
 

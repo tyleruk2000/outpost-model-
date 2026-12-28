@@ -179,6 +179,7 @@ TEST_ONLY = {
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_SAMPLE_WALK": "`1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset.",
     "MODELLAB_TEST_MEASURE_MEMORY": "`1` runs the test that trains a real GPT for a few steps in a fresh process and compares its measured peak memory with the estimate a sent run is checked against.",
+    "MODELLAB_TEST_MACHINE_DISK_FREE_BYTES": "Set by the test of the tests (`test_stated_disk_free.py`) in its own child pytest: every free-space reading in that process reports this many bytes free, as on a nearly full disk.",
     "MODELLAB_TEST_BUSY_DIR": "A folder a test's child process waits on, to hold a tokeniser build busy.",
     "MODELLAB_TEST_CODING_CONTAINER": "`1` runs the coding runner's container tests.",
     "MODELLAB_TEST_QWEN_BUNDLE": "A verified local Qwen3-0.6B bundle for the tests that need one.",
