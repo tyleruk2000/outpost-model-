@@ -81,7 +81,7 @@ describe("searchFlow", () => {
   it("word search encodes nothing: open the snapshot, then score and rank", () => {
     const flow = searchFlow(receipts.words!);
     expect(ids(flow)).toEqual(["source_load_ms", "scoring_ms"]);
-    expect(node(flow, "scoring_ms").stateNote).toBe("2 passages ranked of 4");
+    expect(node(flow, "scoring_ms").stateNote).toBe("2 of 4 passages ranked");
     expect(node(searchFlow(receipts.words_no_match!), "scoring_ms").stateNote).toBe("None ranked: no passage holds a word of the question");
   });
 

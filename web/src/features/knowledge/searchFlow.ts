@@ -82,7 +82,7 @@ function note(step: Step, search: SearchForFlow): string | undefined {
     case "encoder_input_ms": return `The question and ${plural(passages, "passage")} split into tokens`;
     case "model_load_ms": return "The saved step you pinned";
     case "encoding_passages_ms": return `${plural(passages, "passage")}, after the question`;
-    case "scoring_ms": return search.no_match_reason ? NO_MATCH[search.no_match_reason] : `${plural(ranked, "passage")} ranked of ${passages.toLocaleString("en-GB")}`;
+    case "scoring_ms": return search.no_match_reason ? NO_MATCH[search.no_match_reason] : `${ranked.toLocaleString("en-GB")} of ${plural(passages, "passage")} ranked`;
     case "projection_ms": {
       const p = search.projection;
       if (p?.unavailable_reason) return NO_MAP[p.unavailable_reason];
