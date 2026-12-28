@@ -87,7 +87,7 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
   }
   if (initial) edges.push({ from: "initial", to: "data", taken: done > 0 });
   for (let i = 1; i < LOOP.length; i++) edges.push({ from: LOOP[i - 1]!, to: LOOP[i]!, taken: done > 0 });
-  edges.push({ from: "optimiser", to: "data", back: true, label: "the next step", taken: done > 1, ...(done > 1 ? { times: done - 1 } : {}) });
+  edges.push({ from: "optimiser", to: "data", back: true, label: "the next step", taken: done > 1 ? true : live ? null : false, ...(done > 1 ? { times: done - 1 } : {}) });
 
   // Side steps: how many times each ran, from the records.
   const side = (key: (typeof SIDE)[number], at: number[], rule: string, off = false, figures: Figure[] = []) => {
@@ -116,10 +116,12 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
   const endLabel = { finished: "Finished", stopped: "Stopped", failed: "Failed", interrupted: "Interrupted" }[status as "finished"] ?? "The last step";
   const endNote = status === "finished" ? `After step ${count(done)}, the last`
     : status === "stopped" ? `You stopped it after step ${count(done)}`
-    : status === "failed" || status === "interrupted" ? `After step ${count(done)} was recorded${run.error?.message ? `: ${run.error.message}` : ""}`
+    // Interrupted: the lab stopped while it trained (the worker marks it so at the next start); it did not fail.
+    : status === "interrupted" ? `The lab stopped after step ${count(done)} was recorded${run.error?.message ? `: ${run.error.message}` : ""}`
+    : status === "failed" ? `After step ${count(done)} was recorded${run.error?.message ? `: ${run.error.message}` : ""}`
     : plan ? `Step ${count(planned)}` : `Step ${count(planned)}; ${steps(done)} done so far`;
   nodes.push({ id: "end", label: endLabel, kind: "end",
-    state: status === "finished" ? "done" : status === "stopped" ? "stopped" : status === "failed" || status === "interrupted" ? "failed" : "not_started",
+    state: status === "finished" ? "done" : status === "stopped" || status === "interrupted" ? "stopped" : status === "failed" ? "failed" : "not_started",
     stateNote: endNote });
   // A finished or stopped run's last act is a checkpoint (`is_last`, or the save on Stop); a failure can come anywhere in a step.
   if (ended && status !== "finished" && status !== "stopped") edges.push({ from: "optimiser", to: "end", taken: true, label: status });

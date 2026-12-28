@@ -44,6 +44,22 @@ it("shows the loading state, then the server's error with a retry", async () => 
   expect(screen.getAllByRole("button", { name: /Try again|Retry/ })[0]).toBeVisible();
 });
 
+it("keeps the drawing's words inside its boxes: each line short enough for a box at the usual text size, Verdana too", async () => {
+  // At 1440 px "actor.json, memory.json, timers.json," and "nothing is carried over in memory" ran past
+  // their boxes' edges (28 December 2026). A box is 210 units wide with 8 units of padding each side;
+  // text-xs is 11 units and Verdana, the widest common sans-serif, about 0.6 em a character.
+  fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
+  draw();
+  const svg = await screen.findByRole("img", { name: /the agent is a folder of files and no process/ });
+  const box = Number(svg.querySelector("rect")!.getAttribute("width"));
+  expect(box).toBe(210);
+  for (const group of svg.querySelectorAll("g")) {
+    for (const line of group.querySelectorAll(".ag-actor-cycle__text")) expect(line.textContent!.length * 11 * 0.6, line.textContent!).toBeLessThanOrEqual(box - 16);
+    const title = group.querySelector(".ag-actor-cycle__title")!.textContent!;
+    expect(title.length * 12 * 0.65, title).toBeLessThanOrEqual(box - 16);
+  }
+});
+
 it("opens with the idea and no agents, sends only GETs, every control explained and every term defined", async () => {
   const calls = fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
   draw();
