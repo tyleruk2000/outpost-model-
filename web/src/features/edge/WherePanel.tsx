@@ -28,17 +28,18 @@ export function WherePanel() {
     <figure className="edge-places">
       <svg viewBox="0 0 720 230" role="img" aria-labelledby="edge-places-title edge-places-description">
         <title id="edge-places-title">Illustration: three places a model can run</title>
-        <desc id="edge-places-description">A person on the left. A dashed line, not measured here, runs to each of three places: on the device (no line), a nearby data centre (a short line) and one central region (a long line). In each place the machine's own work is drawn in green, the part this page measures on this computer.</desc>
+        <desc id="edge-places-description">A person on the left. A dashed line, not measured here, runs to two of three places: on the device (no line), a nearby data centre and one central region (the farthest). In each place the machine's own work is drawn in green, the part this page measures on this computer.</desc>
         <rect className="edge-places__box" x="10" y="80" width="90" height="60" rx="8" />
         <text x="55" y="115" textAnchor="middle">The person</text>
         {PLACES.map((place, index) => {
           const x = 180 + index * 180;
           return <g key={place.name}>
-            {index > 0 && <path className="edge-places__line" d={`M100 110 C ${x - 60} ${110 - index * 30}, ${x - 40} 110, ${x} 110`} />}
+            {index > 0 && <path className="edge-places__line" d={`M100 100 H 125 V ${6 + index * 12} H ${x + 80} V 40`} />}
             <rect className="edge-places__box" x={x} y="40" width="160" height="150" rx="8" />
             <text x={x + 80} y="66" textAnchor="middle">{place.name}</text>
-            <text className="edge-places__note" x={x + 80} y="86" textAnchor="middle">{place.line}{index > 0 ? ", not measured" : ""}</text>
-            <rect className="edge-places__measured" x={x + 15} y="105" width="130" height="60" rx="6" />
+            <text className="edge-places__note" x={x + 80} y="84" textAnchor="middle">{place.line}</text>
+            {index > 0 && <text className="edge-places__note" x={x + 80} y="99" textAnchor="middle">not measured</text>}
+            <rect className="edge-places__measured" x={x + 6} y="105" width="148" height="60" rx="6" />
             <text x={x + 80} y="132" textAnchor="middle">The machine’s work</text>
             <text className="edge-places__note" x={x + 80} y="152" textAnchor="middle">measured on this computer</text>
           </g>;

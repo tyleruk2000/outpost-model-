@@ -53,7 +53,7 @@ function LadderOf({ bench, variantId }: { bench: Bench; variantId: string }) {
           <th scope="row">{rung.label}</th>
           <td className="edge-figure">{msSpread(rung.spread)}</td>
           <td>{rung.clock}</td>
-          <td>{RUNGS.find(entry => entry.id === rung.id)!.what}</td>
+          <td className="edge-prose-cell">{RUNGS.find(entry => entry.id === rung.id)!.what}</td>
         </tr>)}</tbody>
       </table>
     </TableScroll>

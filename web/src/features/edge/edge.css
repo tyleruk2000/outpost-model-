@@ -61,3 +61,13 @@
 .edge details > summary { cursor: pointer; font-weight: var(--weight-medium); }
 .edge details[open] > summary { margin-block-end: var(--space-3); }
 .edge details > div { display: grid; gap: var(--space-3); min-inline-size: 0; }
+
+/* A variant's name stays readable beside many figures; the table scrolls instead. */
+.edge-section tbody th[scope="row"] {
+  min-inline-size: 9rem;
+}
+
+/* A sentence in a table cell keeps a readable measure; the table scrolls instead. */
+.edge-section .edge-prose-cell {
+  min-inline-size: 18rem;
+}
