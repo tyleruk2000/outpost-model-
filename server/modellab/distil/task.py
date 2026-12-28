@@ -73,6 +73,43 @@ TOP_LOGPROBS = 20  # the most alternatives the design-time probe asked for and g
 # white space between the parts; 16 still bounds the reply (attempt 4, 28 December 2026).
 NUM_PREDICT = 16
 
+# ---- the generation prompt (phase 2): the teacher writes queries for one label in one style ----
+
+# The design's default prompt, editable within `MAX_TEMPLATE_BYTES` so long as it keeps its
+# three required placeholders; `{style}` is filled too when it is there.
+GENERATION_TEMPLATE = (
+    "Write {count} different short search queries that a person might type into the search box of an offline "
+    "home emergency library when they need information about {label}: {description}. Write them {style}. "
+    "Lower case, one per line, no numbering, nothing else.")
+REQUIRED_PLACEHOLDERS = ("{count}", "{label}", "{description}")
+MAX_TEMPLATE_BYTES = 2000
+# The six authored styles; "{label}" in a style is the label's name.
+STYLES: tuple[str, ...] = (
+    "as two or three words in a hurry",
+    "as a full question",
+    "as a worried parent might",
+    "with one typing mistake",
+    "without using the word {label}",
+    "as someone in a small flat with no garden",
+)
+OTHER_DESCRIPTION = "something an emergency library would not cover, such as sport, shopping or travel"
+
+
+def description(label: str) -> str:
+    """The `{description}` of a label in the generation prompt: its guide line with a small first letter."""
+    if label == "other":
+        return OTHER_DESCRIPTION
+    line = GUIDE[label]
+    return line[:1].lower() + line[1:]
+
+
+def generation_prompt(template: str, *, count: int, label: str, style: str) -> str:
+    """The prompt of one generation call. Placeholders are replaced as text, so other braces stay as written."""
+    style_text = style.replace("{label}", label)
+    return (template.replace("{count}", str(count)).replace("{label}", label)
+            .replace("{description}", description(label)).replace("{style}", style_text))
+
+
 HERE = Path(__file__).parent
 AUTHORED_PATH = HERE / "authored_test.json"
 OUTSIDE_PATH = HERE / "outside.json"

@@ -141,6 +141,18 @@ DISTIL_LABEL = Limits(
     too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one label.",
                                "Check the model in Ollama; a label reply is a few kilobytes.", 502),
     too_slow=_too_slow("labelling this query", 2, "Check that Ollama is still answering, then try again."))
+# A generation call of the same lesson asks the teacher for ten short queries with
+# ``stream: false`` and at most 400 tokens (``distil/topics.py``), so again no byte arrives
+# until the reply is written: two minutes for the first bytes (the design-time probe wrote
+# 63 tokens in 1.3 s, so 400 at that rate take some 8 s, and loading took up to 3.5 s),
+# four minutes in all. The reply is one JSON object of ten lines and Ollama's counts, about
+# a kilobyte; 64 KiB. Initial values, re-set from the measured generation pass.
+DISTIL_GENERATE = Limits(
+    read_seconds=120, max_reply_bytes=64 * 1024, overall_seconds=4 * 60,
+    too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one "
+                               "generation call.", "Check the model in Ollama; a reply of ten queries is about a "
+                               "kilobyte.", 502),
+    too_slow=_too_slow("writing these queries", 4, "Check that Ollama is still answering, then resume the set."))
 
 # The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
 monotonic = time.monotonic
