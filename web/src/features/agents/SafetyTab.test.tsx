@@ -108,7 +108,7 @@ it("shows a kept experiment's rates, pairs and the number of comparisons, keyboa
   expect((await within(measure).findAllByText(/comparisons/))[0]).toBeVisible();
   expect(within(measure).getAllByText(/scripted/i).length).toBeGreaterThan(0);
   expectEveryControlExplained();
-  for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack"])
+  for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack", "The same idea elsewhere"])
     expect(undefinedAtFirstUse(section(title)), title).toEqual([]);
 });
 

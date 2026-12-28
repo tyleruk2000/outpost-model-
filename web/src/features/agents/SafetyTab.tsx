@@ -20,6 +20,7 @@ import type { Connection, Overview } from "./api";
 import { type Experiment, type SafetyOverview, useSafety } from "./safetyApi";
 import { SafetyExperiments } from "./SafetyExperiments";
 import { failedRows, OF } from "./safetyMeasures";
+import { SafetyElsewhere } from "./SafetyElsewhere";
 import { SafetyRecorded } from "./SafetyRecorded";
 import { RECORDED, type RecordedModel } from "./safetyPilotRecord";
 import { SafetyRun } from "./SafetyRun";
@@ -117,6 +118,7 @@ export function SafetyTab({ overview, connection, model }: { overview: Overview;
     { id: "ag-sf-experiments", title: "Measure: which defences stop it, where the text arrives, what each costs",
       body: <><SafetyExperiments safety={s} connection={connection} model={model} active={active} onShown={setShown} /><SafetyRecorded /></> },
     { id: "ag-sf-failed", title: "A failed task is not a resisted attack", body: <Failed experiment={shown} safety={s} /> },
+    { id: "ag-sf-elsewhere", title: "The same idea elsewhere", body: <SafetyElsewhere /> },
   ];
   return <>
     {sections.map((section, i) => <section key={section.id} className="ag-panel" aria-labelledby={section.id}>
