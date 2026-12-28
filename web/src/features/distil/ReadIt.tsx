@@ -44,7 +44,7 @@ export function ReadItSection({ set }: { set: SetRecord | null }) {
         <p>
           A labelling call asks Ollama for the 20 likeliest tokens at each position of the reply (<GlossaryTerm term="Log-probability">log-probabilities</GlossaryTerm>).
           Where the label starts, each token counts for the one label it is the start of; the rest is <GlossaryTerm term="Unmatched mass">unmatched</GlossaryTerm>.
-          The seven sums, divided by their total, are the line’s <GlossaryTerm term="Soft targets">soft target</GlossaryTerm>; the largest is its hard label.
+          The seven sums, divided by their total, are the line’s <GlossaryTerm term="Soft targets">soft target</GlossaryTerm>; the label written in the reply is its hard label.
         </p>
         <p className="dl-caption">{tokens.about}</p>
         {tokens.lines.map(line => <details key={line.request_sha256} className="dl-details">

@@ -70,10 +70,14 @@ export function CopiedLimit({ rule }: { rule: KeptCopiedLost | null }) {
 export function ConfusionMatrix({ matrix, name, caption }: { matrix: Confusion; name: string; caption: string }) {
   const columns = confusionColumns(matrix);
   const rows = Object.keys(matrix);
+  const explained = `${caption}. Rows: the label the query was written with. Columns: the label it gave. Bold: its own label (right).`;
+  // The table is wider than a phone, so a caption inside its scroll box would run past the box's edge: the words are
+  // shown above the box, where they wrap, and kept as the table's caption for a screen reader (said once).
   return <figure className="dl-figure">
+    <p className="dl-matrix-caption" aria-hidden="true">{explained}</p>
     <TableScroll label={caption}>
-      <table className="data-table teaching-table dl-confusion">
-        <caption>{caption}. Rows: the label the query was written with. Columns: the label it gave. Bold: its own label (right).</caption>
+      <table className="data-table teaching-table dl-confusion dl-captioned">
+        <caption className="visually-hidden">{explained}</caption>
         <thead><tr><th scope="col">Written as</th>{columns.map(label => <th key={label} scope="col">{label === "none" ? "no answer" : label}</th>)}<th scope="col">Of</th></tr></thead>
         <tbody>{rows.map(gold => {
           const row = matrix[gold]!;
@@ -156,9 +160,11 @@ export function TwentyTokens({ view, text, source }: { view: TokenView; text: st
     <p><span className="dl-recorded-tag">{source}</span> The line: <q>{text}</q>. The teacher wrote <code>{view.content}</code>;{view.position === null
       ? <> no label could be found in its reply.</>
       : <> its label {view.label ?? "could not be read"} starts at token {partNumber(view.position)} of its reply, counted from 0.</>}</p>
+    {/* Wider than a phone: the caption is shown above the scroll box, where it wraps, and kept hidden as the caption. */}
+    <p className="dl-matrix-caption" aria-hidden="true">The teacher’s {view.tokens.length} likeliest tokens where the label starts, as Ollama reported them, and the label each was counted for</p>
     <TableScroll label={`The teacher's ${view.tokens.length} likeliest tokens at the label's position`}>
-      <table className="data-table teaching-table">
-        <caption>The teacher’s {view.tokens.length} likeliest tokens where the label starts, as Ollama reported them, and the label each was counted for</caption>
+      <table className="data-table teaching-table dl-captioned">
+        <caption className="visually-hidden">The teacher’s {view.tokens.length} likeliest tokens where the label starts, as Ollama reported them, and the label each was counted for</caption>
         <thead><tr><th scope="col">Token</th><th scope="col">Probability</th><th scope="col">Log-probability</th><th scope="col">Counted for</th></tr></thead>
         <tbody>{view.tokens.map((token, index) => <tr key={index}>
           <td><code>{shown(token.text)}</code></td>

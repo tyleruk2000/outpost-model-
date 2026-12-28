@@ -48,7 +48,7 @@ a JSON object whose one field is the label, and asks Ollama for the 20 likeliest
 each position of the reply. Where the label starts, each of the 20 tokens counts for the
 one label it is the start of (the tokens "h", "Medical" and " water" each count for one);
 whatever starts no label is **unmatched**. The seven sums, divided by their total, are the
-line's **soft target**, and the largest is its **hard label**.
+line's **soft target**; the label written in the reply is its **hard label**.
 
 The students are a **word counter** (naive Bayes over the words of each training line) and
 the lab's own small GPT, trained from nothing to give the label's first letter after
