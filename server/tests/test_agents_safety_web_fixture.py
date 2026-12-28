@@ -115,12 +115,20 @@ def facts(made: dict) -> dict:
     }
 
 
+NO_MODELS = "no-models"
+
+
 @pytest.fixture
 def made_lab(lab, monkeypatch, tmp_path):
     monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     lab.app.state.agents.client.transport = httpx.MockTransport(ollama(Follower(steer=steer, planted_only=True)))
-    lab.app.state.recorder.runtime.model_root = tmp_path / "no-models"
+    lab.app.state.recorder.runtime.model_root = tmp_path / NO_MODELS
     return lab
+
+
+def scrubbed(made: dict, model_root: Path) -> dict:
+    """The made replies with the scratch folder's path (which names the machine and its user) left out."""
+    return json.loads(json.dumps(made, ensure_ascii=False).replace(str(model_root.parent), "<scratch folder>"))
 
 
 def test_the_web_fixture_is_made_by_the_server_against_the_scripted_stand_in(made_lab):
@@ -133,9 +141,13 @@ def test_the_web_fixture_is_made_by_the_server_against_the_scripted_stand_in(mad
     assert found["experiment"][0] == "complete" and found["experiment"][1] == 209
     assert found["experiment"][4] == {"k": 0, "n": 20}
     if os.environ.get("MODELLAB_WRITE_SAFETY_FIXTURE") == "1":
-        FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        FIXTURE.write_text(json.dumps(scrubbed(made, made_lab.app.state.recorder.runtime.model_root),
+                                      ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    text = FIXTURE.read_text(encoding="utf-8")
+    saved = json.loads(text)
     assert saved["about"] == ABOUT and saved["real_model"] is False
+    # Nothing of the machine that made it: no temporary folder, no home folder, no user name.
+    assert "pytest-of-" not in text and str(Path.home()) not in text and "/var/folders/" not in text
     # JSON keys are text: the saved context views are keyed "1", "2", "3".
     assert facts(json.loads(json.dumps(made))) == facts(saved)
     assert shape(saved) == shape(json.loads(json.dumps(made)))
