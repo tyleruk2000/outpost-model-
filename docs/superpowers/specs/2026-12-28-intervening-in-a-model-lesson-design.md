@@ -45,7 +45,7 @@ line up with its answer. How do I find out which of them the answer actually dep
 | Writing into a forward pass (ablation) | `server/modellab/model/edits.py` (`Edits`, `LayerEdits`, modes `zero` and `mean`; kinds `head`, `mlp`, `attn_bias`); `GPT.forward(edits=)` | Replaces a head's output before the output projection, an MLP's output or an attention bias, with zeros or with its mean over **this prompt's** positions. The only place in the lab that already writes into a forward pass | Used unchanged for the ablation columns, so the lesson's ablation numbers are Explore's |
 | Switch parts off, attribution | `server/modellab/inspect/service.py` (`inspect(..., ablation=)`, `switch_off`), `inspect/attribution.py` (direct effect through the final norm), `web/src/features/explore/SwitchOff.tsx`, `Attribution.tsx`; guide `docs/concepts/attribution-and-ablation.md` | Explore's "Which parts made the answer" and "Switch parts off", on the adapter's cached model (`kinds/registry.py`) | Linked from and to. The guide gains a section; the direct-attribution bars are named as a correlation-style reading (what a part adds directly), not a cause |
 | Logit lens, attention, neurons | `inspect/service.py` (layers part), `explore/LayersPanel.tsx`, `lens.ts`, `AttentionPanel.tsx`, `Neurons.tsx`, `inspect/neurons.py` | Readings of one forward pass | The "reading" side of correlation against cause |
-| Model microscope prompt reader | `inspect/model_prompt_forward.py` (`_measure`: forward hooks and pre-hooks on a disposable model's `tok_emb`, `dropout`, each `block`, `ln_1`, `ln_2`, `mlp.fc`, `mlp.proj`, `ln_f`, one block's `attn`), `model_prompt_host.py` (`PromptWork.admission`), `model_prompt_provider.py` (15 s deadline, cooperative stop), `model_prompt_types.py` (limits: context 128, width 192, 6 layers, 8 heads, vocabulary 2,048, 2,097,152 parameters, 32 MiB save, 600 million multiply-adds, 1 MiB reply) | Reads exact saved revisions through `checkpoint.evaluation_admission()` → `_observe_eval(prepare, materialise, evaluate, finish, check_stop)`, which hands `evaluate` a **disposable CPU eval model** built from verified weights (`materialise_eval`) and holds the one saved-state slot | The safe path every patch runs through: the hooks are registered only on that disposable model, never on a model Chat or Explore shares. Its readings only read; nothing in the microscope writes into a pass |
+| Model microscope prompt reader | `inspect/model_prompt_forward.py` (`_measure`: forward hooks and pre-hooks on a disposable model's `tok_emb`, `dropout`, each `block`, `ln_1`, `ln_2`, `mlp.fc`, `mlp.proj`, `ln_f`, one block's `attn`), `model_prompt_host.py` (`PromptWork.admission`), `model_prompt_provider.py` (15 s deadline, cooperative stop), `model_prompt_types.py` (limits: context 128, width 192, 6 layers, 8 heads, vocabulary 2,048, 2,097,152 parameters, 32 MiB save, 600 million multiply-adds, 1 MiB reply) | Reads exact saved revisions through `checkpoint.evaluation_admission()` → `_observe_eval(prepare, materialise, evaluate, finish, check_stop)`, which hands `evaluate` a **disposable CPU eval model** built from verified weights (`materialise_eval`) and holds the one saved-state slot | The safe path every patch runs through: the hooks are registered only on that disposable model, never on a model Chat or Explore shares. Its readings only read; nothing in the microscope writes into a pass. **Checked in the code (design review, 28 December 2026):** `checkpoint._manifest` builds a new `GPT(shape)` on the meta device for every read and `materialise_eval` assigns the weights into it, so no model object outlives one `run_arm`; the slot is the module-level `checkpoint._slot` lock, taken without waiting (`model_state_busy`, 409); `_observe_eval` reads the **whole** saved file into memory and refuses one larger than the `max_archive_bytes` its caller passes (the decoder's own ceiling is `checkpoint_decode.MAX_FILE_BYTES`, 96 MiB), but its refusal text says "32 MiB" whatever was passed; weights are refused above `checkpoint.MAX_MODEL_BYTES` (32 MiB, Medium's are about 24 to 27 MB). No file under `inspect/` is source-locked |
 | Microscope jobs with progress | `inspect/model_token_frequency_jobs.py` (a worker thread holding the shared reader lease, `progress(done, total)`, a stop event, a deadline, a capability ticket, a ready result that expires), `model_projections_jobs.py` (`READY_TTL = 120`, `ANALYSIS_DEADLINE = 45`; start, status, cancel, verify routes) | The shape of a bounded background job behind the microscope | Copied in shape: start, status, cancel, a ready result held for a while, then saved only on request |
 | Microscope debugger | `inspect/model_debugger_capture.py`, `model_debugger_process.py` (a child process per capture through `child_exchange.exchange`; start-up "3 to 6 seconds on the owner's Mac under a load average of 30 to 56 on 25 December 2026") | One training step, in a child | Not used: a child's start would cost more than a whole patching map (probe below), and `child_exchange` is one request and one reply, so it cannot report progress |
 | Microscope views | `web/src/features/microscope/` (architecture, debugger, embeddings, metrics, prompt, targets, tensors, timeline, token frequencies; `ViewIndex.tsx`; `useSavedObservations.ts` retries a busy slot at 250 ms to 4 s) | Readings of saves | The prompt view and the architecture map link here with the run and step kept |
@@ -69,7 +69,13 @@ modules.
 (checked: every file under `server/modellab/inspect/`, `model/gpt.py`, `model/edits.py`,
 `kinds/gpt_kind.py`, `datasets/store.py`, `datasets/sources.py`, `thinking/steps.py`).
 `training/worker.py` is locked and is only run, through Train, as every run is. No
-locked edit is needed; `python scripts/relock.py --check` stays unchanged.
+locked edit is needed; `python scripts/relock.py --check` stays unchanged. (Design review,
+28 December 2026: rechecked against every `runtime/*/source-hashes.json`. The review adds
+three edits to shared, unlocked files: the refusal text in `inspect/checkpoint.py`, a
+`marks` prop on `components/Heatmap.tsx`, and nothing in `processFlow/` beyond what the
+flow design's own phases build. The lesson relies on no behaviour of a locked supervisor:
+it starts no child process, and the job is a thread with a cooperative stop, as
+`model_token_frequency_jobs.py` is.)
 
 ## Goals
 
@@ -104,7 +110,15 @@ patching; anything over many saves at once (the Timeline is the place for that, 
 
 - A map drawn for a pair the model does not get right, or whose two answers the model
   barely separates: its values are a ratio of two tiny numbers and look like structure
-  (a probe below drew "0.888 restored" from an untrained model).
+  (a probe below drew "0.888 restored" from an untrained model; the design review's check
+  on a random Tiny-shaped model with a margin gap of 0.008 drew shares from −3.25 to 5.49).
+  The values are not noise (the arithmetic is exact to float precision); they are exact
+  shares of a difference too small to change what the model does.
+- A sentence that adds shares together. Shares do not add: on the review's random model
+  two heads patched one at a time gave −3.25 and 2.38 while both at once gave 1.02, and the
+  attention output patched at each position separately summed to 0.40 against 1.02 for all
+  positions at once (design review, 28 December 2026). Nothing on the page sums a row or
+  says that parts "account for" a share between them.
 - Any sentence that says what the model "thinks", "knows" or "means", or that a place
   "stores the fact". The page says what copying an activation did to two scores.
 - A claim from papers about larger models presented as what the person's model does, or
@@ -218,8 +232,35 @@ check fails, the section says which, why it makes the map meaningless, and what 
 | One fact | Number of differing positions | More than 3 (call) | A caution, not a refusal: "The map will mix the effects of 5 changed tokens." |
 | Two answers | Each answer encodes to exactly one token; the two differ | Several tokens, or the same token | The token pieces; "Choose a single token", or "Both prompts lead to the same answer, so there is no difference to restore" |
 | The model gets the clean prompt right | Rank of the clean answer on the clean run | Not rank 1 | "Your model's top token after the clean prompt is "e" (probability 0.31), not "a" (rank 4). A map would show where a wrong answer comes from." |
-| The two answers are told apart | Clean logit difference minus corrupted logit difference | Below 1.0 (call; phase 1 calibrates) | "The two runs differ by 0.002 in the margin between the answers. Every share on the map would be a ratio of two tiny numbers." |
+| The two answers are told apart | Clean logit difference minus corrupted logit difference (the restored share's denominator) | Below 1.0 (call, fixed, not calibrated: see below) | "The two runs differ by 0.002 in the margin between the answers. Every share on the map would be a ratio of two tiny numbers." |
 | The corrupted run prefers its own answer | Rank of the corrupted answer on the corrupted run | Not rank 1 | A caution: "the patch can restore the margin without the top token changing back, so look at the restored share, not only at flips." |
+
+**The 1.0 threshold (design review, 28 December 2026).** The first draft said phase 1
+"calibrates" it "from the spread of restored shares on fixture pairs"; shares are exact
+for a given model and pair, so a spread calibrates nothing, and two builders would set
+different numbers. The threshold is a stated choice: a gap of 1.0 between the margins means
+the ratio of the two answers' probabilities changes by at least a factor of e (about 2.7)
+between the prompts, and the page says so in those words beside the two margins, which it
+always prints. Phase 1 measures one thing that bounds it from below: the largest difference
+ε between a batched and a one-at-a-time patched margin on fixture models of every preset;
+a test then checks 1.0 ≥ 1,000·ε, so arithmetic can move a share by at most 0.001 (the
+page's third decimal). If that test fails, the threshold rises to 1,000·ε and the record
+says why.
+
+**When most pairs are refused (design review, 28 December 2026).** On a model trained on
+prose, most hand-written pairs will fail "told apart" or "gets the clean prompt right"
+(not measured; phase 5 counts it on the owner's Small run). The refusal then says why in
+the model's terms ("after this prompt your model spreads its guesses: its top token has
+probability 0.12"), and offers **Suggest a corrupted prompt**: for the clean prompt as
+written, the code tries replacing each position with each of the 20 tokens the model scores
+highest at that position on the clean run (at most 32 × 20 = 640 runs, batched, the same
+saved model, the same slot), keeps the substitutions after which the corrupted run's top
+token differs from the clean run's (those two tokens become the answers), and offers the
+one with the largest margin gap, labelled "found by the lab by trying 640 one-token
+changes; 31 changed the top token; the largest gap was 6.2" (illustrative numbers). The
+count that passed teaches as much as the pair. The person can take it or not; the search
+looks only at the two answers' margins, never at any map, so it cannot pick a pair for the
+map it draws. The 20 and the 640 are calls; phase 1 measures the time on Small.
 
 **4. Three runs** (the flow diagram, before any map). Three lanes side by side, **Clean**,
 **Corrupted**, **Corrupted with one patch**, each a column of boxes in the order the forward
@@ -238,6 +279,24 @@ and position controls. SVG with a text alternative ("Clean run: margin +8.92, to
 Corrupted: −8.87, top r. Patched at the residual stream after block 1, position 11: +8.93,
 top l, restored share 1.00.") and a table twin of every box's value that has one.
 
+**Drawn with the shared process flow (design review, 28 December 2026).** The lab's flow
+diagrams design (`2026-12-28-flow-diagrams-design.md`, on `main`) owns one component,
+`web/src/components/processFlow/`, with `lanes`, an `across` arrow between lanes,
+`highlight` (one node per lane) and `tags` ("recomputed", "same as corrupted"), and it names
+this lesson as a user. So there is no `ThreeRuns.tsx` drawing: the feature writes an adapter,
+`threeRunsFlow.ts` (pure, tested against `interventionsFixture.json`), from the job's result
+to three `FlowRecord`s in mode `recorded`. The microscope's architecture map
+(`microscope/architecture/`) is not used: it draws one model's static structure as a nested
+tree with a camera, not three runs side by side with one swap. The adapter takes its box
+names and ids from `architectureModel.ts` so a box can link to the same part in the
+microscope. **Fit within 40 boxes a lane:** drawing every head as a box gives
+n_layer × (n_head + 4) + 4 boxes, 64 for Medium, over the component's limit (which would
+draw the table only). So each block is four boxes (attention, add, MLP, add), and only the
+block holding the chosen site draws its heads as boxes: Medium 6 × 4 + 6 + 5 = 35, Small
+4 × 4 + 4 + 5 = 25. The margin is a logit, a unit the component's `Figure.unit` list does
+not have; this lesson asks the flow design's phase 1 for a unit `score` (or uses
+`Figure.text`). Lanes are built in the flow design's phase 4; see "Phases" for the order.
+
 **5. Patch.** **Patch every place** starts the job; a progress bar counts patched runs
 ("412 of 1,796 patched runs; residual stream done; now attention and MLP outputs"), and
 **Stop** ends it with nothing kept. Before Start: the number of patched runs for this
@@ -245,7 +304,15 @@ model and prompt length and an estimate of the time from the lesson's own last
 measurement on this computer, labelled as an estimate. The maps, each a `Heatmap` on the
 diverging scale with 0 neutral, values printed in the hover readout and in the table twin,
 the domain fixed at −1 to 1 with any cell beyond it marked by a symbol and listed under
-the map ("2 cells above 1: layer 2, position 11, 1.04"):
+the map ("2 cells above 1: layer 2, position 11, 1.04"). The list says what such a value
+means, from the code's arithmetic (design review, 28 December 2026): above 1, "the patched
+run's margin is larger than the clean run's: this patch pushed past the clean answer";
+below 0, "the patched run's margin is further from the clean answer than the corrupted
+run's: this patch pushed the other way". `Heatmap` (`components/Heatmap.tsx`) has a fixed
+`domain` and clamps to it, but no mark per cell; phase 3 adds an optional `marks` prop
+(a symbol per cell, in the readout and the table as well), with its own tests, for
+out-of-range cells and flips. Every map says under it: "Shares do not add up: patching two
+places together can restore more or less than the two shares added."
 
 - **Residual stream**: rows "after embeddings", "after block 0", … ; columns the positions
   with their token pieces. A cell is the corrupted run with the residual stream at that
@@ -259,9 +326,11 @@ the map ("2 cells above 1: layer 2, position 11, 1.04"):
 Under each map, in words, the strongest cells (the `Heatmap`'s own text alternative) and
 a sentence the page builds only from the values: "Copying the residual stream at position
 3 restores the answer at the embeddings (1.00) and at no later layer (largest 0.00); at
-position 11 it restores it after block 0 (1.00). Between those, the information moved
-from position 3 to position 11 inside block 0." The last sentence is shown only when the
-measured pattern is exactly that (rules in "How the sentences are chosen").
+position 11 it restores it after block 0 (1.00). So inside block 0, the place where the
+answer depends on the change moved from position 3 to position 11." The last sentence is
+shown only when the measured pattern is exactly that (rules in "How the sentences are
+chosen"); it says where copying works, not what a vector "contains" (design review, 28
+December 2026: the draft said "the information moved").
 
 **6. It differs here, but does it matter here?** Two maps of the same shape side by side:
 **How different the two runs are** (the relative difference ‖clean − corrupted‖ ÷ ‖clean‖
@@ -276,22 +345,54 @@ picks, from the values, up to two cells of each kind and outlines them on all ma
 
 with the sentence (numbers from probes 2 and 3): "After block 0, at position 3, the two
 runs differ by 0.069 and a probe reads the changed letter there in 400 of 400 test pairs,
-but copying that vector restores 0.000 of the answer: no later step of this model reads it
-from there. After block 0, at position 11, copying restores 1.001." The words "no later
-step reads it from there" are shown only when every cell to the right of it and below it
-in the residual map, except the last position's, also restores less than 0.05 in size. If
-no cell qualifies as "differs but does not matter", the page says so; it does not search
-other pairs to find one.
+but copying that vector into the corrupted run restores 0.000 of the answer, and copying
+the corrupted vector into the clean run moves its margin by 0.00. For this pair, the
+answer does not depend on that vector. After block 0, at position 11, copying restores
+1.001." If no cell qualifies as "differs but does not matter", the page says so; it does
+not search other pairs to find one.
+
+**Why the reverse patch, and only here (design review, 28 December 2026).** The draft's
+sentence was "no later step of this model reads it from there", shown when the cells to
+the right and below also restored under 0.05. Clean-into-corrupted patching shows whether a
+vector is *enough* to bring the answer back, not whether anything reads it: if a later step
+read the letter from position 3 *and* from position 11 and needed both, copying position 3
+alone would restore 0 while position 3 was read. So for the at most two outlined
+"differs but does not matter" cells, the job also runs the other direction (the corrupted
+run's vector into the clean run: two more runs per cell) and the page says "does not
+depend on that vector" only when both directions move the margin by less than 0.05 of the
+gap; otherwise it says "copying it alone brings none of the answer back". The maps stay
+clean into corrupted (decision 5); this is a check on two cells, not a fifth map.
+
+**Why the probe reads the changed position (design review, 28 December 2026).** At the
+changed position itself, the residual stream after any block is the token's own embedding
+plus what the blocks added (`gpt.py`, `Block.forward`: `x + attn_out`), so a linear probe
+reading the letter there is expected in any model with residual connections, trained or
+not. The page says so when it outlines such a cell ("the letter's own embedding is still
+in the stream here, carried by the residual connection"), and prefers, when one qualifies,
+a cell at another position, where a block must have moved the letter: probe 5's position 4
+after block 0 (probe 0.983, patch 0.007) is that kind of cell, and is the stronger example.
 
 **7. Switching off is a different question.** For each head: the restored share when it
 is patched (section 5), beside the clean run's logit difference with that head switched
 off by the lab's own ablation, zero and mean (`Edits`, as Explore does), and the change
-from the clean margin. `SignedBars` and a table. The page builds a sentence when a head
-is needed but carries none of the difference: "Switching off layer 1, head 0 on the clean
-prompt lowers the margin from 8.92 to 2.85, so the answer needs it. Copying it from the
-clean run into the corrupted one restores −0.01: what it outputs is the same for both
-prompts. Ablation asks whether a part is needed at all; patching asks whether it carries
-what differs between the two prompts." (Numbers from probe 2; the page uses its own.)
+from the clean margin, and the head's **output difference** between the two runs
+(‖h_clean − h_corrupted‖ ÷ ‖h_clean‖ over all positions, from the activations the job
+already holds). `SignedBars` and a table. The page builds a sentence when a head is needed
+but carries none of the difference, in one of two forms chosen by the measured output
+difference (design review, 28 December 2026: the draft always said "what it outputs is the
+same for both prompts", which is a claim about the head's output that nothing measured; on
+probe 2's model layer 1 reads position 11, where the two runs' streams differ by 0.318
+after block 0, so its heads' outputs very likely differ):
+
+- output difference below 0.05: "Switching off layer 1, head 0 on the clean prompt lowers
+  the margin from 8.92 to 2.85, so the answer needs it. Its output differs by only 0.03
+  between the two prompts, so copying it from the clean run restores −0.01."
+- otherwise: "… so the answer needs it. Its output differs by 0.41 between the two
+  prompts, yet copying it from the clean run restores −0.01: that difference does not move
+  the margin."
+
+Both end: "Ablation asks whether a part is needed at all; patching asks whether it carries
+what differs between the two prompts." (Numbers illustrative; the page uses its own.)
 The mean the lab uses is over the prompt's own positions, so a mean ablation can use
 later positions' outputs; the page repeats the guide's warning.
 
@@ -303,15 +404,38 @@ when section 5 found nothing localised). The copying task in two forms:
   from line to line.
 
 **Make the copying dataset** writes the text (20,000 lines, seed shown, about 0.3 MB),
-creates a dataset through `create_dataset` with a `text` source, and links to Train with
-the Tiny preset and the steps filled in (call: 2,000 for the fixed form, 6,000 for the
-varying form, from probes 2, 4 and 5; at 2,000 the varying form copied only 667 of 1,400
-letters). After training, the lesson offers
+creates a dataset through `create_dataset` with a `text` source, **fits a character
+tokeniser on it** (`tokenisers/store.create_tokeniser(..., type="char", ...)`), and links
+to Train with the dataset, that tokeniser, the Tiny preset, the seed and the steps filled
+in (call: 2,000 for the fixed form, 6,000 for the varying form, from probes 2, 4 and 5; at
+2,000 the varying form copied only 667 of 1,400 letters). (Design review, 28 December
+2026: the draft made no tokeniser. Train's form offers only tokenisers that are ready on
+the chosen dataset (`TrainForm.tsx`), and a BPE tokeniser fitted on this text would merge
+letters into pieces, so pairs would no longer line up letter for letter; the form reads
+every field, `tokeniser_id` and `seed` included, from the address.) The written pairs
+use eight **different** letters in the first half: in the draft's example
+`tixlzwxu|tix` the letter `x` comes twice (positions 2 and 6), so on the varying form "the
+letter after the last `x`" is ambiguous, which muddles the very contrast section 8 is
+for. After training, the lesson offers
 "Check a pair the lab writes" (clean "tixlzwxu|tix", corrupted with the fourth letter
 changed, answers the two letters) and **Average over 50 pairs**, which runs section 5's
 residual and heads maps on 50 written pairs and shows their mean and spread, and the
 probe of section 6. It then says what the measurement shows, from the values only, and
 for the fixed form, how it differs from the varying form (probes below).
+
+**If the person's copying model does not show the contrast (design review, 28 December
+2026).** The two findings this lesson leans on come from one seed each. Which one is
+robust differs. The probe reading the letter at its own position is near certain in any
+model with residual connections (section 6). The rest is a training outcome: patching
+there restoring 0, the copy finishing inside block 0 on the fixed form, and a head being
+needed yet carrying none of the difference. Another seed may finish the copy in block 1,
+or spread it over two heads. Phase 4 therefore trains each form with seeds 0, 1 and 2
+through Train and records, per seed, the residual map's pattern, the heads map and the
+ablation margins. The recorded example (section 9) shows the seed it was taken from, and
+says how many of the three seeds showed the same pattern. On the person's own run, every
+sentence is chosen from their values by the rules, so a run without the contrast gets the
+sentences that are true of it ("no cell differs by 0.05 or more and restores under 0.05"),
+beside the recorded example, labelled as a different model.
 
 **9. Read it** (progressive disclosure). The recorded example (phase 5), the saved map's
 JSON, the excerpts (`patch_hooks`, `restored_share`, `pair_checks`), "Reproduce this" with
@@ -368,8 +492,8 @@ All on this Mac on 28 December 2026, PyTorch 2.15.0 from `server/uv.lock`, CPU, 
 1. **Untrained model, the unusable pair** (30 updates, loss 3.33). Clean margin 0.026,
    corrupted 0.024. The residual map still drew values such as 0.888 and 0.062, and the
    heads map 0.354 and 0.596: a ratio of two numbers near 0.002 apart. This is why the
-   "told apart" check exists. Its threshold of 1.0 is a call, and phase 1 sets it from
-   the spread of restored shares on fixture pairs.
+   "told apart" check exists. Its threshold of 1.0 is a call, fixed as section 3 says
+   (design review, 28 December 2026: not "set from the spread of restored shares").
 2. **Fixed-length copying, trained** (2,000 updates): the worked example above.
 3. **Fixed-length copying, 50 written pairs, with a linear probe** (the same training,
    148.6 s at load 33 to 53). All 50 pairs passed the checks (clean answer top-1, margin
@@ -436,7 +560,38 @@ the thread count and load average recorded with the result.
 | Attention output (ℓ, p) | The first element of `model.blocks[ℓ].attn`'s output: after the output projection and its bias, before the block's dropout (identity in eval), which the block adds to the stream | n_embd | — |
 | MLP output (ℓ, p) | The output of `model.blocks[ℓ].mlp` | n_embd; absent without MLPs | Row not drawn, said so |
 | Head output (ℓ, h) | The input of `model.blocks[ℓ].attn.proj` (the heads side by side after `edit_heads`), columns h·D to (h+1)·D, at every position (heads map) or one (by position). The same quantity `edits.py` replaces and `components()` splits | D = n_embd ÷ n_head numbers per position | — |
+
+**Hook places checked against `gpt.py` (design review, 28 December 2026).** Each tensor
+was read in `gpt.py` and patched by the design review's script
+(`review_patch_check.py`, session scratchpad, not in the repository) on a random
+2-layer, 2-head, width-16 model, one thread:
+- `model.dropout`'s output is the stream before any layer norm. Each block's first output is
+  the stream after both residual adds (or the MLP's output alone with `use_residual` off).
+- `attn`'s first output is after `proj`, its bias and `edit_attn_bias`, and before the
+  block's dropout, `ln_2` and the add.
+- `mlp`'s output is before the block's dropout and `edit_mlp`, which are identities in a
+  run without edits.
+- `attn.proj`'s input is `(B, T, H·D)` after `transpose(1, 2).view`, so head h is columns
+  h·D to (h+1)·D, as stated.
+
+The script found:
+- Patching a position before the change restored exactly 0.
+- The embeddings at the changed position, and the last block at the last position,
+  restored exactly 1.
+- Every head of a layer at every position equalled the attention output at every position
+  exactly. There is no bias term to add, because `proj`'s bias is a weight, the same in
+  both runs.
+- Zeroing a head through the pre-hook matched `Edits` zero ablation with a largest
+  difference of 0.0.
+
+One hand case: clean margin −0.242294, corrupted −0.250624, gap 0.008330. Patching layer
+1's attention output at every position gave a margin of −0.204878, so the share is
+(−0.204878 + 0.250624) ÷ 0.008330 = 5.49, as the script printed. That model's pair would
+be refused twice: its clean answer is rank 24, and its gap is under 1.0.
 | Relative difference | ‖a_clean − a_corrupted‖₂ ÷ ‖a_clean‖₂ at the site | per residual site | 0 shown as 0; ‖a_clean‖ = 0 shows "undefined" |
+| Head output difference (design review) | The same ratio on head (ℓ, h)'s columns of `attn.proj`'s input, taken over all positions at once (the Frobenius norm of the T × D slice) | per head | As above |
+| Reverse patch (design review) | margin(clean run with the corrupted vector at the site) − margin(clean), divided by the gap, for the at most two outlined section 6 cells | per outlined cell | — |
+| Margin gap threshold | 1.0 on margin(clean) − margin(corrupted); fixed, with the test 1.0 ≥ 1,000·ε (ε measured in phase 1) | per pair | Pair refused |
 | Probe accuracy (copying task) | Per residual site; every written pair has 8 letters in each half and changes the fourth, so a position means the same thing in every pair (in both forms of the task). A multinomial logistic regression (26 classes, inputs standardised on the training set, Adam, 300 steps, seed 0) trained on the clean activations of 1,500 written pairs to name the letter at the changed position, scored on 400 other pairs (seeds shown) | | Not offered on other runs: their pairs carry no label set; chance (1 in 26) drawn as a line |
 | Ablation margin | `GPT.forward(edits=Edits({"components": [one head], "mode": m}))` on the clean prompt, m in zero and mean | | — |
 | 50-pair average | Mean and the 10th and 90th percentile of each cell's restored share over the written pairs that pass the checks; the number that passed | | Fewer than 10 usable pairs: averages not drawn, the count shown |
@@ -454,9 +609,17 @@ measured (the page prints three decimals and never rounds it to 1).
   saved-state path. The microscope's prompt limits (width 192, 2,097,152 parameters)
   refuse Medium; this lesson sets its own limits in its `prepare`, from measurement in
   phase 1 (call: allow Medium if a map stays within the deadline at a load average of 30
-  or more; else refuse Medium with the reason). Whether `_observe_eval`'s archive limit
-  needs a snapshot for a Medium full checkpoint (about 73 MB, over 32 MiB) is **not
-  verified**; phase 1 checks and the picker then says "use a snapshot step".
+  or more; else refuse Medium with the reason). **The archive limit, settled (design
+  review, 28 December 2026):** `_observe_eval` takes `max_archive_bytes` from its caller
+  and reads the whole file. A Medium full checkpoint is about three times its weights
+  (`training/loop.py`, `save_snapshot`'s docstring), about 73 to 80 MB. A finished run's
+  last step is always a full checkpoint, because a snapshot at the same step is discarded
+  (`loop.py`: "the snapshot is not kept as well"). So with the microscope's 32 MiB, the
+  step a person most wants, their finished Medium model, would be refused. The lesson
+  passes `checkpoint_decode.MAX_FILE_BYTES` (96 MiB) instead: one read of up to 96 MB,
+  freed before the passes. Phase 1 makes `_observe_eval`'s refusal name the limit it was
+  given rather than "32 MiB" (a one-line change in `inspect/checkpoint.py`, which no lock
+  names), with a test. Weights stay under `MAX_MODEL_BYTES` (32 MiB) for every preset.
 - **A model built without residual connections, layer norm, positions or MLPs** ("break
   it" switches): the hooks still apply; the diagram drops the missing parts; without the
   causal mask the "same before the change" sentence is not shown and the exactness test
@@ -531,7 +694,16 @@ writes nothing a run reads. A training run is not refused but recorded beside th
 - `jobs.py`: one job at a time, modelled on `model_token_frequency_jobs.py`: a worker
   thread holding the lease, `progress(done, total, stage)`, a stop event checked before
   every batch, the deadline, an unguessable ticket, the result held for 120 s
-  (`READY_TTL`, as projections) or until saved.
+  (`READY_TTL`, as projections) or until saved. **What a stop can and cannot do (design
+  review, 28 December 2026):** a Python thread cannot be killed, so Stop and the deadline
+  take effect at the next `check_stop` (before each batch, and as a pre-hook on each block
+  as `_measure` does), and the slot is released only when the thread leaves `observe`,
+  as `FrequencyJobs._run` does with its `lease`. A hook left behind after a failure cannot
+  reach another screen, because the model it was on is the request's own and is dropped
+  with the job; the `ExitStack` matters only for the job's later maps. `POST /check`
+  cannot reuse `run_prompt_observation` as it is (its `Calculation` union is closed to
+  three kinds); it follows the same `_Worker` pattern in the lesson's package, or widens the
+  union, the builder's choice, recorded.
 - `copying.py`: the generator (both forms, seeded), the written pairs, the probe.
 - `records.py`: saved maps, `<data>/interventions/<32 hex>.json` written through
   `downloads/safefs.py` with a content digest, as `thinking/steps_runs.py` writes.
@@ -562,7 +734,8 @@ person).
 ### Web (`web/src/features/interventions/`)
 
 `InterventionScreen.tsx` (sections 1 to 9), `PairForm.tsx`, `PairChecks.tsx`,
-`ThreeRuns.tsx` (the flow diagram: SVG, text alternative, table twin), `PatchMaps.tsx`
+`threeRunsFlow.ts` (the adapter to the shared `components/processFlow/`, which draws the
+SVG, the text alternative and the table twin; design review, 28 December 2026), `PatchMaps.tsx`
 (`Heatmap` ×4, out-of-range list, sentences), `DiffersOrMatters.tsx`, `AblationCompare.tsx`
 (`SignedBars`, table), `CopyingTask.tsx`, `interventionsApi.ts`, `sentences.ts` (the rules,
 pure, tested), `interventions.css` (tokens only), `interventionsFixture.json` (made by the
@@ -674,7 +847,10 @@ session the owner allows and quotes it with the date; any that cannot be sourced
 - **The probe.** A probe reading the letter where patching restores nothing is the
   section's point; press on whether its held-out split is really held out (different
   seeds, no shared lines) and whether chance is shown.
-- **Medium and the 32 MiB archive limit.** Not verified; may force snapshots.
+- **Medium and the 32 MiB archive limit.** Settled (design review): the lesson passes 96
+  MiB, because a finished run's last step is always a full checkpoint.
+- **Whole-row reasoning.** Press on any code or sentence that adds shares, or reads a
+  near-zero denominator as a finding (design review).
 - **Holding the microscope's slot.** Seconds, but on a busy machine longer; press on the
   deadline and on the other views' retry.
 - **A person's own model shows nothing.** That is a result; press on the page saying it
@@ -689,8 +865,12 @@ session the owner allows and quotes it with the date; any that cannot be sourced
   shape, trained a few steps): patching at a position before the change gives exactly the
   corrupted margin (causal models); the embeddings at the only changed position give the
   clean margin; the final residual at the last position gives the clean margin; patching
-  every head of a layer at every position plus the attention bias equals patching that
-  layer's attention output (within the tolerance); heads ablated through these hooks with
+  every head of a layer at every position equals patching that layer's attention output
+  at every position (exactly in one run: the projection's bias is a weight, the same in
+  both runs, so there is no bias term; design review, 28 December 2026); per-head shares
+  are **not** asserted to add up (a test with a fixture where they do not, so no later
+  code assumes it); the reverse patch on a site before the change moves the clean margin
+  by exactly 0; heads ablated through these hooks with
   zeros equal `Edits` zero ablation; batched equals one-at-a-time within the tolerance;
   no hook is left on the model after a map, a Stop or an exception.
 - **Server, checks** (`test_interventions_pairs.py`): every check's pass and failure,
@@ -721,19 +901,29 @@ session the owner allows and quotes it with the date; any that cannot be sourced
 
 1. **Hooks, metric and pair checks** (server). `hooks.py`, `metric.py`, `pairs.py`, the
    calculation object through `evaluation_admission` called from a test; the exactness
-   tests; the tolerance and the "told apart" threshold measured on fixture pairs and
-   recorded; the Medium limits and the archive question settled. No routes, no screen.
+   tests; the tolerance ε measured on fixture models of every preset and the test
+   1.0 ≥ 1,000·ε; the reverse patch and the head output difference; **Suggest a corrupted
+   prompt** as a function with its time on Small; `max_archive_bytes` at 96 MiB and the
+   refusal text in `inspect/checkpoint.py` naming the limit passed (design review, 28
+   December 2026). No routes, no screen.
 2. **The job, routes and records** (server). `jobs.py`, `routes.py`, `records.py`, the
    deletion kind, reset, `app.py`; the deadline measured on Medium at load 30 or more
    (needs a real if busy machine, not a quiet one); the web fixture and its drift test.
 3. **The screen** (web). Sections 1 to 7 and 9 against the fixture: the pair form and
-   checks, the flow diagram, the four maps, the readings, the ablation comparison, save;
+   checks, the flow diagram (the `threeRunsFlow.ts` adapter on `processFlow`), the
+   four maps (with `Heatmap`'s new `marks` prop), the readings, the ablation comparison,
+   save;
    nav, controls registry, glossary entries, links from the microscope and Explore,
    `e2e/interventions.spec.ts`.
 4. **The copying task** (server and web). `copying.py`, `/copying-dataset`, `/average`,
-   the probe and its time, section 8; the rules for any sentence naming a mechanism,
-   checked against attention patterns read through the microscope's own reader; the
-   slow-test decision. Needs real training runs (minutes each on a busy machine).
+   the probe and its time, section 8; the character tokeniser and the Train link with
+   seed; pairs with distinct first-half letters; the rules for any sentence naming a
+   mechanism, checked against attention patterns read through the microscope's own
+   reader; the slow-test decision. Needs real training runs through Train: both forms,
+   seeds 0, 1 and 2 (six runs; the probes took about 2.5 to 4 minutes for 2,000 Tiny
+   updates at load averages of 33 to 69, outside Train, so about 25 to 60 minutes in all,
+   to be measured through Train). A quiet machine is not needed: load changes the
+   time, not the weights; the thread count can change the last digits and is recorded.
 5. **Real runs and the guide** (docs and evidence). The runs listed under "Real runs",
    `interventionsEvidence.json`, `docs/concepts/activation-patching.md`, the section in
    `attribution-and-ablation.md`, `docs/CURRENT-STATE.md`, Map card; the acceptance
@@ -743,7 +933,12 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    with dates, or dropped; the mechanism names kept or removed accordingly.
 
 Order: 1, 2, then 3 and 4 in either order (3 needs only 2's fixture), then 5, then 6.
-Phase 6 can be skipped and the lesson stands on measurements alone.
+Phase 6 can be skipped and the lesson stands on measurements alone. **Outside order
+(design review, 28 December 2026):** phase 3 needs the flow design's phase 1 (the
+component) merged, and its lanes (the flow design's phase 4). If lanes are not merged when
+phase 3 starts, phase 3 builds the lane part of `processFlow/` to the flow design's types,
+reviewed against that design, rather than a drawing of its own; or phase 3 ships with the
+diagram's table twin only and the drawing follows. It never writes `ThreeRuns.tsx`.
 
 ## Decisions taken, for the owner to overrule
 
@@ -777,13 +972,31 @@ Phase 6 can be skipped and the lesson stands on measurements alone.
    model", because a person's guess of a single token is often several tokens under BPE.
 10. **Mechanism names on the page.** (a) Never; (b) only when phase 4's rule holds and
     phase 6 has quoted the source. **Taken: (b)**, else (a).
+11. **The reverse patch on two cells (design review, 28 December 2026).** (a) Clean into
+    corrupted only, and section 6 says only "copying it alone brings none of the answer
+    back"; (b) also the reverse direction for the at most two outlined cells, so the page
+    may say "the answer does not depend on that vector" when both directions are under
+    0.05. **Taken: (b)**: four extra runs make the lesson's central sentence true, and
+    decision 5 still holds for the maps.
+12. **Suggest a corrupted prompt (design review).** (a) Refusal only; (b) the bounded
+    one-token search of section 3, on any model. **Taken: (b)**. Without it, a person on a
+    prose-trained model may see only refusals and never reach a map of their own model.
+13. **Placement (design review).** `/intervene` in Look closer sits beside the Model
+    microscope, reads the same saves through the same slot, and is linked from it and
+    from Explore, so on its own terms it is right. The sibling designs differ: inference
+    internals proposes a new "Going deeper" group for all `lab-asr` lessons, while
+    evaluation, agent safety and distillation join their own subjects. **Recommendation:**
+    keep Look closer; if the coordinator of `lab-asr` makes a "Going deeper" group, this
+    lesson is the one whose subject is already a Look closer subject, and moving it would
+    split it from the microscope. The owner's call.
 
 ## What could not be established
 
 - Every outside claim above: no page was opened.
 - What a pair on the owner's own Small or Medium run on the built-in sample shows: no
   trained run was available to this agent (the owner's `data/` was not touched).
-- Whether `_observe_eval` reads a Medium full checkpoint, or only a snapshot.
+- (Settled in the design review: `_observe_eval` reads a Medium full checkpoint when its
+  caller passes a limit above the file's size; see "Which models".)
 - The tolerance between batched and one-at-a-time patching on Medium.
 - Whether GPT-2 files exist anywhere on this Mac outside `~/.cache/huggingface`.
 - How long a Medium map takes on a quiet machine (only a busy one was measured, with
