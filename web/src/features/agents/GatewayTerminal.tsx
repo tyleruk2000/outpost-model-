@@ -34,7 +34,7 @@ export function curlCommand(origin: string, gateway: GatewayOverview): string {
 export function GatewayTerminal({ gateway, origin }: { gateway: GatewayOverview; origin: string }) {
   const door = gateway.front_door;
   return <div className="ag-stack">
-    <p>The gateway is not only this page’s: any program can send an Ollama chat request to its front door, <code>{origin}{door.path}</code>, and get
+    <p>The gateway is not only this page’s: any program on this computer can send an Ollama chat request to its front door, <code>{origin}{door.path}</code>, and get
       Ollama’s reply back with the gateway’s headers. Every request on this page, and every request sent there, goes through the same code.</p>
     <details className="ag-block"><summary>The curl command</summary>
       <p className="ag-note">It sends the worked example as caller my-script, so it uses that caller’s own bucket, not the page’s, and shares the
