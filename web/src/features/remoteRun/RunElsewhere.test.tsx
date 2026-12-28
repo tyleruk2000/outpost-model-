@@ -5,9 +5,10 @@ import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
-import type { RemoteRunAdapters, RemoteRunExports } from "./api";
+import type { RemoteRunAdapters, RemoteRunExports, RemoteRunMistral } from "./api";
 import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
+import mistralFresh from "./fixtures/mistral-fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
 // The real route's reply on a fresh lab, 26 December 2026 (server/tests/test_remote_run_routes.py checks the route).
@@ -17,9 +18,12 @@ const PATH = "/api/remote-run/adapters";
 // the export section's own states are in ExportSection.test.tsx.
 const noExports = exportsEmpty as unknown as RemoteRunExports;
 const EXPORTS = "/api/remote-run/exports";
+// The Mistral route on a fresh lab, its machine-dependent values fixed (server/tests/test_remote_run_mistral.py checks it).
+const mistral = mistralFresh as unknown as RemoteRunMistral;
+const MISTRAL = "/api/remote-run/mistral";
 
 function mount(routes: Replies = {}) {
-  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, ...routes });
+  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, [MISTRAL]: { body: mistral }, ...routes });
   renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
   return net;
 }
@@ -48,35 +52,38 @@ it("shows the server's error with a retry", async () => {
   await waitFor(() => expect(net.mock.calls.length).toBeGreaterThan(calls));
 });
 
-it("says first, honestly, that nothing the lab trains can run there, then the smallest real path", async () => {
+it("says first that of what the lab trains only a Mistral adapter could run there, then the smallest real path", async () => {
   mount();
-  const answer = await screen.findByText("Nothing this lab trains today can run on Workers AI.");
+  const answer = await screen.findByText("Some adapters this lab trains could be exported for Workers AI.");
   await screen.findByText("No exports yet");
+  await screen.findByText("No Mistral runs yet");
   const headings = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
   // The empty states name themselves with their own headings (StateViews `Empty`).
   expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
+    "Mistral 7B on this computer", "No Mistral runs yet",
     "Export (local)", "No exports yet", "Deploy and compare (connects out)", "No export to deploy", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;
   expect(section).toHaveTextContent("4 models, as recorded from Cloudflare's pages on 26 December 2026");
-  expect(section).toHaveTextContent("The lab trains adapters for Qwen3-0.6B, GPT-2 or The lab's own GPT, and none of those is on the list.");
+  expect(section).toHaveTextContent("Of the bases the lab trains adapters for (Qwen3-0.6B, GPT-2, The lab's own GPT or Mistral 7B Instruct v0.2), only Mistral 7B Instruct v0.2 is on the list.");
   const path = within(section).getByRole("heading", { name: "The smallest real path" }).parentElement!;
   expect(path).toHaveTextContent("Mistral 7B Instruct v0.2, which Workers AI serves as @cf/mistral/mistral-7b-instruct-v0.2-lora");
-  expect(path).toHaveTextContent("The lab has no recipe or download for this model yet, so this is a later part of this lesson");
+  expect(path).toHaveTextContent("The lab makes one here: download the base, then run the training command, both under Mistral 7B on this computer, below.");
   expect(path).toHaveTextContent("Meets every stated rule (worked out, not measured)");
-  const checks = within(path).getByRole("table", { name: "Checks for A Mistral adapter (not yet possible here)" });
+  const checks = within(path).getByRole("table", { name: "Checks for A Mistral adapter" });
   expect(within(checks).getByRole("rowheader", { name: "File size" }).closest("tr")).toHaveTextContent("6,815,744 bytes of numbers (worked out)");
   expect(within(checks).getByRole("rowheader", { name: "Number type" }).closest("tr")).toHaveTextContent("Not stated by Cloudflare");
   await expectGlossaryAtFirstUseSoon();
 });
 
-it("lists every kind of adapter the lab trains, each refused for its base, with every check one disclosure away", async () => {
+it("lists every kind of adapter the lab trains, all but Mistral's refused for its base, with every check one disclosure away", async () => {
   const user = userEvent.setup();
   mount();
   const table = await screen.findByRole("table", { name: "The lab's adapters against Workers AI's rules" });
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows.map(row => within(row).getByRole("rowheader").textContent)).toEqual(
-    ["Chat lesson adapter", "Own chat examples adapter", "GPT-2 adapter", "Model tree adapter"]);
-  for (const row of rows) expect(row).toHaveTextContent("Cannot run there: wrong base");
+    ["Chat lesson adapter", "Own chat examples adapter", "GPT-2 adapter", "Model tree adapter", "Mistral adapter"]);
+  for (const row of rows.slice(0, 4)) expect(row).toHaveTextContent("Cannot run there: wrong base");
+  expect(rows[4]).toHaveTextContent("Meets every stated rule");
   expect(within(table).getByRole("link", { name: "Chat lesson adapter" })).toHaveAttribute("href", "/train/chat-tuning");
   const summary = screen.getByText("Every check for the chat lesson adapter");
   summary.focus();
@@ -156,7 +163,8 @@ it("names the saved copy of each page the quotations were checked against, witho
 
 it("shows no band while the record is not yet due", async () => {
   mount();
-  await screen.findByText("Nothing this lab trains today can run on Workers AI.");
+  await screen.findByText("Some adapters this lab trains could be exported for Workers AI.");
+  await screen.findByText("No Mistral runs yet");
   expect(screen.queryByRole("note")).not.toBeInTheDocument();
   expect(screen.getByText(/due for a fresh check by 26 March 2027/)).toBeInTheDocument();
 });

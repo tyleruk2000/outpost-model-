@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] }, "/api/deletions/outpost-chat-set": { body: [] }, "/api/deletions/outpost-chat-comparison": { body: [] }, "/api/deletions/knowledge-snapshot": { body: [] }, "/api/deletions/knowledge-search": { body: [] }, "/api/deletions/knowledge-comparison": { body: [] }, "/api/deletions/qwen-example-set": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/hub-lesson-download": { body: [] },"/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] }, "/api/deletions/remote-run-export": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] }, "/api/deletions/outpost-chat-set": { body: [] }, "/api/deletions/outpost-chat-comparison": { body: [] }, "/api/deletions/knowledge-snapshot": { body: [] }, "/api/deletions/knowledge-search": { body: [] }, "/api/deletions/knowledge-comparison": { body: [] }, "/api/deletions/qwen-example-set": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/hub-lesson-download": { body: [] },"/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] }, "/api/deletions/remote-run-export": { body: [] }, "/api/deletions/remote-run-mistral-files": { body: [] }, "/api/deletions/remote-run-mistral-run": { body: [] } };
 
 it("lists exports for Workers AI with where they were made, when they are sent, and that deleting one deletes nothing on Cloudflare", async () => {
   const row: CatalogueRow = { id: "a".repeat(32), name: "Export for Workers AI: Mistral adapter ffffffffffff, step 12", bytes: 6_833_000, used_by: [] };
@@ -23,6 +23,17 @@ it("lists exports for Workers AI with where they were made, when they are sent, 
   expect(group.getByText(/the adapter's numbers, learnt from the text it was trained on/)).toBeVisible();
   expect(group.getByRole("link", { name: "Train, Run elsewhere" })).toHaveAttribute("href", "/train/run-elsewhere");
   expect(group.getByRole("button", { name: `Delete: ${row.name}` })).toBeVisible();
+});
+
+it("lists Mistral's downloaded files with their size and where to download them again", async () => {
+  const row: CatalogueRow = { id: "Mistral-7B-Instruct-v0.2-f34bdf28", name: "Mistral 7B Instruct v0.2 model files (Mistral-7B-Instruct-v0.2-f34bdf28)", bytes: 14_485_829_002, used_by: [] };
+  fakeFetch({ ...empty, "/api/deletions/remote-run-mistral-files": { body: [row] } });
+  renderWithApp(<SavedRecords />);
+  const group = within(await screen.findByRole("region", { name: "Mistral 7B model files" }));
+  expect(await group.findByText(row.name)).toBeVisible();
+  expect(group.getByText(/Download them again from Train, Run elsewhere/)).toBeVisible();
+  expect(group.getByRole("button", { name: `Delete: ${row.name}` })).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "Mistral adapter runs" })).getByText("None saved now.")).toBeVisible();
 });
 
 it("shows each group with what it takes and what still uses it", async () => {

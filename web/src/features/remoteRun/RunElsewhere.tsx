@@ -1,8 +1,8 @@
 /**
- * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 to 3): could an
+ * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 to 4): could an
  * adapter trained here run on Cloudflare Workers AI? The answer comes first, then the
- * smallest real path, each kind of adapter the lab trains, the person's saved ones, the
- * local export (`ExportSection`), the deploy plan, deploy and comparison (`DeploySection`)
+ * smallest real path, each kind of adapter the lab trains, the person's saved ones,
+ * Mistral 7B's download and training commands (`MistralSection`), the local export (`ExportSection`), the deploy plan, deploy and comparison (`DeploySection`)
  * and the dated record of Cloudflare's rules every check rests on. The rules are a record
  * in the lab, read from Cloudflare's pages on one date; an export is written in the lab's
  * data folder. Only three presses in part 4 connect out, each with the person's own account
@@ -23,6 +23,7 @@ import {
 } from "./api";
 import { DeploySection } from "./DeploySection";
 import { ExportSection } from "./ExportSection";
+import { MistralSection } from "./MistralSection";
 import "./remoteRun.css";
 
 const OUTCOMES: Record<Outcome, string> = {
@@ -113,13 +114,15 @@ function Answer({ data }: { data: RemoteRunAdapters }) {
       was trained on. <GlossaryTerm term="Workers AI">Workers AI</GlossaryTerm>, Cloudflare's <GlossaryTerm term="Serverless inference">serverless
       inference</GlossaryTerm> service, applies adapters only to its own <GlossaryTerm term="Accepted base">accepted bases</GlossaryTerm>:
       {" "}{rules.accepted_bases.length} models, as recorded from Cloudflare's pages on {longDate(rules.read)}.
-      {data.can_any_run ? "" : ` The lab trains adapters for ${labBases(data.lab_kinds)}, and none of those is on the list.`}
+      {data.can_any_run
+        ? ` Of the bases the lab trains adapters for (${labBases(data.lab_kinds)}), only ${path.base} is on the list.`
+        : ` The lab trains adapters for ${labBases(data.lab_kinds)}, and none of those is on the list.`}
     </p>
     <div className="run-elsewhere__path">
       <h3>The smallest real path</h3>
       <p>
         Train an adapter on {path.base}{mistral ? <>, which Workers AI serves as <code>{mistral.model_id}</code></> : null}.
-        Its name says 7B, the smallest of the {rules.accepted_bases.length}. {path.made_in}, so this is a later part of this lesson, not something you can do today.
+        Its name says 7B, the smallest of the {rules.accepted_bases.length}. The lab makes one here: download the base, then run the training command, both under Mistral 7B on this computer, below.
       </p>
       <p><Verdict assessment={path.assessment} /> (worked out, not measured)</p>
       <Checks name={path.name} assessment={path.assessment} rules={rules} />
@@ -239,12 +242,13 @@ export function RunElsewhere({ navigation }: { navigation?: ReactNode }) {
     <Answer data={query.data} />
     <LabKinds data={query.data} />
     <Saved data={query.data} retry={() => void query.refetch()} />
+    <MistralSection />
     <ExportSection data={query.data} />
     <DeploySection data={query.data} />
     <Record rules={query.data.rules} />
   </>;
   return <Page title="Run an adapter elsewhere"
-    lede="Could an adapter trained here run on Cloudflare Workers AI? Checked against Cloudflare's published rules as recorded on one date. Only Send to Cloudflare, Run on Workers AI and Delete it on Cloudflare connect out, each when you press it, with your own Cloudflare account.">
+    lede="Could an adapter trained here run on Cloudflare Workers AI? Checked against Cloudflare's published rules as recorded on one date. Only Download Mistral 7B (to huggingface.co, with no account), Send to Cloudflare, Run on Workers AI and Delete it on Cloudflare connect out, each when you press it; the last three with your own Cloudflare account.">
     {navigation}
     <div className="run-elsewhere">{body}</div>
   </Page>;

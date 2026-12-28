@@ -79,3 +79,13 @@
 .run-elsewhere__buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .run-elsewhere__failure { display: grid; gap: var(--space-2); color: var(--status-danger-ink); }
 .run-elsewhere__reply { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Mistral 7B on this computer (phase 4): the download's state and the commands, which wrap at 390 px. */
+.run-elsewhere__download { display: grid; gap: var(--space-2); justify-items: start; }
+.run-elsewhere__state { font-weight: var(--weight-bold); }
+.run-elsewhere__state[data-state="ready"] { color: var(--status-ok-ink); }
+.run-elsewhere__state[data-state="problem"] { color: var(--status-danger-ink); }
+.run-elsewhere__command {
+  margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken);
+  font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere;
+}

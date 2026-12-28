@@ -9,6 +9,24 @@
    "connectsOut": false,
    "source": "server/modellab/remote_run/routes.py make_export; server/modellab/remote_run/export.py export, plan_files, _after; server/modellab/remote_run/peft_format.py write_safetensors"
   },
+  "remoteRun.mistral.download": {
+   "kind": "action",
+   "label": "Download Mistral 7B (14.5 GB)",
+   "does": "Downloads the 12 pinned files of Mistral 7B Instruct v0.2, 14.5 GB, from huggingface.co through Downloads, which shows the progress and can pause or cancel it. Refused before anything is queued if it would leave less than 25 GiB of disk free.",
+   "technical": "Each file is fetched from its address at revision f34bdf28 (a commit, never main), with its exact size and SHA-256, and no token or account. When all have arrived they are moved, not copied, into the lab's data folder, hashed again and published read-only with a receipt; a file that does not match publishes nothing.",
+   "undo": "Delete the files in Storage, under Other saved records.",
+   "connectsOut": "huggingface.co, for the 12 files of mistralai/Mistral-7B-Instruct-v0.2 at revision f34bdf28",
+   "source": "server/modellab/remote_run/mistral_assets.py MistralAssets.download, _publish; server/modellab/remote_run/mistral_manifest.json"
+  },
+  "remoteRun.mistral.retry": {
+   "kind": "action",
+   "label": "Try again",
+   "does": "Starts Mistral's download again after it did not finish: files already downloaded and checked are kept, the others are fetched again.",
+   "technical": "The same pinned addresses, sizes and SHA-256 as Download; a file Downloads still has, completed or needing attention, is reused or retried rather than fetched anew.",
+   "undo": "Cancel it in Downloads and tasks; delete published files in Storage.",
+   "connectsOut": "huggingface.co, for the files of mistralai/Mistral-7B-Instruct-v0.2 at revision f34bdf28 not yet downloaded",
+   "source": "server/modellab/remote_run/mistral_assets.py MistralAssets.download"
+  },
   "remoteRun.deploy.export": {
    "kind": "setting",
    "label": "Export to deploy",
