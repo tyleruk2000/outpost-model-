@@ -267,8 +267,8 @@ def check(case_set: object) -> Checked:
     """Every rule a set must keep, each refusal naming its field.
 
     A set holds 1 to 200 cases, no two with the same question (exact text, after
-    trimming) or the same id; at most 6 prompts with different ids; and is at most
-    256 KiB as UTF-8 JSON."""
+    trimming) or the same id; at most 6 prompts with different ids; its own judge prompts,
+    when it keeps any, by `judge.check_prompts`; and is at most 256 KiB as UTF-8 JSON."""
     refusals: list[Refusal] = []
 
     def refuse(field: str, message: str) -> None:
@@ -323,6 +323,10 @@ def check(case_set: object) -> Checked:
                 if prompt["id"] in prompt_ids:
                     refuse(f"prompts[{i}].id", f"another prompt already has the id {prompt['id']}")
                 prompt_ids.add(prompt["id"])
+
+    if "judge_prompts" in case_set:  # a set's own judge prompts (without them the shipped four are used)
+        from .judge import check_prompts  # here, as judge imports this module
+        refusals.extend(check_prompts(case_set["judge_prompts"]))
 
     try:
         size = len(json.dumps(case_set, ensure_ascii=False).encode("utf-8"))
