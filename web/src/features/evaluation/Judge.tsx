@@ -16,7 +16,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { ApiError } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -25,13 +24,14 @@ import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
-  callQuery, connect, isGoing, judgeReportQuery, overviewQuery, plan as makePlan, start, useRunPoll,
+  callQuery, connect, isGoing, judgeReportQuery, overviewQuery, plan as makePlan, resume, start, stop, useRunPoll,
   type CaseSet, type JudgeListed, type JudgePromptReport, type JudgePromptText, type JudgeReport, type JudgeSpec,
   type Overview, type RunState, type SetSummary,
 } from "./evaluationApi";
 import { judgePlanFlow, judgeRunFlow } from "./judgeFlow";
 import { sentInterval } from "./ScorerTable";
-import { judgeStatement, OUTCOME_WORDS, progressLine, runLabel, STATE_WORDS, VERDICT_WORDS } from "./evaluationWords";
+import { RunStatus } from "./Score";
+import { judgeStatement, OUTCOME_WORDS, runLabel, STATE_WORDS, VERDICT_WORDS } from "./evaluationWords";
 
 /** The shipped judge prompts, used when a set keeps none of its own (`judge.prompts_of`). */
 function judgePromptsOf(set: CaseSet, overview: Overview): JudgePromptText[] {
@@ -147,6 +147,13 @@ export function JudgeTab({ overview, chosen, set, cases, next }: {
     void client.invalidateQueries({ queryKey: overviewQuery.queryKey });
     requestAnimationFrame(() => line.current?.focus());
   } });
+  const focusLine = () => requestAnimationFrame(() => line.current?.focus());
+  const halt = useMutation({ mutationFn: (id: string) => stop(id), onSuccess: () => { poll.retry(); focusLine(); } });
+  const carryOn = useMutation({ mutationFn: (id: string) => resume(id), onSuccess: record => {
+    setShownRun(record.id);
+    void client.invalidateQueries({ queryKey: overviewQuery.queryKey });
+    focusLine();
+  } });
   const lastState = useRef<RunState | undefined>(undefined);
   useEffect(() => {
     const was = lastState.current;
@@ -216,11 +223,9 @@ export function JudgeTab({ overview, chosen, set, cases, next }: {
         <Explained id="evaluation.judge.run">{control => <label>Judge run shown<select {...control} value={runId ?? ""} onChange={e => setShownRun(e.target.value)}>
           {judgeRuns.map(r => <option key={r.id} value={r.id}>{runLabel(r)}: {STATE_WORDS[r.state].toLowerCase()}</option>)}</select></label>}</Explained>
       </div>}
-      <div className="ev-status" role="status" aria-live="polite" tabIndex={-1} ref={line}>
-        {view ? <>{STATE_WORDS[view.state]}. {progressLine(view.summary)}</> : judgeRuns.length ? null : "No judge run of this set yet."}
-      </div>
-      {view?.error && <ErrorState error={new ApiError({ status: 0, code: view.error.code, message: view.error.message, hint: view.error.hint ?? null })} />}
-      {poll.error != null && <ErrorState error={poll.error} retry={poll.retry} />}
+      {!judgeRuns.length && !runId && <p>No judge run of this set yet.</p>}
+      {runId && <RunStatus view={view} error={poll.error} retry={poll.retry} stopping={halt.isPending} onStop={() => halt.mutate(runId)}
+        onResume={() => carryOn.mutate(runId)} resuming={carryOn.isPending} actionError={halt.error ?? carryOn.error} line={line} />}
       <div className="ev-frame">
         {flow || (!!runId && !view)
           ? <ProcessFlow label={view ? "This judge run’s path: the replies chosen, the saved replies, the calls sent, the verdicts read and the comparison with the code scorer" : "The judge plan’s path, before anything is sent"}

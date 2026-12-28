@@ -166,7 +166,7 @@ function PlanResult({ query, ready }: { query: UseQueryResult<Awaited<ReturnType
 }
 
 /** The run's state, its progress line, Stop and Resume; the status line takes the focus after each press. */
-function RunStatus({ view, error, retry, stopping, onStop, onResume, resuming, actionError, line }: {
+export function RunStatus({ view, error, retry, stopping, onStop, onResume, resuming, actionError, line }: {
   view: ReturnType<typeof useRunPoll>["view"]; error: unknown; retry: () => void; stopping: boolean; onStop: () => void; onResume: () => void;
   resuming: boolean; actionError: unknown; line: React.RefObject<HTMLDivElement | null>;
 }) {

@@ -584,7 +584,7 @@ export const evaluationControls = {
     kind: "action",
     label: "Start the judge",
     does: "Starts the judge plan: each chosen reply asked of the judge model with each chosen prompt at each judge seed, the calls already saved answered from the saved replies.",
-    undo: "Stop it from the Score step's run controls; the replies saved so far are kept.",
+    undo: "Stop it below; the replies saved so far are kept, and Resume answers them from the saved replies.",
     connectsOut: "Yes: the Ollama service on this computer, for the judge calls not saved.",
     source: "server/modellab/evaluation/routes.py start; server/modellab/evaluation/runner.py EvaluationLab.start",
   },
