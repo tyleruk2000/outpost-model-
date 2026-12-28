@@ -183,10 +183,14 @@ what the method does:
   phase 1 computes exactly (design review, 28 December 2026: worked by the reviewer by
   summing the binomial over every k): "That 95 is an average over pass rates. With 5 to 40
   cases and a pass rate near 0 or 1, the share can be as low as 83 in 100; for pass rates
-  between 0.1 and 0.9 it stays above 89 in 100 at 5 cases and above 92 in 100 at 20." (The
-  reviewer's values: least coverage over all rates 0.833 at n = 5, 0.852 at n = 20 and 40;
-  over rates 0.1 to 0.9, 0.892, 0.926 and 0.928; a phase 1 test recomputes them and the
-  page quotes the test's numbers, not these.)
+  between 0.1 and 0.9 it stays above 89 in 100 at every size from 5 to 40 cases, and above
+  91 in 100 from 20 cases." (Corrected in the phase 1 review, 28 December 2026, from "above
+  92 in 100 at 20", which holds at 20 cases but not at 21 to 35. The exact least coverage,
+  `wilson_least_coverage`, over all rates: 0.832 at n = 5, 0.837 at n = 20 and 40, never
+  below 0.8315 for n = 5 to 40; over 0.1 to 0.9: 0.891 at 5, 0.926 at 20, 0.928 at 40, and
+  0.919 at 35, the least from 20 to 40. The design reviewer's grid gave 0.833, 0.852,
+  0.852 and 0.892, 0.926, 0.928. `test_wilson_least_coverage_at_every_size_from_5_to_40`
+  pins these; the page quotes the test's numbers.)
 - **Bootstrap interval**: "We drew 40 cases from your 40, with repeats allowed, 2,000 times
   and scored each draw from the replies already saved. The middle 95% of those 2,000 pass
   rates lie in this range. It shows how much the number moves when the cases change, and it
@@ -464,11 +468,11 @@ is and flagged "cut off" in the grid.
 | Figure | Formula, as computed | Known value the test checks | Too few |
 | --- | --- | --- | --- |
 | Pass rate | k / n over scored calls of one setting; "no answer found" counts as not right | 21 of 40 → 0.525 | n = 0: "nothing scored yet" |
-| Wilson 95% interval | centre (p + z²/2n)/(1 + z²/n), half-width z·√(p(1−p)/n + z²/4n²)/(1 + z²/n), z = 1.959963984540054; low and high clamped to [0, 1] (at k = 0 and k = n the formula gives 0 and 1 exactly in arithmetic, and the clamp keeps rounding from giving −1e-17). Applied to one call per case (the plan's first seed when there are several, said under it), because calls of one case at several seeds are not independent; for all seeds together the case bootstrap below is the picture | 5/5 → 0.5655 to 1; 3/5 → 0.2307 to 0.8824; 1/5 → 0.0362 to 0.6245; 0/5 → 0 to 0.4345; 0/20 → 0 to 0.1611; 20/20 → 0.8389 to 1; 21/40 → 0.3750 to 0.6706 (shown "0.37 to 0.67": 0.37497 rounds down); 146/200 → 0.6646 to 0.7868 (all checked by the reviewer, 28 December 2026). Coverage: a test sums the binomial exactly and asserts the least coverage over p in (0, 1) at n = 5, 20, 40 (reviewer: 0.833, 0.852, 0.852) and over p in [0.1, 0.9] (0.892, 0.926, 0.928), the numbers the page quotes | Computed from n = 1; shown with an interval from n = 5 (`MIN_N`, the shared rule below), counts alone below that and always beside it |
+| Wilson 95% interval | centre (p + z²/2n)/(1 + z²/n), half-width z·√(p(1−p)/n + z²/4n²)/(1 + z²/n), z = 1.959963984540054; low and high clamped to [0, 1] (at k = 0 and k = n the formula gives 0 and 1 exactly in arithmetic, and the clamp keeps rounding from giving −1e-17). Applied to one call per case (the plan's first seed when there are several, said under it), because calls of one case at several seeds are not independent; for all seeds together the case bootstrap below is the picture | 5/5 → 0.5655 to 1; 3/5 → 0.2307 to 0.8824; 1/5 → 0.0362 to 0.6245; 0/5 → 0 to 0.4345; 0/20 → 0 to 0.1611; 20/20 → 0.8389 to 1; 21/40 → 0.3750 to 0.6706 (shown "0.37 to 0.67": 0.37497 rounds down); 146/200 → 0.6646 to 0.7868 (all checked by the reviewer, 28 December 2026). Coverage: a test sums the binomial exactly and asserts the least coverage over p in (0, 1) at n = 5, 20, 40 (reviewer: 0.833, 0.852, 0.852; exact, as built: 0.832, 0.837, 0.837) and over p in [0.1, 0.9] (0.892, 0.926, 0.928; exact: 0.891, 0.926, 0.928, and 0.919 at n = 35), the numbers the page quotes | Computed from n = 1; shown with an interval from n = 5 (`MIN_N`, the shared rule below), counts alone below that and always beside it |
 | Bootstrap interval | Resample cases with replacement (2,000 draws, `random.Random(0)`), each case contributing all its seeds' outcomes; 2.5th and 97.5th percentiles by the nearest-rank rule: with the B = 2,000 values sorted ascending as v[1..B], low = v[⌈0.025·B⌉] = v[50] and high = v[⌈0.975·B⌉] = v[1950] (design review, 28 December 2026: so two builders get the same number). Never chooses a sentence | Deterministic for a fixed input (golden test); all-right input gives 1 to 1; on 200 cases at p = 0.5 it lies within 0.02 of Wilson (tolerance stated in the test) | Fewer than 10 cases: not drawn ("too few cases to resample; the formula's interval is shown") |
 | Exact paired test (McNemar) | b = only A right, c = only B right; p = min(1, 2·Σ_{i=0}^{min(b,c)} C(b+c, i)/2^{b+c}) | (6, 1) → 0.125; (2, 0) → 0.5; (5, 0) → 0.0625; (10, 4) → 0.1796; (3, 3) → 1 | b + c = 0: "the two settings agreed on every case" |
 | Coin simulation | 1,000 runs of b + c fair coins (`random.Random(0)`, one `random()` < 0.5 per coin), share with min(heads, tails) ≤ min(b, c) (two-sided, as the exact test) | A golden value for (10, 4) at seed 0, and within 0.04 of the exact 0.1796 (about 3.3 standard errors of a 1,000-run share; 0.03 was 2.5, too tight for a builder's different draw order; the reviewer's draw gave 0.201) | As above |
-| Paired difference and its interval (design review, 28 December 2026) | One seed, binary outcomes: d = (b − c)/n. Interval by Bonett and Price's adjusted Wald (2012 **[to be read and quoted with a date]**): p̃b = (b + 1)/(n + 2), p̃c = (c + 1)/(n + 2), d̃ = p̃b − p̃c, d̃ ± z·√((p̃b + p̃c − d̃²)/(n + 2)), clamped to [−1, 1]; the point shown is d, not d̃ | (4, 0, 40) → 0.1, −0.0154 to 0.2059; (6, 1, 40) → 0.125, −0.0162 to 0.2543; (9, 0, 40) → 0.225, 0.0737 to 0.3548; (16, 0, 20) → 0.8, 0.5025 to 0.9520; (0, 0, 20) → 0, −0.1260 to 0.1260. Coverage by simulation (seeded, 6,000 draws per point) at n = 10, 20, 40 over a grid of only-A and only-B shares: at least 0.93 (reviewer's least: 0.960, 0.953, 0.932). Why not the paired bootstrap: on (4, 0, 40) its percentile interval is 0.025 to 0.200, excluding zero, while the exact test gives p = 0.125; and scaling an exact interval for b of b + c covered the truth only 55% of the time when c's true share is 0 | n = 0: not shown; from n = 1 computed, shown from `MIN_N` |
+| Paired difference and its interval (design review, 28 December 2026) | One seed, binary outcomes: d = (b − c)/n. Interval by Bonett and Price's adjusted Wald (2012 **[to be read and quoted with a date]**): p̃b = (b + 1)/(n + 2), p̃c = (c + 1)/(n + 2), d̃ = p̃b − p̃c, d̃ ± z·√((p̃b + p̃c − d̃²)/(n + 2)), clamped to [−1, 1]; the point shown is d, not d̃ | (4, 0, 40) → 0.1, −0.0154 to 0.2059; (6, 1, 40) → 0.125, −0.0162 to 0.2543; (9, 0, 40) → 0.225, 0.0737 to 0.3548; (16, 0, 20) → 0.8, 0.5025 to 0.9520; (0, 0, 20) → 0, −0.1260 to 0.1260. Coverage by simulation (seeded, 6,000 draws per point) at n = 10, 20, 40 over a grid of only-A and only-B shares: at least 0.93 (reviewer's least: 0.960, 0.953, 0.932). Corrected in phase 1: summed exactly, it is at least 0.963, 0.957, 0.939 on that grid, but off it 0.891 at n = 10 (every case a disagreement, split evenly), 0.928 at n = 20 (only B 0.2) and 0.930 at n = 40, so no page may claim 0.93 for every pair of shares. Why not the paired bootstrap: on (4, 0, 40) its percentile interval is 0.025 to 0.200, excluding zero, while the exact test gives p = 0.125; and scaling an exact interval for b of b + c covered the truth only 55% of the time when c's true share is 0 | n = 0: not shown; from n = 1 computed, shown from `MIN_N` |
 | Paired difference in shares, several seeds | Mean over cases of (A's share right − B's share right); paired case bootstrap (2,000, `random.Random(0)`) | (21 − 12)/40 = 0.225 on a constructed table | Fewer than 10 cases: not drawn; never chooses a sentence |
 | Unpaired interval for a difference (Newcombe) | d − √((p₁−l₁)² + (u₂−p₂)²) to d + √((u₁−p₁)² + (p₂−l₂)²), from the two Wilson intervals | 56/70 against 48/80 → 0.2, 0.0524 to 0.3339 (Newcombe 1998's worked example **[to be read and quoted with a date]**; the value is what the formula gives) | As Wilson |
 | Interval width against N | Wilson width at k = round(pN) | At p = 0.5: N = 20 → 0.401, 100 → 0.192, 400 → 0.098 | — |
@@ -643,7 +647,9 @@ def paired_bootstrap(a: Sequence[Sequence[bool]], b: Sequence[Sequence[bool]], *
 ```
 
 The rest of the statistics table (power, variance, kappa, optimism) are in the same module
-but are the lesson's own; siblings use `rate`, `paired`, `wilson` and nothing else. Mapping
+but are the lesson's own; siblings use `rate`, `paired` (or, as built, `paired_counts`
+from four counts and `paired_shared` over the keys both settings have), `wilson`, and agent
+safety's `paired_power` beside a "cannot tell". Mapping
 to what the siblings asked for: agent safety's `rate(k, n, level)` is `rate` (its `shown`
 and the threshold are here, `MIN_N`); its `paired(a, b)` is `paired` (`b`, `c` are
 `only_a`, `only_b`); its "say lower only when the interval excludes zero" becomes "only when
@@ -1105,7 +1111,7 @@ Each is one builder and one reviewer, shippable and testable alone.
    expected, kind)` gives None for a scorer that does not apply (exact text on a number
    case, the three number scorers on a text case). "Answer:" is matched as the prompts
    write it (a lower-case "answer:" is not read); the tolerant line reads "Answer: 58
-   litres". Templates: `one-step` (63 different questions only), `two-steps`,
+   litres". Templates: `one-step` (61 usable questions only, see the review below), `two-steps`,
    `two-steps-removed` (the spike's); litres are drawn from 0.5, 1.5, 2 and 3 (not the
    spike's 1, which reads "1 litres") and plants that died from 2 to 5 (no "1 plants
    died"); a draw whose answer is not whole is drawn again. The shipped set uses the
@@ -1117,6 +1123,33 @@ Each is one builder and one reviewer, shippable and testable alone.
    prompt with replies up to 4,000. The judge prompts are the spike's, word for word,
    with named fields; where a set keeps its own judge prompts (at most 6) is left to
    phase 2's judge plan.
+
+   **Review of phases 1, 1b and 1c (28 December 2026, one reviewer, the three branches
+   merged into one).** Checked: `stats.py` against a third route (Wilson by bisection on the
+   score test at 3 of 10, 0 of 5, 21 of 40 and 146 of 200; the exact p as fractions, 4
+   against 0 → 1/8 and 9 against 2 → 67/1024; Bonett and Price for 7 and 2 of 40 in
+   fractions), all equal; the exhaustive verdict test's reference really is another method
+   (an interval in exact fractions and 40-digit decimals, and the exact p as the sum of
+   every split no more likely than the one seen); the two sides apply the rule in the same
+   order. Changed: (1) `known_values.json` is the source and
+   `server/tests/test_pass_rate_known_values.py` copies it byte for byte to the web
+   (`MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES=1`), failing when they differ, as the gateway
+   and edge fixtures do; it gained the web's two extra `rate` rows (0 of 0 repeats is
+   nothing scored; 4 of 4 seeds is too few) and the third-route values (3 of 10, 9 against
+   2, the tables 9 and 2 and 7 and 2 of 40, the first an `edge`); the web tests check every
+   `rate` row's ends against the file. (2) The Wilson coverage sentence above was corrected
+   (above 92 in 100 is not true from 21 to 35 cases). (3) `paired_shared(a, b)` pairs two
+   mappings over the keys both have (agent safety's "over seeds where both conditions
+   have an included run"). (4) `variance_split([])` says too few, not one seed. (5) The web
+   gained the `Paired` type (the server's dataclass as JSON), `pairedRow` for a difference
+   chart, `pairedCounts` ("Of 40 cases, steps alone was right on 4 and template alone on
+   0.") and an `outcome` word in `PairedNames` (default "right"; agent safety's
+   "steered"). (6) The prompts `example-line`, `steps` and `leaky` write "Answer: 42", and
+   the shipped set had 42 as the answer of `t008` and `h064`, so a model copying the
+   example line was right there by every scorer; the generator now draws again when the
+   answer is a number in a starter prompt's system text (`prompt_numbers()`), the shipped
+   set's pin changed, and `one-step` has 61 usable questions. (7) `evaluation` joined the
+   teaching packages of `test_docs.py` (docstrings, no black boxes).
 2. **Store, plan, runner and judge** (server only). `store.py`, `plan.py`, `runner.py`,
    `judge.py`, `report.py` against a fake Ollama (scripted replies, a slow one for the time
    limit, one that dies mid-run). Tests prove: keys equal the gateway's for the same body;
@@ -1228,10 +1261,13 @@ replacement, Variance, Metric.
 12. **The paired interval (design review, 28 December 2026).** (a) Bonett and Price's
     adjusted Wald, with the sentence needing the interval and the exact test to agree; (b)
     the paired bootstrap the draft had; (c) Newcombe's paired score interval or Tango's.
-    **Taken: (a)**: a closed formula, coverage at least 0.93 at n = 10 to 40 by the
-    reviewer's simulation, while (b) excludes zero at 4 against 0 disagreements of 40 where
+    **Taken: (a)**: a closed formula, coverage at least 0.93 at n = 10 to 40 on the
+    reviewer's grid (off that grid it falls to 0.891 at n = 10 and 0.928 at n = 20, summed
+    exactly in phase 1), while (b) excludes zero at 4 against 0 disagreements of 40 where
     the exact p is 0.125; (c) is better studied but needs an iterative or cubic solution
-    and is harder to show in a `CodeExcerpt`. Phase 1 reads and quotes the paper with a date.
+    and is harder to show in a `CodeExcerpt`. Phase 1 did not read the paper (no networked session): no one
+    has read it, the formula is the design's statement of it, and a later networked phase
+    reads and quotes it with a date before any page names the paper.
 13. **Who owns the shared pieces.** The statistics module and the pass-rate display
     (`PassRate`, `IntervalChart`, the words, the rule): this design, phases 1 and 1b. The
     run-driven flow diagram: the flow-diagrams design (`lab-e5i`); this lesson adapts to it.
