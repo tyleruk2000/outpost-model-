@@ -543,11 +543,18 @@ class StudentJobs:
         token = self.gate.claim("A student is being scored with the teacher")
         try:
             facts = describe(record["teacher"]["model"])  # by the press: the version and digest now
-            if facts.get("digest") != record["teacher"].get("digest") \
-                    or facts.get("version") != record["teacher"].get("version"):
-                raise _refused("distil_teacher_changed", "The teacher has changed since this student's set was made "
-                               "(Ollama's version or the model's digest is not the one recorded), so its scores would be "
-                               "another teacher's.", "Score it with the set's teacher, or write a new set.")
+            changed = []
+            if facts.get("version") != record["teacher"].get("version"):
+                changed.append(f"Ollama's version is {facts.get('version')} now; the set was written with "
+                               f"{record['teacher'].get('version')}")
+            if facts.get("digest") != record["teacher"].get("digest"):
+                changed.append(f"the model {record['teacher']['model']} is not the copy the set was written with (its "
+                               "digest differs)")
+            if changed:
+                raise _refused("distil_teacher_changed", "The teacher has changed since this student's set was made: "
+                               f"{'; '.join(changed)}. Its labels on the test split would be another teacher's.",
+                               "Score it with the set's Ollama and model if you can put them back; otherwise write a "
+                               "new set and train a student on it.")
             with self._lock:
                 if self._closed:
                     raise _closed()

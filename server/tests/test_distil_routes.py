@@ -584,6 +584,8 @@ def test_scoring_is_refused_before_training_ends_and_when_the_teacher_has_change
     fake.version = "0.41.0"
     changed = connected.client.post(f"/api/distil/students/{student_id}/evaluate", json={}, headers=world.PAGE)
     assert changed.status_code == 409 and error(changed)["code"] == "distil_teacher_changed"
+    assert "Ollama's version is 0.41.0 now; the set was written with 0.40.16" in error(changed)["message"]
+    assert "new set" in error(changed)["hint"]
     assert kept.read_test_reads(student_id) is None  # refused before the test split was opened
     assert connected.app.state.distil.gate.busy() is None and connected.app.state.distil.busy() is None
 
