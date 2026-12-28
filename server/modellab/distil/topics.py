@@ -210,6 +210,7 @@ def relabel(entering: list[Line], calls: dict, *, filter_on: bool = True) -> tup
     """`calls` maps a line's text to its labelling `teacher.Call`, or to None when the reply could not be read."""
     kept, removals = [], Removals()
     readable, kept_readings, disagreed, disagreed_kept, not_labelled, unreadable = [], [], 0, 0, 0, 0
+    disagreements: Counter = Counter()  # (written for, the teacher's label) -> lines
     for line in entering:
         if line.text not in calls:
             not_labelled += 1
@@ -224,6 +225,7 @@ def relabel(entering: list[Line], calls: dict, *, filter_on: bool = True) -> tup
         readable.append(reading)
         if call.label != line.group:
             disagreed += 1
+            disagreements[(line.group, call.label)] += 1
             if filter_on:
                 removals.add("disagrees with the label it was written for", line.text,
                              {"text": line.text, "written_for": line.group, "teacher": call.label})
@@ -241,7 +243,9 @@ def relabel(entering: list[Line], calls: dict, *, filter_on: bool = True) -> tup
                 figures={"filter": filter_on, "disagreed": disagreed, "disagreed_kept": disagreed_kept,
                          "not_labelled": not_labelled, "unreadable": unreadable, "certainty": certainty,
                          "mean_unmatched": statistics.fmean(r.unmatched for r in readable) if readable else None,
-                         "by_teacher_label": dict(Counter(line.label for line in kept))})
+                         "by_teacher_label": dict(Counter(line.label for line in kept)),
+                         # Every disagreement as [written for, the teacher's label, lines], so all can be shown.
+                         "disagreements": [[written, said, n] for (written, said), n in sorted(disagreements.items())]})
     return kept, step, certainty
 
 
@@ -394,11 +398,14 @@ def to_label(settings: dict, planned: list[PlannedCall], entries: list[dict], cl
 
 
 def clean(settings: dict, planned: list[PlannedCall], entries: list[dict], label_entries: list[dict],
-          cleaning: dict) -> tuple[dict, list[dict]]:
-    """The whole funnel from the two journals: its record (stages, counts, coverage) and the kept lines."""
+          cleaning: dict, *, calls: dict | None = None) -> tuple[dict, list[dict]]:
+    """The whole funnel from the two journals: its record (stages, counts, coverage) and the kept lines.
+
+    `calls` (text to a labelling result with `label` and `reading`) replaces the labelling
+    journal when given: the recorded set in the tests keeps the readings, not the replies."""
     chosen = _cleaning(cleaning)
     kept, steps, closest = _through_protect(settings, planned, entries, chosen)
-    calls = label_calls(settings["model"], label_entries)
+    calls = label_calls(settings["model"], label_entries) if calls is None else calls
     labelled, relabel_step, certainty = relabel(kept, calls, filter_on=chosen["relabel_filter"])
     balanced, balance_step = balance(labelled)
     train, held, split_step = split(balanced, settings["seed"])

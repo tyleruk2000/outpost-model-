@@ -1,0 +1,216 @@
+{
+ "about": "One real set made by distillation phase 2 (lab-asr.4) with the default plan, on the owner's Mac with other agents working: the journals compacted (each generation reply's text, each labelling reply's reading at the label's token) with the SHA-256 of every original reply. The full journals were not committed (their sizes are below).",
+ "set_id": "s-20261228-051601177-fa4217",
+ "settings": {
+  "model": "qwen3:1.7b",
+  "repeats": 8,
+  "count": 10,
+  "seed": 1,
+  "template": "Write {count} different short search queries that a person might type into the search box of an offline home emergency library when they need information about {label}: {description}. Write them {style}. Lower case, one per line, no numbering, nothing else.",
+  "temperature": 0.9,
+  "top_p": 0.95,
+  "num_predict": 400
+ },
+ "teacher": {
+  "model": "qwen3:1.7b",
+  "version": "0.40.16",
+  "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+  "parameter_count": 2031739904,
+  "family": "qwen3",
+  "parameter_size": "2.0B",
+  "quantization_level": "Q4_K_M",
+  "capabilities": [
+   "completion",
+   "tools",
+   "thinking"
+  ],
+  "memory": null,
+  "loaded": []
+ },
+ "runs": [
+  {
+   "started": "2026-12-28T05:16:01.178+00:00",
+   "ended": "2026-12-28T05:38:41.732+00:00",
+   "state": "complete",
+   "reason": null,
+   "load_start": {
+    "load_1m": 52.1,
+    "cores": 12
+   },
+   "load_end": {
+    "load_1m": 69.16,
+    "cores": 12
+   }
+  }
+ ],
+ "state": "complete",
+ "stages": [
+  {
+   "id": "plan",
+   "entered": 0,
+   "left": 336,
+   "removed": {}
+  },
+  {
+   "id": "generate",
+   "entered": 336,
+   "left": 3236,
+   "removed": {}
+  },
+  {
+   "id": "parse",
+   "entered": 3236,
+   "left": 2862,
+   "removed": {
+    "too long": 97,
+    "empty": 149,
+    "outside the alphabet": 35,
+    "preamble": 6,
+    "prompt echoed": 77,
+    "too many words": 10
+   }
+  },
+  {
+   "id": "exact",
+   "entered": 2862,
+   "left": 2246,
+   "removed": {
+    "repeat": 600,
+    "conflict": 16
+   }
+  },
+  {
+   "id": "near",
+   "entered": 2246,
+   "left": 1927,
+   "removed": {
+    "near repeat": 303,
+    "conflict": 16
+   }
+  },
+  {
+   "id": "protect",
+   "entered": 1927,
+   "left": 1923,
+   "removed": {
+    "close to a test query": 2,
+    "close to a development query": 2
+   }
+  },
+  {
+   "id": "relabel",
+   "entered": 1923,
+   "left": 1610,
+   "removed": {
+    "disagrees with the label it was written for": 291,
+    "unreadable": 22
+   }
+  },
+  {
+   "id": "balance",
+   "entered": 1610,
+   "left": 1188,
+   "removed": {
+    "over the cap for hazard": 150,
+    "over the cap for medical": 122,
+    "over the cap for water": 55,
+    "over the cap for contact": 43,
+    "over the cap for power": 52
+   }
+  },
+  {
+   "id": "split",
+   "entered": 1188,
+   "left": 1188,
+   "removed": {}
+  }
+ ],
+ "leakage": {
+  "removed": 4,
+  "test": 2,
+  "dev": 2,
+  "outside": 0
+ },
+ "certainty": {
+  "before": {
+   "readable": 1901,
+   "uncertain": 68,
+   "share": 0.03577064702788006,
+   "mean_entropy": 0.02802411975128333
+  },
+  "after": {
+   "readable": 1610,
+   "uncertain": 34,
+   "share": 0.02111801242236025,
+   "mean_entropy": 0.017393745052588876
+  },
+  "below": 0.9
+ },
+ "counts": {
+  "train": 1070,
+  "held": 118
+ },
+ "timing": {
+  "generation_lab_ms": {
+   "median": 1862.488,
+   "min": 360.08,
+   "max": 11813.18,
+   "n": 336
+  },
+  "generation_tokens_per_second": {
+   "median": 37.76785944170348,
+   "min": 30.681108456807074,
+   "max": 78.63867712269818,
+   "n": 336
+  },
+  "generation_eval_count": {
+   "median": 68.5,
+   "min": 18,
+   "max": 400,
+   "n": 336
+  },
+  "generation_load_ms": {
+   "median": 1.7528125,
+   "min": 0.803083,
+   "max": 2118.863417,
+   "n": 336
+  },
+  "labelling_lab_ms": {
+   "median": 306.623,
+   "min": 177.58,
+   "max": 906.39,
+   "n": 1923
+  },
+  "labelling_ollama_ms": {
+   "median": 254.558,
+   "min": 126.555,
+   "max": 501.315,
+   "n": 1923
+  },
+  "load_1m": {
+   "median": 77.76,
+   "min": 52.81,
+   "max": 85.39,
+   "n": 2259
+  },
+  "generation_seconds": 731.9894449999999,
+  "labelling_seconds": 597.8577610000001
+ },
+ "bytes": {
+  "plan.json": 1040,
+  "journal.jsonl": 491785,
+  "relabel.jsonl": 21930414,
+  "funnel.json": 15449,
+  "set.jsonl": 473909
+ },
+ "reply_bytes_max": {
+  "generation": 2367,
+  "labelling": 10826
+ },
+ "sha256": {
+  "journal.jsonl": "1b6aa6b63d63e9bf617278193dd26beaf8387529ac78fe0b0a26b7297663e2f2",
+  "relabel.jsonl": "3d1208e29d4ef8b3182024dc1e1d6b38478640e84e2f6ab34e599952f957cfd1",
+  "set.jsonl": "5c39b0db73f6b60f6c31be6ddae52659a5665a63a642099815ce075e10d6a25e"
+ },
+ "rows": 1188
+}

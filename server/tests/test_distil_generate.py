@@ -381,4 +381,4 @@ def test_a_silent_daemon_ends_a_call_as_not_answering_at_the_read_wait(silent):
 def test_the_overall_limit_ends_a_call_as_timed_out(silent):
     limits = dataclasses.replace(generate.ollama.DISTIL_GENERATE, read_seconds=20, overall_seconds=0.5)
     sent = generate.send(b"{}", limits)
-    assert sent.ended == "timed_out" and "within 4 minutes" in sent.error
+    assert sent.ended == "timed_out" and "within 2 minutes" in sent.error

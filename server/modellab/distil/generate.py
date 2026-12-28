@@ -59,9 +59,18 @@ from .store import SetStore, new_id
 THREAD = "distil-set"
 VERSION = 1
 FAILURES_IN_A_ROW = 3
-MAX_JOB_SECONDS = 90 * 60  # one run of a job (a start or a resume); then it stops as Stop does
-MAX_JOURNAL_BYTES = 16 * 1024 * 1024
-MAX_RELABEL_BYTES = 32 * 1024 * 1024
+# Re-set from the default set made on 28 December 2026 (336 generation calls, then 1,923
+# labelling calls, 22.7 minutes in all at a load average of 52 to 85 on 12 cores), by the
+# design's rules. One run of a job (a start or a resume) is three times the default plan's
+# time (68 minutes, rounded up), then it stops as Stop does.
+MAX_JOB_SECONDS = 70 * 60
+# The generation journal took 491,785 bytes for 336 calls (1.5 KB an entry, the largest
+# reply 2,367 bytes), so the most a set may plan (600 calls) needs about 1 MB: 4 MiB.
+MAX_JOURNAL_BYTES = 4 * 1024 * 1024
+# The labelling journal took 21,930,414 bytes for 1,923 calls (11.4 KB an entry: each reply
+# carries 20 alternatives at every position). The largest plan asks for 6,000 lines; if the
+# same share survived to be labelled (1,923 of 3,236), that is about 3,600 calls, 41 MB.
+MAX_RELABEL_BYTES = 48 * 1024 * 1024
 MAX_LINE_BYTES = 160 * 1024  # a 64 KiB reply, escaped as JSON text, and the entry's other fields
 MAX_SETS = 20
 MAX_SETS_BYTES = 256 * 1024 * 1024

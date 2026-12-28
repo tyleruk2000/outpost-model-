@@ -116,6 +116,7 @@ def test_relabel_keeps_the_teachers_label_and_drops_disagreements_and_unreadable
         "disagrees with the label it was written for": 1, "unreadable": 1, "not labelled": 1}
     disagree = next(row for row in step.removed if row["reason"].startswith("disagrees"))
     assert disagree["pairs"][0] == {"text": "tins of soup", "written_for": "water", "teacher": "food"}
+    assert step.figures["disagreements"] == [["water", "food", 1]]  # every one, not only three examples
     assert kept[0].distribution["water"] == pytest.approx(1.0, abs=1e-6)
     assert certainty["before"]["readable"] == 2 and certainty["after"]["readable"] == 1
 
