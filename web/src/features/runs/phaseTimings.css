@@ -1,10 +1,14 @@
 .phase-readout, .phase-chart, .compare-phases > section {
   min-inline-size: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   align-content: start;
 }
 .phase-readout p, .phase-chart figure, .compare-phases h3 { margin: 0; }
+/* At twice the text size on a phone, an auto column grew to its widest line and pushed the page sideways. */
+.phase-chart figure { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.phase-axis--ends > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .phase-average { font: var(--text-lg) var(--font-mono); }
 .phase-axis { color: var(--ink-2); font: var(--text-xs) var(--font-sans); font-variant-numeric: tabular-nums; }
 .phase-axis--ends { display: flex; justify-content: space-between; }

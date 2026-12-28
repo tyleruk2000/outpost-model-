@@ -33,8 +33,12 @@ export interface Place { layer: number; col: number }
 export interface Pass { edge: number; layer: number; col: number }
 /** One piece of a forward edge in the channel above layer `gap`, from a column of layer gap − 1 to one of layer gap. */
 export interface Segment { edge: number; gap: number; fromCol: number; toCol: number }
-/** A back edge's bracket in the gutter, from the earlier layer to the later. */
-export interface Loop { edge: number; fromLayer: number; toLayer: number; lane: number }
+/**
+ * A back edge's bracket in the gutter, from the earlier layer to the later. A lone loop whose rows
+ * leave a column free inside the grid takes the first such column (`beside`), next to its boxes:
+ * in the gutter, past a wider row further down, its arms stopped hundreds of pixels short of them.
+ */
+export interface Loop { edge: number; fromLayer: number; toLayer: number; lane: number; beside?: number }
 export interface NarrowLayer { layer: number; ids: string[]; grouped: boolean }
 
 export interface FlowLayout {
@@ -194,7 +198,7 @@ export function layoutFlow(nodes: readonly LayoutNode[], edges: readonly LayoutE
     .sort((a, b) => place[a]!.col - place[b]!.col || index.get(a)! - index.get(b)!));
 
   // 5. Loops: the shortest span innermost; ties in the adapter's order.
-  const loops = edges.map((edge, i) => ({ edge, i })).filter(({ edge }) => edge.back).map(({ edge, i }) => {
+  const loops: Loop[] = edges.map((edge, i) => ({ edge, i })).filter(({ edge }) => edge.back).map(({ edge, i }) => {
     const a = layerOf.get(edge.from)!, b = layerOf.get(edge.to)!;
     return { edge: i, fromLayer: Math.min(a, b), toLayer: Math.max(a, b) };
   }).sort((x, y) => (x.toLayer - x.fromLayer) - (y.toLayer - y.fromLayer) || x.edge - y.edge)
@@ -221,6 +225,17 @@ export function layoutFlow(nodes: readonly LayoutNode[], edges: readonly LayoutE
   }
 
   const cols = Math.max(1, ...Object.values(place).map(p => p.col + 1), ...passes.map(p => p.col + 1));
+  if (loops.length === 1) {
+    const loop = loops[0]!;
+    const within = (layer: number) => layer >= loop.fromLayer && layer <= loop.toLayer;
+    // Everything drawn in the loop's rows: its boxes, long edges' cells, and the channels (lines and labels) between them.
+    const used = Math.max(0,
+      ...Object.values(place).filter(p => within(p.layer)).map(p => p.col),
+      ...passes.filter(p => within(p.layer)).map(p => p.col),
+      ...segments.filter(s => s.gap > loop.fromLayer && s.gap <= loop.toLayer).flatMap(s => [s.fromCol, s.toCol]),
+      ...Object.entries(labelled).filter(([id]) => place[id]!.layer > loop.fromLayer && within(place[id]!.layer)).map(([, l]) => l.col));
+    if (used + 1 < cols) loops[0] = { ...loop, beside: used + 1 };
+  }
   return {
     layers, order: layers.flat(), place, passes, segments, loops, cols, labelled,
     narrow: layers.map((ids, layer) => ({ layer, ids, grouped: ids.length > 1 })),

@@ -21,6 +21,7 @@ import { runningComparison, savedComparison, savedQwenRun } from "./learn-lookup
 import { ownQwenSteps, type OwnQwenStage } from "./own-qwen-fixture";
 import * as workflows from "./workflows-fixture";
 import * as browser from "./browser-fixture";
+import { savedWordSearch, showAs } from "./knowledge-search-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
@@ -1031,5 +1032,24 @@ test("keeps a gateway request's flow within 390 px when text is wider, for every
     await check(`the flow of a request ${line.outcome} (${line.id})`);
   }
   expect([...outcomes].sort()).toEqual([...fixture.overview.outcomes].sort());
+  expect(wide).toEqual([]);
+});
+
+test("keeps a knowledge search's steps within 390 px when text is wider, for each kind of search", async ({ page, request }) => {
+  // A real word search; the encoder kinds draw that receipt with their own recorded steps and times
+  // (knowledge-search-fixture.ts), MiniLM's eight boxes the longest flow.
+  const id = await savedWordSearch(request);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  for (const kind of ["bm25", "scratch_encoder", "base_minilm"] as const) {
+    if (kind !== "bm25") await showAs(page, id, kind);
+    await page.goto(`/knowledge/searches/${id}`);
+    const steps = page.getByRole("group", { name: /^The steps this search ran: one tab stop/ });
+    await expect(steps.getByRole("button")).toHaveCount(kind === "bm25" ? 2 : kind === "scratch_encoder" ? 6 : 8);
+    await steps.getByRole("button").last().click();
+    await check(`/knowledge/searches, a ${kind} search's steps with a step open`);
+    await page.unrouteAll();
+  }
   expect(wide).toEqual([]);
 });

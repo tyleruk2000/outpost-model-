@@ -271,7 +271,7 @@ function Lanes({ lanes, across, many, base, chosen, tabStop, detailId, onChoose,
               const times = edge.times != null ? ` ${edge.times} ${edge.times === 1 ? "time" : "times"}` : "";
               const words = `${edge.taken === false ? "Did not go back" : edge.taken === null ? "Goes back" : `Went back${times}`} to ${labelOf(edge.to)}${edge.label ? `: ${edge.label}` : ""}`;
               return <p key={`loop-${loop.edge}`} className={`pf-loop pf-loop--${edge.taken === null ? "plan" : edge.taken ? "taken" : "untaken"}`} aria-hidden="true"
-                style={{ gridRow: `${row(loop.fromLayer)} / ${row(loop.toLayer) + 1}`, gridColumn: col0 + layout.cols + loop.lane + 1 }}>
+                style={{ gridRow: `${row(loop.fromLayer)} / ${row(loop.toLayer) + 1}`, gridColumn: col0 + (loop.beside ?? layout.cols + loop.lane) + 1 }}>
                 <span className="pf-loop__words">{words}</span>
               </p>;
             })}

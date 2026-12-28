@@ -147,6 +147,19 @@ describe("loops", () => {
       { edge: 3, fromLayer: 0, toLayer: 3, lane: 1 },
     ]);
   });
+
+  it("puts a lone loop beside its boxes when a wider row below leaves a column free in its rows", () => {
+    // a → b → c, back from c to a; c fans out to x, y, z below, so the grid is three columns wide.
+    const wide = layoutFlow(ids("a", "b", "c", "x", "y", "z"),
+      [e("a", "b"), e("b", "c"), e("c", "a", { back: true }), e("c", "x"), e("c", "y"), e("c", "z")]);
+    expect(wide.cols).toBe(3);
+    expect(wide.loops).toEqual([{ edge: 2, fromLayer: 0, toLayer: 2, lane: 0, beside: 1 }]);
+    // No column free in its rows (a chain one column wide): the gutter, as before.
+    expect(layoutFlow(ids("a", "b"), [e("a", "b"), e("b", "a", { back: true })]).loops[0]!.beside).toBeUndefined();
+    // Two loops keep their gutter lanes.
+    expect(layoutFlow(ids("a", "b", "c", "x", "y"), [e("a", "b"), e("b", "c"), e("c", "a", { back: true }), e("b", "a", { back: true }),
+      e("c", "x"), e("c", "y")]).loops.every(l => l.beside === undefined)).toBe(true);
+  });
 });
 
 describe("narrow form", () => {
