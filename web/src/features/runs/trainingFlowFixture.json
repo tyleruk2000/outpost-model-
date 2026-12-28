@@ -1,0 +1,811 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_training_flow_fixture.py): tiny GPT runs on the built-in sample trained through the real routes and read back as the run page reads them, cut to the fields the flow reads. Times are from the machine that made it. Remake it with MODELLAB_WRITE_TRAINING_FLOW_FIXTURE=1.",
+ "runs": {
+  "finished": {
+   "run": {
+    "id": "9238c4c7415a",
+    "kind": "gpt",
+    "status": "finished",
+    "step": 24,
+    "total_steps": 24,
+    "error": null,
+    "checkpoints": [
+     0,
+     12,
+     24
+    ],
+    "snapshots": [
+     5,
+     10,
+     15,
+     20
+    ],
+    "config": {
+     "steps": 24,
+     "eval_interval": 10,
+     "checkpoint_interval": 12,
+     "snapshot_interval": 5,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.018314838409424
+    },
+    {
+     "step": 3,
+     "loss": 3.9570000171661377
+    },
+    {
+     "step": 4,
+     "loss": 3.9004404544830322
+    },
+    {
+     "step": 5,
+     "loss": 3.8668086528778076
+    },
+    {
+     "step": 6,
+     "loss": 3.8331475257873535
+    },
+    {
+     "step": 7,
+     "loss": 3.8634326457977295
+    },
+    {
+     "step": 8,
+     "loss": 3.7793021202087402
+    },
+    {
+     "step": 9,
+     "loss": 3.728039503097534
+    },
+    {
+     "step": 10,
+     "loss": 3.6909406185150146
+    },
+    {
+     "step": 11,
+     "loss": 3.7029058933258057
+    },
+    {
+     "step": 12,
+     "loss": 3.6277599334716797
+    },
+    {
+     "step": 13,
+     "loss": 3.6476550102233887
+    },
+    {
+     "step": 14,
+     "loss": 3.6166272163391113
+    },
+    {
+     "step": 15,
+     "loss": 3.645334005355835
+    },
+    {
+     "step": 16,
+     "loss": 3.5853445529937744
+    },
+    {
+     "step": 17,
+     "loss": 3.61397647857666
+    },
+    {
+     "step": 18,
+     "loss": 3.541024684906006
+    },
+    {
+     "step": 19,
+     "loss": 3.566303253173828
+    },
+    {
+     "step": 20,
+     "loss": 3.545590877532959
+    },
+    {
+     "step": 21,
+     "loss": 3.544551134109497
+    },
+    {
+     "step": 22,
+     "loss": 3.571237802505493
+    },
+    {
+     "step": 23,
+     "loss": 3.497384548187256
+    },
+    {
+     "step": 24,
+     "loss": 3.5241270065307617
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.686050760746002,
+     "val_loss": 3.6837969779968263
+    },
+    {
+     "step": 20,
+     "train_loss": 3.545904552936554,
+     "val_loss": 3.544081974029541
+    },
+    {
+     "step": 24,
+     "train_loss": 3.5296117067337036,
+     "val_loss": 3.52786580324173
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0,
+     12,
+     24
+    ],
+    "snapshots": [
+     5,
+     10,
+     15,
+     20
+    ]
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.010873208288103342,
+      "transfer": 5.691824480891228e-05,
+      "forward": 0.10721933469176292,
+      "backward": 0.04136612452566624,
+      "optimiser": 0.02616854151710868,
+      "evaluation": 1.0511499578133225,
+      "checkpoint": 0.029775917064398527,
+      "snapshot": 0.035253291949629784,
+      "other": 0.0400881664827466
+     },
+     "elapsed_s": 1.3419514605775476
+    },
+    {
+     "start_step": 11,
+     "step": 12,
+     "steps": 2,
+     "seconds": {
+      "data": 0.00047229230403900146,
+      "transfer": 1.2208241969347e-05,
+      "forward": 0.0016534593887627125,
+      "backward": 0.00231841579079628,
+      "optimiser": 0.04069704236462712,
+      "evaluation": 0.0,
+      "checkpoint": 0.014725458808243275,
+      "snapshot": 0.0,
+      "other": 0.00295120757073164
+     },
+     "elapsed_s": 0.06283008446916938
+    },
+    {
+     "start_step": 13,
+     "step": 22,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0022063320502638817,
+      "transfer": 5.904119461774826e-05,
+      "forward": 0.020565377082675695,
+      "backward": 0.012366832233965397,
+      "optimiser": 0.052114625461399555,
+      "evaluation": 0.5417193751782179,
+      "checkpoint": 0.0,
+      "snapshot": 0.03000941826030612,
+      "other": 0.08621479012072086
+     },
+     "elapsed_s": 0.7452557915821671
+    },
+    {
+     "start_step": 23,
+     "step": 24,
+     "steps": 2,
+     "seconds": {
+      "data": 0.00048358412459492683,
+      "transfer": 1.3624783605337143e-05,
+      "forward": 0.0008395416662096977,
+      "backward": 0.0008091670460999012,
+      "optimiser": 0.0010587922297418118,
+      "evaluation": 0.26038337498903275,
+      "checkpoint": 0.03948783315718174,
+      "snapshot": 0.0,
+      "other": 0.008523165248334408
+     },
+     "elapsed_s": 0.31159908324480057
+    }
+   ]
+  },
+  "untimed": {
+   "run": {
+    "id": "31a0cd00ca3b",
+    "kind": "gpt",
+    "status": "finished",
+    "step": 24,
+    "total_steps": 24,
+    "error": null,
+    "checkpoints": [
+     12,
+     24
+    ],
+    "snapshots": [
+     5,
+     10,
+     15,
+     20
+    ],
+    "config": {
+     "steps": 24,
+     "eval_interval": 10,
+     "checkpoint_interval": 12,
+     "snapshot_interval": 5,
+     "measure_phases": false,
+     "save_initial": false,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.018314838409424
+    },
+    {
+     "step": 3,
+     "loss": 3.9570000171661377
+    },
+    {
+     "step": 4,
+     "loss": 3.9004404544830322
+    },
+    {
+     "step": 5,
+     "loss": 3.8668086528778076
+    },
+    {
+     "step": 6,
+     "loss": 3.8331475257873535
+    },
+    {
+     "step": 7,
+     "loss": 3.8634326457977295
+    },
+    {
+     "step": 8,
+     "loss": 3.7793021202087402
+    },
+    {
+     "step": 9,
+     "loss": 3.728039503097534
+    },
+    {
+     "step": 10,
+     "loss": 3.6909406185150146
+    },
+    {
+     "step": 11,
+     "loss": 3.7029058933258057
+    },
+    {
+     "step": 12,
+     "loss": 3.6277599334716797
+    },
+    {
+     "step": 13,
+     "loss": 3.6476550102233887
+    },
+    {
+     "step": 14,
+     "loss": 3.6166272163391113
+    },
+    {
+     "step": 15,
+     "loss": 3.645334005355835
+    },
+    {
+     "step": 16,
+     "loss": 3.5853445529937744
+    },
+    {
+     "step": 17,
+     "loss": 3.61397647857666
+    },
+    {
+     "step": 18,
+     "loss": 3.541024684906006
+    },
+    {
+     "step": 19,
+     "loss": 3.566303253173828
+    },
+    {
+     "step": 20,
+     "loss": 3.545590877532959
+    },
+    {
+     "step": 21,
+     "loss": 3.544551134109497
+    },
+    {
+     "step": 22,
+     "loss": 3.571237802505493
+    },
+    {
+     "step": 23,
+     "loss": 3.497384548187256
+    },
+    {
+     "step": 24,
+     "loss": 3.5241270065307617
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.686050760746002,
+     "val_loss": 3.6837969779968263
+    },
+    {
+     "step": 20,
+     "train_loss": 3.545904552936554,
+     "val_loss": 3.544081974029541
+    },
+    {
+     "step": 24,
+     "train_loss": 3.5296117067337036,
+     "val_loss": 3.52786580324173
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     12,
+     24
+    ],
+    "snapshots": [
+     5,
+     10,
+     15,
+     20
+    ]
+   },
+   "phases": []
+  },
+  "running": {
+   "run": {
+    "id": "4ad3a5dda14f",
+    "kind": "gpt",
+    "status": "running",
+    "step": 13,
+    "total_steps": 100000,
+    "error": null,
+    "checkpoints": [
+     0
+    ],
+    "snapshots": [],
+    "config": {
+     "steps": 100000,
+     "eval_interval": 10,
+     "checkpoint_interval": 50000,
+     "snapshot_interval": 0,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.0181708335876465
+    },
+    {
+     "step": 3,
+     "loss": 3.9562313556671143
+    },
+    {
+     "step": 4,
+     "loss": 3.8979392051696777
+    },
+    {
+     "step": 5,
+     "loss": 3.8617238998413086
+    },
+    {
+     "step": 6,
+     "loss": 3.824697732925415
+    },
+    {
+     "step": 7,
+     "loss": 3.8548359870910645
+    },
+    {
+     "step": 8,
+     "loss": 3.760615587234497
+    },
+    {
+     "step": 9,
+     "loss": 3.699028730392456
+    },
+    {
+     "step": 10,
+     "loss": 3.6534714698791504
+    },
+    {
+     "step": 11,
+     "loss": 3.6561520099639893
+    },
+    {
+     "step": 12,
+     "loss": 3.5576698780059814
+    },
+    {
+     "step": 13,
+     "loss": 3.5726170539855957
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.6371872663497924,
+     "val_loss": 3.634816026687622
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0
+    ],
+    "snapshots": []
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0022918740287423134,
+      "transfer": 5.8955512940883636e-05,
+      "forward": 0.01532983174547553,
+      "backward": 0.012199584860354662,
+      "optimiser": 0.008878873195499182,
+      "evaluation": 0.38608724996447563,
+      "checkpoint": 0.019558874890208244,
+      "snapshot": 0.0,
+      "other": 0.05676879733800888
+     },
+     "elapsed_s": 0.5011740415357053
+    }
+   ]
+  },
+  "paused": {
+   "run": {
+    "id": "4ad3a5dda14f",
+    "kind": "gpt",
+    "status": "paused",
+    "step": 13,
+    "total_steps": 100000,
+    "error": null,
+    "checkpoints": [
+     0
+    ],
+    "snapshots": [],
+    "config": {
+     "steps": 100000,
+     "eval_interval": 10,
+     "checkpoint_interval": 50000,
+     "snapshot_interval": 0,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.0181708335876465
+    },
+    {
+     "step": 3,
+     "loss": 3.9562313556671143
+    },
+    {
+     "step": 4,
+     "loss": 3.8979392051696777
+    },
+    {
+     "step": 5,
+     "loss": 3.8617238998413086
+    },
+    {
+     "step": 6,
+     "loss": 3.824697732925415
+    },
+    {
+     "step": 7,
+     "loss": 3.8548359870910645
+    },
+    {
+     "step": 8,
+     "loss": 3.760615587234497
+    },
+    {
+     "step": 9,
+     "loss": 3.699028730392456
+    },
+    {
+     "step": 10,
+     "loss": 3.6534714698791504
+    },
+    {
+     "step": 11,
+     "loss": 3.6561520099639893
+    },
+    {
+     "step": 12,
+     "loss": 3.5576698780059814
+    },
+    {
+     "step": 13,
+     "loss": 3.5726170539855957
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.6371872663497924,
+     "val_loss": 3.634816026687622
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0
+    ],
+    "snapshots": []
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0022918740287423134,
+      "transfer": 5.8955512940883636e-05,
+      "forward": 0.01532983174547553,
+      "backward": 0.012199584860354662,
+      "optimiser": 0.008878873195499182,
+      "evaluation": 0.38608724996447563,
+      "checkpoint": 0.019558874890208244,
+      "snapshot": 0.0,
+      "other": 0.05676879733800888
+     },
+     "elapsed_s": 0.5011740415357053
+    }
+   ]
+  },
+  "stopped": {
+   "run": {
+    "id": "4ad3a5dda14f",
+    "kind": "gpt",
+    "status": "stopped",
+    "step": 14,
+    "total_steps": 100000,
+    "error": null,
+    "checkpoints": [
+     0,
+     14
+    ],
+    "snapshots": [],
+    "config": {
+     "steps": 100000,
+     "eval_interval": 10,
+     "checkpoint_interval": 50000,
+     "snapshot_interval": 0,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.0181708335876465
+    },
+    {
+     "step": 3,
+     "loss": 3.9562313556671143
+    },
+    {
+     "step": 4,
+     "loss": 3.8979392051696777
+    },
+    {
+     "step": 5,
+     "loss": 3.8617238998413086
+    },
+    {
+     "step": 6,
+     "loss": 3.824697732925415
+    },
+    {
+     "step": 7,
+     "loss": 3.8548359870910645
+    },
+    {
+     "step": 8,
+     "loss": 3.760615587234497
+    },
+    {
+     "step": 9,
+     "loss": 3.699028730392456
+    },
+    {
+     "step": 10,
+     "loss": 3.6534714698791504
+    },
+    {
+     "step": 11,
+     "loss": 3.6561520099639893
+    },
+    {
+     "step": 12,
+     "loss": 3.5576698780059814
+    },
+    {
+     "step": 13,
+     "loss": 3.5726170539855957
+    },
+    {
+     "step": 14,
+     "loss": 3.5222814083099365
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.6371872663497924,
+     "val_loss": 3.634816026687622
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0,
+     14
+    ],
+    "snapshots": []
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0022918740287423134,
+      "transfer": 5.8955512940883636e-05,
+      "forward": 0.01532983174547553,
+      "backward": 0.012199584860354662,
+      "optimiser": 0.008878873195499182,
+      "evaluation": 0.38608724996447563,
+      "checkpoint": 0.019558874890208244,
+      "snapshot": 0.0,
+      "other": 0.05676879733800888
+     },
+     "elapsed_s": 0.5011740415357053
+    },
+    {
+     "start_step": 11,
+     "step": 14,
+     "steps": 4,
+     "seconds": {
+      "data": 0.0006939568556845188,
+      "transfer": 1.9167084246873856e-05,
+      "forward": 0.0028358325362205505,
+      "backward": 0.0038668750785291195,
+      "optimiser": 0.11092374986037612,
+      "evaluation": 0.0,
+      "checkpoint": 0.03983433311805129,
+      "snapshot": 0.0,
+      "other": 0.005404461640864611
+     },
+     "elapsed_s": 0.16357837617397308
+    }
+   ]
+  },
+  "failed": {
+   "run": {
+    "id": "185b0bb8e5c8",
+    "kind": "gpt",
+    "status": "failed",
+    "step": 7,
+    "total_steps": 24,
+    "error": {
+     "code": "training_failed",
+     "message": "Training failed: the token file went away",
+     "hint": "Look at the settings and start the run again; if it fails again, the lab's log has the details."
+    },
+    "checkpoints": [],
+    "snapshots": [
+     5
+    ],
+    "config": {
+     "steps": 24,
+     "eval_interval": 10,
+     "checkpoint_interval": 12,
+     "snapshot_interval": 5,
+     "measure_phases": true,
+     "save_initial": false,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.018314838409424
+    },
+    {
+     "step": 3,
+     "loss": 3.9570000171661377
+    },
+    {
+     "step": 4,
+     "loss": 3.9004404544830322
+    },
+    {
+     "step": 5,
+     "loss": 3.8668086528778076
+    },
+    {
+     "step": 6,
+     "loss": 3.8331475257873535
+    },
+    {
+     "step": 7,
+     "loss": 3.8634326457977295
+    }
+   ],
+   "evals": [],
+   "saved": {
+    "checkpoints": [],
+    "snapshots": [
+     5
+    ]
+   },
+   "phases": []
+  }
+ }
+}

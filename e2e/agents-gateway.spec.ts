@@ -114,7 +114,7 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await page.goto("/agents/gateway");
   await expect(page.getByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "7. The request log" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "8. The request log" })).toBeVisible();
   await expect(page.getByText("Nothing sent from this tab yet")).toBeVisible();
   await expect(page.getByText("No requests yet: send one").or(page.getByRole("table", { name: /^The request log, newest first/ }))).toBeVisible();
   // Opening the tab sends nothing but GETs, and nothing polls: no request at all while it sits open.
@@ -253,9 +253,10 @@ test("experiments, what counts as the same and the cost: a burst started by keyb
   const cost = page.getByRole("table", { name: /^What every request in the log cost/ });
   await page.getByRole("spinbutton", { name: "Price per million tokens read", exact: true }).fill("3");
   await page.getByRole("spinbutton", { name: "Price per million tokens written", exact: true }).fill("15");
-  await expect(cost).toContainText("Type both prices (numbers of zero or more) and the date you read them to see this");
+  await expect(cost).toContainText("Type both prices (numbers of zero or more), their currency and the date you read them to see this");
+  await page.getByRole("textbox", { name: "Currency of the prices", exact: true }).fill("USD");
   await page.getByLabel("The date you read the prices", { exact: true }).fill("2026-12-28");
-  await expect(cost.getByRole("columnheader", { name: /prices read 2026-12-28/ })).toBeVisible();
+  await expect(cost.getByRole("columnheader", { name: /in USD, prices read 2026-12-28/ })).toBeVisible();
   await expect(cost).not.toContainText("Type both prices");
   await expect(page.getByText("No pair of sends yet", { exact: true })).toBeVisible();
   await fits(page);
@@ -283,5 +284,34 @@ test("the log: where each line came from, page lines from the network said plain
   await expect(page.getByRole("button", { name: "Delete the gateway’s records", exact: true })).toBeVisible();
   expect(state.sent).toEqual([]);
   await fits(page);
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("the real runs and the same idea elsewhere: dated, with the machine's load, sources linked and reachable by keyboard, and every table fits", async ({ page, baseURL }) => {
+  const evidence = JSON.parse(readFileSync(new URL("../web/src/features/agents/gatewayEvidence.json", import.meta.url), "utf-8"));
+  const state = await guard(page, baseURL!);
+  await page.goto("/agents/gateway");
+  const measured = page.getByRole("region", { name: "6. Measured on a busy computer" });
+  await expect(measured).toContainText(`made once on ${evidence.about.date}`);
+  await expect(measured.getByRole("note")).toContainText(`between ${evidence.about.load.lowest} and ${evidence.about.load.highest}`);
+  for (const name of [/^One miss, then four hits/, /^Eight different questions/, /^The example sent straight to the fallback/]) {
+    await expect(measured.getByRole("table", { name })).toBeAttached();
+  }
+  const elsewhere = page.getByRole("region", { name: "10. The same idea elsewhere" });
+  const table = elsewhere.getByRole("table", { name: /^One row per idea/ });
+  await expect(table.getByRole("columnheader", { name: "Cloudflare AI Gateway, quoted" })).toBeAttached();
+  await expect(table.getByRole("link", { name: "Cloudflare AI Gateway: Caching" }).first())
+    .toHaveAttribute("href", "https://developers.cloudflare.com/ai-gateway/features/caching/");
+  // The quotations' links are reachable by keyboard: Tab from the section's heading reaches one.
+  await elsewhere.getByRole("heading", { name: "10. The same idea elsewhere" }).evaluate(h => { h.setAttribute("tabindex", "-1"); (h as HTMLElement).focus(); });
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await page.evaluate(() => (document.activeElement as HTMLAnchorElement | null)?.href?.startsWith("https://developers.cloudflare.com/") ?? false);
+  }
+  expect(reached).toBe(true);
+  await fits(page);
+  // Both sections are fixed content: they send nothing, and nothing outside the lab is fetched.
+  expect(state.anyPost).toEqual([]);
   expect(state.elsewhere).toEqual([]);
 });

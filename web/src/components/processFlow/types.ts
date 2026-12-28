@@ -60,6 +60,11 @@ export interface FlowNode {
   fanOut?: "all" | "one";
   /** A folded loop's step: how many times it ran. */
   rounds?: number;
+  /**
+   * What follows a step drawn with no arrow out of it, in words, in place of "The run ended
+   * here": a folded loop's side step, after which the loop carries on.
+   */
+  after?: string;
 }
 
 export interface FlowEdge {

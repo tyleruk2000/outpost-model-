@@ -113,11 +113,25 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Response and embedding cache
 
-**Not in the lab yet.** Keep an answer, or the numbers a search model worked out for a passage, the first time, and hand them back when the same request comes again.
+**Runs here.** Keep an answer, or the numbers a search model worked out for a passage, the first time, and hand them back when the same request comes again.
 
 - Real-world name: Response cache.
-- In the lab: The Knowledge-base lab encodes the question and every passage again for each search (`rank_dense` in `knowledge/dense.py`, `encode` in `knowledge/minilm_process.py`), and Chat and the chat API write every reply afresh.
+- Where: A gateway (`/agents/gateway`).
+- Needs: Ollama with two installed models, for a new request. The recorded runs show without it.
+- Measures: The gateway’s time for each request, hit or miss, and how many requests reached the model; the tab also shows real runs on a busy Mac, one miss and four hits, twice.
+- In the lab: Only the exact-match half, and only in the Agents lab’s gateway: a reply is kept under the SHA-256 of the model, its digest, the messages and the options, and nothing matches by meaning. The Knowledge-base lab still encodes every passage again for each search, and Chat writes every reply afresh.
 - Elsewhere: GPTCache, an open-source library, describes itself as a project for building a semantic cache that stores model responses. Source: [GPTCache README](https://github.com/zilliztech/GPTCache), read on 6 December 2026.
+
+### AI gateway
+
+**Runs here.** Send every model call through one place in front of the models, which keeps a record, answers repeats from a copy, refuses callers that ask too often, gives each request a time limit and tries another model when one fails.
+
+- Real-world name: AI gateway.
+- Where: A gateway (`/agents/gateway`).
+- Needs: Ollama with two installed models, for a new request. The recorded runs show without it.
+- Measures: For each request: the gateway’s time, the bucket’s permits before and after, cache hit or miss, each attempt’s time and how it ended, and Ollama’s counts; real runs of the cache, a burst, the fallback and a time limit are shown with the machine’s load.
+- In the lab: In the lab’s own server, in front of the Ollama on this computer, with one fallback between two local models; the lab’s other screens call Ollama directly. See [An AI gateway](concepts/an-ai-gateway.md).
+- Elsewhere: Cloudflare’s AI Gateway documentation names caching, rate limiting, request retries and model fallback among the features it offers. Source: [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/), read on 28 December 2026.
 
 ### Training in batches
 

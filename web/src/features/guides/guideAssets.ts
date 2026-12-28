@@ -15,6 +15,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/fleet/{protocol,peer_auth,send,run_limits,compare}.py",
   "../../../../server/modellab/mcp_server/{protocol,records}.py",
   "../../../../server/modellab/agents/code_mode/{interpreter,pattern}.py",
+  "../../../../server/modellab/agents/gateway/{request,bucket,core}.py",
   "../../../../examples/data_tools/spark/process.py",
   "../../../../examples/data_tools/delta/lesson.py",
   "../../../../examples/data_tools/mlflow/{record.py,serve.py}",

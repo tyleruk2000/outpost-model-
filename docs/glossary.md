@@ -79,7 +79,7 @@ The ordinary program around a model in an agent. It sends the requests, reads th
 
 ### AI gateway (gateway)
 
-One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly.
+One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly. Cloudflare's AI Gateway is a hosted one, whose documentation names "caching, rate limiting, as well as request retries, model fallback, and more" among its features (<https://developers.cloudflare.com/ai-gateway/>, read on 28 December 2026); LiteLLM's proxy is an open-source one. See [an AI gateway](concepts/an-ai-gateway.md).
 
 ### API token (Cloudflare API token)
 

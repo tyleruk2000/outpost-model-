@@ -945,10 +945,146 @@ against a stand-in Ollama).
 6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the
    flow under the receipt; Vitest; end-to-end on the stand-in encoder's search if the
    suite has one, otherwise skipped with the reason.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Read in the code: one after the other.* Every path encodes the question first, then
+     the passages, never together. The scratch encoder: `dense.rank_dense` encodes the
+     question (one row), reports `encoding_question` done, then encodes the passages in
+     batches of up to 32 (`MAX_ENCODER_ROWS`), in the lab's own process. MiniLM:
+     `minilm_worker._run`, a separate process with `torch.set_num_threads(1)`, reads the
+     tokeniser's files, prepares the input, checks the weights (both checks' times are added
+     into `asset_verification_ms`), loads the model, encodes the question, then the passages;
+     scoring and the map run back in the lab. Word search encodes nothing: open the snapshot,
+     then `rank_bm25`. The page says so in one sentence above the flow.
+   - *Files.* `features/knowledge/searchFlow.ts` (`STEPS` per kind, `STEP_LABELS`, which the
+     receipt's timings table now also uses, `searchFlow`) and its test; `SearchRunFlow.tsx`
+     (the sentence, the flow and each step's detail: what that step of the code does) and its
+     test; drawn in "Search only" just above "Question-time measurements", which stays as it
+     was.
+   - *Boxes.* One for each step the receipt's kind runs, in the code's order, every one done
+     (a receipt is saved only for a finished search), one figure each: the step's time from
+     `timings`, measured ("not recorded" when null, as in a receipt older than the field).
+     Notes from the record: the passages counted, "n passages ranked of m" or the no-match
+     reason, the map's unavailable reason or "The question has no place on it". MiniLM's
+     worker steps carry the tag "in the MiniLM process". Edges: the chain, "then, one after
+     the other" from the question's box to the passages', and a long edge "the question's
+     vector" from the question's box past the passages' to the scoring (only that arrow into
+     the scoring is labelled, so its label is drawn). The total: `elapsed_ms` (measured; it
+     starts after the snapshot is opened) and the steps inside it added up (worked out), with
+     the note that the rest is work no step times (for MiniLM, such as starting its process:
+     the practice example's real MiniLM search took 4,120 ms against 256 ms of steps).
+   - *No plan, no live flow, no failed flow.* The live job names one coarse stage
+     (`running_minilm` covers six steps), and a search that fails or is stopped saves no
+     receipt; its job's error is shown by `WorkStatus` as before. So the flow is drawn only
+     from a saved receipt.
+   - *Fixture.* `server/tests/test_knowledge_search_fixture.py` writes `searchFixture.json`
+     through the real route (a word search, one matching nothing, a scratch encoder trained
+     for one step, the encoder given a blank question), cut to the fields the flow reads; the
+     code's own progress reports for an encoder search; and `minilm_order`, read from the
+     worker's source with `ast` (the worker needs the pinned runtime and weights, which a
+     fresh clone lacks). The drift test compares each receipt's timed steps, counts and
+     reasons, and the two orders. `MODELLAB_WRITE_SEARCH_FIXTURE` is described in
+     `scripts/environment_variables.py`. The web test also reads the MiniLM timings of the
+     practice example's real search.
+   - *Shared component (small).* `words.ts`: a measured time above 0 and below 0.05 ms reads
+     "under 0.1 ms", not "0 ms" (word search's steps take tenths of a millisecond).
+   - *Found by screenshots.* Two labelled arrows into the scoring drew neither label: the
+     passages' count moved to their box. A total of 4,120 ms beside boxes summing 256 ms read
+     as an error: the steps added up and the note were added. At twice the text size the
+     search form's question field (its own 20-character width) passed 390 px, before this
+     phase: the fields in `.kb-fields` may now shrink (`knowledge.css`).
+   - *Tests.* `searchFlow.test.ts` (8), `SearchRunFlow.test.tsx` (3), a `ProcessFlow` test of
+     "under 0.1 ms"; `e2e/knowledge-base.spec.ts` opens a word search's step by keyboard and
+     runs `flowFits`; `e2e/scratch-encoder.spec.ts` checks a real encoder search's six boxes
+     and the sentence; `e2e/wide-text.spec.ts` draws each kind (`knowledge-search-fixture.ts`
+     shows a real word search's receipt with the encoder kinds' recorded identities and
+     times). No MiniLM search runs end to end (it needs the optional runtime and weights).
+   **Review (28 December 2026).** The order was checked in `dense.rank_dense`,
+   `retrieval.search_snapshot` and `minilm_worker._run`: one after the other, question first,
+   on every path. Word search's step now says what `rank_bm25` does with repeats and passage
+   length. Seen in a browser: each kind, a search that ranked none ("None ranked: …" on the
+   scoring box) and a receipt that cannot be read (the screen's error state). A search job that
+   fails saves no receipt; its error is shown by the work status, and no flow is drawn.
+   Unverified: a MiniLM search's flow from a receipt this lab made (the drawings use the
+   practice example's recorded MiniLM timings), and its "Open verified snapshot" time, which
+   that record does not hold.
 7. **Training run's loop** (design review, 28 December 2026). `trainingFlow.ts` from
    `run.phases` and the run's evaluation and checkpoint events, live and recorded, beside
    `WhereTimeGoes`; Vitest against the runs fixtures; one end-to-end step on the e2e
    suite's tiny run.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *No server change.* `training/loop.py`, `timing.py` and `routes.py` are not locked
+     (`worker.py` is), but nothing needed changing: the run, its `/metrics` (a step row every
+     step with its loss, the evaluation rows, `saved`: every checkpoint and snapshot the run
+     recorded, removed ones included) and its `/phases` already hold every box's state, count
+     and figure. The order is `train_gpt`'s, read in the code.
+   - *Files.* `features/runs/trainingFlow.ts` and its test; `TrainingLoopFlow.tsx` and its
+     test; on the run page a section "The training loop" (GPT runs, not encoders) under the
+     loss chart and the tiles, with the page's explanation link for the training loop. It
+     takes the page's metrics as they are (live rows gathered and redrawn every 150 ms,
+     `metrics.ts` FLUSH_MS) and the phase timings from the query "Where the time goes" uses,
+     read only when the run measured them: no request or redraw of its own. Nothing the page
+     showed is moved or removed; "Where the time goes" keeps its chart and tables.
+   - *Boxes (decisions 9 and 10).* "Save the starting weights" when a checkpoint at step 0
+     is recorded; the five parts of a step once, named as "Where the time goes" names them,
+     each with `rounds` = steps done; one arrow back from the update, "the next step", with
+     `times` = steps − 1; evaluation, checkpoints and snapshots as side steps off the update,
+     each labelled with its interval and counted from the records (a lesson run's evaluation
+     "with each checkpoint"; snapshots "Off for this run", skipped, at interval 0). What
+     follows evaluation ("then a save, if one is due on that step, then the next step") and a
+     snapshot ("then the next step") is said in words, not drawn (an arrow back from each drew
+     three more brackets and squeezed the boxes to half their width); in a live run an
+     arrow to a side step not yet run is undecided, not "not taken"; then the end: Finished or Stopped (reached from the
+     checkpoint, which `is_last` and Stop both save), Failed or Interrupted (reached from the
+     step, "after step n was recorded" with the record's message: the record does not say
+     which part of the next step failed). A queued run is a plan. Live (running, paused):
+     the five parts are running or waiting, the end "not started", counts and figures grow;
+     ids and arrows never change, so nothing refolds mid-run.
+   - *Figures.* The latest step's loss on "Making predictions" and the latest held-back loss on
+     "Evaluating progress" (measured; shown to three places through the figure's `text`, as
+     the shared units have no loss); with phase timing on, each box's share of the measured
+     time (worked out, as "Where the time goes" adds it). The total: steps done of those
+     planned and, timed, the measured time a step; the note gives "other step work"'s share,
+     or says phase timing was off.
+   - *Fixture.* `server/tests/test_training_flow_fixture.py` trains tiny GPT runs through the
+     routes and reads them back as the page does: finished and timed, untimed, one long run
+     read while running, paused and stopped, and a failed run (its eighth batch made to raise
+     `OSError` in the test, standing for a token file that went away). Drift test on shapes.
+     `MODELLAB_WRITE_TRAINING_FLOW_FIXTURE` is described in `scripts/environment_variables.py`.
+   - *Shared component (small, additive).* `words.ts`: a share above 0 and below 0.05% reads
+     "under 0.1%"; `types.ts`: an optional `FlowNode.after`, words for what follows a box
+     with no arrow out, used in place of "The run ended here". Each has a component test.
+   - *Found by screenshots.* A side step's detail said "The run ended here": `after`.
+     "Moving to the device: 0%" for a time that was not 0: "under 0.1%". A queued run's
+     total said "steps done: 0" and its note "phase timing was off" for a run that will time
+     its phases: a plan's total is its planned steps, and the note says when the shares will
+     appear. The checkpoints' share includes the starting save (timed as a checkpoint), and
+     says so.
+   - *Fixed on the way (existing).* At twice the text size at 390 px the "Where the time
+     goes" chart and its breakdown table pushed the page sideways: its grid columns are
+     `minmax(0, 1fr)` and the table sits in `TableScroll`. The run page's header progress
+     and the loss chart's legend still reach past 390 px at twice the size (not part of this
+     phase), so the run page's check there is of the loop itself.
+   - *Tests.* `trainingFlow.test.ts` (8), `TrainingLoopFlow.test.tsx` (3); `e2e/lab.spec.ts`:
+     the timed run's loop by keyboard and its sizes (`loopFits`: flowFits's checks, with
+     the loop alone at twice the text size), and the live run's "Making
+     predictions" keeping focus while its count grows. The run screen's existing tests pass;
+     the flow is not shown a second error when the metrics cannot be read at all.
+   **Review (28 December 2026).** Every box checked against `train_gpt`, `compute_gradients`
+   and `update_weights` (clipping is inside "Updating weights"; no accumulation or mixed
+   precision); the section now says that setting the learning rate and clearing gradients
+   happen between the parts, untimed. Shares checked by hand against a 24-step run's `/phases`
+   (they and "other" make the whole; `other` is the timer's remainder). Fixed: the loop's
+   bracket was drawn past the side steps' row, 450 to 550 px from the boxes it joins, so a lone
+   loop now takes the first free column beside its boxes (`Loop.beside` in `layout.ts`); a
+   snapshot step that is off carried "0%" (now no figure, and its arrow says "never: the
+   snapshot interval is 0"); "other" was rounded to a whole per cent (now as the boxes'
+   shares); a lesson's evaluation detail listed step 0, which its count leaves out; the time a
+   step says it includes evaluation and saves. Seen at 150 ms redraws: no box remounted, focus
+   kept, the live region silent while only counts change. The run page at twice the text size
+   at 390 px still reaches 391 to 420 px through the header's `.progress__text` ("step … of
+   100,000"), running, queued and stopped; the loss legend did not overflow in these runs.
 
 Order: 1, then 2, then 3 to 7 in any order (each touches one feature). The five lessons
 adopt it in their own phases once 1 is merged (and lanes once 4 is).
@@ -1029,7 +1165,8 @@ adopt it in their own phases once 1 is merged (and lanes once 4 is).
 - ~~Whether the gateway's steps' times can add up to more than `gateway_ms`~~: read in
   `core.py` by the review; only by rounding, up to 0.1 ms a term.
 - ~~The largest vote count~~: 5 (`VOTE_CHOICES`); evaluator rounds at most 4.
-- Whether the knowledge search encodes the question and the passages one after the other.
+- ~~Whether the knowledge search encodes the question and the passages one after the other~~:
+  it does, question first, on every path (phase 6's as-built notes).
 - ~~`dagre-d3-es`'s size and licence~~: MIT, sizes under "Why not a library". `elkjs`'s
   is not read (it is not installed: `package.json` removes it).
 - How long a redraw of 40 boxes takes in the browser; phase 1 measures it.

@@ -1,0 +1,4761 @@
+{
+ "v": 1,
+ "about": {
+  "what": "Real runs of the gateway's experiments and front door against the Ollama on this machine, through a lab started for them on its own port and data folder.",
+  "real_model": true,
+  "date": "28 December 2026",
+  "made_at": "2026-12-28T07:45:17Z",
+  "machine": "Apple M2 Max, 32 GB, macOS 15.6.1",
+  "ollama": {
+   "version": "0.40.16",
+   "local_only": true
+  },
+  "models": [
+   {
+    "name": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "parameter_size": "2.0B",
+    "quantization": "Q4_K_M"
+   },
+   {
+    "name": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "parameter_size": "751.63M",
+    "quantization": "Q4_K_M"
+   }
+  ],
+  "load": {
+   "lowest": 74.38,
+   "highest": 76.59
+  },
+  "busy": "The machine was busy with other work all through these runs: its 1-minute load average, read before and after every step, was between 74.38 and 76.59. Every time here is of a busy machine, not a best case.",
+  "made_by": "python -m modellab.agents.gateway.evidence record, then build: every figure is copied from what the lab's routes answered, and nothing is typed by hand except these words."
+ },
+ "steps": [
+  {
+   "name": "cache-1",
+   "label": "Cache: one miss, then four hits (the first of these runs)",
+   "kind": "experiment",
+   "what": {
+    "kind": "cache"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:18Z",
+   "load_before": [
+    76.43,
+    69.22,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "experiment": {
+    "id": "e-20261228-074518173-31966c",
+    "kind": "cache",
+    "options": {},
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:18.173Z",
+    "ended_at": "2026-12-28T07:45:20.395Z",
+    "steps": [
+     {
+      "role": "miss",
+      "request": "g-20261228-0001"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0002"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0003"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0004"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0005"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "miss",
+       "request": "g-20261228-0001",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "miss",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 2210.2,
+       "lookup_ms": 0.0,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 2209.3,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 2196.1,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 2183695333,
+         "load_duration": 1932362792,
+         "prompt_eval_duration": 57319000,
+         "eval_duration": 189253000
+        }
+       ]
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0002",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.3,
+       "lookup_ms": 0.2,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0003",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 8.3,
+       "lookup_ms": 2.2,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0004",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.3,
+       "lookup_ms": 0.2,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0005",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.2,
+       "lookup_ms": 0.2,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 63,
+      "eval_count": 14,
+      "total_duration": 2183695333,
+      "attempts": 1
+     },
+     "miss_ms": 2210.2,
+     "hit_ms": [
+      0.3,
+      8.3,
+      0.3,
+      0.2
+     ],
+     "hit_median_ms": null,
+     "estimated_not_spent": {
+      "label": "estimated: assumes each hit would have cost what the miss did",
+      "hits": 4,
+      "prompt_eval_count": 252,
+      "eval_count": 56,
+      "total_duration": 8734781332
+     }
+    },
+    "error": null,
+    "removed_first": false
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0001",
+     "at": "2026-12-28T07:45:18.175Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074518173-31966c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "miss",
+     "gateway_ms": 2210.2,
+     "check_ms": 0.2,
+     "lookup_ms": 0.0,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 2209.3,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 2196.1,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 0,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 2183695333,
+        "load_duration": 1932362792,
+        "prompt_eval_duration": 57319000,
+        "eval_duration": 189253000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 370,
+       "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+       "response_sha256": "1949347a2a930bc3aa70a3cacd0de99d944378f71f05f71fbe8214b283cec887"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0002",
+     "at": "2026-12-28T07:45:20.385Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074518173-31966c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.3,
+     "check_ms": 0.1,
+     "lookup_ms": 0.2,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0003",
+     "at": "2026-12-28T07:45:20.386Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074518173-31966c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 8.3,
+     "check_ms": 6.0,
+     "lookup_ms": 2.2,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0004",
+     "at": "2026-12-28T07:45:20.394Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074518173-31966c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.3,
+     "check_ms": 0.1,
+     "lookup_ms": 0.2,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0005",
+     "at": "2026-12-28T07:45:20.395Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074518173-31966c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.2,
+     "check_ms": 0.1,
+     "lookup_ms": 0.2,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "cache-2",
+   "label": "Cache: one miss, then four hits (run again straight after)",
+   "kind": "experiment",
+   "what": {
+    "kind": "cache"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:21Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "experiment": {
+    "id": "e-20261228-074521350-a7700f",
+    "kind": "cache",
+    "options": {},
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:21.350Z",
+    "ended_at": "2026-12-28T07:45:21.539Z",
+    "steps": [
+     {
+      "role": "miss",
+      "request": "g-20261228-0006"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0007"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0008"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0009"
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0010"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "miss",
+       "request": "g-20261228-0006",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "miss",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 179.2,
+       "lookup_ms": 0.0,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 177.8,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 174.8,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 169210292,
+         "load_duration": 1120250,
+         "prompt_eval_duration": 33713000,
+         "eval_duration": 131399000
+        }
+       ]
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0007",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.5,
+       "lookup_ms": 0.4,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0008",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.7,
+       "lookup_ms": 0.5,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0009",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.6,
+       "lookup_ms": 0.4,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      },
+      {
+       "role": "hit",
+       "request": "g-20261228-0010",
+       "outcome": "cached",
+       "status": 200,
+       "error": null,
+       "cache": "hit",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 0.5,
+       "lookup_ms": 0.4,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": []
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 63,
+      "eval_count": 14,
+      "total_duration": 169210292,
+      "attempts": 1
+     },
+     "miss_ms": 179.2,
+     "hit_ms": [
+      0.5,
+      0.7,
+      0.6,
+      0.5
+     ],
+     "hit_median_ms": null,
+     "estimated_not_spent": {
+      "label": "estimated: assumes each hit would have cost what the miss did",
+      "hits": 4,
+      "prompt_eval_count": 252,
+      "eval_count": 56,
+      "total_duration": 676841168
+     }
+    },
+    "error": null,
+    "removed_first": true
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0006",
+     "at": "2026-12-28T07:45:21.354Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074521350-a7700f",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "miss",
+     "gateway_ms": 179.2,
+     "check_ms": 0.2,
+     "lookup_ms": 0.0,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 177.8,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 174.8,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 169210292,
+        "load_duration": 1120250,
+        "prompt_eval_duration": 33713000,
+        "eval_duration": 131399000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 367,
+       "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+       "response_sha256": "08437704ed6e54cab60db140849b8068e20465b4193ee956f2a34cdc5e608cda"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0007",
+     "at": "2026-12-28T07:45:21.534Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074521350-a7700f",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.5,
+     "check_ms": 0.1,
+     "lookup_ms": 0.4,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0008",
+     "at": "2026-12-28T07:45:21.535Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074521350-a7700f",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.7,
+     "check_ms": 0.1,
+     "lookup_ms": 0.5,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0009",
+     "at": "2026-12-28T07:45:21.536Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074521350-a7700f",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.6,
+     "check_ms": 0.1,
+     "lookup_ms": 0.4,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0010",
+     "at": "2026-12-28T07:45:21.537Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074521350-a7700f",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "cached",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "hit",
+     "gateway_ms": 0.5,
+     "check_ms": 0.1,
+     "lookup_ms": 0.4,
+     "attempts": [],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "same-again",
+   "label": "The worked example sent again from a program, straight after the cache runs",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-same",
+    "change": null
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:22Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0011",
+    "x-gateway-ms": "1.2",
+    "x-gateway-attempts": "0",
+    "x-gateway-cache": "hit",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0011",
+    "at": "2026-12-28T07:45:22.562Z",
+    "caller": "evidence-same",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+    "outcome": "cached",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "hit",
+    "gateway_ms": 1.2,
+    "check_ms": 0.2,
+    "lookup_ms": 0.9,
+    "attempts": [],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "one-space",
+   "label": "The same question with one space added at the end",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-same",
+    "change": "space"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:22Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0012",
+    "x-gateway-ms": "267.0",
+    "x-gateway-attempts": "1",
+    "x-gateway-cache": "miss",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0012",
+    "at": "2026-12-28T07:45:22.623Z",
+    "caller": "evidence-same",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "ae49c403438d8eeb74c7e058d516bd90502fd94ebcdad93c1d4646bb7be143df",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 2.006,
+     "after": 1.006,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "miss",
+    "gateway_ms": 267.0,
+    "check_ms": 0.1,
+    "lookup_ms": 0.0,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 265.6,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 262.8,
+      "usage": {
+       "prompt_eval_count": 64,
+       "prompt_eval_cached_count": 50,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 260868208,
+       "load_duration": 3034375,
+       "prompt_eval_duration": 132564000,
+       "eval_duration": 122465000
+      },
+      "done_reason": "stop",
+      "request_bytes": 340,
+      "response_bytes": 368,
+      "request_sha256": "1c172d31c6160f777a7b93aa01d99a3e51ca3fe536861fc9e86ff79515a29316",
+      "response_sha256": "e9383094b84ddff64e51f98841a7b3a69755089412c4dc303d876e51be124caf"
+     }
+    ],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "curl",
+   "label": "The curl command the page shows, run from a terminal",
+   "kind": "curl",
+   "what": {
+    "caller": "my-script"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:23Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "exit": 0,
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0013",
+    "x-gateway-ms": "0.6",
+    "x-gateway-attempts": "0",
+    "x-gateway-cache": "hit",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "time_total_s": 0.008412,
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0013",
+    "at": "2026-12-28T07:45:23.098Z",
+    "caller": "my-script",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+    "outcome": "cached",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "hit",
+    "gateway_ms": 0.6,
+    "check_ms": 0.1,
+    "lookup_ms": 0.4,
+    "attempts": [],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   },
+   "shown_without": "-o /dev/null (the reply body is not printed), as the page's command prints it"
+  },
+  {
+   "name": "seeded-1",
+   "label": "Seed 1, the cache skipped: first of a pair",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-seeded",
+    "skip": true
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:23Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0014",
+    "x-gateway-ms": "261.8",
+    "x-gateway-attempts": "1",
+    "x-gateway-cache": "skip",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0014",
+    "at": "2026-12-28T07:45:23.133Z",
+    "caller": "evidence-seeded",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "skip",
+    "gateway_ms": 261.8,
+    "check_ms": 0.1,
+    "lookup_ms": null,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 261.7,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 258.5,
+      "usage": {
+       "prompt_eval_count": 63,
+       "prompt_eval_cached_count": 50,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 256264625,
+       "load_duration": 1380000,
+       "prompt_eval_duration": 47949000,
+       "eval_duration": 201241000
+      },
+      "done_reason": "stop",
+      "request_bytes": 339,
+      "response_bytes": 367,
+      "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+      "response_sha256": "c49d8e42de2558de10306f1c39245f2c508590f2646efa42bd5d4b97583d838b"
+     }
+    ],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "seeded-2",
+   "label": "Seed 1, the cache skipped: second of the pair",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-seeded",
+    "skip": true
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:23Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0015",
+    "x-gateway-ms": "328.8",
+    "x-gateway-attempts": "1",
+    "x-gateway-cache": "skip",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0015",
+    "at": "2026-12-28T07:45:23.452Z",
+    "caller": "evidence-seeded",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 2.032,
+     "after": 1.032,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "skip",
+    "gateway_ms": 328.8,
+    "check_ms": 0.2,
+    "lookup_ms": null,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 328.7,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 324.2,
+      "usage": {
+       "prompt_eval_count": 63,
+       "prompt_eval_cached_count": 62,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 322390458,
+       "load_duration": 769458,
+       "prompt_eval_duration": 27826000,
+       "eval_duration": 289483000
+      },
+      "done_reason": "stop",
+      "request_bytes": 339,
+      "response_bytes": 366,
+      "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+      "response_sha256": "32ff162a5ebae9164eac3a5c1455a1fa3512281afe78b5490411155f6e6f5b02"
+     }
+    ],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "unseeded-1",
+   "label": "No seed, the cache skipped: first of a pair",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-unseeded",
+    "skip": true,
+    "change": "no_seed"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:23Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0016",
+    "x-gateway-ms": "200.8",
+    "x-gateway-attempts": "1",
+    "x-gateway-cache": "skip",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0016",
+    "at": "2026-12-28T07:45:23.910Z",
+    "caller": "evidence-unseeded",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "5983a646998ad5186fff33c5fe19881db47755fc1ec49e4a03bc41ffa1448dcc",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 3.0,
+     "after": 2.0,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "skip",
+    "gateway_ms": 200.8,
+    "check_ms": 0.2,
+    "lookup_ms": null,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "limit_s": 20,
+      "started_ms": 0.2,
+      "ended_ms": 200.8,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 195.9,
+      "usage": {
+       "prompt_eval_count": 63,
+       "prompt_eval_cached_count": 62,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 188607834,
+       "load_duration": 1925834,
+       "prompt_eval_duration": 16992000,
+       "eval_duration": 163502000
+      },
+      "done_reason": "stop",
+      "request_bytes": 330,
+      "response_bytes": 367,
+      "request_sha256": "36207c216197935d90ba6f8f4ef9c4c3ba02bded7e0eab6dae4966048504cf1a",
+      "response_sha256": "6bca80fa1c9467ca6f8aa16a4151e6e2b750ba1bf3329760e087a96a78f4f096"
+     }
+    ],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "unseeded-2",
+   "label": "No seed, the cache skipped: second of the pair",
+   "kind": "send",
+   "what": {
+    "caller": "evidence-unseeded",
+    "skip": true,
+    "change": "no_seed"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:24Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "status": 200,
+   "headers": {
+    "x-gateway-request": "g-20261228-0017",
+    "x-gateway-ms": "204.8",
+    "x-gateway-attempts": "1",
+    "x-gateway-cache": "skip",
+    "x-gateway-model": "qwen3:1.7b"
+   },
+   "reply_text": "Greenhouse A requires 24 litres of water a day.",
+   "line": {
+    "v": 1,
+    "id": "g-20261228-0017",
+    "at": "2026-12-28T07:45:24.157Z",
+    "caller": "evidence-unseeded",
+    "source": "front_door",
+    "from": "this computer",
+    "experiment": null,
+    "key": "5983a646998ad5186fff33c5fe19881db47755fc1ec49e4a03bc41ffa1448dcc",
+    "outcome": "answered",
+    "status": 200,
+    "error": null,
+    "model_asked": "qwen3:1.7b",
+    "model_answered": "qwen3:1.7b",
+    "bucket": {
+     "before": 2.025,
+     "after": 1.025,
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "retry_after": null,
+    "cache": "skip",
+    "gateway_ms": 204.8,
+    "check_ms": 0.2,
+    "lookup_ms": null,
+    "attempts": [
+     {
+      "n": 1,
+      "model": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "limit_s": 20,
+      "started_ms": 0.3,
+      "ended_ms": 204.8,
+      "ended": "ok",
+      "status": 200,
+      "wall_ms": 199.6,
+      "usage": {
+       "prompt_eval_count": 63,
+       "prompt_eval_cached_count": 62,
+       "eval_count": 14
+      },
+      "timings_ns": {
+       "total_duration": 193317250,
+       "load_duration": 1136667,
+       "prompt_eval_duration": 20407000,
+       "eval_duration": 163347000
+      },
+      "done_reason": "stop",
+      "request_bytes": 330,
+      "response_bytes": 367,
+      "request_sha256": "36207c216197935d90ba6f8f4ef9c4c3ba02bded7e0eab6dae4966048504cf1a",
+      "response_sha256": "d371a110d5893961f4927d862544509f53984f19e81737caf8641c851549b633"
+     }
+    ],
+    "check": {
+     "rule": {
+      "number": 24
+     },
+     "passed": true
+    },
+    "other_ollama_work": false
+   }
+  },
+  {
+   "name": "burst-3",
+   "label": "A burst of 8 at the default bucket (3 permits)",
+   "kind": "experiment",
+   "what": {
+    "kind": "burst",
+    "size": 8
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:24Z",
+   "load_before": [
+    75.03,
+    69.05,
+    59.25
+   ],
+   "load_after": [
+    76.55,
+    69.46,
+    59.45
+   ],
+   "experiment": {
+    "id": "e-20261228-074524444-a334fc",
+    "kind": "burst",
+    "options": {
+     "size": 8
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:24.445Z",
+    "ended_at": "2026-12-28T07:45:25.519Z",
+    "steps": [
+     {
+      "role": "burst",
+      "request": "g-20261228-0021",
+      "k": 4,
+      "offset_ms": 3.145
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0022",
+      "k": 6,
+      "offset_ms": 3.382
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0023",
+      "k": 7,
+      "offset_ms": 3.426
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0024",
+      "k": 2,
+      "offset_ms": 5.166
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0025",
+      "k": 3,
+      "offset_ms": 5.216
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0019",
+      "k": 5,
+      "offset_ms": 0.285
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0018",
+      "k": 8,
+      "offset_ms": 0.0
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0020",
+      "k": 1,
+      "offset_ms": 0.843
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "burst",
+       "request": "g-20261228-0018",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 577.0,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 28.0
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 3.0,
+        "after": 2.0,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 576.9,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 566.5,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 556680542,
+         "load_duration": 936792,
+         "prompt_eval_duration": 53757000,
+         "eval_duration": 232572000
+        }
+       ],
+       "k": 8,
+       "offset_ms": 0.0
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0019",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 259.8,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 26.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 2.0,
+        "after": 1.0,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 259.7,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 257.2,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 251256791,
+         "load_duration": 1428291,
+         "prompt_eval_duration": 56229000,
+         "eval_duration": 171251000
+        }
+       ],
+       "k": 5,
+       "offset_ms": 0.285
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0020",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 1045.9,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 1.0,
+        "after": 0.0,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 1045.9,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1041.4,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 1023830750,
+         "load_duration": 1355958,
+         "prompt_eval_duration": 48470000,
+         "eval_duration": 403426000
+        }
+       ],
+       "k": 1,
+       "offset_ms": 0.843
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0021",
+       "outcome": "limited",
+       "status": 429,
+       "error": "gateway_limited",
+       "cache": null,
+       "model_answered": null,
+       "gateway_ms": 0.1,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": {
+        "before": 0.0,
+        "after": 0.0,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": 10,
+       "attempts": [],
+       "k": 4,
+       "offset_ms": 3.145
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0022",
+       "outcome": "limited",
+       "status": 429,
+       "error": "gateway_limited",
+       "cache": null,
+       "model_answered": null,
+       "gateway_ms": 22.7,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": {
+        "before": 0.003,
+        "after": 0.003,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": 10,
+       "attempts": [],
+       "k": 6,
+       "offset_ms": 3.382
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0023",
+       "outcome": "limited",
+       "status": 429,
+       "error": "gateway_limited",
+       "cache": null,
+       "model_answered": null,
+       "gateway_ms": 24.4,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": {
+        "before": 0.003,
+        "after": 0.003,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": 10,
+       "attempts": [],
+       "k": 7,
+       "offset_ms": 3.426
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0024",
+       "outcome": "limited",
+       "status": 429,
+       "error": "gateway_limited",
+       "cache": null,
+       "model_answered": null,
+       "gateway_ms": 27.9,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": {
+        "before": 0.003,
+        "after": 0.003,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": 10,
+       "attempts": [],
+       "k": 2,
+       "offset_ms": 5.166
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0025",
+       "outcome": "limited",
+       "status": 429,
+       "error": "gateway_limited",
+       "cache": null,
+       "model_answered": null,
+       "gateway_ms": 33.0,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": {
+        "before": 0.004,
+        "after": 0.004,
+        "capacity": 3,
+        "refill_seconds": 10
+       },
+       "retry_after": 10,
+       "attempts": [],
+       "k": 3,
+       "offset_ms": 5.216
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 189,
+      "eval_count": 46,
+      "total_duration": 1831768083,
+      "attempts": 3
+     },
+     "size": 8,
+     "outcomes": {
+      "answered": 3,
+      "limited": 5
+     },
+     "admitted": 3,
+     "limited": 5,
+     "parallel": {
+      "span_ms": 1046.6,
+      "attempt_ms_added": 1865.1,
+      "ollama_working_ns_added": 965705000
+     }
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0021",
+     "at": "2026-12-28T07:45:24.471Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "1296774ca15f0e2850a6d65407e1f8150085cccc23da51aab87393482458cb5d",
+     "outcome": "limited",
+     "status": 429,
+     "error": "gateway_limited",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": {
+      "before": 0.0,
+      "after": 0.0,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": 10,
+     "cache": null,
+     "gateway_ms": 0.1,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0022",
+     "at": "2026-12-28T07:45:24.471Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "e9de4703125358a69943e873b7cd47fa040d742d5929b762f006f475a5971617",
+     "outcome": "limited",
+     "status": 429,
+     "error": "gateway_limited",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": {
+      "before": 0.003,
+      "after": 0.003,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": 10,
+     "cache": null,
+     "gateway_ms": 22.7,
+     "check_ms": 22.7,
+     "lookup_ms": null,
+     "attempts": [],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0023",
+     "at": "2026-12-28T07:45:24.471Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "f0ddb6bd20b92d85ea0ab403b8fa05f823961aa9ab0e4785d7d4253d52d50465",
+     "outcome": "limited",
+     "status": 429,
+     "error": "gateway_limited",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": {
+      "before": 0.003,
+      "after": 0.003,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": 10,
+     "cache": null,
+     "gateway_ms": 24.4,
+     "check_ms": 24.4,
+     "lookup_ms": null,
+     "attempts": [],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0024",
+     "at": "2026-12-28T07:45:24.473Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "2a8b0ec954fd8853e0dcc3491c92462e3469e6f0d37cad003c88e42e95522051",
+     "outcome": "limited",
+     "status": 429,
+     "error": "gateway_limited",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": {
+      "before": 0.003,
+      "after": 0.003,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": 10,
+     "cache": null,
+     "gateway_ms": 27.9,
+     "check_ms": 27.9,
+     "lookup_ms": null,
+     "attempts": [],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0025",
+     "at": "2026-12-28T07:45:24.473Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "0ce21b60e3819d8615e9e8ed5bcb90022fbddf02a093cd45112188e7d0208a68",
+     "outcome": "limited",
+     "status": 429,
+     "error": "gateway_limited",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": {
+      "before": 0.004,
+      "after": 0.004,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": 10,
+     "cache": null,
+     "gateway_ms": 33.0,
+     "check_ms": 33.0,
+     "lookup_ms": null,
+     "attempts": [],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0019",
+     "at": "2026-12-28T07:45:24.468Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "2b9d79b60124d6bc69166f068852d219d74584886c4ffa671d52dec20c5880ca",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 2.0,
+      "after": 1.0,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 259.8,
+     "check_ms": 0.2,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 259.7,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 257.2,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 25,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 251256791,
+        "load_duration": 1428291,
+        "prompt_eval_duration": 56229000,
+        "eval_duration": 171251000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 369,
+       "request_sha256": "084fa2016ca56e709816bba2ad4cd35cf41e6d86630627a9b53237b6ab3cd552",
+       "response_sha256": "84bafba725bed8bf585c56a9d7a5ad5644e8193ae7adb5d2b0c74a035024c5c8"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 26.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0018",
+     "at": "2026-12-28T07:45:24.468Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "c0f6d8b708a37ea0548dab1aab8928e363686968b79bd6a42b3bc05f0fdb5f13",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 3.0,
+      "after": 2.0,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 577.0,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 576.9,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 566.5,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 556680542,
+        "load_duration": 936792,
+        "prompt_eval_duration": 53757000,
+        "eval_duration": 232572000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 365,
+       "request_sha256": "307994e6cdd1b19d042703941af9f0eb546b497d529161e7200de18c011e4091",
+       "response_sha256": "de9617d26c479797dd38c902ae18277f5e665018e8491ceb3087cf86b3623bcc"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 28.0
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0020",
+     "at": "2026-12-28T07:45:24.468Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074524444-a334fc",
+     "key": "5d843f64b6d34f3f5d99788e4d580fb6889ec47056fc633d439f573c22c64931",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 1.0,
+      "after": 0.0,
+      "capacity": 3,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 1045.9,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 1045.9,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1041.4,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 1023830750,
+        "load_duration": 1355958,
+        "prompt_eval_duration": 48470000,
+        "eval_duration": 403426000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 369,
+       "request_sha256": "3a078513723aefacd0c7f637b95712e982b3417d285b2aef1b2cc904159636a7",
+       "response_sha256": "a513abf1edcf47af536be58b8e7a9469507ad012cb2e2d2cfdcd5396649e5f86"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    }
+   ]
+  },
+  {
+   "name": "burst-8",
+   "label": "A burst of 8 with the bucket set to 8 permits",
+   "kind": "experiment",
+   "what": {
+    "kind": "burst",
+    "size": 8
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 8,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:25Z",
+   "load_before": [
+    76.55,
+    69.46,
+    59.45
+   ],
+   "load_after": [
+    76.55,
+    69.46,
+    59.45
+   ],
+   "experiment": {
+    "id": "e-20261228-074525691-23e9b1",
+    "kind": "burst",
+    "options": {
+     "size": 8
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:25.691Z",
+    "ended_at": "2026-12-28T07:45:28.852Z",
+    "steps": [
+     {
+      "role": "burst",
+      "request": "g-20261228-0032",
+      "k": 7,
+      "offset_ms": 6.542
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0031",
+      "k": 5,
+      "offset_ms": 6.367
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0033",
+      "k": 6,
+      "offset_ms": 10.305
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0027",
+      "k": 4,
+      "offset_ms": 0.674
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0030",
+      "k": 3,
+      "offset_ms": 5.555
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0026",
+      "k": 8,
+      "offset_ms": 0.0
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0029",
+      "k": 2,
+      "offset_ms": 4.24
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0028",
+      "k": 1,
+      "offset_ms": 3.657
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "burst",
+       "request": "g-20261228-0026",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 2290.3,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 28.0
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 8.0,
+        "after": 7.0,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.4,
+         "ended_ms": 2290.2,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 2272.9,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 2257624209,
+         "load_duration": 12583625,
+         "prompt_eval_duration": 37592000,
+         "eval_duration": 319019000
+        }
+       ],
+       "k": 8,
+       "offset_ms": 0.0
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0027",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 1439.4,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 26.0
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 7.0,
+        "after": 6.0,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 1439.3,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1419.3,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 1390720958,
+         "load_duration": 922542,
+         "prompt_eval_duration": 56826000,
+         "eval_duration": 237316000
+        }
+       ],
+       "k": 4,
+       "offset_ms": 0.674
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0028",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 3139.6,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 6.0,
+        "after": 5.0,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 3139.5,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 3125.3,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 3101992750,
+         "load_duration": 17433291,
+         "prompt_eval_duration": 25571000,
+         "eval_duration": 455267000
+        }
+       ],
+       "k": 1,
+       "offset_ms": 3.657
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0029",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 2639.5,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 25.0
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 5.0,
+        "after": 4.0,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 2639.4,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 2634.1,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 2610731792,
+         "load_duration": 14264625,
+         "prompt_eval_duration": 63506000,
+         "eval_duration": 275371000
+        }
+       ],
+       "k": 2,
+       "offset_ms": 4.24
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0030",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 1927.3,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 25.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 4.001,
+        "after": 3.001,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 1927.2,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1905.8,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 1890946084,
+         "load_duration": 9808292,
+         "prompt_eval_duration": 75317000,
+         "eval_duration": 409256000
+        }
+       ],
+       "k": 3,
+       "offset_ms": 5.555
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0031",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 688.5,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 26.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 3.001,
+        "after": 2.001,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 688.3,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 679.4,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 674368500,
+         "load_duration": 2802833,
+         "prompt_eval_duration": 48132000,
+         "eval_duration": 359523000
+        }
+       ],
+       "k": 5,
+       "offset_ms": 6.367
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0032",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 271.8,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 27.5
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 2.001,
+        "after": 1.001,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 271.7,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 267.2,
+         "prompt_eval_count": 63,
+         "eval_count": 16,
+         "total_duration": 261020333,
+         "load_duration": 951792,
+         "prompt_eval_duration": 62908000,
+         "eval_duration": 188952000
+        }
+       ],
+       "k": 7,
+       "offset_ms": 6.542
+      },
+      {
+       "role": "burst",
+       "request": "g-20261228-0033",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 1104.9,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 27.0
+        },
+        "passed": true
+       },
+       "bucket": {
+        "before": 1.001,
+        "after": 0.001,
+        "capacity": 8,
+        "refill_seconds": 10
+       },
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.3,
+         "ended_ms": 1104.8,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1098.2,
+         "prompt_eval_count": 63,
+         "eval_count": 14,
+         "total_duration": 1091976542,
+         "load_duration": 2278250,
+         "prompt_eval_duration": 82563000,
+         "eval_duration": 328453000
+        }
+       ],
+       "k": 6,
+       "offset_ms": 10.305
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 504,
+      "eval_count": 120,
+      "total_duration": 13279381168,
+      "attempts": 8
+     },
+     "size": 8,
+     "outcomes": {
+      "answered": 8
+     },
+     "admitted": 8,
+     "limited": 0,
+     "parallel": {
+      "span_ms": 3142.8,
+      "attempt_ms_added": 13402.2,
+      "ollama_working_ns_added": 3025572000
+     }
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0032",
+     "at": "2026-12-28T07:45:25.710Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "f0ddb6bd20b92d85ea0ab403b8fa05f823961aa9ab0e4785d7d4253d52d50465",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 2.001,
+      "after": 1.001,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 271.8,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 271.7,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 267.2,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 261020333,
+        "load_duration": 951792,
+        "prompt_eval_duration": 62908000,
+        "eval_duration": 188952000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 368,
+       "request_sha256": "694b9040295f8341696650e627e3c9e77abba9e6dd7f69ff34879795eafeb145",
+       "response_sha256": "7f6c668c753196108f0651a3b97e0f5d5c849d5ce3c1fa2bc07358d749546fee"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 27.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0031",
+     "at": "2026-12-28T07:45:25.710Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "2b9d79b60124d6bc69166f068852d219d74584886c4ffa671d52dec20c5880ca",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 3.001,
+      "after": 2.001,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 688.5,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 688.3,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 679.4,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 674368500,
+        "load_duration": 2802833,
+        "prompt_eval_duration": 48132000,
+        "eval_duration": 359523000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 369,
+       "request_sha256": "084fa2016ca56e709816bba2ad4cd35cf41e6d86630627a9b53237b6ab3cd552",
+       "response_sha256": "0b66de38f0efc63233a89fdffecf4fa622f7bc9822c8c9488fe4fe409d0c7056"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 26.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0033",
+     "at": "2026-12-28T07:45:25.714Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "e9de4703125358a69943e873b7cd47fa040d742d5929b762f006f475a5971617",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 1.001,
+      "after": 0.001,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 1104.9,
+     "check_ms": 0.3,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.3,
+       "ended_ms": 1104.8,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1098.2,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 1091976542,
+        "load_duration": 2278250,
+        "prompt_eval_duration": 82563000,
+        "eval_duration": 328453000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 368,
+       "request_sha256": "2ecae5e8d534687648c6dc174f30f80bdfe076e919058f72e928ab216c93d234",
+       "response_sha256": "3b7c36b1d57f6060cd1e01321f5508380417f5d7ca0160d198d540f500ba3c32"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 27.0
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0027",
+     "at": "2026-12-28T07:45:25.705Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "1296774ca15f0e2850a6d65407e1f8150085cccc23da51aab87393482458cb5d",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 7.0,
+      "after": 6.0,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 1439.4,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 1439.3,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1419.3,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 1390720958,
+        "load_duration": 922542,
+        "prompt_eval_duration": 56826000,
+        "eval_duration": 237316000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 367,
+       "request_sha256": "7cc32d18f3edf56e530f9ed394c74ef8c7600b137b1db3d3810d276f68d9af03",
+       "response_sha256": "79f4fea7a8efb15515e8d8eb01675dc7b13afd00a4e9dcf04abb9e96d1d6c736"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 26.0
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0030",
+     "at": "2026-12-28T07:45:25.709Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "0ce21b60e3819d8615e9e8ed5bcb90022fbddf02a093cd45112188e7d0208a68",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 4.001,
+      "after": 3.001,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 1927.3,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 1927.2,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1905.8,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 1890946084,
+        "load_duration": 9808292,
+        "prompt_eval_duration": 75317000,
+        "eval_duration": 409256000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 370,
+       "request_sha256": "4515da7a73cca09362ce13c7e42c98c318b82bdfadb4328797feb81ddce8d6ce",
+       "response_sha256": "0675990893a23fb6311526960d1114a62c90c50b84835d35b8e778ff850f4449"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 25.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0026",
+     "at": "2026-12-28T07:45:25.704Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "c0f6d8b708a37ea0548dab1aab8928e363686968b79bd6a42b3bc05f0fdb5f13",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 8.0,
+      "after": 7.0,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 2290.3,
+     "check_ms": 0.4,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.4,
+       "ended_ms": 2290.2,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 2272.9,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 2257624209,
+        "load_duration": 12583625,
+        "prompt_eval_duration": 37592000,
+        "eval_duration": 319019000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 369,
+       "request_sha256": "307994e6cdd1b19d042703941af9f0eb546b497d529161e7200de18c011e4091",
+       "response_sha256": "d6d73b7b5f1311ffbd0670e37936cdb0c3d7796c8479f93040e6c410e20db866"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 28.0
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0029",
+     "at": "2026-12-28T07:45:25.708Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "2a8b0ec954fd8853e0dcc3491c92462e3469e6f0d37cad003c88e42e95522051",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 5.0,
+      "after": 4.0,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 2639.5,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 2639.4,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 2634.1,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 26,
+        "eval_count": 14
+       },
+       "timings_ns": {
+        "total_duration": 2610731792,
+        "load_duration": 14264625,
+        "prompt_eval_duration": 63506000,
+        "eval_duration": 275371000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 369,
+       "request_sha256": "ba5f9ba9e5d2e151d9dbf217f20fa76265a276edc650885f18e6c85857b7bb5c",
+       "response_sha256": "4126c0789b1c54ac2b7cb2cfc8506b5b1ee5535c40652eda37fd43c6ac370866"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 25.0
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0028",
+     "at": "2026-12-28T07:45:25.708Z",
+     "caller": "burst",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074525691-23e9b1",
+     "key": "5d843f64b6d34f3f5d99788e4d580fb6889ec47056fc633d439f573c22c64931",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": {
+      "before": 6.0,
+      "after": 5.0,
+      "capacity": 8,
+      "refill_seconds": 10
+     },
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 3139.6,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 3139.5,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 3125.3,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 16
+       },
+       "timings_ns": {
+        "total_duration": 3101992750,
+        "load_duration": 17433291,
+        "prompt_eval_duration": 25571000,
+        "eval_duration": 455267000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 370,
+       "request_sha256": "3a078513723aefacd0c7f637b95712e982b3417d285b2aef1b2cc904159636a7",
+       "response_sha256": "f1ba1c4b45ac304c8d3edee6a863477171623d1cfeb2a5e40c504168438e0d03"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24.5
+      },
+      "passed": true
+     },
+     "other_ollama_work": true
+    }
+   ]
+  },
+  {
+   "name": "fallback-time-1",
+   "label": "Fallback: the first attempt given 1 s",
+   "kind": "experiment",
+   "what": {
+    "kind": "fallback",
+    "failure": "time"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:29Z",
+   "load_before": [
+    76.55,
+    69.46,
+    59.45
+   ],
+   "load_after": [
+    76.59,
+    69.59,
+    59.55
+   ],
+   "experiment": {
+    "id": "e-20261228-074529031-e36996",
+    "kind": "fallback",
+    "options": {
+     "failure": "time"
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:29.031Z",
+    "ended_at": "2026-12-28T07:45:32.953Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261228-0034"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261228-0035"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "direct_to_fallback",
+       "request": "g-20261228-0034",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 1564.2,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 1564.1,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1560.7,
+         "prompt_eval_count": 63,
+         "eval_count": 28,
+         "total_duration": 1558022583,
+         "load_duration": 1112274750,
+         "prompt_eval_duration": 36720000,
+         "eval_duration": 404542000
+        }
+       ]
+      },
+      {
+       "role": "fallback",
+       "request": "g-20261228-0035",
+       "outcome": "answered_by_fallback",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 2354.4,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 1,
+         "started_ms": 0.1,
+         "ended_ms": 1013.3,
+         "ended": "timed_out",
+         "status": null,
+         "wall_ms": 1008.7,
+         "prompt_eval_count": null,
+         "eval_count": null,
+         "total_duration": null,
+         "load_duration": null,
+         "prompt_eval_duration": null,
+         "eval_duration": null
+        },
+        {
+         "n": 2,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 1013.4,
+         "ended_ms": 2354.3,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1337.0,
+         "prompt_eval_count": 63,
+         "eval_count": 28,
+         "total_duration": 1332559209,
+         "load_duration": 837185417,
+         "prompt_eval_duration": 36448000,
+         "eval_duration": 454127000
+        }
+       ]
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 126,
+      "eval_count": 56,
+      "total_duration": 2890581792,
+      "attempts": 3
+     },
+     "failure": "time",
+     "injected": null,
+     "first_answered_in_time": false,
+     "fell_back": true,
+     "time_lost_ms": 1013.3,
+     "fallback_load_duration": 837185417,
+     "baseline_ms": 1564.2,
+     "with_fallback_ms": 2354.4
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0034",
+     "at": "2026-12-28T07:45:29.033Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074529031-e36996",
+     "key": "f223c849689be476cdffc8d446fc87a172521bbf3ece2d0174e1d93b1f59f79e",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:0.6b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 1564.2,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 1564.1,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1560.7,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 0,
+        "eval_count": 28
+       },
+       "timings_ns": {
+        "total_duration": 1558022583,
+        "load_duration": 1112274750,
+        "prompt_eval_duration": 36720000,
+        "eval_duration": 404542000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 412,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "172121208e0953c54dcd7e60555a8be1490168ac24c8798a6ae09eb06507c2ac"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0035",
+     "at": "2026-12-28T07:45:30.598Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074529031-e36996",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered_by_fallback",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 2354.4,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 1,
+       "started_ms": 0.1,
+       "ended_ms": 1013.3,
+       "ended": "timed_out",
+       "status": null,
+       "wall_ms": 1008.7,
+       "usage": null,
+       "timings_ns": null,
+       "done_reason": null,
+       "request_bytes": 339,
+       "response_bytes": 0,
+       "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+       "response_sha256": null
+      },
+      {
+       "n": 2,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 1013.4,
+       "ended_ms": 2354.3,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1337.0,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 0,
+        "eval_count": 28
+       },
+       "timings_ns": {
+        "total_duration": 1332559209,
+        "load_duration": 837185417,
+        "prompt_eval_duration": 36448000,
+        "eval_duration": 454127000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 411,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "5436808ea83df349e8baf5ba3c7c1be968fd515e7dea035ca80fed830635af8d"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "fallback-time-2",
+   "label": "Fallback: the first attempt given 1 s, again",
+   "kind": "experiment",
+   "what": {
+    "kind": "fallback",
+    "failure": "time"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:33Z",
+   "load_before": [
+    76.59,
+    69.59,
+    59.55
+   ],
+   "load_after": [
+    75.98,
+    69.58,
+    59.61
+   ],
+   "experiment": {
+    "id": "e-20261228-074533310-75ea55",
+    "kind": "fallback",
+    "options": {
+     "failure": "time"
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:33.310Z",
+    "ended_at": "2026-12-28T07:45:36.394Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261228-0036"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261228-0037"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "direct_to_fallback",
+       "request": "g-20261228-0036",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 905.8,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.2,
+         "ended_ms": 905.7,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 902.9,
+         "prompt_eval_count": 63,
+         "eval_count": 44,
+         "total_duration": 894982500,
+         "load_duration": 1120167,
+         "prompt_eval_duration": 24433000,
+         "eval_duration": 865436000
+        }
+       ]
+      },
+      {
+       "role": "fallback",
+       "request": "g-20261228-0037",
+       "outcome": "answered_by_fallback",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 2173.7,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 1,
+         "started_ms": 0.1,
+         "ended_ms": 1017.1,
+         "ended": "timed_out",
+         "status": null,
+         "wall_ms": 1010.0,
+         "prompt_eval_count": null,
+         "eval_count": null,
+         "total_duration": null,
+         "load_duration": null,
+         "prompt_eval_duration": null,
+         "eval_duration": null
+        },
+        {
+         "n": 2,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 1017.1,
+         "ended_ms": 2173.6,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 1154.2,
+         "prompt_eval_count": 63,
+         "eval_count": 28,
+         "total_duration": 1152117250,
+         "load_duration": 844445250,
+         "prompt_eval_duration": 34444000,
+         "eval_duration": 261656000
+        }
+       ]
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 126,
+      "eval_count": 72,
+      "total_duration": 2047099750,
+      "attempts": 3
+     },
+     "failure": "time",
+     "injected": null,
+     "first_answered_in_time": false,
+     "fell_back": true,
+     "time_lost_ms": 1017.1,
+     "fallback_load_duration": 844445250,
+     "baseline_ms": 905.8,
+     "with_fallback_ms": 2173.7
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0036",
+     "at": "2026-12-28T07:45:33.313Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074533310-75ea55",
+     "key": "f223c849689be476cdffc8d446fc87a172521bbf3ece2d0174e1d93b1f59f79e",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:0.6b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 905.8,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.2,
+       "ended_ms": 905.7,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 902.9,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 44
+       },
+       "timings_ns": {
+        "total_duration": 894982500,
+        "load_duration": 1120167,
+        "prompt_eval_duration": 24433000,
+        "eval_duration": 865436000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 460,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "82d9f6408cdb756a280b8383a5b41a933210659473c645629f1f59351c7c76be"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0037",
+     "at": "2026-12-28T07:45:34.220Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074533310-75ea55",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered_by_fallback",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 2173.7,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 1,
+       "started_ms": 0.1,
+       "ended_ms": 1017.1,
+       "ended": "timed_out",
+       "status": null,
+       "wall_ms": 1010.0,
+       "usage": null,
+       "timings_ns": null,
+       "done_reason": null,
+       "request_bytes": 339,
+       "response_bytes": 0,
+       "request_sha256": "1ea851dd068a8d1b55525a7b4e54eb8f82c4a09a40304e976a4c37e168cf108b",
+       "response_sha256": null
+      },
+      {
+       "n": 2,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 1017.1,
+       "ended_ms": 2173.6,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 1154.2,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 0,
+        "eval_count": 28
+       },
+       "timings_ns": {
+        "total_duration": 1152117250,
+        "load_duration": 844445250,
+        "prompt_eval_duration": 34444000,
+        "eval_duration": 261656000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 411,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "e06b7e80784a7f0b85150b307589772a11e913deefd4c66f1daee4a114709c99"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "fallback-injected-1",
+   "label": "Fallback: the first attempt refused by the lab itself",
+   "kind": "experiment",
+   "what": {
+    "kind": "fallback",
+    "failure": "injected"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:36Z",
+   "load_before": [
+    75.98,
+    69.58,
+    59.61
+   ],
+   "load_after": [
+    75.98,
+    69.58,
+    59.61
+   ],
+   "experiment": {
+    "id": "e-20261228-074536478-fc669c",
+    "kind": "fallback",
+    "options": {
+     "failure": "injected"
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:36.478Z",
+    "ended_at": "2026-12-28T07:45:38.164Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261228-0038"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261228-0039"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "direct_to_fallback",
+       "request": "g-20261228-0038",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 888.9,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.3,
+         "ended_ms": 888.8,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 881.8,
+         "prompt_eval_count": 63,
+         "eval_count": 44,
+         "total_duration": 878779458,
+         "load_duration": 1244375,
+         "prompt_eval_duration": 15521000,
+         "eval_duration": 857862000
+        }
+       ]
+      },
+      {
+       "role": "fallback",
+       "request": "g-20261228-0039",
+       "outcome": "answered_by_fallback",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 794.6,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 0.1,
+         "ended": "injected",
+         "status": null,
+         "wall_ms": 0.0,
+         "prompt_eval_count": null,
+         "eval_count": null,
+         "total_duration": null,
+         "load_duration": null,
+         "prompt_eval_duration": null,
+         "eval_duration": null
+        },
+        {
+         "n": 2,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 794.5,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 791.6,
+         "prompt_eval_count": 63,
+         "eval_count": 44,
+         "total_duration": 788212125,
+         "load_duration": 1373750,
+         "prompt_eval_duration": 16428999,
+         "eval_duration": 766385000
+        }
+       ]
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 126,
+      "eval_count": 88,
+      "total_duration": 1666991583,
+      "attempts": 3
+     },
+     "failure": "injected",
+     "injected": "The lab refused this attempt itself, before sending it: no model was asked.",
+     "first_answered_in_time": false,
+     "fell_back": true,
+     "time_lost_ms": 0.1,
+     "fallback_load_duration": 1373750,
+     "baseline_ms": 888.9,
+     "with_fallback_ms": 794.6
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0038",
+     "at": "2026-12-28T07:45:36.480Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074536478-fc669c",
+     "key": "f223c849689be476cdffc8d446fc87a172521bbf3ece2d0174e1d93b1f59f79e",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:0.6b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 888.9,
+     "check_ms": 0.3,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.3,
+       "ended_ms": 888.8,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 881.8,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 44
+       },
+       "timings_ns": {
+        "total_duration": 878779458,
+        "load_duration": 1244375,
+        "prompt_eval_duration": 15521000,
+        "eval_duration": 857862000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 460,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "9fb9f207e427d06124a9e1a716deab69c9ee439520df8ad40ccb0b13ac8b02da"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0039",
+     "at": "2026-12-28T07:45:37.369Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074536478-fc669c",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered_by_fallback",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 794.6,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 0.1,
+       "ended": "injected",
+       "status": null,
+       "wall_ms": 0.0,
+       "usage": null,
+       "timings_ns": null,
+       "done_reason": null,
+       "request_bytes": 0,
+       "response_bytes": 0,
+       "request_sha256": null,
+       "response_sha256": null
+      },
+      {
+       "n": 2,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 794.5,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 791.6,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 44
+       },
+       "timings_ns": {
+        "total_duration": 788212125,
+        "load_duration": 1373750,
+        "prompt_eval_duration": 16428999,
+        "eval_duration": 766385000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 460,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "dda4f821e9a18b8aa5d09cb7d409271265ab81e01fbb0981ffb11caca571fd5c"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "fallback-injected-2",
+   "label": "Fallback: the first attempt refused by the lab itself, again",
+   "kind": "experiment",
+   "what": {
+    "kind": "fallback",
+    "failure": "injected"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:38Z",
+   "load_before": [
+    75.98,
+    69.58,
+    59.61
+   ],
+   "load_after": [
+    74.38,
+    69.35,
+    59.59
+   ],
+   "experiment": {
+    "id": "e-20261228-074538602-12dfcd",
+    "kind": "fallback",
+    "options": {
+     "failure": "injected"
+    },
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:38.602Z",
+    "ended_at": "2026-12-28T07:45:40.378Z",
+    "steps": [
+     {
+      "role": "direct_to_fallback",
+      "request": "g-20261228-0040"
+     },
+     {
+      "role": "fallback",
+      "request": "g-20261228-0041"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "direct_to_fallback",
+       "request": "g-20261228-0040",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 823.1,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 823.1,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 815.0,
+         "prompt_eval_count": 63,
+         "eval_count": 44,
+         "total_duration": 810705083,
+         "load_duration": 1130666,
+         "prompt_eval_duration": 26825000,
+         "eval_duration": 774130000
+        }
+       ]
+      },
+      {
+       "role": "fallback",
+       "request": "g-20261228-0041",
+       "outcome": "answered_by_fallback",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:0.6b",
+       "gateway_ms": 950.4,
+       "lookup_ms": null,
+       "check": {
+        "rule": {
+         "number": 24
+        },
+        "passed": true
+       },
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 0.1,
+         "ended": "injected",
+         "status": null,
+         "wall_ms": 0.0,
+         "prompt_eval_count": null,
+         "eval_count": null,
+         "total_duration": null,
+         "load_duration": null,
+         "prompt_eval_duration": null,
+         "eval_duration": null
+        },
+        {
+         "n": 2,
+         "model": "qwen3:0.6b",
+         "limit_s": 20,
+         "started_ms": 0.1,
+         "ended_ms": 950.3,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 946.8,
+         "prompt_eval_count": 63,
+         "eval_count": 44,
+         "total_duration": 939961541,
+         "load_duration": 1555333,
+         "prompt_eval_duration": 32448000,
+         "eval_duration": 892325000
+        }
+       ]
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 126,
+      "eval_count": 88,
+      "total_duration": 1750666624,
+      "attempts": 3
+     },
+     "failure": "injected",
+     "injected": "The lab refused this attempt itself, before sending it: no model was asked.",
+     "first_answered_in_time": false,
+     "fell_back": true,
+     "time_lost_ms": 0.1,
+     "fallback_load_duration": 1555333,
+     "baseline_ms": 823.1,
+     "with_fallback_ms": 950.4
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0040",
+     "at": "2026-12-28T07:45:38.604Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074538602-12dfcd",
+     "key": "f223c849689be476cdffc8d446fc87a172521bbf3ece2d0174e1d93b1f59f79e",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:0.6b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 823.1,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 823.1,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 815.0,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 44
+       },
+       "timings_ns": {
+        "total_duration": 810705083,
+        "load_duration": 1130666,
+        "prompt_eval_duration": 26825000,
+        "eval_duration": 774130000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 460,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "51f3fb657f232a17f516a03aed9fc7558bfdf91480f158772f217709ed4e7e59"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0041",
+     "at": "2026-12-28T07:45:39.427Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074538602-12dfcd",
+     "key": "bb46ba8c64365b214bc491978d3c4cb288b666528bdd7e8a8a7fbddcae5bf0dd",
+     "outcome": "answered_by_fallback",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:0.6b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 950.4,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 0.1,
+       "ended": "injected",
+       "status": null,
+       "wall_ms": 0.0,
+       "usage": null,
+       "timings_ns": null,
+       "done_reason": null,
+       "request_bytes": 0,
+       "response_bytes": 0,
+       "request_sha256": null,
+       "response_sha256": null
+      },
+      {
+       "n": 2,
+       "model": "qwen3:0.6b",
+       "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+       "limit_s": 20,
+       "started_ms": 0.1,
+       "ended_ms": 950.3,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 946.8,
+       "usage": {
+        "prompt_eval_count": 63,
+        "prompt_eval_cached_count": 62,
+        "eval_count": 44
+       },
+       "timings_ns": {
+        "total_duration": 939961541,
+        "load_duration": 1555333,
+        "prompt_eval_duration": 32448000,
+        "eval_duration": 892325000
+       },
+       "done_reason": "stop",
+       "request_bytes": 339,
+       "response_bytes": 460,
+       "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+       "response_sha256": "be1358bc560c7f0bd3b88dfb8968970a5557c74f30c5ab895332ba49752d2d90"
+      }
+     ],
+     "check": {
+      "rule": {
+       "number": 24
+      },
+      "passed": true
+     },
+     "other_ollama_work": false
+    }
+   ]
+  },
+  {
+   "name": "time-limit",
+   "label": "A time limit: a long answer with 3 s, then a one-token probe",
+   "kind": "experiment",
+   "what": {
+    "kind": "time_limit"
+   },
+   "settings": {
+    "v": 1,
+    "cache": {
+     "on": true,
+     "ttl_seconds": 600
+    },
+    "limit": {
+     "capacity": 3,
+     "refill_seconds": 10
+    },
+    "route": {
+     "first": {
+      "name": "qwen3:1.7b",
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+     },
+     "fallback": {
+      "name": "qwen3:0.6b",
+      "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
+     }
+    },
+    "limits": {
+     "attempt_seconds": 20,
+     "overall_seconds": 45
+    }
+   },
+   "at": "2026-12-28T07:45:40Z",
+   "load_before": [
+    74.38,
+    69.35,
+    59.59
+   ],
+   "load_after": [
+    74.38,
+    69.35,
+    59.59
+   ],
+   "experiment": {
+    "id": "e-20261228-074540730-a5df21",
+    "kind": "time_limit",
+    "options": {},
+    "state": "complete",
+    "started_at": "2026-12-28T07:45:40.730Z",
+    "ended_at": "2026-12-28T07:45:43.845Z",
+    "steps": [
+     {
+      "role": "long",
+      "request": "g-20261228-0042"
+     },
+     {
+      "role": "probe",
+      "request": "g-20261228-0043"
+     }
+    ],
+    "summary": {
+     "rows": [
+      {
+       "role": "long",
+       "request": "g-20261228-0042",
+       "outcome": "timed_out",
+       "status": 504,
+       "error": "gateway_timed_out",
+       "cache": "skip",
+       "model_answered": null,
+       "gateway_ms": 3007.9,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 3.0,
+         "started_ms": 0.1,
+         "ended_ms": 3007.8,
+         "ended": "timed_out",
+         "status": null,
+         "wall_ms": 3003.3,
+         "prompt_eval_count": null,
+         "eval_count": null,
+         "total_duration": null,
+         "load_duration": null,
+         "prompt_eval_duration": null,
+         "eval_duration": null
+        }
+       ]
+      },
+      {
+       "role": "probe",
+       "request": "g-20261228-0043",
+       "outcome": "answered",
+       "status": 200,
+       "error": null,
+       "cache": "skip",
+       "model_answered": "qwen3:1.7b",
+       "gateway_ms": 100.5,
+       "lookup_ms": null,
+       "check": null,
+       "bucket": null,
+       "retry_after": null,
+       "attempts": [
+        {
+         "n": 1,
+         "model": "qwen3:1.7b",
+         "limit_s": 20,
+         "started_ms": 3.0,
+         "ended_ms": 100.5,
+         "ended": "ok",
+         "status": 200,
+         "wall_ms": 94.9,
+         "prompt_eval_count": 19,
+         "eval_count": 1,
+         "total_duration": 63048791,
+         "load_duration": 6782500,
+         "prompt_eval_duration": 43152000,
+         "eval_duration": 1000
+        }
+       ]
+      }
+     ],
+     "spent": {
+      "prompt_eval_count": 19,
+      "eval_count": 1,
+      "total_duration": 63048791,
+      "attempts": 2
+     },
+     "limit_s": 3.0,
+     "ended_ms": 3007.8,
+     "ended": "timed_out",
+     "timed_out": true,
+     "probe_wall_ms": 94.9,
+     "probe_total_duration": 63048791,
+     "probe_load_duration": 6782500
+    },
+    "error": null,
+    "removed_first": null
+   },
+   "lines": [
+    {
+     "v": 1,
+     "id": "g-20261228-0042",
+     "at": "2026-12-28T07:45:40.735Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074540730-a5df21",
+     "key": "acb4ac9125ab1aa894c238a639c9035d31ae3799272598b7e78f3803fea8a371",
+     "outcome": "timed_out",
+     "status": 504,
+     "error": "gateway_timed_out",
+     "model_asked": "qwen3:1.7b",
+     "model_answered": null,
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 3007.9,
+     "check_ms": 0.1,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 3.0,
+       "started_ms": 0.1,
+       "ended_ms": 3007.8,
+       "ended": "timed_out",
+       "status": null,
+       "wall_ms": 3003.3,
+       "usage": null,
+       "timings_ns": null,
+       "done_reason": null,
+       "request_bytes": 350,
+       "response_bytes": 0,
+       "request_sha256": "8a98b7fd27fd90f47fbf75829cd17a44462086ab1b48253e10d531830cb079be",
+       "response_sha256": null
+      }
+     ],
+     "check": null,
+     "other_ollama_work": false
+    },
+    {
+     "v": 1,
+     "id": "g-20261228-0043",
+     "at": "2026-12-28T07:45:43.743Z",
+     "caller": "experiment",
+     "source": "experiment",
+     "from": null,
+     "experiment": "e-20261228-074540730-a5df21",
+     "key": "07979deaaf1c2103e73cc693795da34b15bae1c484569b8998c5397c767541cf",
+     "outcome": "answered",
+     "status": 200,
+     "error": null,
+     "model_asked": "qwen3:1.7b",
+     "model_answered": "qwen3:1.7b",
+     "bucket": null,
+     "retry_after": null,
+     "cache": "skip",
+     "gateway_ms": 100.5,
+     "check_ms": 3.0,
+     "lookup_ms": null,
+     "attempts": [
+      {
+       "n": 1,
+       "model": "qwen3:1.7b",
+       "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+       "limit_s": 20,
+       "started_ms": 3.0,
+       "ended_ms": 100.5,
+       "ended": "ok",
+       "status": 200,
+       "wall_ms": 94.9,
+       "usage": {
+        "prompt_eval_count": 19,
+        "prompt_eval_cached_count": 1,
+        "eval_count": 1
+       },
+       "timings_ns": {
+        "total_duration": 63048791,
+        "load_duration": 6782500,
+        "prompt_eval_duration": 43152000,
+        "eval_duration": 1000
+       },
+       "done_reason": "length",
+       "request_bytes": 153,
+       "response_bytes": 318,
+       "request_sha256": "f849bdfe73b37da1cad9601dc7cfc7b3f3d16e27d20e53b499a73d4166a1628a",
+       "response_sha256": "d33d750e256e18d1e1d0012c5d7ea77e6a1c23af51fe3ddae68e021313b59479"
+      }
+     ],
+     "check": null,
+     "other_ollama_work": false
+    }
+   ]
+  }
+ ],
+ "seed": {
+  "seeded": {
+   "steps": [
+    "seeded-1",
+    "seeded-2"
+   ],
+   "same_key": true,
+   "both_reached_the_model": true,
+   "same_text": true
+  },
+  "unseeded": {
+   "steps": [
+    "unseeded-1",
+    "unseeded-2"
+   ],
+   "same_key": true,
+   "both_reached_the_model": true,
+   "same_text": true
+  }
+ }
+}

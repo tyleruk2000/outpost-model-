@@ -6,7 +6,9 @@ import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
 import { Projection } from "./Projection";
 import { codePoints, Developer, number, recordName, RetrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
-import type { Candidate, Encoding, Level, SearchReceipt, SearchTimings, Snapshot } from "./types";
+import { SearchRunFlow } from "./SearchRunFlow";
+import { STEPS, STEP_LABELS } from "./searchFlow";
+import type { Candidate, Encoding, Level, SearchReceipt, Snapshot } from "./types";
 
 const noMatches = {
   empty_query: "The search found no usable content in this question.",
@@ -143,12 +145,7 @@ function RankReading({ search, candidate }: { search: SearchReceipt; candidate: 
     {minilm.omitted_utf16_units > 0 && ` It left out ${minilm.omitted_utf16_units} UTF-16 text units before encoding.`}</p> : null;
 }
 
-const timingSteps: [keyof SearchTimings, string][] = [
-  ["source_load_ms", "Open verified snapshot"], ["asset_verification_ms", "Verify MiniLM files"],
-  ["encoder_input_ms", "Prepare MiniLM input"], ["model_load_ms", "Load encoder"],
-  ["encoding_question_ms", "Encode question"], ["encoding_passages_ms", "Encode passages"],
-  ["scoring_ms", "Score and rank"], ["projection_ms", "Fit passage map"],
-];
+const timingSteps = STEPS.base_minilm.map(key => [key, STEP_LABELS[key]] as const);
 
 function Measurements({ search }: { search: SearchReceipt }) {
   return <details className="kb-details">
@@ -236,6 +233,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
       source={<>Search <code>{search.id}</code> against snapshot <code>{short(search.snapshot_id)}</code>, with {search.candidate_count} candidate passages. The shown question and saved scoring settings belong to that search.</>}
       limits="Different retrieval methods use different score scales. Higher rank does not establish truth or support; read the source. Editing a note does not change this saved snapshot or previously saved answer."
     />
+    <SearchRunFlow search={search} />
     <Measurements search={search} />
     {search.retrieval.kind !== "bm25" && <Projection projection={search.projection} space={search.projection_space} candidates={search.candidates}
       inspected={candidate?.chunk_id} chosen={chosen} level={level} onInspect={id => {

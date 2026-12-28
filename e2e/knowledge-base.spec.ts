@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
+import { flowFits } from "./helpers/flowFits";
 import { waitForRun } from "./helpers/records";
 
 test("follows real notes through search, exact native input and saved RAG answers", async ({ page, request, baseURL }, info) => {
@@ -86,6 +87,17 @@ test("follows real notes through search, exact native input and saved RAG answer
   const searchReceipt = await (await request.get(`/api/knowledge/searches/${searchStatus.result_id}`)).json();
   expect(searchReceipt.selected_chunk_ids[0]).toBe(searchReceipt.candidates[0].chunk_id);
   await expect(searchOnly.getByText(/The search matched .* in this passage/)).toBeVisible();
+  // The steps this search ran, from its receipt (lab-e5i phase 6): a word search opens the
+  // snapshot and scores; each box carries its time, opened by keyboard; it fits at 390 px.
+  const steps = searchOnly.getByRole("group", { name: /^The steps this search ran: one tab stop/ });
+  await expect(steps.getByRole("button")).toHaveText([/Open verified snapshot/, /Score and rank/]);
+  await expect(steps.getByRole("button").first()).toHaveAccessibleName(/^Data\. Open verified snapshot\. Done\. time: [\d.,]+ ms\./);
+  await steps.getByRole("button").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(steps.getByRole("button").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(searchOnly.getByText(/Counts the question’s words in each passage/)).toBeVisible();
+  await flowFits(page, "knowledge search's steps");
   // Change the RAG selection while holding the original search and its top-three baseline fixed.
   await page.getByRole("table", { name: "Ranked passage scores" }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: "1", exact: true }) })
     .getByRole("checkbox", { name: /^Include in model input / }).press("Space");

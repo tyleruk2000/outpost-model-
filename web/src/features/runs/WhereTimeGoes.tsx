@@ -5,6 +5,7 @@ import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
 import type { ChartMarker } from "../../components/LineChart";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { TableScroll } from "../../components/TableScroll";
 import { isActive } from "../../api/runQueries";
 import { trainingDeviceName } from "./hardwareHelpers";
 import { phases, totalPhases, usePhases, type PhaseTotal } from "./phaseTimings";
@@ -43,7 +44,8 @@ const experiments: Record<TrainingPhase, string> = {
 };
 
 function Breakdown({ total, title, explain = false }: { total: PhaseTotal; title: string; explain?: boolean }) {
-  return <table className="data-table phase-table">
+  // In its own sideways scroll, so at twice the text size on a phone the page never scrolls sideways.
+  return <TableScroll label={title}><table className="data-table phase-table">
     <caption>{title}</caption>
     <thead><tr><th scope="col">Phase</th><th scope="col" className="data-table__num">ms/step</th><th scope="col" className="data-table__num">Share</th></tr></thead>
     <tbody>{phases.map(phase => <tr key={phase.key}>
@@ -52,7 +54,7 @@ function Breakdown({ total, title, explain = false }: { total: PhaseTotal; title
       <td className="data-table__num">{ms(total.seconds[phase.key], total.steps)}</td>
       <td className="data-table__num">{share(total.seconds[phase.key], total.elapsed)}%</td>
     </tr>)}</tbody>
-  </table>;
+  </table></TableScroll>;
 }
 
 function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
