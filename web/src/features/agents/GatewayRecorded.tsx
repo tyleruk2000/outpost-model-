@@ -129,7 +129,8 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
       <li>Not measured: the same runs on a quiet machine, more than one or two runs of each, the browser’s time, and any hosted gateway or
         provider. These are one machine’s figures on one day.</li>
       <li>Not known: the tokens of an attempt that ended at its time limit, and how many requests this Ollama works on at once.</li>
-      <li>How it was made: {about.made_by}</li>
+      {/* The command's dotted module name is one long word: it may break anywhere rather than widen the page at 390 px. */}
+      <li className="ag-gw-details">How it was made: {about.made_by}</li>
     </ul>
   </div>;
 }

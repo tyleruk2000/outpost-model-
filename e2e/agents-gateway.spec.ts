@@ -286,3 +286,32 @@ test("the log: where each line came from, page lines from the network said plain
   await fits(page);
   expect(state.elsewhere).toEqual([]);
 });
+
+test("the real runs and the same idea elsewhere: dated, with the machine's load, sources linked and reachable by keyboard, and every table fits", async ({ page, baseURL }) => {
+  const evidence = JSON.parse(readFileSync(new URL("../web/src/features/agents/gatewayEvidence.json", import.meta.url), "utf-8"));
+  const state = await guard(page, baseURL!);
+  await page.goto("/agents/gateway");
+  const measured = page.getByRole("region", { name: "6. Measured on a busy computer" });
+  await expect(measured).toContainText(`made once on ${evidence.about.date}`);
+  await expect(measured.getByRole("note")).toContainText(`between ${evidence.about.load.lowest} and ${evidence.about.load.highest}`);
+  for (const name of [/^One miss, then four hits/, /^Eight different questions/, /^The example sent straight to the fallback/]) {
+    await expect(measured.getByRole("table", { name })).toBeAttached();
+  }
+  const elsewhere = page.getByRole("region", { name: "10. The same idea elsewhere" });
+  const table = elsewhere.getByRole("table", { name: /^One row per idea/ });
+  await expect(table.getByRole("columnheader", { name: "Cloudflare AI Gateway, quoted" })).toBeAttached();
+  await expect(table.getByRole("link", { name: "Cloudflare AI Gateway: Caching" }).first())
+    .toHaveAttribute("href", "https://developers.cloudflare.com/ai-gateway/features/caching/");
+  // The quotations' links are reachable by keyboard: Tab from the section's heading reaches one.
+  await elsewhere.getByRole("heading", { name: "10. The same idea elsewhere" }).evaluate(h => { h.setAttribute("tabindex", "-1"); (h as HTMLElement).focus(); });
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await page.evaluate(() => (document.activeElement as HTMLAnchorElement | null)?.href?.startsWith("https://developers.cloudflare.com/") ?? false);
+  }
+  expect(reached).toBe(true);
+  await fits(page);
+  // Both sections are fixed content: they send nothing, and nothing outside the lab is fetched.
+  expect(state.anyPost).toEqual([]);
+  expect(state.elsewhere).toEqual([]);
+});
