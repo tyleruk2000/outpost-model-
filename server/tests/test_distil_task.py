@@ -72,7 +72,8 @@ def authored():
 
 def test_the_authored_file_says_who_wrote_it_in_words_the_page_will_show(authored):
     record = json.loads(task.AUTHORED_PATH.read_text(encoding="utf-8"))
-    assert record["written_by"] == "an AI agent (the coding agent that built this lesson)"
+    assert record["written_by"] == ("an AI agent (the coding agent that built this lesson; 7 test queries reworded "
+                                    "by the reviewing agent)")
     assert record["written_on"] == "2026-12-28"
     words = task.authorship_sentence(record)
     assert words.startswith("These 280 queries were written by an AI agent")
@@ -109,6 +110,40 @@ def test_the_split_is_ten_dev_and_thirty_test_per_label_by_the_fixed_seed(author
     assert not {item.id for item in dev} & {item.id for item in test}
     # The split is made by code from the seed, so loading again gives the same one.
     assert [item.id for item in task.load_authored().dev] == [item.id for item in dev]
+
+
+def _three_grams(query):
+    padded = f" {query} "
+    return {padded[i:i + 3] for i in range(len(padded) - 2)}
+
+
+def _jaccard(a, b):
+    return len(a & b) / len(a | b) if a | b else 0.0
+
+
+def test_no_test_query_is_a_near_copy_of_a_development_query(authored):
+    # The prompt is chosen on dev, so a test query that is a dev query with a slip would be
+    # partly chosen on. Measured as the design's protect step measures leakage (character
+    # three-grams with a space at each end; word sets less the stop list), each kept at
+    # least 0.1 below that step's thresholds of 0.7 and 0.8. Before the reviewer reworded
+    # seven test queries, "sandbags for floodds" and "sandbags for floods" scored 0.86.
+    for dev in authored.dev:
+        for test in authored.test:
+            grams = _jaccard(_three_grams(dev.query), _three_grams(test.query))
+            words = _jaccard(set(rule.words(dev.query)) - rule.STOP_WORDS,
+                             set(rule.words(test.query)) - rule.STOP_WORDS)
+            assert grams < 0.6 and words < 0.7, (dev.id, test.id, grams, words)
+
+
+def test_the_review_record_lists_each_reworded_query():
+    record = json.loads(task.AUTHORED_PATH.read_text(encoding="utf-8"))
+    review = record["review"]
+    assert review["disputed_and_removed"] == []
+    queries = {row["id"]: row["query"] for row in record["items"]}
+    test_ids = {item.id for item in task.load_authored().test}
+    assert len(review["reworded"]) == 7
+    for row in review["reworded"]:
+        assert row["id"] in test_ids and queries[row["id"]] == row["now"] != row["was"], row
 
 
 def test_each_label_has_each_tag_at_least_five_times_in_the_test_split(authored):

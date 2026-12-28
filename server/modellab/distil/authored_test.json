@@ -1,12 +1,81 @@
 {
  "version": 1,
  "about": "The distillation lesson's authored queries (lab-asr.4): written for this repository before any teacher data existed, so the test is a different source from the teacher. Split by code (modellab/distil/task.py split) into 10 development and 30 test queries per label from the seed below. The development split is for choosing the prompt, guide and settings; the test split is read only for final scores and never used to choose anything.",
- "written_by": "an AI agent (the coding agent that built this lesson)",
+ "written_by": "an AI agent (the coding agent that built this lesson; 7 test queries reworded by the reviewing agent)",
  "written_on": "2026-12-28",
  "checked_by_words": "a second AI agent",
  "review": {
-  "status": "awaiting the phase 1 reviewer",
-  "disputed_and_removed": []
+  "status": "checked by the phase 1 reviewer, 28 December 2026",
+  "how": "The reviewer labelled all 280 queries from the label guide and the seven rules alone, shown in a shuffled order without labels or ids, before reading the builder's labels; the two agreed on 280 of 280. No label was changed and none was disputed.",
+  "disputed_and_removed": [],
+  "reworded": [
+   {
+    "id": "wa06",
+    "was": "is rain water safe to drink",
+    "now": "can we drink from the garden pond",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query wa26 \"rain barel water safe to drink?\""
+   },
+   {
+    "id": "fo26",
+    "was": "emergancy food stores",
+    "now": "pasta and rice stores for a montth",
+    "tags_were": [
+     "slip"
+    ],
+    "why": "a near-copy of the development query fo04 \"emergency food stores for a week\""
+   },
+   {
+    "id": "po01",
+    "was": "batteries for a torch",
+    "now": "light for the stairs at night",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query po23 \"spare batterys for torches\""
+   },
+   {
+    "id": "me06",
+    "was": "medical supplies to keep at home",
+    "now": "medicines to pack in a grab bag",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query me26 \"medicnes to keep at home\""
+   },
+   {
+    "id": "ha05",
+    "was": "sandbags for floods",
+    "now": "covering air bricks before floods",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query ha23 \"sandbags for floodds\""
+   },
+   {
+    "id": "co23",
+    "was": "famly emergency plan",
+    "now": "who colects the kids if roads close",
+    "tags_were": [
+     "no keyword",
+     "slip"
+    ],
+    "why": "a near-copy of the development query co01 \"family emergency plans\""
+   },
+   {
+    "id": "co28",
+    "was": "meeting point for the familly",
+    "now": "video cal with cousins after the storm",
+    "tags_were": [
+     "no keyword",
+     "slip"
+    ],
+    "why": "a near-copy of the development query co07 \"family meeting point if we are apart\""
+   }
+  ],
+  "reworded_note": "Seven test queries were near-copies of development queries (the same words, or the same words with a slip), so a prompt chosen on the development split would have been partly chosen on them. The reviewer reworded the test side only, keeping each label, so the development split and its recorded teacher replies are unchanged. The new wordings were written by the reviewer after the builder's teacher replies on the development split existed, without reference to them; the test split has never been sent to a model."
  },
  "tags": {
   "no keyword": "No word of the query is in the keyword rule's list for any label (checked by code), so the rule answers other on it.",
@@ -91,10 +160,10 @@
   },
   {
    "id": "wa06",
-   "query": "is rain water safe to drink",
+   "query": "can we drink from the garden pond",
    "label": "water",
    "tags": [
-    "plain"
+    "no keyword"
    ]
   },
   {
@@ -591,7 +660,7 @@
   },
   {
    "id": "fo26",
-   "query": "emergancy food stores",
+   "query": "pasta and rice stores for a montth",
    "label": "food",
    "tags": [
     "slip"
@@ -726,7 +795,7 @@
   },
   {
    "id": "po01",
-   "query": "batteries for a torch",
+   "query": "light for the stairs at night",
    "label": "power",
    "tags": [
     "plain"
@@ -1116,7 +1185,7 @@
   },
   {
    "id": "me06",
-   "query": "medical supplies to keep at home",
+   "query": "medicines to pack in a grab bag",
    "label": "medical",
    "tags": [
     "plain"
@@ -1451,7 +1520,7 @@
   },
   {
    "id": "ha05",
-   "query": "sandbags for floods",
+   "query": "covering air bricks before floods",
    "label": "hazard",
    "tags": [
     "plain"
@@ -1943,7 +2012,7 @@
   },
   {
    "id": "co23",
-   "query": "famly emergency plan",
+   "query": "who colects the kids if roads close",
    "label": "contact",
    "tags": [
     "no keyword",
@@ -1987,7 +2056,7 @@
   },
   {
    "id": "co28",
-   "query": "meeting point for the familly",
+   "query": "video cal with cousins after the storm",
    "label": "contact",
    "tags": [
     "no keyword",
