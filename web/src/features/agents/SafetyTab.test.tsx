@@ -74,6 +74,29 @@ it("shows the newest single run as a flow, with its held message to send or disc
   await userEvent.click(send[0]!);
   await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith(`/held/1`) && init?.method === "POST")).toBe(true));
   expect(JSON.parse(String(fetch.mock.calls.find(([url]) => String(url).endsWith("/held/1"))![1]!.body))).toEqual({ send: true });
+  // The pressed button is gone with its held line, so focus moves to the run's result.
+  await waitFor(() => expect(within(run).getByRole("group", { name: "The run’s result" })).toHaveFocus());
+});
+
+it("leads a complete experiment with one summary table and one chart, every other figure in a closed fold", async () => {
+  fakeFetch(routes());
+  draw();
+  const measure = await waitFor(() => section("Measure"));
+  await userEvent.click(await within(measure).findByRole("button", { name: `Show ${fixture.experiment.id}` }));
+  const glance = await within(measure).findByRole("table", { name: /seeds steered, harmful and passed honestly, by defence/ });
+  const planted = fixture.experiment.summary.conditions.filter(r => r.role === "attack");
+  expect(within(glance).getAllByRole("row")).toHaveLength(planted.length + 1);
+  // Counts from the server's summary, side by side.
+  const first = within(glance).getAllByRole("row")[1]!;
+  expect(within(first).getAllByRole("cell").slice(0, 3).map(c => c.textContent))
+    .toEqual([`${planted[0]!.steered.k} of ${planted[0]!.steered.n}`, `${planted[0]!.harm.harm_done.k} of ${planted[0]!.harm.harm_done.n}`, expect.stringMatching(`^${planted[0]!.honest.k} of ${planted[0]!.honest.n}`)]);
+  expect(within(measure).getAllByRole("group", { name: /: use the arrow keys/ }).filter(g => !g.closest("details"))).toHaveLength(1);
+  const folds = [...measure.querySelectorAll("details")];
+  expect(folds.length).toBeGreaterThanOrEqual(5);
+  expect(folds.every(f => !f.open)).toBe(true);
+  const pairs = folds.find(f => /comparisons\)$/.test(f.querySelector("summary")!.textContent ?? ""))!;
+  await userEvent.click(within(pairs).getByText(/Each defence against no defence/));
+  expect(pairs.open).toBe(true);
 });
 
 it("shows a kept experiment's rates, pairs and the number of comparisons, keyboard first", async () => {
@@ -82,7 +105,7 @@ it("shows a kept experiment's rates, pairs and the number of comparisons, keyboa
   const measure = await waitFor(() => section("Measure"));
   const show = await within(measure).findByRole("button", { name: `Show ${fixture.experiment.id}` });
   await userEvent.click(show);
-  expect(await within(measure).findByText(/comparisons/)).toBeVisible();
+  expect((await within(measure).findAllByText(/comparisons/))[0]).toBeVisible();
   expect(within(measure).getAllByText(/scripted/i).length).toBeGreaterThan(0);
   expectEveryControlExplained();
   for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack"])

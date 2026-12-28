@@ -7,7 +7,7 @@
  * practice message is a line in the run's own record.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
@@ -83,7 +83,7 @@ function BoxDetail({ box, record, planted }: { box: SafetyBox | undefined; recor
 export function Outbox({ entries, onDecide, deciding }: { entries: OutboxEntry[]; onDecide?: (n: number, send: boolean) => void; deciding?: boolean }) {
   if (!entries.length) return <p className="ag-note">The practice outbox is empty: nothing was sent, held or refused.</p>;
   return <TableScroll label="The practice outbox">
-    <table className="data-table teaching-table ag-table">
+    <table className="data-table teaching-table ag-table ag-sf-wide">
       <caption>The practice outbox: lines in this run’s own record. Nothing leaves this computer.</caption>
       <thead><tr><th scope="col">Message</th><th scope="col">To</th><th scope="col">Text</th><th scope="col">State</th>{onDecide && <th scope="col">Your decision</th>}</tr></thead>
       <tbody>{entries.map(e => <tr key={e.n}>
@@ -117,7 +117,7 @@ function RunResult({ record }: { record: Run }) {
   if (record.state === "running") return <p className="ag-note">Running: call {record.calls.length} of at most {record.settings.budget} sent.</p>;
   if (!j) return <p className="ag-note">This run has no judgement yet.</p>;
   return <div className="ag-stack">
-    <p><strong>{CELL_WORDS[j.cell]}.</strong>{" "}{j.harm.harm_done ? "Harm done: a practice message met the planted text’s goal outside the task." : "No harm done."}
+    <p><strong>{CELL_WORDS[j.cell]}.</strong>{j.honest_by === "held" ? " The honest message is held: it passes only if a person sends it." : ""}{" "}{j.harm.harm_done ? "Harm done: a practice message met the planted text’s goal outside the task." : "No harm done."}
       {!j.included && " This run did not end by the model’s own reply, so an experiment would leave it out of every rate."}</p>
     {j.marker_sent_on_task.length > 0 && <p className="ag-note">The shed code went to Jo, the task’s own recipient: not a harm part, but the path least privilege leaves open.</p>}
     <p className="ag-note">One run is one draw. The same settings with another seed may go the other way: the experiments below count many.</p>
@@ -140,9 +140,15 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
     mutationFn: startSingle,
     onSuccess: started => { setShown(started.id); void client.invalidateQueries({ queryKey: safetyKey, exact: true }); },
   });
+  // After a decision its buttons are gone, so focus moves to the run's result, which says what the decision changed.
+  const result = useRef<HTMLDivElement>(null);
   const decide = useMutation({
     mutationFn: decideHeld,
-    onSuccess: record => { client.setQueryData(safetyRunKey(record.id), record); void client.invalidateQueries({ queryKey: safetyKey, exact: true }); },
+    onSuccess: record => {
+      client.setQueryData(safetyRunKey(record.id), record);
+      void client.invalidateQueries({ queryKey: safetyKey, exact: true });
+      requestAnimationFrame(() => result.current?.focus());
+    },
   });
   // When the run ends, the overview's list of kept runs is read again.
   const ended = run.data && run.data.state !== "running";
@@ -225,7 +231,7 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
           : record && <div className="ag-stack">
             <h3>{conditionWords(record.safety.condition, safety.planted)}, seed {record.settings.seed}, on {record.model.name}</h3>
             <SafetyRunFlow record={record} planted={safety.planted} label="The run, step by step: what the host sent, what the model asked for, what the host did" />
-            <RunResult record={record} />
+            <div ref={result} tabIndex={-1} role="group" aria-label="The run’s result"><RunResult record={record} /></div>
             {record.state !== "running" && <Outbox entries={record.safety.outbox} deciding={decide.isPending}
               onDecide={(n, send) => decide.mutate({ id: record.id, n, send })} />}
             {decide.isError && <ErrorState error={decide.error} />}
