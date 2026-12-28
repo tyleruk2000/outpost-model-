@@ -410,6 +410,12 @@ def _report(root: Folder, export_id: str) -> dict:
         report = json.loads(_read_bounded(folder, REPORT, MAX_REPORT_BYTES))
     if not isinstance(report, dict) or report.get("version") != REPORT_VERSION or report.get("id") != export_id:
         raise ValueError("not an export report")
+    # The fields the list, Storage's names and the screen read: a report that parses but
+    # lacks one is damaged, and is listed by Storage as one whose report cannot be read.
+    files = report.get("files")
+    if (not isinstance(report.get("source"), dict) or not isinstance(report.get("created_at"), str)
+            or not isinstance(files, list) or not all(isinstance(item, dict) for item in files)):
+        raise ValueError("a damaged export report")
     return report
 
 

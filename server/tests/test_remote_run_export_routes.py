@@ -149,6 +149,41 @@ def test_a_damaged_export_that_counts_against_room_can_be_deleted_in_storage(lab
     assert lab.client.get(PATH).json()["usage"]["count"] == 0
 
 
+DAMAGED_FIELDS = {
+    "its source is a word": lambda report: {**report, "source": "x"},
+    "its source is a list": lambda report: {**report, "source": [1]},
+    "it has no creation time": lambda report: {key: value for key, value in report.items() if key != "created_at"},
+    "its creation time is a number": lambda report: {**report, "created_at": 5},
+    "its files are not a list": lambda report: {**report, "files": "adapter_model.safetensors"},
+}
+
+
+@pytest.mark.parametrize("damage", list(DAMAGED_FIELDS))
+def test_an_export_whose_report_parses_but_is_damaged_can_be_deleted_and_hides_no_other(lab, eligible, damage):
+    """Phase 5 found this: a report that is valid JSON with the right version and id, but a
+    damaged field, made the exports' list and Storage's list fail (a 500), so it could not
+    be deleted and the page's other exports could not be read. It is now read as damaged."""
+    kept = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "eeeeeeeeeeee", "step": 8}).json()
+    report = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "ffffffffffff", "step": 12}).json()
+    path = lab.data_dir / "remote-run" / "exports" / report["id"] / "export.json"
+    path.write_text(json.dumps(DAMAGED_FIELDS[damage](json.loads(path.read_text(encoding="utf-8")))), encoding="utf-8")
+    listed = lab.client.get(PATH)
+    assert listed.status_code == 200, listed.json()
+    assert [item["id"] for item in listed.json()["exports"]] == [kept["id"]]
+    assert listed.json()["usage"]["count"] == 2
+    assert lab.client.get(f"{PATH}/{report['id']}").status_code == 404
+    rows = lab.client.get("/api/deletions/remote-run-export")
+    assert rows.status_code == 200, rows.json()
+    assert {row["id"]: row["name"] for row in rows.json()}[report["id"]] == \
+        f"Export for Workers AI {report['id']} (its report cannot be read)"
+    preview = lab.client.get(f"/api/deletions/remote-run-export/{report['id']}").json()
+    assert [item["path"] for item in preview["items"]] == [f"remote-run/exports/{report['id']}"]
+    done = lab.client.post(f"/api/deletions/remote-run-export/{report['id']}", json={"token": preview["token"]})
+    assert done.status_code == 200, done.json()
+    assert [item["id"] for item in lab.client.get(PATH).json()["exports"]] == [kept["id"]]
+    assert (lab.data_dir / "remote-run" / "exports" / kept["id"] / "export.json").is_file()
+
+
 def test_no_export_is_deleted_while_one_is_being_written(lab, eligible):
     report = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "ffffffffffff", "step": 12}).json()
     preview = lab.client.get(f"/api/deletions/remote-run-export/{report['id']}").json()
