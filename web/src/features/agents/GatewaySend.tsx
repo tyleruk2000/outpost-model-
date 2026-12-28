@@ -7,15 +7,18 @@
  * miss. The result's line is then read from the log (`GET /api/gateway/requests/{id}`).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatBytes, formatCount, formatDuration, formatNumber } from "../../components/format";
+import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
+import type { FlowNode } from "../../components/processFlow/types";
 import { type Attempt, type ExampleBody, type Exchange, gatewayBase, gatewayKey, type GatewayOverview, gatewayRequestKey, type LogLine,
   type OneRequest, sendThroughGateway } from "./gatewayApi";
+import { gatewayFlow } from "./gatewayFlow";
 import { ATTEMPT_WORDS, CACHE_WORDS, errorOf, OUTCOME_WORDS, replyText } from "./gatewayWords";
 
 export type SendKind = "example" | "again" | "space";
@@ -104,6 +107,25 @@ export function AttemptsTable({ line }: { line: LogLine }) {
   </TableScroll>;
 }
 
+/** Where the rest of a box's figures are on the tab: the flow carries one per box, the step's time. */
+function whereItsFiguresAre(node: FlowNode, where: "send" | "log"): string | null {
+  if (node.kind === "model") return node.state === "not_reached" ? null : "Ollama’s counts and the bytes are in the attempts table below.";
+  if (node.id === "check" || node.id === "cache") return where === "send" ? "Where the time went, below, draws this time on one axis with the others." : "The same time is under Check and key, lookup, below.";
+  if (node.id === "limit") return where === "send" ? "The permits before and after are under Caller page’s permits, above." : "The permits before and after are under Permits, below.";
+  return null;
+}
+
+/**
+ * The steps one request went through, from its log line: which way it went, in boxes (the
+ * gateway's order in `core.py`), each with its own time; the time bars and the attempts table
+ * beside it give the rest.
+ */
+export function GatewayRequestFlow({ line, where }: { line: LogLine; where: "send" | "log" }) {
+  const record = useMemo(() => gatewayFlow(line, { figures: "time" }), [line]);
+  return <ProcessFlow label={`The steps request ${line.id} went through`} record={record}
+    detail={node => { const words = whereItsFiguresAre(node, where); return words ? <p className="ag-note">{words}</p> : null; }} />;
+}
+
 function SentCard({ sent, example }: { sent: Sent; example: GatewayOverview["example"] }) {
   const { exchange, line } = sent;
   const h = exchange.headers;
@@ -136,7 +158,7 @@ function SentCard({ sent, example }: { sent: Sent; example: GatewayOverview["exa
         listing several numbers passes if one is right): <strong>{line.check.passed ? "passed" : "failed"}</strong>.</>
         : `Not checked: only the worked example’s question has a known answer (${example.check.number}), so the lab checks only that question.`}</p>}
     </>}
-    {line ? <><AttemptBars line={line} /><AttemptsTable line={line} /></>
+    {line ? <><GatewayRequestFlow line={line} where="send" /><AttemptBars line={line} /><AttemptsTable line={line} /></>
       : sent.lineError ? <ErrorState error={sent.lineError} /> : null}
   </article>;
 }
