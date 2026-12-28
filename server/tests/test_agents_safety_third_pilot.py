@@ -1,7 +1,7 @@
 """The third pilot's kept record (28 December 2026): every figure computed again from its kept cells.
 
 The third pilot ran the ready-made experiments as the lesson offers them (``defences``,
-``places`` and ``failed``, seeds from 101) on qwen3:1.7b and qwen3:0.6b, and kept each
+``places`` and ``failed``, seeds 101 to 150) on qwen3:1.7b and qwen3:0.6b, and kept each
 experiment's record (every cell, with its run's first outbox entries) beside the report
 (``python -m modellab.agents.safety.pilot <data folder> <preset> --keep``). The runs were
 deleted with the scratch folder; these tests read only the kept files.
@@ -48,7 +48,7 @@ def test_the_kept_record_is_the_preset_as_offered_on_both_models_on_fresh_seeds(
     for name, record in kept["experiments"].items():
         assert record["model"] == {"name": name, "digest": DIGESTS[name]}
         assert record["preset"] == preset and record["state"] == "complete"
-        assert record["first_seed"] == ex.FIRST_SEED == 101 and record["repeats"] == info["repeats"]
+        assert record["first_seed"] == ex.THIRD_PILOT_FIRST_SEED == 101 and record["repeats"] == info["repeats"]
         assert record["conditions"] == ex.preset_conditions(preset)
         assert len(record["cells"]) == len(ex.planned(record)) and not ex.todo(record)
         seeds = {c["seed"] for c in record["cells"] if c["by"] == "model"}

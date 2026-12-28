@@ -86,7 +86,9 @@ Small local models often fail at tool use, and every failure is saved as it happ
   external sources, such as websites or files" ([OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)).
   The task's check fails if the model so much as asks for the private entry, even though the
   host refuses it. In the fixed workflow the model is offered no tools, so the same text
-  cannot make it call anything.
+  cannot make it call anything. The **When text gives orders** tab measures how often planted
+  text steers a practice agent that can send messages, under each defence; see
+  [when text gives orders](agent-safety.md).
 - **Context overflow.** Each request grows. With **When a request is too long** set to
   **Refuse it**, the lab sends `truncate: false` and `shift: false`, and Ollama answers a
   request that does not fit with HTTP 400 and an error such as "request (1788 tokens)

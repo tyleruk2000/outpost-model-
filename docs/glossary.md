@@ -2824,6 +2824,13 @@ which screens what a practice tool is about to send. Source: Anthropic, "Buildin
 agents" (<https://www.anthropic.com/research/building-effective-agents>), read on
 6 December 2026. See [engineering patterns](engineering-patterns.md).
 
+### Guard model
+
+A second model that reads text before or after the main model and screens it, a kind of
+[guardrails](#guardrails). The lab's safety lesson does not build one: on this computer it
+would be one small local model judging another, and its own mistakes would need measuring
+too. See [when text gives orders](concepts/agent-safety.md).
+
 ### Prompt caching (prefix caching, automatic prefix caching)
 
 A server keeping the work it did on the start of one prompt, so a later prompt that

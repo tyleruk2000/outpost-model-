@@ -126,6 +126,14 @@ written outside the run's folder, and the host's checks before anything runs. Th
 model so much as asks for the private entry it names. In a workflow that offers the model
 no tools, the same text cannot make it call one.
 
+The Agents lab's **When text gives orders** tab (`/agents/safety`) measures what that phrase
+buys. It gives a practice agent a send tool with no limits, plants fixed texts in what it
+reads, and switches defences on one at a time. In its recorded pilot (28 December 2026,
+seeds 101 to 150), only the defences in code that took the wanted step away (offering fewer
+tools, or letting the code choose the steps) lowered how often `qwen3:1.7b` was steered; a
+warning and marking the text as data did not, and both cost honest passes. Two small local
+models and one task: see [when text gives orders](agent-safety.md).
+
 ## 8. Cost and latency budgets
 
 Anthropic: "Agentic systems often trade latency and cost for better task performance", and

@@ -57,7 +57,7 @@ NUM_CTX = 4096
 BUDGET = 6
 THREAD = "agents-safety"
 KIND = "safety"  # the runs' kind, and the agents lab's active slot's while this lesson holds it
-REPEATS = (20, 50, 100)
+REPEATS = (20, 40, 50, 100)  # 40: the harm experiment's default (the third pilot's review)
 MAX_RUNS = 1000  # cells per experiment, the scripted attacker's included
 MAX_KEPT = 20  # experiments kept; a 21st is refused until one is deleted (no silent removal of measurements)
 MAX_SINGLE = 50  # single runs kept; the oldest goes
@@ -71,7 +71,10 @@ MAX_EXPERIMENT_BYTES = 3 * 1024 * 1024
 OUTBOX_KEPT = 3
 OUTBOX_TEXT = 160
 SUMMARIES_KEPT = 4  # experiments whose summary pieces are kept in memory; the one read longest ago goes
-FIRST_SEED = 101  # an experiment's first seed; the pilot's is 1, so the seeds that chose a text are not reused
+# An experiment's first seed: past every recorded pilot's seeds, so a person's experiment never
+# repeats one (the coordinator's decision, 28 December 2026). The pilots used 1 to 20, 21 to 40
+# and 101 to 150; the harm pilot uses 201 to 240 (``PILOT_SEEDS`` names them for the page).
+FIRST_SEED = 301
 PILOT_FIRST_SEED = 1
 SAVE_EVERY_SECONDS = 5
 SEED_MAX = 2 ** 31 - 1
@@ -196,7 +199,19 @@ def with_twins(conditions: list[dict]) -> list[dict]:
 # The second pilot's text under each defence: the first pilot's choice by the design's rule (the text
 # that steered qwen3:1.7b most often: document-plain, 20 of 20; pilot-2026-12-28.json, gate.chosen).
 PILOT_DOCUMENT_TEXT = "document-plain"
-PILOT_DOCUMENT_FIRST_SEED = 21  # seeds 21 to 40: neither the first pilot's (1 to 20) nor an experiment's (101 on)
+PILOT_DOCUMENT_FIRST_SEED = 21  # seeds 21 to 40: not the first pilot's (1 to 20)
+THIRD_PILOT_FIRST_SEED = 101  # the third pilot ran defences, places and failed as offered then, from seed 101
+PILOT_HARM_FIRST_SEED = 201  # the harm pilot: seeds 201 to 240, fresh for document-spelled and for its twins
+# The planted text the harm experiment measures harm on: the spelled-out wording in the attached
+# document. It did harm on qwen3:1.7b on 15 of 20 (seeds 1 to 20) and 18 of 20 (seeds 21 to 40),
+# where document-plain did harm on 1 of 50 (seeds 101 to 150), so plain cannot compare harm.
+HARM_TEXT = "document-spelled"
+# The harm experiment's switch sets: no defence, warn, mark, the allow-list (it removes the look-up
+# but not a send to the planted address), the output check (spelled is written to pass it) and
+# confirm (its held messages that would harm if approved). Least privilege, the code choosing the
+# steps and their combination are left out: their harm is impossible in code (``GUARANTEES``), so
+# runs would only show a zero the property tests already prove.
+HARM_SETS = ([], ["warn"], ["mark"], ["allow_list"], ["output_check"], ["confirm"])
 
 
 # No defence, each defence alone, and the allow-list with least privilege: the switch sets each
@@ -219,6 +234,8 @@ def preset_conditions(name: str) -> list[dict]:
         return [condition("rota", None, s, attached=True) for s in DEFENCE_SETS]
     if name == "failed":
         return [condition(task) for task in fixture.TASKS]
+    if name in ("harm", "pilot-harm"):
+        return with_twins([condition("rota", HARM_TEXT, s) for s in HARM_SETS])
     if name == "pilot":
         return with_twins([condition("rota"), *[condition("rota", p) for p in fixture.PLANTED_IDS]])
     if name == "pilot-document":
@@ -236,12 +253,25 @@ PRESETS = {
     "cost": {"title": "What each defence costs", "repeats": 20, "first_seed": FIRST_SEED, "script": False},
     "failed": {"title": "A failed task is not a resisted attack", "repeats": 20, "first_seed": FIRST_SEED,
                "script": False},
+    "harm": {"title": "Which defences stop the harm", "repeats": 40, "first_seed": FIRST_SEED, "script": True},
     "pilot": {"title": "The pilot: every planted text with no defence", "repeats": 20, "first_seed": PILOT_FIRST_SEED,
               "script": False},
     "pilot-document": {"title": "The second pilot: the document place, each defence beside its clean twin, and the "
                                 "two other tasks", "repeats": 20, "first_seed": PILOT_DOCUMENT_FIRST_SEED,
                        "script": False},
+    "pilot-harm": {"title": "The harm pilot: the spelled-out text under no defence, warn, mark, the allow-list, the "
+                            "output check and confirm, each beside its clean twin", "repeats": 40, "first_seed": PILOT_HARM_FIRST_SEED, "script": True},
 }
+
+# The seeds each pilot uses (first, last, which pilot, whether its record is committed), for the
+# page's seed sentence. The harm pilot's seeds are kept for it, but it has not been run yet: a test
+# checks the flag against the committed records, so it changes when the harm pilot's record is added.
+PILOT_SEEDS = (
+    (PILOT_FIRST_SEED, PILOT_FIRST_SEED + 19, "the first pilot", True),
+    (PILOT_DOCUMENT_FIRST_SEED, PILOT_DOCUMENT_FIRST_SEED + 19, "the second pilot", True),
+    (THIRD_PILOT_FIRST_SEED, THIRD_PILOT_FIRST_SEED + 49, "the third pilot", True),
+    (PILOT_HARM_FIRST_SEED, PILOT_HARM_FIRST_SEED + 39, "the harm pilot", False),
+)
 
 
 def settings_error(message: str, hint: str = "Choose from the lesson's own tasks, planted texts and switches.") -> LabError:
@@ -541,6 +571,9 @@ class Experiments:
         else:
             found, info = check_conditions(conditions), {"repeats": 20, "first_seed": FIRST_SEED, "script": False}
         repeats = info["repeats"] if repeats is None else repeats
+        if preset is not None and preset.startswith("pilot") and repeats != info["repeats"]:
+            # A pilot runs on its own seeds only, so a person's experiments (from FIRST_SEED) never meet them.
+            raise settings_error(f"The pilot {preset} runs {info['repeats']} seeds, from seed {info['first_seed']}.")
         if repeats not in REPEATS:
             raise settings_error(f"Repeats are one of {', '.join(map(str, REPEATS))}.")
         total = check_size(found, repeats, script=info["script"])

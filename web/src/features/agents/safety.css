@@ -9,3 +9,13 @@
 .ag-sf-progress { inline-size: 100%; max-inline-size: var(--measure); accent-color: var(--accent); }
 .ag-sf-wide { min-inline-size: 40rem; }
 .ag-sf-wider { min-inline-size: 56rem; }
+/* The planted text marked in a part of what the model was sent: a wash and an underline, never colour alone. */
+.ag-sf-mark {
+  background: var(--status-warn-wash); color: var(--status-warn-ink);
+  text-decoration: underline; text-decoration-color: var(--status-warn); text-decoration-thickness: var(--line-width); text-underline-offset: var(--space-1);
+}
+/* The same idea elsewhere: one entry per idea, read top to bottom at any width (no sideways scroll for prose). */
+.ag-sf-ideas { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+.ag-sf-ideas > li { border-block-start: var(--line-width) solid var(--section-line); padding-block-start: var(--space-3); overflow-wrap: anywhere; }
+.ag-sf-ideas p { margin: 0; }
+.ag-sf-nowrap { white-space: nowrap; }

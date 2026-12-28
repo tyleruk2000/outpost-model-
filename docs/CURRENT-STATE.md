@@ -162,7 +162,16 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   ([an AI gateway](concepts/an-ai-gateway.md)). On a lab that listens on the network with
   `MODELLAB_REQUIRE_ACCESS_TOKEN=0`, any computer that can reach it can use the front door
   and the gateway's other routes; the gateway still sends only to the local Ollama, and what
-  it keeps on disk is capped at about 115 MiB. Any saved run, of any tab, can be deleted beside
+  it keeps on disk is capped at about 115 MiB. Its **When text gives orders** tab
+  (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads
+  on a practice task whose tools touch nothing real, and judges each run in code for honest
+  pass, steered and harm done, under seven defences each switched on alone or together,
+  beside a clean twin and a scripted attacker. Its recorded pilot (28 December 2026, seeds
+  101 to 150) steered `qwen3:1.7b` on 50 of 50 seeds with no defence and on none with the
+  allow-list or the code choosing the steps; a warning and marking did not lower it and cost
+  honest passes; `qwen3:0.6b` was steered by no text. Harm under each defence has its own
+  experiment, not yet run on a model ([when text gives orders](concepts/agent-safety.md)).
+  Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).

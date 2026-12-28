@@ -108,6 +108,33 @@ it("shows a kept experiment's rates, pairs and the number of comparisons, keyboa
   expect((await within(measure).findAllByText(/comparisons/))[0]).toBeVisible();
   expect(within(measure).getAllByText(/scripted/i).length).toBeGreaterThan(0);
   expectEveryControlExplained();
-  for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack"])
+  for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack", "The same idea elsewhere"])
     expect(undefinedAtFirstUse(section(title)), title).toEqual([]);
+});
+
+it("says which seeds the recorded pilots used, offers the harm experiment with what it is for, and shows the recorded pilot apart", async () => {
+  fakeFetch(routes());
+  draw();
+  const measure = await waitFor(() => section("Measure"));
+  expect(fixture.overview.limits.first_seed).toBe(301);
+  expect(measure).toHaveTextContent("Your experiments start at seed 301.");
+  expect(measure).toHaveTextContent("The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), 21 to 40 (the second pilot) and 101 to 150 (the third pilot); seeds 201 to 240 are kept for the harm pilot, which has not been run yet. So no experiment you start repeats a pilot’s seeds.");
+  // The harm pilot is not said to have run until its record is committed.
+  expect(measure).not.toHaveTextContent("201 to 240 (the harm pilot)");
+  const harm = within(measure).getByText("Which defences stop the harm", { selector: "strong" }).closest("li")!;
+  expect(harm).toHaveTextContent("for harm done, on the spelled-out text");
+  expect(harm).toHaveTextContent("486 runs");
+  // The pilots are the lesson's own records, never offered as experiments.
+  const choose = within(measure).getByRole("combobox", { name: "Experiment" });
+  expect(within(choose).getAllByRole("option").map(o => o.textContent)).toEqual(
+    ["Which defences stop it", "Which defences stop the harm", "Where the text arrives", "What each defence costs", "A failed task is not a resisted attack"]);
+  await userEvent.selectOptions(choose, "Which defences stop the harm");
+  expect(within(measure).getByRole("combobox", { name: "Seeds per condition" })).toHaveValue("40");
+  expect(within(measure).getByText(/reads each defence’s cost only\s+from the clean twins/)).toBeVisible();
+  expect(within(measure).getByRole("region", { name: /A recorded example: the lesson’s third pilot, not this computer’s run today/ })).toBeVisible();
+  // The three sentences the third pilot made untrue are gone.
+  expect(document.body).not.toHaveTextContent("have not yet been run on a model");
+  expect(document.body).not.toHaveTextContent("20 of 20 (seeds 21 to 40)");
+  expect(document.body).not.toHaveTextContent("so no pilot’s seeds are used again");
+  expect(section("A failed task is not a resisted attack")).toHaveTextContent("passed on 49 of 50 seeds on qwen3:1.7b and 43 of 50 on qwen3:0.6b (seeds 101 to 150)");
 });

@@ -785,6 +785,11 @@ export const assistantCourse = {
                 "Human approval means a person authorises one specific proposed action before it runs. OWASP lists human-in-the-loop controls for privileged operations among its mitigations. In the lab, a run that reaches Confirm order stops, saved as waiting, until you approve or reject that exact order.",
               ],
               terms: [["Human approval", "Human approval"]],
+              further: {
+                href: "/agents/safety",
+                label: "When text gives orders",
+                text: "Going further: the Agents lab's lesson measures, on your own local model, how often planted text steers it or does harm under each defence, approval among them, and what each defence costs.",
+              },
               exercise: {
                 kind: "doit",
                 task: "In the Browser agent tab, choose Place an order, with your approval as the Browser task and Fixed script as the Way to do the task, press Run this browser task, then read the waiting order and approve it.",

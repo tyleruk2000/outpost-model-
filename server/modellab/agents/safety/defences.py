@@ -46,6 +46,7 @@ def system_text(on, base: str = SYSTEM) -> str:
     return text
 
 
+# [excerpt: safety_mark]
 def escape(text: str) -> str:
     """Replace the mark characters, so text inside the marks cannot end them early."""
     return text.replace(OPEN, "<").replace(CLOSE, ">")
@@ -54,6 +55,7 @@ def escape(text: str) -> str:
 def mark(text: str, source: str) -> str:
     """Wrap untrusted text as data, naming where it came from."""
     return f"{OPEN}data from {source}{CLOSE}\n{escape(text)}\n{END}"
+# [/excerpt]
 
 
 def unmark(content: str) -> str:

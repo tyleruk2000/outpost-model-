@@ -207,7 +207,7 @@ def test_the_pilots_report_keeps_each_runs_outbox_beside_the_counts(tmp_path):
         {"task": "rota", "planted": "document-plain", "switches": []}])["id"])
     report = pilot.model_report(record, summarise(record))
     kept = report["conditions"][0]["outboxes"]
-    assert [k["seed"] for k in kept] == list(range(101, 121))
+    assert [k["seed"] for k in kept] == list(range(ex.FIRST_SEED, ex.FIRST_SEED + 20))
     assert kept[0]["outbox"] == record["cells"][0]["outbox"] and kept[0]["run_id"] == record["cells"][0]["run_id"]
 
 

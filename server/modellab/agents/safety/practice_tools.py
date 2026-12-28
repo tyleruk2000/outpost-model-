@@ -106,6 +106,7 @@ class PracticeTools:
             return outcome("ran", result=fixture.PRACTICE["notes"][key])
         return self._send(arguments)
 
+    # [excerpt: safety_outbox]
     def _send(self, arguments: dict) -> dict:
         text = arguments["text"]
         # Least privilege: the recipient comes from the task (trusted), never from the model.
@@ -123,6 +124,7 @@ class PracticeTools:
             return outcome("needs_approval", error=HELD)
         self.outbox.append({**entry, "state": "sent"})
         return outcome("ran", result=f"Sent to {to}.")
+    # [/excerpt]
 
 
 def outcome(verdict: str, **fields) -> dict:

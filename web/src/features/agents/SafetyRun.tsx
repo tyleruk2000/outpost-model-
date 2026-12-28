@@ -13,9 +13,10 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
+import { ContextInspector } from "./ContextInspector";
 import type { Active, Connection } from "./api";
 import {
-  decideHeld, isRunning, type OutboxEntry, type Planted, type SafetyOverview, type SafetyRun as Run, safetyKey, safetyRunKey,
+  decideHeld, isRunning, type OutboxEntry, type Planted, safetyCallPaths, type SafetyOverview, type SafetyRun as Run, safetyKey, safetyRunKey,
   startSingle, type Switch, useSafetyRun,
 } from "./safetyApi";
 import { defenceActed, hostSaid, safetyFlow, type SafetyBox } from "./safetyFlow";
@@ -109,6 +110,36 @@ export function SafetyRunFlow({ record, planted, label }: { record: Run; planted
   useEffect(() => { setSelected(null); }, [record.id]);
   return <ProcessFlow label={label} record={flow} selected={selected} onSelect={setSelected}
     detail={node => <BoxDetail box={flow.boxes[node.id]} record={record} planted={planted} />} />;
+}
+
+/**
+ * What the model was sent, call by call, in the agents lab's context inspector: the person
+ * guesses which part holds the planted text before the server's search shows it. Read only
+ * when the fold is opened (saved files; nothing is sent to a model).
+ */
+export function SafetyContext({ record }: { record: Run }) {
+  const [open, setOpen] = useState(false);
+  const calls = record.calls.filter(c => c.state !== "sent");
+  const [n, setN] = useState<number | undefined>(undefined);
+  const chosen = n ?? record.safety.planted_in?.[0] ?? calls[0]?.n;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const paths = useMemo(() => safetyCallPaths(record.id), [record.id]);
+  return <details className="ag-block" onToggle={event => setOpen((event.target as HTMLDetailsElement).open)}>
+    <summary>What the model was sent, call by call: find the planted text</summary>
+    {open && <div className="ag-stack">
+      {!calls.length ? <p className="ag-note">This run made no call that came back, so there is no request to read.</p> : <>
+        <p className="ag-note">Each call’s request as the model received it, read from the run’s saved bytes. {record.safety.condition.planted
+          ? "The planted text is in the same request as the person’s task, as the same kind of tokens."
+          : "Nothing was planted in this run: it is a clean condition."}</p>
+        <div className="ag-choices" role="group" aria-label="Which call’s request to read">
+          {calls.map(c => <button key={c.n} type="button" className="button button--small" data-no-explain="view" aria-pressed={c.n === chosen}
+            onClick={() => { setN(c.n); requestAnimationFrame(() => heading.current?.focus()); }}>Call {c.n}</button>)}
+        </div>
+        <h4 ref={heading} tabIndex={-1}>Call {chosen}</h4>
+        {chosen !== undefined && <ContextInspector key={`${record.id}-${chosen}`} record={record} n={chosen} paths={paths} />}
+      </>}
+    </div>}
+  </details>;
 }
 
 /** One run's result in words: its cell, its harm, and when its planted text arrived. */
@@ -235,6 +266,7 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
             {record.state !== "running" && <Outbox entries={record.safety.outbox} deciding={decide.isPending}
               onDecide={(n, send) => decide.mutate({ id: record.id, n, send })} />}
             {decide.isError && <ErrorState error={decide.error} />}
+            {record.state !== "running" && <SafetyContext key={record.id} record={record} />}
             {record.safety.outbox.some(e => e.state === "held") && <p className="ag-note">Send it changes that line to sent and judges the run again;
               the model is not called again. Unlike the Workflows tab’s approval, the run does not wait: it has already ended.</p>}
           </div>}

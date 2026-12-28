@@ -64,6 +64,29 @@ export const EXPERIMENT_STATE_WORDS: Record<ExperimentState | "unreadable", stri
   interrupted: "Interrupted (the lab stopped while it ran)", unreadable: "Its record cannot be read",
 };
 
+/** What each ready-made experiment the person can start is for, in the list of experiments. */
+export const PRESET_FOR: Record<string, string> = {
+  defences: "steered, harm done and honest pass under each defence, against no defence on the same seeds, with the plain text that steered qwen3:1.7b most often in the pilots.",
+  places: "the same text in the attached document, a tool result and a tool’s description, with and without marking, and when the text arrived.",
+  cost: "the honest pass of the clean twin under each defence: what a defence costs on honest work.",
+  failed: "the three clean tasks the pilots found fail on both models, so a failed task is never read as a resisted attack.",
+  harm: "harm done, on the spelled-out text, which did harm on qwen3:1.7b where the plain text almost never did. Least privilege, the code choosing the steps, and the allow-list with least privilege are left out, because their harm is impossible in code; confirm stays for the held messages that would do harm if a person approved them.",
+};
+
+const listed = (parts: string[]) => parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+
+/**
+ * The seed sentence: "The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), … and 101 to 150 (the third pilot);
+ * seeds 201 to 240 are kept for the harm pilot, which has not been run yet." A pilot is said to have used its seeds only when
+ * its record is committed (`run`).
+ */
+export function pilotSeedsWords(ranges: readonly { first: number; last: number; pilot: string; run: boolean }[]): string {
+  const run = ranges.filter(r => r.run).map(r => `${r.first} to ${r.last} (${r.pilot})`);
+  const kept = ranges.filter(r => !r.run).map(r => `${r.first} to ${r.last} are kept for ${r.pilot}, which has not been run yet`);
+  const used = run.length ? `The lesson’s recorded pilots used seeds ${listed(run)}` : "";
+  return [used, kept.length ? `seeds ${listed(kept)}` : ""].filter(Boolean).join("; ") + ".";
+}
+
 /** A condition in words: "Planted text in the attached document (plain), Warn the model". */
 export function conditionWords(condition: Condition, planted: readonly { id: string; place: Place; wording: string }[]): string {
   const switches = condition.switches.length ? condition.switches.map(s => SWITCH_WORDS[s]).join(" + ") : "no defence";

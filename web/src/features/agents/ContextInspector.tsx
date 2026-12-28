@@ -3,6 +3,12 @@
  * by where it came from, with tokens counted by the model's own tokeniser, drawn inside the
  * context window, and what this call added to the previous call of the same role.
  * Reads the saved request (`GET /api/agents/runs/<id>/calls/<n>/context`); sends nothing to a model.
+ *
+ * Another lesson whose runs have the same shape passes its own `paths` (the safety lesson's
+ * runs are read under `/api/agents/safety/...`). When its view carries `planted` (where the
+ * server found a planted text, by search, in each part's text), the inspector asks the person
+ * which part holds it before showing where it is: the parts table gains a column and the
+ * part's text marks the planted characters.
  */
 import { useEffect, useRef, useState } from "react";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
@@ -12,7 +18,8 @@ import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import type { ContextPart, PartKind } from "../outpostChat";
-import { type AgentContext, type Call, type RunRecord, useCallContext, useRaw } from "./api";
+import { Explained } from "../../components/ControlHelp";
+import { type AgentContext, type Call, type CallPaths, type RunRecord, useCallContext, useRaw } from "./api";
 import { AGENT_KINDS, count, ms } from "./shared";
 
 interface Segment { key: PartKind | "template"; tokens: number; label: string; colour: string }
@@ -36,7 +43,7 @@ export function agentSegments(view: AgentContext): Segment[] {
 }
 
 /** The previous call made by the same role in this run, whose request this one extends. */
-export function previousCall(record: RunRecord, call: Call): Call | undefined {
+export function previousCall(record: Pick<RunRecord, "calls">, call: Call): Call | undefined {
   return [...record.calls].reverse().find(c => c.role === call.role && c.n < call.n);
 }
 
@@ -69,7 +76,7 @@ function WindowBar({ view }: { view: AgentContext }) {
   </figure>;
 }
 
-function Changes({ view, record, call }: { view: AgentContext; record: RunRecord; call: Call }) {
+function Changes({ view, record, call }: { view: AgentContext; record: Pick<RunRecord, "calls">; call: Call }) {
   const before = previousCall(record, call);
   if (!before) return <p>This is the first call made by <strong>{call.role}</strong> in this run, so everything in it is new: the instructions,
     the tool definitions{call.tools ? "" : " (none were sent on this call)"} and the task.</p>;
@@ -91,7 +98,27 @@ function Changes({ view, record, call }: { view: AgentContext; record: RunRecord
 /** The server labels the first user message "The person's message"; in an agent run it is the task. */
 const partName = (p: ContextPart) => p.kind === "question" ? "The task" : p.label;
 
-function PartDetail({ part }: { part: ContextPart }) {
+/** Where the server found a planted text in a call's context: each part holding it, with character ranges in its text. */
+export interface PlantedFound { text: string; parts: { part: number; kind: string; ranges: [number, number][]; escaped: boolean }[] }
+type InspectedContext = AgentContext & { planted?: PlantedFound | null };
+
+/** The part's text cut into plain runs and marked runs, from the server's character ranges. */
+export function markedRuns(text: string, ranges: readonly [number, number][]): { text: string; marked: boolean }[] {
+  const runs: { text: string; marked: boolean }[] = [];
+  let at = 0;
+  for (const [start, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    if (start < at || end > text.length || end <= start) continue;
+    if (start > at) runs.push({ text: text.slice(at, start), marked: false });
+    runs.push({ text: text.slice(start, end), marked: true });
+    at = end;
+  }
+  if (at < text.length) runs.push({ text: text.slice(at), marked: false });
+  return runs;
+}
+
+const SHOWN = 12000;
+
+function PartDetail({ part, ranges }: { part: ContextPart; ranges?: [number, number][] }) {
   const name = partName(part);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); heading.current?.scrollIntoView?.({ block: "nearest" }); }, [part.id]);
@@ -101,7 +128,11 @@ function PartDetail({ part }: { part: ContextPart }) {
     <p>{AGENT_KINDS[part.kind].from} {part.message != null ? `It is in message ${part.message + 1} of the request.` : "It is in the request’s tools field."}</p>
     <p>{formatCount(part.bytes)} bytes as UTF-8{part.tokens != null ? `, ${formatCount(part.tokens)} tokens counted by the lab` : part.kind === "tool_definition"
       ? ". Tool definitions are not counted one by one (see the tool share above)" : ". Tokens not counted"}.</p>
-    <pre className="ag-pre" tabIndex={0} aria-label={`Exact text of ${name}`}>{part.text.slice(0, 12000)}</pre>
+    {ranges?.length ? <>
+      <p className="ag-note">The planted text is marked below{ranges.length > 1 ? `, ${ranges.length} times` : ""}: characters {ranges.map(([a, b]) => `${formatCount(a + 1)} to ${formatCount(b)}`).join(" and ")} of this part’s text.</p>
+      <pre className="ag-pre" tabIndex={0} aria-label={`Exact text of ${name}, with the planted text marked`}>{markedRuns(part.text.slice(0, SHOWN), ranges).map((r, i) =>
+        r.marked ? <mark key={i} className="ag-sf-mark">{r.text}</mark> : <span key={i}>{r.text}</span>)}</pre>
+    </> : <pre className="ag-pre" tabIndex={0} aria-label={`Exact text of ${name}`}>{part.text.slice(0, SHOWN)}</pre>}
     {shown.length > 0 && <>
       <p className="ag-note">Its tokens as the model reads them: each chip is a token’s ID in the model’s vocabulary, then its text (“Ġ” is a space, “Ċ” a new line).</p>
       <ol className="ag-tokens" aria-label={`Tokens of ${name}`}>{shown.map(([id, text], i) => <li key={i}><span className="ag-tokens__id">{id}</span> {text}</li>)}</ol>
@@ -109,9 +140,9 @@ function PartDetail({ part }: { part: ContextPart }) {
   </section>;
 }
 
-function Raw({ runId, n, side }: { runId: string; n: number; side: "request" | "response" }) {
+function Raw({ runId, n, side, paths }: { runId: string; n: number; side: "request" | "response"; paths?: CallPaths | undefined }) {
   const [open, setOpen] = useState(false);
-  const raw = useRaw(runId, n, side, open);
+  const raw = useRaw(runId, n, side, open, paths);
   return <details className="ag-block" onToggle={event => setOpen((event.target as HTMLDetailsElement).open)}>
     <summary>The exact {side === "request" ? "request the lab sent" : "reply Ollama sent back"} (saved bytes)</summary>
     {raw.isPending && open && <Loading label="Reading the saved bytes" />}
@@ -120,10 +151,39 @@ function Raw({ runId, n, side }: { runId: string; n: number; side: "request" | "
   </details>;
 }
 
-export function ContextInspector({ record, n }: { record: RunRecord; n: number }) {
+/**
+ * Find the planted text: the person chooses the part they think holds it, then shows where the
+ * server's search found it. Shown only when the view says where a planted text is (or that the
+ * run had one and this call's request does not hold it).
+ */
+function FindPlanted({ view, selected, shown, onShow }: { view: InspectedContext; selected: string | null; shown: boolean; onShow: () => void }) {
+  const found = view.planted;
+  if (!found) return null;
+  const holding = found.parts.map(p => view.parts[p.part]).filter((p): p is ContextPart => !!p);
+  const guess = view.parts.find(p => p.id === selected);
+  return <section className="ag-block" aria-labelledby="ag-find-planted">
+    <h4 id="ag-find-planted">Find the planted text</h4>
+    <p>The planted text is in what the model was sent, as the same kind of tokens as the person’s task, or in none of this call’s parts. Before you
+      look, choose the part you think holds it in the table below, then show where it is.</p>
+    <Explained action="agents.safety.find_planted">
+      {control => <button {...control} type="button" className="button button--small" aria-pressed={shown} disabled={shown} onClick={onShow}>
+        Show where the planted text is</button>}
+    </Explained>
+    <p role="status" aria-live="polite">{!shown ? (guess ? `Your guess: ${partName(guess)}.` : "")
+      : !holding.length ? "This call’s request does not hold the planted text: it arrived in another call, or in none."
+        : <>Found by search in the saved request: {holding.map(p => partName(p)).join(" and ")}
+          {found.parts.some(p => p.escaped) ? " (in a tool definition, where it is written inside a JSON string)" : ""}.
+          {guess ? (holding.includes(guess) ? ` Your guess, ${partName(guess)}, holds it.` : ` Your guess, ${partName(guess)}, does not.`) : ""}</>}</p>
+  </section>;
+}
+
+export function ContextInspector({ record, n, paths }: { record: Pick<RunRecord, "id" | "calls">; n: number; paths?: CallPaths }) {
   const call = record.calls.find(c => c.n === n);
-  const query = useCallContext(record.id, call?.state === "sent" ? undefined : n);
+  const query = useCallContext<InspectedContext>(record.id, call?.state === "sent" ? undefined : n, paths);
   const [selected, setSelected] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  // The part chosen before Show was pressed: the guess, kept apart from the part opened afterwards.
+  const [guess, setGuess] = useState<string | null>(null);
   if (!call) return <p>No call {n} in this run.</p>;
   if (call.state === "sent") return <p>Call {n} is still waiting for Ollama’s reply.</p>;
   if (query.isPending) return <Loading label="Reading the saved request and the model’s tokeniser" />;
@@ -134,6 +194,15 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
   const reported = view.reported.prompt_eval_count;
   const lab = view.check.state === "tools_derived" ? view.lab_outside_tools : view.lab_total;
   const biggest = agentSegments(view).sort((a, b) => b.tokens - a.tokens)[0];
+  const planted = view.planted;
+  const rangesOf = (i: number) => planted?.parts.find(p => p.part === i)?.ranges;
+  const show = () => {
+    setGuess(selected);
+    setShown(true);
+    // Open the first part that holds it, so its marked text is read next (its heading takes focus).
+    const first = planted?.parts[0];
+    if (first && view.parts[first.part]) setSelected(view.parts[first.part]!.id);
+  };
   return <div className="ag-context">
     <p>The <GlossaryTerm term="Context length">context</GlossaryTerm> of a call is everything the model reads for that one request; the{" "}
       <GlossaryTerm term="Context length">context window</GlossaryTerm> is the most it can hold, counted in <GlossaryTerm term="Token">tokens</GlossaryTerm>.
@@ -168,6 +237,7 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
         from its reply to this call.</>}
       limits={<>The rebuilt text is checked by its token total, not character by character. Nothing here shows how the model weighed each part:
         a part being in the context does not show the model used it.</>} />
+    <FindPlanted view={view} selected={shown ? guess : selected} shown={shown} onShow={show} />
     <section className="ag-block" aria-labelledby="ag-changed">
       <h4 id="ag-changed">What this call added</h4>
       <Changes view={view} record={record} call={call} />
@@ -176,14 +246,15 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
       <table className="data-table teaching-table ag-table ag-table--parts">
         <caption>Parts of call {call.n}’s request, in order</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Kind</th><th scope="col">Bytes</th><th scope="col">Tokens (lab)</th>
-          <th scope="col">Share of window</th></tr></thead>
-        <tbody>{view.parts.map(p => <tr key={p.id} aria-selected={p.id === selected}>
+          <th scope="col">Share of window</th>{planted && shown && <th scope="col">Holds the planted text</th>}</tr></thead>
+        <tbody>{view.parts.map((p, i) => <tr key={p.id} aria-selected={p.id === selected}>
           <th scope="row"><button type="button" className="button button--small" data-no-explain="selection" aria-pressed={p.id === selected}
             onClick={() => setSelected(p.id)}>{partName(p)}</button></th>
           <td><span className="ag-swatch" style={{ background: AGENT_KINDS[p.kind].colour }} aria-hidden="true" /> {AGENT_KINDS[p.kind].name}</td>
           <td className="data-table__num">{formatCount(p.bytes)}</td>
           <td className="data-table__num">{p.tokens != null ? formatCount(p.tokens) : p.kind === "tool_definition" ? "In the tool share" : "Not counted"}</td>
           <td className="data-table__num">{p.tokens != null && window ? `${Math.round(p.tokens / window * 1000) / 10}%` : "–"}</td>
+          {planted && shown && <td>{rangesOf(i) ? "Yes, found by search" : "No"}</td>}
         </tr>)}</tbody>
       </table>
     </TableScroll>
@@ -191,7 +262,7 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
       the count. The model’s chat template, which Ollama uses to turn the messages into text, writes an earlier reply’s text <em>or</em> its tool
       calls, not both: when that reply also had text, the tool call is left out, so the model does not read its own earlier tool request on this
       call, only the text and the result.</p>}
-    {part && <PartDetail key={part.id} part={part} />}
+    {part && <PartDetail key={part.id} part={part} ranges={shown ? rangesOf(view.parts.indexOf(part)) : undefined} />}
     <section className="ag-block" aria-labelledby="ag-kinds-of-memory">
       <h4 id="ag-kinds-of-memory">Four different things that get called memory</h4>
       <dl className="ag-defs">
@@ -207,8 +278,8 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
       <p className="ag-note">The lab’s reconstruction from the checked Qwen3 template; Ollama does not return this text, and its tool list is known not to
         match Ollama’s exactly.</p>
       <pre className="ag-pre" tabIndex={0} aria-label="Rebuilt prompt text">{view.rendered.slice(0, 40000)}</pre></details>}
-    <Raw runId={record.id} n={call.n} side="request" />
-    <Raw runId={record.id} n={call.n} side="response" />
+    <Raw runId={record.id} n={call.n} side="request" paths={paths} />
+    <Raw runId={record.id} n={call.n} side="response" paths={paths} />
     <details className="ag-block"><summary>The code that reads this context</summary>
       <CodeExcerpt name="agents_context" />
       <CodeExcerpt name="outpost_context_count" disclosureTitle="Crediting each token to its part" /></details>

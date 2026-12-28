@@ -164,6 +164,11 @@
   "reason": "view",
   "why": "Shows that kept safety experiment's counts and pairs. Reads its saved record only; nothing is run or sent to Ollama."
  },
+ "web/src/features/agents/SafetyRun.tsx :: SafetyContext :: button :: Call {c.n}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows what the model was sent in that call of the saved run. Reads the saved request only; nothing is run or sent to Ollama."
+ },
  "web/src/features/agents/SafetyRun.tsx :: SafetyRun :: button :: {s.id === shown ? `Shown: seed ${s.seed}` : `Show the run wit}": {
   "count": 1,
   "reason": "view",

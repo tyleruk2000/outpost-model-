@@ -74,18 +74,18 @@ describe("Map, Patterns tab", () => {
 
   it("opens a pattern's card from its row, keeps it in the address and moves focus to it", async () => {
     show();
-    const row = screen.getByRole("button", { name: "Guardrails" });
+    const row = screen.getByRole("button", { name: "Cost budget" });
     row.focus();
     fireEvent.click(row);
-    const heading = await screen.findByRole("heading", { level: 2, name: "Guardrails" });
+    const heading = await screen.findByRole("heading", { level: 2, name: "Cost budget" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByLabelText("Address")).toHaveTextContent("/map?view=patterns&pattern=guardrails");
+    expect(screen.getByLabelText("Address")).toHaveTextContent("/map?view=patterns&pattern=cost");
     expect(row).toHaveAttribute("aria-pressed", "true");
-    const card = within(screen.getByRole("region", { name: "Guardrails" }));
+    const card = within(screen.getByRole("region", { name: "Cost budget" }));
     expect(card.getByText("Not in the lab yet")).toBeVisible();
     expect(card.queryByRole("heading", { name: "See it working" })).toBeNull();
-    expect(card.getByRole("link", { name: "Anthropic, Building effective agents" })).toHaveAttribute("href", "https://www.anthropic.com/research/building-effective-agents");
-    expect(within(card.getByRole("list", { name: "Steps of Guardrails" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(card.getByRole("link", { name: "Anthropic API pricing" })).toHaveAttribute("href", "https://platform.claude.com/docs/en/about-claude/pricing");
+    expect(within(card.getByRole("list", { name: "Steps of Cost budget" })).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("opens the pattern named in the address", () => {

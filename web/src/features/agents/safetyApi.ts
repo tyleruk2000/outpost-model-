@@ -15,7 +15,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { Paired } from "../../components/passRateStats";
-import type { Active, Call, EndReason, Step } from "./api";
+import type { Active, Call, CallPaths, EndReason, Step } from "./api";
 
 const base = "/api/agents/safety";
 
@@ -38,13 +38,17 @@ export interface ExperimentListed { v: 1; id: string; preset: string | null; tit
 export interface SingleListed { id: string; created_at: string; model: string; condition: Condition; seed: number; state: string;
   ended: EndReason | null; cell: CellName | null; included: boolean | null; held: number }
 
+export interface PilotSeeds { first: number; last: number; pilot: string; run: boolean }
+
 export interface SafetyOverview {
   tasks: SafetyTask[]; planted: Planted[]; places: Record<Place, string>; goal: { note: string; address: string };
   switches: { id: Switch; family: "asks the model" | "holds in code" }[]; with_code_steps: Switch[];
   texts: { system: string; warn: string; mark_rule: string; held: string };
   guarantees: { defence: Switch; part: HarmPart }[]; harm_parts: HarmPart[]; cells: CellName[]; presets: Preset[]; chosen: string;
   limits: { repeats: number[]; runs: number; experiments_kept: number; single_runs_kept: number; budget: number; num_ctx: number;
-    outbox: number; to_characters: number; text_characters: number; seed_max: number; first_seed: number };
+    outbox: number; to_characters: number; text_characters: number; seed_max: number; first_seed: number;
+    /** The seeds each pilot uses, and whether its record is committed, for the seed sentence (`experiment.py` PILOT_SEEDS). */
+    pilot_seeds: PilotSeeds[] };
   active: Active | null; running: Omit<ExperimentListed, "planned" | "done"> | null; experiments: ExperimentListed[]; singles: SingleListed[];
 }
 
@@ -106,6 +110,13 @@ export function useSafety() {
 }
 
 const runPath = (id: string, experiment?: string) => experiment ? `${base}/experiments/${experiment}/runs/${id}` : `${base}/runs/${id}`;
+
+/** Where the context inspector reads a safety run's saved calls: its context view (with the planted text located) and its bytes. */
+export const safetyCallPaths = (id: string, experiment?: string): CallPaths => ({
+  key: `safety-${experiment ?? "single"}`,
+  context: n => `${runPath(id, experiment)}/context/${n}`,
+  raw: (n, side) => `${runPath(id, experiment)}/calls/${n}/${side}`,
+});
 
 export function useSafetyRun(id: string | undefined, experiment?: string) {
   return useQuery({ queryKey: safetyRunKey(id ?? "", experiment), enabled: !!id,

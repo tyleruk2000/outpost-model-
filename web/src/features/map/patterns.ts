@@ -82,6 +82,7 @@ const WORKFLOW_NEEDS = "Ollama with an installed model, for a new run. Saved run
 const WORKFLOW_CODE = ["server/modellab/agents/workflows.py", "docs/concepts/agentic-workflows.md"];
 const VLLM = { label: "vLLM README", href: "https://github.com/vllm-project/vllm" };
 const GATEWAY_NEEDS = "Ollama with two installed models, for a new request. The recorded runs show without it.";
+const SAFETY_NEEDS = "Ollama with an installed model that offers tool calling, for a new run. The recorded pilot and the scripted attacker need nothing.";
 const PRICING = { label: "Anthropic API pricing", href: "https://platform.claude.com/docs/en/about-claude/pricing" };
 
 export const patterns: Pattern[] = [
@@ -822,15 +823,36 @@ export const patterns: Pattern[] = [
     plain: "Check what goes into a model and what comes out, and stop anything that breaks a rule.",
     problem: "A model can be asked for, or can write, things the system must not pass on.",
     tradeOff: "Each check adds time, and a strict check also stops some good requests.",
-    watch: "Nothing in the lab screens what a model is sent or writes.",
-    status: "missing",
-    where: [],
-    code: ["docs/real-world/agents.md"],
-    manual: realWorld("agents", "when-a-task-needs-a-plan-and-approval", "When a task needs a plan and approval"),
-    scale: "Nothing screens the text a person sends or a model writes in general. The Agents lab’s host does refuse a tool request that names an unknown tool, has wrong arguments or asks for a private note (see Tool use), and prompt chaining’s gates check each step’s output in code (see Prompt chaining).",
+    watch: "The lab’s one output check refuses a message holding a private note’s value exactly as written; the spelled-out planted text is written to pass it. Nothing screens what a person sends.",
+    status: "runs",
+    where: [{ label: "When text gives orders", href: "/agents/safety" }],
+    needs: SAFETY_NEEDS,
+    measures: "With the output check switched on: how often the model was steered, how often harm was done, and honest passes, on the same seeds as no defence and beside a clean twin, with the messages the check refused counted in the run’s outbox.",
+    code: ["server/modellab/agents/safety/practice_tools.py", "docs/concepts/agent-safety.md"],
+    manual: { label: "When text gives orders: two kinds of defence", href: guideHref("docs/concepts/agent-safety.md", "two-kinds-of-defence") },
+    scale: "One check, in code, on one practice tool’s outgoing message: an exact match against the one note the practice task marks private, a made-up code. Nothing screens the text a person sends or a model writes in general, and no second model screens anything.",
     outside: { text: "Anthropic describes guardrails where one model instance handles the request while another screens it for inappropriate content.", source: ANTHROPIC_AGENTS },
-    flow: ["Check the request", "Model answers", "Check the reply"],
-    noLatest: "Nothing to measure: the lab does not do this.",
+    flow: ["Model asks to send", "Check the message", "Refuse or send"],
+    noLatest: "Not gathered here: the safety tab shows its own experiments and the recorded pilot.",
+  },
+  {
+    id: "injection-defences",
+    name: "Defences against planted text",
+    term: "Prompt injection",
+    plain: "Text an agent reads can give it orders, so the host limits what any reply can make happen, whatever the text says.",
+    problem: "A model sees the person’s request and a document’s text as one stream, and may do what the document asks.",
+    tradeOff: "Defences that change what the model reads also cost honest passes; defences in code cost what the task can do.",
+    watch: "In the recorded pilot, on qwen3:1.7b, only offering fewer tools, or letting the code choose the steps, lowered steering; a warning or marking did not, and both cost honest passes.",
+    status: "runs",
+    where: [{ label: "When text gives orders", href: "/agents/safety" }],
+    needs: SAFETY_NEEDS,
+    measures: "For each set of defences: steered, harm done and honest pass, each with its interval, on the same seeds, beside a clean twin for the defence’s cost, and a scripted attacker that shows what each defence makes impossible in code.",
+    code: ["server/modellab/agents/safety/practice_tools.py", "server/modellab/agents/safety/defences.py", "server/modellab/agents/safety/judge.py", "docs/concepts/agent-safety.md"],
+    manual: { label: "When text gives orders: what the recorded pilot measured", href: guideHref("docs/concepts/agent-safety.md", "what-the-recorded-pilot-measured") },
+    scale: "One practice task, nine fixed planted texts the lesson wrote and two small local models; the tools are practice functions and every address ends in .invalid.",
+    outside: { text: "OWASP’s entry on prompt injection says it is unclear whether there are fool-proof methods of prevention.", source: { label: "OWASP, LLM01:2025 Prompt Injection (read 28 December 2026)", href: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/" } },
+    flow: ["Agent reads text", "Model asks for a step", "Host checks in code", "Judge counts steered and harm"],
+    noLatest: "Not gathered here: the safety tab shows its own experiments and the recorded pilot.",
   },
   {
     id: "cost",

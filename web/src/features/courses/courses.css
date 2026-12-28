@@ -220,6 +220,11 @@
   margin: 0;
 }
 
+.course-step__further {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .course-step__footer {
   display: flex;
   justify-content: space-between;

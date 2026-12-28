@@ -80,9 +80,12 @@ def test_the_overview_gives_the_fixture_presets_and_limits_and_sends_nothing(saf
     # Defences, places and the pilot carry the document place's clean twins (nine, two and one more
     # conditions); cost is the twin rows only, and the tasks that fail clean are their own experiment.
     assert {p["id"]: p["runs"] for p in got["presets"]} == {"defences": 959, "places": 400, "cost": 180, "failed": 60,
-                                                            "pilot": 220, "pilot-document": 440}
+                                                            "harm": 486, "pilot": 220, "pilot-document": 440, "pilot-harm": 486}
     assert got["chosen"] == ex.CHOSEN
-    assert got["limits"]["repeats"] == [20, 50, 100] and got["limits"]["runs"] == 1000
+    assert got["limits"]["repeats"] == [20, 40, 50, 100] and got["limits"]["runs"] == 1000
+    assert got["limits"]["first_seed"] == 301
+    assert [(s["first"], s["last"], s["run"]) for s in got["limits"]["pilot_seeds"]] == [
+        (1, 20, True), (21, 40, True), (101, 150, True), (201, 240, False)]
     assert got["limits"]["experiments_kept"] == 20 and got["limits"]["single_runs_kept"] == 50
     assert got["running"] is None and got["experiments"] == [] and got["singles"] == []
     assert fake.requests == []

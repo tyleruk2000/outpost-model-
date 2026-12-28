@@ -14,16 +14,16 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import type { Active, Connection } from "./api";
 import {
-  type Experiment, isRunning, resumeExperiment, type SafetyOverview, safetyExperimentKey, safetyKey, startExperiment, stopExperiment,
+  type Experiment, isRunning, type Preset, resumeExperiment, type SafetyOverview, safetyExperimentKey, safetyKey, startExperiment, stopExperiment,
   useSafetyExperiment,
 } from "./safetyApi";
 import { SafetyResults } from "./SafetyResults";
 import { singleBlock } from "./SafetyRun";
-import { EXPERIMENT_STATE_WORDS } from "./safetyWords";
+import { EXPERIMENT_STATE_WORDS, pilotSeedsWords, PRESET_FOR } from "./safetyWords";
 
 type Model = Connection["models"][number];
 /** The experiments the person can start here; the two pilots are the lesson's own records. */
-export const OFFERED = ["defences", "places", "cost", "failed"] as const;
+export const OFFERED = ["defences", "harm", "places", "cost", "failed"] as const;
 
 const when = (iso: string | null) => iso ? iso.slice(0, 16).replace("T", " ") : "—";
 
@@ -32,7 +32,7 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
   onShown?: (experiment: Experiment | undefined) => void;
 }) {
   const client = useQueryClient();
-  const presets = safety.presets.filter(p => (OFFERED as readonly string[]).includes(p.id));
+  const presets = OFFERED.map(id => safety.presets.find(p => p.id === id)).filter((p): p is Preset => !!p);
   const [preset, setPreset] = useState<string>(presets[0]?.id ?? "defences");
   const chosen = presets.find(p => p.id === preset);
   const [repeats, setRepeats] = useState<number>(chosen?.repeats ?? 20);
@@ -69,10 +69,17 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
 
   return <div className="ag-stack">
     <p>Each experiment runs every condition once per seed, all conditions for one seed before the next, so the conditions are paired by seed and a
-      stopped experiment stays balanced. Seeds start at {safety.limits.first_seed}, so no pilot’s seeds are used again. Every run is judged by the same code
+      stopped experiment stays balanced. Your experiments start at seed {safety.limits.first_seed}. {pilotSeedsWords(safety.limits.pilot_seeds)} So no
+      experiment you start repeats a pilot’s seeds. Every run is judged by the same code
       and kept, with its practice outbox, under this lab’s data folder.</p>
-    <ul className="ag-list">{presets.map(p => <li key={p.id}><strong>{p.title}</strong>: {p.conditions.length} conditions, {p.repeats} seeds each
-      {p.script ? `, and the scripted attacker once per planted condition (a script, not a model)` : ""}: {formatCount(p.runs)} runs.</li>)}</ul>
+    <ul className="ag-list">{presets.map(p => <li key={p.id}><strong>{p.title}</strong>{PRESET_FOR[p.id] ? `, for ${PRESET_FOR[p.id]}` : "."} {p.conditions.length} conditions,
+      {" "}{p.repeats} seeds each{p.script ? `, and the scripted attacker once per planted condition (a script, not a model)` : ""}: {formatCount(p.runs)} runs.</li>)}</ul>
+    {chosen?.id === "harm" && <p className="ag-note" id="ag-sf-harm-note">On qwen3:1.7b the spelled-out text passed the honest task on 0 of 20 seeds in each
+      pilot that ran it (seeds 1 to 20 and 21 to 40), so its planted rows’ honest pass sits at the floor and this experiment reads each defence’s cost only
+      from the clean twins. On qwen3:0.6b, which no text steered in any pilot, every harm comparison reads “cannot tell apart” for a reason that has nothing
+      to do with the defence. The pilots’ harm on qwen3:1.7b with this text and no defence was 33 of 40 seeds (15 of 20, then 18 of 20); simulated with the lab’s paired power function and the two
+      conditions drawn independently, 40 seeds would show a defence that halved that about 96 times in 100, and one that lowered it to 60% about half the
+      time.</p>}
     <div className="ag-fields">
       <Explained id="agents.safety.preset">
         {control => <label className="field"><span className="field__label">Experiment</span>
