@@ -239,7 +239,12 @@ export function ScoreTab({ overview, chosen, set, cases, next, heldOut }: {
   }, [view, client]);
 
   const line = useRef<HTMLDivElement>(null);
-  const focusLine = () => requestAnimationFrame(() => line.current?.focus());
+  // After Start, Stop or Resume the run's status line takes the focus once it is drawn: the
+  // wish is kept and tried after every render until the line is there, not in the next frame.
+  const wantsFocus = useRef(false);
+  useEffect(() => { if (wantsFocus.current && line.current) { line.current.focus(); wantsFocus.current = false; } });
+  const [, redraw] = useState(0);
+  const focusLine = () => { wantsFocus.current = true; redraw(n => n + 1); };
   const begin = useMutation({ mutationFn: () => start(value!.id, spec), onSuccess: record => {
     showRun(record.id);
     void client.invalidateQueries({ queryKey: overviewQuery.queryKey });
