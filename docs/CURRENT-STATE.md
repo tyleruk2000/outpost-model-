@@ -290,10 +290,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   automated tests use an in-process stand-in, and only the four presses named on the tab
   connect out (Download Mistral 7B to huggingface.co, the other three to Cloudflare). The lab never fetches Cloudflare's pages.
   The tab opens with **Where this sits**: who trains here and runs elsewhere, what stays
-  fixed (the base) and what moves (the two files), and the path as a flow in plan mode from
+  fixed (the base) and what moves (the two files), and the path as a flow from
   the server's own list of steps (`GET /api/remote-run/journey`: download, train, export,
-  check, send to Cloudflare, run on Workers AI), each box marked with what this lab's
-  records hold (done, not done, only the test adapter, only against the stand-in). The
+  check, send to Cloudflare, run on Workers AI), each box's state taken from what this lab's
+  records hold: done only for the real step; not reached otherwise, marked in words when
+  only the test adapter or the stand-in for Cloudflare did it. The
   guide is [Run an adapter elsewhere](run-an-adapter-elsewhere.md), with what has and has
   not been run on the owner's Mac; each saved Qwen step's export and the saved Mistral runs
   link to it.

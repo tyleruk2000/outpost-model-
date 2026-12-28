@@ -26,7 +26,10 @@ it("says who does this, what stays fixed and what moves, and what has not been r
   expect(section).toHaveTextContent("the deploy and the comparison only against the lab's stand-in for Cloudflare");
   expect(within(section).getByRole("link", { name: "Read the guide to running an adapter elsewhere" }))
     .toHaveAttribute("href", "/guides/run-an-adapter-elsewhere");
-  await screen.findByRole("group", { name: /From training here to running there/ });
+  const group = await screen.findByRole("group", { name: /From training here to running there/ });
+  // Drawn as this lab's record: no "Nothing has run yet" over boxes whose state is the record.
+  expect(section).not.toHaveTextContent("Nothing has run yet");
+  expect(within(group).getAllByRole("button")[1]).toHaveAccessibleName(/Train the adapter\. Not reached\./);
 });
 
 it("shows a loading state while this lab's records are read", async () => {
@@ -57,7 +60,7 @@ it("gives each step, by keyboard, what the code does and what this lab's records
   const boxes = within(group).getAllByRole("button");
   expect(boxes).toHaveLength(6);
   expect(boxes[4]).toHaveAccessibleName(/Send to Cloudflare/);
-  expect(boxes[4]).toHaveAccessibleName(/stand-in only/);
+  expect(boxes[4]).toHaveAccessibleName(/Not reached\..*stand-in only/);
   boxes[0]!.focus();
   for (let i = 0; i < 4; i++) await user.keyboard("{ArrowRight}");
   expect(boxes[4]).toHaveFocus();

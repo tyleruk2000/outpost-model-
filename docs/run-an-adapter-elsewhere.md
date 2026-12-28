@@ -38,9 +38,11 @@ Status on 28 December 2026, on the Mac the lesson was built on:
   with plain requests and no token, into a folder outside the lab's data, to read them.
 
 The screen's first part, **Where this sits**, draws the path as a flow from the server's
-own list of steps (`server/modellab/remote_run/journey.py`). Each box carries a mark that
-says what *your* lab's records hold about that step: done in this lab, not done, only
-the test adapter, or only against the stand-in.
+own list of steps (`server/modellab/remote_run/journey.py`). Each box's state is what
+*your* lab's records hold about that step: done only when the lab holds a record of the
+real step (a Mistral run, an export of one, a deploy that created a fine-tune on
+Cloudflare); otherwise not reached, with the words "test adapter only" or "stand-in only"
+when only the lab's test adapter or its stand-in for Cloudflare did it.
 
 ## Why only one base can go
 

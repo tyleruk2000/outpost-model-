@@ -686,7 +686,7 @@ Cloudflare statement in the guide is quoted from `workers_ai_rules.json` (read 2
 - **Where this sits** is the screen's first part. Its text says who does this, what stays
   fixed (the base) and what moves (the two files, about 6.8 MB worked out), and what has
   not been run on the Mac the lesson was built on. The design's hand-drawn SVG was replaced
-  by the shared `ProcessFlow` (lab-e5i) in `plan` mode, fed by the server's own list of
+  by the shared `ProcessFlow` (lab-e5i) in `recorded` mode (see the review below), fed by the server's own list of
   steps: `GET /api/remote-run/journey` (`remote_run/journey.py`) returns download, train,
   export, check, send to Cloudflare and run on Workers AI, with arrows, where each step
   runs, and a `record` per step from this lab's data folder: `done`, `not_done`,
@@ -694,11 +694,15 @@ Cloudflare statement in the guide is quoted from `workers_ai_rules.json` (read 2
   counted apart from exports of a Mistral run), `stand_in_only` (deploys the stand-in
   answered) and `not_recorded` (run there, after a real deploy, since comparisons are not
   saved). Only a deploy record whose `created_on_account` is true counts; "unknown" does
-  not. The web adapter (`journeyFlow.ts`) shows the record as a mark in words and the step's
-  note in the detail. **Tension:** plan mode always says "Nothing has run yet" and draws
-  every box as not started, while a mark may say "done in this lab". The marks are the
-  record; the plan sentence describes the drawing. If the owner finds this confusing, the
-  other way is `recorded` mode with states taken from the records.
+  not. The web adapter (`journeyFlow.ts`) gives each box its state from the record and the
+  step's note in the detail. **Review (28 December 2026):** the builder drew it in `plan`
+  mode, which always says "Nothing has run yet" and draws every box not started, while a
+  mark could say "done in this lab": a contradiction on one screen. It is now `recorded`
+  mode: `done` is drawn done; `not_done`, `test_adapter_only` and `stand_in_only` are drawn
+  not reached, the last two with the mark "test adapter only" or "stand-in only"; `changed`
+  is drawn failed with the mark "files changed"; `not_recorded` is drawn waiting with the
+  mark "not recorded" (the component has no "unknown" state, and the lab cannot say whether
+  a comparison was run). An arrow is taken only when both its steps are done.
 - **The guide** `docs/run-an-adapter-elsewhere.md`: what has and has not been run (the probe's
   measured figures from phase 4), why only one base can go, the path in eight steps as the
   code does them, Cloudflare's quoted rules, what could not be checked, and where the code

@@ -59,8 +59,9 @@ test("says first that only a Mistral adapter could run there, by keyboard, at bo
   const flow = where.getByRole("group", { name: /From training here to running there/ });
   const boxes = flow.getByRole("button");
   await expect(boxes).toHaveCount(6);
-  await expect(boxes.nth(1)).toHaveAccessibleName(/Train the adapter.*not done in this lab/);
-  await expect(boxes.nth(4)).toHaveAccessibleName(/Send to Cloudflare.*(not done in this lab|stand-in only)/);
+  await expect(boxes.nth(1)).toHaveAccessibleName(/Train the adapter\. Not reached\./);
+  await expect(boxes.nth(4)).toHaveAccessibleName(/Send to Cloudflare\. Not reached\./);
+  await expect(where).not.toContainText("Nothing has run yet");
   await boxes.first().focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
   await expect(boxes.nth(4)).toBeFocused();

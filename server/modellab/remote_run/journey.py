@@ -1,7 +1,7 @@
 """The path from training here to running there, as the lab's own list of steps, each with
 what this lab's records hold about it (lab-4gh.10, phase 5). Train → Run elsewhere draws it
-as its "Where this sits" flow, in plan mode: the boxes are these steps, in this order, and
-each one says whether this lab's data folder holds a record that the step has been done.
+as its "Where this sits" flow, in recorded mode: the boxes are these steps, in this order, and
+each one's state is whether this lab's data folder holds a record that the step has been done.
 
 Local only: it reads the receipts and reports the other parts of this lesson already list
 (`mistral_assets.published`, `mistral_runs.list_runs`, `export.list_exports`,
