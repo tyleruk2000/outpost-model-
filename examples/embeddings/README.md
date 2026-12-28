@@ -230,10 +230,10 @@ export MODELLAB_THREADS=1
   --authored-selection "$authored_selection"
 ```
 
-The staged app's `stage-receipt.json` is pinned twice, as `_STAGE_SHA` in
-`stage_development.py` and as `OUTPOST_STAGE_SHA` in
-`runtime/embeddings/hybrid-eval.mjs`, which checks the receipt and every file
-it lists before each hybrid run. It lists the path, size and SHA-256 of each
+The staged app's `stage-receipt.json` is pinned three times, as `_STAGE_SHA` in
+`stage_development.py`, as `OUTPOST_STAGE_SHA` in `evaluate.py`, and as
+`OUTPOST_STAGE_SHA` in `runtime/embeddings/hybrid-eval.mjs`, which checks the
+receipt and every file it lists before each hybrid run. It lists the path, size and SHA-256 of each
 file, and the target of each link, in the pinned Outpost sources and in every
 installed package the server's dependencies reach in the checkout's
 `node_modules/.pnpm`. It pins what is installed, not the lockfile: two
@@ -245,7 +245,10 @@ On 26 December 2026 staging from the owner's install, and from a fresh
 offline install of the same lockfile in another folder (`pnpm install
 --offline --frozen-lockfile --ignore-scripts`), gave the same receipt,
 `29c31c1e…`. A stage made before that day still holds those scripts in its
-receipt and is refused; stage it again.
+receipt and is refused; stage it again. `evaluate.py` compares the receipt's
+SHA-256 with its own copy of the pin before it measures anything, so a
+missing or different receipt stops the run at once and says to stage the
+app again; the lab's rerun says the same.
 
 Write `comparison.json` in your measurement folder. Its fields are explicit
 local paths. Replace each angle-bracket value with the corresponding
@@ -286,7 +289,11 @@ at a local JSON file with `core_python`, `node`, `optional_python`,
 values match the command arguments above, including the full path to
 `comparison.json`. The lab stores completed reports under its managed
 MiniLM exports folder. Opening a report reads saved results without
-loading model files.
+loading model files. The rerun has a 10-minute time limit
+(`_RERUN_SECONDS`); on 28 December 2026, with the Mac's load average
+between 60 and 96, it took 265 s and 279 s. One that reaches the limit, or
+stops with an error, keeps nothing: the next rerun starts from the
+beginning, and the comparison saved before stays as it was.
 
 Run by hand, `evaluate.py` starts each tool under
 `runtime/embeddings/offline.sb`, which refuses network connections but not

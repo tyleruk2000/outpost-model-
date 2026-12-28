@@ -682,7 +682,12 @@ review (records in the ledger):
   2 December stage is gone, so whether they were the only change on 21 December cannot
   be checked. The receipt pins the installed files, not the
   lockfile; it is now `29c31c1e…`, the same from two installs in different folders, and
-  a stage made before it must be made again. The recorded example bundled with the lab
+  a stage made before it must be made again. Since 28 December (`lab-edz`) `evaluate.py`
+  checks the receipt before it measures anything, and the lab's rerun then says the
+  staged app's receipt is not the one it expects and to stage the app again. The rerun's
+  time limit is 10 minutes, set from two real reruns of 265 s and 279 s at load averages
+  of 60 to 96 (it was 360 s); at the limit, or after an error, the lab says nothing from
+  the attempt was kept and the saved comparison is unchanged. The recorded example bundled with the lab
   (`development-example.json`, `lab-x6v`) is the confined rerun of 26 December
   (`ffef507c…`), in place of the 2 December measurement: it names the moved q8
   candidate (`minilm-onnx-5abfec38…`) and scratch run (`dcf3851bda65`). Its ranks,
