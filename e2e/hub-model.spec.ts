@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
 
@@ -144,6 +145,28 @@ test("the Hub lesson respects reduced motion on every step", async ({ context, p
       return parseFloat(style.animationDuration) > 0 || parseFloat(style.transitionDuration) > 0;
     }).length);
     expect(moving, step.path).toBe(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Check the Hub's answer fits a phone: its tables scroll inside their frames, not the page", async ({ context, page, baseURL }) => {
+  // The recorded answer of `POST /api/hub-lesson/check`, answered here, so nothing leaves the computer.
+  const answer = JSON.parse(readFileSync(new URL("../web/src/features/hubLesson/fixtures/check.json", import.meta.url), "utf8"));
+  const errors: string[] = [];
+  await guard(context, page, baseURL, errors, []);
+  await page.route("**/api/hub-lesson/check", (route) => route.fulfill({ json: answer }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const size of ["100%", "200%"]) {
+    await page.goto("/hub-model/card");
+    await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+    const main = page.getByRole("main");
+    await main.getByRole("button", { name: "Check the Hub now", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(main.getByText(/^Asked the Hub at/)).toBeVisible();
+    // Wider than the phone, the table scrolls in its frame, which then takes the keyboard.
+    const frame = main.getByRole("region", { name: "SAM 3: recorded and now" });
+    await expect(frame).toHaveAttribute("tabindex", "0");
+    await noPageScroll(page, 390);
   }
   expect(errors).toEqual([]);
 });

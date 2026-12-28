@@ -229,6 +229,15 @@ it.each([
   expect(picture).toHaveTextContent("CC BY-SA 2.0");
 });
 
+it("says the one picture is queued, and CLIPSeg's files, before Downloads reports their bytes", async () => {
+  mount({ picture: "downloading", model_files: "downloading" },
+    { "/api/downloads": { body: { in_progress: [], needs_attention: [], history: [], history_total: 0, set_aside: [] } } });
+  const picture = await section("The example picture");
+  expect(await within(picture).findByRole("status")).toHaveTextContent("Downloads has the picture queued; its progress appears here as it arrives.");
+  const files = await section("CLIPSeg’s files");
+  expect(within(files).getByRole("status")).toHaveTextContent("Downloads has the files queued; progress appears here as they arrive.");
+});
+
 /** The route's real reply to the Hub as recorded on 21 December 2026 (every fact unchanged). */
 const recordedCheck = realCheck as HubCheck;
 

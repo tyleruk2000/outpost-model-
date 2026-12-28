@@ -121,7 +121,7 @@ describe("Machines: the list", () => {
     expect(within(card).getByText(/^Reported by the machine when last heard, at /)).toBeVisible();
     expect(within(card).getByText("Linux 6.8")).toBeVisible();
     expect(within(card).getByText("cpu, cuda")).toBeVisible();
-    expect(within(card).getByText(/Training a gpt run: step 120 of 400 on cuda/)).toBeVisible();
+    expect(within(card).getByText(/Training a GPT run: step 120 of 400 on cuda/)).toBeVisible();
     expect(within(card).getByText("2")).toBeVisible();
     expectEveryControlExplained();
     await act(async () => { vi.advanceTimersByTime(120_000); });

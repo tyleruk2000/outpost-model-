@@ -254,7 +254,8 @@
 }
 
 .hub-facts caption,
-.hub-kinds__table caption {
+.hub-kinds__table caption,
+.hub-check__result caption {
   text-align: start;
 }
 
@@ -278,8 +279,17 @@
   overflow-wrap: normal;
 }
 
+/* One column no wider than the panel, so each model's table scrolls in its own frame. */
 .hub-check__result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.hub-check__result > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-inline-size: 0;
 }

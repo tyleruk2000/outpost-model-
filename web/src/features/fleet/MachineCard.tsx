@@ -85,7 +85,8 @@ function activity(active: unknown): string {
   if (active === null) return "Not training";
   if (typeof active !== "object" || active === undefined) return NOT_REPORTED;
   const run = active as Record<string, unknown>;
-  const kind = shown(run.kind, WORD) ?? "an unnamed kind of";
+  // The one kind a machine trains (`kinds: ["gpt"]`) said as the lab names it elsewhere; any other as reported.
+  const kind = run.kind === "gpt" ? "GPT" : shown(run.kind, WORD) ?? "an unnamed kind of";
   const step = count(run.step);
   const total = count(run.total_steps);
   const device = shown(run.device, WORD);

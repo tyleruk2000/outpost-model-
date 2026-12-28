@@ -249,6 +249,9 @@ describe("The copy of a remote run: comparing it with the run it was sent from",
     expect(await screen.findByRole("heading", { level: 1, name: `Copy of run ${REMOTE_RUN} from Desk` })).toBeVisible();
     await waitFor(() => expect(count(network, LOCAL)).toBe(1));
     expect(screen.queryByRole("link", { name: NAME })).toBeNull();
+    // Nor a link to the deleted run's page: it says the run is gone from here.
+    await waitFor(() => expect(screen.getByText(`run ${LOCAL_RUN}, since deleted from this lab`)).toBeVisible());
+    expect(screen.queryByRole("link", { name: `run ${LOCAL_RUN}` })).toBeNull();
   });
 
   it("asks nothing about a run here when the copy names none", async () => {

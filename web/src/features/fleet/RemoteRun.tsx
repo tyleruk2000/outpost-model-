@@ -434,7 +434,9 @@ export function RemoteRun() {
         <h2 className="section__title" id="fleet-remote-sent">What this lab sent</h2>
         <dl className="fleet-card__facts">
           <Fact name="Sent">{when(reportedCount(view.sent_at))}</Fact>
-          <Fact name="Settings from">{fromRun ? <Link to={`/runs/${fromRun}`}>run {fromRun}</Link> : null}</Fact>
+          <Fact name="Settings from">{!fromRun ? null
+            : sentFromRun.error instanceof ApiError && sentFromRun.error.code === "run_not_found" ? `run ${fromRun}, since deleted from this lab`
+            : <Link to={`/runs/${fromRun}`}>run {fromRun}</Link>}</Fact>
           <Fact name="Private data">{view.private ? "Yes: the dataset or its tokeniser is marked private" : "No"}</Fact>
           <Fact name="Training text fingerprint">{shown(data.train, 64)}</Fact>
           <Fact name="Validation text fingerprint">{shown(data.validation, 64)}</Fact>
