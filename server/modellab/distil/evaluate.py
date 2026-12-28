@@ -62,6 +62,7 @@ def accuracy(items, answers: dict) -> dict:
 
 
 def outcomes(items, answers: dict) -> dict:
+    """Each item's id mapped to whether its answer equals its label."""
     return {item.id: answers.get(item.id) == item.label for item in items}
 
 
@@ -71,6 +72,7 @@ def paired(items, a: dict, b: dict) -> dict:
 
 
 def agreement(items, student: dict, teacher: dict) -> dict:
+    """The rate at which the student's label equals the teacher's, over the items both answered."""
     shared = [item for item in items if student.get(item.id) is not None and teacher.get(item.id) is not None]
     return _rate(sum(student[item.id] == teacher[item.id] for item in shared), len(shared))
 
@@ -146,6 +148,7 @@ def soft_against_hard(items, soft: dict, hard: dict) -> dict:
 
 
 def spread(values: list[float]) -> dict | None:
+    """The median, minimum, maximum and count of the values, or None when there are none."""
     if not values:
         return None
     return {"median": statistics.median(values), "min": min(values), "max": max(values), "n": len(values)}
@@ -194,12 +197,15 @@ class TestReads:
         self._write = write or (lambda raw: self.path.write_bytes(raw))
 
     def reads(self) -> list[dict]:
+        """Every recorded read, oldest first; empty when the file does not exist yet."""
         raw = self._read()
         if raw is None:
             return []
         return json.loads(raw)["reads"]
 
     def open(self, configuration: dict, *, change: str | None = None, items=None):
+        """Record this read and give the test items (`items` if given); refused if the configuration differs from
+        the last read's and no `change` is given."""
         digest = configuration_sha256(configuration)
         reads = self.reads()
         entry = {"configuration_sha256": digest, "at": datetime.now(UTC).isoformat(timespec="seconds")}

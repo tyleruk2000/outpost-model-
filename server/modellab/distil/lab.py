@@ -93,10 +93,12 @@ class TeacherGate:
         self._held: tuple[object, str] | None = None
 
     def busy(self) -> str | None:
+        """What the teacher job holding the gate is doing, or None."""
         with self._lock:
             return self._held[1] if self._held is not None else None
 
     def claim(self, what: str) -> object:
+        """Take the gate for `what`, refused while excluded work or another teacher job goes; returns a token."""
         with self.admission:
             reason = self.excluded()
             if reason:
@@ -111,12 +113,14 @@ class TeacherGate:
                 return token
 
     def release(self, token: object) -> None:
+        """Give the gate back, if `token` still holds it."""
         with self._lock:
             if self._held is not None and self._held[0] is token:
                 self._held = None
 
     @contextmanager
     def held(self, what: str):
+        """Hold the gate for `what` while the block runs."""
         token = self.claim(what)
         try:
             yield
@@ -150,6 +154,7 @@ class DistilLab:
 
     @transport.setter
     def transport(self, value) -> None:
+        """Set the transport every call of the lesson uses (None: the configured local Ollama)."""
         self.sets.transport = value
 
     # ---- who refuses whom ----
@@ -186,10 +191,12 @@ class DistilLab:
         return self.teacher_busy() or self.students.busy()
 
     def describe(self, model: str) -> dict:
+        """What Ollama reports about `model` (`teacher.Teacher.describe`), through the lesson's transport."""
         return teacher.Teacher(self.transport).describe(model)
 
     @contextmanager
     def holding(self):
+        """Hold the lock every start takes, so nothing starts while the block runs."""
         with self.holding_lock:
             yield
 
@@ -203,6 +210,8 @@ class DistilLab:
     # ---- the overview (contacts nothing) ----
 
     def overview(self) -> dict:
+        """The page's overview: the task, the plan's defaults, the candidates, the limits, the counts, what is
+        going and the last teacher check. Contacts nothing."""
         sets = self.list_sets()
         students = self.students.students()
         return {
@@ -229,6 +238,7 @@ class DistilLab:
 
     @staticmethod
     def limits() -> dict:
+        """Every limit of the lesson: sets, students, the jobs' times and each kind of Ollama call's."""
         def of(limits):
             return {"read_seconds": limits.read_seconds, "overall_seconds": limits.overall_seconds,
                     "max_reply_bytes": limits.max_reply_bytes}
@@ -246,6 +256,7 @@ class DistilLab:
     # ---- the teacher check (contacts Ollama, from the press) ----
 
     def teacher_check(self, model: str) -> dict:
+        """Check `model` as the teacher on the authored development split, holding the gate, and keep the record."""
         def run():
             ollama.local_only_required()
             with self.gate.held("The teacher is being checked"):
@@ -270,6 +281,7 @@ class DistilLab:
                            409) from None
 
     def teacher_check_record(self) -> dict | None:
+        """The teacher check kept last, or None when there is none or it cannot be read."""
         try:
             with Folder.registered(self.data_dir) as root, root.folder("distil") as folder, \
                     folder.open(CHECK_FILE, "rb") as stream:
@@ -307,26 +319,32 @@ class DistilLab:
         return found
 
     def get_set(self, set_id: str) -> dict:
+        """One set's plan and progress, with its funnel, the datasets saved from it and its students."""
         record = self.sets.get(set_id)
         return {**record, "funnel": self.sets.funnel(set_id), "datasets": self.saved_datasets(set_id),
                 "students": self.students.students_of(set_id)}
 
     def start_set(self, spec: dict) -> dict:
+        """Start a set (`SetJobs.start`) unless the lab is stopping."""
         return self._start(self.sets.start, spec)
 
     def resume_set(self, set_id: str) -> dict:
+        """Resume a set (`SetJobs.resume`) unless the lab is stopping."""
         return self._start(self.sets.resume, set_id)
 
     def clean_set(self, set_id: str, cleaning: dict) -> dict:
+        """Re-run a set's cleaning (`SetJobs.clean`) unless the lab is stopping."""
         return self._start(self.sets.clean, set_id, cleaning)
 
     # ---- Save as a dataset (through the lab's one dataset writer) ----
 
     def saved_datasets(self, set_id: str) -> list:
+        """The datasets saved from the set (its `datasets.json`), or none when it cannot be read."""
         value = self.sets.store.read_json(set_id, DATASETS_FILE, limit=MAX_DATASETS_RECORD_BYTES)
         return value.get("datasets", []) if isinstance(value, dict) and isinstance(value.get("datasets"), list) else []
 
     def save_dataset(self, set_id: str, form: str, name: str | None) -> dict:
+        """Save the set's training lines as a lab dataset (labelled, or queries alone) and record it with the set."""
         from modellab.datasets.routes import NewDataset
         from modellab.datasets.store import create_dataset
 
@@ -375,22 +393,27 @@ class DistilLab:
     # ---- students ----
 
     def start_student(self, body: dict) -> dict:
+        """Train a student (`StudentJobs.start`) unless the lab is stopping."""
         return self._start(self.students.start, body)
 
     def resume_student(self, student_id: str) -> dict:
+        """Resume a student's training (`StudentJobs.resume`) unless the lab is stopping."""
         return self._start(self.students.resume, student_id)
 
     def evaluate_student(self, student_id: str, body: dict) -> dict:
+        """Score a student (`StudentJobs.evaluate`) unless the lab is stopping."""
         return self._start(lambda: self.students.evaluate(student_id, body, describe=self.describe))
 
     # ---- the lab stopping, and a reset ----
 
     def shutdown(self) -> None:
+        """Refuse every start from now on, then stop the student and set jobs and wait for them."""
         with self.holding_lock:
             self._closed = True
         self.students.shutdown()
         self.sets.shutdown()
 
     def reset(self) -> None:
+        """After a data reset, forget the student jobs' state (`StudentJobs.reset`)."""
         self.students.reset()
 

@@ -182,10 +182,12 @@ class StudentJobs:
             return "A student is being trained" if self._running["kind"] == "training" else "A student is being scored"
 
     def running(self) -> dict | None:
+        """The student job going now (its `id` and `kind`), or None."""
         with self._lock:
             return dict(self._running) if self._running is not None else None
 
     def get(self, student_id: str) -> dict:
+        """The student's record, progress (when it is going), scores and test reads, and the test split's count."""
         record = self.store.record(student_id)
         with self._lock:
             progress = dict(self._progress or {}) if self._running and self._running["id"] == student_id else None
@@ -195,6 +197,7 @@ class StudentJobs:
                 "test_split": self.test_split()}
 
     def students(self) -> list[dict]:
+        """Every student as the list shows it, newest first; a damaged one as the store lists it."""
         found = []
         for record in self.store.records():
             if record.get("damaged"):
@@ -283,6 +286,7 @@ class StudentJobs:
         return found
 
     def working_on(self, student_id: str) -> str | None:
+        """What the job going now is doing to this student, as a clause, or None."""
         with self._lock:
             if self._running is not None and self._running["id"] == student_id:
                 return "This student is being trained" if self._running["kind"] == "training" \
@@ -380,6 +384,7 @@ class StudentJobs:
         return self._launch(record)
 
     def rows_of(self, student_id: str) -> list[dict]:
+        """The lines kept with the student, or none when they cannot be read whole."""
         return self.store.rows(student_id) or []
 
     def _rows_intact(self, record: dict) -> list[dict]:
@@ -390,6 +395,7 @@ class StudentJobs:
         return rows
 
     def resume(self, student_id: str) -> dict:
+        """Resume a stopped, failed or left-running student in the background; refused when its kept lines changed."""
         record = self.store.record(student_id)
         if record["state"] not in RESUMABLE:
             raise _refused("distil_student_resume", "Only a stopped, failed or left-running student can be resumed.",
@@ -719,6 +725,7 @@ class StudentJobs:
     # ---- the lab stopping ----
 
     def wait(self, seconds: float | None = None) -> None:
+        """Wait for the job's thread to end, for at most `seconds` (None: for as long as it takes)."""
         thread = self._thread
         if thread is not None:
             thread.join(seconds)

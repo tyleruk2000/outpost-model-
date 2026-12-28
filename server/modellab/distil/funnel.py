@@ -81,6 +81,8 @@ _PREAMBLE = re.compile(r"(?:%s)\b" % "|".join(re.escape(start) for start in PREA
 
 @dataclass(frozen=True)
 class Line:
+    """A line from a teacher's reply: its text, its group, and the call and place it came from."""
+
     text: str
     group: str | None = None
     call: int = 0  # the number of the call whose reply held it
@@ -89,12 +91,16 @@ class Line:
 
 @dataclass(frozen=True)
 class Protected:
+    """A string no training line may come close to, and which set it belongs to."""
+
     text: str
     kind: str  # "test", "dev" or "outside"
 
 
 @dataclass
 class Step:
+    """One step of the funnel: lines in and out, the removals by reason, the counts by group and its figures."""
+
     id: str
     label: str
     entered: int
@@ -104,6 +110,7 @@ class Step:
     figures: dict = field(default_factory=dict)
 
     def record(self) -> dict:
+        """The step as a plain dict, marked done."""
         return {"id": self.id, "label": self.label, "state": "done", "entered": self.entered, "left": self.left,
                 "removed": self.removed, "by_group": self.by_group, "figures": self.figures}
 
@@ -116,6 +123,7 @@ class Removals:
         self.pairs_kept = pairs_kept
 
     def add(self, reason: str, text: str, pair: dict | None = None) -> None:
+        """Count one removal for `reason`, keeping the text as an example and `pair` while there is room."""
         row = self.rows.setdefault(reason, {"reason": reason, "count": 0, "examples": []})
         row["count"] += 1
         if len(row["examples"]) < EXAMPLES:
@@ -126,10 +134,12 @@ class Removals:
                 pairs.append(pair)
 
     def list(self) -> list[dict]:
+        """Each reason's row: its count, examples and any pairs kept."""
         return list(self.rows.values())
 
 
 def by_group(entering, kept) -> dict:
+    """How many lines of each group entered and how many were kept (lines with no group are left out)."""
     counts: dict = {}
     for line in entering:
         if line.group is not None:
@@ -141,6 +151,7 @@ def by_group(entering, kept) -> dict:
 
 
 def make_step(step_id, label, entering, kept, removals: Removals, **figures) -> Step:
+    """The `Step` for lines in and kept, with the removals, the counts by group and any extra figures."""
     return Step(id=step_id, label=label, entered=len(entering), left=len(kept), removed=removals.list(),
                 by_group=by_group(entering, kept), figures=figures)
 
@@ -188,6 +199,8 @@ def check(text: str, alphabet: str, min_characters: int, max_characters: int, ma
 
 @dataclass
 class Parsed:
+    """The lines kept by `parse`, its step, and how many kept lines were tidied."""
+
     kept: list[Line]
     step: Step
     tidied: int
@@ -229,6 +242,7 @@ def exact_key(text: str) -> str:
 
 
 def exact_duplicates(entering: list[Line]) -> tuple[list[Line], Step]:
+    """Keep the first line of each `exact_key`; a later one is a repeat in the same group or a conflict in another."""
     seen: dict[str, Line] = {}
     kept, removals = [], Removals()
     for line in entering:
@@ -261,6 +275,8 @@ def jaccard(a: set, b: set) -> float:
 
 
 def near_duplicates(entering: list[Line], threshold: float = NEAR_THRESHOLD) -> tuple[list[Line], Step]:
+    """Remove each line whose MinHash similarity to a kept line reaches `threshold`: a near repeat in the same
+    group, a conflict in another."""
     import numpy  # here: only this step needs it
 
     from modellab.datasets import cleaning

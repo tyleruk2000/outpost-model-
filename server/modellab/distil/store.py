@@ -36,11 +36,14 @@ MAX_SET_BYTES = 16 * 1024 * 1024
 
 
 def new_id() -> str:
+    """A new set id: `s-`, the UTC time to the millisecond and six random hex digits."""
     stamp = datetime.now(UTC)
     return f"s-{stamp.strftime('%Y%m%d-%H%M%S')}{stamp.microsecond // 1000:03d}-{secrets.token_hex(3)}"
 
 
 class SetStore:
+    """The synthetic sets kept below the data folder, one folder each by id, every file through `safefs`."""
+
     def __init__(self, data_dir, root: tuple[str, ...] = ROOT):
         self.data_dir = data_dir
         self.root = root
@@ -66,11 +69,13 @@ class SetStore:
             return []
 
     def valid(self, set_id) -> bool:
+        """Whether `set_id` is a string in the form of a set's id."""
         return isinstance(set_id, str) and ID.fullmatch(set_id) is not None
 
     # ---- whole files ----
 
     def write_json(self, set_id: str, name: str, value, *, limit: int) -> None:
+        """Write `value` whole as the set's file `name`, making its folder; `ValueError` when over `limit` bytes."""
         raw = encode(value)
         if len(raw) > limit:
             raise ValueError(f"{name} would be {len(raw)} bytes, over its limit of {limit}")
@@ -78,6 +83,7 @@ class SetStore:
             target.write(name, raw, durable=True, strict=True)
 
     def read_json(self, set_id: str, name: str, *, limit: int):
+        """The JSON in the set's file `name`, or None when it is missing, over `limit` bytes or not JSON."""
         if not self.valid(set_id):
             return None
         try:
@@ -93,13 +99,16 @@ class SetStore:
             return None
 
     def write_plan(self, record: dict) -> None:
+        """Write the set's `plan.json` whole."""
         self.write_json(record["id"], "plan.json", record, limit=MAX_PLAN_BYTES)
 
     def read_plan(self, set_id: str) -> dict | None:
+        """The set's `plan.json`, or None when it cannot be read or names another set."""
         record = self.read_json(set_id, "plan.json", limit=MAX_PLAN_BYTES)
         return record if isinstance(record, dict) and record.get("id") == set_id else None
 
     def write_rows(self, set_id: str, name: str, rows: list[dict]) -> None:
+        """Write `rows` whole as JSON lines in the set's file `name`; `ValueError` when over `MAX_SET_BYTES`."""
         raw = b"".join(encode(row) + b"\n" for row in rows)
         if len(raw) > MAX_SET_BYTES:
             raise ValueError(f"{name} would be {len(raw)} bytes, over its limit of {MAX_SET_BYTES}")
@@ -107,6 +116,7 @@ class SetStore:
             target.write(name, raw, durable=True, strict=True)
 
     def read_rows(self, set_id: str, name: str) -> list[dict]:
+        """The records in the set's JSON lines file `name`, skipping a line that is not one; none when it is missing."""
         if not self.valid(set_id):
             return []
         try:
@@ -128,12 +138,14 @@ class SetStore:
     # ---- journals ----
 
     def journal(self, set_id: str, name: str, *, max_bytes: int, max_line_bytes: int) -> Journal:
+        """The journal `name` in the set's folder, which is made when the journal first opens it."""
         return Journal(lambda: self.folder(set_id, create=True), name, max_bytes=max_bytes,
                        max_line_bytes=max_line_bytes)
 
     # ---- sizes ----
 
     def bytes_of(self, set_id: str) -> int:
+        """The bytes of the set's plain files; 0 when its folder cannot be read or holds anything else."""
         try:
             with self.folder(set_id) as source:
                 return sum(source.size(name) or 0 for name in source.names())
@@ -141,4 +153,5 @@ class SetStore:
             return 0
 
     def total_bytes(self) -> int:
+        """The bytes of every set kept."""
         return sum(self.bytes_of(set_id) for set_id in self.ids())

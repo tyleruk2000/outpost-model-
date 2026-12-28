@@ -33,6 +33,8 @@ HEAVIEST = 10
 
 @dataclass(frozen=True)
 class WordCounts:
+    """A fitted word-count student: its arm, the line and word counts per label, and its vocabulary."""
+
     arm: str
     lines: dict  # label -> line count (fractional for soft)
     words: dict  # label -> {word: count}
@@ -40,14 +42,17 @@ class WordCounts:
     vocabulary: tuple[str, ...]
 
     def log_prior(self, label: str) -> float:
+        """The log of the label's share of the training lines, minus infinity if it has none."""
         total = sum(self.lines.values())
         share = self.lines.get(label, 0.0) / total if total else 0.0
         return math.log(share) if share > 0 else -math.inf
 
     def log_likelihood(self, word: str, label: str) -> float:
+        """log P(word | label) with add-one smoothing over the vocabulary."""
         return math.log((self.words[label].get(word, 0.0) + 1) / (self.totals[label] + len(self.vocabulary)))
 
     def scores(self, query: str) -> dict:
+        """Each label's log prior plus the log likelihoods of the query's words seen in training."""
         known = [word for word in rule.words(query) if word in self._known]
         return {label: self.log_prior(label) + sum(self.log_likelihood(word, label) for word in known)
                 for label in task.LABELS}

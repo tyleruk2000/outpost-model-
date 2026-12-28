@@ -67,12 +67,14 @@ def readings_of(labels: list[dict]) -> dict:
 
 
 def rows_sha256(rows: list[dict]) -> str:
+    """The SHA-256 of each row's text, label, split and distribution, in order, as canonical JSON."""
     raw = json.dumps([[row["text"], row["label"], row["split"], row["distribution"]] for row in rows],
                      sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 
 
 def candidate_settings(candidate: dict) -> dict:
+    """The training settings for a candidate: its preset with its other keys (but `name`) as overrides."""
     extra = {key: value for key, value in candidate.items() if key not in ("name", "preset")}
     return train.settings(candidate["preset"], **extra)
 
@@ -178,6 +180,7 @@ def compact(call) -> dict:
 
 
 def student_answers(model, items) -> tuple[dict, dict]:
+    """The student's label for each item, and its full `Answer`, both keyed by item id."""
     answers = train.predict(model, [item.query for item in items])
     return ({item.id: answer.label for item, answer in zip(items, answers)},
             {item.id: answer for item, answer in zip(items, answers)})
@@ -198,6 +201,8 @@ def time_per_query(predict_one, queries: list[str], warm: int = 5) -> dict:
 
 
 def score_all(name: str, items, answers: dict, *, teacher_answers: dict | None, held=None) -> dict:
+    """One answer set's test accuracy, with its difference from, agreement with and copied mistakes of the teacher
+    when `teacher_answers` is given, and `held` kept as `teacher_written`."""
     out = {"name": name, "test": evaluate.accuracy(items, answers)}
     if teacher_answers is not None:
         out["minus_teacher"] = evaluate.paired(items, answers, teacher_answers)
@@ -209,6 +214,7 @@ def score_all(name: str, items, answers: dict, *, teacher_answers: dict | None, 
 
 
 def rule_answers(items) -> dict:
+    """The keyword rule's label for each item, keyed by item id."""
     return {item.id: rule.classify(item.query) for item in items}
 
 
@@ -233,6 +239,7 @@ class GeneralTeacher:
         self.transport = transport
 
     def reply(self, model: str, query: str) -> dict:
+        """Send the request (refused unless Ollama is attested local-only); the reply, its hashes and times."""
         local_only_required()
         body = generate.encode(general_request(model, query))
         sent = generate.send(body, DISTIL_GENERAL, self.transport)

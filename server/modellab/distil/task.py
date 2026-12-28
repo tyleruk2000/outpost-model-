@@ -151,6 +151,8 @@ def labelling_request(model: str, query: str, *, temperature: float = 0) -> dict
 
 @dataclass(frozen=True)
 class Item:
+    """One authored query: its id, text, label, tags and an optional note."""
+
     id: str
     query: str
     label: str
@@ -160,6 +162,8 @@ class Item:
 
 @dataclass(frozen=True)
 class Authored:
+    """The authored items, their development and test splits, and the seed that split them."""
+
     items: tuple[Item, ...]
     dev: tuple[Item, ...]
     test: tuple[Item, ...]
@@ -182,6 +186,7 @@ def split(items, seed: int, dev_per_label: int) -> tuple[tuple[Item, ...], tuple
 
 
 def load_authored(path: Path = AUTHORED_PATH) -> Authored:
+    """Read the authored items, refuse any label not in `LABELS`, and split them with the file's seed."""
     record = json.loads(path.read_text(encoding="utf-8"))
     items = tuple(Item(id=row["id"], query=row["query"], label=row["label"], tags=tuple(row["tags"]),
                        note=row.get("note")) for row in record["items"])
@@ -202,6 +207,7 @@ def authorship_sentence(record: dict) -> str:
 
 
 def load_outside(path: Path = OUTSIDE_PATH) -> list[dict]:
+    """The items of the outside-the-task strings file."""
     return json.loads(path.read_text(encoding="utf-8"))["items"]
 
 

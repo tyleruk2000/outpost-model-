@@ -27,7 +27,7 @@ def _explain_text() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in parts)
 
 # The code a learner reads; every public function and class in it has a docstring.
-TEACHING_PACKAGES = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation"]
+TEACHING_PACKAGES = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation", "distil"]
 
 CONCEPTS = [
     "tokens",

@@ -59,11 +59,13 @@ EVALUATION_STATES = ("running", "complete", "failed")
 
 
 def new_id() -> str:
+    """A new student id: `st-`, the UTC time to the millisecond and six random hex digits."""
     stamp = datetime.now(UTC)
     return f"st-{stamp.strftime('%Y%m%d-%H%M%S')}{stamp.microsecond // 1000:03d}-{secrets.token_hex(3)}"
 
 
 def weights_name(arm: str, seed: int) -> str:
+    """The file name of one arm and seed's weights."""
     return f"arm-{arm}-seed-{seed}.pt"
 
 
@@ -97,6 +99,8 @@ def problem(record) -> str | None:
 
 
 class Damaged(LabError):
+    """A student kept in a record the lab cannot read as one (409); `why` says what is wrong."""
+
     def __init__(self, student_id: str, why: str):
         super().__init__("distil_student_damaged", f"The student {student_id} is kept in a record the lab cannot read "
                          f"as one ({why}).", "Delete it in Storage, or put its files back as they were.", 409)
@@ -104,6 +108,7 @@ class Damaged(LabError):
 
 
 def missing() -> LabError:
+    """The refusal for a student that is not kept (404)."""
     return LabError("distil_student_missing", "There is no such student.", "Refresh the page to see the students kept "
                     "now.", 404)
 
@@ -114,6 +119,8 @@ def _unsafe() -> LabError:
 
 
 class StudentStore:
+    """The students kept below the data folder, one folder each by id, every file through `safefs`."""
+
     def __init__(self, data_dir):
         self.data_dir = data_dir
 
@@ -129,6 +136,7 @@ class StudentStore:
         return current
 
     def valid(self, student_id) -> bool:
+        """Whether `student_id` is a string in the form of a student's id."""
         return isinstance(student_id, str) and ID.fullmatch(student_id) is not None
 
     def ids(self) -> list[str]:
@@ -176,9 +184,11 @@ class StudentStore:
 
     @staticmethod
     def encode(value) -> bytes:
+        """`value` as compact JSON in UTF-8."""
         return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
     def write_record(self, record: dict) -> None:
+        """Write the student's `student.json` whole."""
         self._write(record["id"], RECORD, self.encode(record), MAX_RECORD_BYTES)
 
     def record(self, student_id) -> dict:
@@ -209,6 +219,7 @@ class StudentStore:
     # ---- weights ----
 
     def write_weights(self, student_id: str, arm: str, seed: int, model: torch.nn.Module) -> int:
+        """Save the model's state dict as the arm and seed's weights; returns their size in bytes."""
         buffer = io.BytesIO()
         torch.save(model.state_dict(), buffer)
         raw = buffer.getvalue()
@@ -216,6 +227,7 @@ class StudentStore:
         return len(raw)
 
     def read_weights(self, student_id: str, arm: str, seed: int) -> dict | None:
+        """The arm and seed's state dict, loaded as weights only on the CPU, or None when it cannot be read."""
         raw = self._read(student_id, weights_name(arm, seed), MAX_WEIGHTS_BYTES)
         if raw is None:
             return None
@@ -250,9 +262,11 @@ class StudentStore:
     # ---- the evaluation and the test reads ----
 
     def write_evaluation(self, student_id: str, value: dict) -> None:
+        """Write the student's `evaluation.json` whole."""
         self._write(student_id, EVALUATION, self.encode(value), MAX_EVALUATION_BYTES)
 
     def evaluation(self, student_id: str) -> dict | None:
+        """The student's scores, or None when there are none or they cannot be read as a record."""
         value = self._json(student_id, EVALUATION, MAX_EVALUATION_BYTES)
         return value if isinstance(value, dict) else None
 
@@ -271,11 +285,13 @@ class StudentStore:
             return False
 
     def write_test_reads(self, student_id: str, raw: bytes) -> None:
+        """Write the student's `test_reads.json` whole."""
         self._write(student_id, TEST_READS, raw, MAX_TEST_READS_BYTES)
 
     # ---- sizes ----
 
     def bytes_of(self, student_id: str) -> int:
+        """The bytes of every entry in the student's folder, each as it is; 0 when the folder cannot be read."""
         try:
             with self.folder(student_id) as source:
                 # Every entry as it is (a folder or link someone put there counts as itself), so
@@ -285,4 +301,5 @@ class StudentStore:
             return 0
 
     def total_bytes(self) -> int:
+        """The bytes of every student kept."""
         return sum(self.bytes_of(student_id) for student_id in self.ids())

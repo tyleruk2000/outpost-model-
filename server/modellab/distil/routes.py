@@ -37,10 +37,14 @@ Model = Annotated[str, Field(min_length=1, max_length=topics.MAX_MODEL_CHARACTER
 
 
 class Strict(BaseModel):
+    """A request body that refuses fields it does not name and values of the wrong type."""
+
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class TeacherCheck(Strict):
+    """The model to check as the teacher (the lesson's teacher when left out)."""
+
     model: Model = topics.TEACHER
 
 
@@ -58,11 +62,15 @@ class SetPlan(Strict):
 
 
 class Cleaning(Strict):
+    """Re-run cleaning's switches; one left out keeps the lesson's default (`topics.CLEANING`)."""
+
     near_threshold: float | int | None = None
     relabel_filter: bool | None = None
 
 
 class Dataset(Strict):
+    """Save as a dataset: labelled lines or the queries alone, and a name (one is made when left out)."""
+
     form: Literal["labelled", "queries"] = "labelled"
     # The datasets' own limit for a name (`text_limits.DATASET_NAME`), checked here so a long name is
     # refused in the lab's shape before anything is written.
@@ -70,6 +78,8 @@ class Dataset(Strict):
 
 
 class Student(Strict):
+    """A student to train on a set; the candidate setting, updates, seeds and arms are optional."""
+
     set_id: Annotated[str, Field(pattern=SET_ID)]
     candidate: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     steps: int | None = None
@@ -78,6 +88,8 @@ class Student(Strict):
 
 
 class Evaluate(Strict):
+    """Scoring options: the two optional comparisons and `change`, the reason for scoring a student again."""
+
     include_teacher_general: bool = False
     include_small_reference: bool = False
     change: Annotated[str, Field(min_length=1, max_length=1000)] | None = None
@@ -105,6 +117,7 @@ def teacher_check(body: TeacherCheck, request: Request) -> dict:
 
 @router.get("/sets")
 def sets(request: Request) -> list[dict]:
+    """Every set, newest first, with its counts; damaged ones listed as damaged. Contacts nothing."""
     return _lab(request).list_sets()
 
 
@@ -116,16 +129,19 @@ def start_set(body: SetPlan, request: Request) -> dict:
 
 @router.get("/sets/{set_id}")
 def get_set(set_id: SetPath, request: Request) -> dict:
+    """One set's plan and progress, with its funnel, saved datasets and students. Contacts nothing."""
     return _lab(request).get_set(set_id)
 
 
 @router.post("/sets/{set_id}/stop")
 def stop_set(set_id: SetPath, request: Request) -> dict:
+    """Stop the set after the call in flight, which finishes and is journalled."""
     return _lab(request).sets.stop(set_id)
 
 
 @router.post("/sets/{set_id}/resume", dependencies=[Depends(require_page)])
 def resume_set(set_id: SetPath, request: Request) -> dict:
+    """Resume a stopped, failed or left-running set in the background, if the teacher has not changed."""
     return _lab(request).resume_set(set_id)
 
 
@@ -143,6 +159,7 @@ def save_dataset(set_id: SetPath, body: Dataset, request: Request) -> dict:
 
 @router.get("/students")
 def students(request: Request) -> list[dict]:
+    """Every student, newest first; damaged ones listed as damaged. Contacts nothing."""
     return _lab(request).students.students()
 
 
@@ -154,16 +171,19 @@ def start_student(body: Student, request: Request) -> dict:
 
 @router.get("/students/{student_id}")
 def get_student(student_id: StudentPath, request: Request) -> dict:
+    """One student's record, progress, scores and test reads. Contacts nothing."""
     return _lab(request).students.get(student_id)
 
 
 @router.post("/students/{student_id}/stop")
 def stop_student(student_id: StudentPath, request: Request) -> dict:
+    """Stop the student's training between updates; the arm in flight is discarded, the finished ones kept."""
     return _lab(request).students.stop(student_id)
 
 
 @router.post("/students/{student_id}/resume")
 def resume_student(student_id: StudentPath, request: Request) -> dict:
+    """Resume a stopped, failed or left-running student's training in the background. Contacts nothing."""
     return _lab(request).resume_student(student_id)
 
 

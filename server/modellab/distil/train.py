@@ -137,6 +137,8 @@ def loss_of(logits: Tensor, target: Tensor) -> Tensor:
 
 @dataclass(frozen=True)
 class Answer:
+    """One query's answer: the label, its probabilities, and the free character and whether it is a label."""
+
     label: str  # held to the labels
     probabilities: dict  # over the seven labels, from the softmax over the seven initials
     free: str  # the greedy character over all 44 ("" for the padding id)
@@ -184,11 +186,14 @@ def _seeded(chosen: dict, seed: int) -> tuple[GPT, Tensor]:
 
 
 def parameters(model: torch.nn.Module) -> int:
+    """How many numbers the model's parameters hold."""
     return sum(p.numel() for p in model.parameters())
 
 
 @dataclass
 class Trained:
+    """A trained student with its arm, seed and settings, its curve, time taken, updates done and how it ended."""
+
     model: GPT
     arm: str
     seed: int
@@ -200,6 +205,7 @@ class Trained:
     threads: int = 0
 
     def record(self) -> dict:
+        """Everything but the model itself, with its parameter count and their bytes as 4-byte numbers."""
         return {"arm": self.arm, "seed": self.seed, "settings": self.settings, "curve": self.curve,
                 "seconds": round(self.seconds, 2), "steps_done": self.steps_done, "ended": self.ended,
                 "threads": self.threads, "parameters": parameters(self.model),
