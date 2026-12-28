@@ -1285,6 +1285,25 @@ measured)**.
    - The Map's batched-serving card is now "Runs here" as static batching (continuous
      batching is not built), with a new constrained-decoding card; the key-value cache and
      prompt caching cards link to `/inference`.
+   - **(Review, 28 December 2026.)** `samplingMath.ts` was held to the server on 3,034 random
+     rows (greedy and near-greedy, top-k 1 to past the vocabulary, top-p 1e-9 to 1, equal
+     scores): every row matched except where top-k cuts through equal scores, where
+     `torch.topk` kept neither the lowest nor the highest ids on this Mac. The fixture now
+     carries 160 such rows (`sampling_reference.random`, those ties left out) and section 7
+     says when its cut falls in a tie. The same search found `sampling_lab.kept_by_cuts`
+     leaving 0 tokens for greedy after such a cut (it took the first highest score overall,
+     which top-k may have removed); it now takes the first among those kept, as
+     `sampling.adjust` does. The shared `LineChart` keeps radius 2.5 where a series' points
+     are under 16 px apart (a loss curve's dots), 4 elsewhere. Read from screenshots of a
+     real 300-step run and every fixture state: a batch of 1 is compared like the others,
+     since its two ways run different code (on that run the chart showed
+     together several times slower at one prompt, under a load of 47 on 12 hardware threads); a rate's range lines are
+     its lowest and highest; a share or time on a flow box prints as the words beside it
+     (the mask's 0.268% read 0.3%); a running total under 1 never prints as 100%; section
+     9's record state says "0 characters written" where it said "so far: None"; the Map
+     says the lab measures a batch and does not serve requests in batches; the glossary no
+     longer says a forced reply always fits its grammar in general (a token limit can cut
+     one off; the lesson's budget rule is what prevents it).
 7. **Real runs and the guide (needs a quiet machine and a real trained run; see "A busy
    machine" for what to do without one).** Each section
    measured on the owner's Small and Medium runs on CPU 1 and 4 threads and MPS, with the
