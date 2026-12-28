@@ -240,7 +240,25 @@ def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_r
                 retention_retire.retire_snapshot(managed_root, authority(one))
             assert problem.value.code == "retention_storage_refused"
             assert problem.value.__cause__.errno == errno.EIO
+        assert not retention_retire.pending(managed_root, one["source"].run_id)
+
+        real = retention_retire._write_intent
+
+        def written_then_full(*args):
+            real(*args)
+            raise OSError(errno.ENOSPC, "injected after the record was published")
+
+        # A record that did reach the storage is settled from it, so the reason names the record.
+        with monkeypatch.context() as failure:
+            failure.setattr(retention_retire, "_write_intent", written_then_full)
+            with pytest.raises(LabError) as problem:
+                retention_retire.retire_snapshot(managed_root, authority(one))
+            assert problem.value.code == "retention_write_failed"
         assert step_file_version(one["snapshot"].stat()) == one["source"].version
+        assert retention_retire.pending(managed_root, one["source"].run_id)
+        # Nothing had moved; settling finishes the approved removal from its record.
+        assert retention_retire.recover(managed_root) == "settled"
+        assert not one["snapshot"].exists()
         assert step_file_version(one["checkpoint"].stat()) == one["published"].version
         assert not retention_retire.pending(managed_root, one["source"].run_id)
 
