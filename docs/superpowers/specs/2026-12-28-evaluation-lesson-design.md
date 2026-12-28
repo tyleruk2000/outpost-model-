@@ -1381,6 +1381,29 @@ Each is one builder and one reviewer, shippable and testable alone.
    merged), Cases, Score with the first look, the results grid and scorer table, using
    phase 1b's shared display; states, keyboard, 390 px; Vitest and an end-to-end spec on a
    seeded data folder.
+
+   **As built (28 December 2026, not yet reviewed).** `web/src/features/evaluation/`:
+   `EvaluationScreen.tsx` (the shell, steps "1. Cases" and "2. Score" at `/evaluation/cases`
+   and `/evaluation/score`, the set carried in `?set=`, the run shown in `?run=`), `Cases.tsx`,
+   `Score.tsx` (first look, Connect, plan form, Start, Stop, Resume, the run's flow),
+   `ResultsGrid.tsx` (one tab stop, arrow keys, Home and End; a cell opens the saved reply
+   with every scorer's reading), `ScorerTable.tsx` (counts by each scorer, strict and
+   tolerant disagreements, `PassRate` and `IntervalChart` `rateRow` from the server's
+   report), `HeldOutCheck.tsx`, `runFlow.ts` (`ProcessFlow` in plan, live and recorded
+   modes, box ids plan, saved, send, score, report), `evaluationWords.ts`, `evaluationApi.ts`.
+   Decisions: the held-out check (section 8's one button) is built now, at the foot of the
+   Score step, so the held-out discipline holds from the first screen; it always sends
+   `start: true`, so a press with calls still to make starts that run (202, no look counted,
+   the run shown) and a press once all are scored looks (200, figures with the count, a
+   second look said to be no longer unseen); the figures are not kept on the page. The
+   comparison of prompts, the paired verdicts and the leak table stay in phase 5, as do the
+   judge flow and `PassRate`'s link to `/evaluation/noise` (it still links the glossary). A
+   run going is read every 2 seconds (`POLL_MS`); the report is read once it has ended. The
+   fixture gained `plan_over_limit` and `plan_store_full`, the two plan refusals the screen
+   shows. Also: the nav entry under "Build with models", the Storage saved-records group,
+   the controls registry (`content/controls/evaluation.ts`), the glossary's evaluation
+   terms, `/evaluation` in the CSP spec, and `e2e/evaluation.spec.ts`, which fakes every
+   `/api/evaluation` request from the fixture rather than seeding a data folder.
 5. **The screen, second half** (web). Noise (sections 3 to 6), Judge, Prompts; every chart's
    table twin; the glossary entries; the end-to-end spec extended.
 6. **Real runs, evidence and guide** (needs the owner's Mac quiet, Ollama with both models,
