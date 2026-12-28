@@ -139,9 +139,20 @@ def nothing_strings(listed: WordList, count: int, *, seed: int = NOTHING_SEED, a
     return found
 
 
+def _deletions(text: str) -> set[str]:
+    """The text and every string one letter shorter: two strings one edit apart (added, dropped, changed or two
+    side by side swapped) always share one."""
+    return {text, *(text[:i] + text[i + 1:] for i in range(len(text)))}
+
+
 def protect(texts: list[str], protected) -> tuple[list[str], list[dict]]:
     """Remove each line whose typed word equals a protected slip or is one edit from one (not `word>word.`)."""
     shielded = sorted(set(protected))
+    exact = set(shielded)
+    index: dict[str, list[str]] = {}
+    for slip in shielded:
+        for variant in _deletions(slip):
+            index.setdefault(variant, []).append(slip)
     removals = Removals()
     kept = []
     for text in texts:
@@ -149,10 +160,11 @@ def protect(texts: list[str], protected) -> tuple[list[str], list[dict]]:
         if typed == answer:
             kept.append(text)
             continue
-        if typed in shielded:
+        if typed in exact:
             removals.add("equal to a protected slip", text, {"removed": typed, "protected": typed, "edits": 0})
             continue
-        near = next((slip for slip in shielded if rule.distance(typed, slip, 1) <= 1), None)
+        candidates = sorted({slip for variant in _deletions(typed) for slip in index.get(variant, ())})
+        near = next((slip for slip in candidates if rule.distance(typed, slip, 1) <= 1), None)
         if near is not None:
             removals.add("one edit from a protected slip", text, {"removed": typed, "protected": near, "edits": 1})
             continue
@@ -161,16 +173,28 @@ def protect(texts: list[str], protected) -> tuple[list[str], list[dict]]:
 
 
 def closest_kept(texts: list[str], protected, n: int = CLOSEST) -> list[dict]:
-    """The `n` kept slips nearest a protected slip, nearest first (`word>word.` lines left out)."""
-    shielded = sorted(set(protected))
-    pairs = []
+    """The `n` kept slips nearest a protected slip, nearest first (`word>word.` and nothing lines left out)."""
+    by_length: dict[int, list[str]] = {}
+    for slip in sorted(set(protected)):
+        by_length.setdefault(len(slip), []).append(slip)
+    typed_words = []
     for text in texts:
         typed, answer = parse(text)
-        if typed == answer or not answer:
-            continue
-        best = min(((rule.distance(typed, slip), slip) for slip in shielded), default=None)
-        if best is not None:
-            pairs.append({"kept": typed, "protected": best[1], "edits": best[0]})
+        if typed != answer and answer:
+            typed_words.append(typed)
+    for limit in (2, 3, 4):
+        pairs = []
+        for typed in typed_words:
+            best = None
+            for length in range(len(typed) - limit, len(typed) + limit + 1):
+                for slip in by_length.get(length, ()):
+                    edits = rule.distance(typed, slip, limit)
+                    if edits <= limit and (best is None or (edits, slip) < best):
+                        best = (edits, slip)
+            if best is not None:
+                pairs.append({"kept": typed, "protected": best[1], "edits": best[0]})
+        if len(pairs) >= n:
+            break
     pairs.sort(key=lambda pair: (pair["edits"], pair["kept"], pair["protected"]))
     return pairs[:n]
 

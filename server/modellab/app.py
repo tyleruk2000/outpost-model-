@@ -95,6 +95,8 @@ from modellab.interventions import routes as interventions_routes
 from modellab.interventions.jobs import InterventionJobs
 from modellab.distil import routes as distil_routes
 from modellab.distil.lab import DistilLab
+from modellab.narrow import routes as narrow_routes
+from modellab.narrow.jobs import NarrowLab
 from modellab.evaluation import routes as evaluation_routes
 from modellab.evaluation.runner import EvaluationLab, ollama_work
 from modellab.edge.ollama_reference import OllamaReference
@@ -159,7 +161,7 @@ def system(request: Request, response: Response) -> dict:
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
                 or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None
-                or state.distil.busy() is not None)
+                or state.distil.busy() is not None or state.narrow.busy() is not None)
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -354,6 +356,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         # A student training stops between updates (the arm in flight is discarded) and a set
         # after its call in flight, before the knowledge-base lab whose lease a student holds.
         await stop_owned(app.state.distil.shutdown)
+        # A narrow-model run stops between updates; its seed in flight is kept as stopped.
+        await stop_owned(app.state.narrow.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
@@ -526,6 +530,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         others=lambda: ollama_work(agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
                                    experiments=app.state.gateway_experiments, outpost_chat=app.state.outpost_chat)
         + ([app.state.evaluation.busy()] if app.state.evaluation.busy() else []))
+    # The narrow-model lesson: one run at a time on the CPU, its own lock, not the lab's model
+    # slot; a Train run alongside is recorded in the run's conditions. Sends nothing.
+    app.state.narrow = NarrowLab(data_dir, others=lambda: (
+        ["A Train run was going"] if app.state.worker.work_status()[2] else []))
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -655,6 +663,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         interventions_routes.router,
         evaluation_routes.router,
         distil_routes.router,
+        narrow_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,
