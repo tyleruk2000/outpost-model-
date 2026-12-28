@@ -40,6 +40,23 @@ student copied; what the student cannot do at all; and what it costs in size and
 against the teacher. They can also say when training on the teacher's probabilities
 (soft targets) differs from training on its answers (hard labels), and when it does not.
 
+**What was measured, and what the page leads with** (after phase 3's one read of the test
+split, 28 December 2026; the coordinator's choice under the owner's delegation, not the
+owner's, and the owner may overrule it). The design expected a student that keeps most of
+the teacher's skill; the measurement did not show one. On the 210 authored test queries the
+teacher (`qwen3:1.7b`) was right on 175, the keyword rule on 93, a word counter trained on
+the teacher's 1,067 labelled lines on 126, and the lab's GPT trained on the same lines on 61,
+66 and 74 (three seeds, median 66): below the keyword rule on every seed, while on 117 of
+the teacher's own held-back lines it scored 75 to 79. So the page leads with that: a student
+trained on a teacher's labels learnt the teacher's lines and did worse on queries the
+teacher never wrote than a keyword rule, while a word counter trained on the same labels
+beat the rule. It says the limits beside it: one teacher, one set of 1,067 training lines,
+210 test queries, three seeds of one student setting chosen on 70 development queries.
+The test split is not read again and no larger set is tuned against it; a later set is
+scored on a new test or says plainly that it reuses this one. The questions below stay the
+learner's questions; the page answers them with these numbers, not with the story the
+design expected.
+
 **Who does this outside the lab, before any term.** A team that wants a feature to run
 on every keystroke, offline or cheaply: sorting a search query by topic so a search box
 can offer the right shelf, routing a support message, tagging a note. A large model can
@@ -385,7 +402,8 @@ no page scroll at 390 px; colour and type tokens only.
    guide, and the trade the whole page measures. One illustration (labelled as one): a
    search box → topic → the right shelf; and a second, beside it, of the pipeline above
    with no numbers yet. Idea: *a big model can do this job; we want a small one that does
-   it nearly as well.*
+   it, and whether it does is measured below, not assumed.* (Changed after phase 3's read,
+   the coordinator's choice: the earlier "nearly as well" is not what was measured.)
 2. **Is the teacher any good? (measured first).** **Check the teacher** sends the authored
    dev split (70 queries) to `qwen3:1.7b` and runs the keyword rule. Shows accuracy with
    interval for both, per label, the confusion matrix, and the teacher's time per query
@@ -416,9 +434,15 @@ no page scroll at 390 px; colour and type tokens only.
    seeds, every seed in the table); **student minus teacher with a paired interval**; per
    tag; per label; agreement with the teacher. Then the **same student on the
    teacher-written test** beside it, with the gap and a sentence written by code from the
-   numbers ("On the teacher's own writing the student scored 93 of 100; on queries the
-   teacher never wrote, 151 of 210"). Idea: *a test set written by the teacher grades the
-   student on the teacher's habits.*
+   numbers (with phase 3's record: "On the teacher's own writing the student scored 76 of
+   117; on queries the teacher never wrote, 66 of 210"). Idea: *a test set written by the
+   teacher grades the student on the teacher's habits.* **As measured** (phase 3; the
+   coordinator's choice of lead, not the owner's): the section opens with the order the
+   record shows, not the one the design expected: teacher 175, word counter 126, keyword
+   rule 93, GPT student 66 (the median of 61, 66 and 74), each paired verdict in words, and
+   the limits (one teacher, 1,067 training lines, 210 queries, three seeds of one setting).
+   The code-written sentence places the GPT student against the rule from the paired
+   verdicts; with three seeds it says "on each of three seeds", never "always".
 7. **What it copied.** Confusion matrices of teacher and student against the hand labels,
    side by side. For the authored-test queries the teacher got wrong: how many the student
    got wrong **with the teacher's same wrong label**, wrong with another label, and right;
@@ -1262,8 +1286,9 @@ None reaches the page until a phase with the owner's permission to connect reads
    scores (23, 23, 22) equal the development runs' at the last update, so the students
    scored are the ones the choice saw. Compacted replies: `teacher_test.jsonl` (each
    call's label, its reading at the label's token, its content and the SHA-256 of the
-   request and the reply); the full replies stayed in the builder's scratch folder, not
-   committed. Every answer per item is in `final.json`, and
+   request and the reply); the full replies are in `teacher_test_replies.jsonl.gz`
+   (447,310 bytes, added in review: the read cannot be repeated, and a test remakes every
+   compacted call from its reply). Every answer per item is in `final.json`, and
    `test_distil_final_record.py` recomputes every score from them, the keyword rule's and
    the word counter's answers exactly from the training rows, and the teacher's from its
    replies.
@@ -1309,12 +1334,17 @@ None reaches the page until a phase with the owner's permission to connect reads
      strings (mean top probability 1.000) and 20 of 20 out-of-library searches; the GPT
      students 1, 9 and 2 of 30 nonsense (soft 3) and 3, 4 and 2 of 20 out-of-library (soft
      2), with mean top probabilities 0.75 to 0.90: they give a confident library label to
-     strings they cannot read; the word counter 1 of 30 and 3 of 20, with mean top
-     probabilities 0.16 and 0.28 (an unknown word has no count, so its answer is the prior).
-     The teacher passed 12 of the 20 general requests by the code check; several fails are
-     the 64-token limit cutting the reply before the answer ("spell water backwards" opens
-     "Sure! If you spell "water" backwards, you…"), so 12 is a floor, not its skill. The
-     students give a label only, by design. Outpost's 23 questions were not read.
+     strings they cannot read; the word counter (hard) 1 of 30 and 3 of 20, with mean top
+     probabilities 0.15 and 0.28 (an unknown word has no count, so its answer is the prior).
+     The teacher passed 12 of the 20 general requests by the code check. Corrected in
+     review (the eight failed replies read in `final.json`): five are complete and wrong,
+     all spelling a word backwards ("r t a w" for water, "rmso" for storm, "dloof" for
+     flood, "elcda" for candle, "hcro" for torch); three ("what is 9 plus 16", "what is 15
+     squared", "what is 25 plus 25") end mid-sentence, as a reply cut by the 64-token limit
+     would (the record kept no token count for them), and each had already
+     read the question as an unfinished division ("25 + 25 ÷ ?") before it was cut. So
+     the limit did not visibly cut off a right answer, and 12 of 20 is what was measured
+     with that limit, not a floor. The students give a label only, by design. Outpost's 23 questions were not read.
    - **The trade**, on this Mac with the load recorded: the GPT student (Small) 815,360
      parameters, 3,261,440 bytes as 32-bit numbers, a median of 67.7 ms a query (8.9 to
      452 ms) one at a time on the CPU with 4 threads, load average 69 before and 64 after;
@@ -1334,13 +1364,36 @@ None reaches the page until a phase with the owner's permission to connect reads
    teacher's own held-back lines it scores 75 to 79 of 117 (64 to 68 per cent) against 29 to
    35 per cent on the authored test. The word counter shows the same gap more mildly (106
    of 117 against 126 of 210). So the lesson's central warning, that grading on the
-   teacher's writing flatters the student, is measured here at full size; but the page's
-   intended story (the student keeps most of the teacher's skill) is not what this set
-   shows. Likely reasons, none tested: 1,067 short lines are few for a character-level
-   model trained from nothing, which must learn spelling before topics, and the teacher's
-   lines use the label's own name far more often than the authored test does (phase 2:
-   every kept water line contains "water", against 18 of 30 in the test). These are for the
-   owner and phase 5, which may make a larger set; nothing here was tuned after the read.
+   teacher's writing flatters the student, is measured here at full size; the design's
+   earlier expectation that the student keeps most of the teacher's skill is not what this
+   set shows, and the page does not say it (see "What was measured" under the intent).
+   Likely reasons: 1,067 short lines are few for a character-level model trained from
+   nothing, which must learn spelling before topics, and the teacher's lines use the
+   label's own name far more often than the authored test does (phase 2: every kept water
+   line contains "water", against 18 of 30 in the test). Nothing here was tuned after the
+   read.
+
+   **Review, 28 December 2026** (a second agent; from the committed record and the
+   builder's scratch folder, no test query sent to any model, no test rescored). Checked
+   for a fault that would put the GPT student below the rule, and found none: the answer
+   is read at the ">" position the training loss used, held to the seven initials, in eval
+   mode with no gradient (a test now fails if dropout is left on); every authored query
+   fits the student's alphabet and length (no unknown character; the longest is 57
+   characters, 58 positions with ">", of the Small preset's 128), and none is changed by the lab's normalising; the training lines are
+   balanced (163 a label, food 143, other 109) and the student's answers are spread over
+   all seven labels, not one; it is right on 1,034 of its 1,067 training lines (seed 0),
+   so it fits them and does not carry over. Measured, and one of the likely reasons above:
+   28 per cent of the words in the 210 test queries never occur in the training lines,
+   against 4.6 per cent in the 117 held-back lines (`rule.words`, counted per occurrence).
+   Retraining the hard student of seed 0 from `frozen.json` in a fresh process (4 threads)
+   gave weights equal to the recorded student's to the last bit, development 23 of 70 and
+   held back 75 of 117, as recorded. The phase 2 funnel compared generated lines with the
+   test queries to remove close ones (text only, before phase 3); no vocabulary, tokeniser
+   or statistic was fitted on the test text (the alphabet is fixed; the word counter's
+   vocabulary is its training lines'). Every figure in this section was recomputed from
+   `final.json` and `authored_test.json` through `stats.py`; a test now asserts them.
+   "Below the rule on every seed" is three seeds of one setting, not a general result;
+   soft against hard rests on one seed and "cannot tell" is the only fair reading.
 
    **Not done in phase 3, for a phase 3b before the screen** (the routes and their
    integration were left so the experiment could be done once and recorded): the students'
@@ -1350,6 +1403,13 @@ None reaches the page until a phase with the owner's permission to connect reads
    Tiny student per query (the record times the chosen Small one). The students' weights
    were not committed (3.3 MB each); `frozen.json` and the code reproduce them on this
    machine's thread count. The teacher's licence was not read.
+
+   For phase 3b (review): `POST /students/{id}/evaluate` scores a person's own student on
+   the same 210 test queries. That is the person's own experiment, not a second read of
+   this record's, but the page must say so and the route must still open the test only
+   through a `TestReads` of that student's own folder, after its training ended. The
+   general requests are sent under `DISTIL_LABEL`'s limits (sized for a 16-token label);
+   their 64-token replies fitted on 28 December, but 3b should name a limit for them.
 4. **The screen** (web). `/distil`, sections 1 to 11, every state, the flow diagram, Map
    cards, nav, settings inventory, glossary entries, `e2e/distil.spec.ts`.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
@@ -1435,7 +1495,7 @@ flow-diagram phase 1 has merged `ProcessFlow`), then 5.
 
 - Every outside claim above.
 - The teacher's accuracy on this task, the funnel's counts, the students' scores and every
-  time: no set was made.
+  time: no set was made. (At design time; phases 1 to 3 have since measured them, above.)
 - Whether `top_logprobs` above 20 is accepted, and whether Ollama's `seed` reproduces text.
 - Whether Qwen3-0.6B and `qwen3:1.7b` share a tokeniser, and the size of Qwen's vocabulary.
 - The licence terms on Qwen3's outputs.
