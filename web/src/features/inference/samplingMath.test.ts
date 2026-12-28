@@ -86,6 +86,14 @@ describe("samplingMath against the server's numbers", () => {
     expect([...topKKeep(row, 2)].map((kept, id) => (kept ? id : -1)).filter(id => id >= 0)).toEqual([0, 1]);
   });
 
+  it("prints 100% only for exactly 1, so a running total just short of it is not read as complete", () => {
+    expect(probability(1)).toBe("100%");
+    expect(probability(0.9996)).toBe("over 99.9%");
+    expect(probability(0.9994)).toBe("99.9%");
+    expect(probability(0.00005)).toBe("under 0.01%");
+    expect(probability(0)).toBe("0%");
+  });
+
   it("keeps every token at top-p 1 without reading the running total", () => {
     const probs = [0.5, 0.25, 0.25 - 1e-12];
     expect(topPKeep(probs, 1, [3, 2, 1]).every(Boolean)).toBe(true);

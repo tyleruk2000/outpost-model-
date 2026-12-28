@@ -183,11 +183,16 @@ export function stages(logits: readonly number[], setting: SamplingSetting) {
 
 // How the page prints these numbers: the same function for the browser's and the server's values.
 
-/** A probability as a percentage to three significant figures; "under 0.01%" for a tiny one; 0 as "0%". */
+/**
+ * A probability as a percentage to three significant figures; "under 0.01%" for a tiny one; 0 as
+ * "0%"; and "100%" only for exactly 1: a running total of 0.9996 reads "over 99.9%", since top-p
+ * reads the difference.
+ */
 export function probability(value: number): string {
   if (value === 0) return "0%";
   if (value < 0.0001) return "under 0.01%";
-  return formatPercent(value, { significant: 3 });
+  const printed = formatPercent(value, { significant: 3 });
+  return value < 1 && printed === formatPercent(1, { significant: 3 }) ? "over 99.9%" : printed;
 }
 
 /** A share of probability, as `probability` prints it. */
