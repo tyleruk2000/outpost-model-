@@ -48,7 +48,7 @@ from modellab.kinds.gpt_kind import GPTKind
 from modellab.model.gpt import GPT, PRESETS, GPTConfig
 from modellab.thinking.steps import train_settings as tiny_settings
 from modellab.tokenisers.char import CharTokeniser
-from modellab.training.loop import make_optimiser, update_weights
+from modellab.training.loop import GLOBAL_RNG_LOCK, make_optimiser, update_weights
 from modellab.training.schedule import lr_at
 
 from . import task
@@ -165,9 +165,22 @@ def predict(model: GPT, queries: list[str], *, chunk: int = 256) -> list[Answer]
 
 
 def make_model(chosen: dict, seed: int) -> GPT:
-    torch.manual_seed(seed)
+    """A student with the starting weights `seed` gives (the dropout stream is `_seeded`'s)."""
+    return _seeded(chosen, seed)[0]
+
+
+def _seeded(chosen: dict, seed: int) -> tuple[GPT, Tensor]:
+    """A student built from `seed`, and the generator's state just after, from which its dropout draws.
+
+    PyTorch's generator is shared by every thread of the server, so the student is built
+    under the lab's lock on a fork of it (`training/loop.py` GLOBAL_RNG_LOCK): another
+    thread's stream is left where it was, and the student's draws are the ones its seed
+    gives, as when phase 3 trained it alone."""
     shape = {key: chosen[key] for key in ("n_layer", "n_head", "n_embd", "block_size")}
-    return GPT(GPTConfig(vocab_size=task.VOCAB_SIZE, dropout=chosen["dropout"], **shape))
+    with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        model = GPT(GPTConfig(vocab_size=task.VOCAB_SIZE, dropout=chosen["dropout"], **shape))
+        return model, torch.get_rng_state()
 
 
 def parameters(model: torch.nn.Module) -> int:
@@ -211,7 +224,7 @@ def train(rows: list[dict], arm: str, seed: int, chosen: dict, *,
     longest = max(len(encode(row["text"])) for row in rows)
     if longest > chosen["block_size"]:
         raise ValueError(f"a line of {longest} positions does not fit the model's {chosen['block_size']}")
-    model = make_model(chosen, seed)
+    model, dropout_stream = _seeded(chosen, seed)
     optimiser = make_optimiser(model, chosen["learning_rate"], chosen["weight_decay"])
     generator = torch.Generator().manual_seed(seed)
     queries = [row["text"] for row in rows]
@@ -242,7 +255,16 @@ def train(rows: list[dict], arm: str, seed: int, chosen: dict, *,
             break
         chosen_rows = torch.randint(len(rows), (chosen["batch_size"],), generator=generator)
         idx, positions = batch([queries[i] for i in chosen_rows.tolist()])
-        loss = loss_of(answer_logits(model, idx, positions), targets[chosen_rows])
+        if chosen["dropout"]:
+            # Dropout draws from the student's own stream, under the lab's lock, so neither
+            # it nor work beside it in the server moves the other's draws.
+            with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+                torch.set_rng_state(dropout_stream)
+                logits = answer_logits(model, idx, positions)
+                dropout_stream = torch.get_rng_state()
+        else:
+            logits = answer_logits(model, idx, positions)
+        loss = loss_of(logits, targets[chosen_rows])
         optimiser.zero_grad(set_to_none=True)
         loss.backward()
         lr = lr_at(step, base_lr=chosen["learning_rate"], warmup_steps=chosen["warmup_steps"], total_steps=steps)

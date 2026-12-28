@@ -7,11 +7,13 @@ compare floats with a tolerance, so they hold on Linux as on the Mac.
 """
 
 import math
+import threading
 
 import pytest
 import torch
 
 from modellab.distil import counts, task, train
+from modellab.training.loop import GLOBAL_RNG_LOCK
 
 
 def logits_for(probabilities: dict) -> torch.Tensor:
@@ -115,6 +117,37 @@ def test_the_same_seed_gives_the_same_student_and_the_arms_differ_only_in_target
     c = train.train(ROWS, "soft", 3, chosen)  # the distributions are one-hot here, so the targets are equal
     for x, y, z in zip(a.model.parameters(), b.model.parameters(), c.model.parameters()):
         assert torch.allclose(x, y) and torch.allclose(x, z, atol=1e-6)
+
+
+def test_a_student_with_dropout_gets_its_seeds_weights_while_another_thread_draws():
+    """In the server a student trains beside other work that seeds and draws from PyTorch's shared generator
+    (a Train run's dropout, a model being built), holding the lab's lock as the lab's code does."""
+    chosen = train.settings("tiny", steps=40, batch_size=4, warmup_steps=2, dropout=0.3)
+    alone = train.train(ROWS, "hard", 1, chosen).model.state_dict()
+    stop = threading.Event()
+
+    def other_work():
+        while not stop.is_set():
+            with GLOBAL_RNG_LOCK:
+                torch.manual_seed(123)
+                torch.rand(64)
+
+    neighbour = threading.Thread(target=other_work, daemon=True)
+    neighbour.start()
+    try:
+        beside = train.train(ROWS, "hard", 1, chosen).model.state_dict()
+    finally:
+        stop.set()
+        neighbour.join()
+    assert all(torch.equal(alone[name], beside[name]) for name in alone)
+
+
+def test_building_or_training_a_student_leaves_the_shared_generator_where_it_was():
+    with GLOBAL_RNG_LOCK:
+        torch.manual_seed(77)
+        before = torch.get_rng_state()
+    train.train(ROWS, "hard", 2, train.settings("tiny", steps=5, batch_size=2, warmup_steps=1, dropout=0.3))
+    assert torch.equal(torch.get_rng_state(), before)
 
 
 def test_stop_and_the_time_limit_end_between_updates():
