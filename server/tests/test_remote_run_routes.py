@@ -23,19 +23,21 @@ def _run(run_id, kind, checkpoints, archived=False):
     return SimpleNamespace(id=run_id, kind=kind, checkpoints=checkpoints, archived=archived)
 
 
-def test_a_fresh_lab_says_first_that_nothing_it_trains_can_run_there(lab):
+def test_a_fresh_lab_says_first_that_only_its_mistral_adapter_can_run_there(lab):
     reply = lab.client.get("/api/remote-run/adapters")
     assert reply.status_code == 200
     body = reply.json()
-    assert body["can_any_run"] is False
-    assert body["answer"] == "Nothing this lab trains today can run on Workers AI."
-    assert [kind["id"] for kind in body["lab_kinds"]] == ["chat_lesson", "own_qwen", "gpt2", "model_tree"]
-    assert all(kind["assessment"]["verdict"] == "cannot_run" for kind in body["lab_kinds"])
-    assert all(kind["assessment"]["reason"] == "wrong_base" for kind in body["lab_kinds"])
+    assert body["can_any_run"] is True
+    assert body["answer"] == "Some adapters this lab trains could be exported for Workers AI."
+    assert [kind["id"] for kind in body["lab_kinds"]] == ["chat_lesson", "own_qwen", "gpt2", "model_tree", "mistral"]
+    others = [kind for kind in body["lab_kinds"] if kind["id"] != "mistral"]
+    assert all(kind["assessment"]["verdict"] == "cannot_run" for kind in others)
+    assert all(kind["assessment"]["reason"] == "wrong_base" for kind in others)
+    assert body["lab_kinds"][-1]["assessment"]["verdict"] == "can_export"
     assert body["smallest_path"]["assessment"]["verdict"] == "can_export"
     assert body["rules"]["read"] == "2026-12-26"
     assert len(body["rules"]["accepted_bases"]) == 4
-    assert {source["id"] for source in body["saved"]} == {"chat_lesson", "own_qwen", "gpt2", "model_tree"}
+    assert {source["id"] for source in body["saved"]} == {"chat_lesson", "own_qwen", "gpt2", "model_tree", "mistral"}
     assert all(source["adapters"] == [] and source["error"] is None for source in body["saved"])
 
 

@@ -1,6 +1,6 @@
 """The person's saved adapters, by the kind of run that made them, each assessed by its
-kind's recipe. Lists only identities and step numbers: no file is opened, no example text
-or run name is read, and one store that cannot be read does not hide the others. Each store
+kind's recipe. Lists only identities and step numbers: no adapter file is opened (a Mistral
+run's own report is read, bounded, for its saved steps), no example text or run name is read, and one store that cannot be read does not hide the others. Each store
 lists at most `MAX_LISTED`, in the order it gives them (runs and model trees newest first),
 and says how many it left out."""
 from dataclasses import replace
@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 UNREADABLE_RUNS = "The saved runs could not be read."
 UNREADABLE_TREES = "The saved model trees could not be read."
 UNREADABLE_QWEN = "The saved own-example runs could not be read."
+UNREADABLE_MISTRAL = "The saved Mistral runs could not be read."
 # The most saved adapters of one kind the page lists, as other lists in the lab are bounded
 # (learn_lookup.runs.MAX_LISTED): enough to find a recent one, and the rest are counted.
 MAX_LISTED = 50
@@ -59,9 +60,16 @@ def saved_adapters(runs, data_dir, *, qwen, rules: Rules | None = None) -> list[
                      link="/train/fine-tune?origin=qwen", assessment=eligibility.assess(lab_adapters.QWEN_RECIPE, rules))
                 for item in qwen() if item["state"] == "completed" and item["saves"]]
 
+    def mistral():
+        from . import mistral_runs
+        return [dict(id=item["id"], steps=item["steps"], rank=None, link="/train/run-elsewhere",
+                     assessment=eligibility.assess(lab_adapters.MISTRAL_PATH, rules))
+                for item in mistral_runs.run_steps(data_dir)]
+
     return [
         _source("chat_lesson", lambda: from_runs("chat_tuning", lab_adapters.QWEN_RECIPE), UNREADABLE_RUNS),
         _source("own_qwen", own_qwen, UNREADABLE_QWEN),
         _source("gpt2", lambda: from_runs("gpt2_lora", lab_adapters.GPT2_RECIPE), UNREADABLE_RUNS),
         _source("model_tree", trees, UNREADABLE_TREES),
+        _source("mistral", mistral, UNREADABLE_MISTRAL),
     ]

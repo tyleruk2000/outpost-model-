@@ -12,6 +12,7 @@ import evidenceFixture from "./fixtures/evidence.json";
 import exportReport from "./fixtures/export-report.json";
 import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
+import mistralFresh from "./fixtures/mistral-fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
 // deploy-plan.json and evidence.json are the server's own replies for the lab's test adapter
@@ -50,6 +51,7 @@ function mount(routes: Replies = {}) {
   const net = fakeFetch({
     "/api/remote-run/adapters": { body: adapters }, "/api/remote-run/exports": { body: noExports },
     "/api/remote-run/deploys": { body: noDeploys }, "/api/remote-run/evidence": { body: evidence },
+    "/api/remote-run/mistral": { body: mistralFresh },
     [`/api/remote-run/exports/${report.id}`]: { body: { ...report, intact: true, changed: [], extra: [] } },
     ...routes,
   });

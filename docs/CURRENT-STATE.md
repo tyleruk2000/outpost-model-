@@ -247,18 +247,29 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   lab's own GPT. It checks each kind of adapter the lab trains, and each saved one, by the
   recipe that made it (base, `model_type`, rank, worked-out size; the number type is shown
   as not stated by Cloudflare), shows the smallest real path (a rank-8 adapter on Mistral 7B
-  Instruct v0.2, worked out, not measured, and not yet possible here) and every quotation
+  Instruct v0.2, worked out, not measured) and every quotation
   each rule rests on, from a dated record in the repository
   (`server/modellab/remote_run/workers_ai_rules.json`, due for a fresh check on 26 March
-  2027). Its **Export (local)** part describes the export: exactly `adapter_config.json`
+  2027). Its **Mistral 7B on this computer** part offers that path: **Download** fetches
+  the 12 pinned files of `mistralai/Mistral-7B-Instruct-v0.2` at one commit (14.5 GB) from
+  huggingface.co through Downloads, with no token, only on the press, refused if less than
+  25 GiB would stay free; they are checked by size and SHA-256, moved into
+  `remote-run/mistral/` and made read-only. The training itself is two commands to run in
+  a terminal (`examples/standard_tools/mistral_lora/run.py probe` and `train`, under the
+  new source lock `runtime/mistral_lora`, which has no acceptance yet); the lab does not
+  start them. No Mistral training has finished: the one probe, on the owner's Mac on
+  28 December 2026 while it was busy, was stopped by its memory check while the model was
+  loading. Finished runs in `remote-run/mistral-runs/` are listed, and Storage deletes
+  them and the downloaded files. Its **Export (local)** part describes the export: exactly `adapter_config.json`
   and `adapter_model.safetensors` in float16, in `remote-run/exports/<id>/files` in the
   data folder, every rule checked before writing and again on the files read back, with a
   round trip of each adapted layer within a bound worked out from float16 rounding. The
   tensor names and float16 follow PEFT's own files and are labelled as not verified
   against Cloudflare, whose pages do not state them; an export holds the adapter's
-  numbers, learnt from the text it was trained on. No Export button is offered today, because no adapter the lab trains meets
-  the base rule, and the export route refuses every kind the lab trains before reading a
-  file; saved exports (at most 20 and 1 GB) are listed there, each with whether its files
+  numbers, learnt from the text it was trained on. An Export button is offered only for a
+  saved step of a Mistral adapter run, and the export refuses one whose tensors are not
+  Mistral's own shapes; the export route refuses every other kind the lab trains before
+  reading a file; saved exports (at most 20 and 1 GB) are listed there, each with whether its files
   still read back intact, and deleted in Storage (a damaged one too). Its **Deploy and
   compare (connects out)** part shows the deploy plan before anything is sent: each of the
   three requests (create the fine-tune, upload each file) with its method, address, headers
@@ -271,13 +282,13 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   and the fine-tune's id only as SHA-256, and each request's status and time, which is how
   **Delete on Workers AI** finds the fine-tune again after a restart. **Run here** runs the
   prompt on a tiny model with Mistral's layout and random weights with the export applied
-  (Mistral 7B's weights are not on this machine); **Run on Workers AI** sends it there.
-  The two sides are different models until the real base is on this machine, and the
-  screen says so; a comparison is shown, not saved.
+  (running it on the downloaded Mistral 7B is a script, `mistral_lora/generate.py`, not yet
+  wired into the lab); **Run on Workers AI** sends it there. The two sides are different
+  models, and the screen says so; a comparison is shown, not saved.
   With no account the part shows the plan for the lab's test adapter in place of a recorded
   run, which does not exist yet. No deploy from the lab has reached Cloudflare: the
-  automated tests use an in-process stand-in, and only the three presses named on the tab
-  connect out. The lab never fetches Cloudflare's pages.
+  automated tests use an in-process stand-in, and only the four presses named on the tab
+  connect out (Download Mistral 7B to huggingface.co, the other three to Cloudflare). The lab never fetches Cloudflare's pages.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the

@@ -627,6 +627,55 @@ of one download.
    the guessed tensor names or format goes into `export.py` with a test; the second
    agent's review; the learner-journey audit.
 
+### Phase 4 as built (28 December 2026)
+
+The owner approved the download on 26 December. Built, and measured only where it says so:
+
+- **The pinned download.** `server/modellab/remote_run/mistral_manifest.json` lists the 12
+  files of `mistralai/Mistral-7B-Instruct-v0.2` at revision
+  `f34bdf28eac2f42ef39caa783a0790ca99ba9bc8` (not gated, licence Apache-2.0), each with its
+  size and SHA-256: 14,485,829,002 bytes in all. The builder fetched them once, with plain
+  GETs and no token, into `~/.cache/modellab-mistral/f34bdf28…/` (outside git and any lab's
+  data), and every file matched the Hub's own LFS SHA-256 or git object id. In the product,
+  `mistral_assets.py` downloads them only when the person presses Download on Train, Run
+  elsewhere (`POST /api/remote-run/mistral/download`, which needs the page's header), through
+  Downloads, and refuses before queuing anything if less than 25 GiB would stay free. The
+  files are moved into `<data>/remote-run/mistral/`, hashed again, made read-only and
+  published with a receipt; Storage deletes them (`remote-run-mistral-files`).
+- **The runner and its lock.** `examples/standard_tools/mistral_lora/` (`run.py probe|train`,
+  `recipe.py`, `generate.py`, `common.py`) with `runtime/mistral_lora/policy.json` and a new
+  lock, `runtime/mistral_lora/source-hashes.json`, which also names `remote_run/roundtrip.py`.
+  The recipe: LoRA rank 8, alpha 16, on `q_proj` and `v_proj`, float32 adapter on bfloat16
+  weights on MPS, AdamW at 2e-4, 12 updates on 8 authored support-desk examples, answers
+  only in the loss, saves at steps 4, 8 and 12, a held-back loss on 3 examples before and
+  after. A watch thread stops the run if available memory falls below 2 GiB or swap grows
+  by more than 3 GiB. The lab does not start the run: the page shows the two commands.
+  Finished runs (`<data>/remote-run/mistral-runs/<id>/`) are listed on the page and under
+  Your saved adapters, each save can be exported, and Storage deletes them
+  (`remote-run-mistral-run`).
+- **The real shapes**, read from the safetensors headers of the downloaded files (not from
+  a run): 291 tensors, all BF16, 7,241,732,096 parameters, 32 layers; `q_proj` and `o_proj`
+  4096 × 4096, `k_proj` and `v_proj` 1024 × 4096, the MLP 14336 × 4096, embeddings and
+  `lm_head` 32000 × 4096, not tied. The adapter on `q_proj` and `v_proj` at rank 8 is
+  3,407,872 numbers, which matches the worked-out 6,815,744 bytes in float16.
+- **The probe**, run once on 28 December at 00:49 on the owner's Mac with other work
+  running (load about 50, 3.75 of 5 GiB swap in use, 11.05 GB available at start): the watch
+  stopped it while the model was loading, before any update. Swap grew by 3,371,433,984
+  bytes, past the 3 GiB limit; the MPS driver's allocation reached 14,489,649,152 bytes within
+  about 10 s (transformers reserves the whole bfloat16 model before it reads the shards); the
+  least available memory was 3,087,302,656 bytes. So no update was timed and **the real
+  training has not run**: no adapter, loss, export or round trip on the real base is
+  measured. It should be tried again on a quiet machine.
+- **The round trip and "Run here" on the real base** exist as code, not measurements:
+  `roundtrip.py --base` compares the lab's adapter applied by hooks with PEFT's reading of
+  the export on the real model (tolerance chosen, not worked out: a tenth of the adapter's
+  own effect on the logits), and `mistral_lora/generate.py` runs the export on the real base
+  with time to first token. Neither is wired into the server; both are tested on a tiny
+  random Mistral.
+- **Decisions.** Comparisons stay unsaved (the page shows them; phase 6's recorded evidence
+  holds the lesson's one comparison). The 120 s per-request limit is unchanged: the only
+  exportable adapter is about 6.8 MB. float16 stays the export's number type (decision 5).
+
 Order: 1, 2, 3 (any agent, any time), 4 when the owner approves the download, 5, then 6.
 If the owner declines the download, phases 1 to 3 and 5 still ship as a complete lesson
 on why the lab's adapters cannot go and what an export and a deploy would send, with the

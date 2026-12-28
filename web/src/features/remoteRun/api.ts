@@ -196,6 +196,29 @@ export const runThere = (exportId: string, deployId: string, prompt: string, acc
   api.post<ThereResult>("/api/remote-run/compare", {
     export_id: exportId, prompt, side: "there", deploy_id: deployId, account_id: accountId, api_token: apiToken });
 
+/** What `GET /api/remote-run/mistral` reports (`remote_run/mistral_assets.py`, `mistral_runs.py`): the pinned download's plan, what is on disk, its progress, the saved runs and the commands. Local. */
+export interface MistralFile { name: string; bytes: number; sha256: string; url: string }
+export interface MistralRun {
+  id: string; started_at: string | null; steps: number[]; device: string | null; load_seconds: number | null; seconds: number | null;
+  losses: (number | null)[]; update_seconds: (number | null)[];
+  held_back_loss_before: number | null; held_back_loss_after: number | null;
+}
+export interface RemoteRunMistral {
+  model: string; revision: string; licence: string; source: string; host: string; files: MistralFile[];
+  total_bytes: number; needed_bytes: number; free_bytes: number; free_after_bytes: number; keep_free_bytes: number; room: boolean;
+  folder: string; not_downloaded: string; sends: string;
+  files_state: "absent" | "ready" | "changed";
+  progress: { state: "idle" | "downloading" | "verifying" | "failed"; downloads: string[]; error: string | null };
+  runs: { runs: MistralRun[]; total: number; unreadable: number };
+  commands: { probe: string; train: string; runner: string;
+    recipe: { version: string; updates: number; save_steps: number[]; dtype: string; device: string; adapter: { r: number; lora_alpha: number; target_modules: string[] } } };
+}
+export const remoteRunMistralQuery = {
+  queryKey: ["remoteRun", "mistral"] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunMistral>("/api/remote-run/mistral", { signal }),
+};
+export const startMistralDownload = () => api.post<{ downloads: string[] }>("/api/remote-run/mistral/download", { acknowledge: true });
+
 export const remoteRunAdaptersQuery = {
   queryKey: ["remoteRun", "adapters"] as const,
   queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunAdapters>("/api/remote-run/adapters", { signal }),

@@ -10,6 +10,7 @@ import type { ExportReport, RemoteRunAdapters, RemoteRunExports } from "./api";
 import exportReport from "./fixtures/export-report.json";
 import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
+import mistralFresh from "./fixtures/mistral-fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
 // Each fixture is tied to the server: fresh.json and exports-empty.json are the routes'
@@ -22,7 +23,7 @@ const ADAPTERS = "/api/remote-run/adapters";
 const EXPORTS = "/api/remote-run/exports";
 
 function mount(routes: Replies = {}) {
-  const net = fakeFetch({ [ADAPTERS]: { body: adapters }, [EXPORTS]: { body: noExports }, ...routes });
+  const net = fakeFetch({ [ADAPTERS]: { body: adapters }, [EXPORTS]: { body: noExports }, "/api/remote-run/mistral": { body: mistralFresh }, ...routes });
   renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
   return net;
 }
@@ -46,7 +47,7 @@ function withEligible(): RemoteRunAdapters {
 it("offers no export while nothing the lab trains can be exported, and says why", async () => {
   mount();
   const part = await section();
-  expect(part).toHaveTextContent("No saved adapter can be exported, so no Export button is offered: every kind of adapter the lab trains is refused for its base above");
+  expect(part).toHaveTextContent("No saved adapter can be exported yet, so no Export button is offered: an export is offered only for a saved adapter that meets every stated rule, and of the kinds the lab trains only a Mistral adapter would.");
   // What an export holds, said before anyone could make one.
   expect(part).toHaveTextContent("An export holds the adapter's numbers, which were learnt from the text it was trained on (for an own chat examples adapter, your own examples): whoever has the files has what the adapter learnt from that text.");
   expect(screen.queryByRole("button", { name: "Export for Workers AI" })).not.toBeInTheDocument();

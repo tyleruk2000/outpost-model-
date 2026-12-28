@@ -297,7 +297,7 @@
  },
  "whole_model_round_trip": {
   "run": false,
-  "why": "Not run on the real base: its weights are not on this machine (they come only after phase 3, by the owner's decision). The standard-tools tests run it on a tiny randomly initialised Mistral model."
+  "why": "Not run by the export: on the real base it loads Mistral 7B (about 14.5 GB) on the GPU, so it is its own step, examples/standard_tools/remote_run/roundtrip.py with --base and the downloaded folder. The standard-tools tests run it on a tiny randomly initialised Mistral model and on a tiny saved one."
  },
  "sent_anywhere": false
 }
