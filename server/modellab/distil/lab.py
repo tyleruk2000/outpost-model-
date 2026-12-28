@@ -397,7 +397,10 @@ class DistilLab:
         journal = self.sets.journal(set_id) if kind == "generate" else self.sets.relabels(set_id)
         entries = journal.entries()
         if kind == "generate":
-            found = next((entry for entry in entries if entry.get("call") == number), None)
+            # A call tried again (Resume after a failure) is shown by its latest attempt that ended ok, else its last.
+            attempts = [entry for entry in entries if entry.get("call") == number]
+            done = [entry for entry in attempts if entry.get("ended") == "ok"]
+            found = (done or attempts or [None])[-1]
         else:
             found = entries[number - 1] if 1 <= number <= len(entries) else None
         if found is None:
@@ -410,8 +413,14 @@ class DistilLab:
             if call is not None:
                 body = generate.encode(self.sets.pipeline.generation_body(settings, call))
         elif isinstance(found.get("text"), str):
-            # The labelling request as `labelling_body` made it; a labelled line is never a test query.
-            body = generate.encode(task.labelling_request(settings["model"], found["text"]))
+            # The labelling request as the job made it, through `labelling_body`, which refuses a test query: no
+            # labelling call can have sent one, and this read never shows one, whatever the journal holds.
+            try:
+                body = generate.encode(self.sets.pipeline.labelling_body(settings["model"], found["text"]))
+            except topics.TestQuerySent:
+                raise LabError("distil_entry_test_query", "This journal entry holds a query of the authored test "
+                               "split, which the lab never shows.", "No labelling call sends one; the journal has "
+                               "been changed outside the lab.", 409) from None
         reply = generate.reply_bytes(found)
         tokens = None
         if kind == "label" and body is not None and reply is not None and found.get("ended") == "ok":

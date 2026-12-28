@@ -265,6 +265,31 @@ def test_one_journal_entry_is_read_with_its_exact_request_reply_and_twenty_token
     assert len(fake.requests) == before
 
 
+def test_a_journal_entry_shows_a_calls_latest_ok_attempt_and_never_a_test_query(connected, fake):
+    """A call tried again after a failure is shown by its attempt that ended ok, not the first; and an entry whose line
+    is a query of the authored test split (which no labelling call may send) is refused, whatever the journal holds."""
+    started = connected.client.post("/api/distil/sets", json={"repeats": 1}, headers=world.PAGE)
+    set_id = started.json()["id"]
+    world.wait_for(lambda: connected.app.state.distil.sets.running() is None)
+    sets = connected.app.state.distil.sets
+    entries = sets.journal(set_id).entries()
+    first = next(entry for entry in entries if entry["call"] == 2)
+    # Rewrite the journal so call 2's first attempt failed and a later one ended ok (as Resume leaves it).
+    failed = {**first, "ended": "error", "reply": None, "reply_sha256": None, "error": {"code": "x"}}
+    path = Path(sets.store.data_dir) / "distil" / "sets" / set_id / "journal.jsonl"
+    lines = [json.dumps(failed if entry is first else entry) for entry in entries] + [json.dumps(first)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    shown = connected.client.get(f"/api/distil/sets/{set_id}/entries/generate/2").json()
+    assert shown["ended"] == "ok" and shown["reply"] and shown["matches_journal"] is True
+
+    test_query = task.load_authored().test[0].query
+    sets.relabels(set_id).append({**sets.relabels(set_id).entries()[0], "text": test_query})
+    number = len(sets.relabels(set_id).entries())
+    refused = connected.client.get(f"/api/distil/sets/{set_id}/entries/label/{number}")
+    assert refused.status_code == 409 and error(refused)["code"] == "distil_entry_test_query"
+    assert test_query not in refused.text
+
+
 def test_a_set_and_the_teacher_check_refuse_each_other_and_an_ollama_reference_waits_for_both(lab):
     teacher = world.Teacher(hold_at=1)
     world.connect(lab, world.ollama(teacher))
