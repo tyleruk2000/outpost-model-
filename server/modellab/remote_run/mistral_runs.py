@@ -42,6 +42,11 @@ POLICY = json.loads((REPO_ROOT / "runtime" / "mistral_lora" / "policy.json").rea
 RECIPE = POLICY["recipe"]
 BASE_NAME = "Mistral 7B Instruct v0.2"
 RUNNER = Path("examples") / "standard_tools" / "mistral_lora" / "run.py"
+# The base's attention shapes, read from the pinned files' headers (`lab_adapters.MISTRAL_PATH`):
+# 32 layers, inputs of 4,096, and outputs of 4,096 for `q_proj` and 1,024 for `v_proj`. A step
+# is exported as a Mistral adapter only when its tensors are exactly these, at the recipe's rank:
+# the export's own checks ask only that the shapes agree with each other.
+SHAPES = dict(layers=32, inputs=4096, outputs={"q_proj": 4096, "v_proj": 1024})
 
 
 def _root(data_dir) -> Folder:
@@ -142,11 +147,25 @@ def lab_adapter(state, run_id: str, step: int | None) -> export.LabAdapter:
         raise LabError("remote_run_mistral_step_changed", f"Step {step}'s header does not name this recipe and step.",
                        "Train again. Nothing was read or written.", status=409)
     adapter = RECIPE["adapter"]
+    if {name: tuple(shape) for name, (_, shape, _) in tensors.items()} != _expected_shapes(adapter):
+        raise LabError("remote_run_mistral_step_changed", f"Step {step}'s tensors are not the shapes of the recipe's adapter "
+                       "on Mistral 7B.", "Train again. Nothing was read or written.", status=409)
     return export.LabAdapter(
         source=dict(kind="mistral_lora", id=run_id, step=step, sha256=save["sha256"],
                     source_revision=manifest.get("source_revision")),
         base=BASE_NAME, base_repository=mistral_assets.REPOSITORY, rank=adapter["r"], alpha=adapter["lora_alpha"],
         dropout=adapter["lora_dropout"], target_modules=tuple(adapter["target_modules"]), tensors=tensors)
+
+
+def _expected_shapes(adapter: dict) -> dict[str, tuple[int, int]]:
+    rank, inputs = adapter["r"], SHAPES["inputs"]
+    found = {}
+    for layer in range(SHAPES["layers"]):
+        for module in adapter["target_modules"]:
+            stem = f"base_model.model.model.layers.{layer}.self_attn.{module}"
+            found[f"{stem}.lora_A.default.weight"] = (rank, inputs)
+            found[f"{stem}.lora_B.default.weight"] = (SHAPES["outputs"][module], rank)
+    return found
 
 
 def commands(data_dir) -> dict:

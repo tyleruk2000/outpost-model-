@@ -255,6 +255,15 @@ def test_the_download_route_needs_the_press_and_the_page(lab):
 # ---------------------------------------------------------------- saved runs and their export
 
 
+@pytest.fixture(autouse=True)
+def _small_shapes(monkeypatch):
+    """The saved steps below are the lab's test adapter (`fixture.py`: Mistral's layout in
+    small), so the shapes a Mistral step must have are made that small too; the two tests of
+    the shapes themselves put Mistral's own back."""
+    monkeypatch.setattr(mistral_runs, "SHAPES", dict(layers=fixture.LAYERS, inputs=fixture.HIDDEN,
+                                                     outputs={"q_proj": fixture.HIDDEN, "v_proj": fixture.VALUE}))
+
+
 def _save(path: Path, *, step: int, manifest_changes=None) -> dict:
     tensors = {"adapter." + name: value for name, value in fixture.lab_tensors().items()}
     manifest = {**dict(kind="mistral_lora", recipe_version=mistral_runs.RECIPE["version"], step=step,
@@ -309,6 +318,41 @@ def test_a_step_that_is_not_the_one_its_run_recorded_is_refused(data, damage):
     with pytest.raises(LabError) as refused:
         mistral_runs.lab_adapter(SimpleNamespace(data_dir=data), "a" * 32, 12)
     assert refused.value.code == "remote_run_mistral_step_changed"
+
+
+MISTRAL_SHAPES = dict(layers=32, inputs=4096, outputs={"q_proj": 4096, "v_proj": 1024})
+
+
+def test_a_step_without_mistral_s_own_shapes_is_not_exported_as_a_mistral_adapter(data, monkeypatch):
+    """The export's checks ask only that the shapes agree with each other; a two-layer adapter
+    of width 64 would pass them, so the Mistral reader refuses it before the export."""
+    monkeypatch.setattr(mistral_runs, "SHAPES", MISTRAL_SHAPES)
+    _run(data)
+    with pytest.raises(LabError) as refused:
+        mistral_runs.lab_adapter(SimpleNamespace(data_dir=data), "a" * 32, 12)
+    assert refused.value.code == "remote_run_mistral_step_changed" and "shapes" in refused.value.message
+
+
+def test_a_step_with_mistral_s_own_shapes_is_read(data, monkeypatch):
+    monkeypatch.setattr(mistral_runs, "SHAPES", MISTRAL_SHAPES)
+    folder = data / "remote-run" / "mistral-runs" / ("d" * 32)
+    folder.mkdir(parents=True)
+    tensors = {}
+    for layer in range(32):
+        for module, outputs in (("q_proj", 4096), ("v_proj", 1024)):
+            stem = f"adapter.base_model.model.model.layers.{layer}.self_attn.{module}"
+            tensors[f"{stem}.lora_A.default.weight"] = ("F32", (8, 4096), bytes(8 * 4096 * 4))
+            tensors[f"{stem}.lora_B.default.weight"] = ("F32", (outputs, 8), bytes(outputs * 8 * 4))
+    manifest = dict(kind="mistral_lora", recipe_version=mistral_runs.RECIPE["version"], step=12,
+                    adapter=mistral_runs.RECIPE["adapter"], source_revision="s" * 64)
+    raw = peft_format.write_safetensors(tensors, {"manifest": json.dumps(manifest)})
+    (folder / "step-12.safetensors").write_bytes(raw)
+    save = dict(file="step-12.safetensors", bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), step=12)
+    (folder / "report.json").write_text(json.dumps(dict(
+        mode="train", finished=True, recipe_version=mistral_runs.RECIPE["version"],
+        model=dict(revision=REVISION), started_at="2026-12-28T01:00:00+00:00", saves=[save])))
+    adapter = mistral_runs.lab_adapter(SimpleNamespace(data_dir=data), "d" * 32, 12)
+    assert sum(len(data) for _, _, data in adapter.tensors.values()) // 4 == lab_adapters.MISTRAL_ELEMENTS == 3_407_872
 
 
 def test_an_unknown_run_or_step_is_not_found(data):
