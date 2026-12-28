@@ -55,6 +55,6 @@ export function WhereThisSits() {
       error={query.isError ? query.error : undefined} retry={() => void query.refetch()}
       empty={{ title: "No steps to show", hint: "The server sent an empty list of steps." }}
       detail={query.data ? detailFor(query.data) : undefined} />
-    <p><Link to={GUIDE}>Read the guide to running an adapter elsewhere</Link>, with each step's commands and what has and has not been measured.</p>
+    <p><Link to={GUIDE}>Read the guide to running an adapter elsewhere</Link>, with what each step does and what has and has not been measured.</p>
   </section>;
 }
