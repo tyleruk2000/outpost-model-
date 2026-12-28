@@ -57,7 +57,7 @@ function verdictMargin(margin: number | undefined): string {
   return margin > 0 ? `right on ${margin} more than the rule.` : `right on ${-margin} fewer than the rule.`;
 }
 
-export function ResultView({ result, slipsN }: { result: ReadResult; slipsN: number }) {
+export function ResultView({ result, slipsN, completionNote }: { result: ReadResult; slipsN: number; completionNote?: string }) {
   const arms = Object.keys(result.scores);
   const others = arms.filter(arm => arm !== "rule");
   // The chart holds the two primary comparisons (the counted corrector and the GPT held to the list, new words, by
@@ -112,13 +112,13 @@ export function ResultView({ result, slipsN }: { result: ReadResult; slipsN: num
       <summary>Every arm’s comparison with the rule, in words</summary>
       <ul>{others.map(arm => { const paired = result.against_rule[arm]; return <li key={arm}>{armName(arm)}: {paired ? `${pairedWords(paired.verdict, names(arm))}${paired.over_words ? ` Resampled over words, the difference ran from ${paired.over_words[1].toFixed(3)} to ${paired.over_words[2].toFixed(3)}.` : ""}` : "not scored"}</li>; })}</ul>
     </details>
-    <Completion completion={result.completion} />
+    <Completion completion={result.completion} note={completionNote} />
     <OutpostSlips slips={result.outpost_slips} />
     <p className="nm-caption">Looks at the authored test before this read: {result.looks_before.looked} of {result.looks_before.cases} items had been looked at (most {result.looks_before.most}); after it, {result.looks_after.looked} (most {result.looks_after.most}).</p>
   </div>;
 }
 
-function Completion({ completion }: { completion: ReadResult["completion"] }) {
+function Completion({ completion, note }: { completion: ReadResult["completion"]; note?: string }) {
   const arms = Object.keys(completion.arms);
   if (arms.length === 0) return null;
   return <div className="nm-part">
@@ -133,6 +133,7 @@ function Completion({ completion }: { completion: ReadResult["completion"] }) {
           <td className="nm-num">{entry.letters_saved.mean === null ? "none" : entry.letters_saved.mean.toFixed(1)}</td></tr>; })}</tbody>
       </table>
     </TableScroll>
+    {note && <p className="nm-warn">{note}</p>}
   </div>;
 }
 
@@ -141,7 +142,7 @@ function OutpostSlips({ slips }: { slips: OutpostSlip[] }) {
   const arms = Object.keys(slips[0]!.offers);
   return <div className="nm-part">
     <h3>Outpost’s five recorded slips, not scored</h3>
-    <p>The slips Outpost’s own tests name, as this repository recorded them. They are not scored: they were written for Outpost’s libraries, not the sample, and {slips.filter(slip => slip.meant_listed === 0).length} of the {slips.length} words they meant are in no line of the sample.</p>
+    <p>The slips this repository records from Outpost: {slips.filter(slip => slip.source.startsWith("Outpost")).length} from its own tests, written by its developer, and the rest from the owner’s own typing. They are not scored: they were written for Outpost’s libraries, not the sample, and {slips.filter(slip => slip.meant_listed === 0).length} of the {slips.length} words they meant are in no line of the sample.</p>
     <TableScroll label="Outpost's recorded slips and each arm's offer">
       <table className="data-table teaching-table">
         <caption>Outpost’s recorded slips and each arm’s offer (“nothing” when none)</caption>

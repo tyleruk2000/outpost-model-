@@ -59,10 +59,23 @@ export function leadWords(result: Pick<RecordedResult, "scores" | "verdicts">): 
       : held.conclusion === "better" ? `On the authored slips, the small GPT was right more often than the rule at each of its ${gpt.length} seeds: ${range} of ${rule.n}, against ${rule.k}.`
         : `On the authored slips, the small GPT (right on ${range} of ${rule.n}) was not shown to differ from the rule (${rule.k}).`;
   const countedPart = !counted || countedK === undefined ? ""
-    : counted.conclusion === "not shown" ? ` The counted corrector was right on ${countedK}; that could not be told apart from the rule.`
+    : counted.conclusion === "not shown" ? ` The counted corrector was right on ${countedK}; that could not be told apart from the rule, which does not mean the two do equally well.`
       : ` The counted corrector was right on ${countedK}, ${counted.conclusion} than the rule by the pass rule.`;
   return gptPart + countedPart;
 }
+
+/** What the recorded read covers and what it does not, from the record's own settings. */
+export function coverWords(result: Pick<RecordedResult, "settings" | "seeds" | "frozen">): string {
+  return `What this read covers: one word list (the built-in sample, “Being ready”), ${formatCount(result.frozen.ceiling.slips)} slips an AI agent wrote rather than slips people typed, and the lab’s Tiny GPT trained for ${formatCount(Number(result.settings.steps))} updates at ${result.seeds.length} seeds. It does not show how any arm would do on people’s own typing, on another library’s words, or with a larger model or longer training.`;
+}
+
+/**
+ * Completion was not a blind read (review, 28 December 2026): before the settings were frozen, the
+ * web fixture's stand-in read (commit 9b404dd4) scored both completion arms on the test words'
+ * beginnings, and the builder saw the rule's count. Neither arm has a setting chosen on anything,
+ * and rule.py, counted.py and scoring.py did not change before the read, which gave the same counts.
+ */
+export const COMPLETION_NOTE = "These completion counts were not a blind read: before the settings were frozen, a stand-in read made for this screen scored both completion arms on the test words’ beginnings, and the builder saw the rule’s count. Neither arm has a setting chosen on anything and their code did not change before the one read, which gave the same counts. Completion is not part of the pass rule.";
 
 export function RecordedSection() {
   const result = RECORDED;
@@ -75,6 +88,7 @@ export function RecordedSection() {
       <p><strong>{leadWords(result)}</strong></p>
       <Conclusions result={result} />
       <p>The rule was right on <Rated rate={rule.slips} of="slip" />.</p>
+      <p>{coverWords(result)}</p>
     </div>
     <p>
       Every arm was scored on the same {formatCount(slips)} authored slips: the rule; the counted corrector; and the lab’s Tiny GPT ({result.candidate}, seeds {result.seeds.join(", ")}), trained on the new-words lines and on the known-words lines, answering held to the list and free.
@@ -86,7 +100,7 @@ export function RecordedSection() {
       <ul>{Object.entries(result.frozen.development_medians).map(([name, median]) => <li key={name}>{name}: median {median} development cases right of {dev[0]?.dev_n ?? "the"}, held to the list.</li>)}</ul>
       <p>{result.frozen.pass_rule}</p>
     </details>
-    <ResultView result={result} slipsN={slips} />
+    <ResultView result={result} slipsN={slips} completionNote={COMPLETION_NOTE} />
     <div className="nm-part">
       <h3>What it took</h3>
       <p>Training the six models took {seconds(result.measured.training_wall_seconds)} on the lab’s clock, {result.conditions.threads} threads, {loadWords(result.measured.load_start)} at the start and {loadWords(result.measured.load_end)} at the end, with other work running.</p>

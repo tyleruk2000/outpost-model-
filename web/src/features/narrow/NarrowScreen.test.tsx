@@ -45,13 +45,17 @@ it("leads with the recorded read: the rule was right more often than the GPT, in
   expect(lead).toHaveTextContent(/^Recorded on 28 Dec 2026, [0-9:]+ on the owner’s Mac/);
   const text = document.body.textContent ?? "";
   expect(text).toContain("On the authored slips, the rule was right more often than the small GPT at each of its 3 seeds: 204 of 260, against 145 to 158.");
-  expect(text).toContain("The counted corrector was right on 207; that could not be told apart from the rule.");
+  expect(text).toContain("The counted corrector was right on 207; that could not be told apart from the rule, which does not mean the two do equally well.");
   expect(text).toContain("GPT held to the list, new words was worse than the rule on this test, by the rule written before the read.");
   expect(text).toContain("Counted corrector, new words was not shown to be better than the rule on this test.");
   // Each seed's paired verdict, in pairedWords' own words.
   expect(text).toContain("On these slips, the rule was right more often than GPT held to the list, new words, seed 0.");
   expect(text).toContain("On these slips this comparison cannot tell Counted corrector, new words and the rule apart.");
   expect(text).not.toMatch(/significant/i);
+  // What the read covers, beside the headline, and completion said not to be a blind read.
+  expect(text).toContain("What this read covers: one word list (the built-in sample, “Being ready”), 260 slips an AI agent wrote rather than slips people typed, and the lab’s Tiny GPT trained for 2,000 updates at 3 seeds.");
+  expect(text).toContain("These completion counts were not a blind read");
+  expect(text).toContain("4 from its own tests, written by its developer, and the rest from the owner’s own typing.");
   expect(screen.getAllByRole("figure").length).toBeGreaterThan(0);
   // Opening the lesson sends nothing, not even a read of the lab's own routes.
   expect(sent(net).filter(call => call.includes("/api/narrow"))).toEqual([]);

@@ -502,7 +502,7 @@ Whether the right answer is among the first k a method offers. The narrow-model 
 
 ### Counted corrector
 
-The narrow-model lesson's counted arm for correcting a word: it takes the rule's candidates and scores each by how common the word is (its passage count, add one) and how often the training slips show each edit that turns the word into what was typed (each letter dropped, doubled, swapped or replaced, add one), then offers the best (`server/modellab/narrow/counted.py`). It learns only by counting; nothing is trained by gradient. See the lesson A narrow model for a search box (Build with models).
+The narrow-model lesson's counted arm for correcting a word: it takes the rule's candidates and scores each by how common the word is (its passage count, add one) and how often the training slips show each edit that turns the word into what was typed (each letter dropped, doubled, added, swapped or replaced, add one), then offers the best (`server/modellab/narrow/counted.py`). It learns only by counting; nothing is trained by gradient. See the lesson A narrow model for a search box (Build with models).
 
 ### Cosine similarity
 
@@ -670,7 +670,7 @@ Tying a model's action to a real thing on the page: the element it names must ex
 
 ### Edit distance (Damerau–Levenshtein)
 
-The fewest edits that turn one word into another, where an edit adds, drops or changes one letter, or swaps two letters side by side. "vattery" is 1 edit from "battery"; "sizzers" is 4 from "scissors". The narrow-model lesson's rule (`server/modellab/narrow/rule.py`) counts this way, in the form that never edits the same letters twice, and gives up past its limit. "Damerau–Levenshtein" is the name Outpost's own code gives its distance, as this repository records it (`suggest.ts`, 25 December 2026). See the lesson A narrow model for a search box (Build with models).
+The fewest edits that turn one word into another, where an edit adds, drops or changes one letter, or swaps two letters side by side. "vattery" is 1 edit from "battery"; "sizzers" is 4 from "scissors". The narrow-model lesson's rule (`server/modellab/narrow/rule.py`) counts this way in the form called the optimal string alignment distance (also restricted Damerau–Levenshtein), in which no letters are edited again once edited: "ca" is 3 edits from "abc" there, and 2 in the unrestricted form. It gives up past its limit. This repository's record of 25 December 2026 describes Outpost's `editDistance` (`suggest.ts`) as Damerau–Levenshtein; which of the two forms it uses is not recorded. See the lesson A narrow model for a search box (Build with models).
 
 ### Embedding
 
