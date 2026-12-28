@@ -858,7 +858,15 @@ Each is one builder and one reviewer.
    the latest earlier line with its key that was a miss answered by the model it asked; a
    hit whose miss has left the log is counted and left out. Not built: Ollama's own prompt
    cache count beside the cache experiment's hits (the summary's attempts do not carry
-   `prompt_eval_cached_count`; Send's attempts table shows it). Glossary: **Burst**, and
+   `prompt_eval_cached_count`; Send's attempts table shows it). **Built later (28 December
+   2026, the leftovers builder; not yet reviewed):** the cache experiment's view now has
+   "Ollama's own cache, on the requests that reached it (reported by Ollama)": for each
+   request of the experiment that reached a model, its log line is read
+   (`GET /api/gateway/requests/{id}`, a file) and each attempt's `prompt_eval_cached_count` is
+   given beside its `prompt_eval_count` ("not reported" when Ollama sent none; a line that has
+   left the log says its counts cannot be read). It is read from the log, not added to the
+   summary, so the recorded evidence, whose saved summaries a test remakes with `summarise`,
+   is unchanged. A hit in the gateway never reaches Ollama and has no line there. Glossary: **Burst**, and
    **Token pricing** no longer says the lab shows no money figure (nor do the Map's cost
    card and `designing-an-agentic-workload.md`); the Map cards themselves are phase 5's.
 5. **Real runs, sources, guide** (needs the owner's Mac, Ollama with both models, and a
