@@ -55,9 +55,9 @@ export function leadWords(result: Pick<RecordedResult, "scores" | "verdicts">): 
   const range = gpt.length ? `${Math.min(...gpt)} to ${Math.max(...gpt)}` : "";
   const countedK = result.scores["counted-new"]?.slips.k;
   const gptPart = !held ? "The GPT was not scored."
-    : held.conclusion === "worse" ? `On slips written by hand, the rule was right more often than the small GPT at each of its ${gpt.length} seeds: ${rule.k} of ${rule.n}, against ${range}.`
-      : held.conclusion === "better" ? `On slips written by hand, the small GPT was right more often than the rule at each of its ${gpt.length} seeds: ${range} of ${rule.n}, against ${rule.k}.`
-        : `On slips written by hand, the small GPT (right on ${range} of ${rule.n}) was not shown to differ from the rule (${rule.k}).`;
+    : held.conclusion === "worse" ? `On the authored slips, the rule was right more often than the small GPT at each of its ${gpt.length} seeds: ${rule.k} of ${rule.n}, against ${range}.`
+      : held.conclusion === "better" ? `On the authored slips, the small GPT was right more often than the rule at each of its ${gpt.length} seeds: ${range} of ${rule.n}, against ${rule.k}.`
+        : `On the authored slips, the small GPT (right on ${range} of ${rule.n}) was not shown to differ from the rule (${rule.k}).`;
   const countedPart = !counted || countedK === undefined ? ""
     : counted.conclusion === "not shown" ? ` The counted corrector was right on ${countedK}; that could not be told apart from the rule.`
       : ` The counted corrector was right on ${countedK}, ${counted.conclusion} than the rule by the pass rule.`;

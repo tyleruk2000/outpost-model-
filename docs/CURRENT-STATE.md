@@ -191,7 +191,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   second agent). One job from Outpost's search box as this repository records it, correcting
   one typed word: Outpost's rule written again, a counted corrector and the lab's Tiny GPT
   (held to the word list and free), trained on slips made by code from the built-in sample's
-  words and scored once on 260 slips written by hand. The recorded read (28 December 2026,
+  words and scored once on 260 slips written one by one by an AI agent that had not seen the
+  slip generator, and checked by a second. The recorded read (28 December 2026,
   settings frozen first) leads the page: the rule right on 204 of 260, the counted corrector
   207 (not told apart from the rule), the GPT held to the list 145 to 158 over three seeds, so
   the rule was right more often. A person can train, score on development, read the test once

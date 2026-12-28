@@ -1370,7 +1370,7 @@ See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Narrow model
 
-A model trained for one job with one small, checkable answer, and judged only on that job, such as correcting one typed word. The narrow-model lesson asks whether a small GPT does that job better than a rule and a counted model, on a test written by hand and read once. See the lesson A narrow model for a search box (Build with models).
+A model trained for one job with one small, checkable answer, and judged only on that job, such as correcting one typed word. The narrow-model lesson asks whether a small GPT does that job better than a rule and a counted model, on a test written item by item, not by the code that made its training slips, and read once. See the lesson A narrow model for a search box (Build with models).
 
 ### Nearest neighbours
 

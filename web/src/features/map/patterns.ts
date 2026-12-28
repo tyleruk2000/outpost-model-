@@ -276,7 +276,7 @@ export const patterns: Pattern[] = [
     plain: "Train a small model for one job with one checkable answer, such as correcting a typed word, and judge it only on that job.",
     problem: "A large model is slow and big for a job a search box does on every keystroke.",
     tradeOff: "Code can make every training example and its answer, but a rule may already do the job, and code-made slips may not be like the ones people type.",
-    watch: "Compare with the rule on slips written by hand, read once; in the lab's recorded read the rule was right on 204 of 260 and the small GPT on 145 to 158.",
+    watch: "Compare with the rule on slips written one by one, not by the generator, read once; in the lab's recorded read the rule was right on 204 of 260 and the small GPT on 145 to 158.",
     status: "runs",
     where: [{ label: "A narrow model for a search box", href: "/narrow" }],
     measures: "Right on the authored slips with a 95% interval for the rule, a counted corrector and the GPT held to the word list and free, each against the rule, by kind of slip; completion; size and time an answer.",

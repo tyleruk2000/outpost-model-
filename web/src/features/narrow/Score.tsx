@@ -31,7 +31,8 @@ export function ScoreSection({ overview, run }: { overview: Overview; run: RunRe
   const reads = run?.test_reads.length ?? 0;
   return <div className="nm-stack">
     {authored.present ? <p>
-      The authored test is {formatCount(authored.parts.slip ?? 0)} slips written by hand, with clean queries, real-word errors and {formatCount(authored.parts.nonsense ?? 0)} nonsense strings: {authored.written_by}; checked by {authored.checked_by}.
+      The authored test is {formatCount(authored.parts.slip ?? 0)} slips, with clean queries, real-word errors and {formatCount(authored.parts.nonsense ?? 0)} nonsense strings, each written one by one, not by the code that makes the training slips.
+      Written by {authored.written_by}; checked by {authored.checked_by}.
       It is a <GlossaryTerm term="Test set">test set</GlossaryTerm>: nothing was chosen on it, and one read of it is the only figure that says how an arm would do on typing like this.
     </p> : <p>The authored test is not in this copy of the lab, so it cannot be read.</p>}
     {authored.present && authored.ceiling && <p>Of the {authored.ceiling.slips} slips, {authored.ceiling.beyond_limit} lie beyond the rule’s limit, so neither the rule nor the counted corrector (which ranks the rule’s candidates) can be right on them; on {authored.ceiling.another_as_near}, another offerable word is as near as the meant one or nearer, so the order decides and may choose wrong. Both counts were worked out and committed before any arm read the test.</p>}

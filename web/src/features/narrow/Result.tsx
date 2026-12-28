@@ -60,7 +60,9 @@ function verdictMargin(margin: number | undefined): string {
 export function ResultView({ result, slipsN }: { result: ReadResult; slipsN: number }) {
   const arms = Object.keys(result.scores);
   const others = arms.filter(arm => arm !== "rule");
-  const rows = others.map(arm => {
+  // The chart holds the two primary comparisons (the counted corrector and the GPT held to the list, new words, by
+  // seed); every other arm is in the table below and in words under "Every arm's comparison with the rule".
+  const rows = others.filter(arm => arm === "counted-new" || arm.startsWith("held-new-")).map(arm => {
     const paired = result.against_rule[arm];
     return paired ? pairedRow({ id: arm, label: armName(arm), paired, names: names(arm) }) : null;
   }).filter((row): row is IntervalRow => row !== null);
@@ -70,7 +72,7 @@ export function ResultView({ result, slipsN }: { result: ReadResult; slipsN: num
     <div className="nm-part">
       <h3>Each arm against the rule, on the {formatCount(slipsN)} authored slips</h3>
       {rule && <p>The rule was right on <Rated rate={rule.slips} of="slip" />.</p>}
-      <IntervalChart rows={rows} domain="difference" caption="Each arm’s share right minus the rule’s, on the same slips"
+      <IntervalChart rows={rows} domain="difference" caption="The two primary comparisons: share right minus the rule’s, on the same slips"
         valueLabel="Difference in share right" source="The one read: server/modellab/narrow/scoring.py test_scores, stats.paired" />
     </div>
     <div className="nm-part">

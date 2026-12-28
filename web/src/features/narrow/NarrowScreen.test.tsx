@@ -44,7 +44,7 @@ it("leads with the recorded read: the rule was right more often than the GPT, in
   const lead = await screen.findByText(/Not this computer’s run today/);
   expect(lead).toHaveTextContent(/^Recorded on 28 Dec 2026, [0-9:]+ on the owner’s Mac/);
   const text = document.body.textContent ?? "";
-  expect(text).toContain("On slips written by hand, the rule was right more often than the small GPT at each of its 3 seeds: 204 of 260, against 145 to 158.");
+  expect(text).toContain("On the authored slips, the rule was right more often than the small GPT at each of its 3 seeds: 204 of 260, against 145 to 158.");
   expect(text).toContain("The counted corrector was right on 207; that could not be told apart from the rule.");
   expect(text).toContain("GPT held to the list, new words was worse than the rule on this test, by the rule written before the read.");
   expect(text).toContain("Counted corrector, new words was not shown to be better than the rule on this test.");
