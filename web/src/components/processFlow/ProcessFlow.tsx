@@ -60,7 +60,9 @@ function announcementFor(previous: Map<string, string>, boxes: Box[]): string {
     const before = previous.get(key);
     if (before === node.state || (before === undefined && node.state === "not_started")) continue;
     const figure = node.figures?.find(f => f.value != null || f.text != null);
-    changed.push(`${node.label} ${STATE_WORDS[node.state].word.toLowerCase()}${figure ? `, ${figureValue(figure)}` : ""}.`);
+    // A time, size or share says what it is by its unit ("812 ms"); a count alone ("26") does not, so it keeps its label.
+    const said = figure && (figure.text != null || !["ms", "s", "bytes", "share"].includes(figure.unit)) ? figureWords(figure) : figure ? figureValue(figure) : null;
+    changed.push(`${node.label} ${STATE_WORDS[node.state].word.toLowerCase()}${said ? `, ${said}` : ""}.`);
   }
   return changed.join(" ");
 }
@@ -141,7 +143,8 @@ export function ProcessFlow({ label, record, lanes, across = NO_ACROSS, error, r
       </section>
     </div>}
     {prepared.lanes.map((lane, l) => (lane.record.total?.length || lane.record.note) ? <p key={l} className="pf__total">
-      <strong>{lane.title ? `${lane.title}, the whole run: ` : "The whole run: "}</strong>
+      {lane.record.total?.length ? <strong>{lane.title ? `${lane.title}, the whole run: ` : "The whole run: "}</strong>
+        : lane.title ? <strong>{lane.title}: </strong> : null}
       {(lane.record.total ?? []).map(figureWords).join("; ")}{lane.record.note ? `${lane.record.total?.length ? ". " : ""}${lane.record.note}` : ""}
     </p> : null)}
     <p className="visually-hidden" role="status" aria-live="polite">{announce}</p>

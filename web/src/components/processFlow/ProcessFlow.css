@@ -187,6 +187,9 @@
 .pf-detail__facts dd { margin: 0; overflow-wrap: anywhere; }
 
 .pf-table__lane th, .pf-table__total th { font-weight: var(--weight-bold); }
+/* A screen may let its text wrap anywhere (datasets, knowledge); in the table that let a column shrink
+   below its words ("Cod / e"), so this outranks their rules (td, th). break-word wraps a long word only when it cannot fit its line. */
+.pf .pf-table :is(th, td) { overflow-wrap: break-word; }
 
 /* Wide: the drawing on the left, the selected step's detail on the right. */
 @container process-flow (min-width: 48rem) {

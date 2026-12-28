@@ -1,5 +1,6 @@
 /** The table twin alone: everything the drawing says, in its reading order, with loops and totals. */
 import { render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { prepare } from "./prepare";
 import { ProcessFlowTable } from "./ProcessFlowTable";
@@ -55,6 +56,20 @@ describe("ProcessFlowTable", () => {
     const loop = within(table).getByRole("rowheader", { name: /^From Judge the draft/ }).closest("tr")!;
     expect(loop).toHaveTextContent("TakenWent back 2 timesnot approved");
     const total = within(table).getByRole("rowheader", { name: "The whole run" }).closest("tr")!;
-    expect(total).toHaveTextContent("time: 3,600 ms; steps' times added up: 3,500 ms (worked out); Ollama was also working on something else during this run");
+    expect(total).toHaveTextContent("time: 3,600 ms; steps' times added up: 3,500 ms (worked out). Ollama was also working on something else during this run");
+  });
+
+  it("says a loop still undecided in a live run is not yet taken, not 'before a run'", () => {
+    const live: FlowRecord = { ...record, mode: "live", edges: record.edges.map(e => e.back ? { ...e, taken: null, times: undefined } : e) };
+    const table = draw(live);
+    expect(within(table).getByRole("rowheader", { name: /^From Judge the draft/ }).closest("tr")).toHaveTextContent(/^LoopFrom Judge the draft back to Write a draftNot yet/);
+  });
+
+  it("keeps a word whole in its column even when the page lets text wrap anywhere", () => {
+    // The datasets and knowledge screens set overflow-wrap: anywhere on their content; in a table
+    // that shrank the Kind column until "Code" read "Cod / e" at 1440 px.
+    const css = readFileSync("src/components/processFlow/ProcessFlow.css", "utf-8");
+    expect(css).toMatch(/\.pf \.pf-table :is\(th, td\) \{[^}]*overflow-wrap: break-word/);
   });
 });
+

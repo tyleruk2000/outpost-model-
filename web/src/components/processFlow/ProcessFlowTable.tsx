@@ -55,7 +55,7 @@ export function ProcessFlowTable({ label, lanes, across = [] }: ProcessFlowTable
               <td />
               <td>Loop</td>
               <th scope="row">From {labelOf(edge.from)} back to {labelOf(edge.to)}</th>
-              <td>{edge.taken === null ? "Before a run" : edge.taken ? "Taken" : "Not taken"}</td>
+              <td>{edge.taken === null ? (lane.record.mode === "live" ? "Not yet" : "Before a run") : edge.taken ? "Taken" : "Not taken"}</td>
               <td>{edge.times != null ? `Went back ${edge.times} ${edge.times === 1 ? "time" : "times"}` : "—"}</td>
               <td colSpan={5}>{edgeNote(edge).replace(/^ \((.*)\)$/, "$1") || "—"}</td>
             </tr>)}
@@ -63,7 +63,7 @@ export function ProcessFlowTable({ label, lanes, across = [] }: ProcessFlowTable
               <td />
               <td>Total</td>
               <th scope="row">The whole run{lane.title ? `: ${lane.title}` : ""}</th>
-              <td colSpan={7}>{[...(lane.record.total ?? []).map(figureWords), ...(lane.record.note ? [lane.record.note] : [])].join("; ")}</td>
+              <td colSpan={7}>{[(lane.record.total ?? []).map(figureWords).join("; "), lane.record.note].filter(Boolean).join(". ")}</td>
             </tr>}
           </Fragment>;
         })}

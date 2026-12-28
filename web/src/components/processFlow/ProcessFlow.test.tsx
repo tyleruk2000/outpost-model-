@@ -107,6 +107,17 @@ describe("states and words", () => {
   });
 });
 
+describe("the line under the drawing", () => {
+  it("heads totals 'The whole run', but a note alone is said as it is", () => {
+    const { unmount } = render(<ProcessFlow label="Totals" record={recorded([node("a")], [], { total: [{ label: "time", value: 12, unit: "ms", basis: "measured" }], note: "Busy machine" })} />);
+    expect(screen.getByText(/^The whole run:/).closest("p")).toHaveTextContent("The whole run: time: 12 ms. Busy machine");
+    unmount();
+    render(<ProcessFlow label="Note" record={recorded([node("a")], [], { mode: "live", note: "A stage’s time is recorded when the next one starts" })} />);
+    expect(screen.queryByText(/The whole run/, { selector: "p, strong" })).toBeNull();
+    expect(screen.getByText("A stage’s time is recorded when the next one starts", { selector: "p" })).toBeVisible();
+  });
+});
+
 describe("the rules the component enforces", () => {
   it("draws the error state for a record with no source line", () => {
     render(<ProcessFlow label="No source" record={{ ...recorded([node("a")], []), source: " " }} />);
@@ -298,6 +309,16 @@ describe("live", () => {
     expect(spy).not.toHaveBeenCalled();
     observer.disconnect();
   });
+
+  it("says a figure that is not a time or a size with its label, so a count is not a bare number", () => {
+    const first = recorded([node("1", { label: "lookup_note", state: "running" })], [], { mode: "live" });
+    const { rerender } = render(<ProcessFlow label="Live" record={first} />);
+    const status = () => screen.getAllByRole("status").find(s => s.classList.contains("visually-hidden"))!;
+    rerender(<ProcessFlow label="Live" record={{ ...first, nodes: [node("1", { label: "lookup_note", state: "done",
+      figures: [{ label: "characters sent back", value: 26, unit: "count", basis: "measured" }] })] }} />);
+    expect(status()).toHaveTextContent("lookup_note done, characters sent back: 26.");
+  });
+
 
   it("moves no earlier box when a poll adds a round", () => {
     const grow = (rounds: number): FlowRecord => {
