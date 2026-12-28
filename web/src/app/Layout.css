@@ -657,15 +657,21 @@
     display: none;
   }
 
+  /* The switch and its "?" share a row while they fit. With larger text (twice the size, say)
+     the "?" moves under the switch instead of being squeezed past the window's edge, and the
+     opened help takes a full row of its own below them. */
   .theme-control {
     flex: 0 1 auto;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
   }
 
   .theme-control .control-help {
-    display: flex;
-    align-items: center;
+    display: contents;
+  }
+
+  .theme-control .context-help__panel:not([hidden]) {
+    flex: 1 1 100%;
   }
 
   .shell__main {
