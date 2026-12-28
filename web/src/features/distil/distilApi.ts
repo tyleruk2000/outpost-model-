@@ -184,9 +184,9 @@ export interface ArmRecord {
 }
 
 export interface ScoredModel {
-  name: string; test: { overall: Rate; by_label: Record<string, Rate>; by_tag: Record<string, Rate>; unreadable?: number };
+  name: string; test: { overall: Rate; by_label: Record<string, Rate>; by_tag: Record<string, Rate>; confusion?: Confusion; unreadable?: number };
   minus_teacher?: Paired; agreement_with_teacher?: Rate; teacher_written?: Rate | { graded: string };
-  copied?: { teacher_errors: number; same_wrong_label: number; other_wrong_label: number; right: number; both_wrong: number; expected_same_if_even: number | null };
+  copied?: Copied;
 }
 
 export interface Result {
@@ -200,6 +200,9 @@ export interface Result {
   gpt_hard_seeds: { seeds: number[]; median_seed: number; note: string | null };
   trade?: { gpt: { parameters: number; bytes_as_32_bit: number; time: { ms: Spread; threads: number } } };
   reference_error?: LabError;
+  /** Outside the task, per model: for each kind of string ("nonsense", "not in library") the share labelled other and
+   * the mean top probability; also the general requests and the answers (`experiment.final`). Read through `outsideOf`. */
+  lost?: Record<string, unknown>;
   teacher: TeacherFacts; change: string | null; made: string; test_split_read_in_this_lab: number; about: string;
 }
 
@@ -224,6 +227,32 @@ export interface StudentListed {
   id: string; damaged?: boolean; error?: LabError | null; set_id?: string; created?: string; candidate?: string;
   state?: StudentState; plan?: { arm: string; seed: number }[]; arms_done?: string[];
   evaluation?: "running" | "complete" | "failed" | null; test_reads?: number | null;
+}
+
+/** Counts of (hand label, label given) on a split: `evaluate.accuracy`'s `confusion`; "none" for no answer. */
+export type Confusion = Record<string, Record<string, number>>;
+
+/** What a student copied of the teacher on the queries the teacher got wrong (`evaluate.copied`, counts only). */
+export interface Copied { teacher_errors: number; same_wrong_label: number; other_wrong_label: number; right: number; both_wrong: number; expected_same_if_even: number | null }
+
+/** The teacher's listed tokens where the label's value starts, and what the read-out made of them (`teacher.token_view`). */
+export interface TokenView {
+  position: number | null; label: Label | null; content: string;
+  tokens: { text: string; logprob: number; p: number; label: Label | null }[];
+  raw: Record<string, number>; listed: number; unlisted: number; unmatched: number;
+  distribution: Record<string, number> | null; top: Label | null; top_p: number | null; entropy: number | null;
+  readable: boolean; ambiguous: string[];
+}
+
+/** One entry of a set's journals (`GET /api/distil/sets/{id}/entries/{kind}/{number}`, `lab.entry`). */
+export interface JournalEntry {
+  set_id: string; kind: "generate" | "label"; number: number; of: number;
+  fields: { call?: number; meta?: Record<string, unknown>; options?: Record<string, unknown>; text?: string };
+  request: string | null; request_sha256: string | null; matches_journal: boolean;
+  reply: string | null; reply_sha256: string | null; reply_bytes: number | null;
+  ended: string | null; status: number | null; error: unknown; lab_ms: number | null;
+  metrics: Record<string, number | null> | null; at: string | null; load_1m: number | null;
+  tokens: TokenView | null; contacts: string;
 }
 
 export interface DatasetSaved { dataset: { id: string; name: string; status: string }; saved: SavedDataset }
@@ -278,6 +307,11 @@ export const studentQuery = (id: string) => queryOptions({
   queryKey: [...distilKey, "student", id],
   queryFn: ({ signal }) => api.get<StudentRecord>(`${BASE}/students/${encodeURIComponent(id)}`, { signal }),
   refetchInterval: ({ state }) => state.status !== "error" && studentGoing(state.data) ? POLL_MS : false,
+});
+
+export const entryQuery = (id: string, kind: JournalEntry["kind"], number: number) => queryOptions({
+  queryKey: [...distilKey, "set", id, "entry", kind, number],
+  queryFn: ({ signal }) => api.get<JournalEntry>(`${BASE}/sets/${encodeURIComponent(id)}/entries/${kind}/${number}`, { signal }),
 });
 
 // ---- presses ----

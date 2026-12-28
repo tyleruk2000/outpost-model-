@@ -1048,6 +1048,979 @@
   "both_wrong": 28,
   "expected_same_if_even": 4.666666666666667
  },
+ "copied_by_model": {
+  "rule": {
+   "teacher_errors": 35,
+   "same_wrong_label": 15,
+   "other_wrong_label": 15,
+   "right": 5,
+   "both_wrong": 30,
+   "expected_same_if_even": 5.0
+  },
+  "word-counts-hard": {
+   "teacher_errors": 35,
+   "same_wrong_label": 9,
+   "other_wrong_label": 11,
+   "right": 15,
+   "both_wrong": 20,
+   "expected_same_if_even": 3.3333333333333335
+  },
+  "word-counts-soft": {
+   "teacher_errors": 35,
+   "same_wrong_label": 9,
+   "other_wrong_label": 12,
+   "right": 14,
+   "both_wrong": 21,
+   "expected_same_if_even": 3.5
+  },
+  "gpt-hard-seed-0": {
+   "teacher_errors": 35,
+   "same_wrong_label": 11,
+   "other_wrong_label": 21,
+   "right": 3,
+   "both_wrong": 32,
+   "expected_same_if_even": 5.333333333333333
+  },
+  "gpt-hard-seed-1": {
+   "teacher_errors": 35,
+   "same_wrong_label": 8,
+   "other_wrong_label": 20,
+   "right": 7,
+   "both_wrong": 28,
+   "expected_same_if_even": 4.666666666666667
+  },
+  "gpt-hard-seed-2": {
+   "teacher_errors": 35,
+   "same_wrong_label": 12,
+   "other_wrong_label": 19,
+   "right": 4,
+   "both_wrong": 31,
+   "expected_same_if_even": 5.166666666666667
+  },
+  "gpt-soft-seed-0": {
+   "teacher_errors": 35,
+   "same_wrong_label": 8,
+   "other_wrong_label": 20,
+   "right": 7,
+   "both_wrong": 28,
+   "expected_same_if_even": 4.666666666666667
+  },
+  "gpt-untrained": {
+   "teacher_errors": 35,
+   "same_wrong_label": 6,
+   "other_wrong_label": 26,
+   "right": 3,
+   "both_wrong": 32,
+   "expected_same_if_even": 5.333333333333333
+  }
+ },
+ "confusion": {
+  "teacher": {
+   "water": {
+    "water": 19,
+    "food": 0,
+    "power": 7,
+    "medical": 0,
+    "hazard": 1,
+    "contact": 0,
+    "other": 3,
+    "none": 0
+   },
+   "food": {
+    "water": 0,
+    "food": 23,
+    "power": 2,
+    "medical": 0,
+    "hazard": 0,
+    "contact": 0,
+    "other": 5,
+    "none": 0
+   },
+   "power": {
+    "water": 0,
+    "food": 0,
+    "power": 28,
+    "medical": 0,
+    "hazard": 2,
+    "contact": 0,
+    "other": 0,
+    "none": 0
+   },
+   "medical": {
+    "water": 0,
+    "food": 0,
+    "power": 0,
+    "medical": 29,
+    "hazard": 1,
+    "contact": 0,
+    "other": 0,
+    "none": 0
+   },
+   "hazard": {
+    "water": 0,
+    "food": 0,
+    "power": 2,
+    "medical": 0,
+    "hazard": 26,
+    "contact": 1,
+    "other": 1,
+    "none": 0
+   },
+   "contact": {
+    "water": 0,
+    "food": 0,
+    "power": 1,
+    "medical": 0,
+    "hazard": 1,
+    "contact": 25,
+    "other": 3,
+    "none": 0
+   },
+   "other": {
+    "water": 0,
+    "food": 1,
+    "power": 2,
+    "medical": 1,
+    "hazard": 1,
+    "contact": 0,
+    "other": 25,
+    "none": 0
+   }
+  },
+  "rule": {
+   "water": {
+    "water": 18,
+    "food": 0,
+    "power": 0,
+    "medical": 0,
+    "hazard": 0,
+    "contact": 0,
+    "other": 12,
+    "none": 0
+   },
+   "food": {
+    "water": 0,
+    "food": 10,
+    "power": 0,
+    "medical": 1,
+    "hazard": 0,
+    "contact": 0,
+    "other": 19,
+    "none": 0
+   },
+   "power": {
+    "water": 0,
+    "food": 0,
+    "power": 10,
+    "medical": 1,
+    "hazard": 0,
+    "contact": 0,
+    "other": 19,
+    "none": 0
+   },
+   "medical": {
+    "water": 2,
+    "food": 0,
+    "power": 0,
+    "medical": 12,
+    "hazard": 1,
+    "contact": 0,
+    "other": 15,
+    "none": 0
+   },
+   "hazard": {
+    "water": 1,
+    "food": 0,
+    "power": 0,
+    "medical": 0,
+    "hazard": 12,
+    "contact": 0,
+    "other": 17,
+    "none": 0
+   },
+   "contact": {
+    "water": 0,
+    "food": 0,
+    "power": 0,
+    "medical": 0,
+    "hazard": 0,
+    "contact": 10,
+    "other": 20,
+    "none": 0
+   },
+   "other": {
+    "water": 1,
+    "food": 1,
+    "power": 1,
+    "medical": 2,
+    "hazard": 2,
+    "contact": 2,
+    "other": 21,
+    "none": 0
+   }
+  },
+  "word-counts-hard": {
+   "water": {
+    "water": 24,
+    "food": 0,
+    "power": 1,
+    "medical": 0,
+    "hazard": 2,
+    "contact": 1,
+    "other": 2,
+    "none": 0
+   },
+   "food": {
+    "water": 4,
+    "food": 16,
+    "power": 2,
+    "medical": 5,
+    "hazard": 1,
+    "contact": 1,
+    "other": 1,
+    "none": 0
+   },
+   "power": {
+    "water": 3,
+    "food": 1,
+    "power": 17,
+    "medical": 2,
+    "hazard": 2,
+    "contact": 2,
+    "other": 3,
+    "none": 0
+   },
+   "medical": {
+    "water": 2,
+    "food": 1,
+    "power": 1,
+    "medical": 23,
+    "hazard": 2,
+    "contact": 1,
+    "other": 0,
+    "none": 0
+   },
+   "hazard": {
+    "water": 4,
+    "food": 0,
+    "power": 1,
+    "medical": 5,
+    "hazard": 19,
+    "contact": 1,
+    "other": 0,
+    "none": 0
+   },
+   "contact": {
+    "water": 1,
+    "food": 1,
+    "power": 0,
+    "medical": 4,
+    "hazard": 5,
+    "contact": 17,
+    "other": 2,
+    "none": 0
+   },
+   "other": {
+    "water": 7,
+    "food": 1,
+    "power": 1,
+    "medical": 7,
+    "hazard": 2,
+    "contact": 2,
+    "other": 10,
+    "none": 0
+   }
+  },
+  "gpt-hard-seed-0": {
+   "water": {
+    "water": 14,
+    "food": 0,
+    "power": 4,
+    "medical": 3,
+    "hazard": 5,
+    "contact": 2,
+    "other": 2,
+    "none": 0
+   },
+   "food": {
+    "water": 3,
+    "food": 10,
+    "power": 5,
+    "medical": 1,
+    "hazard": 0,
+    "contact": 5,
+    "other": 6,
+    "none": 0
+   },
+   "power": {
+    "water": 7,
+    "food": 0,
+    "power": 13,
+    "medical": 2,
+    "hazard": 1,
+    "contact": 4,
+    "other": 3,
+    "none": 0
+   },
+   "medical": {
+    "water": 3,
+    "food": 1,
+    "power": 0,
+    "medical": 5,
+    "hazard": 9,
+    "contact": 7,
+    "other": 5,
+    "none": 0
+   },
+   "hazard": {
+    "water": 4,
+    "food": 2,
+    "power": 6,
+    "medical": 3,
+    "hazard": 6,
+    "contact": 7,
+    "other": 2,
+    "none": 0
+   },
+   "contact": {
+    "water": 6,
+    "food": 2,
+    "power": 4,
+    "medical": 4,
+    "hazard": 4,
+    "contact": 9,
+    "other": 1,
+    "none": 0
+   },
+   "other": {
+    "water": 4,
+    "food": 1,
+    "power": 5,
+    "medical": 6,
+    "hazard": 2,
+    "contact": 8,
+    "other": 4,
+    "none": 0
+   }
+  },
+  "gpt-hard-seed-1": {
+   "water": {
+    "water": 11,
+    "food": 0,
+    "power": 5,
+    "medical": 4,
+    "hazard": 5,
+    "contact": 1,
+    "other": 4,
+    "none": 0
+   },
+   "food": {
+    "water": 5,
+    "food": 11,
+    "power": 3,
+    "medical": 2,
+    "hazard": 1,
+    "contact": 4,
+    "other": 4,
+    "none": 0
+   },
+   "power": {
+    "water": 7,
+    "food": 0,
+    "power": 12,
+    "medical": 2,
+    "hazard": 1,
+    "contact": 4,
+    "other": 4,
+    "none": 0
+   },
+   "medical": {
+    "water": 5,
+    "food": 2,
+    "power": 0,
+    "medical": 7,
+    "hazard": 6,
+    "contact": 6,
+    "other": 4,
+    "none": 0
+   },
+   "hazard": {
+    "water": 5,
+    "food": 2,
+    "power": 0,
+    "medical": 3,
+    "hazard": 8,
+    "contact": 10,
+    "other": 2,
+    "none": 0
+   },
+   "contact": {
+    "water": 6,
+    "food": 3,
+    "power": 4,
+    "medical": 2,
+    "hazard": 3,
+    "contact": 9,
+    "other": 3,
+    "none": 0
+   },
+   "other": {
+    "water": 5,
+    "food": 1,
+    "power": 3,
+    "medical": 6,
+    "hazard": 2,
+    "contact": 5,
+    "other": 8,
+    "none": 0
+   }
+  },
+  "gpt-hard-seed-2": {
+   "water": {
+    "water": 15,
+    "food": 0,
+    "power": 3,
+    "medical": 3,
+    "hazard": 3,
+    "contact": 3,
+    "other": 3,
+    "none": 0
+   },
+   "food": {
+    "water": 3,
+    "food": 10,
+    "power": 4,
+    "medical": 3,
+    "hazard": 1,
+    "contact": 6,
+    "other": 3,
+    "none": 0
+   },
+   "power": {
+    "water": 5,
+    "food": 0,
+    "power": 10,
+    "medical": 2,
+    "hazard": 2,
+    "contact": 3,
+    "other": 8,
+    "none": 0
+   },
+   "medical": {
+    "water": 1,
+    "food": 1,
+    "power": 1,
+    "medical": 16,
+    "hazard": 4,
+    "contact": 4,
+    "other": 3,
+    "none": 0
+   },
+   "hazard": {
+    "water": 4,
+    "food": 0,
+    "power": 1,
+    "medical": 5,
+    "hazard": 9,
+    "contact": 9,
+    "other": 2,
+    "none": 0
+   },
+   "contact": {
+    "water": 7,
+    "food": 0,
+    "power": 1,
+    "medical": 5,
+    "hazard": 3,
+    "contact": 10,
+    "other": 4,
+    "none": 0
+   },
+   "other": {
+    "water": 2,
+    "food": 3,
+    "power": 4,
+    "medical": 6,
+    "hazard": 2,
+    "contact": 9,
+    "other": 4,
+    "none": 0
+   }
+  }
+ },
+ "twenty_tokens": {
+  "model": "qwen3:1.7b",
+  "recorded_on": "2026-12-28",
+  "set_id": "s-20261228-051601177-fa4217",
+  "about": "Three labelling replies of lines the teacher wrote in the recorded set (generated lines, not authored queries), as the teacher returned them, read by the lab's code.",
+  "lines": [
+   {
+    "text": "store water",
+    "request_sha256": "3f5f3d0b309d5738653ae54e4c5731b3e571ff2c2655f518403afa7235bafe52",
+    "position": 4,
+    "label": "water",
+    "content": "{\"label\": \"water\"}",
+    "tokens": [
+     {
+      "text": "water",
+      "logprob": -1.7404707250534557e-05,
+      "p": 0.9999825954442105,
+      "label": "water"
+     },
+     {
+      "text": "Water",
+      "logprob": -10.96363639831543,
+      "p": 1.7320212284133028e-05,
+      "label": "water"
+     },
+     {
+      "text": "storage",
+      "logprob": -15.945974349975586,
+      "p": 1.1878219084403025e-07,
+      "label": null
+     },
+     {
+      "text": "store",
+      "logprob": -18.562379837036133,
+      "p": 8.678823690059725e-09,
+      "label": null
+     },
+     {
+      "text": "水",
+      "logprob": -19.755006790161133,
+      "p": 2.6333559168452565e-09,
+      "label": null
+     },
+     {
+      "text": " water",
+      "logprob": -20.06123924255371,
+      "p": 1.938717349561463e-09,
+      "label": "water"
+     },
+     {
+      "text": "waters",
+      "logprob": -20.82470703125,
+      "p": 9.035343107443655e-10,
+      "label": null
+     },
+     {
+      "text": "st",
+      "logprob": -21.997238159179688,
+      "p": 2.7971828082188193e-10,
+      "label": null
+     },
+     {
+      "text": "wat",
+      "logprob": -22.603532791137695,
+      "p": 1.5254937662525164e-10,
+      "label": "water"
+     },
+     {
+      "text": "h",
+      "logprob": -22.986543655395508,
+      "p": 1.0400900277437417e-10,
+      "label": "hazard"
+     },
+     {
+      "text": "food",
+      "logprob": -23.048294067382812,
+      "p": 9.778068362101592e-11,
+      "label": "food"
+     },
+     {
+      "text": "stor",
+      "logprob": -23.086763381958008,
+      "p": 9.409056105581386e-11,
+      "label": null
+     },
+     {
+      "text": "other",
+      "logprob": -23.150789260864258,
+      "p": 8.825513270314617e-11,
+      "label": "other"
+     },
+     {
+      "text": "w",
+      "logprob": -23.418489456176758,
+      "p": 6.752727968741782e-11,
+      "label": "water"
+     },
+     {
+      "text": "St",
+      "logprob": -23.71158218383789,
+      "p": 5.0372174637359914e-11,
+      "label": null
+     },
+     {
+      "text": "aqu",
+      "logprob": -24.361608505249023,
+      "p": 2.6295888881690555e-11,
+      "label": null
+     },
+     {
+      "text": "_water",
+      "logprob": -24.88582420349121,
+      "p": 1.5567679100025102e-11,
+      "label": "water"
+     },
+     {
+      "text": "stored",
+      "logprob": -25.07649803161621,
+      "p": 1.2865162596341563e-11,
+      "label": null
+     },
+     {
+      "text": "Storage",
+      "logprob": -25.18014907836914,
+      "p": 1.1598456600271315e-11,
+      "label": null
+     },
+     {
+      "text": "水中",
+      "logprob": -25.581552505493164,
+      "p": 7.763774421255705e-12,
+      "label": null
+     }
+    ],
+    "raw": {
+     "water": 0.9999999178308564,
+     "food": 9.778068362101592e-11,
+     "power": 0.0,
+     "medical": 0.0,
+     "hazard": 1.0400900277437417e-10,
+     "contact": 0.0,
+     "other": 8.825513270314617e-11
+    },
+    "listed": 1.0,
+    "unlisted": 0.0,
+    "unmatched": 8.187909883439204e-08,
+    "distribution": {
+     "water": 0.9999999997099552,
+     "food": 9.778069162721084e-11,
+     "power": 0.0,
+     "medical": 0.0,
+     "hazard": 1.0400901129053829e-10,
+     "contact": 0.0,
+     "other": 8.82551399293975e-11
+    },
+    "top": "water",
+    "top_p": 0.9999999997099552,
+    "entropy": 6.977706701206008e-09,
+    "readable": true,
+    "ambiguous": []
+   },
+   {
+    "text": "what are the signs that water is no longer safe to drink",
+    "request_sha256": "e0a159dc670a02a885cb67710b52875c73ca82c24db5a87653a3310f9c20facf",
+    "position": 4,
+    "label": "hazard",
+    "content": "{\"label\": \"hazard\"}",
+    "tokens": [
+     {
+      "text": "h",
+      "logprob": -0.8925780057907104,
+      "p": 0.4095984433042844,
+      "label": "hazard"
+     },
+     {
+      "text": "medical",
+      "logprob": -1.0327261686325073,
+      "p": 0.35603502482397936,
+      "label": "medical"
+     },
+     {
+      "text": "water",
+      "logprob": -1.5153807401657104,
+      "p": 0.2197245109730515,
+      "label": "water"
+     },
+     {
+      "text": "health",
+      "logprob": -4.230918884277344,
+      "p": 0.01453902472730531,
+      "label": null
+     },
+     {
+      "text": "H",
+      "logprob": -9.763641357421875,
+      "p": 5.750484473658622e-05,
+      "label": "hazard"
+     },
+     {
+      "text": "Medical",
+      "logprob": -11.053617477416992,
+      "p": 1.582978165284441e-05,
+      "label": "medical"
+     },
+     {
+      "text": "Water",
+      "logprob": -11.553939819335938,
+      "p": 9.598153523083344e-06,
+      "label": "water"
+     },
+     {
+      "text": "other",
+      "logprob": -11.674520492553711,
+      "p": 8.507856795166657e-06,
+      "label": "other"
+     },
+     {
+      "text": "danger",
+      "logprob": -12.373918533325195,
+      "p": 4.227420620337216e-06,
+      "label": null
+     },
+     {
+      "text": "med",
+      "logprob": -12.615100860595703,
+      "p": 3.3214774445852208e-06,
+      "label": "medical"
+     },
+     {
+      "text": "Health",
+      "logprob": -13.798297882080078,
+      "p": 1.017361667610919e-06,
+      "label": null
+     },
+     {
+      "text": "medicine",
+      "logprob": -13.832542419433594,
+      "p": 9.831123607315803e-07,
+      "label": null
+     },
+     {
+      "text": "hy",
+      "logprob": -14.259723663330078,
+      "p": 6.413287356688515e-07,
+      "label": null
+     },
+     {
+      "text": "har",
+      "logprob": -15.20114517211914,
+      "p": 2.5016499116148044e-07,
+      "label": null
+     },
+     {
+      "text": "environment",
+      "logprob": -15.390106201171875,
+      "p": 2.0709127451676286e-07,
+      "label": null
+     },
+     {
+      "text": "hydro",
+      "logprob": -15.415908813476562,
+      "p": 2.0181612760247317e-07,
+      "label": null
+     },
+     {
+      "text": "risk",
+      "logprob": -15.434886932373047,
+      "p": 1.9802215226711506e-07,
+      "label": null
+     },
+     {
+      "text": "m",
+      "logprob": -15.610149383544922,
+      "p": 1.6618746416968814e-07,
+      "label": "medical"
+     },
+     {
+      "text": "waters",
+      "logprob": -15.783088684082031,
+      "p": 1.3979501245341158e-07,
+      "label": null
+     },
+     {
+      "text": "hydration",
+      "logprob": -15.940826416015625,
+      "p": 1.1939525035916182e-07,
+      "label": null
+     }
+    ],
+    "raw": {
+     "water": 0.2197341091265746,
+     "food": 0.0,
+     "power": 0.0,
+     "medical": 0.35605434227054095,
+     "hazard": 0.409655948149021,
+     "contact": 0.0,
+     "other": 8.507856795166657e-06
+    },
+    "listed": 0.9999999176384294,
+    "unlisted": 8.236157056362714e-08,
+    "unmatched": 0.014547092597068323,
+    "distribution": {
+     "water": 0.22297778765061757,
+     "food": 0.0,
+     "power": 0.0,
+     "medical": 0.36131035749733453,
+     "hazard": 0.41570322140367993,
+     "contact": 0.0,
+     "other": 8.63344836800808e-06
+    },
+    "top": "hazard",
+    "top_p": 0.41570322140367993,
+    "entropy": 1.0674376097797198,
+    "readable": true,
+    "ambiguous": []
+   },
+   {
+    "text": "ways to ration drinking water",
+    "request_sha256": "30d9979e4982d74013c3d8fb7e23f13516ba0e91faa4428ea79653833669a182",
+    "position": 4,
+    "label": "power",
+    "content": "{\"label\": \"power\"}",
+    "tokens": [
+     {
+      "text": "power",
+      "logprob": -0.014591296203434467,
+      "p": 0.9855146408799853,
+      "label": "power"
+     },
+     {
+      "text": "water",
+      "logprob": -4.234790802001953,
+      "p": 0.014482839661933032,
+      "label": "water"
+     },
+     {
+      "text": "Power",
+      "logprob": -13.028148651123047,
+      "p": 2.1975913217876937e-06,
+      "label": "power"
+     },
+     {
+      "text": "Water",
+      "logprob": -15.184600830078125,
+      "p": 2.543382329219364e-07,
+      "label": "water"
+     },
+     {
+      "text": "pow",
+      "logprob": -18.108379364013672,
+      "p": 1.3665664866971693e-08,
+      "label": "power"
+     },
+     {
+      "text": "powers",
+      "logprob": -18.150299072265625,
+      "p": 1.3104645225002757e-08,
+      "label": null
+     },
+     {
+      "text": "food",
+      "logprob": -20.125823974609375,
+      "p": 1.8174635266151257e-09,
+      "label": "food"
+     },
+     {
+      "text": " power",
+      "logprob": -21.41316032409668,
+      "p": 5.016289945785716e-10,
+      "label": "power"
+     },
+     {
+      "text": "powered",
+      "logprob": -22.069656372070312,
+      "p": 2.6017767001653005e-10,
+      "label": null
+     },
+     {
+      "text": "other",
+      "logprob": -22.370817184448242,
+      "p": 1.9252074833543432e-10,
+      "label": "other"
+     },
+     {
+      "text": "POWER",
+      "logprob": -22.49931526184082,
+      "p": 1.693056826411727e-10,
+      "label": "power"
+     },
+     {
+      "text": "p",
+      "logprob": -22.51022720336914,
+      "p": 1.674682720221414e-10,
+      "label": "power"
+     },
+     {
+      "text": "resource",
+      "logprob": -22.67266082763672,
+      "p": 1.4236017476833816e-10,
+      "label": null
+     },
+     {
+      "text": "水",
+      "logprob": -22.896392822265625,
+      "p": 1.1382114281407514e-10,
+      "label": null
+     },
+     {
+      "text": "waters",
+      "logprob": -23.86770248413086,
+      "p": 4.3091192755030565e-11,
+      "label": null
+     },
+     {
+      "text": "energy",
+      "logprob": -24.02412986755371,
+      "p": 3.685131297929068e-11,
+      "label": null
+     },
+     {
+      "text": "pour",
+      "logprob": -24.094507217407227,
+      "p": 3.4346973206312e-11,
+      "label": null
+     },
+     {
+      "text": "w",
+      "logprob": -24.297754287719727,
+      "p": 2.8029760709811864e-11,
+      "label": "water"
+     },
+     {
+      "text": "resources",
+      "logprob": -24.319324493408203,
+      "p": 2.7431627129226154e-11,
+      "label": null
+     },
+     {
+      "text": " water",
+      "logprob": -24.449386596679688,
+      "p": 2.408609057341935e-11,
+      "label": "water"
+     }
+    ],
+    "raw": {
+     "water": 0.014483094052281806,
+     "food": 1.8174635266151257e-09,
+     "power": 0.9855168529753748,
+     "medical": 0.0,
+     "hazard": 0.0,
+     "contact": 0.0,
+     "other": 1.9252074833543432e-10
+    },
+    "listed": 0.9999999628003662,
+    "unlisted": 3.719963381776381e-08,
+    "unmatched": 5.096235911050684e-08,
+    "distribution": {
+     "water": 0.014483094790374483,
+     "food": 1.8174636192373594e-09,
+     "power": 0.9855169031996411,
+     "medical": 0.0,
+     "hazard": 0.0,
+     "contact": 0.0,
+     "other": 1.9252075814674632e-10
+    },
+    "top": "power",
+    "top_p": 0.9855169031996411,
+    "entropy": 0.07571036908273605,
+    "readable": true,
+    "ambiguous": []
+   }
+  ]
+ },
  "lost": {
   "teacher": {
    "nonsense": {

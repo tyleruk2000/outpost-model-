@@ -67,8 +67,8 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** Ask several models the same fixed questions and read their answers side by side.
 
 - Real-world name: Evaluation set.
-- Where: Compare models (`/recorder?view=compare`).
-- Needs: Ollama with models installed, and Outpost turns recorded first (the recorder needs Docker).
+- Where: Compare models (`/recorder?view=compare`); Teach a small model (`/distil`).
+- Needs: Ollama with models installed, and Outpost turns recorded first (the recorder needs Docker). Teach a small model shows its recorded scores without either.
 - Measures: For each reply: time to the first byte and total time on the lab’s clock, request and reply sizes, and a grade.
 - In the lab: A case set holds recorded Outpost requests replayed byte for byte to models on this computer, one model at a time.
 
@@ -132,6 +132,26 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: For each request: the gateway’s time, the bucket’s permits before and after, cache hit or miss, each attempt’s time and how it ended, and Ollama’s counts; real runs of the cache, a burst, the fallback and a time limit are shown with the machine’s load.
 - In the lab: In the lab’s own server, in front of the Ollama on this computer, with one fallback between two local models; the lab’s other screens call Ollama directly. See [An AI gateway](concepts/an-ai-gateway.md).
 - Elsewhere: Cloudflare’s AI Gateway documentation names caching, rate limiting, request retries and model fallback among the features it offers. Source: [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/), read on 28 December 2026.
+
+### Synthetic training data
+
+**Runs here.** Have a large model write and label training examples, then clean them with code before anything learns from them.
+
+- Real-world name: Synthetic data.
+- Where: Teach a small model (`/distil`).
+- Needs: Ollama with qwen3:1.7b, for a new set. The recorded run, saved sets and students open without it.
+- Measures: Lines in and out of each cleaning step with the reason for each removal, the lines removed as close to a held-back query, and the time each call took.
+- In the lab: One local teacher, seven labels, 3,236 lines written and 1,923 labelled in about 22 minutes on the owner’s Mac. See [Distillation](concepts/distillation.md).
+
+### Distillation
+
+**Runs here.** Train a small, fast model on the answers of a large one, so the small one can do one narrow job.
+
+- Real-world name: Distillation.
+- Where: Teach a small model (`/distil`).
+- Needs: Ollama with qwen3:1.7b, for a new set. The recorded run, saved sets and students open without it.
+- Measures: Right on the authored test queries with a 95% interval for the teacher, the keyword rule and each student, paired differences, what each kept, lost and copied of the teacher, and its size and time a query.
+- In the lab: A 2-billion-parameter local teacher and students of under a million parameters, on one seven-label task; one teacher and three seeds. See [Distillation](concepts/distillation.md).
 
 ### Training in batches
 

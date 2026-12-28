@@ -1,5 +1,5 @@
 /**
- * Teach a small model (/distil, lab-asr.4 phase 4) on the real built lab.
+ * Teach a small model (/distil, lab-asr.4 phases 4 and 5) on the real built lab.
  *
  * The first tests run against the suite's own server and data folder, for everything that
  * needs no model: the recorded result the page leads with, the lesson's overview, a set's
@@ -53,6 +53,9 @@ async function fake(page: Page, baseURL: string) {
     if (path === `${B}/sets/${SET.id}`) return route.fulfill({ json: SET });
     if (path === `${B}/sets/${SET.id}/lines`) return route.fulfill({ json: fixture.set_lines });
     if (path === `${B}/students/${STUDENT.id}`) return route.fulfill({ json: STUDENT });
+    if (path === `${B}/sets/${SET.id}/entries/label/1`) return route.fulfill({ json: fixture.set_entry_label });
+    if (path === `${B}/sets/${SET.id}/entries/generate/1`) return route.fulfill({ json: fixture.set_entry_generate });
+    if (path.startsWith(`${B}/sets/${SET.id}/entries/`)) return route.fulfill({ status: 404, json: fixture.refusals.entry_missing.body });
     if (path === `${B}/students/${STUDENT.id}/evaluate`) return route.fulfill({ status: 409, json: fixture.refusals.evaluate_again.body });
     return route.fulfill({ status: 404, json: { error: { code: "not_in_fixture", message: `No fixture for ${method} ${path}`, hint: null } } });
   });
@@ -98,7 +101,7 @@ test("from the fixture: the funnel, its protect pairs and a page of kept lines, 
   const state = await fake(page, baseURL!);
   await page.goto(`/distil?section=clean&set=${SET.id}`);
   await expect(page.getByRole("table", { name: /Lines removed as close to a held-back query/ })).toBeVisible();
-  await expect(page.getByText(/passed this step 24 times in 100/)).toBeVisible();
+  await expect(page.getByText(/caught every copy of the 70 development queries/)).toBeVisible();
   await expect(page.getByRole("table", { name: /Lines 1 to 50 of 1,067/ })).toBeVisible();
   await flowFits(page, "a cleaned set");
   expect(state.posts).toEqual([]);
@@ -119,5 +122,46 @@ test("from the fixture: training's estimate and warning, and a scored student be
   await page.keyboard.press("Enter");
   const refusal = page.getByRole("alert").filter({ hasText: fixture.refusals.evaluate_again.body.error.message });
   await expect(refusal).toBeFocused();
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("from the fixture: kept, copied and lost, and where each label went, as counts beside the recorded run", async ({ page, baseURL }) => {
+  const state = await fake(page, baseURL!);
+  await page.goto(`/distil?section=score&student=${STUDENT.id}`);
+  await expect(page.getByRole("heading", { level: 4, name: "What it kept, lost and copied of the teacher" })).toBeVisible();
+  await expect(page.getByRole("table", { name: /Against the teacher, on the same test queries/ })).toBeVisible();
+  await expect(page.getByText(/both say other when they do not know|both say “other”/).first()).toBeVisible();
+  const matrix = page.getByRole("table", { name: /The GPT student, hard labels, seed \d \(the median\), this computer’s run/ });
+  await expect(matrix).toBeVisible();
+  // The twin: the same counts as a list, opened by keyboard.
+  const twin = page.getByText("The same counts as a list").first();
+  await twin.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("details[open]").filter({ hasText: "The same counts as a list" }).first()).toBeVisible();
+  await flowFits(page, "kept, copied and lost");
+  expect(state.posts).toEqual([]);
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("from the fixture: Read it shows the teacher's 20 tokens, one exact call and read-only commands, by keyboard", async ({ page, baseURL }) => {
+  const state = await fake(page, baseURL!);
+  await page.goto(`/distil?section=read&set=${SET.id}`);
+  await expect(page.getByRole("heading", { level: 2, name: "Read it" })).toBeVisible();
+  for (const name of ["The teacher’s 20 tokens for one line, recorded", "The teacher’s 20 tokens for a line of your set",
+    "One call of your set: the exact request and the reply", "The same reads from a terminal"]) {
+    const summary = page.getByText(name, { exact: true });
+    await summary.focus();
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByText(/Labelling call 1 of 1,918 in this set’s journal/)).toBeVisible();
+  // The recorded lines' own disclosures stay closed, so the one in view is the set's line.
+  await expect(page.getByText(/Of the 20 tokens, \d+ count for a label/).filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByText(/so these are the bytes sent/)).toBeVisible();
+  await expect(page.getByText(/curl http/).first()).toBeVisible();
+  await flowFits(page, "Read it, opened");
+  // The next call is not in the fixture: the server's refusal is shown, and nothing was sent.
+  await page.getByRole("button", { name: "Next line", exact: true }).click();
+  await expect(page.getByText(fixture.refusals.entry_missing.body.error.message)).toBeVisible();
+  expect(state.posts).toEqual([]);
   expect(state.elsewhere).toEqual([]);
 });

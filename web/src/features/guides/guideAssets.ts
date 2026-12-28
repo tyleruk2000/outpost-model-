@@ -17,6 +17,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/agents/code_mode/{interpreter,pattern}.py",
   "../../../../server/modellab/agents/gateway/{request,bucket,core}.py",
   "../../../../server/modellab/agents/safety/{practice_tools,defences,judge}.py",
+  "../../../../server/modellab/distil/{topics,teacher,train}.py",
   "../../../../examples/data_tools/spark/process.py",
   "../../../../examples/data_tools/delta/lesson.py",
   "../../../../examples/data_tools/mlflow/{record.py,serve.py}",

@@ -110,7 +110,7 @@ it("works the plan out before anything is sent, then starts it from a press", as
 
 it("waits for the plan of the choices on screen before it offers Start", async () => {
   const user = userEvent.setup();
-  let release: (value: { body: unknown }) => void = () => undefined;
+  let release: ((value: { body: unknown }) => void) | null = null;
   mount({ [`POST ${B}/plan`]: init => JSON.parse(String(init?.body)).repeats === 4
     ? new Promise(resolve => { release = resolve; }) : { body: fixture.plan_default } }, "/distil?section=write");
   await screen.findByText("336 calls");
@@ -122,7 +122,10 @@ it("waits for the plan of the choices on screen before it offers Start", async (
   // The last plan (336 calls) is still shown while the new one is worked out, but Start waits for it.
   expect(await screen.findByText(/Working out the plan for these settings/)).toBeInTheDocument();
   expect(start).toBeDisabled();
-  release({ body: { ...fixture.plan_default, calls: 168, lines_asked: 1680, settings: { ...fixture.plan_default.settings, repeats: 4 } } });
+  // The plan is asked for once typing stops; until it answers, Start still waits.
+  await waitFor(() => expect(release).not.toBeNull());
+  expect(start).toBeDisabled();
+  release!({ body: { ...fixture.plan_default, calls: 168, lines_asked: 1680, settings: { ...fixture.plan_default.settings, repeats: 4 } } });
   expect(await screen.findByText("168 calls")).toBeInTheDocument();
   await waitFor(() => expect(start).toBeEnabled());
 });
@@ -154,7 +157,8 @@ it("shows a set left running by a stopped lab, with Resume", async () => {
 it("draws the funnel, the protect step's pairs and its limit, and a page of kept lines", async () => {
   mount({}, `/distil?section=clean&set=${SET.id}`);
   expect(await screen.findByRole("table", { name: /Lines removed as close to a held-back query/ })).toBeInTheDocument();
-  expect(screen.getByText(/passed this step 24 times in 100/)).toBeInTheDocument();
+  expect(screen.getByText(/caught every copy of the 70 development queries with one letter dropped, doubled or swapped/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/24 times in 100|24 in 100/);
   expect(screen.getByText(/Removed 9: 5 close to a test query, 4 close to a development query/)).toBeInTheDocument();
   const kept = await screen.findByRole("table", { name: /Lines 1 to 50 of 1,067/ });
   expect(within(kept).getAllByRole("row").length).toBeGreaterThan(1);
@@ -328,4 +332,95 @@ it("names what differs from the recorded result: another teacher by its own name
   expect(text).toContain("What is not: the teacher (qwen3:4b, digest abcdef01… here; qwen3:1.7b, digest 8f68893c… recorded)");
   expect(screen.getAllByText(/^Teacher qwen3:4b/).length).toBeGreaterThan(0);
   expect(text).not.toContain("Teacher qwen3:1.7b:");
+});
+
+it("counts what the person's student kept, lost and copied, beside the recorded run's same counts, and lists no test query", async () => {
+  mount({}, `/distil?section=score&student=${STUDENT.id}`);
+  const table = await screen.findByRole("table", { name: /this computer’s run beside the recorded one/ });
+  const rows = within(table).getAllByRole("row");
+  const row = (what: RegExp, index = 0) => rows.filter(entry => what.test(entry.textContent ?? ""))[index]!;
+  // The median GPT student here (seed 1 of the fixture's two): of the teacher's 10 right it kept 2 and lost 8; of
+  // its 4 wrong it copied 1. Recorded (seed 1 of three): of 175 right, and 8 of 35 copied.
+  expect(row(/^Kept/)).toHaveTextContent(/2 of 10 queries.*of 175 queries/);
+  expect(row(/^Lost/)).toHaveTextContent(/8 of 10 queries/);
+  expect(row(/^Copied: the teacher/)).toHaveTextContent(/1 of 4 queries.*8 of 35 queries/);
+  expect(row(/spread evenly/)).toHaveTextContent(/not worked out: fewer than 5 teacher errors.*4\.7/);
+  // The rule "copies" too, and the page says why beside the counts.
+  expect(row(/^Copied: the teacher/, 2)).toHaveTextContent(/1 of 4 queries.*15 of 35 queries/);
+  expect(screen.getByText(/because the rule and the teacher both say other when they do not know/)).toBeInTheDocument();
+  // Confusion matrices: a number in every cell, the diagonal named, and the commonest mistakes in words.
+  const matrix = screen.getByRole("table", { name: /Teacher qwen3:1\.7b, this computer’s run/ });
+  for (const cell of within(matrix).getAllByRole("cell")) expect(cell.textContent).toMatch(/^\d+( right)?$/);
+  expect(screen.getByText(/^Teacher qwen3:1\.7b gave 10 of the 14 queries their own label\. Its commonest mistakes: /)).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: /Labelled other outside the task/ })).toHaveTextContent(/30 of 30 queries/);
+  // Overall counts only: no query the student was scored on appears, nor whether it got one right.
+  const text = document.body.textContent ?? "";
+  for (const item of STUDENT.result.models["gpt-hard-seed-1"].copied.items) expect(text).not.toContain(item.query);
+});
+
+it("shows the recorded run's kept, lost and copied counts and its confusion matrices in the recorded detail", async () => {
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByText(/By label, what each model kept, lost and copied/));
+  const table = screen.getByRole("table", { name: /What each model kept, lost and copied of the teacher, on the same test queries \(recorded\)/ });
+  expect(table).toHaveTextContent(/Keyword rule.*15 of 35 queries/);
+  expect(screen.getByText(/Seeds 0 and 2 gave the teacher’s same wrong label on 11 and 12 of the teacher’s 35 mistakes, against 5\.3 and 5\.2 if spread evenly/)).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: /The teacher qwen3:1\.7b, recorded/ })).toBeInTheDocument();
+  expect(screen.getByText(/^The GPT student gave 66 of the 210 queries their own label\./)).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: /Labelled other outside the task, and how sure each model was \(recorded\)/ }))
+    .toHaveTextContent(/20 of 20 queries/);
+});
+
+it("reads it: the teacher's 20 tokens recorded and from the person's set, one exact call, the code and read-only commands", async () => {
+  const user = userEvent.setup();
+  const second = { ...fixture.set_entry_label, number: 2, fields: { text: "find water" } };
+  const net = mount({
+    [`${B}/sets/${SET.id}/entries/label/1`]: { body: fixture.set_entry_label },
+    [`${B}/sets/${SET.id}/entries/label/2`]: { body: second },
+    [`${B}/sets/${SET.id}/entries/generate/1`]: { body: fixture.set_entry_generate },
+    "/api/source/distil_funnel": { status: 500, body: { error: { code: "x", message: "Not in this test.", hint: null } } },
+    "/api/source/distil_read_labels": { status: 500, body: { error: { code: "x", message: "Not in this test.", hint: null } } },
+    "/api/source/distil_soft_loss": { status: 500, body: { error: { code: "x", message: "Not in this test.", hint: null } } },
+  }, `/distil?section=read&set=${SET.id}`);
+  expect(await screen.findByText(/The teacher’s 20 tokens for one line, recorded/)).toBeInTheDocument();
+  expect(screen.getByText(/Of the 20 tokens, 9 count for a label \(hazard 2, medical 4, water 2, other 1\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/Labelling call 1 of 1,918 in this set’s journal/)).toBeInTheDocument();
+  expect(screen.getByText(`This computer’s set ${SET.id}, read from its journal.`)).toBeInTheDocument();
+  expect(await screen.findByLabelText("The exact request")).toHaveTextContent(/"model":"qwen3:1\.7b"/);
+  expect(screen.getByText(/its SHA-256 is the one the journal kept/)).toBeInTheDocument();
+  expect(screen.getByLabelText("curl commands")).toHaveTextContent(`/api/distil/sets/${SET.id}/entries/label/1`);
+  expectEveryControlExplained();
+  expect(screen.getByRole("button", { name: "Earlier line" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Next line" }));
+  expect(await screen.findByText(/Labelling call 2 of 1,918/)).toBeInTheDocument();
+  expect(sent(net).filter(call => call.startsWith("POST") && !call.endsWith("/plan"))).toEqual([]);
+});
+
+it("says a set with no labelling call yet has none, and shows a failed read with a retry", async () => {
+  const missing = refusal(fixture.refusals.entry_missing);
+  mount({
+    [`${B}/sets/${SET.id}/entries/label/1`]: missing,
+    [`${B}/sets/${SET.id}/entries/generate/1`]: { status: 500, body: { error: { code: "broken", message: "The journal cannot be read.", hint: null } } },
+  }, `/distil?section=read&set=${SET.id}`);
+  expect(await screen.findByText("No labelling call yet")).toBeInTheDocument();
+  expect(await screen.findByText("The journal cannot be read.")).toBeInTheDocument();
+});
+
+it("asks for a plan only once typing stops, and Start still waits for the plan of what is on screen", async () => {
+  const user = userEvent.setup();
+  const net = mount({}, "/distil?section=write");
+  await screen.findByText("336 calls");
+  const repeats = screen.getByRole("spinbutton", { name: "Repeats" });
+  await user.clear(repeats);
+  await user.type(repeats, "12");
+  expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  // Pressed inside the wait, Start sends nothing: the plan on screen is still the previous settings'.
+  await user.click(screen.getByRole("button", { name: "Start" }));
+  const sentSets = () => net.mock.calls.filter(([input, init]) => /\/api\/distil\/sets$/.test(String(input)) && init?.method === "POST");
+  expect(sentSets()).toHaveLength(0);
+  await waitFor(() => expect(net.mock.calls.some(([, init]) => init?.method === "POST" && JSON.parse(String(init.body)).repeats === 12)).toBe(true));
+  const asked = net.mock.calls.filter(([input, init]) => String(input).endsWith("/plan") && init?.method === "POST")
+    .map(([, init]) => JSON.parse(String(init!.body)) as { repeats?: number });
+  // Typing "12" asked for the plan of 12, never of the 1 on screen between the two key presses.
+  expect(asked.map(body => body.repeats)).not.toContain(1);
 });

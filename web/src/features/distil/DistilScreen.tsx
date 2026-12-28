@@ -20,6 +20,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { overviewQuery, setQuery, setsQuery, studentQuery, studentsQuery } from "./distilApi";
 import { CleanSetSection } from "./CleanSet";
 import { KeptSection } from "./Kept";
+import { ReadItSection } from "./ReadIt";
 import { RecordedSection } from "./Recorded";
 import { ScoreSection, TeachSection } from "./Student";
 import { TeacherCheckSection } from "./TeacherCheck";
@@ -36,6 +37,7 @@ export const SECTIONS = [
   { id: "teach", label: "6. Teach the student" },
   { id: "score", label: "7. Score it once" },
   { id: "kept", label: "8. Kept here" },
+  { id: "read", label: "9. Read it" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 
@@ -88,11 +90,13 @@ export function DistilScreen() {
                   : <>
                     {section === "job" && <TheJobSection overview={overview.data} arm={student.data ? Object.values(student.data.arms)[0] ?? null : null} />}
                     {section === "teacher" && <TeacherCheckSection overview={overview.data} />}
-                    {(section === "write" || section === "clean" || section === "teach") && set.isError && <ErrorState error={set.error} retry={() => void set.refetch()} />}
+                    {(section === "write" || section === "clean" || section === "teach" || section === "read") && set.isError && <ErrorState error={set.error} retry={() => void set.refetch()} />}
                     {section === "teach" && student.isError && <ErrorState error={student.error} retry={() => void student.refetch()} />}
                     {section === "write" && <WriteSetSection overview={overview.data} set={set.data ?? null} onChoose={choose("set")} />}
                     {section === "clean" && (setId && set.isPending ? <Loading label="Reading the set" /> : <CleanSetSection set={set.data ?? null} testN={overview.data.task.authored.test} />)}
                     {section === "teach" && <TeachSection overview={overview.data} set={set.data ?? null} student={student.data ?? null} onChoose={choose("student")} />}
+                    {section === "read" && (setId && set.isPending ? <Loading label="Reading the set" />
+                      : set.isError ? null : <ReadItSection set={set.data ?? null} />)}
                     {section === "score" && (student.isError ? <ErrorState error={student.error} retry={() => void student.refetch()} />
                       : studentId && student.isPending ? <Loading label="Reading the student" />
                         : <ScoreSection overview={overview.data} student={student.data ?? null} />)}

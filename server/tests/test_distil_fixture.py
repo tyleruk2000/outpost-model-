@@ -35,7 +35,7 @@ import pytest
 import distil_world as world
 from conftest import running_lab
 from modellab.distil import lab as distil_lab
-from modellab.distil import store, student_jobs, students, train
+from modellab.distil import store, student_jobs, students, task, train
 from modellab.knowledge import ollama_transport as ollama
 
 REPO = Path(__file__).resolve().parents[2]
@@ -274,6 +274,10 @@ def _more(lab, monkeypatch, out: dict, *, set_id: str, failed_id: str, fake, tea
     out["plan_default"] = client.post("/api/distil/plan", json={}).json()
     out["plan_refused"] = client.post("/api/distil/plan", json={"repeats": 20}).json()
     out["set_lines"] = client.get(f"/api/distil/sets/{set_id}/lines", params={"limit": 20}).json()
+    # Read it and the 20-token view: one entry of each journal, as kept (phase 5).
+    out["set_entry_generate"] = client.get(f"/api/distil/sets/{set_id}/entries/generate/1").json()
+    out["set_entry_label"] = client.get(f"/api/distil/sets/{set_id}/entries/label/1").json()
+    refusals["entry_missing"] = _error(client.get(f"/api/distil/sets/{set_id}/entries/generate/100000"))
 
     # Refusals of a start: other Ollama work, the teacher held by another job, a lab stopping.
     others = distil._others
@@ -461,6 +465,15 @@ def test_the_fixture_holds_every_state_the_screen_needs():
         assert refusal["body"]["error"]["hint"], name
     assert saved["refusals"]["evaluate_again"]["body"]["error"]["code"] == "distil_test_read_again"
     assert saved["refusals"]["set_too_small"]["body"]["error"]["code"] == "distil_set_too_small"
+
+
+def test_the_fixture_holds_one_entry_of_each_journal_for_read_it_and_the_twenty_tokens():
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    generation, labelling = saved["set_entry_generate"], saved["set_entry_label"]
+    assert generation["matches_journal"] and generation["fields"]["call"] == 1 and generation["tokens"] is None
+    assert labelling["matches_journal"] and len(labelling["tokens"]["tokens"]) == 20
+    assert labelling["fields"]["text"] not in {item.query for item in task.load_authored().test}
+    assert saved["refusals"]["entry_missing"]["body"]["error"]["code"] == "distil_entry_missing"
 
 
 def test_the_fixture_holds_the_states_and_refusals_phase_3bs_review_found_missing():

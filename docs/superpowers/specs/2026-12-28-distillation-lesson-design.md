@@ -448,7 +448,8 @@ no page scroll at 390 px; colour and type tokens only.
    got wrong **with the teacher's same wrong label**, wrong with another label, and right;
    beside the count expected if its wrong answers on those queries were spread evenly over
    the six wrong labels (one sixth of the queries both got wrong, worked out, labelled so).
-   Every such query listed. Idea: *a student learns its teacher's mistakes as faithfully as its
+   Every such query listed (**superseded in phase 5**: counts only, no query listed; see phase 5's
+   review). Idea: *a student learns its teacher's mistakes as faithfully as its
    skill.*
 8. **What it lost.** The outside-task sets: the 20 general requests with the teacher's
    reply, checked by code, beside the student's label (the student can only give a label,
@@ -1502,14 +1503,87 @@ None reaches the page until a phase with the owner's permission to connect reads
    knowledge-base lab, a reference error, a failed second scoring, damaged records, the
    overview busy and its read count unreadable, the plan and kept lines). The time estimate
    scales each measured seed of the same preset to the chosen updates and warns when the
-   slowest passes the 50-minute arm limit. The protect step states its limit from the
-   development measurement above (one-word synonym copies passed 24 in 100 at 0.6). Map
-   cards were not added.
+   slowest passes the 50-minute arm limit. The protect step stated its limit from a
+   development measurement of one-word synonym copies; phase 5 removed that figure, as the
+   hand-made synonym list it was measured on is not kept and no test recomputes it (see
+   phase 5). Map cards were not added.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
    default set, both arms × 3 seeds, full evaluation, `distilEvidence.json`;
    `docs/concepts/distillation.md`; outside claims read and quoted with dates, or left off;
    `docs/CURRENT-STATE.md`; the ledger row naming what `lab-6t3` reuses; the second agent's
    learner-journey review.
+
+   **As built (28 December 2026, reviewed the same day; review below).** The recorded run
+   itself was made in phase 3 (its one read of the test split); phase 5 added what is read from it and the person's own counterpart.
+   - **Kept, lost and copied** (section 7 and the recorded detail): overall counts only, each
+     through `PassRate` with its Wilson interval, the person's run beside the recorded one in
+     one table per model (median GPT seed, word counter with hard labels, keyword rule), with
+     the expected-if-spread-evenly figure marked worked out, and the limit: the keyword rule
+     "copies" too, since both it and the teacher say `other` when unsure. **Deviation:** the
+     design's "every such query listed" is not built; no test query and no per-query outcome
+     is shown, so nothing on the page can be tuned on. The recorded file gained
+     `copied_by_model`, `confusion` and `twenty_tokens`, reduced from the committed record by
+     `test_distil_page_record.py` with drift tests.
+   - **Confusion matrices**: teacher and median GPT student, recorded and the person's own; a
+     table with a number in every cell, the diagonal bold with a hidden "right", a sentence
+     of the commonest mistakes, and a "same counts as a list" disclosure as the twin; no
+     colour carries meaning.
+   - **Read it** (section 9, new): the teacher's 20 tokens for three recorded lines (from the
+     committed labelling replies, labelled as recorded) and for any labelling call of the
+     person's own set, one at a time, from `GET /api/distil/sets/{id}/entries/{kind}/{n}`,
+     which reads the journal and rebuilds the exact request from the plan (its SHA-256 checked
+     against the journal) and contacts nothing; the set's plan and funnel; three code
+     excerpts (`distil_funnel`, `distil_read_labels`, `distil_soft_loss`); read-only `curl`
+     commands. Nothing in it calls a model.
+   - **Plan request** waits 400 ms after typing stops; Start stays disabled until the plan for
+     the settings on screen has answered.
+   - **Guide** `docs/concepts/distillation.md` (catalogued as concept 31 after the merge: the agent safety guide took 30), leading with the
+     28 December figures; `test_distil_guide.py` checks every number in its prose against
+     the recorded file, the set summary, the development check or the lab's constants, and
+     rebuilds its lead sentences and tables from the record. Map cards `synthetic-data` and
+     `distillation` (runs); `evaluation-set` links `/distil`. README and CURRENT-STATE lines.
+   - **Not built:** the Outpost checkout's 23 questions (optional in this design; needs a new
+     evaluate option and a read of another repository's file), `distilEvidence.json` as a
+     separate file (the page record `distilRecorded.json` holds it), outside claims (none
+     quoted), and the second agent's learner-journey review. The ledger row is the
+     coordinator's.
+
+   **Review, 28 December 2026 (the phase 5 reviewer).** Every new recorded figure was recomputed
+   from `final.json`'s answers and `authored_test.json`: kept, lost and copied for all nine
+   models (for example the median GPT seed kept 59 of the teacher's 175, lost 116, gave the same wrong label on 8 of
+   the teacher's 35 mistakes against 4.7 if spread evenly; the rule 88, 87 and 15 against 5.0), and the
+   six confusion matrices (every row 30, every column summing to the 210, the diagonals 175,
+   93, 126, 61, 66 and 74). Fixed in review: the entries route showed a call tried again by its
+   first, failed attempt (now its latest that ended ok) and rebuilt a labelling request without
+   `labelling_body`'s refusal of a test query (now through it, refusing such an entry with
+   `distil_entry_test_query`, 409); the page record's drift test compared the 20 tokens' floats
+   (made with `math.exp` and `math.log`) to the last bit, which GitHub's Linux run would not
+   reproduce (now within `same_call`'s derived bound); the guide's figures test passed with a
+   figure changed to another number found anywhere in the record (it now rebuilds each figure's
+   sentence); a matrix's and the 20 tokens' captions ran past their scroll boxes at 390 px; the
+   page and guide said the hard label is the largest of the seven sums (it is the label written
+   in the reply). What the new views can show, said plainly: the scoring section and the
+   matrices are aggregate counts after the one read; the entries route reads only the set's own
+   journals (`journal.jsonl`, `relabel.jsonl`), which hold generated lines, never the scoring's
+   teacher calls (kept in the student's `evaluation.json`); the 20-token lines are generated
+   lines; the protect step's pairs already show some test queries' text, and
+   `authored_test.json` is in the repository, so the test queries are not secret. The
+   discipline is that nothing the lab or a person chooses is chosen on the test split, and the
+   page shows no per-query outcome to choose on; a matrix cell of 1 beside a visible test text
+   does not say which query it is.
+
+   **The owner's question (deviation), recommended: accept.** Listing every copied query would
+   put test queries with their labels and the student's answers on the page, the one thing
+   that invites tuning on them; the counts with the rule's comparison carry the lesson.
+   **Outpost's 23 questions:** they need an evaluate option that reads
+   `scripts/search-eval/owner-29-nov.json` from an Outpost checkout at scoring time without
+   storing it, a skip when the checkout is absent, and a row showing agreement only; a later
+   phase if the owner wants the link to Outpost on the page, otherwise drop it (it scores
+   nothing). **Outside claims** (Hinton and others, DistilBERT, Self-Instruct, Ollama's
+   documentation, Qwen3's terms): they need a phase with the owner's permission to connect,
+   each read and quoted with its date; the teacher's licence (decision 15) is still unread and
+   is the one that matters before anyone uses the data outside the lab. The guide and page make
+   no outside claim, so nothing is wrong without them.
 
 Order: evaluation phase 1, then 1, 2, 3; then 4 (it can start on phase 3's fixture, after
 flow-diagram phase 1 has merged `ProcessFlow`), then 5.

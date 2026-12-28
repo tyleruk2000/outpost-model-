@@ -113,6 +113,7 @@ def answer_logits(model: GPT, idx: Tensor, positions: Tensor) -> Tensor:
     return logits[torch.arange(idx.shape[0]), positions]
 
 
+# [excerpt: distil_soft_loss]
 def hard_targets(labels: list[str]) -> Tensor:
     """One-hot rows (B, V) on each label's initial."""
     target = torch.zeros(len(labels), task.VOCAB_SIZE)
@@ -133,6 +134,7 @@ def soft_targets(distributions: list[dict]) -> Tensor:
 def loss_of(logits: Tensor, target: Tensor) -> Tensor:
     """Cross-entropy -sum(target * log softmax(logits)) over all V characters, averaged over the batch."""
     return -(target * F.log_softmax(logits, dim=-1)).sum(-1).mean()
+# [/excerpt: distil_soft_loss]
 
 
 @dataclass(frozen=True)

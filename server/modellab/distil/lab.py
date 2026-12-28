@@ -36,7 +36,7 @@ from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport as ollama
 
-from . import check, experiment, task, teacher, topics, train
+from . import check, experiment, generate, task, teacher, topics, train
 from .generate import MAX_JOB_SECONDS as SET_JOB_SECONDS
 from .generate import MAX_SETS, MAX_SETS_BYTES, SetJobs
 from .student_jobs import CHOSEN, MAX_EVALUATION_SECONDS, MAX_SEEDS, MIN_LINES_PER_LABEL, REFERENCE, StudentJobs
@@ -386,6 +386,60 @@ class DistilLab:
         return {"set_id": set_id, "split": split, "label": label, "total": len(chosen), "kept": len(rows),
                 "offset": offset, "limit": limit,
                 "lines": [{key: row.get(key) for key in fields} for row in chosen[offset:offset + limit]]}
+
+    def entry(self, set_id: str, kind: str, number: int) -> dict:
+        """One entry of the set's journals as kept: a generation call by its number (`journal.jsonl`) or the
+        `number`th labelling call (`relabel.jsonl`, from 1). The request is rebuilt from the plan with the code that
+        sent it, and `matches_journal` says whether its SHA-256 is the one the journal kept; the reply is the bytes
+        received. For a labelling call, `tokens` is the teacher's 20 listed tokens where the label's value starts,
+        each with the label the read-out counted it for (`teacher.token_view`). Contacts nothing."""
+        record = self.sets.get(set_id)
+        journal = self.sets.journal(set_id) if kind == "generate" else self.sets.relabels(set_id)
+        entries = journal.entries()
+        if kind == "generate":
+            # A call tried again (Resume after a failure) is shown by its latest attempt that ended ok, else its last.
+            attempts = [entry for entry in entries if entry.get("call") == number]
+            done = [entry for entry in attempts if entry.get("ended") == "ok"]
+            found = (done or attempts or [None])[-1]
+        else:
+            found = entries[number - 1] if 1 <= number <= len(entries) else None
+        if found is None:
+            raise LabError("distil_entry_missing", f"This set's journal has no {kind} entry {number}.",
+                           f"It holds {len(entries):,}.", 404)
+        settings = record["settings"]
+        body = None
+        if kind == "generate":
+            call = next((call for call in self.sets.pipeline.planned_calls(settings) if call.number == number), None)
+            if call is not None:
+                body = generate.encode(self.sets.pipeline.generation_body(settings, call))
+        elif isinstance(found.get("text"), str):
+            # The labelling request as the job made it, through `labelling_body`, which refuses a test query: no
+            # labelling call can have sent one, and this read never shows one, whatever the journal holds.
+            try:
+                body = generate.encode(self.sets.pipeline.labelling_body(settings["model"], found["text"]))
+            except topics.TestQuerySent:
+                raise LabError("distil_entry_test_query", "This journal entry holds a query of the authored test "
+                               "split, which the lab never shows.", "No labelling call sends one; the journal has "
+                               "been changed outside the lab.", 409) from None
+        reply = generate.reply_bytes(found)
+        tokens = None
+        if kind == "label" and body is not None and reply is not None and found.get("ended") == "ok":
+            try:
+                tokens = teacher.token_view(teacher.read_reply(found["text"], 0, body, reply, 200, 0.0))
+            except LabError:
+                tokens = None
+        fields = ("call", "meta", "options") if kind == "generate" else ("text",)
+        return {"set_id": set_id, "kind": kind, "number": number, "of": len(entries),
+                "fields": {key: found.get(key) for key in fields},
+                "request": body.decode("utf-8") if body is not None else None,
+                "request_sha256": teacher.sha256(body) if body is not None else None,
+                "matches_journal": body is not None and teacher.sha256(body) == found.get("request_sha256"),
+                "reply": reply.decode("utf-8", errors="replace") if reply is not None else None,
+                "reply_sha256": found.get("reply_sha256"), "reply_bytes": found.get("reply_bytes"),
+                "ended": found.get("ended"), "status": found.get("status"), "error": found.get("error"),
+                "lab_ms": found.get("lab_ms"), "metrics": found.get("metrics"), "at": found.get("at"),
+                "load_1m": found.get("load_1m"), "tokens": tokens,
+                "contacts": "nothing: read from the set's journal"}
 
     def start_set(self, spec: dict) -> dict:
         """Start a set (`SetJobs.start`) unless the lab is stopping."""

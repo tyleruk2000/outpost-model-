@@ -229,6 +229,67 @@ def test_a_set_is_written_stopped_resumed_cleaned_and_saved_as_a_dataset(lab, mo
     assert len(fake.requests) == before
 
 
+def test_one_journal_entry_is_read_with_its_exact_request_reply_and_twenty_tokens_and_contacts_nothing(connected,
+                                                                                                         fake):
+    started = connected.client.post("/api/distil/sets", json={"repeats": 1}, headers=world.PAGE)
+    set_id = started.json()["id"]
+    world.wait_for(lambda: connected.app.state.distil.sets.running() is None)
+    sent = [body for method, url, headers, body in fake.sent if url.endswith("/api/chat")]
+    before = len(fake.requests)
+
+    generation = connected.client.get(f"/api/distil/sets/{set_id}/entries/generate/3")
+    assert generation.status_code == 200, generation.text
+    body = generation.json()
+    # The request is rebuilt from the plan and is the exact bytes sent (its SHA-256 is the journal's).
+    assert body["request"].encode("utf-8") == sent[2] and body["matches_journal"] is True
+    assert body["kind"] == "generate" and body["number"] == 3 and body["of"] == 42 and body["tokens"] is None
+    assert body["fields"]["meta"]["label"] == "water" and body["reply"] and body["ended"] == "ok"
+
+    labelling = connected.client.get(f"/api/distil/sets/{set_id}/entries/label/1").json()
+    assert labelling["request"].encode("utf-8") in sent and labelling["matches_journal"] is True
+    assert labelling["of"] == len(connected.app.state.distil.sets.relabels(set_id).entries())
+    view = labelling["tokens"]
+    assert len(view["tokens"]) == task.TOP_LOGPROBS and view["label"] in task.LABELS
+    assert labelling["fields"]["text"] and labelling["fields"]["text"] in labelling["request"]
+    assert sum(token["p"] for token in view["tokens"] if token["label"] == view["top"]) == \
+        pytest.approx(view["raw"][view["top"]])
+
+    for path, code in ((f"/api/distil/sets/{set_id}/entries/generate/43", "distil_entry_missing"),
+                       (f"/api/distil/sets/{set_id}/entries/label/0", None),
+                       (f"/api/distil/sets/{set_id}/entries/other/1", None),
+                       ("/api/distil/sets/s-20261228-100000000-abcdef/entries/generate/1", "distil_set_missing")):
+        reply = connected.client.get(path)
+        assert reply.status_code in (404, 422), path
+        if code:
+            assert error(reply)["code"] == code
+    assert len(fake.requests) == before
+
+
+def test_a_journal_entry_shows_a_calls_latest_ok_attempt_and_never_a_test_query(connected, fake):
+    """A call tried again after a failure is shown by its attempt that ended ok, not the first; and an entry whose line
+    is a query of the authored test split (which no labelling call may send) is refused, whatever the journal holds."""
+    started = connected.client.post("/api/distil/sets", json={"repeats": 1}, headers=world.PAGE)
+    set_id = started.json()["id"]
+    world.wait_for(lambda: connected.app.state.distil.sets.running() is None)
+    sets = connected.app.state.distil.sets
+    entries = sets.journal(set_id).entries()
+    first = next(entry for entry in entries if entry["call"] == 2)
+    # Rewrite the journal so call 2's first attempt failed and a later one ended ok (as Resume leaves it).
+    failed = {**first, "ended": "error", "reply": None, "reply_sha256": None, "error": {"code": "x"}}
+    path = Path(sets.store.data_dir) / "distil" / "sets" / set_id / "journal.jsonl"
+    lines = [json.dumps(failed if entry is first else entry) for entry in entries] + [json.dumps(first)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    shown = connected.client.get(f"/api/distil/sets/{set_id}/entries/generate/2").json()
+    assert shown["ended"] == "ok" and shown["reply"] and shown["matches_journal"] is True
+
+    test_query = task.load_authored().test[0].query
+    sets.relabels(set_id).append({**sets.relabels(set_id).entries()[0], "text": test_query})
+    number = len(sets.relabels(set_id).entries())
+    refused = connected.client.get(f"/api/distil/sets/{set_id}/entries/label/{number}")
+    assert refused.status_code == 409 and error(refused)["code"] == "distil_entry_test_query"
+    assert test_query not in refused.text
+
+
 def test_a_set_and_the_teacher_check_refuse_each_other_and_an_ollama_reference_waits_for_both(lab):
     teacher = world.Teacher(hold_at=1)
     world.connect(lab, world.ollama(teacher))

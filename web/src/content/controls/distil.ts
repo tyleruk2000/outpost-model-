@@ -373,4 +373,20 @@ export const distilControls = {
     connectsOut: false,
     source: "web/src/features/distil/DistilScreen.tsx DistilScreen",
   },
+  "distil.read.earlier": {
+    kind: "action",
+    label: "Earlier line",
+    does: `Shows the teacher's 20 tokens for the line labelled before this one, read from the set's labelling journal. ${NOTHING}`,
+    undo: "Next line.",
+    connectsOut: false,
+    source: "server/modellab/distil/lab.py DistilLab.entry; web/src/features/distil/ReadIt.tsx OwnTokens",
+  },
+  "distil.read.next": {
+    kind: "action",
+    label: "Next line",
+    does: `Shows the teacher's 20 tokens for the line labelled after this one, read from the set's labelling journal. ${NOTHING}`,
+    undo: "Earlier line.",
+    connectsOut: false,
+    source: "server/modellab/distil/lab.py DistilLab.entry; web/src/features/distil/ReadIt.tsx OwnTokens",
+  },
 } satisfies Record<string, ControlExplanation>;

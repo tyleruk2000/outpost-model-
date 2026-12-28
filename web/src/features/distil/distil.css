@@ -44,3 +44,12 @@
 .dl-heading:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
 /* A source line names files: it breaks anywhere rather than push the page wider. */
 .dl .interval-chart__source, .dl-details { overflow-wrap: anywhere; min-inline-size: 0; max-inline-size: 100%; }
+/* Phase 5: a confusion matrix reads without colour: its diagonal is bold and named in the caption. */
+.dl-figure { margin: 0; display: grid; gap: var(--space-2); min-inline-size: 0; }
+/* position: relative keeps the hidden " right" inside the cell, so it cannot reach past the scroll box at 390 px. */
+.dl-confusion .dl-diagonal { position: relative; font-weight: var(--weight-bold); background: var(--surface-sunken); }
+.dl table th.dl-rowgroup { background: var(--surface-sunken); font-weight: var(--weight-bold); text-align: start; }
+.dl h4 { font-size: var(--text-md); }
+/* A confusion matrix's caption, shown above its scroll box so it wraps at 390 px (the table keeps it, hidden, as its caption). */
+.dl-captioned { position: relative; }
+.dl-matrix-caption { margin: 0; font-weight: var(--weight-bold); color: var(--ink-1); }

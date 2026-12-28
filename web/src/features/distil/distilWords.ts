@@ -7,7 +7,7 @@
 import { formatCount } from "../../components/format";
 import type { Paired } from "../../components/passRateStats";
 import { pairedWords } from "../../components/passRateWords";
-import type { Candidate, Rate, StudentRecord, TrainingTime } from "./distilApi";
+import type { Candidate, Confusion, Copied, Rate, StudentRecord, TokenView, TrainingTime } from "./distilApi";
 
 export const OF = "query";
 
@@ -128,4 +128,70 @@ export function readsWords(reads: number | null, students: number | null): strin
   if (reads === null) return "The lab cannot read its count of reads of the test split.";
   if (reads === 0) return "The test split has not been read in this lab yet.";
   return `The test split has been read ${reads === 1 ? "once" : reads === 2 ? "twice" : `${formatCount(reads)} times`} in this lab, by ${formatCount(students ?? 0)} ${students === 1 ? "student" : "students"}.`;
+}
+
+// ---- what a student kept, lost and copied of the teacher ----
+
+export interface KeptCopiedLost {
+  /** Queries the teacher got right, and of those the student got right (kept) and wrong (lost). */
+  teacherRight: number; kept: number; lost: number;
+  /** Queries the teacher got wrong, and of those: the student gave the teacher's same wrong label, another wrong one, the right one. */
+  teacherWrong: number; copied: number; otherWrong: number; rightWhereWrong: number;
+  /** Worked out: how many of its wrong answers there would match the teacher's if spread evenly over the six wrong labels. */
+  expected: number | null;
+}
+
+/**
+ * From a model's paired counts against the teacher (`minus_teacher`: a is the model, b the teacher) and its copied
+ * record: what it kept of the teacher's right answers, lost of them, and copied of its wrong ones. Overall counts only.
+ */
+export function keptCopiedLost(paired: Pick<Paired, "both_right" | "only_a" | "only_b" | "both_wrong">, copied: Copied): KeptCopiedLost {
+  return {
+    teacherRight: paired.both_right + paired.only_b, kept: paired.both_right, lost: paired.only_b,
+    teacherWrong: copied.teacher_errors, copied: copied.same_wrong_label, otherWrong: copied.other_wrong_label,
+    rightWhereWrong: copied.right, expected: copied.expected_same_if_even,
+  };
+}
+
+// ---- confusion matrices ----
+
+const LABEL_ORDER = ["water", "food", "power", "medical", "hazard", "contact", "other"];
+
+/** The matrix's columns: the labels in the task's order, then "none" only when some query had no answer. */
+export function confusionColumns(matrix: Confusion): string[] {
+  const said = new Set(Object.values(matrix).flatMap(row => Object.keys(row)));
+  const labels = [...LABEL_ORDER.filter(label => said.has(label)), ...[...said].filter(label => !LABEL_ORDER.includes(label) && label !== "none").sort()];
+  const none = Object.values(matrix).some(row => (row.none ?? 0) > 0);
+  return none ? [...labels, "none"] : labels;
+}
+
+/** "The GPT student gave 66 of the 210 queries their own label. Its commonest mistakes: …", from the counts. */
+export function confusionWords(matrix: Confusion, name: string, most = 3): string {
+  const rows = Object.entries(matrix);
+  const total = rows.reduce((sum, [, row]) => sum + Object.values(row).reduce((a, b) => a + b, 0), 0);
+  const right = rows.reduce((sum, [gold, row]) => sum + (row[gold] ?? 0), 0);
+  const off = rows.flatMap(([gold, row]) => Object.entries(row).filter(([said, n]) => said !== gold && n > 0).map(([said, n]) => ({ gold, said, n })))
+    .sort((a, b) => b.n - a.n || LABEL_ORDER.indexOf(a.gold) - LABEL_ORDER.indexOf(b.gold) || LABEL_ORDER.indexOf(a.said) - LABEL_ORDER.indexOf(b.said));
+  const head = `${name} gave ${formatCount(right)} of the ${formatCount(total)} queries their own label.`;
+  if (off.length === 0) return `${head} It made no mistakes.`;
+  const listed = off.slice(0, most).map(cell => `${cell.gold} given as ${cell.said === "none" ? "no answer" : cell.said} (${formatCount(cell.n)})`);
+  return `${head} Its commonest ${listed.length === 1 ? "mistake" : "mistakes"}: ${listWords(listed)}.`;
+}
+
+// ---- the teacher's 20 tokens ----
+
+const share = (value: number) => value.toFixed(2);
+
+/** What the read-out made of one position's tokens, in words, from the view's own numbers. */
+export function tokenWords(view: TokenView): string {
+  const order = Object.entries(view.distribution ?? {}).sort((a, b) => b[1] - a[1]).map(([label]) => label);
+  const counted = order.map(label => [label, view.tokens.filter(token => token.label === label).length] as const).filter(([, n]) => n > 0);
+  const onLabels = counted.reduce((sum, [, n]) => sum + n, 0);
+  const none = view.tokens.length - onLabels;
+  const shares = order.filter(label => (view.distribution?.[label] ?? 0) >= 0.005).map(label => `${label} ${share(view.distribution![label]!)}`);
+  const unmatched = view.unmatched < 0.001 ? "under 0.001" : view.unmatched.toFixed(3);
+  return `Of the ${view.tokens.length} tokens, ${onLabels} count for a label (${counted.map(([label, n]) => `${label} ${n}`).join(", ")})`
+    + (none === 0 ? "." : ` and ${none} ${none === 1 ? "starts" : "start"} no label, so ${none === 1 ? "its" : "their"} probability is unmatched.`)
+    + (shares.length ? ` Divided over the labels: ${shares.join(", ")}.` : " None of it is on a label.")
+    + ` Unmatched: ${unmatched}.`;
 }

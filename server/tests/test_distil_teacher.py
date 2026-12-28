@@ -268,3 +268,25 @@ def test_the_fake_answers_a_call_with_a_recorded_reply(local, recorded):
                                                             temperature=entry["temperature"])
     assert fake.sent[0][3].decode("utf-8") == entry["request"]
     assert call.label == entry["expected"]["label"] and call.reading.top == entry["expected"]["top"]
+
+
+def test_the_token_view_shows_the_twenty_tokens_and_the_label_each_counted_for():
+    # A real labelling reply of a generated line (phase 2's set): the teacher's least certain of the three kept.
+    replies = json.loads((FIXTURE.parent / "generation_replies.json").read_text(encoding="utf-8"))["replies"]
+    entry = next(reply for reply in replies if reply["kind"] == "label" and reply["expected"]["label"] == "hazard")
+    call = teacher.read_reply(entry["text"], 0, entry["request"].encode("utf-8"), entry["reply"].encode("utf-8"),
+                              200, 0.0)
+    view = teacher.token_view(call)
+    assert len(view["tokens"]) == task.TOP_LOGPROBS and view["label"] == "hazard" == view["top"]
+    assert view["top_p"] == pytest.approx(entry["expected"]["top_p"], abs=1e-12)
+    for label in task.LABELS:  # each label's sum is the probabilities of the tokens counted for it
+        counted = sum(token["p"] for token in view["tokens"] if token["label"] == label)
+        assert view["raw"][label] == pytest.approx(counted, abs=1e-12)
+    unmatched_listed = sum(token["p"] for token in view["tokens"] if token["label"] is None)
+    assert view["unmatched"] == pytest.approx(unmatched_listed + view["unlisted"], abs=1e-9)
+    json.dumps(view)  # kept as JSON as it is
+
+
+def test_the_token_view_is_none_without_a_reading():
+    body = json.dumps({"message": {"content": "not json"}, "logprobs": []}).encode("utf-8")
+    assert teacher.token_view(teacher.read_reply("q", 0, b"{}", body, 200, 0.0)) is None

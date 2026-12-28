@@ -955,6 +955,36 @@ export const excerptContexts = {
     next: "The tool returns the record as structured content and as JSON text.",
     example: "A run's sample prompt and evaluation samples are left out; its losses at each evaluation are kept, thinned to at most 100.",
   },
+  distil_funnel: {
+    title: "Clean a synthetic set, up to the step that protects the test queries",
+    trigger: "A set's teacher calls end, or you press Re-run cleaning on Teach a small model.",
+    location: "The lab's Python server, reading the set's generation journal",
+    input: "Every generation call the plan made and the reply each kept call journalled.",
+    operation: "Python splits each reply into lines and checks them against the alphabet and length, removes exact repeats, then lines too like a kept one by character three-grams, then lines too close to an authored development or test query or an outside-task string by exact three-gram or word similarity.",
+    output: "The lines kept, and each step's lines in and out with every reason and three examples.",
+    next: "Only the lines kept here are sent to the teacher to be labelled again, then balanced and split.",
+    example: "In the recorded set, 3,236 lines went in; 2,862 passed the check, 2,246 the exact repeats, 1,927 the near repeats and 1,918 the protect step.",
+  },
+  distil_read_labels: {
+    title: "Read the teacher's 20 tokens as a distribution over the labels",
+    trigger: "Each labelling reply the teacher sends, in the check, a set's labelling pass and scoring.",
+    location: "The lab's Python server",
+    input: "The reply's 20 likeliest tokens at the position where the label's value starts, each with its log-probability.",
+    operation: "Python strips each token's leading spaces and punctuation, lower-cases it, and counts its probability for the one label it is a start of; a token that starts no label, and the mass beyond the 20, is unmatched. The label sums are divided by their total.",
+    output: "The teacher's probability for each of the seven labels, its top label, and the unmatched mass.",
+    next: "The top label is the line's hard label and the distribution its soft target.",
+    example: "For the generated line \"what are the signs that water is no longer safe to drink\" the tokens h, medical and water carried 0.41, 0.36 and 0.22, and \"health\", which starts no label, 0.01; hazard came out at 0.42.",
+  },
+  distil_soft_loss: {
+    title: "Hard and soft targets, and the one loss both use",
+    trigger: "Each update of a student on Teach a small model.",
+    location: "The lab's Python server, in the training job",
+    input: "The student's scores for the next character after each line's > (a batch of 44 scores each), and the teacher's label or distribution for each line.",
+    operation: "Python puts the target on the seven label initials: 1 on the teacher's label for hard labels, the teacher's seven probabilities for soft targets, 0 on the other 37 characters; the loss is minus the sum of target times log softmax over all 44, averaged over the batch.",
+    output: "One loss for the batch.",
+    next: "Its gradient updates the student's weights with the lab's optimiser.",
+    example: "A target of 0.9 and 0.1 on two initials against a student giving them 0.5 each costs 0.693 nats, as the hard target does; at 0.8 and 0.2 the soft target costs 0.362 and the hard one 0.223.",
+  },
 } satisfies Record<ExcerptName, ExcerptContext>;
 
 export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
