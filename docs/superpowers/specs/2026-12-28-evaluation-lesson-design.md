@@ -1055,6 +1055,29 @@ Each is one builder and one reviewer, shippable and testable alone.
    endings as fixtures, `cases.py` and the generator. Tests prove the scorers' outcome on
    each ending, the generator's rules (whole-number answers, answer not in the question,
    redraw on a duplicate, the same set on every computer), case checks and bounds.
+
+   **As built (28 December 2026).** `server/modellab/evaluation/scorers.py`, `cases.py`,
+   `fixtures/garden.json`; tests `test_evaluation_scorers.py`, `test_evaluation_cases.py`
+   and the fixture `server/tests/fixtures/evaluation_spike_endings.json` (the last line of
+   each of the spike's 160 replies, 108 different, with each scorer's outcome). Applied to
+   the spike's whole replies (in the session's scratch folder, not kept), the scorers give
+   the spike table exactly: 0/19/32, 0/8/33, 4/12/40, 21/21/21. Outcomes are `right`,
+   `wrong-answer`, `no-answer`; the judge reader gives `no-verdict` for none; `score(reply,
+   expected, kind)` gives None for a scorer that does not apply (exact text on a number
+   case, the three number scorers on a text case). "Answer:" is matched as the prompts
+   write it (a lower-case "answer:" is not read); the tolerant line reads "Answer: 58
+   litres". Templates: `one-step` (63 different questions only), `two-steps`,
+   `two-steps-removed` (the spike's); litres are drawn from 0.5, 1.5, 2 and 3 (not the
+   spike's 1, which reads "1 litres") and plants that died from 2 to 5 (no "1 plants
+   died"); a draw whose answer is not whole is drawn again. The shipped set uses the
+   spike's template only, for both parts, so its difficulty is the one the spike
+   measured; its questions and answers are pinned by a SHA-256 test. `generate` takes
+   `existing=` (the set's questions) and returns cases without id or part; the shipped
+   ids are `t001`… and `h001`…. Bounds this phase chose: ids 1 to 64 of `[a-z0-9-]`, a
+   name up to 80 characters, a system text up to 4,000, up to 10 worked examples per
+   prompt with replies up to 4,000. The judge prompts are the spike's, word for word,
+   with named fields; where a set keeps its own judge prompts (at most 6) is left to
+   phase 2's judge plan.
 2. **Store, plan, runner and judge** (server only). `store.py`, `plan.py`, `runner.py`,
    `judge.py`, `report.py` against a fake Ollama (scripted replies, a slow one for the time
    limit, one that dies mid-run). Tests prove: keys equal the gateway's for the same body;

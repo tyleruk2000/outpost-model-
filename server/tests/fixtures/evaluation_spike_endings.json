@@ -1,0 +1,869 @@
+{
+ "about": "The last non-empty line of each of the evaluation design spike's 160 replies (28 December 2026; qwen3:0.6b and qwen3:1.7b, prompts short and steps, seeds 1 and 2, temperature 0.7), with the case's expected answer, how many replies ended that way, and each code scorer's outcome on that line. Whole replies are not kept.",
+ "endings": [
+  {
+   "ending": "Answer: 106",
+   "expected": 106,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 124.5",
+   "expected": 124.5,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 14",
+   "expected": 14,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 15",
+   "expected": 15,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 16",
+   "expected": 38,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 16.5",
+   "expected": 16.5,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 20",
+   "expected": 15,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 20",
+   "expected": 23,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 20",
+   "expected": 58,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 23",
+   "expected": 23,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 24",
+   "expected": 26,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 24",
+   "expected": 27,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 24",
+   "expected": 58,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 26",
+   "expected": 26,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 27",
+   "expected": 27,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 27",
+   "expected": 33,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 33",
+   "expected": 33,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 35",
+   "expected": 40,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 36",
+   "expected": 77,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 38",
+   "expected": 38,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 40",
+   "expected": 40,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 42",
+   "expected": 106,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 42",
+   "expected": 72,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 44",
+   "expected": 82,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 50",
+   "expected": 59,
+   "replies": 1,
+   "strict": "wrong-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: 58",
+   "expected": 58,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 59",
+   "expected": 59,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 72",
+   "expected": 72,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 77",
+   "expected": 77,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 82",
+   "expected": 82,
+   "replies": 1,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 9.5",
+   "expected": 9.5,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: 94.5",
+   "expected": 94.5,
+   "replies": 2,
+   "strict": "right",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <124.5>",
+   "expected": 124.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <127.5>",
+   "expected": 124.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <132>",
+   "expected": 124.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <14>",
+   "expected": 14,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <15.5>",
+   "expected": 15.5,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <15>",
+   "expected": 14,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <15>",
+   "expected": 15,
+   "replies": 5,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <15>",
+   "expected": 15.5,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <15>",
+   "expected": 9.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <16.5>",
+   "expected": 16.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <18>",
+   "expected": 16.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <19>",
+   "expected": 38,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <23>",
+   "expected": 23,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <26>",
+   "expected": 26,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <27>",
+   "expected": 27,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <29>",
+   "expected": 58,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <30>",
+   "expected": 26,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <33>",
+   "expected": 33,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <35>",
+   "expected": 40,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <38>",
+   "expected": 38,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <3>",
+   "expected": 15.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <3>",
+   "expected": 33,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <40>",
+   "expected": 38,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <40>",
+   "expected": 40,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <45>",
+   "expected": 16.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <58>",
+   "expected": 58,
+   "replies": 5,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <60>",
+   "expected": 59,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "wrong-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <72>",
+   "expected": 72,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <77>",
+   "expected": 77,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <82>",
+   "expected": 82,
+   "replies": 4,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <9.5>",
+   "expected": 9.5,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <94.5>",
+   "expected": 94.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "right",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 106,
+   "replies": 4,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 124.5,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 14,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 15.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 23,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 26,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 27,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 33,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 38,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 40,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 58,
+   "replies": 4,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 59,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 72,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 77,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 82,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 9.5,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number>",
+   "expected": 94.5,
+   "replies": 3,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number> 106",
+   "expected": 106,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 124.5",
+   "expected": 124.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 14",
+   "expected": 14,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 15.",
+   "expected": 15,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 15.5",
+   "expected": 15.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 16.5",
+   "expected": 16.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 18.",
+   "expected": 16.5,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number> 26",
+   "expected": 26,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 26.",
+   "expected": 26,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 27",
+   "expected": 27,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 27.",
+   "expected": 27,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 33",
+   "expected": 33,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 33.",
+   "expected": 33,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 40.",
+   "expected": 40,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 58",
+   "expected": 58,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 59",
+   "expected": 59,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 72",
+   "expected": 72,
+   "replies": 2,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 77.",
+   "expected": 77,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 81",
+   "expected": 77,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "wrong-answer"
+  },
+  {
+   "ending": "Answer: <number> 82",
+   "expected": 82,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number> 94.5",
+   "expected": 94.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>14.",
+   "expected": 14,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>23.",
+   "expected": 23,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>27.",
+   "expected": 27,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>58.",
+   "expected": 58,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>59.",
+   "expected": 59,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  },
+  {
+   "ending": "Answer: <number>94.5.",
+   "expected": 94.5,
+   "replies": 1,
+   "strict": "no-answer",
+   "tolerant": "no-answer",
+   "anywhere": "right"
+  }
+ ]
+}
