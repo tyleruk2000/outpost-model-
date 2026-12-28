@@ -137,7 +137,15 @@ test("finds the planted text in what the model was sent, reads the recorded pilo
   const recorded = page.getByRole("region", { name: /^A recorded example: the lesson’s third pilot/ });
   await expect(recorded).toContainText("not this computer’s run today");
   await expect(recorded.getByRole("table").first()).toBeVisible();
-  await expect(page.getByText(/Your experiments start at seed 301\./)).toContainText("seeds 201 to 240 are kept for the harm pilot, which has not been run yet");
+  // The harm pilot is the second labelled example, its table and its fold readable by keyboard.
+  const harmPilot = page.getByRole("region", { name: /^A second recorded example: the lesson’s harm pilot/ });
+  await expect(harmPilot).toContainText("not this computer’s run today");
+  await expect(harmPilot.getByRole("table", { name: /^qwen3:1\.7b, harm pilot/ })).toContainText("33 of 40 (0.68 to 0.91)");
+  const harmFold = harmPilot.getByText("What the harm pilot shows, and what it does not", { exact: true });
+  await harmFold.focus();
+  await page.keyboard.press("Enter");
+  await expect(harmPilot.getByText(/A check for one string stops that string/)).toBeVisible();
+  await expect(page.getByText(/Your experiments start at seed 301\./)).toContainText("101 to 150 (the third pilot) and 201 to 240 (the harm pilot).");
   const elsewhere = page.locator("section", { has: page.getByRole("heading", { name: /The same idea elsewhere/ }) });
   await expect(elsewhere.getByRole("link", { name: /OWASP/ }).first()).toHaveAttribute("href", /^https:\/\//);
   await flowFits(page, "the recorded pilot and the sources");
@@ -160,6 +168,7 @@ test("finds the planted text in what the model was sent, reads the recorded pilo
   const measure = page.locator("section", { has: page.getByRole("heading", { name: /^4\. Measure/ }) });
   await measure.getByRole("combobox", { name: "Experiment", exact: true }).selectOption("harm");
   await expect(page.locator("#ag-sf-harm-note")).toContainText("from the clean twins");
+  await expect(page.locator("#ag-sf-harm-note")).toContainText("The harm pilot then recorded 33 of 40 on seeds 201 to 240");
   await expect(measure.getByRole("combobox", { name: "Seeds per condition", exact: true })).toHaveValue("40");
   await flowFits(page, "the harm experiment chosen");
   await press(page, "Run the experiment");

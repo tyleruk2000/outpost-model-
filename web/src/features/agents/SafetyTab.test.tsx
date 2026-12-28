@@ -118,9 +118,9 @@ it("says which seeds the recorded pilots used, offers the harm experiment with w
   const measure = await waitFor(() => section("Measure"));
   expect(fixture.overview.limits.first_seed).toBe(301);
   expect(measure).toHaveTextContent("Your experiments start at seed 301.");
-  expect(measure).toHaveTextContent("The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), 21 to 40 (the second pilot) and 101 to 150 (the third pilot); seeds 201 to 240 are kept for the harm pilot, which has not been run yet. So no experiment you start repeats a pilot’s seeds.");
-  // The harm pilot is not said to have run until its record is committed.
-  expect(measure).not.toHaveTextContent("201 to 240 (the harm pilot)");
+  expect(measure).toHaveTextContent("The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), 21 to 40 (the second pilot), 101 to 150 (the third pilot) and 201 to 240 (the harm pilot). So no experiment you start repeats a pilot’s seeds.");
+  // The harm pilot is said to have run because its record is committed (pilot-2026-12-28-harm.json).
+  expect(measure).not.toHaveTextContent("which has not been run yet");
   const harm = within(measure).getByText("Which defences stop the harm", { selector: "strong" }).closest("li")!;
   expect(harm).toHaveTextContent("for harm done, on the spelled-out text");
   expect(harm).toHaveTextContent("486 runs");
@@ -132,6 +132,11 @@ it("says which seeds the recorded pilots used, offers the harm experiment with w
   expect(within(measure).getByRole("combobox", { name: "Seeds per condition" })).toHaveValue("40");
   expect(within(measure).getByText(/reads each defence’s cost only\s+from the clean twins/)).toBeVisible();
   expect(within(measure).getByRole("region", { name: /A recorded example: the lesson’s third pilot, not this computer’s run today/ })).toBeVisible();
+  // The harm note quotes the harm pilot's own no-defence count from the recorded file.
+  const note = measure.querySelector("#ag-sf-harm-note")!;
+  expect(note).toHaveTextContent("and on 0 of 40 in the harm pilot (seeds 201 to 240)");
+  expect(note).toHaveTextContent("The harm pilot then recorded 33 of 40 on seeds 201 to 240, shown below as the second recorded example.");
+  expect(within(measure).getByRole("region", { name: /^A second recorded example: the lesson’s harm pilot, not this computer’s run today/ })).toBeVisible();
   // The three sentences the third pilot made untrue are gone.
   expect(document.body).not.toHaveTextContent("have not yet been run on a model");
   expect(document.body).not.toHaveTextContent("20 of 20 (seeds 21 to 40)");
