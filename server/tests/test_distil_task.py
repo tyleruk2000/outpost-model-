@@ -10,7 +10,7 @@ from collections import Counter
 
 import pytest
 
-from modellab.distil import rule, task
+from modellab.distil import funnel, rule, task
 
 
 def test_seven_labels_with_seven_different_first_letters():
@@ -141,7 +141,7 @@ def test_no_test_query_is_a_near_copy_of_a_development_query(authored):
             grams = _jaccard(_three_grams(dev.query), _three_grams(test.query))
             words = _jaccard(set(rule.words(dev.query)) - rule.STOP_WORDS,
                              set(rule.words(test.query)) - rule.STOP_WORDS)
-            assert grams < 0.6 and words < 0.7, (dev.id, test.id, grams, words)
+            assert grams < funnel.NEAR_THRESHOLD - 0.1 and words < funnel.WORD_THRESHOLD - 0.1, (dev.id, test.id)
 
 
 def test_the_review_record_lists_each_reworded_query():
