@@ -9,13 +9,35 @@ import type { ModelManifest } from "./modelState";
 import type { PromptObservation } from "./prompt/promptApi";
 import { lessons } from "./lessons";
 import { StageExample } from "./StageExample";
-import { microscopeSearch, type StageId } from "./paths";
+import { microscopeSearch, stageIds, type StageId } from "./paths";
 import "../follow/follow.css";
 import { partNumber, positionRange } from "../../components/partNumbers";
 import { shortId } from "../../components/recordNames";
 
-export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {manifest:ModelManifest;comparison?:ModelManifest;
-  mode:ReadingMode;stage:StageId;prompt?:PromptObservation}) {
+/**
+ * Learn's way through the nine stages, one at a time in the order data moves through the model.
+ * The stage is the reading's position and sits in the address (`panel`). Both buttons stay
+ * in place at either end (marked unavailable, not removed), so focus never falls off the page.
+ */
+function StageOrder({ stage, onStage }: { stage: StageId; onStage: (stage: StageId) => void }) {
+  const index = stageIds.indexOf(stage);
+  const previous = stageIds[index - 1], next = stageIds[index + 1];
+  const step = (target: StageId | undefined) => { if (target) onStage(target); };
+  const backLabel = previous ? `Previous stage: ${lessons[previous].title}` : "Previous stage";
+  const nextLabel = next ? `Next stage: ${lessons[next].title}` : "Next stage";
+  return <nav className="microscope-stage-order" aria-label="Stages in order">
+    <p>Stage {index + 1} of {stageIds.length}: {lessons[stage].title}</p>
+    <div className="microscope-stage-order__moves">
+      <button type="button" className="button button--small" data-no-explain="navigation" aria-disabled={!previous}
+        onClick={() => step(previous)}>{backLabel}</button>
+      <button type="button" className="button button--small" data-no-explain="navigation" aria-disabled={!next}
+        onClick={() => step(next)}>{nextLabel}</button>
+    </div>
+  </nav>;
+}
+
+export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt,onStage}: {manifest:ModelManifest;comparison?:ModelManifest;
+  mode:ReadingMode;stage:StageId;prompt?:PromptObservation;onStage?:(stage:StageId)=>void}) {
   const arch=m.architecture, input=prompt?.input, position=input?.position, piece=position===undefined?undefined:input?.pieces[position];
   const lesson=lessons[stage];
   return <section className="microscope-stage" aria-label="Reading the selected model">
@@ -44,10 +66,11 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         limits="A single coordinate does not have a predefined topic label. The full representation and later operations affect the output; this lookup alone cannot explain a whole reply."
       />}
       <Link to={`/learn/follow?${microscopeSearch({runId: m.run_id, step: m.step, format: m.format})}`} state={{revision:m.revision}}>Open a verified training example</Link>
+      {onStage && <StageOrder stage={stage} onStage={onStage} />}
     </>}
     {mode==="Explore" && <><h2>{lesson.title} in this model</h2>
-      <VisualReading what={lesson.what} how={<>Read from the input at the top through {arch.n_layer} blocks, each with {arch.n_head} attention heads. {lesson.input} enters the selected stage.</>}
-        why={lesson.why} notice={<>This stage produces {lesson.output.toLowerCase()}. {arch.use_residual ? "The saved build adds a skip path around its transformations." : "The saved build replaces its incoming row at each transformation."}</>}
+      <VisualReading what={lesson.what} how={<>Read from the input at the top through {arch.n_layer} blocks, each with {arch.n_head} attention heads. What enters the selected stage: {lesson.input}</>}
+        why={lesson.why} notice={<>What this stage produces: {lesson.output} {arch.use_residual ? "The saved build adds a skip path around its transformations." : "The saved build replaces its incoming row at each transformation."}</>}
         source={`Saved step ${m.step}, revision ${m.revision}`} limits="The configuration gives shapes and connections. Reading a shape does not supply a measured value at a token position."/>
       <ArchitectureEvidence manifest={m} technical={false} inputIds={input?.ids}/></>}
     {mode==="Inspect" && <><h2>Which save this is</h2>

@@ -174,6 +174,27 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
   expect([...new Set(modelReads.map(read => read.step))]).toEqual([0, 2, 3]);
   expect(modelReads.every(read => read.confirm_private === isPrivate)).toBe(true);
 
+  // The reading mode joins the stage in the address; switching reads nothing again and keeps the stage and focus.
+  const readsBeforeModes = modelReads.length;
+  const explore = page.getByRole("group", { name: "How to read this model" }).getByRole("button", { name: "Explore" });
+  await explore.focus();
+  await page.keyboard.press("Enter");
+  await expect(explore).toHaveAttribute("aria-pressed", "true");
+  await expect(explore).toBeFocused();
+  await expect.poll(() => new URL(page.url()).searchParams.get("mode")).toBe("explore");
+  expect(new URL(page.url()).searchParams.get("panel")).toBe("embeddings");
+  await expect(page.getByRole("heading", { name: "Embeddings in this model" })).toBeVisible();
+  const learn = page.getByRole("group", { name: "How to read this model" }).getByRole("button", { name: "Learn" });
+  await learn.press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("mode")).toBeNull();
+  const order = page.getByRole("navigation", { name: "Stages in order" });
+  await order.getByRole("button", { name: "Next stage: Transformer layers" }).press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("panel")).toBe("layers");
+  await expect(order.getByRole("button", { name: "Next stage: Predictions" })).toBeFocused();
+  await order.getByRole("button", { name: "Previous stage: Embeddings" }).press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("panel")).toBe("embeddings");
+  expect(modelReads.length).toBe(readsBeforeModes);
+
   const observationPath = info.outputPath("actual-saved-step-observations.json");
   writeFileSync(observationPath, JSON.stringify({ native, manifests }, null, 2) + "\n");
   await info.attach("actual-saved-step-observations", { path: observationPath, contentType: "application/json" });
