@@ -1,10 +1,11 @@
 """The reply store: every evaluation reply, kept under its request's key, as the run's record.
 
 `<data>/evaluation/replies/<first 2 hex of the key>/<key>.json` holds one reply:
-`{v, key, model, digest, reply, reply_sha256, fields, wall_ms, at}`, where `key` is the
-SHA-256 of the request's canonical bytes (`evaluation/request.py`), `reply` the text the
-model wrote, `fields` Ollama's own counts and durations and `wall_ms` the lab's time from
-sending to the last byte.
+`{v, key, model, digest, reply, reply_sha256, fields, wall_ms, at, record_sha256}`, where
+`key` is the SHA-256 of the request's canonical bytes (`evaluation/request.py`), `reply` the
+text the model wrote, `fields` Ollama's own counts and durations, `wall_ms` the lab's time
+from sending to the last byte, and `record_sha256` the SHA-256 of the canonical JSON of
+every other field, so an edit to any part of the record (not only its text) is noticed.
 
 **Not an expiring cache.** A planned call whose key is kept is not sent again; its saved
 reply is the record of what the model replied. The model might reply differently if
@@ -15,7 +16,8 @@ says a seed fixes the reply.
 durable), so a reader sees the old file or the new, never half of one. A crash mid-write
 leaves only `.<key>.json.tmp`, which is not a reply and is removed when the store next
 counts itself. Nothing follows a link. A file that is not a reply (not JSON, the wrong
-shape, named for another key, or whose text no longer matches its SHA-256) is not used:
+shape, named for another key, or whose text or any other field no longer matches its
+SHA-256) is not used:
 the call is sent again and its reply replaces the file.
 
 **Bounds.** At most `MAX_REPLIES` replies and `MAX_BYTES` in all, each file at most
@@ -36,7 +38,7 @@ FOLDER = "replies"
 MAX_REPLIES = 20_000
 MAX_BYTES = 200 * 1024 * 1024
 MAX_ENTRY_BYTES = 64 * 1024
-VERSION = 1
+VERSION = 2  # 2: the whole record is covered by `record_sha256` (phase 3)
 KEY = re.compile(r"[0-9a-f]{64}\Z")
 FIELDS = ("done_reason", "prompt_eval_count", "eval_count", "total_duration", "load_duration",
           "prompt_eval_duration", "eval_duration")
@@ -82,10 +84,18 @@ def reply_fields(reply: dict) -> dict:
     return {name: field(name) for name in FIELDS}
 
 
+def _record_sha256(entry: dict) -> str:
+    """The SHA-256 of the canonical JSON of every field of a record but `record_sha256`."""
+    rest = {name: value for name, value in entry.items() if name != "record_sha256"}
+    return hashlib.sha256(json.dumps(rest, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                          .encode("utf-8")).hexdigest()
+
+
 def _valid(entry: object, key: str) -> bool:
     return (isinstance(entry, dict) and entry.get("v") == VERSION and entry.get("key") == key
             and isinstance(entry.get("reply"), str) and entry.get("reply_sha256") == _sha256(entry["reply"])
-            and isinstance(entry.get("fields"), dict) and isinstance(entry.get("model"), str))
+            and isinstance(entry.get("fields"), dict) and isinstance(entry.get("model"), str)
+            and entry.get("record_sha256") == _record_sha256(entry))
 
 
 class ReplyStore:
@@ -173,6 +183,7 @@ class ReplyStore:
         text = reply_text(reply) or ""
         entry = {"v": VERSION, "key": key, "model": model, "digest": digest, "reply": text,
                  "reply_sha256": _sha256(text), "fields": reply_fields(reply), "wall_ms": wall_ms, "at": _now()}
+        entry["record_sha256"] = _record_sha256(entry)
         raw = json.dumps(entry, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if len(raw) > MAX_ENTRY_BYTES:
             return "too-large"
