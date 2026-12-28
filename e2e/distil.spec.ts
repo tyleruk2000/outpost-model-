@@ -98,7 +98,7 @@ test("from the fixture: the funnel, its protect pairs and a page of kept lines, 
   const state = await fake(page, baseURL!);
   await page.goto(`/distil?section=clean&set=${SET.id}`);
   await expect(page.getByRole("table", { name: /Lines removed as close to a held-back query/ })).toBeVisible();
-  await expect(page.getByText(/passed this step 24 times in 100/)).toBeVisible();
+  await expect(page.getByText(/caught every copy of the 70 development queries/)).toBeVisible();
   await expect(page.getByRole("table", { name: /Lines 1 to 50 of 1,067/ })).toBeVisible();
   await flowFits(page, "a cleaned set");
   expect(state.posts).toEqual([]);

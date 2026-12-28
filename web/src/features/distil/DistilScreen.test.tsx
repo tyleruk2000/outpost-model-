@@ -157,7 +157,8 @@ it("shows a set left running by a stopped lab, with Resume", async () => {
 it("draws the funnel, the protect step's pairs and its limit, and a page of kept lines", async () => {
   mount({}, `/distil?section=clean&set=${SET.id}`);
   expect(await screen.findByRole("table", { name: /Lines removed as close to a held-back query/ })).toBeInTheDocument();
-  expect(screen.getByText(/passed this step 24 times in 100/)).toBeInTheDocument();
+  expect(screen.getByText(/caught every copy of the 70 development queries with one letter dropped, doubled or swapped/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/24 times in 100|24 in 100/);
   expect(screen.getByText(/Removed 9: 5 close to a test query, 4 close to a development query/)).toBeInTheDocument();
   const kept = await screen.findByRole("table", { name: /Lines 1 to 50 of 1,067/ });
   expect(within(kept).getAllByRole("row").length).toBeGreaterThan(1);

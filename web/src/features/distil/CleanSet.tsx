@@ -18,11 +18,12 @@ import { funnelFlow } from "./distilFlow";
 import { Refusal, Status, useFocusOn } from "./parts";
 
 /**
- * Measured in phase 2's review on copies planted in the 70 development queries (design, "the protect
- * threshold is lowered to 0.6"): of the copies with one word swapped for a synonym from a hand-made
- * list, 24 per cent were missed at 0.6 (60 per cent at 0.7). The test queries were not used.
+ * What the protect step was measured to catch, on copies planted in the 70 development queries only, as
+ * `server/tests/test_distil_funnel.py` recomputes it (`test_the_protect_threshold_measured_on_planted_copies_of_development_queries`).
+ * The share of one-word synonym copies it missed is not said: the hand-made synonym list it was measured on is not
+ * kept, so no test can recompute it (phase 5).
  */
-export const SYNONYM_MISSED = "When the lesson was built, copies of the development queries with one word swapped for a synonym from a hand-made list passed this step 24 times in 100 at a three-letter threshold of 0.6";
+export const PROTECT_MEASURED = "At its three-letter threshold of 0.6 it caught every copy of the 70 development queries with one letter dropped, doubled or swapped, and every copy with a word added at either end (the lab's tests recompute both)";
 
 export function CleanSetSection({ set, testN }: { set: SetRecord | null; testN: number }) {
   if (!set) return <Empty title="No set chosen" hint="Write a set in section 4, or choose one under Kept here." />;
@@ -69,7 +70,7 @@ function Protect({ funnel }: { funnel: Funnel }) {
       Removed {funnel.leakage.removed}: {funnel.leakage.test} close to a test query, {funnel.leakage.dev} close to a development query, {funnel.leakage.outside} close to an outside-task string.
       A line counts as close when it shares at least {String(threshold ?? "the threshold")} of its three-letter pieces, or 0.8 of its words, with a protected query.
     </p>
-    <p className="dl-warn">The step compares letters and words, not meanings. {SYNONYM_MISSED}: a line that says the same thing in other words gets through.</p>
+    <p className="dl-warn">The step compares letters and words, not meanings. {PROTECT_MEASURED}. A line that says the same thing in other words can still get through.</p>
     {pairs.length > 0 && <TableScroll label="Lines removed as close to a held-back query">
       <table className="data-table teaching-table">
         <caption>Lines removed as close to a held-back query, with the query they were close to</caption>
