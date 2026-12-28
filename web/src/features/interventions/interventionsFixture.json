@@ -31,9 +31,9 @@
  },
  "check": {
   "source": {
-   "run_id": "c80f8c818d41",
+   "run_id": "2a0915ca1423",
    "step": 40,
-   "revision": "9b7bef7ca43e98093f5be52eeceb1c492638a3d07422c5190ba398ae4f5b2d5c",
+   "revision": "5b359808f88e6c4a6ece155c2cab1d1b19b506b593bcb2750cf73804576e044c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -219,14 +219,15 @@
    "multiply_adds": 21046272,
    "max_runs": 2048,
    "max_multiply_adds": 400000000000,
+   "probe": false,
    "estimate": null
   }
  },
  "check_refused": {
   "source": {
-   "run_id": "c80f8c818d41",
+   "run_id": "2a0915ca1423",
    "step": 40,
-   "revision": "9b7bef7ca43e98093f5be52eeceb1c492638a3d07422c5190ba398ae4f5b2d5c",
+   "revision": "5b359808f88e6c4a6ece155c2cab1d1b19b506b593bcb2750cf73804576e044c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -347,9 +348,9 @@
  },
  "suggest": {
   "source": {
-   "run_id": "c80f8c818d41",
+   "run_id": "2a0915ca1423",
    "step": 40,
-   "revision": "9b7bef7ca43e98093f5be52eeceb1c492638a3d07422c5190ba398ae4f5b2d5c",
+   "revision": "5b359808f88e6c4a6ece155c2cab1d1b19b506b593bcb2750cf73804576e044c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -440,7 +441,7 @@
    },
    "candidates": 20,
    "threshold": 1.0,
-   "seconds": 0.059799375012516975,
+   "seconds": 0.0024343342520296574,
    "threads": 6
   }
  },
@@ -450,7 +451,7 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.12594116711989045,
+  "elapsed_seconds": 0.022605125326663256,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": true
  },
@@ -467,15 +468,15 @@
   "stage": "one head by position",
   "done": 92,
   "total": 92,
-  "elapsed_seconds": 0.6051265001296997,
+  "elapsed_seconds": 0.04497679229825735,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.99356550024822,
+  "kept_seconds": 119.99875695817173,
   "result": {
    "source": {
-    "run_id": "c80f8c818d41",
+    "run_id": "2a0915ca1423",
     "step": 40,
-    "revision": "9b7bef7ca43e98093f5be52eeceb1c492638a3d07422c5190ba398ae4f5b2d5c",
+    "revision": "5b359808f88e6c4a6ece155c2cab1d1b19b506b593bcb2750cf73804576e044c",
     "format": "checkpoint"
    },
    "architecture": {
@@ -660,7 +661,8 @@
     "runs": 102,
     "multiply_adds": 21046272,
     "max_runs": 2048,
-    "max_multiply_adds": 400000000000
+    "max_multiply_adds": 400000000000,
+    "probe": false
    },
    "maps": {
     "resid": {
@@ -1144,7 +1146,9 @@
       0.806612609676539,
       0.00015130966177159816
      ]
-    ]
+    ],
+    "probe": null,
+    "probe_reason": "not_copying"
    },
    "reverse": [],
    "ablations": [
@@ -1175,9 +1179,9 @@
    ],
    "conditions": {
     "threads": 6,
-    "load_before": 43.18017578125,
-    "load_after": 43.18017578125,
-    "seconds": 0.49898712523281574,
+    "load_before": 10.92236328125,
+    "load_after": 10.92236328125,
+    "seconds": 0.023546333890408278,
     "torch": "2.15.0",
     "training_running": {
      "at_start": false,
@@ -1187,15 +1191,15 @@
   }
  },
  "saved": {
-  "id": "a1d727189d014cd384cffd8a6660608b",
-  "made_at": "2026-12-28T15:10:23.805+00:00",
+  "id": "0f09336b50fb4416a45ea797c524ba63",
+  "made_at": "2026-12-28T19:15:11.843+00:00",
   "private": false,
-  "run_id": "c80f8c818d41",
+  "run_id": "2a0915ca1423",
   "step": 40,
   "format": "checkpoint",
   "positions": 8,
   "gap": 19.089929580688477,
-  "disk_bytes": 7066
+  "disk_bytes": 7123
  },
  "job_saved": {
   "ticket": "fixture-ticket-job_saved",
@@ -1203,39 +1207,39 @@
   "stage": "one head by position",
   "done": 92,
   "total": 92,
-  "elapsed_seconds": 0.6051265001296997,
+  "elapsed_seconds": 0.04497679229825735,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.92070429213345,
+  "kept_seconds": 119.9944740831852,
   "record": {
-   "id": "a1d727189d014cd384cffd8a6660608b",
-   "made_at": "2026-12-28T15:10:23.805+00:00",
+   "id": "0f09336b50fb4416a45ea797c524ba63",
+   "made_at": "2026-12-28T19:15:11.843+00:00",
    "private": false,
-   "run_id": "c80f8c818d41",
+   "run_id": "2a0915ca1423",
    "step": 40,
    "format": "checkpoint",
    "positions": 8,
    "gap": 19.089929580688477,
-   "disk_bytes": 7066
+   "disk_bytes": 7123
   }
  },
  "records": {
   "maps": [
    {
-    "id": "a1d727189d014cd384cffd8a6660608b",
-    "made_at": "2026-12-28T15:10:23.805+00:00",
+    "id": "0f09336b50fb4416a45ea797c524ba63",
+    "made_at": "2026-12-28T19:15:11.843+00:00",
     "private": false,
-    "run_id": "c80f8c818d41",
+    "run_id": "2a0915ca1423",
     "step": 40,
     "format": "checkpoint",
     "positions": 8,
     "gap": 19.089929580688477,
-    "disk_bytes": 7066
+    "disk_bytes": 7123
    }
   ],
   "kept": {
    "maps": 1,
-   "bytes": 7066,
+   "bytes": 7123,
    "max_maps": 100,
    "max_bytes": 26214400,
    "max_map_bytes": 262144
@@ -1384,9 +1388,9 @@
    }
   ],
   "conditions": {
-   "load_after": 43.18017578125,
-   "load_before": 43.18017578125,
-   "seconds": 0.49898712523281574,
+   "load_after": 10.92236328125,
+   "load_before": 10.92236328125,
+   "seconds": 0.023546333890408278,
    "threads": 6,
    "torch": "2.15.0",
    "training_running": {
@@ -1394,8 +1398,8 @@
     "at_start": false
    }
   },
-  "id": "a1d727189d014cd384cffd8a6660608b",
-  "made_at": "2026-12-28T15:10:23.805+00:00",
+  "id": "0f09336b50fb4416a45ea797c524ba63",
+  "made_at": "2026-12-28T19:15:11.843+00:00",
   "maps": {
    "head_by_position": [
     {
@@ -1845,6 +1849,7 @@
    "max_multiply_adds": 400000000000,
    "max_runs": 2048,
    "multiply_adds": 21046272,
+   "probe": false,
    "runs": 102
   },
   "private": false,
@@ -1908,6 +1913,8 @@
      0.00015130966177159816
     ]
    ],
+   "probe": null,
+   "probe_reason": "not_copying",
    "resid_difference": [
     [
      0.0,
@@ -1945,8 +1952,8 @@
   "source": {
    "format": "checkpoint",
    "private": false,
-   "revision": "9b7bef7ca43e98093f5be52eeceb1c492638a3d07422c5190ba398ae4f5b2d5c",
-   "run_id": "c80f8c818d41",
+   "revision": "5b359808f88e6c4a6ece155c2cab1d1b19b506b593bcb2750cf73804576e044c",
+   "run_id": "2a0915ca1423",
    "step": 40
   },
   "tokeniser": {
@@ -1959,13 +1966,13 @@
   ],
   "usable": true,
   "version": 1,
-  "digest": "2fb31151eb065b3745eea4f604471c37fa0263d7a32322f4619c31154210f7a8"
+  "digest": "dadb83420999525a2faae0b409c98d8757220eeb914ae3f1251a5cae0bd4ea6d"
  },
  "storage": [
   {
-   "id": "a1d727189d014cd384cffd8a6660608b",
-   "name": "Patching map of run c80f8c818d41 step 40, 8 positions, 2026-12-28 15:10",
-   "bytes": 7066,
+   "id": "0f09336b50fb4416a45ea797c524ba63",
+   "name": "Patching map of run 2a0915ca1423 step 40, 8 positions, 2026-12-28 19:15",
+   "bytes": 7123,
    "used_by": []
   }
  ],
@@ -1990,7 +1997,7 @@
   },
   "kept": {
    "maps": 1,
-   "bytes": 7066,
+   "bytes": 7123,
    "max_maps": 100,
    "max_bytes": 26214400,
    "max_map_bytes": 262144
@@ -2003,7 +2010,7 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.12505762465298176,
+  "elapsed_seconds": 0.022956749889999628,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": true
  },
@@ -2013,10 +2020,10 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.12883399985730648,
+  "elapsed_seconds": 0.023964958265423775,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.98884670808911
+  "kept_seconds": 119.99894787510857
  },
  "job_not_found": {
   "error": {
@@ -2035,12 +2042,12 @@
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
   "kept_seconds": 120.0,
-  "load_at_end": 43.18017578125,
+  "load_at_end": 10.92236328125,
   "cores": 12,
   "error": {
    "code": "intervention_timeout",
-   "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. Nothing was kept. When it stopped, the computer's load average was 43.2 on 12 cores. That is more work waiting to run than the computer has cores, so the map shared them with other work.",
-   "hint": "Patch again when the computer is less busy, or use a shorter pair or a smaller saved model."
+   "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. Nothing was kept. When it stopped, the computer's load average was 10.9 on 12 cores.",
+   "hint": "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."
   }
  },
  "job_failed": {
@@ -2049,10 +2056,10 @@
   "stage": "one head by position",
   "done": 92,
   "total": 92,
-  "elapsed_seconds": 0.4451014590449631,
+  "elapsed_seconds": 0.030919084325432777,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.98042500019073,
+  "kept_seconds": 119.99885483412072,
   "error": {
    "code": "intervention_failed",
    "message": "The patching map could not be finished.",

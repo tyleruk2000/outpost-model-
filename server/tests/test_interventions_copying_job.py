@@ -269,6 +269,97 @@ def test_shutting_down_while_the_saved_model_is_still_being_built_frees_the_slot
     assert not (folder / records.FOLDER).exists()
 
 
+# Section 6's third map: the probe inside a single pair's map job.
+
+
+def usable_anyway(monkeypatch):
+    """Let the barely trained run's pairs through the checks, with a margin gap of exactly 2:
+    the shares are then not about a model that copies, but every path past the checks runs.
+    (No default test can train a run that learns to copy: that takes minutes, `-m slow`.)"""
+    from dataclasses import replace
+
+    from modellab.interventions.metric import margin
+    from modellab.interventions.pairs import JudgedPair
+
+    real = job.judge_pair
+
+    def judged(pair, clean_logits, corrupted_logits, tokeniser):
+        found = real(pair, clean_logits, corrupted_logits, tokeniser)
+        a, b = pair.answers
+        good = margin(clean_logits, a, b)
+        return JudgedPair(tuple(replace(check, outcome="passed") for check in found.checks), (a, b), (False, False),
+                          (good, good - 2.0))
+
+    monkeypatch.setattr(job, "judge_pair", judged)
+
+
+def a_pair(lab, run, **pair):
+    written = copying.check_pair()
+    return {**saved(lab, run), "clean": written["clean"], "corrupted": written["corrupted"],
+            "clean_answer": written["clean_answer"], "corrupted_answer": written["corrupted_answer"], **pair}
+
+
+def test_a_map_of_a_written_pair_on_a_copying_run_draws_the_probe_beside_it(lab, copying_files, monkeypatch, models):
+    usable_anyway(monkeypatch)
+    body = a_pair(lab, copying_files[1])
+    checked = lab.client.post(f"{PREFIX}/check", json=body).json()
+    assert checked["usable"] is True and checked["plan"]["probe"] is True
+    started = lab.client.post(f"{PREFIX}/start", json=body)
+    assert started.status_code == 202, started.text
+    # The probe trains as the average's does, so the map takes the average's time limit.
+    assert started.json()["deadline_seconds"] == lab.app.state.interventions.average_deadline
+    done = finished(lab.client, started.json()["ticket"])
+    assert done["state"] == "ready", done
+    assert slot_free() and all(no_hooks(m) for m in models)
+    probe = done["result"]["readings"]["probe"]
+    assert done["result"]["readings"]["probe_reason"] is None
+    assert len(probe["accuracy"]) == 3 and all(len(row) == copying.PROMPT_LENGTH for row in probe["accuracy"])
+    assert probe["rows"] == done["result"]["maps"]["resid"]["rows"]
+    assert probe["position_labels"] == copying.position_labels() and probe["label_position"] == copying.CHANGED
+    assert probe["train"] == {"pairs": 1_500, "seed": 2} and probe["test"] == {"pairs": 400, "seed": 3}
+    assert probe["accuracy"][0][copying.CHANGED] == 1.0  # the letter's own embedding, in any model
+    assert (done["stage"], done["done"], done["total"]) == ("probe", 2 * copying.PROBE_STEPS, 2 * copying.PROBE_STEPS)
+    conditions = done["result"]["conditions"]
+    assert 0 < conditions["probe_seconds"] <= conditions["seconds"]
+    # The next map's estimate is scaled from the map's own time, without the probe's.
+    assert lab.app.state.interventions._last["seconds"] == pytest.approx(  # noqa: SLF001
+        conditions["seconds"] - conditions["probe_seconds"])
+    saved_map = lab.client.post(f"{PREFIX}/save", json={"ticket": done["ticket"]})
+    assert saved_map.status_code == 200, saved_map.text
+    kept = lab.client.get(f"{PREFIX}/records/{saved_map.json()['id']}").json()
+    assert kept["readings"]["probe"]["accuracy"] == probe["accuracy"]
+
+
+def test_a_pair_of_another_shape_on_a_copying_run_gets_no_probe_and_says_why(lab, copying_files, monkeypatch):
+    usable_anyway(monkeypatch)
+    body = a_pair(lab, copying_files[1], clean="\nabcdefgh|abc", corrupted="\nabzdefgh|abz",
+                  clean_answer="d", corrupted_answer="d")
+    body["corrupted_answer"] = "e"
+    checked = lab.client.post(f"{PREFIX}/check", json=body).json()
+    assert checked["plan"]["probe"] is False
+    started = lab.client.post(f"{PREFIX}/start", json=body).json()
+    assert started["deadline_seconds"] == lab.app.state.interventions.deadline  # no probe, so the map's own limit
+    done = finished(lab.client, started["ticket"])
+    assert done["state"] == "ready", done
+    readings = done["result"]["readings"]
+    assert readings["probe"] is None and readings["probe_reason"] == "other_shape"
+    assert "probe_seconds" not in done["result"]["conditions"]
+
+
+def test_a_map_on_a_run_not_trained_on_the_copying_text_gets_no_probe(lab, intervention_files, monkeypatch):
+    for part in ("runs", "datasets", "tokenisers"):
+        copytree(intervention_files[0] / part, lab.data_dir / part, dirs_exist_ok=True)
+    body = {**saved(lab, intervention_files[1], FINAL), "clean": "ab cab a", "corrupted": "ab cab c",
+            "confirm_private": True}
+    started = lab.client.post(f"{PREFIX}/start", json=body).json()
+    assert started["deadline_seconds"] == lab.app.state.interventions.deadline
+    done = finished(lab.client, started["ticket"])
+    assert done["state"] == "ready", done
+    assert done["result"]["usable"] is True  # the pair `test_interventions_job.py` maps on this run
+    readings = done["result"]["readings"]
+    assert readings["probe"] is None and readings["probe_reason"] == "not_copying"
+
+
 # The run that learns to copy: minutes of training, so `-m slow`.
 
 

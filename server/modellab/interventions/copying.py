@@ -149,6 +149,36 @@ def _pairs(rng: random.Random, count: int, exclude: set[str]) -> list[WrittenPai
     return found
 
 
+def written_shape(clean: str, corrupted: str) -> bool:
+    """Whether two prompts have the shape of a written pair: a newline, 8 different letters,
+    the bar and the first 3 again, the corrupted prompt the same but for its fourth letter,
+    which is a letter not in the clean line. Only for such a pair does a position mean what
+    it means in the probe's training pairs, so only beside its maps is the probe drawn."""
+    head = len(LEAD)
+    if len(clean) != PROMPT_LENGTH or len(corrupted) != PROMPT_LENGTH:
+        return False
+
+    def letters(prompt: str) -> str | None:
+        first = prompt[head:head + PAIR_LETTERS]
+        if (prompt[:head] != LEAD or prompt[head + PAIR_LETTERS] != BAR or prompt[head + PAIR_LETTERS + 1:] != first[:COPIED]
+                or not set(first) <= set(LETTERS) or len(set(first)) != PAIR_LETTERS):
+            return None
+        return first
+
+    a, b = letters(clean), letters(corrupted)
+    if a is None or b is None:
+        return False
+    differs = [i for i in range(PAIR_LETTERS) if a[i] != b[i]]
+    return differs == [CHANGED_LETTER] and b[CHANGED_LETTER] not in a
+
+
+def position_labels() -> list[str]:
+    """What each position of a written pair holds: "line start", "letter 1" … "bar", "copy 1" …"""
+    return (["line start"] * len(LEAD)
+            + [f"letter {i + 1}" + (" (changed)" if i == CHANGED_LETTER else "") for i in range(PAIR_LETTERS)]
+            + ["bar"] + [f"copy {i + 1}" for i in range(COPIED)])
+
+
 def written_pairs(seed: int, count: int, *, exclude: set[str] | None = None) -> list[WrittenPair]:
     """`count` written pairs for `seed`, none of whose prompts is in `exclude` or repeated."""
     return _pairs(random.Random(f"copying-pairs-{seed}"), count, set(exclude or ()))
