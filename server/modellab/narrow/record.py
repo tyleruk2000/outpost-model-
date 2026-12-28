@@ -99,7 +99,22 @@ def measured_before() -> dict:
             "sums_recorded_at": sums["recorded_at"]}
 
 
-def reduce(final: dict) -> dict:
+DEVELOPMENT = Path(__file__).parents[2] / "tests" / "fixtures" / "narrow" / "development.json"
+
+
+def development_summary(development: dict) -> dict:
+    """Each candidate's seeds on the development cases: right held and free, of how many, the time and the load."""
+    by_candidate: dict = {}
+    for entry in development["runs"]:
+        last = entry["curve"][-1]
+        by_candidate.setdefault(entry["candidate"], []).append({
+            "seed": entry["seed"], "dev_held": last["dev_held"], "dev_free": last["dev_free"], "dev_n": last["dev_n"],
+            "seconds": entry["wall_seconds"], "threads": entry["threads"], "load_1m": entry["load_before"]["load_1m"],
+            "load_after_1m": entry["load_after"]["load_1m"], "peak_memory_bytes": entry["peak_memory_bytes"]})
+    return by_candidate
+
+
+def reduce(final: dict, development: dict | None = None) -> dict:
     """What the page shows of the recorded run: counts and intervals, never a test item's text or outcome."""
     test = final["test"]
     run_record = final["run"]
@@ -126,6 +141,7 @@ def reduce(final: dict) -> dict:
         "reads": 1,
         "measured": final["measured"],
         "before": measured_before(),
+        "development": development_summary(development or json.loads(DEVELOPMENT.read_text(encoding="utf-8"))),
     }
 
 
