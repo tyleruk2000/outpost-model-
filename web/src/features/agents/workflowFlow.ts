@@ -176,7 +176,7 @@ export function workflowFlow(record: RunRecord, overviewRoutes: Record<string, {
     node.state = stage.state === "running" ? (stage.kind === "approval" && record.state === "waiting" ? "waiting" : "running") : stage.state;
     node.stateNote = stage.source === "replayed" && stage.state === "done" ? "Replayed from the journal"
       : stage.source === "refused" ? "Refused: its inputs changed"
-        : stage.state === "running" && stage.kind === "approval" && record.state === "waiting" ? "Waiting for you to approve or reject it, below"
+        : stage.state === "running" && stage.kind === "approval" && record.state === "waiting" ? "Yours to approve or reject, below"
           // A stage's own words on why it ended as it did (a gate's verdict, the route chosen, the review's, the tally's);
           // a tool stage's are its idempotency key, which its detail shows.
           : stage.kind !== "tool" && stage.detail ? stage.detail : undefined;

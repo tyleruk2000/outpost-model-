@@ -143,7 +143,7 @@ it("keeps a real approval waiting, focuses it, and writes only when approved", a
   const heading = await screen.findByRole("heading", { name: "This run is waiting for your approval" });
   await waitFor(() => expect(heading).toHaveFocus());
   expect(screen.getByText(`write_run_note(${JSON.stringify(approval.approval!.arguments)})`)).toBeVisible();
-  expect(box("You. Waiting for your approval. Waiting. Waiting for you to approve or reject it, below.")).toBeInTheDocument();
+  expect(box("You. Waiting for your approval. Waiting. Yours to approve or reject, below.")).toBeInTheDocument();
   const run = screen.getByRole("group", { name: /^The steps of this run: / });
   expect(within(run).getByRole("button", { name: /^Tool\. The code writes the line\. Not started\./ })).toBeInTheDocument();
   expect(screen.getByText("A run is waiting for your approval.")).toBeVisible();

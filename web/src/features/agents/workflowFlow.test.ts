@@ -131,7 +131,7 @@ describe("a recorded run", () => {
 
   it("an approval waits for the person, and its later steps may still come", () => {
     const flow = workflowFlow(runs.approval_waiting!, routes);
-    expect(node(flow, "approve")).toMatchObject({ kind: "person", state: "waiting", stateNote: "Waiting for you to approve or reject it, below" });
+    expect(node(flow, "approve")).toMatchObject({ kind: "person", state: "waiting", stateNote: "Yours to approve or reject, below" });
     expect(node(flow, "approve").figures).toBeUndefined();
     expect(state(flow, "write")).toBe("not_started");
     expect(state(flow, "check")).toBe("not_started");
