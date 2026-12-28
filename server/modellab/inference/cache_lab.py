@@ -346,13 +346,16 @@ def first_and_second(model: GPT, prompt: list[int], *, lengths: list[int] | None
     with, without...) so both ways share any drift in the machine's speed.
 
     `prompt` is cut to each length from its start, so every length reads the same text.
-    One warm-up of each way comes first, at the first length, kept and marked.
+    Each length starts with one warm-up of each way, kept and marked: on MPS the first
+    call after the length changes was slower than the ones after it, even with that
+    length already run once in the process (review, 28 December 2026), and one slow
+    repetition would widen the range the verdict reads.
     """
     _refuse_without_mask(model)
     lengths = lengths or prompt_lengths(model.config.block_size)
     if len(prompt) < max(lengths):
         raise ValueError(f"Section 2 needs a prompt of at least {max(lengths)} tokens, not {len(prompt)}.")
-    plan = [(lengths[0], True)] + [(length, False) for length in lengths for _ in range(repetitions)]
+    plan = [(length, warmup) for length in lengths for warmup in [True] + [False] * repetitions]
     rows = []
     for length, warmup in plan:
         for use_cache in (True, False):

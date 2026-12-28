@@ -776,7 +776,12 @@ measured)**.
      dicts: every raw repetition with `warmup` marked and `load_before`/`load_after`
      (`edge.host.load_average`, the only edge piece phase 1 needed), a `machine` entry
      (device, PyTorch threads, `os.cpu_count()`, version) and a summary computed by the
-     pure functions. One warm-up of each way per job (in section 2, at the first length).
+     pure functions. One warm-up of each way per job; in section 2, one at every length
+     **(review, 28 December 2026)**: on MPS (random Medium, load about 50) the first
+     kept repetition after the length changed was slower than the median of the rest in
+     15 of 15 cached prefills over three passes in one process (1.1 to 5.4 times), so
+     not a first-time-for-this-shape cost; on the CPU no such pattern showed. One slow
+     repetition widens the range the verdict reads.
    - Pure functions, each tested against hand-worked values: `median`, `spread`,
      `overlap_verdict` (ranges overlap, touching included: "no difference this machine
      could measure"; otherwise the ratio of the medians, uncached over cached),
@@ -792,7 +797,14 @@ measured)**.
      same reply and the sampled-settings comparison could not have caught a wrong draw;
      a test now holds that two seeds part. Tokens equal `sampling.generate`'s for greedy,
      temperature 0.9, and temperature 1.3 with top-k 5, cached and not. The 1e-5 bound
-     on the worst gap stands (measured below: at most 1.5e-6 on Medium).
+     on the worst gap stands (measured below: at most 1.5e-6 on Medium). **(review, 28
+     December 2026)** With the tests' token table (standard deviation 0.05, largest
+     logits 3 to 5.5), section 3 at `P` = 8 to the full context, vocabulary 100: worst
+     gap 1.2e-6 Tiny, 1.9e-6 Small, 3.8e-6 Medium on the CPU at one thread and at four,
+     and 1.2e-6, 2.4e-6, 3.8e-6 on MPS; tokens equal throughout. The gap grows with the
+     logits' size, so a trained run's may be larger; the page shows it as measured. Keys
+     and values before `p`, and layer 0's after it, were `torch.equal` on all three
+     presets on the CPU at one and four threads and on MPS (asserted on the CPU only).
    - **Measured worst cases, in process, random weights, vocabulary 100, `R` = 5 and a
      warm-up, on the owner's Mac (Mac14,5, 12 hardware threads, PyTorch 2.15.0), 28
      December 2026, 1-minute load average 36 to 42 at one thread and 36 to 50 at four (other agents' work).**

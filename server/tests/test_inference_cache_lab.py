@@ -12,6 +12,7 @@ import torch
 from torch import nn
 
 from modellab.inference import cache_lab
+from modellab.inspect.model_prompt_forward import forward_macs
 from modellab.kinds.memory import gpt_memory
 from modellab.model.gpt import GPT, PRESETS, GPTConfig
 from modellab.model.sampling import generate
@@ -130,6 +131,17 @@ def test_multiply_adds_match_the_linear_layers_the_model_runs(use_mlp):
     assert first == {"linear": worked["linear"], "head": worked["head"]}
     worked = cache_lab.multiply_adds(model.config, new_positions=1, keys=9)
     assert second == {"linear": worked["linear"], "head": worked["head"]}
+
+
+@pytest.mark.parametrize("preset", sorted(PRESETS))
+@pytest.mark.parametrize("use_mlp", [True, False])
+def test_multiply_adds_agree_with_the_labs_own_estimate(preset, use_mlp):
+    # `inspect/model_prompt_forward.forward_macs` is the estimate behind the lab's work
+    # limits; the lesson's count must not drift from it.
+    config = GPTConfig(vocab_size=97, **PRESETS[preset], use_mlp=use_mlp)
+    for new_positions, keys in ((config.block_size, config.block_size), (1, 9), (5, 40), (1, config.block_size)):
+        assert cache_lab.multiply_adds(config, new_positions=new_positions, keys=keys)["total"] == forward_macs(
+            config, keys, keys - new_positions)
 
 
 def test_prompt_lengths_are_powers_of_two_from_8_and_the_context_less_2():
@@ -271,12 +283,14 @@ def test_first_and_second_against_prompt_length():
     result = cache_lab.first_and_second(model, prompt(64), repetitions=2)
     assert result["lengths"] == [8, 16, 32, 62]
     rows = result["rows"]
-    # One warm-up of each way at the first length, then two of each way at every length,
-    # interleaved: cached, uncached, cached, uncached.
-    assert [(row["length"], row["cache"], row["warmup"]) for row in rows[:6]] == [
-        (8, True, True), (8, False, True), (8, True, False), (8, False, False), (8, True, False), (8, False, False),
-    ]
-    assert len(rows) == 2 + 4 * 2 * 2
+    # At every length one warm-up of each way, then two of each way, interleaved:
+    # cached, uncached, cached, uncached.
+    for start, length in zip(range(0, len(rows), 6), [8, 16, 32, 62], strict=True):
+        assert [(row["length"], row["cache"], row["warmup"]) for row in rows[start:start + 6]] == [
+            (length, True, True), (length, False, True), (length, True, False), (length, False, False),
+            (length, True, False), (length, False, False),
+        ]
+    assert len(rows) == 4 * (1 + 2) * 2
     for row in rows:
         P = row["length"]
         assert row["positions"] == ([P, 1] if row["cache"] else [P, P + 1])
