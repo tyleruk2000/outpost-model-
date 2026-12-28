@@ -1156,6 +1156,86 @@ Each is one builder and one reviewer, shippable and testable alone.
    a saved call is never sent; the order makes every finished case complete; stop after the
    call in flight; resume sends only unsaved calls; restart reads `interrupted`; the bounds
    refuse; machine load recorded; no Ollama contact from planning or reading.
+
+   **As built (28 December 2026, not yet reviewed).** `server/modellab/evaluation/`
+   `request.py`, `store.py`, `plan.py`, `runner.py`, `judge.py`, `report.py`; tests
+   `test_evaluation_store.py`, `_plan.py`, `_runner.py`, `_judge.py`, `_report.py`, all
+   against `tests/fakes/ollama.py` (`FakeOllama` in an `httpx.MockTransport`) and, for the
+   time limit through a real socket and the Gateway's watchdog, `tests/ollama_loopback.py`.
+   Nothing is wired into `app.py` yet, so nothing starts a run; no `MODELLAB_*` variable
+   was added.
+   - **Request and key.** A scoring body is the system text, each worked example as a user
+     and an assistant turn, then the question; `think: false`; options `num_ctx` 2048,
+     `num_predict` (256, or 128, 384, 512), `seed`, `temperature`. A judge body is one user
+     turn, `num_ctx` 4096, `num_predict` 8, and for the pair prompt `format` =
+     `request.PAIR_SCHEMA`. `request.key` follows `gateway/request.py`'s rules with `format`
+     added; a test asserts equal keys and equal bytes for every starter prompt × seed ×
+     temperature body the gateway accepts, and for hand-made ones (`{}` against no
+     options, `1` against `1.0`).
+   - **Store.** One file per reply as the table above says, `{v, key, model, digest, reply,
+     reply_sha256, fields, wall_ms, at}`, written whole and durably through `safefs`; a
+     temporary file a crash left is removed when the store next counts itself (a scan on
+     first use, then kept in memory); a file that is not JSON, names another key, or whose
+     text no longer matches its SHA-256 is not used, so the call is sent again and
+     replaces it; a link is never followed. `put` answers `kept`, `too-large` (64 KiB) or
+     `full`. Decision: the plan refuses when its unsaved calls would pass 20,000 replies or
+     the store is already at 200 MiB (it does not guess reply sizes); a reply that would
+     pass 200 MiB mid-run is scored, not kept, and ends the run `failed` with Resume
+     offered. `delete(keys)` and `clear()`; "one set's replies" are the keys in that set's
+     runs' results, which phase 3's deletion kind gathers.
+   - **Plan.** `plan.make(set, spec, digests, store, timings)`; spec `{kind: "score",
+     models, prompts, seeds, temperature, cases: "tuning" | "held-out" | "both" | [ids],
+     first?, num_predict?}` (`first` is "Score 10 cases": the first n of the part in the
+     set's order). Planning sends nothing: it takes the digests last listed. **Start lists
+     the models again** (by the press) and plans with the digests now, so a model Ollama
+     no longer lists is refused by name and a changed digest makes new calls. `summary()`
+     gives calls, saved, to send, the estimate (or "not known") and every refusal by field.
+   - **The leak rule.** `plan.leaks` refuses a number case whose answer is a number in the
+     system text of a prompt in the plan (the phase 1 review's 42), naming the case and the
+     prompt, for any set loaded, written or edited; the shipped set has none (tested). The
+     worked examples are not checked: the `leaky` prompt's leak there is the lesson.
+   - **The model slot.** Checked in the code: there is no lab-wide slot (the training
+     worker's `auxiliary_operation` lease is for native children; the knowledge-base work
+     lease is that lab's own and covers all its work, not only its Ollama calls).
+     `runner.ollama_work(...)` reads each feature's own accessor: `AgentsLab.active()`,
+     `ActorHost.held()`, `Gateway.busy()`, the gateway experiments' `running()`,
+     `KnowledgeService.busy()` and `OutpostChat.active()` (the last three beyond the
+     design's list, so a Recorder comparison or a knowledge-base answer also refuses a
+     start). Phase 3 passes it as `others`. Each sent call records `other_ollama_work`.
+   - **Runner.** As the design states, plus: calls that end `refused`, `server_error`,
+     `too_large` or `bad_reply` are recorded and not scored, and do not count toward the
+     three in a row; a call read from the store has `wall_ms` null; `results.jsonl` lines are
+     appended without an fsync each (the reply itself is durable, and a line a crash lost
+     is read from the store by Resume); at most 200 runs are kept, refused at Start, never
+     trimmed. Resume plans again from the set as it is now, with the same settings. The
+     thread is named `evaluation-run`; `evaluation-` joins `reset_data.WRITER_PREFIXES` in
+     phase 3 with the wiring.
+   - **Judge.** Spec `{kind: "judge", source_run, model, prompts?, replies? (2 to 60),
+     pairs? (0 to 15), seeds? ([1, 2]), temperature? (0.7), sample_seed? (0)}`. A set may
+     keep its own `judge_prompts` (at most 6, `{id, kind, inverted, text}`, checked by
+     `judge.check_prompts`; `cases.check` does not read that field yet, so phase 3's set
+     routes must call it); without them the four shipped ones are used. Pairs come from
+     cases with a right and a not-right reply (tolerant scorer) anywhere in the run, so the
+     two replies may be of different prompts or seeds. The judged sample may hold two
+     replies of one case (two prompts); the page's unit for its rates is replies.
+   - **Report.** `score_report(set, [(record, lines)…], scorer="tolerant", focus=(),
+     simulations=True)` and `judge_report(record, lines, judge_prompts)`. A setting is
+     model, prompt and temperature; every interval takes one outcome per case at the
+     setting's smallest seed, over the cases every setting has finished (a test asserts
+     `n` is cases, not calls, at three seeds). Text cases are scored by exact text whatever
+     number scorer is chosen. The bootstrap with its 2,000 values, the paired case
+     bootstrap, the coin runs and the power curve are made only for the (up to two) settings
+     in `focus`; optimism only with `simulations`. Judge statements are ids with their
+     counts (`lenient`, `self-disagreement`, `wording-not-turned`, `first-both`,
+     `second-both`, `order-unchanged`), each only when the counts show it; the wording test
+     pairs an inverted prompt with the plain one that has the same `{reference}`. Measured
+     on the owner's Mac at a load average of about 50 on 12 cores: 200 cases × 6 prompts × 5
+     seeds with two settings in focus, 0.66 to 0.89 s, inside the design's 1 s, so no draws
+     were reduced (a quiet machine was not available to measure).
+   - **Left to phase 3 and later**: routes, `app.py` wiring and `stop_services` (the lab has
+     `shutdown()`), set storage (`sets/<id>.json`) and `held_out_looks`, the deletion kind,
+     reset prefix, Storage row, the fixture; **Ask again**; the one-resample step-through and
+     cases needed for typed rates (both straight from `stats.py` in a route).
 3. **Routes, deletion, storage, fixture** (server). `routes.py`, `app.py`, deletion kind,
    reset, Storage row, `evaluationFixture.json` and its drift test, the 3.13 suite run.
 4. **The screen, first half** (web). Shell, nav, flow diagram (on `lab-e5i`'s component if
