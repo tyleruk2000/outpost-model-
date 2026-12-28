@@ -129,10 +129,10 @@ describe("the paired sentences", () => {
   });
 
   it("names the setting right more often, and what that does not show", () => {
-    expect(pairedWords("a-more", names)).toBe("Prompt A was right more often than Prompt B on these cases. That is these cases only; it says nothing about cases of another kind.");
-    expect(pairedWords("b-more", names)).toBe("Prompt B was right more often than Prompt A on these cases. That is these cases only; it says nothing about cases of another kind.");
+    expect(pairedWords("a-more", names)).toBe("On these cases, Prompt A was right more often than Prompt B. That is these cases only; it says nothing about cases of another kind.");
+    expect(pairedWords("b-more", names)).toBe("On these cases, Prompt B was right more often than Prompt A. That is these cases only; it says nothing about cases of another kind.");
     expect(pairedWords("a-more", { ...names, unit: "seeds", of: "run of this task" })).toBe(
-      "Prompt A was right more often than Prompt B on these runs of this task. That is this one task at these settings; it says nothing about other tasks.",
+      "On these runs of this task, Prompt A was right more often than Prompt B. That is this one task at these settings; it says nothing about other tasks.",
     );
   });
 
@@ -163,7 +163,8 @@ describe("the wording rules", () => {
     }
   });
 
-  it("starts each sentence with a capital letter or a count", () => {
+  it("starts each sentence with a capital letter or a count, whatever the settings' names", () => {
+    for (const verdict of VERDICTS) expect(pairedWords(verdict, { a: "steps", b: "template", unit: "cases", of: "case" })).toMatch(/^[A-Z]/);
     for (const sentence of everySentence()) expect(sentence, sentence).toMatch(/^[A-Z0-9]/);
   });
 });

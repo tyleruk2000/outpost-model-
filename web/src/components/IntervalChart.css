@@ -1,0 +1,267 @@
+/* Intervals as rows (IntervalChart.tsx). Values from tokens.css only; positions along the
+   axis come from the data. Rows stack (label, axis, values, note) in a narrow frame and at
+   a large text size; where the frame has room for them, the label, axis and values share
+   one line. The container query is in rem, so twice the text size needs twice the room. */
+
+.interval-chart {
+  container: interval-chart / inline-size;
+  /* The axis is inset by half a dot and its ring at each end, so a dot or an equal-ends
+     mark at 0 or 1 stays inside the chart's frame. */
+  --interval-chart-inset: calc(var(--chart-dot) * 1.5 + var(--chart-line));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.interval-chart__caption {
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.interval-chart__plot {
+  min-inline-size: 0;
+  border-radius: var(--radius-md);
+}
+
+.interval-chart__plot:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--space-1);
+}
+
+.interval-chart__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.interval-chart__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "label" "track" "value" "note";
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.interval-chart__row[data-current="true"] {
+  background: var(--surface-selected);
+}
+
+.interval-chart__axis {
+  padding-block: 0;
+}
+
+.interval-chart__axis > span:first-child {
+  grid-area: label;
+}
+
+.interval-chart__axis > span:last-child {
+  grid-area: value;
+}
+
+.interval-chart__axis > span:empty {
+  display: none;
+}
+
+.interval-chart__label {
+  grid-area: label;
+  min-inline-size: 0;
+  color: var(--ink-1);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.interval-chart__ticks {
+  grid-area: track;
+  margin-inline: var(--interval-chart-inset);
+  position: relative;
+  block-size: calc(var(--text-xs) * var(--leading-normal));
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.interval-chart__tick {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.interval-chart__tick:first-child {
+  transform: none;
+}
+
+.interval-chart__tick:last-child {
+  transform: translateX(-100%);
+}
+
+.interval-chart__track {
+  grid-area: track;
+  margin-inline: var(--interval-chart-inset);
+  position: relative;
+  block-size: var(--space-6);
+  min-inline-size: 0;
+}
+
+.interval-chart__grid,
+.interval-chart__zero {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--line-width);
+  background: var(--chart-grid);
+}
+
+.interval-chart__zero {
+  inline-size: var(--chart-line);
+  background: var(--chart-axis);
+  transform: translateX(-50%);
+}
+
+/* The 95% interval: a thick solid bar, the dot on its middle line. */
+.interval-chart__bar {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  block-size: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--series-1);
+}
+
+/* A second method's interval: thinner, outlined, under the first. */
+.interval-chart__bar--second {
+  inset-block-start: calc(var(--space-2) + var(--space-3) + var(--space-2));
+  block-size: var(--space-2);
+  border: var(--chart-line) solid var(--series-2);
+  background: var(--surface-panel);
+  box-sizing: content-box;
+  transform: translateX(calc(var(--chart-line) * -1));
+}
+
+/* Equal ends: a short upright mark at that value, so the interval is still seen. */
+.interval-chart__bar--equal,
+.interval-chart__bar--second.interval-chart__bar--equal {
+  min-inline-size: var(--chart-line);
+  transform: translateX(-50%);
+}
+
+.interval-chart__point {
+  position: absolute;
+  inset-block-start: calc(var(--space-2) + var(--space-3) / 2);
+  inline-size: calc(var(--chart-dot) * 3);
+  block-size: calc(var(--chart-dot) * 3);
+  border-radius: var(--radius-round);
+  background: var(--ink-1);
+  box-shadow: 0 0 0 var(--chart-line) var(--surface-panel);
+  transform: translate(-50%, -50%);
+}
+
+.interval-chart__value {
+  grid-area: value;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.interval-chart__aside {
+  color: var(--ink-2);
+}
+
+.interval-chart__note {
+  grid-area: note;
+  min-inline-size: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.interval-chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.interval-chart__key li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.interval-chart__swatch {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.interval-chart__swatch--point {
+  inline-size: calc(var(--chart-dot) * 3);
+  block-size: calc(var(--chart-dot) * 3);
+  border-radius: var(--radius-round);
+  background: var(--ink-1);
+}
+
+.interval-chart__swatch--bar {
+  background: var(--series-1);
+}
+
+.interval-chart__swatch--second {
+  block-size: var(--space-2);
+  border: var(--chart-line) solid var(--series-2);
+  background: var(--surface-panel);
+}
+
+.interval-chart__swatch--zero {
+  inline-size: var(--chart-line);
+  block-size: var(--space-5);
+  border-radius: 0;
+  background: var(--chart-axis);
+}
+
+.interval-chart__source {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.interval-chart__empty {
+  color: var(--ink-3);
+}
+
+.interval-chart__cell-label {
+  min-inline-size: 16ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.interval-chart__cell-note {
+  min-inline-size: 28ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@container interval-chart (min-width: 40rem) {
+  .interval-chart__row {
+    grid-template-columns: minmax(6rem, 1fr) minmax(10rem, 2fr) minmax(9rem, 1fr);
+    grid-template-areas: "label track value" "note note note";
+  }
+
+  .interval-chart__axis > span:empty {
+    display: block;
+  }
+}

@@ -133,9 +133,9 @@ export function pairedWords(verdict: PairedVerdict, { a, b, unit, of }: PairedNa
   const units = plural(of, 2);
   switch (verdict) {
     case "a-more":
-      return `${a} was right more often than ${b} on these ${units}. ${pairedLimit(unit)}`;
+      return `On these ${units}, ${a} was right more often than ${b}. ${pairedLimit(unit)}`;
     case "b-more":
-      return `${b} was right more often than ${a} on these ${units}. ${pairedLimit(unit)}`;
+      return `On these ${units}, ${b} was right more often than ${a}. ${pairedLimit(unit)}`;
     case "cannot-tell":
       return `On these ${units} this comparison cannot tell ${a} and ${b} apart. That does not show they are the same.`;
     case "edge":
