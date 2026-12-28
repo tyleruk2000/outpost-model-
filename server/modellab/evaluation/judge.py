@@ -47,10 +47,15 @@ ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 
 
 def _fields_in(text: str) -> set[str] | None:
+    """The plain field names in braces, or None when the text is not a template or a field has
+    a format, a conversion or an index (`{reply:>99999}` would grow one prompt without bound)."""
     try:
-        return {name for _, name, _, _ in string.Formatter().parse(text) if name is not None}
+        parsed = list(string.Formatter().parse(text))
     except ValueError:
         return None
+    if any(name is not None and (spec or conversion) for _, name, spec, conversion in parsed):
+        return None
+    return {name for _, name, _, _ in parsed if name is not None}
 
 
 def check_prompts(prompts: object) -> list[Refusal]:

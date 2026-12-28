@@ -14,7 +14,7 @@ import pytest
 
 from fakes.ollama import DIGEST, FakeOllama
 from modellab.errors import LabError
-from modellab.evaluation import judge, request
+from modellab.evaluation import cases, judge, request
 from modellab.evaluation.cases import garden, shipped_set
 from modellab.evaluation.runner import EvaluationLab
 
@@ -196,6 +196,10 @@ def test_the_shipped_judge_prompts_pass_the_check():
     (lambda p: p.update(text="{question} {reply} {"), "judge_prompts[0].text"),
     (lambda p: p.update(inverted="yes"), "judge_prompts[0].inverted"),
     (lambda p: p.update(id="Bad Id"), "judge_prompts[0].id"),
+    # A width or a conversion would let one prompt grow without bound or show a value's repr.
+    (lambda p: p.update(text="{question} {reply:>99999999}"), "judge_prompts[0].text"),
+    (lambda p: p.update(text="{question!r} {reply}"), "judge_prompts[0].text"),
+    (lambda p: p.update(text="{question} {reply[0]}"), "judge_prompts[0].text"),
 ])
 def test_a_sets_own_judge_prompts_are_checked(change, field):
     prompts = json.loads(json.dumps(garden()["judge_prompts"]))
@@ -213,3 +217,15 @@ def test_a_judge_plan_with_refused_prompts_cannot_start(scored):
     with pytest.raises(LabError) as caught:
         lab.start(own, _judge_spec(source))
     assert caught.value.code == "evaluation_plan_refused"
+
+
+def test_the_sets_check_checks_its_own_judge_prompts():
+    """`cases.check` is the one check a set passes on load, write and edit, so a set's own
+    judge prompts are checked there too (review, 28 December 2026), not only by a judge plan."""
+    own = json.loads(json.dumps(SET))
+    assert cases.check(own).ok
+    own["judge_prompts"] = [{"id": "x", "kind": "single", "inverted": False, "text": "no fields"}]
+    checked = cases.check(own)
+    assert not checked.ok and "judge_prompts[0].text" in [r.field for r in checked.refusals]
+    own["judge_prompts"] = garden()["judge_prompts"]
+    assert cases.check(own).ok
