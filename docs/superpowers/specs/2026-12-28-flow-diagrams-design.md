@@ -1,0 +1,739 @@
+# Flow diagrams of real runs, one shared component
+
+Draft for the owner, ticket `lab-e5i` (related: `lab-sf8.2` and its epic `lab-sf8`).
+Written 28 December 2026 by a design agent with the owner away; he delegated design and
+build that day. Not approved; nothing in it is built. Calls made for him are marked
+**(call)** and listed under "Decisions taken, for the owner to overrule".
+
+Every statement about the lab is read from the code at `c391f6eb`. The agent opened no
+outside page and ran no model. A second agent reviewed it the same day against the code at
+`c391f6eb` and, for the gateway tab, at main's `c5754184`; its changes are marked "(design
+review, 28 December 2026)". Anything believed but not checked is marked
+**(not verified)** and stays off every page until the phase named beside it checks it.
+
+## Intent
+
+The owner, 28 December 2026, after looking at n8n (a tool where a process is boxes wired
+together on a canvas): "I do like workflows for visualisations so maybe we could add that
+everywhere it makes sense."
+
+**Interpretation designed to (call, decision 1).** Wherever a screen *runs* a process with
+steps, show that process as a flow diagram: boxes and arrows in the order things happen,
+driven by the real run, so the person sees which step is happening or happened, what
+went in and came out of it, how long it took or how much it handled, which branch was
+taken, and can select a box to read its detail. It is **not a workflow editor**: nobody
+wires boxes together to build anything. The lab's processes are written in its code; the
+diagram shows what that code did.
+
+**Why the shape matters for learning.** The lab already shows most runs as tables and
+lists. A table answers "how much"; a flow diagram answers "what happened in what order,
+what fed what, and which way did it go". Those are exactly the questions in the lessons
+on agents (a loop that goes round until it stops), gateways (a request that leaves early
+when it is refused, limited or answered from the cache), workflows (one route chosen out
+of three, or three sections all run and joined) and retrieval (a question and many
+passages each encoded and then scored together). Where order and branching are not the
+lesson, a diagram adds nothing and this design says "leave as is".
+
+## A constraint from the last review
+
+On 18 and 19 December the teaching review (`lab-sf8.2`, merge `0955c52c`; ledger
+`docs/superpowers/handoff/2026-12-finish/progress.md`, row "Learning path, Follow, Map,
+phone header…") **removed twelve generic box-and-arrow flows**, each with a reason: they
+were "boxes of the lesson's vocabulary with generic Why? lines" (commit `65a6278a`), and
+in Tiny laboratory "the recipe line shows where answers come from, in place of three
+boxes" (`eaf82e88`). The epic's own words: "Existing flow boxes can restate jargon without
+making the purpose clearer", and "no visualisation that invents measurements".
+
+**What that review actually removed, and what it kept (design review, 28 December 2026).**
+Read from the commits: it removed rows of boxes that were *vocabulary or instructions*
+("Question, Application, Response"; "Choose a pattern, Read its card, Open its screen",
+`93c83af2`; "Source, Transfer, Local files", `7831d79a`; Tiny laboratory's three boxes of
+general words, `eaf82e88`), each because a real picture on the same page already showed
+the thing. It did **not** remove flows as such: `65a6278a` *replaced* 13 vocabulary rows by
+eight flows of the built-in sample's own numbers, fixed, labelled as an illustration, and
+recomputed by `test_sample_walk.py` with the lab's code. And the fixed mechanism drawings
+written after the review (`McpDiagram` and `ActorIdea` on 26 December, `GatewayDiagram` on
+27 December) were reviewed and kept: each draws what a named piece of the lab's code does,
+in order, and says "not measured data". The epic itself asks for "a labelled application
+flow showing this page's position, inputs, output artifact and next consumer" and for
+"measured, reconstructed, estimated, conceptual and unavailable evidence" to be
+distinguished, not for conceptual drawings to be banned. So the lesson of 19 December is
+narrower than "only records": **a box must stand for an operation, with what goes in and
+what comes out, never for a word.**
+
+So this design adds no diagram of fixed vocabulary. **Every box the new component draws is
+one of three things, and the source line says which:** a step the server's code ran (a
+record: `live` or `recorded`); before a run, a step the code will run (`plan`, from the
+server's list or the code's structure, with a drift test against a recorded run); or a
+step of a fixed worked example whose numbers the lab's own code computed (`example`, as
+`sampleWalk.json` is, with a test that recomputes them, labelled "an illustration, not a
+measurement of your lab"). A fixed mechanism drawing with no numbers (`GatewayDiagram`,
+`McpDiagram`, `ActorIdea`) stays bespoke where it is; the component is not for those. The
+component cannot be given a box without a source line. The 40 `LearningFlow` uses (in 34
+files) stay as they are (see the audit); this is not a replacement for them.
+
+## What the lab already has (audited in the code)
+
+Three read-only audits of `web/src/features/` and `web/src/content/`, plus the server
+records behind them, 28 December 2026. Paths are under `web/src/` unless they start
+`server/`.
+
+### Components that draw steps today
+
+| Component | What it draws | How | Driven by | Keyboard | Twin |
+| --- | --- | --- | --- | --- | --- |
+| `components/LearningFlow.tsx` (41 lines), 38 call sites in about 33 files, and the course `Flow` widget | A row of steps with "→" | CSS `<ol>`, 14 small fixed SVG icons | About half fixed text, half fixed labels with real values in `detail` (`ngram/InspectCounts`, `learn/CheckpointLesson`, `runs/MatchedValidation`, `follow/StagePayloadFlow`, `content/sampleWalkFlows.ts` from `sampleWalk.json`) | Not selectable | Is its own text |
+| `features/agents/WorkflowDiagram.tsx` (153) | The eight workflows' steps, with one run's state at each box | SVG; `diagramFor(pattern, votes, routes)` hand-places `col`/`row` per pattern; `nodeState(node, record)` maps `record.workflow.stages` to ten states; one loop arrow ("not approved") | Live (700 ms poll while running) and recorded `RunRecord.workflow.stages` | Every box with stages is `role="button"`, Enter/Space | An `<ol>` in `WorkflowsTab.tsx` and `StageDetail` |
+| `features/agents/GatewayDiagram.tsx` (71) | Three callers, the gateway's five stages, two models | SVG, fixed coordinates, `role="img"` | Fixed; its header says "Nothing in it is measured" | No | A table |
+| `features/agents/McpDiagram.tsx` (67) | Tool loop against code mode | SVG, fixed coordinates | Fixed | No | A table |
+| `features/fleet/FleetDiagram.tsx` (36) | `hello` then `status` between two labs | HTML figure | Fixed | No | Is its own text |
+| `features/fleet/SendRun.tsx` `StepList` | Sending a run: announce, upload, preparing, tokeniser, run, then done or refused | CSS `<ol>`, state per step (done, now, to come, not needed, waiting to try again) | Live: `SendView.step`, `state` from `server/modellab/fleet/send.py` `STEPS` | `aria-current` only | n/a |
+| `features/remoteRun/DeploySection.tsx` `Steps` | The deploy's HTTP requests | A table | Live (500 ms) and recorded `DeployStep {n, method, path, status, milliseconds, outcome}` | n/a | Is the table |
+| `features/explore/FlowView.tsx` + `flow.ts` `layoutFlow` | The whole forward pass, tokens to probabilities | SVG laid out from a real trace, d3-shape curves, d3-zoom; one tab stop, arrow keys | Recorded `TraceResult` | Yes | Hover words, Walkthrough |
+| `features/classic/TreeDiagram.tsx` | A fitted decision tree | SVG, recursive tree placement | The real fitted tree | Twin is `role="tree"` | Yes |
+| `features/tiny/TinyVisualsNetwork.tsx` (120) | A one-block GPT's forward pass | HTML/CSS rails and skip branches, `aria-pressed` nodes | Saved `Trace` shapes | Yes | Values in `TinyEvidence` |
+| `features/microscope/ProcessDiagram.tsx` (171) | Nine stages text to update | ARIA tablist, roving tab index | Fixed stage list; facts from the manifest | Yes | Tables |
+| `features/guides/GuideDiagram.tsx` | About 170 Mermaid flowcharts in about 80 guides under `docs/` | Mermaid `dagre` layout, rendered to an image data address, no interaction | Fixed text | No (an image) | The guide's prose |
+| `runs/WhereTimeGoes.tsx`, `datasets/BuildReport.tsx` charts | Time per phase, CPU and memory | SVG charts | Live `run.phases`; recorded `build_report` | Range slider | Tables |
+
+**Missed by the first audit (design review, 28 December 2026):**
+
+| Component | What it draws | Driven by |
+| --- | --- | --- |
+| `features/agents/GatewaySend.tsx` `AttemptBars` and `AttemptsTable` | Each sent request's "Where the time went" (check and key, lookup, each attempt, the whole request on one time axis) and its attempts table; `LineDetails` in `GatewayLog.tsx` shows the attempts table for an opened log line | Recorded `LogLine` (measured times; Ollama's reported counts) |
+| `features/agents/BrowserTab.tsx` action strip (`br-strip`) | A browser agent's actions in order, each with its verdict, then the site check: an agent loop **unrolled**, one box per action | Recorded `record.steps` |
+| `features/explore/InferenceView.tsx` `LoopDiagram` | The generation loop: tokens in, forward pass (computed and reused positions), probabilities, pick, append | The selected step of a real generation |
+| `features/agents/ActorIdea.tsx` | A sleeping agent's wake cycle | Fixed, "an illustration, not data" |
+| `features/runs/WhereTimeGoes.tsx` | Time per training phase (data, transfer, forward, backward, optimiser, evaluation, checkpoint, snapshot) | Live and recorded `run.phases` rows (`api/types/events.ts` `RunPhaseRow`: seconds per phase, steps) |
+
+So for the gateway, per-step **times are already shown** under each sent request; what the
+flow adds there is the branch taken, not the times.
+
+There is **no general graph layout** in the web code: no layering, no topological sort, no
+edge routing. Mermaid's internal `dagre-d3-es@7.0.14` is in `web/pnpm-lock.yaml` only as
+Mermaid's dependency; `elkjs` is removed by the `pnpm.overrides` entry in
+`web/package.json`. `d3-scale`, `d3-shape`, `d3-selection` and `d3-zoom` are direct
+dependencies.
+
+### Processes with steps, how each is shown, and what would drive a flow
+
+"Live" means the screen asks the server again every few hundred milliseconds while the job
+runs (TanStack `refetchInterval`) or receives live events; "recorded" means saved with the
+run; "fixed" means written in the web code.
+
+| Screen | Process | Shown now | Would a flow teach more? | Data that would drive it |
+| --- | --- | --- | --- | --- |
+| Agents, Gateway tab (`GatewayTab`, `GatewayLog`) | One request through check, rate limit, cache, attempt, fallback, answer check | A fixed drawing (nothing measured) and a log table | **Yes**: which way *this* request went (refused, limited, answered from the cache, answered, answered by the fallback, timed out, full) and the time in each step; the fixed drawing cannot show a branch taken | Recorded `LogLine` (`gatewayApi.ts`): `outcome` (eight values, `core.py` `OUTCOMES`), `check_ms`, `bucket {before, after, capacity}`, `retry_after`, `cache` (hit, miss, skip, off, damaged), `lookup_ms`, `attempts[] {n, model, started_ms, ended_ms, ended, status, wall_ms, usage, timings_ns, request_bytes, response_bytes}`, `check.passed`, `gateway_ms` |
+| Agents, Workflows tab | Eight workflows (single, chain, routing, sections, votes, evaluator, approval, durable) | `WorkflowDiagram`, already run-driven | **Some**: the boxes carry state but no figure; a shared component adds each step's time and tokens, says "one of these" (routing) against "all of these" (sections, votes) in words, and removes a bespoke drawing | Live and recorded `Workflow.stages[] {id, label, kind, state, calls, input, output, detail, started_ms, ended_ms, altered, source}`, joined to `calls[]` usage; `route`, `votes`, `majority`, `rounds`, `check`, `durable.attempts` |
+| Agents, Patterns tab (`Trajectory`, `shared.tsx` `LiveProgress`) | Agent loop: model call, tool request and the host's verdict, result, again, answer, code check | A fixed `<ol>` per pattern and a list of `record.steps` | **Yes**: the loop is the lesson; a folded loop with "went round 4 times", the verdicts as labelled exits (refused, unknown tool, needs approval) and the reason it ended (`EndReason`: answer, call budget, context, …) show the shape the list hides | Recorded `Step` (`model_call`, `tool`, `parse_error`, `plan`), `Call` (usage, `wall_ms`, bytes), `Verdict`, `EndReason`; live `Active.live.steps` |
+| Agents, MCP tab (`McpRun`) | Tool loop against code mode, through `tools/list` and `tools/call` | A fixed drawing and an `<ol>` of `McpStep` | **Yes, as a pair**: two flows side by side with the model calls counted make the point of code mode (fewer round trips) from the run itself | Recorded `McpStep {n, method, at_ms, ms, status}`, totals `mcp_calls`, `program_steps` |
+| Knowledge-base lab, search (`RetrievalEvidence` `Measurements`) | Open snapshot, verify encoder files, prepare input, load encoder, encode the question, encode the passages, score and rank, fit the passage map | A table of times | **Some**: what feeds what (the question and the passages are encoded separately and meet at scoring); the table already gives the times well | Recorded `SearchTimings` (`server/modellab/knowledge/minilm_types.py`: `source_load_ms`, `asset_verification_ms`, `encoder_input_ms`, `model_load_ms`, `encoding_question_ms`, `encoding_passages_ms`, `scoring_ms`, `projection_ms`) |
+| Knowledge-base lab, the four stages (`Teaching.tsx`) | Prepare, find passages, build model input, answer and check | Stage buttons with fixed text; work polled as one `stage` | **Some**, for one question's answer end to end; low cost only once the search flow exists | Live `JobStatus {kind, state, stage, done, total}`; recorded receipts |
+| Datasets, build (`DatasetBuild` `BuildProgress`, `BuildReport`) | Sources, read, Spark, publish | Live: the current stage only; afterwards a table | **A little**: during a build, earlier stages stay marked done; after it, the table and charts are better | Live `dataset.progress {stage, label, done, total}`; recorded `build_report.stages[] {stage, start_ms, end_ms}` (at most 4, `build_report.py`) |
+| Datasets, pipeline (`Pipeline.tsx`) | Sources, cleaning, records, shards, loader | Stage cards with counts | No: a straight line whose counts are the point; the cards already show them | `PipelineEvidence.stages` |
+| Fleet, send a run (`StepList`) | Announce, upload, preparing, tokeniser, run, done or refused | A live step list with states | Little: already a live list in order; only the refused exit would be new | `SendView` |
+| Run elsewhere, deploy (`DeploySection` `Steps`) | The deploy's HTTP requests | A live table | No: each row's method, path, status and time are the point, and a table shows them best | `DeployStep` |
+| N-gram and classic jobs (`ngram/JobProgress`, `classic/JobStatus`) | Checking, encoding, counting, saving, scoring; classic fits several models | One status line and a progress bar | Later, for classic's fan-out to several models; **the server reports only the current stage**, with no start or end per stage, so nothing measured would drive earlier boxes | `{stage, state, done, total, elapsed_seconds}` (whole job); classic `fit_seconds` per model after the job |
+| Downloads (`TaskList`, `DownloadDetail`) | A task's stages; a download's state changes | Progress rows; a dated event list | No: progress and rate are the point | `BackgroundTask`, `events[]` |
+| Recorder (`CaptureDetail`) | One Outpost answer: question, passages, messages, Ollama exchanges, answer | Numbered stage buttons and an exchange list | Later: the exchanges with their times would make a flow; low priority beside the lab's own processes | `Exchange {phase, state, elapsed_ms, first_byte_ms, request_bytes, response_bytes}` |
+| Thinking, steps lesson (`StepsLesson`) | Three forms trained over seeds, then checked | A list and tables | Little: the curves and the table are the result | `StepsJob`, `StepsRecord.arms[]` |
+| Runs, one step (`OneStep`) | Batch, forward, backward, update | A stage navigation with the values | No: the values are the lesson; the order is a fixed five | `OneStepResult` |
+| Explore, Chat (`FlowView`, `Walkthrough`, `ReplyWalkthrough`, `StepThrough`) | The forward pass and the generation loop | Their own data-driven views | No: they show numbers inside the model, with their own richer layouts; boxes for 21 operations would restate their names | `TraceResult`, streamed steps |
+| Microscope, Follow, Tiny, tuning, lessons (`ProcessDiagram`, Follow's 18 stages, `ChatTuning`, `LearningFlow` uses) | A lesson's stages | Stage navigation with the selected example's values | No: these are a lesson's chapters, not a run; the last review made them carry real values and removed the generic ones | Fixed stages with recorded values |
+| Guides (`GuideDiagram`, Mermaid) | Ideas and architectures | Static images | No: a guide is text written once; no run stands behind it | Fixed |
+| Map | The stack and the patterns inventory | A drawing of layers; tables and cards | No: it is an inventory, not a process | `layers.ts`, `patterns.ts` |
+| Runs, a training run (`WhereTimeGoes`, the run page) (design review, 28 December 2026) | The training loop: data, transfer, forward, backward, optimiser, repeated for every step, with an evaluation every so many steps and checkpoints | A chart and table of time per phase | **Yes, folded**: the lab's central process; one loop box group with "went round 2,000 times", evaluation and checkpoint as side steps with their counts, each phase's share of the time; the chart stays | Live and recorded `run.phases` (seconds per phase, `steps`); evaluation and checkpoint events |
+| Edge lesson (`features/edge/`, Speed, size and quality, merged on main at `9d511955` after this design's base) | A bench of variants | Its own charts and tables | Not assessed here; its review decides | Its records |
+
+## Where it makes sense, ranked
+
+A flow earns its place when **order, branching or "what feeds what" is the thing taught,
+and a measured record can drive every box**. Ranked by teaching value against cost:
+
+| Rank | Screen | Value | Cost | Why this place |
+| --- | --- | --- | --- | --- |
+| 1 | Gateway request path | High | Low | The branch is the lesson (a hit never reaches a model, a limited request never reaches the cache); every field exists in `LogLine`; replaces nothing, so it is the safest first use. |
+| 2 | Workflows tab | Medium | Medium | Already run-driven; moving it onto the shared component proves the component on loops, fan-outs, a person's approval, replayed steps and live polling, adds each step's time and tokens, and deletes a bespoke drawing. |
+| 3 | Agent patterns (the loop) | High | Medium | Folding repeated rounds into one loop with its count shows the shape a list of twenty calls hides; the end reason becomes a labelled exit. |
+| 4 | MCP: tool loop beside code mode | Medium | Low once 3 exists | Two flows of the same task, model calls counted. |
+| 5 | Knowledge search | Medium | Low | The merge at scoring; times already recorded. |
+| 6 | Training run's loop (design review, 28 December 2026) | Medium | Low | The lab teaches training, and this is its one process every person runs; the loop and its side steps (evaluation, checkpoint) are the shape, the phase times exist live. Ranked below the agents screens only because `WhereTimeGoes` already gives the times well (decision 10). |
+| 7 | Dataset build | Low | Low | Earlier stages stay visible during a build. |
+| — | Everything else in the table | — | — | Leave as is, for the reason given there. |
+
+**Is the list short because the rule is strict? (design review, 28 December 2026.)** Mostly
+not: the screens it leaves alone either already draw the real thing with richer layouts
+(Explore, Chat, Follow, Tiny, Microscope, the Browser tab's strip) or are a straight line
+whose counts or rows are the point (dataset pipeline, deploy, fleet send). The one place
+the owner would most plausibly expect a flow and the first draft said nothing is a
+**training run**; it is now rank 6. The Recorder's Outpost answer and classic's fan-out to
+several models remain "later" for a real reason: nothing per step is recorded yet.
+
+The five lessons designed in parallel today use it from their first build (see "How the
+lessons designed today would use it").
+
+## The component
+
+### Where it lives
+
+`web/src/components/processFlow/`:
+
+- `types.ts`: the data shape below.
+- `layout.ts`: the layered layout, pure functions, no React.
+- `ProcessFlow.tsx` and `ProcessFlow.css`: the drawing, selection, the detail panel's
+  place, the live announcement, the states.
+- `ProcessFlowTable.tsx`: the table twin.
+- Tests beside each: `layout.test.ts`, `ProcessFlow.test.tsx`, `ProcessFlowTable.test.tsx`.
+
+Each screen writes one **adapter**, a pure function from its API record to a `FlowRecord`,
+in its own feature folder (for example `features/agents/gatewayFlow.ts`), tested against
+the fixture its server code already makes (`gatewayFixture.json`, checked by
+`server/tests/test_gateway_fixture.py`). The component fetches nothing.
+
+The name **process flow** is the code's; the page's caption says what it is in plain words
+("The steps this request went through"). If any page text uses the words "flow diagram"
+as a term, phase 1 adds a glossary entry for it.
+
+### The data shape
+
+```ts
+/** What happened at one step. Never shown by colour alone: each has a word and a mark.
+ *  skipped: the code reached it and chose not to run it ("the cache is off");
+ *  not_reached: the run ended before it (design review, 28 December 2026: the first draft used
+ *  "skipped" for both, which says the wrong thing about a hit's attempts). */
+type StepState = "not_started" | "running" | "done" | "failed" | "skipped" | "not_reached" | "waiting" | "stopped";
+
+/** A number (or a shape) the record holds, or one worked out from what it holds. */
+interface Figure {
+  label: string;                      // "time", "tokens read", "permits left", "new keys"
+  value: number | null;               // null shows "not recorded", never 0
+  text?: string;                      // instead of a number, a shape the record holds: "(1, 4, 1, 16)" (inference internals)
+  unit: "ms" | "s" | "tokens" | "bytes" | "count" | "permits" | "share";
+  basis: "measured" | "reported" | "worked_out" | "planned";
+  // measured: by the lab's own clock or count; reported: by another program (Ollama's counts and
+  // durations), said as such, as AttemptsTable already does; worked out: says so beside it;
+  // planned: a plan's figure before the run ("336 calls planned", distillation)
+}
+
+interface FlowNode {
+  id: string;
+  label: string;                      // the step's own name, as the record or the server's list gives it
+  kind: "model" | "code" | "check" | "tool" | "person" | "data" | "end";  // a word and a mark, not a colour
+  state: StepState;
+  stateNote?: string;                 // the record's own word when it says more: "Replayed from the journal", "429, retry after 7 s"
+  figures?: Figure[];                 // at most 3 on the box; all of them in the detail and the table
+  tags?: string[];                    // at most 2 words always on the box: "untrusted", "holds the planted text", "recomputed"
+  highlight?: string;                 // at most one node per flow: a word and a thick patterned outline,
+                                      // separate from selection: "replaced here" (intervening), "this section" (evaluation)
+  fanOut?: "all" | "one";             // its outgoing edges: all of them run, or one is chosen
+  rounds?: number;                    // a folded loop's step: how many times it ran
+}
+
+interface FlowEdge {
+  from: string; to: string;
+  label?: string;                     // why it was taken: "miss", "not approved"
+  figure?: Figure;                    // what it carried: 412 tokens, 37 removed (one, on the drawing and in the table)
+  taken: boolean | null;              // null before a run
+  back?: true;                        // goes back to an earlier step (a folded loop); must be marked
+  times?: number;                     // how many times a folded loop went back
+}
+
+interface FlowRecord {
+  mode: "live" | "recorded" | "plan" | "example";
+  // plan: before any run, the steps the code will run; example: a fixed worked example whose
+  // numbers the lab's code computed, with a recompute test (design review, 28 December 2026)
+  source: string;                     // shown under the caption: "Request g-20261228-0042, logged 28 Dec 2026 at 14:02"
+                                      // or "The steps in server/modellab/agents/workflows.py; nothing has run yet"
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  total?: Figure[];                   // the whole run's figures, shown once under the drawing
+  note?: string;                      // the record's load note, shown beside the total
+}
+```
+
+**What a person must select is a node, never an edge (design review, 28 December 2026).**
+Edges stay `aria-hidden`. Where a lesson wants to open what an arrow carried (distillation:
+"each arrow opening its removed examples"), the adapter adds a `data` node beside the step
+("37 removed: not valid JSON") and the person selects that.
+
+**Loops: unrolled or folded (design review, 28 December 2026; decision 9).** A loop whose
+rounds are few and differ (an agent's rounds, each with its own tool, verdict and result;
+the evaluator's at most `MAX_ROUNDS` = 4) is **unrolled**: one box per round in order, as
+the Browser tab's strip already does and as the agent-safety design requires ("a run with
+five calls draws five call boxes"). A loop whose rounds are many and alike (training steps,
+tokens written) is **folded**: one set of boxes, a `back` edge with `times`, and `rounds`
+on each box. An unrolled loop that would pass the node limit is folded, with the sentence
+"Folded: {n} rounds; each is a row in the table". The adapter decides and its test says why.
+
+**Lanes (design review, 28 December 2026).** MCP (rank 4), inference internals ("drawn
+twice side by side"), and intervening in a model ("three lanes side by side") each draw two
+or three flows of the same task beside each other. So the component takes `lanes?:
+{ title: string; record: FlowRecord }[]` as well as one `record`, rows aligned where nodes
+share an id, and optional `across?: { fromLane, from, toLane, to, label }[]` for an arrow
+between lanes (intervening's "copied from here" to "replaced here"). The limits apply per
+lane. Narrow: lanes stack one above the other, each with its title. Lanes are built in the
+first phase that needs them (MCP, phase 4), but the types are fixed in phase 1.
+
+The component's props: `label` (the caption), `record` (a `FlowRecord`, or `undefined`
+while loading), `error` (an error with a retry, from the screen's query),
+`detail(node) => ReactNode` (the screen draws its own detail: inputs, outputs, bytes,
+links to the exact request and reply), and optionally `selected` and `onSelect` so a
+screen can keep the choice in its address, as the lab does elsewhere.
+
+**Rules the component enforces** (each with a test):
+
+1. `source` is required and always shown. A record without it is a programming error and
+   draws the error state.
+2. `plan` mode draws every node `not_started` and every edge `taken: null`, with the words
+   "Nothing has run yet". A plan is accepted only from an adapter whose steps come from a
+   server list or the code's own structure (each adapter's test names the server file).
+   Where the plan is written in the web (the Workflows tab's `diagramFor` is), the adapter's
+   test checks its step ids against the stage ids a recorded run in the server-made fixture
+   holds, so the plan cannot drift from the code (design review, 28 December 2026).
+   `example` mode says "An illustration, not a measurement of your lab" under the caption.
+3. A figure's `null` shows "not recorded". A `worked_out` figure says so. The component
+   never computes a figure itself; for a running step it shows no elapsed time unless the
+   record carries one (the browser's clock and the server's differ).
+4. A cycle among edges not marked `back` is refused (error state, and a thrown error in
+   tests), so a loop is always drawn as a loop and labelled.
+5. At most 40 nodes and 60 edges. A larger record draws the table only, with the sentence
+   "Too many steps to draw; here they are as a table" (decision 6).
+
+### The layout
+
+A small layered layout in `layout.ts`, written and tested in the lab (decision 3):
+
+1. **Check**: unique ids, every edge names two nodes, the edges without `back` form a
+   graph with no cycle (Kahn's algorithm), within the limits.
+2. **Layers**: each node's layer is the length of the longest path to it from a node with
+   no incoming edge (forward edges only). Reading goes top to bottom, layer by layer.
+3. **Long edges**: an edge that spans more than one layer gets a pass-through cell in each
+   layer between, so it never crosses a box (the standard layered-layout method).
+4. **Order within a layer**: each node's wanted column is the median of its parents'
+   columns; ties keep the order the adapter gave. **One sweep down only** (design review,
+   28 December 2026: the first draft also swept up, which lets a layer added by a live
+   poll reorder the layers above it, so boxes would jump while a person reads them). With
+   a downward sweep only, the layout is **append-stable**: adding nodes in later layers
+   never moves an earlier box, which a test checks by growing an unrolled agent run one
+   round at a time. Deterministic: the same record always draws the same way.
+5. **Columns**: a node takes its wanted column if free, otherwise the nearest free one to
+   the right; the grid has as many columns as the widest layer.
+6. **Loops**: each `back` edge is drawn as a bracket in a gutter to the right, spanning
+   from the earlier step's row to the later one's, with its label and `times` ("went back
+   2 times: not approved"). Several back edges each get their own gutter lane, the
+   shortest span innermost, so brackets never cross (design review).
+7. **Narrow form** (design review): the same function also returns the narrow grid, in
+   which every layer with more than one box becomes one group cell (decision 5). Both
+   forms come from the layout; CSS chooses between them by container query, so nothing is
+   measured in the browser.
+8. **Edge labels**: one per receiving box in the channel row. Where several edges arrive at
+   one box (five votes into the tally), their labels go to the table and the detail only.
+
+The layout depends only on the nodes' ids and the edges, not on states or figures, so it
+is memoised on a key of those and is not recomputed on every poll. It is about 150 lines
+(Kahn's check, longest-path layers, dummy cells, one median sweep, columns), each step
+tested alone on small graphs whose answer is worked out by hand in the test.
+
+**Why not a library (design review, 28 December 2026, with sizes read locally).**
+`dagre-d3-es` 7.0.14 is MIT; its layout and `graphlib` folders are about 148 KB of
+unminified JavaScript, importing `lodash-es` 34 times and declaring `d3` ^7.9.0 as a
+dependency. Its output is pixel positions computed from node sizes the caller supplies, so
+HTML boxes whose text wraps (and grows at twice the text size) would have to be drawn,
+measured, laid out and drawn again, and a live poll that changes a box's text could move
+the graph. It handles cycles by reversing edges itself, which hides the loop the lesson
+wants marked. Mermaid is already shipped, but only as lazy chunks loaded by the guides
+(in the last build in the main checkout: `mermaid.core` 77 KB, 25 KB gzipped; the
+flowchart chunk 67 KB, 21 KB; its dagre chunk 23 KB, 9 KB; and a shared chunk of 436 KB,
+86 KB gzipped), it draws one image with no selectable HTML boxes, and its internal dagre
+is not importable across those chunk boundaries. A layered grid of under 40 boxes needs
+none of the crossing reduction those libraries buy. Decision 3 stands.
+
+**Drawing.** Boxes are HTML `<button>` elements placed in a CSS grid (row = layer, column
+from the layout), so their text wraps, scales with the person's text size and uses the
+type tokens. Between two layers sits a channel row holding one SVG whose view box is in
+column units (`0 0 cols 1`, `preserveAspectRatio="none"`, `vector-effect:
+non-scaling-stroke`), so an edge's ends are column centres and nothing needs measuring in
+the browser. The arrowhead is a mark on the top of the receiving box (CSS), so it is not
+stretched. An edge's label is an HTML line in the channel row at the receiving column.
+Edges and brackets are `aria-hidden`; what they say is in the box text and the table.
+
+**Marks, not colour.** Each state has a word that is always visible on the box and a mark:
+done ✓, failed ✕, running ● (still; no animation, so nothing needs turning off for
+reduced motion), waiting ⏸, skipped "–" with a dashed border, not reached "·" with a
+dotted border and the word "Not reached", not started ○ with a dotted border, stopped ■.
+The marks are `aria-hidden`; the word is the meaning. The colour tokens `--status-ok`, `--status-danger`, `--status-info`,
+`--status-warn`, `--status-idle` and their `-ink` and `-wash` forms add colour on top. A
+taken edge is solid and thicker; an untaken one is dashed and thin; the table says which.
+`kind` shows as a small word above the label ("model call", "code", "check", "you").
+`tokenLiterals.test.ts` already fails any literal colour or font size in the TSX.
+
+### Wide screens and 390 px
+
+- **Wide** (the flow's own box at least 48rem, by container query): the drawing on the left,
+  the selected step's detail on the right, the n8n-like shape the owner liked.
+- **Narrow** (below a container width in rem, so it moves with the person's text size):
+  the detail goes under the drawing, and **every** layer with more than one box is drawn
+  as **one group box** holding its boxes as a column (design review, 28 December 2026:
+  the first draft grouped only "more boxes than fit", which needs measuring and changes
+  with the font; grouping every wide layer is decided by CSS alone). The group is headed
+  from the parent's `fanOut`: before a run "All of these run" or "One of these is chosen";
+  after one, "All of these ran" or "This one was chosen: {label}". Arrows go into and out
+  of the group. So the page never scrolls sideways at 390 px, and the branching is still
+  said in words (decision 5). This is checked at 390 px for the widest flow each screen
+  can produce (votes at 5, the largest of `VOTE_CHOICES`; routing with its routes), in
+  the screen's own spec **and in `e2e/wide-text.spec.ts`** (the wider-text check every new
+  screen state joins), and at twice the text size from the header's text-size control.
+
+### Keyboard, screen readers, selection
+
+- The boxes are one stop in the tab order (a roving tab index, as `ProcessDiagram` and
+  `FlowView` do): Tab reaches the selected box, or the first; arrow keys move in reading
+  order (layer by layer, left to right; Right and Down forward, Left and Up back); Home
+  and End; Enter or Space selects (`aria-pressed`). Each box's accessible name is its kind,
+  label, state word and figures: "Model call. Attempt 1, qwen3:0.6b. Done. 812 ms, 143
+  tokens written." (decision 4). **Reading order, exactly** (design review, 28 December
+  2026): by layer, then by column within the layer, the same order in the wide grid, the
+  narrow groups and the table; in lanes, lane by lane. So branches are read left to right
+  in the order the layout placed them, and a screen reader hears the same sequence as the
+  table. Each box also has a description (`aria-describedby`) naming where the run went
+  next and why: "Went on to: Look in the cache (permit taken)"; "Not reached"; for a box
+  with several outgoing edges, each with taken or not. The arrows are hidden, so without
+  this the branch taken would be in the table only.
+- The boxes say "show details" and carry `data-no-explain="view"`, counted in the
+  components' exemption file, as `WorkflowDiagram`'s boxes do now (`controls.test.ts`).
+- Selecting a box shows its detail in a labelled region (`aria-controls`); focus stays on
+  the box.
+- **The table twin**, `ProcessFlowTable`, sits under the drawing in a `<details>` "The
+  steps as a table", inside `TableScroll`: one row per step in reading order with its
+  number, kind, name, state, figures, "comes from" and "goes to" (with edge labels and
+  whether each was taken, with each edge's figure), tags and highlight, and one row per
+  loop; its caption carries the mode and the source line, and a last row the totals and
+  the load note. It is built from the same record by the
+  same layout order; a test checks that the drawing and the table list the same steps in
+  the same order with the same words.
+- **Live**: a single polite live region says only state changes, once each, joined per
+  poll: "Attempt 1 done, 812 ms. Attempt 2 running." Nothing is announced when a poll
+  changes nothing. Focus and selection survive every poll (boxes are keyed by id). This
+  follows the agents tabs' rule "announces only the wake's end … keeps focus through
+  polls" (`ActorTab.test.tsx`).
+
+### States
+
+- **Loading** (`record` undefined, no error): `Loading` from `components/StateViews.tsx`
+  with the caption, "Loading the steps of this request".
+- **Empty** (a record with no nodes): `Empty`, with what to do: "No requests yet. Send one
+  above to see its steps."
+- **Error**: `ErrorState` with the screen's retry; also for a record the component refuses
+  (rule 1, 4), with the reason in words.
+- **Plan**: drawn, every box "Not started", the sentence "Nothing has run yet".
+- **Too large**: the table only (rule 5).
+
+## The first use: one gateway request, step by step
+
+**The tab as it now is (design review, 28 December 2026).** This design's base, `c391f6eb`,
+is older than the gateway's phase 4 (merged on main at `c8894cf8`). On main the tab's
+sections are one list numbered from 2 after Connect: 2 What a gateway is for (with
+`GatewayDiagram`), 3 The gateway's settings, 4 Send one request, 5 Experiments, 6 What
+counts as the same, 7 The request log, 8 Cost, then Try it from a terminal (phase 5's "The
+same idea elsewhere" will go before the terminal). The builder rebases onto main first.
+
+Where, in two places:
+
+- **Under each sent request** (section 4, `SentCard` in `GatewaySend.tsx`), above the
+  existing "Where the time went" bars, which stay: the person has just pressed Send, and
+  the flow says which way that request went; the bars say how long each part took.
+- **For an opened log line** (section 7). Today a line's details open in an extra row
+  *inside* the log's `TableScroll` (`colSpan` 11), which scrolls sideways on a phone since
+  `e4c332ab`; a flow drawn in that cell would be as wide as the table and scroll with it,
+  and its container query would see the table's width. So the opened line's details move
+  out of the table into a region under it (the Details button keeps `aria-expanded` and
+  `aria-controls`), and the flow is drawn there.
+
+The purpose drawing `GatewayDiagram` stays where it is (section 2): it shows three callers
+and why a gateway exists, which a single request's path does not (decision 7).
+
+**The adapter, `gatewayFlow(line: LogLine): FlowRecord`.** The steps are the order of
+`Gateway.handle` in `server/modellab/agents/gateway/core.py`, numbered there "1. check",
+"3. limit", "4. cache", "5. in flight", then the attempts and "7. store and answer":
+
+| Box | Kind | Shown when | State from | Figures (exact field) |
+| --- | --- | --- | --- | --- |
+| Check the request | code | always | `outcome == "refused_request"` → failed, with `error` as the note; else done | time: `check_ms` (measured from the request's start to the end of the checks, so it includes checking the body and making the cache key); null when the caller's name was refused before the checks were timed ("not recorded") |
+| Rate limit | check | always | `outcome == "limited"` → failed with `stateNote` "429, retry after {retry_after} s", or, when `retry_after` is null (the gateway already keeps buckets for as many callers as it can, `error == "gateway_callers"`), "429, the gateway keeps no more callers' buckets"; `bucket` null after a passed check → skipped with note "This experiment takes no permit" | permits before and after: `bucket.before`, `bucket.after` (count, of `bucket.capacity`); no time (the code does not time it) |
+| Look in the cache | check | always after the limit | `cache`: hit → done, `stateNote` "Hit"; miss → done "Miss"; skip, off, damaged → skipped with that word | time: `lookup_ms` (null when not looked: "not recorded") |
+| Room with Ollama | check | every request that got past the cache (design review: the first draft drew it only for `full`, so a passed check would vanish) | `full` → failed "503, the gateway is full"; otherwise done, with `stateNote` "Ollama was also working on something else" when `other_ollama_work` | none (an immediate count, not a wait: `core.py` answers 503 at once) |
+| Attempt *n*, *model* | model | attempt 1 always (named `attempts[0].model`, or `model_asked` when nothing was sent, then not reached); attempt 2 only when `attempts` has a second entry (the line does not record whether a fallback was set up, and `overall_ended` is removed before the line is written, so the adapter never says why no second attempt was made) | `ended == "ok"` → done; `refused_by_lab` → failed "Refused by the lab before sending: Ollama's cloud features are not attested off"; `injected` → failed "The lab refused this attempt itself (the experiment's planted failure)"; otherwise failed with `stateNote` from `ended` and `status` | time: `ended_ms − started_ms` (two readings of the gateway's clock, the same figure the bars and the attempts table show; a `refused_by_lab` attempt has no `wall_ms` key and an injected one a `wall_ms` of 0 that was never measured, so `wall_ms` is not used); tokens read `usage.prompt_eval_count`, tokens written `usage.eval_count` (basis `reported`, by Ollama); bytes in the detail |
+| Answer (end) | end | outcome `answered`, `answered_by_fallback`, `cached` | done, with `stateNote` "From the cache" or "By the fallback model" | — |
+| Refused, Limited, Full, Timed out, Failed (end) | end | the matching outcome | failed | `status` |
+| Check the answer | check | `check` not null | `check.passed` → done "Passed", else failed "Failed" | — |
+
+Every box after the one where the request ended is `not_reached`. Edges: each
+step to the next, labelled with what decided it ("permit taken", "miss",
+"hit", "attempt failed: {ended}, trying the fallback"); each step that can end the request
+has an edge to its end box, `taken` true only on the path this line took. A hit's edge goes
+from the cache straight to the answer, past the attempts (a long edge, so the attempts
+show as not reached beside it). `total`: `gateway_ms` (measured), and "the steps' times added
+up" (worked out: `check_ms + (lookup_ms or 0) + sum of attempts' (ended_ms − started_ms)`),
+with the remainder "the gateway's own work between steps" (worked out). **Read in
+`core.py` (design review, 28 December 2026):** all these come from one monotonic clock;
+`check_ms` runs from the start, `lookup_ms` from after the limit, each attempt from its own
+start, and `gateway_ms` is read in `finish` after all of them, so the intervals do not
+overlap and lie inside `gateway_ms`; the in-flight step is a count, not a wait. The
+remainder can still come out up to 0.1 ms per term below 0, because `_ms` rounds each
+figure to 0.1 ms; below 0 it is shown as "under 0.5 ms". It holds the limit, the in-flight
+count, keeping the bytes and storing the reply, none of which is timed alone.
+
+**Fixture lines phase 1 adds (design review).** The server-made `gatewayFixture.json` has
+lines for seven of the eight outcomes but none for `full`, none with a `refused_by_lab` or
+`injected` attempt, none with the cache `off` or `damaged`, and none limited for want of a
+caller's bucket. Phase 1 adds them through the fixture writer in
+`server/tests/test_gateway_fixture.py` (not by hand), so phase 1 touches server test code.
+
+**What it teaches that the page does not now.** On the same screen, a cached request's
+flow stops before the attempts and takes a fraction of the time; a limited one stops at the
+second box with the permits at 0; a fallback shows two attempt boxes, the first failed, and
+the time the first cost. The person reads the difference from their own log lines.
+
+**Tests.** Every `OUTCOMES` value draws a path ending at its own end box (fixture lines from
+`gatewayFixture.json`, which the server writes and its drift test checks; if a value has no
+fixture line, phase 1 adds one through the server test, not by hand). The adapter's list of
+outcomes is compared with the fixture's, so a new server outcome fails a test. One
+end-to-end spec: send a request twice from the tab, see "Miss" then "Hit" under each sent
+request and the attempts "Not reached" on the second; open both log lines and see the same;
+by keyboard only; at 390 px with no page scroll, with wider text and at twice the text
+size; in both themes.
+
+## How the other ranked screens would use it
+
+- **Workflows** (`workflowFlow(record, pattern)`): the nodes and edges `diagramFor` writes
+  now, without hand-placed `col`/`row` (the layout places them); states from `nodeState`,
+  kept and moved into the adapter (its tests move with it); figures per step: time
+  `ended_ms - started_ms` (worked out from the run clock's two readings), tokens from the
+  step's `calls` joined to `calls[].usage`. `fanOut: "one"` for routing's choice (the chosen
+  route's edge taken, the others skipped, `route.right` in the detail), `"all"` for
+  sections and votes. Parallel steps say "all of these run", not "at the same time": the
+  existing `ParallelBars` shows whether their times overlapped, which is measured. The
+  evaluator's loop is a `back` edge with `times` from `rounds.length - 1`; the approval box
+  is `person`, `waiting` while the record waits. Durable runs show `stateNote` "Replayed
+  from the journal". When this ships, `WorkflowDiagram.tsx` is deleted. **Labels and
+  states (design review, 28 December 2026):** `diagramFor`'s box labels ("The code reads
+  the facts") are written in the web, not read from the record; the adapter uses each
+  recorded stage's own `label` where a stage exists and `diagramFor`'s only for the plan,
+  under rule 2's drift test. `nodeState`'s ten states map onto the component's eight:
+  `idle` → not started, `skipped` ("Not reached") → not reached, `passed` and
+  `check_failed` → done and failed with `stateNote` "Passed the check" or "Failed the
+  check", `replayed` → done with "Replayed from the journal", and an `altered` stage keeps
+  "injected" as a tag. The evaluator's rounds (at most 4) are unrolled (decision 9).
+- **Agent patterns** (`patternFlow(record)`) (design review, 28 December 2026: unrolled,
+  not folded): one row of boxes per round in order (model call, the tool it asked for with
+  the host's verdict, the result), then the end reason as the end box, as the Browser
+  tab's strip does and as the agent-safety lesson needs; a refused or unknown tool is that
+  round's verdict box, failed, with the verdict's word. A run whose unrolled flow passes
+  the limit (the call budget allows 12, about 38 boxes) is folded into one model-call box
+  and one tool box with a `back` edge and `times`. The detail panel links each box to
+  `Trajectory`'s row, which stays as the full list. Live from `Active.live.steps`; a new
+  round appends a layer and moves nothing above it.
+- **MCP**: two lanes, "tool loop" and "code mode", for the same task (one above the other
+  when narrow), model calls and MCP calls counted from `totals`. This phase builds lanes.
+- **Training run** (`trainingFlow(phases, events)`) (design review, 28 December 2026): a
+  folded loop, data, transfer, forward, backward, optimiser, with `rounds` = steps done
+  and each phase's seconds and share of the time (measured, from `run.phases`), and
+  evaluation and checkpoint as side steps with how many times each ran. Live while
+  training. The phases are measured as they are summed by the run's own code; the flow
+  says nothing finer than `run.phases` records.
+- **Knowledge search**: eight boxes from `SearchTimings` in the server's order, the question's
+  and the passages' encodings as two boxes both feeding "score and rank" (a dependency;
+  whether the code runs them one after the other is read and said, **(not verified)**,
+  phase 6), times measured; the table under the receipt stays.
+- **Dataset build**: four boxes from `build_report.stages` with times; during a build,
+  boxes before the live `stage` are done "by the order the code runs them" (`stateNote`
+  says so, since the live event names only the current stage) and have no time until the
+  report is written.
+
+## How the lessons designed today would use it
+
+**What the five designs actually ask for (design review, 28 December 2026; each read in its
+own worktree under `.claude/worktrees/`).** All five plan their own drawing; none cites
+this one. This design **owns the shared component**; each lesson should use
+`components/processFlow/` and drop its own:
+
+| Lesson | Its own component today | What it asks of a flow | Covered by |
+| --- | --- | --- | --- |
+| Evaluation (`agent-a6e69a…`) | `FlowDiagram.tsx` in its feature | Boxes naming the person's models, prompts and counts "drawn from the run's own plan"; scorers as a fan (four code scorers and a judge); **the box each section is about highlighted** | `plan` and `recorded`; `fanOut: "all"`; `highlight` |
+| Agent safety (`agent-ac4c20…`) | `SafetyFlow.tsx` "in the style of `WorkflowDiagram`" | Three sources fanning into call 1; **one box per call** (unrolled); each text box "trusted" or "untrusted" in words, a box holding planted text marked by word and outline pattern; host-check boxes only for switches that were on, each with its verdict; drawn from a saved run before any run; "stacks vertically below 640 px" | unrolled loops; `tags`; `highlight` for the planted text; `recorded` from the evidence file; the narrow form replaces its own stacking rule |
+| Inference internals (`agent-a4db2c…`) | a new shared `components/FlowDiagram.tsx` (its decision 7, which defers to another design's component if one exists) | One decode step **drawn twice side by side** (without and with the cache); each box's shapes, e.g. `(1, H, T, D)`; a step-through with Next and Back | `lanes`; `Figure.text`; the screen's Next and Back drive `selected` |
+| Distillation (`agent-a64e14…`) | `PipelineFlow.tsx` | An 11-step pipeline with **the count surviving each box** and **each arrow the count removed with the reason**, each arrow opening its removed examples; "planned" figures before a set exists | `Figure` with basis `planned`; `FlowEdge.figure`; a `data` node per removal to select |
+| Intervening in a model (`agent-a8abad…`) | `ThreeRuns.tsx` | **Three lanes** (clean, corrupted, corrupted with one patch), each the forward pass's boxes with heads as small boxes; the chosen site outlined "copied from here" on one lane and filled "replaced here" on another, with an arrow between lanes; downstream boxes "recomputed", upstream "the same as the corrupted run"; the diagram follows a cell chosen in a heatmap | `lanes` and `across`; `highlight` and `tags`; controlled `selected`. Its lanes may pass 40 boxes in all (blocks × (heads + 4) + 4 each): the limit is per lane. It is a forward pass, which this design otherwise leaves to Explore; it belongs here because every box carries that run's own value and the swap is the lesson |
+
+Each lesson's review should replace its own component with this one; if a lesson builds
+before phase 1 is merged, it waits for it rather than writing its own. What follows was
+this design's first expectation, kept for its notes on records. The rule for all five: a lesson's
+server records its steps as a list `stages: [{id, label, state, started_ms, ended_ms,
+…figures}]`, the shape `workflows.py` and `build_report.py` already use, so its adapter is
+a few lines.
+
+- **Evaluation**: one evaluation run as a flow: freeze the cases, run the model on each
+  (one box with `rounds` = cases), grade by code or by a judge (`fanOut: "all"` when both),
+  add up. Each case's own path (passed, failed, judge disagreed) in the detail.
+- **Agent safety**: an agent run with its guards as boxes (the request check, the
+  allow-list, the person's approval, the output check), each refusal an end box with the
+  rule that refused it. The Patterns adapter (rank 3) is the base; a blocked injection
+  reads as the path stopping at the guard.
+- **Inference internals**: prompt reading then token-by-token writing as a loop with
+  `times` = tokens written, the key-value cache's reused positions as a figure. Only the
+  generation loop's steps, not the model's 21 operations (those stay in Explore).
+- **Distillation**: a job pipeline (the teacher writes answers, filter, train the student,
+  compare): `plan` mode before the job, `live` during it, `recorded` after, from its
+  `stages` record.
+- **Intervening in a model**: two flows of the same prompt, "as it is" and "with the
+  change", the changed step marked in `stateNote`, the outputs compared in the detail.
+
+## Limits and failure modes
+
+| Limit | Value | How it was chosen, and how it is checked |
+| --- | --- | --- |
+| Nodes, edges | 40, 60 per lane | The largest flows ranked here: workflows' durable chain with the check, 9; votes at 5 (`workflows.VOTE_CHOICES` is 3 or 5), 8; an unrolled agent run at the call budget of 12 (`service.MAX_BUDGET`), about 38 (read in the code, design review). 40 leaves room for lessons. Phase 1 measures drawing time for 40 nodes in Vitest (jsdom) and in the end-to-end run, and lowers the limit if a redraw on poll takes more than one frame at 60 Hz on the owner's Mac. |
+| Boxes side by side before grouping | from the container width and the box's minimum width token | Checked at 390 px and 1280 px in the end-to-end spec. |
+| Figures on a box | 3 | More go to the detail and the table. |
+| Live announcement | one per poll, state changes only | Vitest with two polls that change one box and one that changes none. |
+| Poll rate | the screen's own (700 ms agents, 650 ms knowledge) | Unchanged; the component fetches nothing. |
+
+A busy machine changes every time shown; each adapter puts the record's own load note
+beside the total where the record has one (the gateway's `other_ollama_work`: "Ollama was
+also working on something else during this request").
+
+## Deliberately left out, and why
+
+- **Editing, wiring, dragging, zooming.** It shows what the code did; nothing is built by
+  drawing. Zoom is not needed under 40 nodes.
+- **Animated playback.** The owner's rules forbid mandatory motion; the states are still
+  marks and words. A screen that wants playback keeps its own (Explore, Chat).
+- **Replacing `LearningFlow` or Mermaid guides.** They explain fixed ideas; the last review
+  already cut the generic ones.
+- **Fixed-vocabulary diagrams on screens with no run** (Map, Follow, Microscope, tuning,
+  settings). See the constraint above.
+- **Server changes in the first phases.** Every field used exists; phase 1 adds fixture
+  lines through the server's test code only. Recording per-stage
+  times for n-gram and classic jobs is a later choice (decision 8).
+
+## Phases
+
+Each is one builder and one reviewer, shippable and testable alone. None needs a quiet
+machine; none runs a model in a gate (the gateway's fixture is written by the server's code
+against a stand-in Ollama).
+
+1. **The component and the gateway request path** (web, plus the gateway's fixture writer
+   in server test code). Rebase onto main first (the tab changed at `c8894cf8`).
+   `processFlow/` with the layout (both forms), the drawing, the table twin, states,
+   keyboard and live announcement, and the full types including `lanes` (drawn from phase
+   4); `features/agents/gatewayFlow.ts`; the flow under each sent request and for an
+   opened log line, the details moved out of the log table. Tests: the layout (layers,
+   long edges, determinism, append-stability, loops must be marked, gutter lanes, the
+   narrow form, limits); the component (each state's word and mark, the reading order,
+   each box's "went on to" description, roving keys, selection kept across a re-render,
+   the table lists what the drawing lists, one announcement per change, "not recorded",
+   plan and example words, the too-large table); the adapter against every outcome in
+   the fixture, including the lines phase 1 adds; the end-to-end spec above and an entry
+   in `e2e/wide-text.spec.ts`. Glossary entry only if "flow diagram" appears in page text.
+2. **Workflows onto the component.** `workflowFlow.ts`; delete `WorkflowDiagram.tsx`; move
+   `nodeState`'s tests and its state mapping; recorded labels; the plan's drift test;
+   add figures. Existing `WorkflowsTab.test.tsx` and the agents end-to-end spec keep
+   passing; one new spec step: votes at 5 and routing at 390 px with no page scroll.
+3. **Agent patterns' rounds.** `patternFlow.ts`, unrolled, live during a run, folded past
+   the limit; Vitest against recorded runs in the agents fixtures, including one grown
+   round by round to check nothing moves; an end-to-end step on a fixed-workflow and a
+   tool-loop run with the stand-in model.
+4. **MCP pair, and lanes.** The two lanes for one task; Vitest; one end-to-end step.
+5. **Dataset build.** The live and recorded build flow; Vitest against a build report
+   fixture; end-to-end on the built-in sample's build.
+6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the
+   flow under the receipt; Vitest; end-to-end on the stand-in encoder's search if the
+   suite has one, otherwise skipped with the reason.
+7. **Training run's loop** (design review, 28 December 2026). `trainingFlow.ts` from
+   `run.phases` and the run's evaluation and checkpoint events, live and recorded, beside
+   `WhereTimeGoes`; Vitest against the runs fixtures; one end-to-end step on the e2e
+   suite's tiny run.
+
+Order: 1, then 2, then 3 to 7 in any order (each touches one feature). The five lessons
+adopt it in their own phases once 1 is merged (and lanes once 4 is).
+
+## Risks, and what a reviewer should press on
+
+- **Decoration creeping back.** Press on every box: which field set its state, which field
+  is its figure. A box the adapter writes without a record field is a finding.
+- **"All of these" read as "at the same time".** Parallel in the code is not concurrency on
+  this machine; only measured overlap may say "at the same time".
+- **Inferred states.** The dataset build's earlier stages are inferred from order; the
+  `stateNote` must say so. No other inference is allowed.
+- **The browser's clock.** No elapsed time for a running step unless the server sent it.
+- **Narrow layout.** The group box must keep the branch's meaning in words; check the
+  widest real flows, not a two-box example.
+- **Live region noise** and **focus loss** on 700 ms polls.
+- **Layout determinism.** The same record must always draw the same; snapshot the layout's
+  output, not the DOM.
+- **Controls registry.** The boxes' `data-no-explain="view"` counts must be updated, or
+  `controls.test.ts` fails.
+
+## Decisions taken, for the owner to overrule
+
+1. **What "add that everywhere it makes sense" means.** (a) Flow diagrams of real runs, not
+   an editor; (b) an n8n-like editor where the person builds workflows by wiring boxes; (c)
+   flow diagrams on every screen, including fixed explanations. **Taken: (a).** The lab
+   teaches what its code does; (b) is a product of its own and would teach a tool; (c)
+   would undo the 19 December review.
+2. **One component or one per screen.** **Taken: one**, with an adapter per screen; the
+   Workflows tab's drawing moves onto it.
+3. **Layout: the lab's own code or a library.** (a) A small layered layout in
+   `layout.ts`, with tests; (b) `dagre-d3-es` 7.0.14, already in the lockfile as Mermaid's
+   dependency, added as a direct dependency (installs offline from the lockfile; its size
+   and licence **(not verified)**, believed MIT); (c) `elkjs`, which `package.json` already
+   removes from Mermaid, large **(not verified)**; (d) Mermaid itself, which draws an image
+   with no selectable boxes. **Taken: (a)**: the graphs have under 40 boxes, mostly chains
+   with a few branches and loops, and the lab's layout can be read and tested like its
+   other teaching code. *Review, 28 December 2026: confirmed, with the sizes and reasons
+   under "Why not a library"; (b) would also mean measuring HTML boxes in the browser.*
+4. **Keyboard: one tab stop with arrow keys, or every box a tab stop** (as
+   `WorkflowDiagram` now). **Taken: one tab stop**, as `ProcessDiagram` and `FlowView` do;
+   a 20-step flow would otherwise be 20 Tab presses to pass.
+5. **A wide flow on a phone: grouped column or sideways scroll in its own box.** **Taken:
+   grouped**, headed "All of these run" or "One of these is chosen", so the branch is said
+   in words and nothing scrolls; sideways scroll inside the box (as tables do) is the
+   fallback if the review finds a flow the grouping cannot draw. *Review: every wide layer
+   is grouped below the width, chosen by CSS, rather than only layers that do not fit.*
+6. **More than 40 steps.** **Taken: the table only**, saying why. The alternative, folding,
+   is already what loops do.
+7. **The gateway's purpose drawing.** (a) Keep `GatewayDiagram` for purpose and add the
+   request's flow in the log; (b) replace it with the flow in plan mode. **Taken: (a)**: the
+   three callers are the reason a gateway exists, and they are not steps of a request.
+8. **Recording per-stage times for n-gram and classic jobs.** (a) Not now; (b) a shared
+   server helper recording `{stage, start_ms, end_ms}` for every job, as `build_report.py`
+   does. **Taken: (a)**; (b) when a lesson needs a job's flow (distillation is the likely
+   first), in that lesson's phases.
+9. **A loop: unrolled or folded** (design review, 28 December 2026). (a) Always folded
+   (the first draft's agent patterns); (b) unrolled when rounds are few and differ, folded
+   when many and alike or past the limit. **Taken: (b)**: an agent's rounds each carry a
+   different tool, verdict and result, which a fold hides; the agent-safety lesson needs
+   one box per call, and the Browser tab already draws its actions unrolled. Training
+   steps and tokens written stay folded.
+10. **A training run's loop** (design review). (a) Leave Runs as it is; (b) rank 6, phase
+    7; (c) rank it first, before the agents screens. **Taken: (b)**: it is where a person
+    learning how models are trained would most expect a flow, but `WhereTimeGoes` already
+    gives its times, so the flow adds the loop's shape only. The owner may move it up.
+11. **Worked examples in the component** (design review). (a) Records and plans only (the
+    first draft); (b) also `example` mode, for a fixed worked example whose numbers the
+    lab's code computed, with a recompute test. **Taken: (b)**: it is what the 19 December
+    review put in place of the boxes it removed (`sampleWalk.json`), and the evaluation and
+    agent-safety designs both draw a saved example before any run.
+12. **Who owns the shared component** (design review). This design, at
+    `components/processFlow/`; the five lessons of 28 December use it and drop their own
+    (`FlowDiagram.tsx` twice, `PipelineFlow.tsx`, `SafetyFlow.tsx`, `ThreeRuns.tsx`).
+
+## What could not be established
+
+- ~~Whether the gateway's steps' times can add up to more than `gateway_ms`~~: read in
+  `core.py` by the review; only by rounding, up to 0.1 ms a term.
+- ~~The largest vote count~~: 5 (`VOTE_CHOICES`); evaluator rounds at most 4.
+- Whether the knowledge search encodes the question and the passages one after the other.
+- ~~`dagre-d3-es`'s size and licence~~: MIT, sizes under "Why not a library". `elkjs`'s
+  is not read (it is not installed: `package.json` removes it).
+- How long a redraw of 40 boxes takes in the browser; phase 1 measures it.
