@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.hosts import require_page
+from modellab.text_limits import DATASET_NAME
 
 from . import topics
 from .lab import DistilLab
@@ -63,7 +64,9 @@ class Cleaning(Strict):
 
 class Dataset(Strict):
     form: Literal["labelled", "queries"] = "labelled"
-    name: Annotated[str, Field(min_length=1, max_length=400)] | None = None
+    # The datasets' own limit for a name (`text_limits.DATASET_NAME`), checked here so a long name is
+    # refused in the lab's shape before anything is written.
+    name: Annotated[str, Field(min_length=1, max_length=DATASET_NAME.characters)] | None = None
 
 
 class Student(Strict):

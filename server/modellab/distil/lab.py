@@ -30,6 +30,8 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
+from pydantic import ValidationError
+
 from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport as ollama
@@ -47,6 +49,9 @@ DATASETS_FILE = "datasets.json"
 MAX_CHECK_BYTES = 2 * 1024 * 1024
 MAX_DATASETS_RECORD_BYTES = 256 * 1024
 DATASET_FORMS = ("labelled", "queries")
+# The teacher's name in a saved dataset's title is cut to this, so the title (with the set's id
+# and the words around it, about 110 characters) stays within the 200 the datasets allow.
+TITLE_MODEL_CHARACTERS = 80
 # Measured on the owner's Mac (12 cores) on 28 December 2026, with another project loading
 # it: each candidate's three seeds as phase 3 trained them (4 threads, from its committed
 # development record), and one Tiny student of 2,000 updates trained in phase 3b the way a
@@ -337,6 +342,8 @@ class DistilLab:
                      for row in rows]
             facts = record.get("teacher") or {}
             model = facts.get("model") or "the teacher"
+            if len(model) > TITLE_MODEL_CHARACTERS:  # the title stays within the datasets' limit for one
+                model = model[:TITLE_MODEL_CHARACTERS - 1] + "…"
             title = (f"Synthetic set {set_id}: {len(lines):,} search queries written and labelled by {model} through "
                      "this computer's Ollama" if form == "labelled" else
                      f"Synthetic set {set_id}: {len(lines):,} search queries written by {model} through this "
@@ -346,8 +353,9 @@ class DistilLab:
             try:
                 parsed = NewDataset.model_validate({"name": name or f"Distilled set {set_id}", "sources": [
                     {"type": "text", "title": title, "text": "\n".join(lines) + "\n"}]})
-            except ValueError as error:
-                raise LabError("distil_dataset_refused", f"This dataset cannot be made: {error}",
+            except ValidationError as error:
+                problems = "; ".join(str(problem.get("msg", "")) for problem in error.errors())
+                raise LabError("distil_dataset_refused", f"This dataset cannot be made: {problems}.",
                                "Choose a shorter name.", 422) from None
             made = create_dataset(self.data_dir, parsed.name, parsed.source_dir, parsed.sources, self.bus,
                                   parsed.cleaning, private=parsed.private, processor=parsed.processor)

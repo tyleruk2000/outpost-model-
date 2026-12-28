@@ -109,6 +109,35 @@ def test_the_general_requests_have_a_limit_of_their_own():
 # ---- strict bodies, the page header, ids ----
 
 
+def test_save_as_a_dataset_writes_the_training_lines_only_and_refuses_a_long_name_in_the_labs_words(connected,
+                                                                                                    monkeypatch):
+    from modellab.datasets import store as datasets_store
+
+    rows = world.small_rows()
+    set_id = world.write_set(connected.data_dir, rows)
+    sent, original = [], datasets_store.create_dataset
+
+    def watching(data_dir, name, source_dir, sources, *args, **kwargs):
+        sent.append(sources)
+        return original(data_dir, name, source_dir, sources, *args, **kwargs)
+
+    monkeypatch.setattr(datasets_store, "create_dataset", watching)
+    saved = connected.client.post(f"/api/distil/sets/{set_id}/dataset", json={"form": "labelled"})
+    assert saved.status_code == 200, saved.text
+    lines = sent[0][0].text.splitlines()
+    assert sorted(lines) == sorted(f"{row['text']}>{row['label']}" for row in rows if row["split"] == "train")
+    authored = {item.query for item in task.load_authored().dev + task.load_authored().test}
+    assert not {line.split(">")[0] for line in lines} & authored
+    long_name = connected.client.post(f"/api/distil/sets/{set_id}/dataset", json={"name": "n" * 101})
+    assert long_name.status_code == 422 and error(long_name)["code"] == "invalid_request"
+    record = json.loads((connected.data_dir / "distil" / "sets" / set_id / "plan.json").read_text(encoding="utf-8"))
+    record["teacher"]["model"] = "a-very-long-model-name/" + "x" * 170
+    (connected.data_dir / "distil" / "sets" / set_id / "plan.json").write_text(json.dumps(record), encoding="utf-8")
+    long_model = connected.client.post(f"/api/distil/sets/{set_id}/dataset", json={})
+    assert long_model.status_code == 200, long_model.text
+    assert len(sent[-1][0].title) <= 200 and "pydantic" not in long_model.text
+
+
 @pytest.mark.parametrize(("path", "body"), [
     ("/api/distil/sets", {"repeats": 1, "extra": True}),
     ("/api/distil/sets", {"repeats": "1"}),
