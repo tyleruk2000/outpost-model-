@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { PassRate, type PassRateProps } from "./PassRate";
@@ -11,11 +11,11 @@ function draw(props: PassRateProps) {
 const line = () => screen.getByTestId("line");
 
 describe("PassRate", () => {
-  it("cases: the counts and the interval, its name linked to the glossary", async () => {
+  it("cases: the counts and the interval, its name linked to the evaluation lesson's section on it", async () => {
     draw({ right: 21, total: 40, unit: "cases", of: "case" });
     expect(line()).toHaveTextContent("21 of 40 cases (95% interval 0.37 to 0.67, for cases drawn the same way)");
     const link = await screen.findByRole("link", { name: "95% interval" });
-    expect(link).toHaveAttribute("href", expect.stringContaining("glossary"));
+    expect(link).toHaveAttribute("href", "/evaluation/noise");
   });
 
   it("without explain, the same words and no link", async () => {
@@ -84,9 +84,9 @@ describe("PassRate", () => {
   });
 });
 
-describe("PassRate glossary", () => {
-  it("links to the confidence interval entry", async () => {
+describe("PassRate link", () => {
+  it("links the interval's name to the Noise step, where it is built from a set's own results", () => {
     draw({ right: 5, total: 5, unit: "cases", of: "case" });
-    await waitFor(() => expect(screen.getByRole("link", { name: "95% interval" }).getAttribute("href")).toMatch(/glossary.*confidence-interval/));
+    expect(screen.getByRole("link", { name: "95% interval" })).toHaveAttribute("href", "/evaluation/noise");
   });
 });
