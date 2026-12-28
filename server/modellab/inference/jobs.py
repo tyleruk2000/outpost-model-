@@ -98,8 +98,8 @@ MEANINGS = {
                                      "at every step.", "parted_at": "The first step where they drew different "
                                                                      "tokens, or none."},
     5: {"worst_gap": "The largest difference between the rebuilt and the reused prompt's scores for the first new "
-                     "token, beside the largest score: not bit for bit, since the two add up rows of different "
-                     "lengths.", "difference": "Per layer and position, the largest difference between the original "
+                     "token, beside the largest score. It need not be exactly 0, since the two add up rows of "
+                     "different lengths; it is shown as measured.", "difference": "Per layer and position, the largest difference between the original "
                                                "and the changed prompt's stored keys (and values), as measured."},
     6: {"same": GAP.replace("two ways'", "batched and the one-at-a-time replies'"),
         "tokens_equal": "Whether every reply written alone drew the same greedy tokens as in the batch; on a trained "

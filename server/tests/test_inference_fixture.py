@@ -215,6 +215,8 @@ def _stages(lab, run_id: str, monkeypatch):
             if stage == "measuring":
                 refused["busy"] = _error(client.post("/api/inference/jobs", json={"section": 5, "run_id": run_id}))
                 setup = client.get("/api/inference/setup").json()
+                # The page follows a running section it did not start by this ID.
+                assert setup["busy"]["job"] == {"id": job_id, "section": 3}
                 stopped = client.post(f"/api/inference/jobs/{job_id}/stop")
                 assert stopped.status_code == 200
             release.set()
@@ -312,9 +314,10 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, t
     assert found["stopped"] == "cancelled"
     assert found["start_refused"] == {"busy": "inference_busy", "excluded": "inference_excluded",
                                       "excluded_setup": None}
-    assert made["start_refused"]["excluded_setup"] == {"section": False,
+    assert made["start_refused"]["excluded_setup"] == {"section": False, "job": None,
                                                        "excluded": "A speed, size and quality bench is running"}
-    assert made["setup_while_measuring"] == {"busy": {"section": True, "excluded": None}}
+    assert made["setup_while_measuring"]["busy"]["section"] is True
+    assert made["setup_while_measuring"]["busy"]["job"]["section"] == 3
     assert "The machine was busy" in made["job_timed_out"]["busy"]["error"]["message"]
     assert "The machine was not busy" in made["job_timed_out"]["not_busy"]["error"]["message"]
     assert "does not report its load" in made["job_timed_out"]["load_unknown"]["error"]["message"]

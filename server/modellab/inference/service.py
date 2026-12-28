@@ -51,6 +51,14 @@ class InferenceService:
         with self.lock:
             return self.worker is not None
 
+    def running(self) -> dict | None:
+        """The running section's job ID and section number, or None: a page opened while it
+        runs (or opened again after the person went elsewhere) follows it by this ID."""
+        with self.lock:
+            if self.worker is None or self.job is None:
+                return None
+            return {"id": self.job.id, "section": self.job.status.get("section")}
+
     def measuring_run(self) -> str | None:
         """The run whose section is being measured now, or None: deleting it, or its snapshots, waits."""
         with self.lock:
