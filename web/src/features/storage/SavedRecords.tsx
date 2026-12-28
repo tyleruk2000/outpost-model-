@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, chat model exports, exports for Workers AI, model trees, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
+ * older development reports, chat model exports, exports for Workers AI, model trees, speed, size and quality benches, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
  * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
@@ -36,6 +36,8 @@ const GROUPS = [
     what: "Files the MiniLM tools saved: inference exports, ONNX comparisons, and development reports a later rerun replaced, which no page can open any more." },
   { kind: "model-tree", title: "Model trees", where: "/model-tree", place: "Model tree",
     what: "Each tree holds its own copies of the base and the fine-tune, the adapter, the merged and averaged models and the quantised copies, as safetensors files, with their measurements. Deleting a tree leaves the fine-tune it was grown from." },
+  { kind: "edge-bench", title: "Speed, size and quality benches", where: "/edge", place: "Speed, size and quality",
+    what: "Each bench holds its own copies of one saved GPT step in up to six number formats, as files, and its bench.json with every measurement. Deleting a bench leaves the runs it measured. An unfinished bench is the folder a lab stopped while making one left behind. Nothing here is deleted while a bench is running." },
   { kind: "chat-export", title: "Chat model exports", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
     what: "Each saved step's export: the two FP32 copies the merge step wrote, the GGUF files and receipts from the convert and check steps, and the Modelfile Import used. A model you imported into Ollama is Ollama's own copy: deleting the export leaves it there, and the lab never removes it. Remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
   { kind: "gpt2-copy", title: "GPT-2 copies", where: "/train/fine-tune", place: "Train, Fine-tune",

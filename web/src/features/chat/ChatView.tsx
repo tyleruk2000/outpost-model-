@@ -275,6 +275,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             }}
             onRetry={conversation.streaming || consent.blocked || held ? null : retry}
             onContinue={token => openDecision(token, "continue")}
+            benchRun={run.id}
           />
           <Composer blocked={consent.blocked} held={held} streaming={conversation.streaming} onSend={send} onStop={conversation.stop} />
         </section>

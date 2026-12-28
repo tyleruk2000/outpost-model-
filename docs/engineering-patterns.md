@@ -140,9 +140,9 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** Store a model’s numbers with fewer digits so it takes less space, and check how much the answers change.
 
 - Real-world name: Dynamic quantisation.
-- Where: Inspect an encoder (`/embeddings/inspect`), Model tree (`/model-tree`).
-- Needs: Inspect an encoder needs the MiniLM model files, imported by hand, and a trained MiniLM run. The Model tree needs only a finished fine-tune of a lab GPT.
-- Measures: The trained encoder against its exported 32-bit and 8-bit copies on the same inputs, with their file sizes; on the Model tree, a fine-tuned GPT’s 8-bit and 4-bit copies with their file sizes, held-back loss and one row’s rounding error.
+- Where: Inspect an encoder (`/embeddings/inspect`), Model tree (`/model-tree`), Speed, size and quality (`/edge`).
+- Needs: Inspect an encoder needs the MiniLM model files, imported by hand, and a trained MiniLM run. The Model tree needs only a finished fine-tune of a lab GPT. Speed, size and quality needs only a saved lab GPT.
+- Measures: The trained encoder against its exported 32-bit and 8-bit copies on the same inputs, with their file sizes; on the Model tree, a fine-tuned GPT’s 8-bit and 4-bit copies with their file sizes, held-back loss and one row’s rounding error; on Speed, size and quality, a saved GPT in six number formats, with each file’s size, held-back loss, top-token agreement and its speed in new processes.
 - In the lab: One small encoder is exported with ONNX Runtime’s dynamic 8-bit quantisation; the Model tree’s quantiser is a teaching one written in NumPy that stores the numbers small but computes at 32 bits.
 
 ### Adapters (LoRA)
@@ -189,9 +189,19 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** Decide how long a person should wait, then measure the wait for the first word and for the whole reply.
 
 - Real-world name: Time to first token.
-- Where: Chat, Generation speed (`/chat`), Thinking on and off (`/knowledge/thinking`).
-- Measures: Chat: time to the first token and tokens per second for every reply. Thinking on and off: time to the first answer piece and the whole reply, saved with each run.
+- Where: Chat, Generation speed (`/chat`), Thinking on and off (`/knowledge/thinking`), Speed, size and quality (`/edge`).
+- Measures: Chat: time to the first token and tokens per second for every reply. Thinking on and off: time to the first answer piece and the whole reply, saved with each run. Speed, size and quality: a saved GPT’s first token and later tokens a second, warm and from a new process, over repetitions.
 - In the lab: Single measurements on this computer, one request at a time.
+
+### Running a model close to the person
+
+**Runs here.** Run the model on the person’s device or a machine near them, so less of their wait is the network.
+
+- Real-world name: Edge inference.
+- Where: Speed, size and quality (`/edge`).
+- Needs: A saved lab GPT. The Ollama reference row needs Ollama with a model already installed.
+- Measures: A saved GPT’s cold start in three rungs, time to first token and later tokens a second, peak memory, file sizes and quality, in six number formats, each in new processes on this computer; your own round-trip figure added to them, labelled as yours.
+- In the lab: One small GPT on this computer, one request at a time; the network part is not measured, and the cold start is this lab’s Python and PyTorch, not any platform’s.
 
 ### Thinking before answering
 

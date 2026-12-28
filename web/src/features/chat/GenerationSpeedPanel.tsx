@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { ChatMeasurement } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { TableScroll } from "../../components/TableScroll";
@@ -13,8 +14,10 @@ const rate = (value: number | null, why: string) => value === null ? why
  * first token (latency), from the step times the server sent with every token and, when
  * inference measurements were on, from the server's wall clock.
  */
-export function GenerationSpeedPanel({ steps, measurement, running = false }: {
+export function GenerationSpeedPanel({ steps, measurement, running = false, benchRun }: {
   steps: RecordedReplyStep[]; measurement?: ChatMeasurement | undefined; running?: boolean;
+  /** The run open: links to Speed, size and quality with it chosen. */
+  benchRun?: string | undefined;
 }) {
   const speed = generationSpeed(steps, measurement);
   if (!speed) return null;
@@ -55,5 +58,6 @@ export function GenerationSpeedPanel({ steps, measurement, running = false }: {
       ({formatCount(speed.firstStepPositions)} here); a later step that uses the cache computes only the newest token, unless the cache is off
       or the text no longer fits the model's context. Compare the first step's time with the later steps' rate. The lab's chat runs on the CPU,
       so these are this computer's CPU with this saved model; another machine, model or prompt length gives different numbers.</p>
+    {benchRun && <p>To time this model from a cold start and in fewer bits, in new processes, open <Link to={`/edge?run=${encodeURIComponent(benchRun)}`}>Speed, size and quality</Link> with this run chosen.</p>}
   </details>;
 }
