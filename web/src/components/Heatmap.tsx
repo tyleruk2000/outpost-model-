@@ -69,6 +69,19 @@ export interface HeatmapProps {
   strongestRow?: number;
   /** Said after the legend (what the scale is relative to). */
   legendCaption?: string;
+  /**
+   * Symbols drawn on cells and said in the readout, so a meaning is never carried by colour
+   * alone: a value beyond a fixed domain (which the colour clamps), a flipped answer.
+   */
+  marks?: HeatMark[];
+}
+
+/** One cell's symbol and what it means ("▲", "above 1"). */
+export interface HeatMark {
+  row: number;
+  col: number;
+  symbol: string;
+  label: string;
 }
 
 const STEPS = 9;
@@ -215,6 +228,18 @@ export function HeatLegend({ domain, scale = "sequential", curve = "linear", for
   );
 }
 
+/** Each marked cell once, with its symbols side by side. */
+function groupMarks(marks: HeatMark[]): [number, number, string][] {
+  const cells = new Map<string, [number, number, string]>();
+  for (const mark of marks) {
+    const key = `${mark.row}-${mark.col}`;
+    const found = cells.get(key);
+    if (found) found[2] += mark.symbol;
+    else cells.set(key, [mark.row, mark.col, mark.symbol]);
+  }
+  return [...cells.values()];
+}
+
 function cellName(row: number, col: number, rowLabels?: string[], colLabels?: string[]): string {
   const rowName = rowLabels?.[row] ?? `row ${countNumber(row)}`;
   const colName = colLabels?.[col] ?? `column ${countNumber(col)}`;
@@ -246,6 +271,7 @@ export const Heatmap = memo(function Heatmap({
   rowScale = false,
   strongestRow,
   legendCaption,
+  marks,
 }: HeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<HeatCell | null>(null);
@@ -352,7 +378,9 @@ export const Heatmap = memo(function Heatmap({
 
   const shown = hover ?? (cursor ? { ...cursor, value: values[cursor.row]?.[cursor.col] ?? 0 } : null);
   const shownValue = shown && (isNone?.(shown.row, shown.col) ? noneLabel : format(shown.value));
-  const readout = shown ? `${cellName(shown.row, shown.col, rowLabels, colLabels)}: ${shownValue}` : "";
+  const shownMarks = shown ? (marks ?? []).filter((mark) => mark.row === shown.row && mark.col === shown.col) : [];
+  const markWords = shownMarks.length > 0 ? ` (${shownMarks.map((mark) => `${mark.symbol} ${mark.label}`).join(", ")})` : "";
+  const readout = shown ? `${cellName(shown.row, shown.col, rowLabels, colLabels)}: ${shownValue}${markWords}` : "";
   const showRowLabels = drawLabels && rowLabels !== undefined && rows <= MAX_LABELS;
   const showColLabels = drawLabels && colLabels !== undefined && cols <= MAX_LABELS;
   // Square cells, no larger than `maxCell`, and the whole map no taller than `MAX_SIDE`.
@@ -398,6 +426,20 @@ export const Heatmap = memo(function Heatmap({
               if (cell && onSelect) onSelect(cell);
             }}
           />
+          {marks?.length ? (
+            <span className="heatmap__symbols" aria-hidden="true">
+              {groupMarks(marks).map(([row, col, symbols]) => (
+                <span
+                  key={`${row}-${col}`}
+                  className="heatmap__symbol"
+                  data-cell={`${row}-${col}`}
+                  style={{ insetBlockStart: percent(row, rows), blockSize: band(rows), insetInlineStart: percent(col, cols), inlineSize: band(cols) }}
+                >
+                  {symbols}
+                </span>
+              ))}
+            </span>
+          ) : null}
           {selected?.row !== undefined ? (
             <span className="heatmap__mark heatmap__mark--row" style={{ insetBlockStart: percent(selected.row, rows), blockSize: band(rows) }} aria-hidden="true" />
           ) : null}

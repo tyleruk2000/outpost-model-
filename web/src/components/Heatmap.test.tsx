@@ -160,6 +160,22 @@ describe("Heatmap", () => {
     expect(screen.getByText(/Strongest/)).toHaveTextContent("Strongest in b's row: b → z 0.8, b → y 0.7.");
   });
 
+  it("draws a symbol on each marked cell and says it in the readout, so a clamped value is not colour alone", async () => {
+    const painted = fakeCanvas();
+    render(<Heatmap values={[[1.4, 0.2], [-0.3, 1]]} scale="diverging" domain={[-1, 1]} label="Shares" rowLabels={["a", "b"]} colLabels={["x", "y"]}
+      marks={[{ row: 0, col: 0, symbol: "▲", label: "above 1" }, { row: 0, col: 0, symbol: "✓", label: "flipped" }, { row: 1, col: 1, symbol: "✓", label: "flipped" }]} />);
+    // The colour clamps 1.4 to the top step, as it does 1: only the symbol tells them apart.
+    expect(painted.find((cell) => cell.x === 0 && cell.y === 0)?.colour).toBe(painted.find((cell) => cell.x === 1 && cell.y === 1)?.colour);
+    const symbols = document.querySelectorAll(".heatmap__symbol");
+    expect([...symbols].map((symbol) => [symbol.getAttribute("data-cell"), symbol.textContent])).toEqual([["0-0", "▲✓"], ["1-1", "✓"]]);
+    expect(symbols[0]!.closest("[aria-hidden='true']")).not.toBeNull();
+    act(() => screen.getByRole("group", { name: /Shares/ }).focus());
+    await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
+    expect(screen.getByTestId("heatmap-readout")).toHaveTextContent("a → x: 1.4 (▲ above 1, ✓ flipped)");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByTestId("heatmap-readout")).toHaveTextContent(/^a → y: 0\.2$/);
+  });
+
   it("can scale each row to its own largest value", () => {
     const painted = fakeCanvas();
     render(<Heatmap values={[[0.1, 0.05], [1, 0.5]]} domain={[0, 1]} rowScale label="Rows" />);

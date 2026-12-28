@@ -29,7 +29,7 @@ import type { Token } from "../api/types";
 import { ControlHelp, useExplained } from "./ControlHelp";
 import "./TokenStrip.css";
 
-export type TokenMark = "unknown" | "generated" | "forced";
+export type TokenMark = "unknown" | "generated" | "forced" | "changed";
 
 /** A strip whose tokens can be chosen names the explanation of what choosing does. */
 type Choosing =
@@ -84,6 +84,8 @@ const MARK_LABELS: Record<TokenMark, string> = {
   unknown: "unknown token",
   generated: "generated",
   forced: "chosen by you",
+  // Where two prompts of a pair differ (Swap one activation): an outline and the word, not colour alone.
+  changed: "changed",
 };
 
 /** The text the server gives a token whose bytes are not valid UTF-8 on their own. */

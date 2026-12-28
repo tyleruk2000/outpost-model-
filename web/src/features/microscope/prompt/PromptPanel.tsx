@@ -285,6 +285,8 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
       }} recalculate={recorded ? undefined : query => void follow(undefined, query)} />
       {!recorded && state.value.primary.evidence.kind === "prediction" && !pair.comparison &&
         <PromptGenerate source={pair.primary} observation={state.value} generate={generate} onSourceFailure={fail} />}
+      {!recorded && text.trim() && <p>To test which part of this step the answer depends on, copy one activation from this text into a changed copy on{" "}
+        <Link to={`/intervene?${new URLSearchParams({ run: pair.primary.runId, step: String(pair.primary.step), clean: text })}`}>Swap one activation</Link>.</p>}
     </>}
   </>;
 }

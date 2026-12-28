@@ -5,8 +5,10 @@ through the real routes, on a small GPT trained in the tests (two layers, two he
 wide, a character tokeniser, 40 updates on the tests' authored text): the overview, a
 usable pair's check and a refused one's, the corrupted-prompt search, the job while it
 runs (held inside its first batch by an injected slow step) and when its map is ready,
-the saved map, the list of saved maps, Storage's catalogue of them, a stopped job, and the
-reply for a job a restart forgot. No figure in it is about a real model.
+the saved map, the list of saved maps, Storage's catalogue of them, a stopped job, the
+reply for a job a restart forgot, a job past its time limit (its clock moved past the limit
+inside its first batch, an injected slow step) and a failed one (an injected error in one
+reading). No figure in it is about a real model.
 
 Without `MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1` everything is made again and compared with
 the saved file: the same facts (states, checks and their outcomes, the maps' shapes,
@@ -28,6 +30,7 @@ import pytest
 from conftest import running_lab, wait_until
 from test_edge_fixture import names
 from test_interventions_job import CLEAN, CORRUPTED, FINAL
+from modellab.interventions import job
 from test_interventions_routes import Gate, release_gates  # noqa: F401 (the autouse fixture)
 from test_model_prompt_forward import pin
 
@@ -91,7 +94,31 @@ def _make(lab, run: str) -> dict:
     out["job_stopped"] = wait_until(lambda: (lambda s: s if s["state"] == "stopped" else None)(
         client.post(f"{PREFIX}/status", json={"ticket": stopped}).json()), 120)
     out["job_not_found"] = client.post(f"{PREFIX}/status", json={"ticket": "x" * 32}).json()
-    for key in ("job_running", "job_ready", "job_saved", "job_stopping", "job_stopped"):
+
+    # Past the time limit: the job's clock is moved past the limit inside its first batch (an
+    # injected slow step, as the routes test makes one); the load average is the real one.
+    service = lab.app.state.interventions
+    with pytest.MonkeyPatch.context() as slow:
+        now = [0.0]
+        slow.setattr(service, "clock", lambda: now[0])
+        gate = Gate(slow, then=lambda: now.__setitem__(0, now[0] + service.deadline + 1))
+        late = client.post(f"{PREFIX}/start", json=pair).json()["ticket"]
+        assert gate.entered.wait(60)
+        gate.release.set()
+        service.wait(120)
+        out["job_timed_out"] = client.post(f"{PREFIX}/status", json={"ticket": late}).json()
+
+    # A failure inside the map (an injected error in one reading), in the server's own words.
+    with pytest.MonkeyPatch.context() as broken:
+        def fail(*args, **kwargs):
+            raise RuntimeError("an injected failure")
+        broken.setattr(job, "relative_difference", fail)
+        failing = client.post(f"{PREFIX}/start", json=pair).json()["ticket"]
+        service.wait(120)
+        out["job_failed"] = wait_until(lambda: (lambda s: s if s["state"] == "failed" else None)(
+            client.post(f"{PREFIX}/status", json={"ticket": failing}).json()), 120)
+    for key in ("job_running", "job_ready", "job_saved", "job_stopping", "job_stopped", "job_timed_out",
+                "job_failed"):
         out[key]["ticket"] = "fixture-ticket-" + key  # a capability, not to be kept in a file
     return out
 
@@ -109,7 +136,8 @@ def facts(made: dict) -> dict:
         "check_refused": (made["check_refused"]["usable"], _checks(made["check_refused"])),
         "suggest": made["suggest"]["suggestion"]["candidates"],
         "states": [made[key]["state"] for key in ("job_running", "job_ready", "job_saved", "job_stopping",
-                                                  "job_stopped")],
+                                                  "job_stopped", "job_timed_out", "job_failed")],
+        "errors": [made[key]["error"]["code"] for key in ("job_timed_out", "job_failed")],
         "busy": made["job_busy"]["error"]["code"],
         "map_shapes": {name: (len(maps[name]["rows"]), len(maps[name]["columns"])) for name in
                        ("resid", "outputs", "heads")} | {"head_by_position": len(maps["head_by_position"])},
@@ -139,7 +167,9 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained):
     with running_lab(folder) as lab:
         made = _make(lab, run)
     found = facts(made)
-    assert found["check"][0] is True and found["states"] == ["running", "ready", "saved", "stopping", "stopped"]
+    assert found["check"][0] is True and found["states"] == ["running", "ready", "saved", "stopping", "stopped",
+                                                             "timed_out", "failed"]
+    assert found["errors"] == ["intervention_timeout", "intervention_failed"]
     assert found["busy"] == "intervention_busy" and found["not_found"] == "intervention_job_not_found"
     assert found["records"] == found["storage"] == found["kept"] == 1
     assert made["record"]["maps"] == made["job_ready"]["result"]["maps"]

@@ -94,6 +94,13 @@
   border-style: dashed;
 }
 
+/* Where two prompts differ: a thick double outline (the word "changed" is in its name and tip). */
+.token--changed {
+  border-color: var(--ink-1);
+  border-width: calc(var(--focus-width) * 2);
+  border-style: double;
+}
+
 /* Chosen: the box filled in ink, unlike focus, which is a ring around it. */
 .token--selected,
 .token--selected.token--a,

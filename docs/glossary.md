@@ -5,9 +5,9 @@ that explains it properly. A name in brackets after a heading is another name th
 thing goes by, or the setting's name in a run's config. Settings on the Train screen are
 marked *(setting)*.
 
-### Ablation (switching parts off)
+### Ablation (switching parts off, mean ablation, zero ablation)
 
-An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes a kind that removes a feature or component, retrains the model without it and compares how well the retrained model performs; the lab's ablations change a saved model without retraining it ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
+An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. The lab offers two kinds (`server/modellab/model/edits.py`): zero ablation replaces a part's output with zeros; mean ablation replaces it with its average over this prompt's own positions, not over many texts, so it can use later positions' outputs. Ablation asks whether a part is needed at all; activation patching asks whether it carries what differs between two prompts. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes a kind that removes a feature or component, retrains the model without it and compares how well the retrained model performs; the lab's ablations change a saved model without retraining it ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
 
 ### Accepted base (for a provider)
 
@@ -28,6 +28,10 @@ A secret used to sign in to Model lab from another computer. With the default pr
 ### Activation function
 
 A mathematical transformation applied after a neuron's weighted sum and bias. A nonlinear function lets a stack of layers represent relationships that a single linear calculation cannot. This lab's GPT uses GELU. See [neurons](concepts/neurons.md).
+
+### Activation patching (patched run)
+
+Running a model on one input while replacing one activation with the value it had on another input, and measuring how the output changes. On Swap one activation the model runs the clean prompt and the corrupted prompt once each, then runs the corrupted prompt again once per site with that one vector copied in from the clean run: a patched run. If the clean answer comes back, the answer depended on what was at that site for this pair. It shows what copying one vector did to two scores, not what the vector means. The lab's code is `server/modellab/interventions/hooks.py`.
 
 ### Activations
 
@@ -377,6 +381,10 @@ A model that predicts a category for an input, such as a topic label for a docum
 
 The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
 
+### Clean and corrupted prompts (clean prompt, corrupted prompt)
+
+The pair activation patching compares. The clean prompt gives the answer being studied; the corrupted prompt differs from it in one fact and gives another answer. Swap one activation needs the two to have the same number of tokens, so a vector can be copied from one position to the same position, and refuses a pair whose clean answer is not the model's top token or whose two margins differ by less than 1.0 (`server/modellab/interventions/pairs.py`).
+
 ### Code mode
 
 A way for an agent to use an [MCP server](#mcp-server)'s tools: instead of asking for one tool at a time, the model is given the tools as a [typed interface](#typed-interface) and writes one short program that calls them; the host runs the program and sends back only what it printed. In the lab the program runs in the lab's own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits, and each tool call it makes goes through the same host checks as a tool request (`server/modellab/agents/code_mode/pattern.py`).
@@ -447,6 +455,10 @@ the tab, line breaks and other invisible device controls left in some files. The
 cleaning step `control_characters` removes them except the tab and line breaks.
 Source: Unicode Standard Annex #44, Unicode Character Database, General_Category values
 (https://www.unicode.org/reports/tr44/).
+
+### Correlation and cause (in a model)
+
+A reading that lines up with an answer, against an intervention that changes it. A difference between two runs' activations, or a probe that reads a fact from them, is a reading: it shows the fact can be found there, not that the answer uses it. Copying an activation from one run into the other is an intervention: if the answer changes, the answer depended on that activation for that input. On Swap one activation the two are drawn side by side.
 
 ### Cosine similarity
 
@@ -1096,6 +1108,10 @@ Learning Glossary, "logits", <https://developers.google.com/machine-learning/glo
 read 18 December 2026): "The vector of raw (non-normalized) predictions that a classification model
 generates", which "typically become an input to the softmax function".
 
+### Logit difference (margin)
+
+The clean answer's score minus the corrupted answer's score, from the logits at the last position of one run. Positive means the run prefers the clean answer. Swap one activation measures it on the clean run, the corrupted run and every patched run; the gap between the clean and corrupted runs' margins is what a restored share is a fraction of (`server/modellab/interventions/metric.py`).
+
 ### Logit lens
 
 Applying the final layer norm and output projection to the residual stream part-way
@@ -1639,6 +1655,10 @@ connection; the [break-it switch](#break-it-switches-break-it) No residual conne
 makes each layer's output replace the stream instead. See
 [the residual stream](concepts/residual-stream.md).
 
+### Restored share (fraction of the logit difference restored)
+
+(patched margin − corrupted margin) ÷ (clean margin − corrupted margin), for one patched run. 0 means the patch changed nothing; 1 means the clean answer's margin came back in full. Above 1 the patched run's margin passed the clean run's; below 0 it moved further from the clean answer than the corrupted run's. Shares do not add up: patching two sites together can restore more or less than their two shares added (`server/modellab/interventions/metric.py`).
+
 ### Retrieval
 
 Finding stored material that is relevant to a query. A retrieval system can compare a query vector with vectors for passages to choose passages to include in a prompt.
@@ -1776,6 +1796,10 @@ Dividing data or model state into separate pieces. Dataset shards split stored e
 ### Signal (SIGKILL, SIGTERM)
 
 A short notice the operating system delivers to a process. SIGTERM asks it to end and lets it tidy up first; SIGKILL ends it at once and runs none of its code, so nothing it held only in memory is saved. When the Agents lab stops a wake it sends SIGTERM to the wake's process group, then SIGKILL to whatever of it is left, at most a quarter of a second later; a crash point you choose makes the process send itself SIGKILL.
+
+### Site (in a model)
+
+One place a vector can be read or replaced: the residual stream after the embeddings or after a block, a block's attention output or MLP output, or one head's output, at one position. Swap one activation's maps have one cell per site (a head's map patches it at every position at once).
 
 ### Snapshot
 
