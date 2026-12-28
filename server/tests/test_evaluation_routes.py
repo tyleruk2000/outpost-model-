@@ -116,6 +116,16 @@ def test_a_gateway_experiment_waits_for_an_evaluation_run(lab, monkeypatch):
     assert _shares_ollama(lab.app.state) == "An evaluation run is going"
 
 
+def test_a_safety_experiment_and_an_evaluation_run_refuse_each_other(lab, monkeypatch):
+    """The safety lesson holds the Agents lab's slot, which an evaluation run reads (and
+    names); the safety lesson reads the evaluation lab's `busy()`."""
+    state = lab.app.state
+    monkeypatch.setattr(state.evaluation, "busy", lambda: "An evaluation run is going")
+    assert state.agents_safety.others() == "An evaluation run is going"
+    monkeypatch.setattr(state.agents, "active", lambda: {"kind": "safety", "state": "running"})
+    assert state.evaluation.others() == ["a safety experiment is running"]
+
+
 def test_the_writer_thread_is_known_to_the_data_reset():
     assert runner.THREAD.startswith(reset_data.WRITER_PREFIXES)
     assert "evaluation" in reset_data.COLLECTIONS

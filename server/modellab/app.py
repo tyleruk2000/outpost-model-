@@ -471,11 +471,13 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.gateway_experiments = GatewayExperiments(
         app.state.gateway, data_dir, others=lambda: _shares_ollama(app.state))
     # The agent safety lesson holds the agents lab's one slot while it runs (so a gateway
-    # experiment refuses through `_shares_ollama`) and refuses while a gateway experiment runs.
-    # Opening it sends nothing; an experiment a stopped lab left running is read as interrupted.
+    # experiment and an evaluation run refuse through it) and refuses while a gateway
+    # experiment or an evaluation run is going. Opening it sends nothing; an experiment a
+    # stopped lab left running is read as interrupted.
     app.state.agents_safety = SafetyExperiments(
         data_dir, app.state.agents,
-        others=lambda: "A gateway experiment is running" if app.state.gateway_experiments.running() else None)
+        others=lambda: ("A gateway experiment is running" if app.state.gateway_experiments.running()
+                        else app.state.evaluation.busy()))
     # The evaluation lesson: one lab, which marks a run a stopped lab left going as
     # interrupted (sends nothing). A run refuses to start while any other feature's Ollama
     # work is going, each read through that feature's own accessor.
