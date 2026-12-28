@@ -36,6 +36,53 @@ def test_a_real_save_between_propose_and_apply_is_refused_and_removes_nothing(ma
         assert not (local / "checkpoint-retention.json").exists()
 
 
+def test_continue_asked_for_during_an_apply_waits_for_it_and_then_trains_on(managed_root, tmp_path, monkeypatch):
+    """Review of the f01594c0 fixes: a run that is asked to start saving while an apply is part-way
+    through. Continue waits until the apply has finished (the worker's run guard), so no save is
+    written while confirmed files are being removed; then it trains on from the kept checkpoint."""
+    from threading import Thread
+
+    from modellab.training.retention import apply as retention_apply
+
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, config, local, owner, old, newest, snap):
+        run_id = old.run_id
+        proposed = post(lab, run_id, "propose", {"policy": LIMIT})
+        assert proposed.status_code == 200, proposed.text
+        confirmed = [(row["format"], row["step"]) for row in proposed.json()["preview"]["entries"] if row["would_remove"]]
+        assert confirmed and all(format == "snapshot" for format, _ in confirmed)
+        inside, release = Event(), Event()
+        real = retention_apply._remove_one
+
+        def held(*args, **kwargs):
+            inside.set()
+            assert release.wait(60)
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(retention_apply, "_remove_one", held)
+        replies = {}
+
+        def ask(name, call):
+            replies[name] = call()
+
+        applying = Thread(target=ask, args=("apply", lambda: post(lab, run_id, "apply", {"token": proposed.json()["token"]})))
+        applying.start()
+        assert inside.wait(60)
+        resuming = Thread(target=ask, args=("continue", lambda: lab.client.post(f"/api/runs/{run_id}/continue", json={"step": 4})))
+        resuming.start()
+        # Liveness bound only: Continue must still be waiting while the apply is held.
+        resuming.join(2)
+        assert resuming.is_alive() and "continue" not in replies
+        assert not (owner / "checkpoints" / "step_6.pt").exists()
+        release.set()
+        applying.join(60)
+        resuming.join(60)
+        assert replies["apply"].status_code == 200, replies["apply"].text
+        assert sorted((item["format"], item["step"]) for item in replies["apply"].json()["removed"]) == sorted(confirmed)
+        assert replies["continue"].is_success, replies["continue"].text
+        wait_for_status(lab.client, run_id, "finished")
+        assert sorted(path.name for path in (owner / "checkpoints").iterdir()) == ["step_0.pt", "step_2.pt", "step_4.pt", "step_6.pt"]
+
+
 def test_the_saves_of_a_running_job_are_never_touched(managed_root, monkeypatch):
     with running_lab(managed_root) as lab:
         worker = lab.app.state.worker

@@ -589,7 +589,11 @@ review (records in the ledger):
   A whole-feature review by a second agent on 18 December found no way to a wrong
   deletion. It could not check on this Mac the Linux copying and measuring path (`cp`,
   `du`, `df`) and ACLs, real MPS and CUDA runs, a drive unplugged mid-removal or a power
-  loss, and the five fixes the reviewer made were not reviewed again. Unplugging and
+  loss. The five fixes it made were reviewed by another agent on 28 December, which
+  put back each fixed fault and saw its test fail; that review found that a refusal by
+  the storage part-way through an apply (a run's folder replaced by a link out of the
+  lab, a full disk) ended in a server error that hid the files already removed, and the
+  apply now stops with its reason and lists them. Unplugging and
   reconnecting a drive and a full disk were tried with stand-ins only; enrolling the
   owner's data folder still waits for the full gates, browser checks and the owner's
   fresh authorisation.

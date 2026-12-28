@@ -181,6 +181,69 @@ def test_a_change_between_files_stops_and_keeps_the_rest(managed_root, tmp_path,
         assert not retention_retire.pending(managed_root, run_id)
 
 
+def test_two_proposals_applied_at_once_remove_the_confirmed_files_once(managed_root, tmp_path):
+    """Review of the f01594c0 fixes: two previews of the same run confirmed at the same moment.
+    One apply removes the confirmed files; the other finds the evidence changed and removes nothing."""
+    import threading
+
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        before = saves(owner)
+        tokens = [retention_confirmation.propose(managed_root, run_id, POLICY)[1] for _ in range(2)]
+        start = threading.Barrier(2)
+        replies = []
+
+        def apply(token):
+            start.wait(30)
+            replies.append(lab.client.post(f"/api/runs/{run_id}/retention/apply", json={"token": token}))
+
+        threads = [threading.Thread(target=apply, args=(token,)) for token in tokens]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(120)
+        codes = sorted(reply.status_code for reply in replies)
+        assert codes == [200, 409], [reply.text for reply in replies]
+        done, = (reply.json() for reply in replies if reply.status_code == 200)
+        refused, = (reply.json() for reply in replies if reply.status_code == 409)
+        assert sorted(item["step"] for item in done["removed"]) == [1, 2] and done["stopped"] is None
+        assert refused["error"]["code"] == "retention_confirmation_changed"
+        assert saves(owner) == {name: value for name, value in before.items() if not name.startswith("snapshots/")}
+        assert not retention_retire.pending(managed_root, run_id)
+
+
+def test_a_link_out_of_the_run_swapped_in_between_files_stops_with_a_reason_and_touches_nothing_there(
+        managed_root, tmp_path, monkeypatch):
+    """Review of the f01594c0 fixes: the snapshots folder is replaced by a link to a folder outside
+    the lab after the first file went and after the second was observed again. The storage refuses
+    to follow it (an OSError), which used to escape the apply as a server error that hid the file
+    already removed. Now the apply stops with a reason, reports what it removed, and nothing outside
+    the lab is touched."""
+    import shutil
+
+    with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
+        _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
+        outside = tmp_path / "outside-snapshots"
+        real = retention_retire._retire
+        calls = []
+
+        def swapping(host, catalogue, approval, *, proof=None):
+            calls.append(approval.source.step)
+            if len(calls) == 2:
+                shutil.move(owner / "snapshots", outside)
+                (owner / "snapshots").symlink_to(outside, target_is_directory=True)
+            return real(host, catalogue, approval, proof=proof)
+
+        monkeypatch.setattr(retention_retire, "_retire", swapping)
+        applied = lab.client.post(f"/api/runs/{run_id}/retention/apply", json={"token": token})
+        assert applied.status_code == 200, applied.text
+        body = applied.json()
+        assert [(item["format"], item["step"]) for item in body["removed"]] == [("snapshot", 2)]
+        assert body["not_removed"] == [{"format": "snapshot", "step": 1}]
+        assert body["stopped"]["code"] == "retention_changed"
+        assert sorted(path.name for path in outside.iterdir()) == ["step_1.pt"]
+        assert not retention_retire.pending(managed_root, run_id)
+
+
 def test_a_full_disk_stops_with_a_truthful_recoverable_state(managed_root, tmp_path, monkeypatch):
     with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
         checkpoints = {name: value for name, value in saves(owner).items() if name.startswith("checkpoints/")}

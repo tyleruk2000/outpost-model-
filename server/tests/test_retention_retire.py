@@ -224,9 +224,11 @@ def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_r
         with monkeypatch.context() as failure:
             failure.setattr(retention_retire, "_write_intent", no_space)
             one["operation_generation"] = retention_sources.protected(managed_root, one["source"].run_id)[0]
-            with pytest.raises(OSError) as problem:
+            # A refusal by the storage before anything moved is a stated reason, not a server error.
+            with pytest.raises(LabError) as problem:
                 retention_retire.retire_snapshot(managed_root, authority(one))
-            assert problem.value.errno == errno.ENOSPC
+            assert problem.value.code == "retention_storage_refused"
+            assert problem.value.__cause__.errno == errno.ENOSPC
         assert step_file_version(one["snapshot"].stat()) == one["source"].version
         assert step_file_version(one["checkpoint"].stat()) == one["published"].version
         assert not retention_retire.pending(managed_root, one["source"].run_id)
