@@ -1217,7 +1217,8 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      240 s limit). That meets the criterion, so **the link now fills in 2,000 updates at a
      learning rate of 0.001** (`copying.SUGGESTED`), and the page prints the lab's own counts
      (`copying.TRIES`: 5 of 5 at 0.001; 3 of 9 at 0.003, whose failures copy nothing, newline or
-     not; the 3 that learnt were counted with the old pairs, and passed 50 of 50 even so). The trained fixture and the slow test are remade with the suggestion: same pattern as
+     not; the link's five runs at 0.003 were measured again with the fixed pairs: the same 2 of 5
+     learnt, 50 of 50 each, and the other 3 passed none). The trained fixture and the slow test are remade with the suggestion: same pattern as
      the worked example, now at position 4 (residual mean 1.000 at the changed letter after the
      embeddings and at the last position after blocks 0 and 1; block 0 head 1 1.003; probe 1.000
      at the changed letter, 0.89 at letter 5 after block 0 where copying restores 0.000; control
