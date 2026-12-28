@@ -124,6 +124,7 @@
   "/api/inference/records",
   "/api/inference/records/{record_id}",
   "/api/inference/setup",
+  "/api/interventions/copying",
   "/api/interventions/overview",
   "/api/interventions/records",
   "/api/interventions/records/{map_id}",
