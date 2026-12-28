@@ -1410,6 +1410,79 @@ None reaches the page until a phase with the owner's permission to connect reads
    through a `TestReads` of that student's own folder, after its training ended. The
    general requests are sent under `DISTIL_LABEL`'s limits (sized for a 16-token label);
    their 64-token replies fitted on 28 December, but 3b should name a limit for them.
+
+   **As built (phase 3b, 28 December 2026; not yet reviewed).** Nothing in phases 1 to 3's
+   record changed; no test reads the authored test split.
+
+   - *Students' store* (`students.py`): `<data>/distil/students/<id>/` holds
+     `student.json`, `rows.jsonl` (the set's lines copied when the student is made, so a
+     re-cleaned set does not change what it was trained on), `arm-<arm>-seed-<n>.pt`,
+     `test_reads.json` and `evaluation.json`. Ids are the server's
+     (`st-<date>-<time>-<6 hex>`); each file is written whole, under its bound (record
+     1 MiB, weights 16 MiB, evaluation 8 MiB); at most 50 students and 1 GiB. A record that
+     cannot be read (nested too deep, no creation time, a time of the wrong type, cut short,
+     an unknown state or arm) is listed as damaged with a hint and can be deleted; a link
+     named like a student, or a set, is not listed and not followed.
+   - *Training job* (`student_jobs.py`): one at a time; refused while a teacher job or the
+     knowledge-base lab is busy. It trains inside `knowledge.inspect`'s lease, the hard arm
+     for 1 to 3 seeds and (arms `both`) the soft arm for seed 0, from candidate
+     `small-1000-dropout-0.2` unless the person picks another of `CANDIDATES` or changes
+     the updates. Stop ends between updates and discards the arm in flight; Resume trains
+     only the missing arms, if the copied lines are intact. The job stops itself after
+     four times `train.MAX_SECONDS` (200 minutes) with `distil_time_limit`. A record a
+     stopped lab left training reads `left_running`.
+   - *Scoring* (`POST /students/{id}/evaluate`): only after training completed, with the
+     same teacher (digest and Ollama version) the set was written with. It opens the test
+     split through the `TestReads` in that student's folder: once; a second read needs a
+     reason (`change`), recorded beside it. The teacher labels the test queries (and, if
+     asked, the general requests, now under their own `DISTIL_GENERAL` limits: 30 s a
+     read, 60 s overall, 16 KiB, from 64 tokens at the measured 38 tokens a second plus
+     load), then `experiment.final` scores every model inside the lease. The teacher check
+     and everything that tunes or chooses use development only; `development_only`
+     refuses a test id.
+   - *Save as a dataset* goes through `POST /api/datasets`' own model and writer
+     (`NewDataset`, `create_dataset`): one text source of the training split, as
+     `query>label` lines or queries alone. Its title names the set, the count and the
+     teacher ("written and labelled by qwen3:1.7b through this computer's Ollama"); the
+     set's `datasets.json` keeps the provenance and says the licence was not read.
+   - *Deletion*: `distil-student`, and `distil-set`, which lists the students made from it
+     first and deletes them with it; both refused while that set or student is working.
+     Reset: collection `distil`, refused while the lesson works.
+   - *Timing* (owner's Mac, 12 cores, another project holding the load average at 62 to
+     70): one Tiny student of 2,000 updates trained as the job trains it, at 6 threads, took
+     892 seconds (phase 3's took 333 to 398 at 4 threads under a load of 54 to 55). The
+     overview shows these and phase 3's times with their loads, not as an estimate.
+
+   | Route | What it does |
+   |---|---|
+   | `GET /api/distil/overview` | task, defaults, candidates, chosen, limits, times, counts, busy, last teacher check; contacts nothing |
+   | `POST /api/distil/teacher-check` (page) | the teacher on the 70 development queries |
+   | `GET /api/distil/sets`, `POST /api/distil/sets` (page) | list (damaged listed); write a set |
+   | `GET /api/distil/sets/{id}` | plan, funnel, datasets saved, students made from it |
+   | `POST /api/distil/sets/{id}/stop`, `/resume` (page), `/clean`, `/dataset` | stop; resume; re-run cleaning (no call); save as a dataset |
+   | `GET /api/distil/students`, `POST /api/distil/students` | list; start training |
+   | `GET /api/distil/students/{id}` | record, progress, result, test reads |
+   | `POST /api/distil/students/{id}/stop`, `/resume`, `/evaluate` (page) | stop; resume; score once |
+
+   States. A set: `running` (phase `generating` or `labelling`), `stopping`, `stopped`,
+   `complete`, `failed`, `left_running`. A student: `queued`, `training`, `stopping`,
+   `complete`, `stopped`, `failed`, `left_running`; its `evaluation`: `running`,
+   `complete`, `failed`. Every refusal carries a code, words and a hint (the fixture's
+   `refusals`).
+
+   Fixture keys (`web/src/features/distil/distilFixture.json`, made by
+   `tests/test_distil_fixture.py`, with a drift test; the students in it are Tiny, 20
+   updates, scored on 14 stand-in queries): `about`, `made_with`, `real_model`,
+   `overview_empty`, `sets_empty`, `students_empty`, `teacher_check`, `set_started`,
+   `set_generating`, `set_stopping`, `set_stopped`, `set_resumed`, `set_labelling`,
+   `set_cleaned`, `clean_again_no_relabel_filter`, `dataset_saved`, `set_failed`, `sets`,
+   `student_queued`, `student_training`, `student_stopping`, `student_stopped`,
+   `student_resumed`, `student_finished`, `evaluation_started`, `student_evaluated`,
+   `students`, `overview`, `deletion_sets`, `deletion_set_preview`, `deletion_students`,
+   `refusals` (each `{status, body}`), and `recorded`: phase 3's one read (teacher 175,
+   rule 93, word counter 126 and 127, GPT seeds 61, 66 and 74, soft 69, untrained 32, of
+   210), with its intervals, paired verdicts, teacher, student, seeds and limits, labelled
+   as recorded on 28 December 2026.
 4. **The screen** (web). `/distil`, sections 1 to 11, every state, the flow diagram, Map
    cards, nav, settings inventory, glossary entries, `e2e/distil.spec.ts`.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
