@@ -16,7 +16,15 @@
  */
 
 import { expect, type Page } from "@playwright/test";
-import { overflow } from "../widen-text";
+import { overflow, WIDER } from "../widen-text";
+
+/**
+ * `MODELLAB_E2E_WIDER=1` (off unless set) checks every page at a phone's width (48rem, 768 px,
+ * or narrower) a second time in the suite's wider text (widen-text.ts), then takes the wider
+ * text away again, so the whole suite can be run once as an audit of every screen it reaches
+ * in that text. The usual run checks the screens wide-text.spec.ts lists.
+ */
+const WIDER_AUDIT = process.env.MODELLAB_E2E_WIDER === "1";
 
 /** The wider of the body's and the document element's scroll widths, in CSS pixels. */
 export function pageScrollWidth(page: Page): Promise<number> {
@@ -25,6 +33,17 @@ export function pageScrollWidth(page: Page): Promise<number> {
 
 /** Fails unless the page, at a viewport `width` px wide, has no horizontal overflow. */
 export async function noPageOverflow(page: Page, width: number, label?: string): Promise<void> {
+  await fits(page, width, label);
+  if (!WIDER_AUDIT || width > 768) return;
+  const tag = await page.addStyleTag({ content: WIDER });
+  try {
+    await fits(page, width, `${label ? `${label}, ` : ""}in the wider text`);
+  } finally {
+    await tag.evaluate(node => node.remove()).catch(() => undefined);
+  }
+}
+
+async function fits(page: Page, width: number, label?: string): Promise<void> {
   const where = label ? `${label}: ` : "";
   expect(page.viewportSize()?.width, `${where}the viewport is ${width} px wide`).toBe(width);
   try {
