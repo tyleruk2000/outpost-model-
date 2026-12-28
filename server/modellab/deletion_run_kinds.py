@@ -24,7 +24,11 @@ reader for its snapshots. Those two routes, which skipped the preview, were remo
 18 December 2026.
 
 No saved record depends on a run's folder: a model tree, an export and a continued
-fine-tune keep their own copies, so nothing is listed as using a run. A run folder replaced
+fine-tune keep their own copies, so nothing is listed as using a run. The Inside a reply
+lesson's records (`inference/store.py`) hold a run's prompt token ids and replies, so
+deleting a run lists and deletes its records too, and deleting its snapshots lists and
+deletes the records of the steps that go; while a section is being measured, neither is
+deleted if it lists one. A run folder replaced
 by a link is refused by the preview (`deletion.measure`), as every kind's link is; the lab
 does not follow it or remove it.
 """
@@ -173,10 +177,34 @@ def _lock(state, run_id: str):
 # ---------------------------------------------------------------- a whole run
 
 
+def _records(state, run_id: str, steps=None) -> list[Item]:
+    """The Inside a reply records of `run_id` (of `steps` only, if given), as items to delete with it."""
+    from modellab.deletion_kinds import inference_record_item
+    from modellab.inference import store
+
+    return [inference_record_item(state, entry["id"]) for entry in store.list_records(state.data_dir, run_id=run_id)
+            if steps is None or entry["step"] in steps]
+
+
+def _with_records_working(state, items: list[Item], working: str | None) -> str | None:
+    from modellab.deletion_kinds import inference_working
+
+    if working is None and any(item.kind == _RECORD for item in items):
+        return inference_working(state)
+    return working
+
+
+_RECORD = "Inside a reply measurement"
+
+
 def _run_listing(state, run_id: str) -> list[Item]:
     run = _run(state, run_id, "run")
     name = f"Run {run_id} (its record could not be read)" if run is None else f"{_kind_words(run)} {run_id}"
-    return [Item("run", run_id, name, ("runs", run_id))]
+    return [Item("run", run_id, name, ("runs", run_id)), *_records(state, run_id)]
+
+
+def _run_working(state, run_id: str) -> str | None:
+    return _with_records_working(state, _records(state, run_id), _working(state, run_id))
 
 
 def _unread_elsewhere(state, run_id: str) -> list[str]:
@@ -217,11 +245,19 @@ def _run_elsewhere(state, run_id: str) -> list[str]:
     return words
 
 
+def _remove_records(state, items: list[Item]) -> None:
+    from modellab.deletion import remove
+
+    remove(state.data_dir, [item for item in items if item.kind == _RECORD])
+
+
 def _run_delete(state, run_id: str, items: list[Item]) -> None:
     state.worker.delete(run_id)
+    _remove_records(state, items)
 
 
-register(Kind("run", "run", _run_listing, working=_working, lock=_lock, delete=_run_delete, elsewhere=_run_elsewhere))
+register(Kind("run", "run", _run_listing, working=_run_working, lock=_lock, delete=_run_delete,
+              elsewhere=_run_elsewhere))
 
 
 # ---------------------------------------------------------------- a run's snapshots
@@ -259,7 +295,7 @@ def _snapshots_listing(state, run_id: str) -> list[Item]:
             if match and int(match[1]) not in kept and not path.is_dir():
                 items.append(Item("neuron index", f"{run_id}-{match[1]}", f"Neuron index of step {int(match[1]):,}",
                                   ("runs", run_id, "neurons", path.name)))
-    return items
+    return items + _records(state, run_id, set(run.snapshots or []) - kept)
 
 
 def _snapshots_elsewhere(state, run_id: str) -> list[str]:
@@ -276,13 +312,18 @@ def _snapshots_elsewhere(state, run_id: str) -> list[str]:
 
 def _snapshots_working(state, run_id: str) -> str | None:
     working = _working(state, run_id)
-    if working is None and getattr(_run(state, run_id, "set of run snapshots"), "archived", False):
+    run = _run(state, run_id, "set of run snapshots")
+    if working is None and getattr(run, "archived", False):
         return "This run's saved steps are in the archive (restore the run on the Storage page first)"
-    return working
+    if run is None:
+        return working
+    gone = set(run.snapshots or []) - set(run.checkpoints or [])
+    return _with_records_working(state, _records(state, run_id, gone), working)
 
 
 def _snapshots_delete(state, run_id: str, items: list[Item]) -> None:
     state.worker.delete_snapshots(run_id)
+    _remove_records(state, items)
 
 
 register(Kind("run-snapshots", "set of run snapshots", _snapshots_listing, working=_snapshots_working, lock=_lock,

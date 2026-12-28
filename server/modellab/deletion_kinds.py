@@ -690,6 +690,73 @@ register(Kind("edge-bench", "speed, size and quality bench", _bench_listing, wor
               catalogue=_bench_catalogue, staging=(("edge",),)))
 
 
+# ---------------------------------------------------------------- Inside a reply measurements
+# inference/<id>/record.json (inference/store.py): one section's record. It holds the
+# prompt's token ids and the replies, numbers only (no weights), and names one run and
+# step; no other record names it, so deleting it leaves the run alone. Deleting a run
+# lists that run's records too (deletion_run_kinds.py), and deleting its snapshots lists
+# the records of the steps that go. An unfinished record is the `.making-<id>` folder a
+# lab stopped while measuring leaves behind (its ID here is `unfinished-<id>`). While a
+# section is being measured nothing here is deleted.
+
+def inference_record_item(state, item_id: str) -> Item:
+    """The one item deleting Inside a reply record `item_id` (or an unfinished one) removes."""
+    from modellab.inference import store
+
+    hex_id = item_id[len(store.UNFINISHED_PREFIX):] if item_id.startswith(store.UNFINISHED_PREFIX) else item_id
+    if not _HEX32.fullmatch(hex_id):
+        raise _unknown("Inside a reply measurement", item_id)
+    folder_name = hex_id if hex_id == item_id else f"{store.STAGING_PREFIX}{hex_id}"
+    folder = state.data_dir / store.FOLDER / folder_name
+    if not folder.is_dir() and not folder.is_symlink():
+        raise _unknown("Inside a reply measurement", item_id)
+    if hex_id != item_id:
+        name = "Unfinished Inside a reply measurement (left by a lab that stopped while measuring)"
+    else:
+        try:
+            # Read as the lesson's own routes read it: by descriptor, following no link.
+            record = store.read_record(state.data_dir, hex_id, confirm_private=True)
+            name = f"Inside a reply measurement: {store.describe(store.summary(record))}"
+        except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
+            name = "Inside a reply measurement (its record could not be read)"
+    return Item("Inside a reply measurement", item_id, name, (store.FOLDER, folder_name))
+
+
+def _inference_listing(state, item_id: str) -> list[Item]:
+    return [inference_record_item(state, item_id)]
+
+
+def inference_working(state, item_id: str = "") -> str | None:
+    """Why no Inside a reply record can be deleted now: a section is being measured."""
+    return "An Inside a reply section is being measured in this lab" if state.inference.busy() else None
+
+
+def _inference_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.inference import store
+
+    root = state.data_dir / store.FOLDER
+    rows = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if _HEX32.fullmatch(path.name):
+            item_id = path.name
+        elif path.name.startswith(store.STAGING_PREFIX) and _HEX32.fullmatch(path.name[len(store.STAGING_PREFIX):]):
+            item_id = store.UNFINISHED_PREFIX + path.name[len(store.STAGING_PREFIX):]
+        else:
+            continue
+        try:
+            item = deletion.measure(state.data_dir, inference_record_item(state, item_id))
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": list(item.used_by)})
+    return rows
+
+
+register(Kind("inference-record", "Inside a reply measurement", _inference_listing, working=inference_working,
+              catalogue=_inference_catalogue, staging=(("inference",),)))
+
+
 # ---------------------------------------------------------------- agents lab runs
 # agents/runs/<id>/ (agents/store.py): record.json, calls/ with the exact request and reply
 # bytes, a durable run's journal and notes, and a browser run's `site-state.json`. One kind

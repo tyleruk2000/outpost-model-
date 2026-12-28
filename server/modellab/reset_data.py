@@ -35,6 +35,7 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "model_tree": "Model trees: base, fine-tune, adapter, merged, averaged and quantised copies of fine-tuned lab GPTs, and their measurements",
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
+    "inference": "Inside a reply measurements: each section's record (its settings, the prompt's token ids, every timing and reply) and any record a stopped lab left unfinished",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
@@ -71,7 +72,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "inference-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -195,7 +196,7 @@ def _assert_idle(state):
             or (getattr(state, "hub_assets", None) is not None and state.hub_assets.busy())
             or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or (getattr(state, "mistral_assets", None) is not None and state.mistral_assets.busy())
-            or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+            or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
@@ -331,6 +332,7 @@ def reset(body: ResetRequest, request: Request):
             state.classic.reset()
             state.model_tree.reset()
             state.edge.reset()
+            state.inference.reset()
             state.knowledge.reset()
             state.recorder.reset()
             if getattr(state, "gateway", None) is not None:
