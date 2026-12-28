@@ -1287,6 +1287,104 @@
   },
   "how": "words split as the keyword rule splits them, counted per occurrence, against every word of the 1,067 training lines"
  },
+ "set": {
+  "id": "s-20261228-051601177-fa4217",
+  "stages": [
+   {
+    "id": "plan",
+    "entered": 0,
+    "left": 336,
+    "removed": {}
+   },
+   {
+    "id": "generate",
+    "entered": 336,
+    "left": 3236,
+    "removed": {}
+   },
+   {
+    "id": "parse",
+    "entered": 3236,
+    "left": 2862,
+    "removed": {
+     "too long": 97,
+     "empty": 149,
+     "outside the alphabet": 35,
+     "preamble": 6,
+     "prompt echoed": 77,
+     "too many words": 10
+    }
+   },
+   {
+    "id": "exact",
+    "entered": 2862,
+    "left": 2246,
+    "removed": {
+     "repeat": 600,
+     "conflict": 16
+    }
+   },
+   {
+    "id": "near",
+    "entered": 2246,
+    "left": 1927,
+    "removed": {
+     "near repeat": 303,
+     "conflict": 16
+    }
+   },
+   {
+    "id": "protect",
+    "entered": 1927,
+    "left": 1918,
+    "removed": {
+     "close to a development query": 4,
+     "close to a test query": 5
+    }
+   },
+   {
+    "id": "relabel",
+    "entered": 1918,
+    "left": 1605,
+    "removed": {
+     "disagrees with the label it was written for": 291,
+     "unreadable": 22
+    }
+   },
+   {
+    "id": "balance",
+    "entered": 1605,
+    "left": 1184,
+    "removed": {
+     "over the cap for hazard": 150,
+     "over the cap for medical": 121,
+     "over the cap for water": 55,
+     "over the cap for contact": 43,
+     "over the cap for power": 52
+    }
+   },
+   {
+    "id": "split",
+    "entered": 1184,
+    "left": 1184,
+    "removed": {}
+   }
+  ],
+  "leakage": {
+   "removed": 9,
+   "test": 5,
+   "dev": 4,
+   "outside": 0
+  },
+  "counts": {
+   "train": 1067,
+   "held": 117
+  },
+  "generation_seconds": 731.9894449999999,
+  "labelling_seconds": 597.8577610000001,
+  "protect_three_gram_threshold": 0.6,
+  "source": "server/tests/fixtures/distil/recorded_set/summary.json (the funnel run again at the protect threshold 0.6, no model call)"
+ },
  "development": {
   "rule": "highest median of development right at the last update over seeds 0, 1, 2; ties to the earlier",
   "chosen": "small-1000-dropout-0.2",

@@ -364,7 +364,10 @@ class DistilLab:
             call = topics.planned_calls({**settings, "repeats": 1})[0]
             first = {"number": call.number, **call.meta, "prompt": call.prompt,
                      "body": topics.generation_body(settings, call)}
-        return {"settings": settings, "refusals": refusals, "calls": calls,
+        # The funnel's own list of steps, in its order, from the code that runs them on nothing.
+        steps = [{"id": stage["id"], "label": stage["label"]}
+                 for stage in topics.clean(topics.DEFAULTS, [], [], [], {})[0]["stages"]]
+        return {"settings": settings, "refusals": refusals, "calls": calls, "steps": steps,
                 "lines_asked": calls * settings["count"] if not refusals else None,
                 "first_call": first, "estimate": plan_estimate(settings, calls) if not refusals else None,
                 "kept": {"sets": len(self.sets.store.ids()), "max_sets": MAX_SETS,

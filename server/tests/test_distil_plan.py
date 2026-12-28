@@ -62,6 +62,10 @@ def test_the_default_plan_is_worked_out_without_contacting_anything(lab):
     assert estimate["generation_seconds"] == round(336 * 1.8625) and estimate["seconds"] > estimate["generation_seconds"]
     assert estimate["bytes"] == distil_lab.SET_TIMES["bytes"]
     assert body["kept"] == {"sets": 0, "max_sets": 20, "bytes": 0, "max_bytes": 256 * 1024 * 1024}
+    # The funnel's steps in the order the code runs them (protect before the teacher labels again).
+    assert [step["id"] for step in body["steps"]] == ["plan", "generate", "parse", "exact", "near", "protect",
+                                                      "relabel", "balance", "split"]
+    assert [step["id"] for step in body["steps"]] == [stage["id"] for stage in world.summary()["stages"]]
 
 
 @pytest.mark.parametrize("plan, words", [

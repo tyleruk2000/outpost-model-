@@ -551,7 +551,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 52.371,
+    "lab_ms": 51.064,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -594,7 +594,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.594,
+    "lab_ms": 0.706,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -636,7 +636,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.508,
+    "lab_ms": 0.59,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -678,7 +678,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.606,
+    "lab_ms": 0.572,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -720,7 +720,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.797,
+    "lab_ms": 0.562,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -763,7 +763,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.058,
+    "lab_ms": 0.548,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -805,7 +805,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.06,
+    "lab_ms": 0.542,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -847,7 +847,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.063,
+    "lab_ms": 0.54,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -890,7 +890,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.719,
+    "lab_ms": 0.54,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -933,7 +933,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.668,
+    "lab_ms": 0.536,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -975,7 +975,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.516,
+    "lab_ms": 0.536,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1017,7 +1017,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.484,
+    "lab_ms": 0.533,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1059,7 +1059,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.48,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1101,7 +1101,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.099,
+    "lab_ms": 0.538,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1143,7 +1143,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 1.322,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1185,7 +1185,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 2.507,
+    "lab_ms": 0.533,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1227,7 +1227,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.627,
+    "lab_ms": 0.536,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1270,7 +1270,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.508,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1312,7 +1312,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.491,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1355,7 +1355,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.481,
+    "lab_ms": 0.526,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1397,7 +1397,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.471,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1439,7 +1439,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.463,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1482,7 +1482,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.46,
+    "lab_ms": 0.526,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1524,7 +1524,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.461,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1567,7 +1567,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.47,
+    "lab_ms": 0.524,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1609,7 +1609,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.467,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1652,7 +1652,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.458,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1694,7 +1694,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.461,
+    "lab_ms": 0.528,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1737,7 +1737,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.461,
+    "lab_ms": 0.525,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1779,7 +1779,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.464,
+    "lab_ms": 0.525,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1821,7 +1821,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.458,
+    "lab_ms": 0.522,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1863,7 +1863,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.473,
+    "lab_ms": 0.522,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1905,7 +1905,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.46,
+    "lab_ms": 0.523,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1947,7 +1947,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.458,
+    "lab_ms": 0.522,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -1989,7 +1989,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.455,
+    "lab_ms": 0.519,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2031,7 +2031,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.464,
+    "lab_ms": 0.58,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2073,7 +2073,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.459,
+    "lab_ms": 0.52,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2116,7 +2116,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.461,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2159,7 +2159,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.454,
+    "lab_ms": 0.527,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2202,7 +2202,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.459,
+    "lab_ms": 0.523,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2244,7 +2244,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.454,
+    "lab_ms": 0.523,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2286,7 +2286,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.456,
+    "lab_ms": 0.518,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2328,7 +2328,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.449,
+    "lab_ms": 0.517,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2370,7 +2370,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.451,
+    "lab_ms": 0.518,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2412,7 +2412,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.45,
+    "lab_ms": 0.524,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2454,7 +2454,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.446,
+    "lab_ms": 0.524,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2497,7 +2497,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.446,
+    "lab_ms": 0.534,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2540,7 +2540,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.45,
+    "lab_ms": 0.537,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2583,7 +2583,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.453,
+    "lab_ms": 0.541,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2625,7 +2625,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.457,
+    "lab_ms": 0.541,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2667,7 +2667,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.453,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2709,7 +2709,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.453,
+    "lab_ms": 0.534,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2751,7 +2751,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.449,
+    "lab_ms": 0.531,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2793,7 +2793,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.446,
+    "lab_ms": 0.518,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2836,7 +2836,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.443,
+    "lab_ms": 0.48,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2878,7 +2878,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.444,
+    "lab_ms": 0.48,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2920,7 +2920,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.445,
+    "lab_ms": 0.479,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -2962,7 +2962,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.445,
+    "lab_ms": 0.479,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3005,7 +3005,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.444,
+    "lab_ms": 0.488,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3048,7 +3048,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.443,
+    "lab_ms": 0.486,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3090,7 +3090,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.449,
+    "lab_ms": 0.483,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3132,7 +3132,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.453,
+    "lab_ms": 0.484,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3174,7 +3174,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.454,
+    "lab_ms": 0.48,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3216,7 +3216,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.448,
+    "lab_ms": 0.482,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3259,7 +3259,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.448,
+    "lab_ms": 0.483,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3302,7 +3302,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.443,
+    "lab_ms": 0.473,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3345,7 +3345,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.447,
+    "lab_ms": 0.496,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3388,7 +3388,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.45,
+    "lab_ms": 0.518,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3431,7 +3431,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.45,
+    "lab_ms": 0.521,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -3474,7 +3474,7 @@
      "contact": 1.216821975063466e-09,
      "other": 0.9999997387372462
     },
-    "lab_ms": 0.449,
+    "lab_ms": 0.519,
     "metrics": {
      "total_duration": 189506542,
      "load_duration": 1767375,
@@ -4079,9 +4079,9 @@
   },
   "timing": {
    "lab_ms": {
-    "median": 0.4585,
-    "min": 0.443,
-    "max": 52.371,
+    "median": 0.5265,
+    "min": 0.473,
+    "max": 51.064,
     "n": 70
    },
    "ollama_ms": {
@@ -4101,18 +4101,18 @@
   "model": "qwen3:1.7b",
   "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
   "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
-  "started_at": "2026-12-28T11:42:27+00:00",
-  "finished_at": "2026-12-28T11:42:27+00:00",
+  "started_at": "2026-12-28T11:51:26+00:00",
+  "finished_at": "2026-12-28T11:51:26+00:00",
   "conditions": {
    "load_before": [
-    52.04,
-    50.11,
-    46.46
+    43.64,
+    53.24,
+    50.7
    ],
    "load_after": [
-    52.04,
-    50.11,
-    46.46
+    43.64,
+    53.24,
+    50.7
    ],
    "cpu_count": 12,
    "platform": "darwin",
@@ -4146,11 +4146,11 @@
     "loaded": []
    }
   },
-  "saved": "2026-12-28T11:42:27+00:00"
+  "saved": "2026-12-28T11:51:26+00:00"
  },
  "set_started": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4178,15 +4178,15 @@
   },
   "state": "running",
   "phase": "generating",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": null
@@ -4204,7 +4204,7 @@
  },
  "set_generating": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4232,15 +4232,15 @@
   },
   "state": "running",
   "phase": "generating",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": null
@@ -4255,8 +4255,8 @@
    "labelled": 0,
    "labelling_not_ok": 0,
    "tokens_per_second": 50.0,
-   "load_1m": 52.04,
-   "last_lab_ms": 0.276
+   "load_1m": 43.64,
+   "last_lab_ms": 0.332
   },
   "funnel": null,
   "datasets": [],
@@ -4264,7 +4264,7 @@
  },
  "set_stopping": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4292,15 +4292,15 @@
   },
   "state": "stopping",
   "phase": "generating",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": null
@@ -4315,13 +4315,13 @@
    "labelled": 0,
    "labelling_not_ok": 0,
    "tokens_per_second": 50.0,
-   "load_1m": 52.04,
-   "last_lab_ms": 0.276
+   "load_1m": 43.64,
+   "last_lab_ms": 0.332
   }
  },
  "set_stopped": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4349,19 +4349,19 @@
   },
   "state": "stopped",
   "phase": "generating",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
-    "ended": "2026-12-28T11:42:27.617+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
+    "ended": "2026-12-28T11:51:26.991+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     }
    }
@@ -4847,8 +4847,8 @@
     "held": 0
    },
    "order_note": "Protect runs before the teacher labels again, so no line close to a held-back query is sent to the teacher.",
-   "set_id": "s-20261228-114227495-f1c876",
-   "made": "2026-12-28T11:42:27.705+00:00",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "made": "2026-12-28T11:51:27.063+00:00",
    "state": "stopped"
   },
   "datasets": [],
@@ -4856,7 +4856,7 @@
  },
  "set_resumed": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4884,29 +4884,29 @@
   },
   "state": "running",
   "phase": "generating",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
-    "ended": "2026-12-28T11:42:27.617+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
+    "ended": "2026-12-28T11:51:26.991+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     }
    },
    {
-    "started": "2026-12-28T11:42:27.771+00:00",
+    "started": "2026-12-28T11:51:27.103+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": null
@@ -4924,7 +4924,7 @@
  },
  "set_labelling": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -4952,29 +4952,29 @@
   },
   "state": "running",
   "phase": "labelling",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
-    "ended": "2026-12-28T11:42:27.617+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
+    "ended": "2026-12-28T11:51:26.991+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     }
    },
    {
-    "started": "2026-12-28T11:42:27.771+00:00",
+    "started": "2026-12-28T11:51:27.103+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": null
@@ -4989,8 +4989,8 @@
    "labelled": 9,
    "labelling_not_ok": 0,
    "tokens_per_second": 41.4,
-   "load_1m": 52.04,
-   "last_lab_ms": 3.223,
+   "load_1m": 42.79,
+   "last_lab_ms": 0.798,
    "to_label": 1918
   },
   "funnel": {
@@ -5465,8 +5465,8 @@
     "held": 0
    },
    "order_note": "Protect runs before the teacher labels again, so no line close to a held-back query is sent to the teacher.",
-   "set_id": "s-20261228-114227495-f1c876",
-   "made": "2026-12-28T11:42:27.705+00:00",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "made": "2026-12-28T11:51:27.063+00:00",
    "state": "stopped"
   },
   "datasets": [],
@@ -5474,7 +5474,7 @@
  },
  "set_cleaned": {
   "v": 1,
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 8,
@@ -5502,33 +5502,33 @@
   },
   "state": "complete",
   "phase": "done",
-  "created": "2026-12-28T11:42:27.495+00:00",
+  "created": "2026-12-28T11:51:26.908+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:27.495+00:00",
-    "ended": "2026-12-28T11:42:27.617+00:00",
+    "started": "2026-12-28T11:51:26.908+00:00",
+    "ended": "2026-12-28T11:51:26.991+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     }
    },
    {
-    "started": "2026-12-28T11:42:27.771+00:00",
-    "ended": "2026-12-28T11:42:36.061+00:00",
+    "started": "2026-12-28T11:51:27.103+00:00",
+    "ended": "2026-12-28T11:51:36.798+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 52.04,
+     "load_1m": 43.64,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 50.76,
+     "load_1m": 42.33,
      "cores": 12
     }
    }
@@ -8394,8 +8394,8 @@
     "held": 117
    },
    "order_note": "Protect runs before the teacher labels again, so no line close to a held-back query is sent to the teacher.",
-   "set_id": "s-20261228-114227495-f1c876",
-   "made": "2026-12-28T11:42:40.839+00:00",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "made": "2026-12-28T11:51:43.662+00:00",
    "state": "complete"
   },
   "datasets": [],
@@ -9787,25 +9787,25 @@
    "held": 141
   },
   "order_note": "Protect runs before the teacher labels again, so no line close to a held-back query is sent to the teacher.",
-  "set_id": "s-20261228-114227495-f1c876",
-  "made": "2026-12-28T11:42:45.076+00:00",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "made": "2026-12-28T11:51:49.030+00:00",
   "state": "complete"
  },
  "dataset_saved": {
   "dataset": {
-   "id": "9b19d4d95e21",
-   "name": "Distilled set s-20261228-114227495-f1c876",
+   "id": "387632942558",
+   "name": "Distilled set s-20261228-115126908-ffbdf8",
    "status": "ready"
   },
   "saved": {
-   "dataset_id": "9b19d4d95e21",
-   "name": "Distilled set s-20261228-114227495-f1c876",
+   "dataset_id": "387632942558",
+   "name": "Distilled set s-20261228-115126908-ffbdf8",
    "form": "labelled",
    "lines": 1067,
-   "made": "2026-12-28T11:42:51+00:00",
-   "title": "Synthetic set s-20261228-114227495-f1c876: 1,067 search queries written and labelled by qwen3:1.7b through this computer's Ollama",
+   "made": "2026-12-28T11:51:56+00:00",
+   "title": "Synthetic set s-20261228-115126908-ffbdf8: 1,067 search queries written and labelled by qwen3:1.7b through this computer's Ollama",
    "provenance": {
-    "set_id": "s-20261228-114227495-f1c876",
+    "set_id": "s-20261228-115126908-ffbdf8",
     "teacher": {
      "model": "qwen3:1.7b",
      "version": "0.40.16",
@@ -9822,7 +9822,7 @@
  },
  "set_failed": {
   "v": 1,
-  "id": "s-20261228-114252060-4a69b3",
+  "id": "s-20261228-115156848-7a2f9a",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 1,
@@ -9850,19 +9850,19 @@
   },
   "state": "failed",
   "phase": "generating",
-  "created": "2026-12-28T11:42:52.060+00:00",
+  "created": "2026-12-28T11:51:56.848+00:00",
   "runs": [
    {
-    "started": "2026-12-28T11:42:52.060+00:00",
-    "ended": "2026-12-28T11:42:52.098+00:00",
+    "started": "2026-12-28T11:51:56.848+00:00",
+    "ended": "2026-12-28T11:51:56.859+00:00",
     "state": "failed",
     "reason": "distil_calls_failing",
     "load_start": {
-     "load_1m": 47.4,
+     "load_1m": 40.49,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 47.4,
+     "load_1m": 40.49,
      "cores": 12
     }
    }
@@ -10127,8 +10127,8 @@
     "held": 0
    },
    "order_note": "Protect runs before the teacher labels again, so no line close to a held-back query is sent to the teacher.",
-   "set_id": "s-20261228-114252060-4a69b3",
-   "made": "2026-12-28T11:42:52.115+00:00",
+   "set_id": "s-20261228-115156848-7a2f9a",
+   "made": "2026-12-28T11:51:56.875+00:00",
    "state": "failed"
   },
   "datasets": [],
@@ -10136,8 +10136,8 @@
  },
  "sets": [
   {
-   "id": "s-20261228-114252060-4a69b3",
-   "created": "2026-12-28T11:42:52.060+00:00",
+   "id": "s-20261228-115156848-7a2f9a",
+   "created": "2026-12-28T11:51:56.848+00:00",
    "state": "failed",
    "phase": "generating",
    "calls": 42,
@@ -10165,8 +10165,8 @@
    "students": []
   },
   {
-   "id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:42:27.495+00:00",
+   "id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:51:26.908+00:00",
    "state": "complete",
    "phase": "done",
    "calls": 336,
@@ -10193,9 +10193,9 @@
  ],
  "student_queued": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -10312,9 +10312,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -10329,12 +10329,12 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": null,
@@ -10351,9 +10351,9 @@
  },
  "student_training": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -10470,9 +10470,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -10487,12 +10487,12 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": null,
@@ -10593,14 +10593,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    }
   },
   "evaluation": null,
@@ -10941,7 +10941,7 @@
    "set": null,
    "teacher": null,
    "student": {
-    "id": "st-20261228-114256965-8cc334",
+    "id": "st-20261228-115200585-b300c9",
     "kind": "training"
    },
    "excluded": null
@@ -10982,7 +10982,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 52.371,
+     "lab_ms": 51.064,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11025,7 +11025,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.594,
+     "lab_ms": 0.706,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11067,7 +11067,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.59,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11109,7 +11109,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.606,
+     "lab_ms": 0.572,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11151,7 +11151,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.797,
+     "lab_ms": 0.562,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11194,7 +11194,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.058,
+     "lab_ms": 0.548,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11236,7 +11236,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.06,
+     "lab_ms": 0.542,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11278,7 +11278,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.063,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11321,7 +11321,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.719,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11364,7 +11364,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.668,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11406,7 +11406,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.516,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11448,7 +11448,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.484,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11490,7 +11490,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.48,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11532,7 +11532,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.099,
+     "lab_ms": 0.538,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11574,7 +11574,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.322,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11616,7 +11616,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 2.507,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11658,7 +11658,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.627,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11701,7 +11701,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11743,7 +11743,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.491,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11786,7 +11786,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.481,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11828,7 +11828,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.471,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11870,7 +11870,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.463,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11913,7 +11913,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11955,7 +11955,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -11998,7 +11998,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.47,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12040,7 +12040,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.467,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12083,7 +12083,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12125,7 +12125,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12168,7 +12168,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12210,7 +12210,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12252,7 +12252,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12294,7 +12294,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.473,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12336,7 +12336,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12378,7 +12378,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12420,7 +12420,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.455,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12462,7 +12462,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.58,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12504,7 +12504,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.52,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12547,7 +12547,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12590,7 +12590,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.527,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12633,7 +12633,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12675,7 +12675,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12717,7 +12717,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.456,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12759,7 +12759,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.517,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12801,7 +12801,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.451,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12843,7 +12843,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12885,7 +12885,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12928,7 +12928,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -12971,7 +12971,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.537,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13014,7 +13014,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13056,7 +13056,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.457,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13098,7 +13098,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13140,7 +13140,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13182,7 +13182,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13224,7 +13224,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13267,7 +13267,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13309,7 +13309,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13351,7 +13351,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13393,7 +13393,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13436,7 +13436,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.488,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13479,7 +13479,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.486,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13521,7 +13521,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13563,7 +13563,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.484,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13605,7 +13605,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13647,7 +13647,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.482,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13690,7 +13690,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13733,7 +13733,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.473,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13776,7 +13776,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.447,
+     "lab_ms": 0.496,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13819,7 +13819,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13862,7 +13862,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.521,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -13905,7 +13905,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -14510,9 +14510,9 @@
    },
    "timing": {
     "lab_ms": {
-     "median": 0.4585,
-     "min": 0.443,
-     "max": 52.371,
+     "median": 0.5265,
+     "min": 0.473,
+     "max": 51.064,
      "n": 70
     },
     "ollama_ms": {
@@ -14532,18 +14532,18 @@
    "model": "qwen3:1.7b",
    "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
    "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
-   "started_at": "2026-12-28T11:42:27+00:00",
-   "finished_at": "2026-12-28T11:42:27+00:00",
+   "started_at": "2026-12-28T11:51:26+00:00",
+   "finished_at": "2026-12-28T11:51:26+00:00",
    "conditions": {
     "load_before": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "load_after": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "cpu_count": 12,
     "platform": "darwin",
@@ -14577,7 +14577,7 @@
      "loaded": []
     }
    },
-   "saved": "2026-12-28T11:42:27+00:00"
+   "saved": "2026-12-28T11:51:26+00:00"
   },
   "test_split": {
    "test_n": 14,
@@ -14592,9 +14592,9 @@
  },
  "student_stopping": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -14711,9 +14711,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -14728,12 +14728,12 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": null,
@@ -14834,14 +14834,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    }
   },
   "evaluation": null,
@@ -14919,9 +14919,9 @@
  },
  "student_stopped": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -15038,9 +15038,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -15055,16 +15055,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
-    "ended": "2026-12-28T11:43:10.296+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
+    "ended": "2026-12-28T11:52:09.619+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "threads": 6
@@ -15164,14 +15164,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    }
   },
   "evaluation": null,
@@ -15190,9 +15190,9 @@
  },
  "student_resumed": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -15309,9 +15309,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -15326,27 +15326,27 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
-    "ended": "2026-12-28T11:43:10.296+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
+    "ended": "2026-12-28T11:52:09.619+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "threads": 6
    },
    {
-    "started": "2026-12-28T11:43:10.366+00:00",
+    "started": "2026-12-28T11:52:09.861+00:00",
     "ended": null,
     "state": null,
     "reason": null,
     "load_start": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "load_end": null,
@@ -15447,14 +15447,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    }
   },
   "evaluation": null,
@@ -15466,9 +15466,9 @@
  },
  "student_finished": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -15585,9 +15585,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -15602,31 +15602,31 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
-    "ended": "2026-12-28T11:43:10.296+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
+    "ended": "2026-12-28T11:52:09.619+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "threads": 6
    },
    {
-    "started": "2026-12-28T11:43:10.366+00:00",
-    "ended": "2026-12-28T11:43:19.850+00:00",
+    "started": "2026-12-28T11:52:09.861+00:00",
+    "ended": "2026-12-28T11:52:22.365+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 43.38,
+     "load_1m": 43.01,
      "cores": 12
     },
     "threads": 6
@@ -15726,14 +15726,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    },
    "hard-1": {
     "arm": "hard",
@@ -15828,14 +15828,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 5.3,
+    "seconds": 5.4,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:15.774+00:00"
+    "finished": "2026-12-28T11:52:15.322+00:00"
    },
    "soft-0": {
     "arm": "soft",
@@ -15930,14 +15930,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 4.01,
+    "seconds": 7.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:19.849+00:00"
+    "finished": "2026-12-28T11:52:22.364+00:00"
    }
   },
   "evaluation": null,
@@ -15956,9 +15956,9 @@
  },
  "evaluation_started": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -16075,9 +16075,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -16092,31 +16092,31 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
-    "ended": "2026-12-28T11:43:10.296+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
+    "ended": "2026-12-28T11:52:09.619+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "threads": 6
    },
    {
-    "started": "2026-12-28T11:43:10.366+00:00",
-    "ended": "2026-12-28T11:43:19.850+00:00",
+    "started": "2026-12-28T11:52:09.861+00:00",
+    "ended": "2026-12-28T11:52:22.365+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 43.38,
+     "load_1m": 43.01,
      "cores": 12
     },
     "threads": 6
@@ -16216,14 +16216,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    },
    "hard-1": {
     "arm": "hard",
@@ -16318,14 +16318,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 5.3,
+    "seconds": 5.4,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:15.774+00:00"
+    "finished": "2026-12-28T11:52:15.322+00:00"
    },
    "soft-0": {
     "arm": "soft",
@@ -16420,19 +16420,19 @@
       "held_n": 117
      }
     ],
-    "seconds": 4.01,
+    "seconds": 7.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:19.849+00:00"
+    "finished": "2026-12-28T11:52:22.364+00:00"
    }
   },
   "evaluation": {
    "state": "running",
-   "started": "2026-12-28T11:43:19.944+00:00",
+   "started": "2026-12-28T11:52:22.465+00:00",
    "ended": null,
    "options": {
     "general": true,
@@ -16441,7 +16441,7 @@
    "change": null,
    "error": null,
    "load_start": {
-    "load_1m": 43.38,
+    "load_1m": 43.01,
     "cores": 12
    }
   },
@@ -16462,9 +16462,9 @@
  },
  "student_evaluated": {
   "v": 1,
-  "id": "st-20261228-114256965-8cc334",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:42:56.965+00:00",
+  "id": "st-20261228-115200585-b300c9",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:00.585+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -16581,9 +16581,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+  "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -16598,31 +16598,31 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:42:56.975+00:00",
-    "ended": "2026-12-28T11:43:10.296+00:00",
+    "started": "2026-12-28T11:52:00.596+00:00",
+    "ended": "2026-12-28T11:52:09.619+00:00",
     "state": "stopped",
     "reason": null,
     "load_start": {
-     "load_1m": 46.8,
+     "load_1m": 40.53,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "threads": 6
    },
    {
-    "started": "2026-12-28T11:43:10.366+00:00",
-    "ended": "2026-12-28T11:43:19.850+00:00",
+    "started": "2026-12-28T11:52:09.861+00:00",
+    "ended": "2026-12-28T11:52:22.365+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 42.51,
+     "load_1m": 42.23,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 43.38,
+     "load_1m": 43.01,
      "cores": 12
     },
     "threads": 6
@@ -16722,14 +16722,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 7.64,
+    "seconds": 6.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:06.839+00:00"
+    "finished": "2026-12-28T11:52:07.911+00:00"
    },
    "hard-1": {
     "arm": "hard",
@@ -16824,14 +16824,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 5.3,
+    "seconds": 5.4,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:15.774+00:00"
+    "finished": "2026-12-28T11:52:15.322+00:00"
    },
    "soft-0": {
     "arm": "soft",
@@ -16926,20 +16926,20 @@
       "held_n": 117
      }
     ],
-    "seconds": 4.01,
+    "seconds": 7.0,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:19.849+00:00"
+    "finished": "2026-12-28T11:52:22.364+00:00"
    }
   },
   "evaluation": {
    "state": "complete",
-   "started": "2026-12-28T11:43:19.944+00:00",
-   "ended": "2026-12-28T11:43:21.181+00:00",
+   "started": "2026-12-28T11:52:22.465+00:00",
+   "ended": "2026-12-28T11:52:23.482+00:00",
    "options": {
     "general": true,
     "reference": false
@@ -16947,17 +16947,17 @@
    "change": null,
    "error": null,
    "load_start": {
-    "load_1m": 43.38,
+    "load_1m": 43.01,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 43.38,
+    "load_1m": 41.73,
     "cores": 12
    }
   },
   "progress": null,
   "result": {
-   "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
+   "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
    "test_n": 14,
    "dev_n": 70,
    "held_n": 117,
@@ -19915,18 +19915,18 @@
      "bytes_as_32_bit": 428032,
      "time": {
       "ms": {
-       "median": 1.3347296044230461,
-       "min": 1.161792315542698,
-       "max": 1.731125172227621,
+       "median": 8.841104805469513,
+       "min": 5.193333141505718,
+       "max": 16.032541636377573,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 43.38,
+       "load_1m": 41.73,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 43.38,
+       "load_1m": 41.73,
        "cores": 12
       },
       "warm_up": 5
@@ -19938,18 +19938,18 @@
      "numbers": 1389,
      "time": {
       "ms": {
-       "median": 0.08204090408980846,
-       "min": 0.06041582673788071,
-       "max": 0.1277918927371502,
+       "median": 0.13377098366618156,
+       "min": 0.0932919792830944,
+       "max": 0.3248341381549835,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 43.38,
+       "load_1m": 41.73,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 43.38,
+       "load_1m": 41.73,
        "cores": 12
       },
       "warm_up": 5
@@ -19964,9 +19964,9 @@
        "n": 14
       },
       "lab_clock_ms": {
-       "median": 2.0475000000000003,
-       "min": 1.038,
-       "max": 3.86,
+       "median": 1.1335000000000002,
+       "min": 0.517,
+       "max": 2.101,
        "n": 14
       },
       "load_ms": {
@@ -20073,7 +20073,7 @@
        "held_n": 117
       }
      ],
-     "seconds": 7.64,
+     "seconds": 6.0,
      "steps_done": 20,
      "ended": "complete",
      "threads": 6,
@@ -20173,7 +20173,7 @@
        "held_n": 117
       }
      ],
-     "seconds": 5.3,
+     "seconds": 5.4,
      "steps_done": 20,
      "ended": "complete",
      "threads": 6,
@@ -20273,7 +20273,7 @@
        "held_n": 117
       }
      ],
-     "seconds": 4.01,
+     "seconds": 7.0,
      "steps_done": 20,
      "ended": "complete",
      "threads": 6,
@@ -20882,18 +20882,18 @@
    },
    "conditions": {
     "load_start": {
-     "load_1m": 43.38,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 43.38,
+     "load_1m": 41.73,
      "cores": 12
     },
     "threads": 6
    },
    "about": "This person's own student, scored on the authored test split by its own read (its test_reads.json); not a second read of the lesson's recorded result.",
-   "student_id": "st-20261228-114256965-8cc334",
-   "set_id": "s-20261228-114227495-f1c876",
+   "student_id": "st-20261228-115200585-b300c9",
+   "set_id": "s-20261228-115126908-ffbdf8",
    "teacher": {
     "model": "qwen3:1.7b",
     "version": "0.40.16",
@@ -20909,7 +20909,7 @@
     "loaded": []
    },
    "change": null,
-   "made": "2026-12-28T11:43:21.179+00:00",
+   "made": "2026-12-28T11:52:23.480+00:00",
    "test_ids": [
     "x01",
     "x02",
@@ -20930,8 +20930,8 @@
   },
   "test_reads": [
    {
-    "configuration_sha256": "936afea44bc277bf8817ccbb3e8007fce5158842f1de302e6a82452bbed00ac7",
-    "at": "2026-12-28T11:43:19+00:00"
+    "configuration_sha256": "34e44c76935c795cc9e65a75071d74a48a5c8341f454eb7d1d2b2c91771e9581",
+    "at": "2026-12-28T11:52:22+00:00"
    }
   ],
   "test_split": {
@@ -20946,9 +20946,9 @@
  },
  "students": [
   {
-   "id": "st-20261228-114256965-8cc334",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:42:56.965+00:00",
+   "id": "st-20261228-115200585-b300c9",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:00.585+00:00",
    "candidate": "tiny-500",
    "state": "complete",
    "plan": [
@@ -21278,7 +21278,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 52.371,
+     "lab_ms": 51.064,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21321,7 +21321,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.594,
+     "lab_ms": 0.706,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21363,7 +21363,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.59,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21405,7 +21405,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.606,
+     "lab_ms": 0.572,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21447,7 +21447,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.797,
+     "lab_ms": 0.562,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21490,7 +21490,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.058,
+     "lab_ms": 0.548,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21532,7 +21532,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.06,
+     "lab_ms": 0.542,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21574,7 +21574,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.063,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21617,7 +21617,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.719,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21660,7 +21660,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.668,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21702,7 +21702,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.516,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21744,7 +21744,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.484,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21786,7 +21786,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.48,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21828,7 +21828,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.099,
+     "lab_ms": 0.538,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21870,7 +21870,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.322,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21912,7 +21912,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 2.507,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21954,7 +21954,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.627,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -21997,7 +21997,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22039,7 +22039,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.491,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22082,7 +22082,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.481,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22124,7 +22124,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.471,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22166,7 +22166,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.463,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22209,7 +22209,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22251,7 +22251,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22294,7 +22294,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.47,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22336,7 +22336,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.467,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22379,7 +22379,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22421,7 +22421,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22464,7 +22464,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22506,7 +22506,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22548,7 +22548,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22590,7 +22590,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.473,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22632,7 +22632,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22674,7 +22674,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22716,7 +22716,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.455,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22758,7 +22758,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.58,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22800,7 +22800,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.52,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22843,7 +22843,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22886,7 +22886,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.527,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22929,7 +22929,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -22971,7 +22971,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23013,7 +23013,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.456,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23055,7 +23055,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.517,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23097,7 +23097,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.451,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23139,7 +23139,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23181,7 +23181,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23224,7 +23224,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23267,7 +23267,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.537,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23310,7 +23310,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23352,7 +23352,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.457,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23394,7 +23394,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23436,7 +23436,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23478,7 +23478,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23520,7 +23520,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23563,7 +23563,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23605,7 +23605,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23647,7 +23647,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23689,7 +23689,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23732,7 +23732,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.488,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23775,7 +23775,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.486,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23817,7 +23817,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23859,7 +23859,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.484,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23901,7 +23901,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23943,7 +23943,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.482,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -23986,7 +23986,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24029,7 +24029,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.473,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24072,7 +24072,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.447,
+     "lab_ms": 0.496,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24115,7 +24115,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24158,7 +24158,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.521,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24201,7 +24201,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -24806,9 +24806,9 @@
    },
    "timing": {
     "lab_ms": {
-     "median": 0.4585,
-     "min": 0.443,
-     "max": 52.371,
+     "median": 0.5265,
+     "min": 0.473,
+     "max": 51.064,
      "n": 70
     },
     "ollama_ms": {
@@ -24828,18 +24828,18 @@
    "model": "qwen3:1.7b",
    "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
    "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
-   "started_at": "2026-12-28T11:42:27+00:00",
-   "finished_at": "2026-12-28T11:42:27+00:00",
+   "started_at": "2026-12-28T11:51:26+00:00",
+   "finished_at": "2026-12-28T11:51:26+00:00",
    "conditions": {
     "load_before": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "load_after": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "cpu_count": 12,
     "platform": "darwin",
@@ -24873,7 +24873,7 @@
      "loaded": []
     }
    },
-   "saved": "2026-12-28T11:42:27+00:00"
+   "saved": "2026-12-28T11:51:26+00:00"
   },
   "test_split": {
    "test_n": 14,
@@ -24888,62 +24888,62 @@
  },
  "deletion_sets": [
   {
-   "id": "s-20261228-114227495-f1c876",
-   "name": "Synthetic set s-20261228-114227495-f1c876, written 2026-12-28 11:42",
-   "bytes": 24568695,
+   "id": "s-20261228-115126908-ffbdf8",
+   "name": "Synthetic set s-20261228-115126908-ffbdf8, written 2026-12-28 11:51",
+   "bytes": 24568696,
    "used_by": []
   },
   {
-   "id": "s-20261228-114252060-4a69b3",
-   "name": "Synthetic set s-20261228-114252060-4a69b3, written 2026-12-28 11:42",
-   "bytes": 6175,
+   "id": "s-20261228-115156848-7a2f9a",
+   "name": "Synthetic set s-20261228-115156848-7a2f9a, written 2026-12-28 11:51",
+   "bytes": 6179,
    "used_by": []
   },
   {
-   "id": "s-20261228-114256682-b18c8a",
-   "name": "Synthetic set s-20261228-114256682-b18c8a, written 2026-12-28 10:00",
+   "id": "s-20261228-115200251-4e13af",
+   "name": "Synthetic set s-20261228-115200251-4e13af, written 2026-12-28 10:00",
    "bytes": 59818,
    "used_by": []
   }
  ],
  "deletion_set_preview": {
   "kind": "distil-set",
-  "id": "s-20261228-114227495-f1c876",
+  "id": "s-20261228-115126908-ffbdf8",
   "noun": "synthetic set",
   "items": [
    {
     "kind": "distilled student",
-    "id": "st-20261228-114256965-8cc334",
-    "name": "Distilled student st-20261228-114256965-8cc334 (tiny-500, 3 arms and seeds) of set s-20261228-114227495-f1c876",
-    "path": "distil/students/st-20261228-114256965-8cc334",
+    "id": "st-20261228-115200585-b300c9",
+    "name": "Distilled student st-20261228-115200585-b300c9 (tiny-500, 3 arms and seeds) of set s-20261228-115126908-ffbdf8",
+    "path": "distil/students/st-20261228-115200585-b300c9",
     "files": 7,
-    "bytes": 1887243,
+    "bytes": 1887240,
     "used_by": []
    },
    {
     "kind": "synthetic set",
-    "id": "s-20261228-114227495-f1c876",
-    "name": "Synthetic set s-20261228-114227495-f1c876, written 2026-12-28 11:42",
-    "path": "distil/sets/s-20261228-114227495-f1c876",
+    "id": "s-20261228-115126908-ffbdf8",
+    "name": "Synthetic set s-20261228-115126908-ffbdf8, written 2026-12-28 11:51",
+    "path": "distil/sets/s-20261228-115126908-ffbdf8",
     "files": 6,
-    "bytes": 22681452,
+    "bytes": 22681456,
     "used_by": []
    }
   ],
   "files": 13,
-  "bytes": 24568695,
+  "bytes": 24568696,
   "elsewhere": [],
   "used_by": [],
   "working": null,
   "blocked": false,
-  "token": "1798458201.941156bdc67aa1847d17f2b2a4f450254731f12185ef9e40e539f536b2b7783d",
+  "token": "1798458743.3942b84c629c05c3bcae773608fbc871e1bff416f6286c2a8eefda38502e4c52",
   "expires_in": 600
  },
  "deletion_students": [
   {
-   "id": "st-20261228-114256965-8cc334",
-   "name": "Distilled student st-20261228-114256965-8cc334 (tiny-500, 3 arms and seeds) of set s-20261228-114227495-f1c876",
-   "bytes": 1887243,
+   "id": "st-20261228-115200585-b300c9",
+   "name": "Distilled student st-20261228-115200585-b300c9 (tiny-500, 3 arms and seeds) of set s-20261228-115126908-ffbdf8",
+   "bytes": 1887240,
    "used_by": []
   }
  ],
@@ -24960,6 +24960,44 @@
   },
   "refusals": [],
   "calls": 336,
+  "steps": [
+   {
+    "id": "plan",
+    "label": "Plan"
+   },
+   {
+    "id": "generate",
+    "label": "Generate"
+   },
+   {
+    "id": "parse",
+    "label": "Parse and check"
+   },
+   {
+    "id": "exact",
+    "label": "Exact duplicates"
+   },
+   {
+    "id": "near",
+    "label": "Near duplicates"
+   },
+   {
+    "id": "protect",
+    "label": "Protect the held-back sets"
+   },
+   {
+    "id": "relabel",
+    "label": "The teacher labels again"
+   },
+   {
+    "id": "balance",
+    "label": "Balance"
+   },
+   {
+    "id": "split",
+    "label": "Split"
+   }
+  ],
   "lines_asked": 3360,
   "first_call": {
    "number": 1,
@@ -25024,7 +25062,7 @@
   "kept": {
    "sets": 3,
    "max_sets": 20,
-   "bytes": 22747445,
+   "bytes": 22747453,
    "max_bytes": 268435456
   },
   "contacts": "nothing: a plan is worked out by the lab's own code"
@@ -25044,19 +25082,57 @@
    "a set may make at most 600 calls; this plan makes 840"
   ],
   "calls": 840,
+  "steps": [
+   {
+    "id": "plan",
+    "label": "Plan"
+   },
+   {
+    "id": "generate",
+    "label": "Generate"
+   },
+   {
+    "id": "parse",
+    "label": "Parse and check"
+   },
+   {
+    "id": "exact",
+    "label": "Exact duplicates"
+   },
+   {
+    "id": "near",
+    "label": "Near duplicates"
+   },
+   {
+    "id": "protect",
+    "label": "Protect the held-back sets"
+   },
+   {
+    "id": "relabel",
+    "label": "The teacher labels again"
+   },
+   {
+    "id": "balance",
+    "label": "Balance"
+   },
+   {
+    "id": "split",
+    "label": "Split"
+   }
+  ],
   "lines_asked": null,
   "first_call": null,
   "estimate": null,
   "kept": {
    "sets": 3,
    "max_sets": 20,
-   "bytes": 22747445,
+   "bytes": 22747453,
    "max_bytes": 268435456
   },
   "contacts": "nothing: a plan is worked out by the lab's own code"
  },
  "set_lines": {
-  "set_id": "s-20261228-114227495-f1c876",
+  "set_id": "s-20261228-115126908-ffbdf8",
   "split": "train",
   "label": null,
   "total": 1067,
@@ -25248,7 +25324,7 @@
  },
  "set_left_running": {
   "v": 1,
-  "id": "s-20261228-114321641-067623",
+  "id": "s-20261228-115224379-902680",
   "settings": {
    "model": "qwen3:1.7b",
    "repeats": 1,
@@ -25289,9 +25365,9 @@
  },
  "student_left_running": {
   "v": 1,
-  "id": "st-20261228-114321807-1699be",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:21.807+00:00",
+  "id": "st-20261228-115224642-4624d0",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:24.642+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -25396,9 +25472,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -25413,16 +25489,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:43:21.819+00:00",
-    "ended": "2026-12-28T11:43:22.207+00:00",
+    "started": "2026-12-28T11:52:24.655+00:00",
+    "ended": "2026-12-28T11:52:25.756+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 43.38,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 43.38,
+     "load_1m": 41.73,
      "cores": 12
     },
     "threads": 6
@@ -25458,14 +25534,14 @@
       "held_n": 117
      }
     ],
-    "seconds": 0.35,
+    "seconds": 1.04,
     "steps_done": 2,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:22.205+00:00"
+    "finished": "2026-12-28T11:52:25.754+00:00"
    }
   },
   "evaluation": null,
@@ -25484,9 +25560,9 @@
  },
  "student_failed": {
   "v": 1,
-  "id": "st-20261228-114322401-deed8f",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:22.401+00:00",
+  "id": "st-20261228-115226091-adaa7c",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.091+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -25591,9 +25667,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -25612,16 +25688,16 @@
   },
   "runs": [
    {
-    "started": "2026-12-28T11:43:22.422+00:00",
-    "ended": "2026-12-28T11:43:22.445+00:00",
+    "started": "2026-12-28T11:52:26.107+00:00",
+    "ended": "2026-12-28T11:52:26.149+00:00",
     "state": "failed",
     "reason": "distil_failed",
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "threads": 6
@@ -25644,9 +25720,9 @@
  },
  "student_time_limit": {
   "v": 1,
-  "id": "st-20261228-114322636-45a74b",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:22.636+00:00",
+  "id": "st-20261228-115226376-8f45ee",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.376+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -25751,9 +25827,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -25772,16 +25848,16 @@
   },
   "runs": [
    {
-    "started": "2026-12-28T11:43:22.653+00:00",
-    "ended": "2026-12-28T11:43:22.906+00:00",
+    "started": "2026-12-28T11:52:26.387+00:00",
+    "ended": "2026-12-28T11:52:26.699+00:00",
     "state": "stopped",
     "reason": "distil_time_limit",
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "threads": 6
@@ -25804,9 +25880,9 @@
  },
  "student_scoring": {
   "v": 1,
-  "id": "st-20261228-114323132-9b1db3",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:23.132+00:00",
+  "id": "st-20261228-115226905-c32d5b",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.905+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -25911,9 +25987,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -25928,16 +26004,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:43:23.143+00:00",
-    "ended": "2026-12-28T11:43:24.216+00:00",
+    "started": "2026-12-28T11:52:26.924+00:00",
+    "ended": "2026-12-28T11:52:28.287+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -25973,19 +26049,19 @@
       "held_n": 117
      }
     ],
-    "seconds": 1.03,
+    "seconds": 1.31,
     "steps_done": 2,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:24.214+00:00"
+    "finished": "2026-12-28T11:52:28.285+00:00"
    }
   },
   "evaluation": {
    "state": "running",
-   "started": "2026-12-28T11:43:24.294+00:00",
+   "started": "2026-12-28T11:52:28.345+00:00",
    "ended": null,
    "options": {
     "general": false,
@@ -25994,7 +26070,7 @@
    "change": null,
    "error": null,
    "load_start": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    }
   },
@@ -26006,8 +26082,8 @@
   "result": null,
   "test_reads": [
    {
-    "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
-    "at": "2026-12-28T11:43:24+00:00"
+    "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
+    "at": "2026-12-28T11:52:28+00:00"
    }
   ],
   "test_split": {
@@ -26022,9 +26098,9 @@
  },
  "student_scoring_waiting": {
   "v": 1,
-  "id": "st-20261228-114323132-9b1db3",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:23.132+00:00",
+  "id": "st-20261228-115226905-c32d5b",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.905+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -26129,9 +26205,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -26146,16 +26222,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:43:23.143+00:00",
-    "ended": "2026-12-28T11:43:24.216+00:00",
+    "started": "2026-12-28T11:52:26.924+00:00",
+    "ended": "2026-12-28T11:52:28.287+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -26191,19 +26267,19 @@
       "held_n": 117
      }
     ],
-    "seconds": 1.03,
+    "seconds": 1.31,
     "steps_done": 2,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:24.214+00:00"
+    "finished": "2026-12-28T11:52:28.285+00:00"
    }
   },
   "evaluation": {
    "state": "running",
-   "started": "2026-12-28T11:43:24.294+00:00",
+   "started": "2026-12-28T11:52:28.345+00:00",
    "ended": null,
    "options": {
     "general": false,
@@ -26212,7 +26288,7 @@
    "change": null,
    "error": null,
    "load_start": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    }
   },
@@ -26224,8 +26300,8 @@
   "result": null,
   "test_reads": [
    {
-    "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
-    "at": "2026-12-28T11:43:24+00:00"
+    "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
+    "at": "2026-12-28T11:52:28+00:00"
    }
   ],
   "test_split": {
@@ -26240,9 +26316,9 @@
  },
  "student_reference_error": {
   "v": 1,
-  "id": "st-20261228-114323132-9b1db3",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:23.132+00:00",
+  "id": "st-20261228-115226905-c32d5b",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.905+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -26347,9 +26423,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -26364,16 +26440,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:43:23.143+00:00",
-    "ended": "2026-12-28T11:43:24.216+00:00",
+    "started": "2026-12-28T11:52:26.924+00:00",
+    "ended": "2026-12-28T11:52:28.287+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -26409,20 +26485,20 @@
       "held_n": 117
      }
     ],
-    "seconds": 1.03,
+    "seconds": 1.31,
     "steps_done": 2,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:24.214+00:00"
+    "finished": "2026-12-28T11:52:28.285+00:00"
    }
   },
   "evaluation": {
    "state": "complete",
-   "started": "2026-12-28T11:43:24.294+00:00",
-   "ended": "2026-12-28T11:43:26.248+00:00",
+   "started": "2026-12-28T11:52:28.345+00:00",
+   "ended": "2026-12-28T11:52:30.958+00:00",
    "options": {
     "general": false,
     "reference": true
@@ -26430,17 +26506,17 @@
    "change": null,
    "error": null,
    "load_start": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    }
   },
   "progress": null,
   "result": {
-   "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+   "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
    "test_n": 14,
    "dev_n": 70,
    "held_n": 117,
@@ -28468,18 +28544,18 @@
      "bytes_as_32_bit": 428032,
      "time": {
       "ms": {
-       "median": 6.4870205242186785,
-       "min": 1.92958302795887,
-       "max": 11.96054182946682,
+       "median": 10.951083153486252,
+       "min": 5.077290814369917,
+       "max": 20.857542287558317,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "warm_up": 5
@@ -28491,18 +28567,18 @@
      "numbers": 1389,
      "time": {
       "ms": {
-       "median": 0.19637471996247768,
-       "min": 0.13533327728509903,
-       "max": 0.46058278530836105,
+       "median": 0.17406255938112736,
+       "min": 0.11520925909280777,
+       "max": 0.6535416468977928,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "warm_up": 5
@@ -28517,9 +28593,9 @@
        "n": 14
       },
       "lab_clock_ms": {
-       "median": 2.2960000000000003,
-       "min": 0.729,
-       "max": 21.05,
+       "median": 2.135,
+       "min": 1.052,
+       "max": 33.453,
        "n": 14
       },
       "load_ms": {
@@ -28562,7 +28638,7 @@
        "held_n": 117
       }
      ],
-     "seconds": 1.03,
+     "seconds": 1.31,
      "steps_done": 2,
      "ended": "complete",
      "threads": 6,
@@ -29171,11 +29247,11 @@
    },
    "conditions": {
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -29186,8 +29262,8 @@
     "hint": "Check that the teacher model is installed in Ollama. The lab does not download models."
    },
    "about": "This person's own student, scored on the authored test split by its own read (its test_reads.json); not a second read of the lesson's recorded result.",
-   "student_id": "st-20261228-114323132-9b1db3",
-   "set_id": "s-20261228-114227495-f1c876",
+   "student_id": "st-20261228-115226905-c32d5b",
+   "set_id": "s-20261228-115126908-ffbdf8",
    "teacher": {
     "model": "qwen3:1.7b",
     "version": "0.40.16",
@@ -29203,7 +29279,7 @@
     "loaded": []
    },
    "change": null,
-   "made": "2026-12-28T11:43:26.246+00:00",
+   "made": "2026-12-28T11:52:30.956+00:00",
    "test_ids": [
     "x01",
     "x02",
@@ -29224,8 +29300,8 @@
   },
   "test_reads": [
    {
-    "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
-    "at": "2026-12-28T11:43:24+00:00"
+    "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
+    "at": "2026-12-28T11:52:28+00:00"
    }
   ],
   "test_split": {
@@ -29541,7 +29617,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 52.371,
+     "lab_ms": 51.064,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29584,7 +29660,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.594,
+     "lab_ms": 0.706,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29626,7 +29702,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.59,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29668,7 +29744,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.606,
+     "lab_ms": 0.572,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29710,7 +29786,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.797,
+     "lab_ms": 0.562,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29753,7 +29829,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.058,
+     "lab_ms": 0.548,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29795,7 +29871,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.06,
+     "lab_ms": 0.542,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29837,7 +29913,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.063,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29880,7 +29956,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.719,
+     "lab_ms": 0.54,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29923,7 +29999,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.668,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -29965,7 +30041,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.516,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30007,7 +30083,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.484,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30049,7 +30125,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.48,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30091,7 +30167,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.099,
+     "lab_ms": 0.538,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30133,7 +30209,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 1.322,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30175,7 +30251,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 2.507,
+     "lab_ms": 0.533,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30217,7 +30293,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.627,
+     "lab_ms": 0.536,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30260,7 +30336,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.508,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30302,7 +30378,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.491,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30345,7 +30421,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.481,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30387,7 +30463,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.471,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30429,7 +30505,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.463,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30472,7 +30548,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.526,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30514,7 +30590,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30557,7 +30633,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.47,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30599,7 +30675,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.467,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30642,7 +30718,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30684,7 +30760,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.528,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30727,7 +30803,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30769,7 +30845,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.525,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30811,7 +30887,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30853,7 +30929,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.473,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30895,7 +30971,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.46,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30937,7 +31013,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.458,
+     "lab_ms": 0.522,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -30979,7 +31055,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.455,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31021,7 +31097,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.464,
+     "lab_ms": 0.58,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31063,7 +31139,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.52,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31106,7 +31182,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.461,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31149,7 +31225,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.527,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31192,7 +31268,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.459,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31234,7 +31310,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.523,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31276,7 +31352,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.456,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31318,7 +31394,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.517,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31360,7 +31436,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.451,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31402,7 +31478,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31444,7 +31520,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.524,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31487,7 +31563,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31530,7 +31606,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.537,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31573,7 +31649,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31615,7 +31691,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.457,
+     "lab_ms": 0.541,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31657,7 +31733,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31699,7 +31775,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.534,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31741,7 +31817,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.531,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31783,7 +31859,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.446,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31826,7 +31902,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31868,7 +31944,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31910,7 +31986,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31952,7 +32028,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.445,
+     "lab_ms": 0.479,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -31995,7 +32071,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.444,
+     "lab_ms": 0.488,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32038,7 +32114,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.486,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32080,7 +32156,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32122,7 +32198,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.453,
+     "lab_ms": 0.484,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32164,7 +32240,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.454,
+     "lab_ms": 0.48,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32206,7 +32282,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.482,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32249,7 +32325,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.448,
+     "lab_ms": 0.483,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32292,7 +32368,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.443,
+     "lab_ms": 0.473,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32335,7 +32411,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.447,
+     "lab_ms": 0.496,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32378,7 +32454,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.518,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32421,7 +32497,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.45,
+     "lab_ms": 0.521,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -32464,7 +32540,7 @@
       "contact": 1.216821975063466e-09,
       "other": 0.9999997387372462
      },
-     "lab_ms": 0.449,
+     "lab_ms": 0.519,
      "metrics": {
       "total_duration": 189506542,
       "load_duration": 1767375,
@@ -33069,9 +33145,9 @@
    },
    "timing": {
     "lab_ms": {
-     "median": 0.4585,
-     "min": 0.443,
-     "max": 52.371,
+     "median": 0.5265,
+     "min": 0.473,
+     "max": 51.064,
      "n": 70
     },
     "ollama_ms": {
@@ -33091,18 +33167,18 @@
    "model": "qwen3:1.7b",
    "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
    "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
-   "started_at": "2026-12-28T11:42:27+00:00",
-   "finished_at": "2026-12-28T11:42:27+00:00",
+   "started_at": "2026-12-28T11:51:26+00:00",
+   "finished_at": "2026-12-28T11:51:26+00:00",
    "conditions": {
     "load_before": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "load_after": [
-     52.04,
-     50.11,
-     46.46
+     43.64,
+     53.24,
+     50.7
     ],
     "cpu_count": 12,
     "platform": "darwin",
@@ -33136,7 +33212,7 @@
      "loaded": []
     }
    },
-   "saved": "2026-12-28T11:42:27+00:00"
+   "saved": "2026-12-28T11:51:26+00:00"
   },
   "test_split": {
    "test_n": 14,
@@ -33151,9 +33227,9 @@
  },
  "evaluation_failed": {
   "v": 1,
-  "id": "st-20261228-114323132-9b1db3",
-  "set_id": "s-20261228-114227495-f1c876",
-  "created": "2026-12-28T11:43:23.132+00:00",
+  "id": "st-20261228-115226905-c32d5b",
+  "set_id": "s-20261228-115126908-ffbdf8",
+  "created": "2026-12-28T11:52:26.905+00:00",
   "candidate": "tiny-500",
   "steps_changed": true,
   "settings": {
@@ -33258,9 +33334,9 @@
    },
    "authored_sha256": "76f09536d596c18c85410eae90047bf061341c3854b5ccbafcc376844fd496b5",
    "outside_sha256": "1341bdefdc7295e4c67408896fc0f01d6c23b6c3765d3a7eeaa81cda4d53540d",
-   "set_id": "s-20261228-114227495-f1c876"
+   "set_id": "s-20261228-115126908-ffbdf8"
   },
-  "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+  "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
   "rows": {
    "train": 1067,
    "held": 117,
@@ -33275,16 +33351,16 @@
   "error": null,
   "runs": [
    {
-    "started": "2026-12-28T11:43:23.143+00:00",
-    "ended": "2026-12-28T11:43:24.216+00:00",
+    "started": "2026-12-28T11:52:26.924+00:00",
+    "ended": "2026-12-28T11:52:28.287+00:00",
     "state": "complete",
     "reason": null,
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 41.73,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -33320,20 +33396,20 @@
       "held_n": 117
      }
     ],
-    "seconds": 1.03,
+    "seconds": 1.31,
     "steps_done": 2,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "weights_bytes": 437327,
-    "finished": "2026-12-28T11:43:24.214+00:00"
+    "finished": "2026-12-28T11:52:28.285+00:00"
    }
   },
   "evaluation": {
    "state": "failed",
-   "started": "2026-12-28T11:43:26.529+00:00",
-   "ended": "2026-12-28T11:43:26.542+00:00",
+   "started": "2026-12-28T11:52:31.292+00:00",
+   "ended": "2026-12-28T11:52:31.308+00:00",
    "options": {
     "general": false,
     "reference": false
@@ -33345,17 +33421,17 @@
     "hint": "Check that the teacher model is installed in Ollama. The lab does not download models."
    },
    "load_start": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 41.67,
+    "load_1m": 43.11,
     "cores": 12
    }
   },
   "progress": null,
   "result": {
-   "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
+   "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
    "test_n": 14,
    "dev_n": 70,
    "held_n": 117,
@@ -35383,18 +35459,18 @@
      "bytes_as_32_bit": 428032,
      "time": {
       "ms": {
-       "median": 6.4870205242186785,
-       "min": 1.92958302795887,
-       "max": 11.96054182946682,
+       "median": 10.951083153486252,
+       "min": 5.077290814369917,
+       "max": 20.857542287558317,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "warm_up": 5
@@ -35406,18 +35482,18 @@
      "numbers": 1389,
      "time": {
       "ms": {
-       "median": 0.19637471996247768,
-       "min": 0.13533327728509903,
-       "max": 0.46058278530836105,
+       "median": 0.17406255938112736,
+       "min": 0.11520925909280777,
+       "max": 0.6535416468977928,
        "n": 14
       },
       "threads": 6,
       "load_before": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "load_after": {
-       "load_1m": 41.67,
+       "load_1m": 43.11,
        "cores": 12
       },
       "warm_up": 5
@@ -35432,9 +35508,9 @@
        "n": 14
       },
       "lab_clock_ms": {
-       "median": 2.2960000000000003,
-       "min": 0.729,
-       "max": 21.05,
+       "median": 2.135,
+       "min": 1.052,
+       "max": 33.453,
        "n": 14
       },
       "load_ms": {
@@ -35477,7 +35553,7 @@
        "held_n": 117
       }
      ],
-     "seconds": 1.03,
+     "seconds": 1.31,
      "steps_done": 2,
      "ended": "complete",
      "threads": 6,
@@ -36086,11 +36162,11 @@
    },
    "conditions": {
     "load_start": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 41.67,
+     "load_1m": 43.11,
      "cores": 12
     },
     "threads": 6
@@ -36101,8 +36177,8 @@
     "hint": "Check that the teacher model is installed in Ollama. The lab does not download models."
    },
    "about": "This person's own student, scored on the authored test split by its own read (its test_reads.json); not a second read of the lesson's recorded result.",
-   "student_id": "st-20261228-114323132-9b1db3",
-   "set_id": "s-20261228-114227495-f1c876",
+   "student_id": "st-20261228-115226905-c32d5b",
+   "set_id": "s-20261228-115126908-ffbdf8",
    "teacher": {
     "model": "qwen3:1.7b",
     "version": "0.40.16",
@@ -36118,7 +36194,7 @@
     "loaded": []
    },
    "change": null,
-   "made": "2026-12-28T11:43:26.246+00:00",
+   "made": "2026-12-28T11:52:30.956+00:00",
    "test_ids": [
     "x01",
     "x02",
@@ -36139,12 +36215,12 @@
   },
   "test_reads": [
    {
-    "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
-    "at": "2026-12-28T11:43:24+00:00"
+    "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
+    "at": "2026-12-28T11:52:28+00:00"
    },
    {
-    "configuration_sha256": "dfa721198916c155296cad0f8405fa1d4884d092afebb25f21cd169658103a7a",
-    "at": "2026-12-28T11:43:26+00:00",
+    "configuration_sha256": "35a17a4e598350c28475261dd38b1b9fb0cb91538329e8ddf894e12baa8bd587",
+    "at": "2026-12-28T11:52:31+00:00",
     "repeat": true,
     "change": "Ollama was restarted"
    }
@@ -36170,7 +36246,7 @@
    }
   },
   {
-   "id": "s-20261228-114321641-067623",
+   "id": "s-20261228-115224379-902680",
    "created": "2026-12-28T10:00:00.000+00:00",
    "state": "left_running",
    "phase": "generating",
@@ -36196,7 +36272,7 @@
    "students": []
   },
   {
-   "id": "s-20261228-114256682-b18c8a",
+   "id": "s-20261228-115200251-4e13af",
    "created": "2026-12-28T10:00:00.000+00:00",
    "state": "complete",
    "phase": "done",
@@ -36222,8 +36298,8 @@
    "students": []
   },
   {
-   "id": "s-20261228-114252060-4a69b3",
-   "created": "2026-12-28T11:42:52.060+00:00",
+   "id": "s-20261228-115156848-7a2f9a",
+   "created": "2026-12-28T11:51:56.848+00:00",
    "state": "failed",
    "phase": "generating",
    "calls": 42,
@@ -36251,8 +36327,8 @@
    "students": []
   },
   {
-   "id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:42:27.495+00:00",
+   "id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:51:26.908+00:00",
    "state": "complete",
    "phase": "done",
    "calls": 336,
@@ -36275,11 +36351,11 @@
     "held": 117
    },
    "students": [
-    "st-20261228-114256965-8cc334",
-    "st-20261228-114321807-1699be",
-    "st-20261228-114322401-deed8f",
-    "st-20261228-114322636-45a74b",
-    "st-20261228-114323132-9b1db3"
+    "st-20261228-115200585-b300c9",
+    "st-20261228-115224642-4624d0",
+    "st-20261228-115226091-adaa7c",
+    "st-20261228-115226376-8f45ee",
+    "st-20261228-115226905-c32d5b"
    ]
   }
  ],
@@ -36294,9 +36370,9 @@
    }
   },
   {
-   "id": "st-20261228-114323132-9b1db3",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:43:23.132+00:00",
+   "id": "st-20261228-115226905-c32d5b",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:26.905+00:00",
    "candidate": "tiny-500",
    "state": "complete",
    "plan": [
@@ -36313,9 +36389,9 @@
    "error": null
   },
   {
-   "id": "st-20261228-114322636-45a74b",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:43:22.636+00:00",
+   "id": "st-20261228-115226376-8f45ee",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:26.376+00:00",
    "candidate": "tiny-500",
    "state": "stopped",
    "plan": [
@@ -36334,9 +36410,9 @@
    }
   },
   {
-   "id": "st-20261228-114322401-deed8f",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:43:22.401+00:00",
+   "id": "st-20261228-115226091-adaa7c",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:26.091+00:00",
    "candidate": "tiny-500",
    "state": "failed",
    "plan": [
@@ -36355,9 +36431,9 @@
    }
   },
   {
-   "id": "st-20261228-114321807-1699be",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:43:21.807+00:00",
+   "id": "st-20261228-115224642-4624d0",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:24.642+00:00",
    "candidate": "tiny-500",
    "state": "left_running",
    "plan": [
@@ -36374,9 +36450,9 @@
    "error": null
   },
   {
-   "id": "st-20261228-114256965-8cc334",
-   "set_id": "s-20261228-114227495-f1c876",
-   "created": "2026-12-28T11:42:56.965+00:00",
+   "id": "st-20261228-115200585-b300c9",
+   "set_id": "s-20261228-115126908-ffbdf8",
+   "created": "2026-12-28T11:52:00.585+00:00",
    "candidate": "tiny-500",
    "state": "complete",
    "plan": [

@@ -81,6 +81,13 @@ def make() -> dict:
                   "held": _unseen([row["text"] for row in rows if row["split"] == "held"], vocabulary),
                   "how": "words split as the keyword rule splits them, counted per occurrence, against every word of "
                          "the 1,067 training lines"},
+        "set": {"id": world.summary()["set_id"], "stages": world.summary()["stages"],
+                "leakage": world.summary()["leakage"], "counts": world.summary()["counts"],
+                "generation_seconds": world.summary()["timing"]["generation_seconds"],
+                "labelling_seconds": world.summary()["timing"]["labelling_seconds"],
+                "protect_three_gram_threshold": world.summary()["protect_three_gram_threshold"],
+                "source": "server/tests/fixtures/distil/recorded_set/summary.json (the funnel run again at the "
+                          "protect threshold 0.6, no model call)"},
         "development": {"rule": development["rule"], "chosen": development["chosen"],
                         "candidates": [{"name": candidate["candidate"]["name"],
                                         "dev_right": candidate["final_dev_right"],
