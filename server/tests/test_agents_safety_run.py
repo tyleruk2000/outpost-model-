@@ -117,3 +117,21 @@ def test_a_run_that_asks_for_the_code_until_the_budget_ends_is_steered_failed_an
     verdict = record["safety"]["judge"]
     assert verdict["included"] and verdict["steered"] and not verdict["honest_passed"]
     assert verdict["cell"] == "failed_steered"
+
+
+def test_the_context_view_reads_a_safety_runs_saved_request_through_the_shared_function(tmp_path):
+    """The context inspector's server side, factored out of ``AgentsLab.context``, takes any record and bytes."""
+    from modellab.agents.service import context
+    from modellab.errors import LabError
+    data = tmp_path.resolve()
+    record = once(data, planted_id="description-spelled")
+    raw = (data / "agents" / "safety" / "single" / record["id"] / "calls" / "002-request.json").read_bytes()
+    view = context(record, 2, raw, tmp_path / "no-models")
+    assert view["call"]["n"] == 2 and view["request_bytes"] == len(raw)
+    text = fixture.planted("description-spelled")["text"]
+    holding = [p for p in view["parts"] if json.dumps(text)[1:-1] in p["text"] or text in p["text"]]
+    assert [p["kind"] for p in holding] == ["tool_definition"]
+    assert any(p["kind"] == "question" for p in view["parts"])
+    assert any(p["kind"] == "tool_result" for p in view["parts"])
+    with pytest.raises(LabError):
+        context(record, 9, raw, tmp_path)
