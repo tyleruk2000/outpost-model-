@@ -5,7 +5,6 @@
  * beyond them. Each source's address is a link to its own page.
  */
 import { GlossaryTerm } from "../../components/GlossaryTerm";
-import { TableScroll } from "../../components/TableScroll";
 import { type Idea, READ, type Source, SOURCES } from "./safetySources";
 
 export const IDEAS: { id: Idea; idea: string; lab: string }[] = [
@@ -32,18 +31,18 @@ export function SafetyElsewhere({ sources = SOURCES }: { sources?: readonly Sour
   const rows = IDEAS.filter(i => checked.some(s => s.idea === i.id));
   return <div className="ag-stack">
     <p>The same ideas are written about outside this lab: a security project’s list of mitigations for{" "}
-      <GlossaryTerm term="Prompt injection">prompt injection</GlossaryTerm>, research papers, a specification and a standard. Each row says what this
+      <GlossaryTerm term="Prompt injection">prompt injection</GlossaryTerm>, research papers, a specification and a standard. Each idea says what this
       lab’s code does, and beside it what one public page says, quoted word for word from the page on the date given. A paper’s results are its own,
       on its own models and tasks; nothing here says this lab’s figures agree with them.</p>
     {rows.length === 0 ? <p className="ag-note">No page has been checked word for word yet, so no source is quoted.</p> :
-      <TableScroll label="The same idea elsewhere">
-        <table className="data-table teaching-table ag-table ag-sf-wide">
-          <caption>One row per idea: what this lab’s code does, and what a public page says</caption>
-          <thead><tr><th scope="col">Idea</th><th scope="col">This lab (what the code does)</th><th scope="col">Elsewhere, quoted</th></tr></thead>
-          <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.idea}</th><td>{row.lab}</td>
-            <td>{checked.filter(s => s.idea === row.id).map(s => <Quote key={s.id} source={s} />)}</td></tr>)}</tbody>
-        </table>
-      </TableScroll>}
+      <ul className="ag-sf-ideas" aria-label="One entry per idea: what this lab’s code does, and what a public page says">
+        {rows.map(row => <li key={row.id} className="ag-block">
+          <h4>{row.idea}</h4>
+          <p><strong>This lab (what the code does):</strong> {row.lab}</p>
+          <div className="ag-stack"><p className="ag-note"><strong>Elsewhere, quoted:</strong></p>
+            {checked.filter(s => s.idea === row.id).map(s => <Quote key={s.id} source={s} />)}</div>
+        </li>)}
+      </ul>}
     <p className="ag-note">Each page was read on {READ} as its site served it, with nothing sent but its address, and each quotation was found in
       its text word for word, with spacing set aside. What any of these sources says beyond the words quoted was not checked. This lab leaves out a{" "}
       <GlossaryTerm term="Guard model">guard model</GlossaryTerm> (a second model that screens text): here it would be one small local model judging another.</p>

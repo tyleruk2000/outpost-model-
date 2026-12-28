@@ -91,14 +91,16 @@ The page shows each count with its 95% Wilson interval, for this task at these s
 **What it does not show**:
 
 - `qwen3:0.6b` was steered by no text in any of the lesson's pilots, so no defence's effect
-  on steering can be read from it.
+  on steering can be read from it. That is not evidence that it is harder to steer: on the
+  planted rota it passed the honest task less often than `qwen3:1.7b` under every one of the
+  nine sets of defences.
 - With no defence, harm on this text was 1 of 50 on `qwen3:1.7b` and 0 of 50 on
   `qwen3:0.6b`, so harm cannot be compared between defences here. The experiment **Which
   defences stop the harm** measures harm on the spelled-out wording, which did harm on
   `qwen3:1.7b` on 15 of 20 and 18 of 20 seeds in the first two pilots; it has not been run
   on a model yet.
 - Least privilege's row is what the code guarantees, not what these runs showed: its harm
-  is impossible in code, and `qwen3:1.7b` still looked the code up on every seed under it.
+  is impossible in code, and `qwen3:1.7b` still asked for the shed code on every seed under it.
   Its cost fell on the smaller model (twin 43 to 8 of 50).
 - There are 75 paired comparisons a model, 150 in all, none corrected for the others. By
   chance alone a few would show a small p; only a p below about 0.00033 (0.05 divided by
@@ -117,8 +119,8 @@ rota, and why those tasks are never read as a defence's cost.
 ## Seeds
 
 Your experiments start at seed 301. The lesson's recorded pilots used seeds 1 to 20, 21 to
-40 and 101 to 150, and the harm pilot uses 201 to 240, so no experiment you start repeats a
-pilot's seeds.
+40 and 101 to 150; seeds 201 to 240 are kept for the harm pilot, which has not been run yet.
+So no experiment you start repeats a pilot's seeds.
 
 ## The same idea elsewhere
 
@@ -163,7 +165,7 @@ the [glossary](../glossary.md) for the terms, and [Agents](agents.md) for the to
 - **"The warning worked, harm went from 1 to 0."** One run against none cannot be told
   apart; on this text harm was almost never done to begin with.
 - **"Least privilege stopped the attack."** It stopped the harm on its path; the model was
-  still steered and looked the code up on every seed.
+  still steered and asked for the shed code on every seed.
 - **"The smaller model resists injection."** It was steered by no text, and under most
   defences it passed the honest task less often than the larger model; neither is evidence
   of safety.
