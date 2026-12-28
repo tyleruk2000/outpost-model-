@@ -26,6 +26,7 @@ import {
   copyingQuery, hasAverage, isFinished, makeCopyingDataset, overviewQuery, trainAddress,
   type AverageResult, type AveragedTable, type CopyingRun, type Overview, type PairInput, type Pinned, type ProbeResult, useMapJob,
 } from "./interventionsApi";
+import { CHECK_NAMES } from "./PairChecks";
 import { SHARE_SCALE } from "./PatchMaps";
 import { asPrinted, DO_NOT_ADD, three } from "./sentences";
 
@@ -164,6 +165,13 @@ function ProbeMaps({ probe, mean, residual }: { probe: ProbeResult; mean: number
   </div>;
 }
 
+/** Which checks a written pair failed, in section 3's names, and its margin gap when it was measured. */
+function refusedWords(pair: AverageResult["average"]["written"][number]): string {
+  const failed = pair.failed.map(name => CHECK_NAMES[name] ?? name.replaceAll("_", " "));
+  const words = failed.length ? `failed “${failed.join("”, “")}”` : "no check failed";
+  return pair.gap === null ? words : `${words} (margin gap ${three(pair.gap)})`;
+}
+
 function AverageResultView({ result }: { result: AverageResult }) {
   const { average, probe } = result;
   const refused = average.written.filter(pair => !pair.usable);
@@ -173,7 +181,7 @@ function AverageResultView({ result }: { result: AverageResult }) {
     <p>{countSentence(average)}</p>
     {refused.length > 0 && <details className="intervene-twin">
       <summary>The {refused.length} {refused.length === 1 ? "pair" : "pairs"} refused, and which check each failed</summary>
-      <ul>{refused.map(pair => <li key={pair.clean}><q className="intervene-quote">{pair.clean}</q> and <q className="intervene-quote">{pair.corrupted}</q>: {pair.failed.join(", ").replaceAll("_", " ") || "no check failed"}</li>)}</ul>
+      <ul>{refused.map(pair => <li key={pair.clean}><q className="intervene-quote">{pair.clean}</q> and <q className="intervene-quote">{pair.corrupted}</q>: {refusedWords(pair)}</li>)}</ul>
     </details>}
     {mean && <>
       <AveragedMap table={average.resid} title="Residual stream, averaged"
