@@ -144,7 +144,7 @@ export interface RunRecord {
 export type BrowserRecord = Omit<RunRecord, "approval"> & { approval?: BrowserApproval };
 
 export interface Active {
-  group: string; kind: RunKind; task_id: string; pattern: PatternId | WorkflowId | BrowserPattern | null; model: string;
+  group: string; kind: RunKind | "safety"; task_id: string; pattern: PatternId | WorkflowId | BrowserPattern | null; model: string;
   state: "running" | "stopping" | "complete" | "stopped" | "failed"; done: number; total: number; run_ids: string[];
   error: { code: string; message: string; hint: string | null } | null; current: string | null;
   live?: { calls: number; steps: Step[] } | null;

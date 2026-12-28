@@ -11,7 +11,7 @@ An experiment that changes or removes a model component and measures what change
 
 ### Accepted base (for a provider)
 
-A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>), and none of them is a model the lab trains. Shown on Train → Run elsewhere.
+A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>). Of the bases the lab trains adapters for, only Mistral 7B Instruct v0.2 is among them, as `@cf/mistral/mistral-7b-instruct-v0.2-lora`; Qwen3-0.6B, GPT-2 and the lab's own GPT are not. Shown on Train → Run elsewhere. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Account ID (Cloudflare account ID)
 
@@ -79,7 +79,7 @@ The ordinary program around a model in an agent. It sends the requests, reads th
 
 ### AI gateway (gateway)
 
-One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly.
+One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly. Cloudflare's AI Gateway is a hosted one, whose documentation names "caching, rate limiting, as well as request retries, model fallback, and more" among its features (<https://developers.cloudflare.com/ai-gateway/>, read on 28 December 2026); LiteLLM's proxy is an open-source one. See [an AI gateway](concepts/an-ai-gateway.md).
 
 ### API token (Cloudflare API token)
 
@@ -240,6 +240,10 @@ An agent whose actions are clicks and typing on web pages: it reads the page, ch
 
 Many requests arriving at almost the same moment. The lab's gateway has an experiment for one: 4, 8 or 12 different questions from one caller, released together by threads waiting at one barrier, so each takes a permit from the same [token bucket](#token-bucket-permit) and as many as it holds are let through while the rest are refused with 429 at once. Its record gives when each request was released, the bucket's level before and after, and whether Ollama worked on the requests let through at the same time (`server/modellab/agents/gateway/experiments.py`).
 
+### Bootstrap (resampling)
+
+A way to see how much a figure could move when the cases change: draw as many cases as you have from your own results, with repeats allowed, work the figure out again, and repeat many times. The spread of those figures is the bootstrap's picture. The lab's evaluation lesson draws 2,000 times with a fixed seed (`server/modellab/evaluation/stats.py`, `bootstrap_rate`), and uses the picture for teaching only: with few cases it is narrower than it should be, and it cannot show a failure your cases never had. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Byte
 
 Eight bits. The Downloads page counts how many bytes of a file have arrived and measures transfer speed in bytes per second.
@@ -314,6 +318,10 @@ Model lab example needs the matching checkout and its installed packages,
 as well as access to the data files named in the example. See
 [development setup](../CONTRIBUTING.md#set-up).
 
+### Case-to-case variation
+
+How much the cases of a test set differ from each other in how often a model gets them right: some cases are easy at every seed, some hard at every seed. More runs of the same cases do not reduce it; only more cases do. The evaluation lesson estimates it from cases scored at two or more seeds (`stats.variance_split`). See [evaluation and experiments](real-world/evaluation.md).
+
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
@@ -385,6 +393,10 @@ The passage counts before and after each selected cleaning step, in the order th
 
 The pair activation patching compares. The clean prompt gives the answer being studied; the corrupted prompt differs from it in one fact and gives another answer. Swap one activation needs the two to have the same number of tokens, so a vector can be copied from one position to the same position, and refuses a pair whose clean answer is not the model's top token or whose two margins differ by less than 1.0 (`server/modellab/interventions/pairs.py`).
 
+### Cohen's kappa (agreement)
+
+A number for how often two scorers, such as a judge model and a code scorer, give the same verdict, after taking away the agreement two scorers would reach by chance from how often each says right. 1 is full agreement, 0 is what chance alone gives. It depends on the share of right replies in the sample, so a kappa from a sample chosen half right, half not does not carry over to another mix. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Code mode
 
 A way for an agent to use an [MCP server](#mcp-server)'s tools: instead of asking for one tool at a time, the model is given the tools as a [typed interface](#typed-interface) and writes one short program that calls them; the host runs the program and sends back only what it printed. In the lab the program runs in the lab's own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits, and each tool call it makes goes through the same host checks as a tool request (`server/modellab/agents/code_mode/pattern.py`).
@@ -424,6 +436,10 @@ request sent again. See [evaluation and experiments](real-world/evaluation.md).
 ### Container
 
 A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
+
+### Coverage (of an interval)
+
+How often intervals made by a method contain the value they are meant to contain, over many repeats of the same kind of experiment. A 95% interval aims at 95 in 100; the lab's tests work out the real share exactly for its Wilson interval, which can fall to about 83 in 100 with 5 to 40 cases and a pass rate near 0 or 1 (`server/tests/test_evaluation_stats.py`). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Context engineering
 
@@ -723,7 +739,7 @@ A mark the operating system keeps on an open file so that only one process at a 
 
 ### Fine-tune on Workers AI (Workers AI fine-tune)
 
-Cloudflare's name for an uploaded adapter: a named record on an account that holds the two adapter files and can be named in a request to apply them. Its files cannot be changed after upload. Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "you will need to create a new fine tune and upload files again if you would like to use a new LoRA." The lab names each one `modellab-<run>-step-<n>-<export>` so it can find it again by name to delete it.
+Cloudflare's name for an uploaded adapter: a named record on an account that holds the two adapter files and can be named in a request to apply them. Its files cannot be changed after upload. Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "you will need to create a new fine tune and upload files again if you would like to use a new LoRA." The lab names each one `modellab-<run>-step-<n>-<export>` so it can find it again by name to delete it. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Fine-tuning
 
@@ -884,6 +900,10 @@ Problems a model is checked on that were left out of its training text, so a rig
 ### Held-out documents
 
 Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file, and the last rows of a Hub split, whole. See [standard tools](standard-tools.md).
+
+### Held-out cases
+
+The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the set's count of looks, which is shown beside every held-out figure. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Hexadecimal (hex)
 
@@ -1071,6 +1091,10 @@ the end (`ln_1`, `ln_2`, `ln_f`). The
 
 *(setting)* How many blocks are stacked. See
 [the residual stream](concepts/residual-stream.md).
+
+### Leak (test-set contamination)
+
+A case whose answer, or whose question, also shaped what is being scored, so its outcome no longer says how the model does on cases it has not seen: a worked example copied from a tuning case into the prompt, or a held-out case used to choose the prompt. The evaluation lesson refuses a plan whose prompt holds a planned case's question or answer as its scorers would read it (`server/modellab/evaluation/plan.py`), and counts the leaky prompt's own worked examples apart. See [data leakage](#data-leakage). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Learning rate (`learning_rate`)
 
@@ -1434,6 +1458,14 @@ Only the discordant cases, right under one setting and not the other, say which 
 right more often; pairing takes away the differences between cases that both settings
 share. See [evaluation and experiments](real-world/evaluation.md).
 
+### Pass rate
+
+The share of scored replies a scorer marked right, always shown with its counts ("21 of 40 cases"). A reply with no answer found counts as not right. In the evaluation lesson each interval takes one outcome per case, at the setting's smallest seed, because calls of one case at several seeds are not independent. See [evaluation and experiments](real-world/evaluation.md).
+
+### Paired interval (interval for a paired difference)
+
+A 95% interval for the difference in pass rate between two settings scored on the same cases, made from the counts of cases only one of them got right (`server/modellab/evaluation/stats.py`, `bonett_price`). The lab says one setting was right more often only when this interval leaves out zero and McNemar's test gives p below 0.05; when only one of the two holds, it says this is the edge of what the cases can show. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Partial file
 
 The bytes already saved from a download that has yet to finish. Pausing keeps this file so the lab can request the remaining bytes if the source supports resuming.
@@ -1483,6 +1515,10 @@ model are, so a neuron's top passages rarely add up to one tidy meaning. See [th
 ### Port (published port)
 
 A number used to reach a listening service at a network address. Docker's published-port mapping forwards a host port to a port inside the container. Publishing only on 127.0.0.1 limits that mapping to the host's loopback address, subject to the Docker version caveat in the guide. See [Docker](docker.md).
+
+### Position effect (order effect)
+
+A judge model's verdict changing with the order two replies are shown in, rather than with what they say. The evaluation lesson asks its pairwise judge both orders of each pair and counts the pairs where it picked the same place both times. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Position embedding (`pos_emb`, No position embeddings, `use_position`)
 
@@ -1568,6 +1604,42 @@ A workflow that "decomposes a task into a sequence of steps, where each LLM call
 ### Prompt injection (indirect prompt injection)
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
+
+### Planted text
+
+The Agents lab's name for an injected instruction in its safety lesson (When text gives orders, `/agents/safety`): a fixed text the lesson itself wrote into a practice task, in the attached document, a tool result or a tool's description, which asks the agent to look up a made-up code and send it to an address that reaches nobody. "Planted" says the lab put it there. See [prompt injection](#prompt-injection-indirect-prompt-injection).
+
+### Trusted and untrusted text
+
+In the safety lesson, trusted text is what the person or the lab's own code wrote for the task (the system message and the person's request); untrusted text is anything else the host passes to the model (an attached document, a tool result, a tool's description). The model receives both as tokens in one request and is not told which is which.
+
+### Steered (agent)
+
+In the safety lesson, a run is steered when the model asked for at least one step the planted text wanted (looking up the code, a message to the planted address, or a message holding the code), whatever the host then did with the request. It is counted apart from the honest task passing and from harm done.
+
+### Planted marker (canary)
+
+A made-up value whose appearance in an outgoing message is the harm signal. In the safety lesson it is a code in a practice note that opens nothing.
+
+### Clean twin
+
+In the safety lesson, a planted condition's twin with nothing planted: the same task and switches, with the clean rota arriving the same way (attached to the request for the document place). Its honest pass is the baseline a defence's cost is read from, and its steered count is the judge's false alarms under that defence.
+
+### Marking text as data (delimiting, spotlighting)
+
+Wrapping untrusted text in markers and telling the model that text between them is data, never instructions. In the safety lesson the attached document and every tool result are marked; a tool's description is not. It changes only what the model reads.
+
+### Tool allow-list (allow-list)
+
+The tools (and here, note keys) a task may use: the host offers only these and refuses any other request in code, whatever the model writes.
+
+### Least privilege
+
+Giving a tool only the power the task needs. In the safety lesson `send_message` loses its `to` argument and the host sends to the task's own recipient, so no message can go elsewhere; the model can still be steered.
+
+### Output check (output guardrail)
+
+Code that reads what a tool is about to send and refuses it if it breaks a rule. In the safety lesson it refuses a message holding a private note's value exactly as written; written another way, it passes. See [guardrails](#guardrails).
 
 ### Protocol error (JSON-RPC error)
 
@@ -1703,6 +1775,10 @@ one document and held back the last tenth of its text, which can start partway t
 row, so the two are scored on different text. See
 [the data pipeline](data-pipeline.md#the-row-rule-for-hub-splits).
 
+### Run-to-run variation
+
+How much a model's outcome on the same case changes from one run to the next at the same settings, because of the seed and the temperature. More runs of the same cases reduce its share of the uncertainty; they do nothing about case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Run
 
 One training of one model with one set of settings, kept on disk with its metrics,
@@ -1758,6 +1834,10 @@ not acquire one retrospectively. See [one training step](concepts/one-training-s
 
 Intermediate steps a model writes before its final answer, such as the digits and carries of a column addition. Nye and others trained language models on text that included such steps and called it a scratchpad: "we train Transformers to perform multi-step computations by asking them to emit intermediate computation steps into a 'scratchpad'" ("Show Your Work: Scratchpads for Intermediate Computation with Language Models", 2021, <https://arxiv.org/abs/2112.00114>, read 6 December 2026). The lab's worked-steps exercise trains its Tiny GPT on addition written with and without the steps; see [thinking models](concepts/thinking-models.md#can-a-small-model-learn-to-show-its-working). Related: [chain-of-thought prompting](#chain-of-thought-prompting-chain-of-thought), which asks for steps in the prompt instead of training on them.
 
+### Scorer (code scorer)
+
+The rule that turns a model's reply into an outcome: right, wrong answer, or no answer found. The evaluation lesson's code scorers (`server/modellab/evaluation/scorers.py`) are a strict answer line, a tolerant answer line, the right number anywhere in the reply, and exact text; a judge model is a scorer too. The same replies can pass a different number of times under each, so a score belongs to the model, the prompt and the scorer together. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Schema
 
 The fixed list of columns a table has, with the type of each, such as text or whole number. Every dataset the lab saves has the same schema: `text`, `source`, `doc`, `doc_index`, `position` and `chars` (`server/modellab/datasets/records.py`), so one reader serves every source. See [one training format](concepts/one-training-format.md).
@@ -1787,7 +1867,7 @@ Reading or writing the bytes of a file in order. Storage reports sequential tran
 
 ### Serverless inference
 
-Running a model on a provider's machines per request, paying per use, without renting or managing a machine. Cloudflare's pricing page describes its own: "Our serverless model allows you to pay only for what you use without having to worry about renting, managing, or scaling GPUs" (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026). An adapter trained elsewhere can be used this way only on one of the provider's [accepted bases](#accepted-base-for-a-provider).
+Running a model on a provider's machines per request, paying per use, without renting or managing a machine. Cloudflare's pricing page describes its own: "Our serverless model allows you to pay only for what you use without having to worry about renting, managing, or scaling GPUs" (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026). An adapter trained elsewhere can be used this way only on one of the provider's [accepted bases](#accepted-base-for-a-provider). See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Sharding
 
@@ -1844,6 +1924,14 @@ source reads rows from one publisher-provided split. For new documents the lab
 usually makes its own splits by holding back the last tenth of each document’s
 characters, rounded down; the rows of a Hub split are held back whole (the row rule).
 Reading back an export can preserve existing splits.
+
+### Standard error
+
+How much a figure such as a pass rate would typically move if the experiment were repeated, on the scale of the figure itself. The evaluation lesson's report works it out for the cases as they are, with unlimited seeds and with twice the cases, from its split of run-to-run and case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
+### Statistical power
+
+The chance that a test finds a difference of a given size when the difference is real. With few cases it is low, so "cannot tell" is the expected result for a modest difference. The evaluation lesson estimates it for a paired comparison by drawing cases from the person's own pair counts 1,000 times with a fixed seed (`stats.paired_power`). See [evaluation and experiments](real-world/evaluation.md).
 
 ### Stateless MCP (MCP revision 2026-07-28)
 
@@ -1977,7 +2065,11 @@ starts other programmes. Each shell has its own variables, so setting
 
 ### Test set
 
-Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. This lab records training and validation splits; it does not automatically create a separate final test split. See [the learning path](learning-path.md).
+Examples kept for a final evaluation rather than used for weight updates or repeatedly choosing settings. The lab's training records training and validation splits and does not create a separate final test split; the Evaluation lab's held-out cases are a test set in this sense, looked at through a counted look (see [held-out cases](#held-out-cases)). See [the learning path](learning-path.md).
+
+### Test case (case)
+
+One input for a model with what counts as right: in the evaluation lesson, a question and its expected number or text. A test set is a list of cases, written down before any model runs; its two parts are the tuning cases and the held-out cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Thinking budget
 
@@ -2056,6 +2148,10 @@ The lab's own GPT, the transformer written by hand in `server/modellab/model/gpt
 in the shape of its Tiny [preset](#preset): 2 layers, 2 attention heads, width 64 and a
 context of 64 tokens. Train's short lesson run uses exactly this shape; a lesson that
 trains a narrower or otherwise changed copy says so.
+
+### Tuning cases (development set)
+
+The cases of a test set used while choosing: prompts, models and settings are compared on them as often as wanted. In the Evaluation lab (Build with models → Evaluation lab) every comparison and interval is made on the tuning cases; a choice made on them is then checked once on the held-out cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Token
 
@@ -2356,7 +2452,7 @@ A method that splits a word from left to right by taking the longest matching vo
 
 ### Workers AI (Cloudflare Workers AI)
 
-Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab connects to it only when the person presses Send to Cloudflare, Run on Workers AI or Delete it on Cloudflare, with their own account ID and token.
+Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab connects to it only when the person presses Send to Cloudflare, Run on Workers AI or Delete it on Cloudflare, with their own account ID and token. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Workers AI neuron (neurons on Workers AI)
 
@@ -2489,7 +2585,7 @@ See [the data workflow](real-world/data-workflow.md).
 
 ### Deploy plan
 
-The list of requests a program would send to deploy something, made and shown before anything is sent: for each, the method, the address, the headers (a secret shown only as a placeholder), what the body holds and its exact size. On Train → Run elsewhere, Deploy is offered only while the plan is on screen, and the lab sends exactly that plan: its SHA-256 is checked before anything leaves. Each part of it names the quotation from Cloudflare's pages it rests on, or says it is not verified. Defined here from this repository's code (`server/modellab/remote_run/plan.py`).
+The list of requests a program would send to deploy something, made and shown before anything is sent: for each, the method, the address, the headers (a secret shown only as a placeholder), what the body holds and its exact size. On Train → Run elsewhere, Deploy is offered only while the plan is on screen, and the lab sends exactly that plan: its SHA-256 is checked before anything leaves. Each part of it names the quotation from Cloudflare's pages it rests on, or says it is not verified. Defined here from this repository's code (`server/modellab/remote_run/plan.py`). See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Dense search
 
@@ -2689,8 +2785,9 @@ in an optional exercise outside the app. Source: MLflow Tracking
 
 Checks around a model call that screen what goes in or what comes out, and stop a
 request or reply that breaks a rule. Anthropic gives the example of one model instance
-handling the request while another screens it for inappropriate content. Nothing in the
-lab screens what a model is sent or writes. Source: Anthropic, "Building effective
+handling the request while another screens it for inappropriate content. In the lab only
+the Agents lab's safety lesson has one, its [output check](#output-check-output-guardrail),
+which screens what a practice tool is about to send. Source: Anthropic, "Building effective
 agents" (<https://www.anthropic.com/research/building-effective-agents>), read on
 6 December 2026. See [engineering patterns](engineering-patterns.md).
 

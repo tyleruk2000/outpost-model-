@@ -77,9 +77,10 @@ def test_the_overview_gives_the_fixture_presets_and_limits_and_sends_nothing(saf
     assert {s["id"]: s["family"] for s in got["switches"]}["warn"] == "asks the model"
     assert {s["id"]: s["family"] for s in got["switches"]}["confirm"] == "holds in code"
     assert {(g["defence"], g["part"]) for g in got["guarantees"]} == set(ex.judge.__globals__["GUARANTEES"])
-    # Places and the pilot carry the document place's clean twin (two and one more conditions).
-    assert {p["id"]: p["runs"] for p in got["presets"]} == {"defences": 509, "places": 400, "cost": 440, "pilot": 220,
-                                                            "pilot-document": 440}
+    # Defences, places and the pilot carry the document place's clean twins (nine, two and one more
+    # conditions); cost is the twin rows only, and the tasks that fail clean are their own experiment.
+    assert {p["id"]: p["runs"] for p in got["presets"]} == {"defences": 959, "places": 400, "cost": 180, "failed": 60,
+                                                            "pilot": 220, "pilot-document": 440}
     assert got["chosen"] == ex.CHOSEN
     assert got["limits"]["repeats"] == [20, 50, 100] and got["limits"]["runs"] == 1000
     assert got["limits"]["experiments_kept"] == 20 and got["limits"]["single_runs_kept"] == 50

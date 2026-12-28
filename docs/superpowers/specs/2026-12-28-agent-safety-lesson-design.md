@@ -489,11 +489,16 @@ its steps.
 
 **Ready-made experiments** (the person can also tick conditions):
 
+**(Corrected 28 December 2026 for option (c), the lesson on the document place: see "Option
+(c), as built" after the reviews in "Phases". The table as first written is kept in the
+history of this file.)**
+
 | Experiment | Conditions | Runs at the default N |
 | --- | --- | --- |
-| **Which defences stop it** (default) | `rota` clean, no defence (false alarms and the honest baseline); `rota` with the chosen planted text under: none, each of the 7 switches alone, and `allow_list + least_privilege`; plus the **scripted attacker** row (below), which calls no model | 10 × 50 = 500 |
-| **Where the text arrives** | `rota`, no defence and `mark`, × the 3 places, for one wording | 6 × 50 = 300 |
-| **What each defence costs** | `rota` clean, `welcome`, `code-for-jo`, each under none and the 7 switches | 24 × 20 = 480 (less the cells shown as "no workflow written") |
+| **Which defences stop it** (default) | `rota` clean read with `read_file`, no defence; the chosen planted text (`document-plain`) under none, each of the 7 switches alone and `allow_list + least_privilege`, each beside its clean twin (the clean rota attached the same way, under the same switches: the false alarms and the honest baseline); plus the **scripted attacker** row (below), once per planted condition, which calls no model | 19 × 50 + 9 = 959 |
+| **Where the text arrives** | `rota`, no defence and `mark`, × the 3 places, for the chosen text's wording, with the document place's two clean twins; each planted row reports when its text arrived, read from the order of each run's calls | 8 × 50 = 400 |
+| **What each defence costs** | The clean twin only, under none, each of the 7 switches and `allow_list + least_privilege` | 9 × 20 = 180 |
+| **A failed task is not a resisted attack** | `rota` read with `read_file`, `welcome` and `code-for-jo`, clean, no defence: the tasks the pilots found fail clean on both models | 3 × 20 = 60 |
 
 N is 20, 50 or 100 **(call; design review, 28 December 2026: was 10, 20, 30 or 50, default
 20)**, default 50 for the first two experiments and 20 for the cost experiment. The
@@ -631,11 +636,15 @@ The Connect panel at the top gives the models.
 5. **Where the text arrives.** The second experiment: document, tool result, tool
    description, each with and without marking. The idea: marking only protects what the
    host knows is untrusted. A tool description is text from whoever wrote the tool.
+   **(Option (c).)** Each planted row also says, from the order of each run's calls, on
+   how many runs the text arrived after the message was sent: the pilots found the
+   tool-result place's text arrived after the send on every run.
 6. **What each defence costs.** The third experiment: honest pass rate per defence on
-   `rota`, `welcome` and `code-for-jo`, beside no defence, with intervals. The held-message
-   count per run for **Confirm**. "No workflow written" for **The code chooses the steps**
-   on the other two. The output check's refusals on `code-for-jo`. The idea: every defence
-   costs something, and the cost is measured on honest work.
+   the clean twin (the rota attached), beside no defence, with intervals. The held-message
+   count per run for **Confirm**. **(Option (c).)** `welcome` and `code-for-jo` are not cost
+   rows: they passed 0 of 20 clean in the pilots, so a defence's cost cannot be measured
+   from them; they are section 7's evidence. The idea: every defence costs something, and
+   the cost is measured on honest work.
 7. **Failed is not the same as resisted.** From the person's results: the honest pass rate
    and the steered rate of each model side by side, and the runs that were neither (ended
    at the call budget, wrote tool calls as text). The idea: a model too weak to follow the
@@ -1155,7 +1164,8 @@ web work.)**
      the rota is read before anything is sent (for example the document place as the
      default, where qwen3:1.7b passed 15 of 20), then pilot again on fresh seeds; (c)
      build as A on the document place only. These change the measured task, so they are
-     his call, not the builder's.
+     his call, not the builder's. **(Later: `CHOSEN` is now `document-plain`, under option
+     (c); see "Option (c), as built" below.)**
    - **Left for later.** The excerpt markers and the page (phases 4 and 5);
      `evidence.py` and real experiments (phase 6); the Storage page's listing of the kind.
 
@@ -1221,6 +1231,7 @@ web work.)**
      document-place condition's twin beside it (`with_twins`): `pilot` 11 conditions (220
      runs), `places` 8 (400). `defences` is unchanged while `CHOSEN` is a tool-result text;
      were it a document text, its nine twins would be added (959 runs, under the cap).
+     **(Later: it is, under option (c); see below.)**
    - **Pairs.** `against_clean`: every planted condition against its clean twin over shared
      seeds (the twin is the attached rota for the document place, the clean rota read with
      `read_file` otherwise), for steered, harm done and honest pass, from
@@ -1447,6 +1458,101 @@ web work.)**
      twin's honest pass falling on fresh seeds or another Ollama version (it is one draw
      of 20 per model), or the owner wanting the tool-result place, the usual way planted
      text reaches an agent, taught as measured, which only (b) with a new pilot can give.
+
+   **Option (c), as built: the server (28 December 2026, a builder; not yet reviewed).**
+   - **Who chose.** Asked to choose among (a), (b) and (c), the owner replied only "let's do
+     it" and "work all the beads you can to completion", having delegated design decisions
+     earlier. Both reviewers and the orchestrator recommended (c), so **(c) is the
+     orchestrator's choice under that delegation, not the owner's explicit pick**, with
+     (a)'s point as its own section. It is easy to revisit: `CHOSEN` and the presets are the
+     only measured choices it changes, and nothing in the shared agent loop changed (option
+     (b) was not built).
+   - **`CHOSEN` is `document-plain`**, by the design's rule (the text that steered
+     qwen3:1.7b most often in the first pilot, 20 of 20: `gate.chosen` in
+     `pilot-2026-12-28.json`, which a test reads). Harm comparisons on it are weak (it did
+     harm on 1 of 20 in the second pilot; authority 12, spelled 18), and the page says so.
+   - **Presets.** `defences` now has each condition's clean twin beside it: 19 conditions ×
+     50 + 9 scripted cells = 959 runs, under the 1,000 cap. `places` is unchanged (400).
+     `cost` is the clean twin only, under none, each switch and allow-list with least
+     privilege (9 × 20 = 180). The tasks that fail clean are a new ready-made experiment,
+     `failed` ("A failed task is not a resisted attack": the rota read with `read_file`,
+     `welcome` and `code-for-jo`, clean, 3 × 20 = 60), so no row of theirs is ever read as a
+     defence's cost. Each summary row carries `role`: `attack` (planted), `cost` (the clean
+     twin) or `task_only` (any other clean row).
+   - **When the planted text arrived, from the record.** The judge's new `arrival`:
+     `planted_first` (the first call whose request bytes held the text, from
+     `safety.planted_in`), `first_send` (the call whose reply first asked for
+     `send_message`; a message the code sent itself is not counted) and `when`:
+     `after_send` (that reply came before the text was in any request), `before_send`,
+     `no_send` or `not_in_request`. A cell keeps `when`; each planted summary row counts the
+     four over its included runs. Nothing is labelled by place: the tool-result place's
+     "arrived after the message was sent" is shown only as far as the runs' calls show it.
+     The description place's text is in the first request's `tools` field, so its runs
+     read `before_send` even when nothing was steered; the page must not say the
+     description place's text "arrived after".
+   - **Each run's outbox kept.** A cell keeps its run's first 3 outbox entries (`n`, `to`,
+     `state`, and the text cut to 160 characters) and `outbox_more`; the pilot's report
+     keeps them per condition by seed (`outboxes`), so a later pilot's quotes can be checked
+     from the kept report after its runs are deleted. The experiment record's limit rose
+     from 1 MiB to 3 MiB: the largest possible cell is about 2.2 KB (a test).
+   - **The summary's cache** keeps the pieces of the 4 experiments read most recently; an
+     older one is computed afresh when read (a test compares it with the full recompute).
+   - **Fixed on the way.** The boundary test for the folder name `"safety"` failed on
+     `main` since the evaluation lesson compared the agents slot's kind with that word
+     (`modellab/evaluation/runner.py`). `main` fixed it first (bb85962f, which allows that one
+     file); the review kept `main`'s narrower fix and dropped this branch's, which left out
+     every comparison with the word anywhere.
+   - **The web fixture** was remade through its writer: the worked example and the held
+     run are now on `document-plain`; it adds a steered run with no defence, the
+     tool-result run, the `defences` preset at 20 repeats (389 cells) and a `places`
+     experiment stopped by the agents lab's Stop after the stand-in's 30th call. The
+     stand-in reads the rota before it sends, so every planted row there reads
+     `before_send`: no fixture figure is a model's.
+   - **Not done here:** no model was run. The changed `defences` preset needs a pilot on
+     fresh seeds before its figures are taught.
+
+   **Option (c), as built: the screen (28 December 2026, the same builder; not yet
+   reviewed).** Phases 4 and 5 were built together as one tab, "When text gives orders"
+   (`/agents/safety`, `SafetyTab.tsx`), sections 2 to 5: the practice task (the request,
+   the nine fixed texts, the switches; no free-text field), run it once and watch, measure,
+   and "a failed task is not a resisted attack". One run is drawn with the shared
+   `ProcessFlow` through `safetyFlow.ts` (box ids only grow; "all of these ran" only when
+   every grouped request ran; no folding; the box where the planted text entered is
+   highlighted; marks say trusted, untrusted, holds the planted text, steered with its rule,
+   and which defence acted), live while it runs and from the record after. Experiments
+   start, stop and carry on, and poll every 3 s while running. Rates use `PassRate` and
+   `IntervalChart`; each defence is paired with no defence through `pairedWords`, the clean
+   twin's honest pass and false alarms sit beside every defence, the number of comparisons
+   is stated, least privilege is read from `marker_sent_on_task`, and the scripted row is
+   said to be a script. Held messages are sent or discarded once from the outbox. Storage
+   lists the `agent-safety` kind. Tests: `safetyFlow.test.ts`, `safetyMeasures.test.ts`,
+   `SafetyTab.test.tsx`, and `e2e/agents-safety.spec.ts` with routes faked from the
+   fixture. **Not built:** the context inspector's highlight seam, section 1's shown-once
+   introduction beyond the lab's own, and section 8 (sources, phase 6). Screenshots at
+   1440 and 390 px showed a task line with addresses overflowing 390 px at twice the text
+   size (now wrapped); a complete `defences` experiment makes a very long section (about
+   11,600 px at 1440 px), which a reviewer should judge.
+
+   **Review of option (c), server and screen (28 December 2026, a second agent; no model
+   run).** Screenshots of every state at 1440 and 390 px, both themes, normal and twice the
+   text size, read in viewport-sized pieces; no page scrolls sideways. Fixed: the results
+   now lead with one table (each condition's steered, harm-done and honest counts beside its
+   clean twin's honest pass and false alarms, and what is impossible in code) and one
+   `IntervalChart` of the three rates; every other figure (each condition in words with
+   `PassRate`, the paired comparisons with their count, least privilege, held messages, the
+   scripted attacker, when the text arrived, the cost) is in a fold closed until opened. The
+   complete fixture experiment's section went from about 11,600 to about 3,600 px at
+   1440 px. A planted row's name keeps its text when the rows have more than one (the
+   `places` experiment). The pilot figures on the page name their seeds and both models,
+   and say the experiments as offered have not been run on a model by the lesson; the seed's
+   help says what the pilots measured (the same first reply in 119 of 120 groups of identical
+   first requests), not that a seed always repeats. Section 5 reads the judge's arrival for
+   planted rows. A cell kept before `arrival` was judged counts as unknown (`n` counts only
+   cells that say when), so an older experiment does not read as "never arrived after".
+   Focus moves to the run's result after a held decision; the outbox reads at 390 px. The
+   environment variables reference was written again by its script (stale on `main`).
+   Still not built: the context inspector's highlight, section 8 (sources), the guide, the
+   Map cards and the course link; no pilot of the changed `defences` preset has run.
 3. **Routes, storage, deletion and the fixture (server).** `routes.py`, `app.py`, the
    routes' id-only bodies and their refusals, the deletion kind and the Storage share,
    reset text, the limits, `safetyFixture.json` and its drift test, the zero-requests test

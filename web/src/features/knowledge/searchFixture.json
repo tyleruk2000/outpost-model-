@@ -1,0 +1,255 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_knowledge_search_fixture.py) through the real search route, on a small snapshot written in the test and a scratch encoder trained there for one step. Each receipt is cut to the fields the flow reads. Times are from the machine that made it. minilm_order is read from the source of server/modellab/knowledge/minilm_worker.py. Remake it with MODELLAB_WRITE_SEARCH_FIXTURE=1.",
+ "receipts": {
+  "words": {
+   "id": "b1361cebd34a45bfbc5471dbf3779c04",
+   "snapshot_id": "ba1dd52755c560a868801bac98eff044",
+   "question": "How many servers does Falcon have?",
+   "top_k": 2,
+   "candidate_count": 4,
+   "selected_chunk_ids": [
+    "045823acce2cd87b7fab8ad4e19c6ab5",
+    "cdd85b0dd76b570a29749e067d70d444"
+   ],
+   "no_match_reason": null,
+   "elapsed_ms": 0.383666,
+   "timings": {
+    "asset_verification_ms": null,
+    "encoder_input_ms": null,
+    "encoding_passages_ms": null,
+    "encoding_question_ms": null,
+    "model_load_ms": null,
+    "projection_ms": null,
+    "scoring_ms": 0.369666,
+    "source_load_ms": 1.224416
+   },
+   "retrieval": {
+    "average_chunk_length": 4.5,
+    "b": 0.75,
+    "k1": 1.2,
+    "kind": "bm25",
+    "normalisation_version": "nfkc-casefold-words-v1/unicode-17.0.0"
+   },
+   "candidates": [
+    {
+     "chunk_id": "045823acce2cd87b7fab8ad4e19c6ab5",
+     "rank": 1,
+     "score": 1.4523083783160762,
+     "reason": null
+    },
+    {
+     "chunk_id": "cdd85b0dd76b570a29749e067d70d444",
+     "rank": 2,
+     "score": 1.4523083783160762,
+     "reason": null
+    },
+    {
+     "chunk_id": "3478f770666e1cfd3aff3a9385ed9e35",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    },
+    {
+     "chunk_id": "f4eb5c1e35fa3bbddc2e248e8649ba4d",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    }
+   ]
+  },
+  "words_no_match": {
+   "id": "d5f9ef78ce734980a92b5e5970e9ffb9",
+   "snapshot_id": "ba1dd52755c560a868801bac98eff044",
+   "question": "astronomy",
+   "top_k": 2,
+   "candidate_count": 4,
+   "selected_chunk_ids": [],
+   "no_match_reason": "no_matching_terms",
+   "elapsed_ms": 0.741041,
+   "timings": {
+    "asset_verification_ms": null,
+    "encoder_input_ms": null,
+    "encoding_passages_ms": null,
+    "encoding_question_ms": null,
+    "model_load_ms": null,
+    "projection_ms": null,
+    "scoring_ms": 0.718208,
+    "source_load_ms": 1.972458
+   },
+   "retrieval": {
+    "average_chunk_length": 4.5,
+    "b": 0.75,
+    "k1": 1.2,
+    "kind": "bm25",
+    "normalisation_version": "nfkc-casefold-words-v1/unicode-17.0.0"
+   },
+   "candidates": [
+    {
+     "chunk_id": "045823acce2cd87b7fab8ad4e19c6ab5",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    },
+    {
+     "chunk_id": "3478f770666e1cfd3aff3a9385ed9e35",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    },
+    {
+     "chunk_id": "cdd85b0dd76b570a29749e067d70d444",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    },
+    {
+     "chunk_id": "f4eb5c1e35fa3bbddc2e248e8649ba4d",
+     "rank": null,
+     "score": 0.0,
+     "reason": "no_matching_terms"
+    }
+   ]
+  },
+  "encoder": {
+   "id": "6d3b9367829d49c8affb29fb8eef35c9",
+   "snapshot_id": "ba1dd52755c560a868801bac98eff044",
+   "question": "How many servers does Falcon have?",
+   "top_k": 2,
+   "candidate_count": 4,
+   "selected_chunk_ids": [
+    "045823acce2cd87b7fab8ad4e19c6ab5",
+    "cdd85b0dd76b570a29749e067d70d444"
+   ],
+   "no_match_reason": null,
+   "elapsed_ms": 95.116792,
+   "timings": {
+    "asset_verification_ms": null,
+    "encoder_input_ms": null,
+    "encoding_passages_ms": 1.845875,
+    "encoding_question_ms": 1.348792,
+    "model_load_ms": 87.801375,
+    "projection_ms": 1.773417,
+    "scoring_ms": 0.376875,
+    "source_load_ms": 3.421792
+   },
+   "retrieval": {
+    "bundle_id": "pair_7babd839245764c6fa2f41246e2b2d887073bd2942428b47a87436170b27164e",
+    "context": 64,
+    "dimensions": 32,
+    "kind": "scratch_encoder",
+    "private": false,
+    "revision": "2df5eb524ec8d36f0117e90a07962c5337cab4a4fc1dcb8275a3035dfeee5893",
+    "run_id": "e8fa7552c6e3",
+    "step": 1,
+    "tokeniser_sha256": "3c4266f4467b1aefa73e120de4f65f8d0c537949b6c4bbc9368b3f0ff9d75351"
+   },
+   "candidates": [
+    {
+     "chunk_id": "045823acce2cd87b7fab8ad4e19c6ab5",
+     "rank": 1,
+     "score": 0.9048298597335815,
+     "reason": null
+    },
+    {
+     "chunk_id": "cdd85b0dd76b570a29749e067d70d444",
+     "rank": 2,
+     "score": 0.9048298597335815,
+     "reason": null
+    },
+    {
+     "chunk_id": "3478f770666e1cfd3aff3a9385ed9e35",
+     "rank": 3,
+     "score": 0.8482010960578918,
+     "reason": null
+    },
+    {
+     "chunk_id": "f4eb5c1e35fa3bbddc2e248e8649ba4d",
+     "rank": 4,
+     "score": 0.7692909240722656,
+     "reason": null
+    }
+   ],
+   "projection": {
+    "unavailable_reason": null,
+    "query_unavailable_reason": null,
+    "valid_passage_count": 4
+   }
+  },
+  "encoder_blank": {
+   "id": "bff7e2486b0443f9b9ad51904020b9a1",
+   "snapshot_id": "ba1dd52755c560a868801bac98eff044",
+   "question": "   ",
+   "top_k": 2,
+   "candidate_count": 4,
+   "selected_chunk_ids": [],
+   "no_match_reason": "empty_query",
+   "elapsed_ms": 120.959,
+   "timings": {
+    "asset_verification_ms": null,
+    "encoder_input_ms": null,
+    "encoding_passages_ms": 0.787875,
+    "encoding_question_ms": 1.6755,
+    "model_load_ms": 116.261958,
+    "projection_ms": 0.272166,
+    "scoring_ms": 0.136875,
+    "source_load_ms": 1.83325
+   },
+   "retrieval": {
+    "bundle_id": "pair_7babd839245764c6fa2f41246e2b2d887073bd2942428b47a87436170b27164e",
+    "context": 64,
+    "dimensions": 32,
+    "kind": "scratch_encoder",
+    "private": false,
+    "revision": "2df5eb524ec8d36f0117e90a07962c5337cab4a4fc1dcb8275a3035dfeee5893",
+    "run_id": "e8fa7552c6e3",
+    "step": 1,
+    "tokeniser_sha256": "3c4266f4467b1aefa73e120de4f65f8d0c537949b6c4bbc9368b3f0ff9d75351"
+   },
+   "candidates": [
+    {
+     "chunk_id": "045823acce2cd87b7fab8ad4e19c6ab5",
+     "rank": null,
+     "score": null,
+     "reason": "invalid_query"
+    },
+    {
+     "chunk_id": "3478f770666e1cfd3aff3a9385ed9e35",
+     "rank": null,
+     "score": null,
+     "reason": "invalid_query"
+    },
+    {
+     "chunk_id": "cdd85b0dd76b570a29749e067d70d444",
+     "rank": null,
+     "score": null,
+     "reason": "invalid_query"
+    },
+    {
+     "chunk_id": "f4eb5c1e35fa3bbddc2e248e8649ba4d",
+     "rank": null,
+     "score": null,
+     "reason": "invalid_query"
+    }
+   ],
+   "projection": {
+    "unavailable_reason": null,
+    "query_unavailable_reason": "invalid_query",
+    "valid_passage_count": 4
+   }
+  }
+ },
+ "progress": [
+  "encoding_question 1 of 1",
+  "encoding_chunks 4 of 4",
+  "projecting_vectors 0 of 1",
+  "projecting_vectors 1 of 1"
+ ],
+ "minilm_order": [
+  "asset_verification_ms",
+  "encoder_input_ms",
+  "asset_verification_ms",
+  "model_load_ms",
+  "encoding_question_ms",
+  "encoding_passages_ms"
+ ]
+}

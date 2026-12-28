@@ -21,7 +21,7 @@ from modellab.errors import LabError
 from modellab.hosts import require_page
 from modellab.fine_tuning import qwen_saved
 
-from . import cloudflare, deploys, eligibility, export, fixture, lab_adapters, mistral_runs, peft_format, plan as plans
+from . import cloudflare, deploys, eligibility, export, fixture, journey, lab_adapters, mistral_runs, peft_format, plan as plans
 from . import rules as rules_record
 from .run_here import run_here
 from .saved import saved_adapters
@@ -75,6 +75,13 @@ def adapters(request: Request):
         saved=saved_adapters(lambda: store.list(read_only=True), data_dir, qwen=lambda: _qwen_runs(data_dir),
                              rules=record),
         rules=record.summary(_today()))
+
+
+@router.get("/journey")
+def journey_steps(request: Request):
+    """The path from training here to running there, as the lab's own list of steps, each with
+    what this lab's records hold about it (phase 5). Local: it reads receipts and reports only."""
+    return journey.journey(request.app.state.data_dir)
 
 
 # ---------------------------------------------------------------- Mistral's files and runs (phase 4)

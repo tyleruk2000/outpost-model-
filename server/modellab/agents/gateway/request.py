@@ -179,6 +179,7 @@ def check(raw: bytes) -> Checked:
     return Checked(model, tuple(kept), options, think)
 
 
+# [excerpt: gateway_key]
 def _canonical_value(checked: Checked, model: str, digest: str | None) -> dict:
     value = {"model": model, "digest": digest,
              "messages": [{"role": r, "content": c} for r, c in checked.messages]}
@@ -198,6 +199,7 @@ def canonical(checked: Checked, model: str, digest: str | None) -> bytes:
 def key(checked: Checked, model: str, digest: str | None) -> str:
     """The cache key: the SHA-256 of ``canonical``, in hex."""
     return hashlib.sha256(canonical(checked, model, digest)).hexdigest()
+# [/excerpt]
 
 
 def difference(a: bytes, b: bytes) -> list[str]:

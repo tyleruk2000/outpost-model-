@@ -1,0 +1,58 @@
+/* Evaluation lab (/evaluation): colour, type and spacing tokens only (app/tokens.css). */
+.ev, .ev-stack, .ev-section, .ev-part, .ev-editor, .ev-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.ev, .ev-stack, .ev-section, .ev-part, .ev-editor, .ev-detail) > * { min-inline-size: 0; }
+.ev-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+/* The screen's own text only: the shared charts and the flow (each a figure) keep their own layout. */
+.ev :is(h2, h3, p, ul, dl):not(figure *) { margin: 0; }
+.ev :where(p, li, dd):not(figure *) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.ev ul:not(figure *) { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.ev-tabs { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+.ev-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); min-inline-size: 0; }
+.ev label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.ev label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.ev-wide { grid-column: 1 / -1; }
+.ev-group { display: grid; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.ev-group legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.ev-choices { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.ev label.ev-check { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-1); font-size: var(--text-md); font-weight: var(--weight-regular); min-block-size: var(--target-min); }
+.ev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ev-caption { font-size: var(--text-sm); color: var(--ink-2); }
+.ev-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.ev-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev-quote { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ev-details > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); min-block-size: var(--target-min); display: flex; align-items: center; }
+.ev-details[open] > summary { margin-block-end: var(--space-3); }
+.ev-defs { display: grid; gap: var(--space-3); }
+.ev-defs dt { font-weight: var(--weight-medium); }
+.ev-defs dd { margin: 0; }
+.ev-endings code { overflow-wrap: anywhere; }
+
+.ev-editor { padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-raised); }
+.ev-refusals { padding: var(--space-3); border-inline-start: var(--space-1) solid var(--status-danger); background: var(--status-danger-wash); color: var(--status-danger-ink); border-radius: var(--radius-sm); display: grid; gap: var(--space-2); }
+.ev-refusals code { overflow-wrap: anywhere; }
+.ev-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: var(--space-5); font-variant-numeric: tabular-nums; }
+.ev-status progress { inline-size: min(100%, 16rem); }
+
+/* A wide table and the flow scroll sideways inside their own frame, never the page. */
+.ev-frame { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+.ev-question { min-inline-size: 16rem; max-inline-size: 32rem; }
+.ev-counts { display: grid; gap: var(--space-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ev-disagree { font-size: var(--text-sm); }
+
+.ev-grid td { padding: 0; }
+.ev-cell { display: block; inline-size: 100%; min-block-size: var(--target-min); padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: var(--ink-1); font: inherit; text-align: start; white-space: nowrap; cursor: pointer; }
+.ev-cell:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: calc(-1 * var(--focus-width)); }
+.ev-grid td[data-tone="right"] { background: var(--status-ok-wash); }
+.ev-grid td[data-tone="right"] .ev-cell { color: var(--status-ok-ink); }
+.ev-grid td[data-tone="wrong"] { background: var(--status-danger-wash); }
+.ev-grid td[data-tone="wrong"] .ev-cell { color: var(--status-danger-ink); }
+.ev-grid td[data-tone="none"] { background: var(--status-warn-wash); }
+.ev-grid td[data-tone="none"] .ev-cell { color: var(--status-warn-ink); }
+.ev-grid td[data-tone="other"] .ev-cell { color: var(--ink-2); }
+.ev-marks { color: var(--ink-2); font-size: var(--text-xs); }
+
+.ev-detail { padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
+.ev-reply { margin: 0; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-readings { font-size: var(--text-sm); }
+.ev-looked { border-color: var(--accent); }

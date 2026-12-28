@@ -36,10 +36,11 @@ export function figureValue(figure: Figure): string {
   const v = figure.value;
   if (v == null) return "not recorded";
   switch (figure.unit) {
-    case "ms": return `${formatNumber(v, { digits: 1 })} ms`;
+    // A measured time that rounds to 0.0 is not "0 ms".
+    case "ms": return v > 0 && v < 0.05 ? "under 0.1 ms" : `${formatNumber(v, { digits: 1 })} ms`;
     case "s": return `${formatNumber(v, { digits: 2 })} s`;
     case "bytes": return formatBytes(v);
-    case "share": return formatPercent(v, { digits: 1 });
+    case "share": return v > 0 && v < 0.0005 ? "under 0.1%" : formatPercent(v, { digits: 1 });
     case "score": return `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatNumber(Math.abs(v), { digits: 2, minDigits: 2 })}`;
     case "permits": return formatNumber(v, { digits: 2 });
     case "tokens":
@@ -108,7 +109,7 @@ export function wentOnWords(node: FlowNode, record: FlowRecord, labelOf: (id: st
   // The run ended at a last box only if it got there and is not still there: a step still running in a live
   // record has nothing after it yet, and one not started (a run waiting for a person) is the last step.
   if (!out.length && !back.length) {
-    parts.push(record.mode === "live" && (node.state === "running" || node.state === "waiting") ? "Nothing after it yet."
+    parts.push(node.after ? sentence(node.after) : record.mode === "live" && (node.state === "running" || node.state === "waiting") ? "Nothing after it yet."
       : record.mode === "plan" || node.state === "not_started" ? "The last step." : "The run ended here.");
   }
   return parts.join(" ");

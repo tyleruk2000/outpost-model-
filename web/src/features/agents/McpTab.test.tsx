@@ -18,7 +18,8 @@ import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
 import type { Overview } from "./api";
 import fixture from "./mcpFixture.json";
-import type { McpOverview, McpRecord } from "./mcpApi";
+import flows from "./mcpFlowFixture.json";
+import type { McpMethod, McpOverview, McpRecord } from "./mcpApi";
 import evidence from "./testEvidence.json";
 
 const base = "/api/agents";
@@ -51,6 +52,8 @@ const open = (record: McpRecord) => draw(`/agents/mcp?run=${record.id}`);
 /** A fixture record with some fields changed by the test, to draw a state the scripted fake cannot reach. */
 const changed = (record: McpRecord, patch: (r: McpRecord) => void): McpRecord => { const copy = structuredClone(record); patch(copy); return copy; };
 const resultSection = () => screen.getByRole("heading", { name: "6. The run, step by step" }).closest("section")!;
+/** The run's list of steps: the flow above it draws some of the same words on its boxes. */
+const list = async () => within(await screen.findByRole("list", { name: "Every step, in order" }));
 
 it("shows a loading state while the tab's tasks are read, then an error with a retry", async () => {
   fakeFetch({ [base]: { body: empty }, [`${base}/mcp`]: () => new Promise(() => {}) });
@@ -273,7 +276,7 @@ it("shows a refused program where it happened, in the interpreter's own words, t
   expect(await screen.findByLabelText("How program 1 ended")).toHaveTextContent(refused);
   expect(refused).toMatch(/^line 1: `import` is outside the lab's interpreter\./);
   expect(screen.getByText("← line 1: the interpreter stopped here")).toBeVisible();
-  expect(screen.getByText("Refused before it ran")).toHaveClass("ag-verdict--danger");
+  expect((await list()).getByText("Refused before it ran")).toHaveClass("ag-verdict--danger");
   expect(screen.getByText("None: a refused program does not run, so it calls nothing.")).toBeVisible();
   expect(screen.getByLabelText("Sent to the model after program 1").textContent).toBe(`The program was refused: ${refused}`);
   expect(screen.getByRole("region", { name: "The program of round 2, 8 lines" })).toBeVisible();
@@ -286,7 +289,7 @@ it("shows a program of functions alone as not run, apart from a refusal, with wh
   const message = (record.steps.find(s => s.kind === "program") as { message: string }).message;
   expect(message).toMatch(/^the program defines `main\(\)` but never calls it, so nothing ran and nothing was printed\./);
   expect(await screen.findByLabelText("How program 1 ended")).toHaveTextContent(message);
-  expect(screen.getByText("Not run: its functions were never called")).toHaveClass("ag-verdict--danger");
+  expect((await list()).getByText("Not run: its functions were never called")).toHaveClass("ag-verdict--danger");
   expect(screen.queryByText("Refused before it ran")).toBeNull();
   // Not run, so no line is marked as where the interpreter stopped, and nothing is said about what it printed.
   expect(screen.queryByText(/the interpreter stopped here/)).toBeNull();
@@ -313,14 +316,14 @@ it("shows each way a program can end as it happened: no program, a limit, a tool
   expect(screen.getAllByText(/Answered without a program/).length).toBeGreaterThan(0);
   view.unmount();
   view = open(runs.code_limit!);
-  expect(await screen.findByText("Stopped at a limit (steps)")).toBeVisible();
+  expect(await (await list()).findByText("Stopped at a limit (steps)")).toBeVisible();
   expect(screen.getByLabelText("How program 1 ended")).toHaveTextContent(/20,000 steps/);
   view.unmount();
   view = open(runs.code_error!);
   expect(await screen.findByText("Failed while running")).toBeVisible();
   expect(screen.getByLabelText("How program 1 ended").textContent).toBe(
     "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.");
-  expect(screen.getByText("Ran, the MCP server reported an error")).toHaveClass("ag-verdict--warn");
+  expect((await list()).getByText("Ran, the MCP server reported an error")).toHaveClass("ag-verdict--warn");
   // The failure's words do reach the model, as how the program ended.
   expect(screen.getByText(/The program got the tool’s failure, in the words above, and the program ended there\./)).toBeVisible();
   expect(screen.getByLabelText("Sent to the model after program 1")).toHaveTextContent("the tool get_run failed: No run has that id");
@@ -350,13 +353,13 @@ it("draws a crash, a call left running after Stop, and a program step left runni
   fakeFetch(routes({ [`${base}/runs/${crashed.id}`]: { body: crashed }, [`${base}/runs/${unfinished.id}`]: { body: unfinished },
     [`${base}/runs/${failed.id}`]: { body: failed } }));
   let view = open(crashed);
-  expect(await screen.findByText("The program’s process failed")).toHaveClass("ag-verdict--danger");
+  expect(await (await list()).findByText("The program’s process failed")).toHaveClass("ag-verdict--danger");
   view.unmount();
   view = open(unfinished);
   expect(await screen.findByText(/One tool call was still\s+running when the lab stopped waiting for it \(up to 30 seconds\)/)).toBeVisible();
   view.unmount();
   open(failed);
-  expect(await screen.findByText("Did not finish: the run failed while it ran")).toBeVisible();
+  expect(await (await list()).findByText("Did not finish: the run failed while it ran")).toBeVisible();
   expect(screen.getAllByText(/The agent run could not finish\./).length).toBeGreaterThan(0);
   expect(screen.getByText("Nothing: the run failed before the program ended.")).toBeVisible();
   expect(screen.queryByText("Nothing yet.")).toBeNull();
@@ -372,7 +375,7 @@ it("shows the tool loop's host refusals, the server's error words and a refusal 
   expect(screen.getByText("No run has that id, or it could not be read. Use list_runs to see the ids.", { selector: "q" })).toBeVisible();
   view.unmount();
   view = open(runs.lab_refused!);
-  expect(await screen.findByText("Refused by the MCP server")).toHaveClass("ag-verdict--danger");
+  expect(await (await list()).findByText("Refused by the MCP server")).toHaveClass("ag-verdict--danger");
   expect(screen.getByText(/This run holds what this lab’s MCP server sent of your records/)).toBeVisible();
   expect(screen.getAllByText("Not checked").length).toBeGreaterThan(0);
   view.unmount();
@@ -435,4 +438,72 @@ it("lists the saved MCP runs and opens one by keyboard", async () => {
   // Focus moves to the opened run's own heading once the run is read.
   const record = Object.values(runs).find(r => r.id === first.id)!;
   await waitFor(() => expect(screen.getByRole("heading", { level: 3, name: new RegExp(`seed ${record.settings.seed}$`) })).toHaveFocus());
+});
+
+/** mcpFlowFixture.json: two batches of both methods, made by the server against the scripted fake, and one read while each call was out. */
+const pair = flows.both as unknown as Record<McpMethod, McpRecord>;
+const pairLive = flows.live as unknown as { active: Overview["active"]; record: McpRecord }[];
+function pairRoutes(over: Partial<Overview> = {}, extra: FakeRoutes = {}): FakeRoutes {
+  const out: FakeRoutes = { ...routes({}, { runs: flows.summaries as unknown as Overview["runs"], runs_total: flows.summaries.length, ...over }) };
+  for (const batch of [flows.both, flows.refusals]) for (const record of Object.values(batch)) out[`${base}/runs/${record.id}`] = { body: record };
+  return { ...out, ...extra };
+}
+
+it("draws the run opened beside the same task by the other method: two lanes, tool calls first, each box linked to its row", async () => {
+  fakeFetch(pairRoutes());
+  open(pair.code_mode);
+  const flow = await screen.findByRole("group", { name: /^The steps of this run: / });
+  expect(screen.getByText(/^The two runs are from the same batch, on the same seed\. Matched on the task and its question, the model and its digest, .* One pair’s times do not show which method is faster/)).toBeVisible();
+  const [loop, code] = within(flow).getAllByRole("group");
+  expect(loop).toHaveAccessibleName("Tool calls");
+  expect(code).toHaveAccessibleName("Code mode");
+  expect(within(loop!).getAllByRole("button", { name: /^Model call\./ })).toHaveLength(3);
+  expect(within(code!).getAllByRole("button", { name: /^Model call\./ })).toHaveLength(2);
+  expect(within(loop!).getAllByRole("button", { name: /^Tool\. get_run\(/ })).toHaveLength(3);
+  const tools = within(code!).getByRole("button", { name: /^Tool\. The program’s tool calls\. Done\. 5 calls: list_datasets, list_runs, get_run, get_run, get_run\./ });
+  const total = (words: RegExp) => screen.getByText((_, el) => el?.className === "pf__total" && words.test(el.textContent ?? ""));
+  expect(total(/^Tool calls, the whole run: model calls: 3; MCP tool calls: 5; time on the lab’s clock: /)).toBeVisible();
+  expect(total(/^Code mode, the whole run: model calls: 2; MCP tool calls: 5; time on the lab’s clock: /)).toBeVisible();
+  // One tab stop; Enter selects; the detail links to the same step in the list below.
+  tools.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(tools).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("Each result went to the program, not to the model: the model sees only what the program prints.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Show this step in the list" }));
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "The program of round 1, 8 lines" }).closest("li"));
+  // A box of the other run opens that run.
+  await userEvent.click(within(loop!).getByRole("button", { name: /^Model call\. Call 1\./ }));
+  await userEvent.click(screen.getByRole("button", { name: `Open run ${pair.tool_loop.id.slice(0, 8)}, the other method` }));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 3, name: /^Tool calls · run 1 of 1/ })).toHaveFocus());
+});
+
+it("draws a run alone, and says why, when no run by the other method can be put beside it", async () => {
+  fakeFetch(routes());
+  // The only run on this lab's records: no code-mode run has its server.
+  open(runs.lab_refused!);
+  const flow = await screen.findByRole("group", { name: /^The steps of this run: / });
+  expect(within(flow).getAllByRole("group")).toHaveLength(1);
+  expect(screen.getByText(/No saved run by code mode has the same task, model, server, settings and seed yet: run Both/)).toBeVisible();
+  expect(within(flow).getByRole("button", { name: /^Tool\. list_datasets\(\{\}\)\. Failed\. Refused by the MCP server\./ })).toBeVisible();
+  expect(within(flow).getByRole("button", { name: /^Check\. The code checks the answer\. Skipped\. Not checked\./ })).toBeVisible();
+});
+
+it("the run going now: each poll adds boxes below, beside the batch's finished run; the selection and focus stay", async () => {
+  // The batch's code-mode run read while each call was out, then finished; its tool-calls run is already saved.
+  const reads = [...pairLive.filter(r => r.record.pattern === "code_mode").map(r => r.record), pair.code_mode];
+  let poll = 0;
+  const active = pairLive.at(-1)!.active!;
+  fakeFetch(pairRoutes({ active }, { [`${base}/runs/${pair.code_mode.id}`]: () => ({ body: reads[Math.min(poll++, reads.length - 1)] }) }));
+  draw();
+  const going = await screen.findByRole("group", { name: /^The run going now, step by step: / });
+  expect(within(going).getByRole("group", { name: "Tool calls" })).toBeVisible();
+  const code = within(going).getByRole("group", { name: "Code mode" });
+  const running = within(code).getByRole("button", { name: /^Model call\. Call 1\. Running\. Sent; waiting for the reply\./ });
+  // The call still out is selected first; focus it, and the polls keep both.
+  expect(running).toHaveAttribute("aria-pressed", "true");
+  running.focus();
+  await waitFor(() => expect(within(code).getByRole("button", { name: /^Model call\. Call 2\./ })).toBeVisible(), { timeout: 3000 });
+  const first = within(code).getByRole("button", { name: /^Model call\. Call 1\./ });
+  expect(first).toBe(running);
+  expect(first).toHaveFocus();
 });

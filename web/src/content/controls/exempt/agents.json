@@ -69,6 +69,21 @@
   "reason": "view",
   "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
  },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: Show this step in the list": {
+  "count": 1,
+  "reason": "view",
+  "why": "Moves the keyboard to the same step in the list of steps below the flow. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: {`Inspect the context of call ${call.n}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/McpRunFlow.tsx :: BoxDetail :: button :: {`Open run ${shortId(run.id, \"agentRun\")}, the other method`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the saved run of the same task by the other method, the one drawn beside this run. Reads the saved run only; nothing is run or sent to Ollama."
+ },
  "web/src/features/agents/McpTab.tsx :: McpTab :: button :: {`Show MCP run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
@@ -143,5 +158,15 @@
   "count": 1,
   "reason": "paging",
   "why": "Reads the next 50 older lines of the gateway's request log from the server and adds them below. Nothing is written or sent to Ollama."
+ },
+ "web/src/features/agents/SafetyExperiments.tsx :: SafetyExperiments :: button :: {e.id === shownId ? `Shown: ${e.id}` : `Show ${e.id}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows that kept safety experiment's counts and pairs. Reads its saved record only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/SafetyRun.tsx :: SafetyRun :: button :: {s.id === shown ? `Shown: seed ${s.seed}` : `Show the run wit}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows that kept single safety run, its flow and its outbox. Reads its saved record only; nothing is run or sent to Ollama."
  }
 }

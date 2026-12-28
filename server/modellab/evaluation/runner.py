@@ -489,7 +489,12 @@ class EvaluationLab:
             raise _refused("evaluation_resume", "Only a stopped, interrupted or failed run can be resumed.",
                            "Start a new run instead.")
         spec = {k: v for k, v in record["spec"].items() if k != "digests"}
-        return self.start(case_set, spec, resumed_from=run_id)
+        # A held-out run checks the one setting chosen on the tuning cases, so it resumes only
+        # with the model as it was then (as the held-out check's own start requires).
+        required = None
+        if spec.get("cases") == "held-out" and isinstance(record["spec"].get("digests"), dict):
+            required = dict(record["spec"]["digests"])
+        return self.start(case_set, spec, resumed_from=run_id, required=required)
 
     def set_runs(self, set_id: str, kind: str = "score") -> list[tuple[dict, list[dict]]]:
         """Every run of a set of one kind, oldest first, each as (record, results lines)."""

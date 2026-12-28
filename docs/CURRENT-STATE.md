@@ -147,7 +147,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   after that change and a sentence of the rules naming the program's own functions)
   `qwen3:1.7b` passed one task by tool calls 5 times out of 5 and another by code mode once,
   and nothing else passed, so those runs show almost nothing about the two methods
-  ([agents and MCP](concepts/agents-and-mcp.md)). Any saved run, of any tab, can be deleted beside
+  ([agents and MCP](concepts/agents-and-mcp.md)). Its **A gateway** tab (`/agents/gateway`)
+  is a gateway in the lab's own server in front of the local Ollama, with a front door any
+  program can send an Ollama chat request to: a request log, an exact-match cache, a bucket
+  of permits per caller, an attempt and an overall time limit and one fallback model, four
+  experiments, and a cost table whose money comes only from a price, currency and date the
+  person types. Its real runs (28 December 2026, at a 1-minute load of 74 to 77) recorded a
+  miss of 2.2 s with the model loading and 179 ms without, hits under 10 ms, a burst of 8
+  of which 3 reached the model at the default bucket, a fallback after a 1 s first attempt
+  and a 3 s time limit that ended its attempt at 3.0 s
+  ([an AI gateway](concepts/an-ai-gateway.md)). On a lab that listens on the network with
+  `MODELLAB_REQUIRE_ACCESS_TOKEN=0`, any computer that can reach it can use the front door
+  and the gateway's other routes; the gateway still sends only to the local Ollama, and what
+  it keeps on disk is capped at about 115 MiB. Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).
@@ -299,6 +311,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   run, which does not exist yet. No deploy from the lab has reached Cloudflare: the
   automated tests use an in-process stand-in, and only the four presses named on the tab
   connect out (Download Mistral 7B to huggingface.co, the other three to Cloudflare). The lab never fetches Cloudflare's pages.
+  The tab opens with **Where this sits**: who trains here and runs elsewhere, what stays
+  fixed (the base) and what moves (the two files), and the path as a flow from
+  the server's own list of steps (`GET /api/remote-run/journey`: download, train, export,
+  check, send to Cloudflare, run on Workers AI), each box's state taken from what this lab's
+  records hold: done only for the real step; not reached otherwise, marked in words when
+  only the test adapter or the stand-in for Cloudflare did it. The
+  guide is [Run an adapter elsewhere](run-an-adapter-elsewhere.md), with what has and has
+  not been run on the owner's Mac; each saved Qwen step's export and the saved Mistral runs
+  link to it.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the

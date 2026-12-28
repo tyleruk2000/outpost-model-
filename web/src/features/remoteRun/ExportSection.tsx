@@ -17,7 +17,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
   type ExportCheck, type ExportReport, type RemoteRunAdapters, type RemoteRunExports, type SavedAdapter,
-  exportReadBackQuery, remoteRunExportsQuery, startExport,
+  exportReadBackQuery, remoteRunExportsQuery, remoteRunJourneyQuery, startExport,
 } from "./api";
 
 const OUTCOMES: Record<ExportCheck["outcome"], string> = {
@@ -129,7 +129,11 @@ function ExportButton({ source, item }: { source: string; item: SavedAdapter }) 
   const step = item.steps.length ? Math.max(...item.steps) : null;
   const run = useMutation({
     mutationFn: () => startExport({ source, id: item.id, step }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: remoteRunExportsQuery.queryKey }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: remoteRunExportsQuery.queryKey });
+      // The path's export and check boxes say whether this lab holds an export.
+      void client.invalidateQueries({ queryKey: remoteRunJourneyQuery.queryKey });
+    },
   });
   const checks = run.error instanceof ApiError && Array.isArray(run.error.fields["checks"])
     ? run.error.fields["checks"] as ExportCheck[] : null;

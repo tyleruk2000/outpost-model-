@@ -387,6 +387,19 @@ def _asgi_upload(lab, size: int, content_length: bool) -> tuple[int, int, int, i
         "scheme": "http", "path": "/api/uploads", "raw_path": b"/api/uploads", "query_string": b"",
         "root_path": "", "headers": headers, "client": ("127.0.0.1", 50000), "server": ("testserver", 80),
     }  # fmt: skip
+    # Warm the app first with an upload refused up front (it reads and stores nothing).
+    # FastAPI builds its table of included routes on the first request an app serves, and
+    # that one-off cost grows with every lesson's routes (measured 28 December 2026: a
+    # 2 MB upload as the app's first request peaked at 2.30 MB, as its second at 0.19 MB);
+    # it is not memory the upload holds, so it is kept out of the measurement.
+    async def nothing():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def ignore(message):
+        pass
+
+    warm_headers = [*headers[:2], (b"content-length", b"999999999")]
+    asyncio.run(lab.app({**scope, "headers": warm_headers}, nothing, ignore))
     tracemalloc.start()
     try:
         asyncio.run(lab.app(scope, receive, send))

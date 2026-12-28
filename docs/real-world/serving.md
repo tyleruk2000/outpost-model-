@@ -129,6 +129,13 @@ queue, so track the application and runtime separately.
 [Model lab queue design](../architecture.md#why-things-are-the-way-they-are) ·
 [Outpost's reply runner](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/chat/run.ts)
 
+**A gateway in front of the model.** When several programs call one model, the refusing,
+waiting and deadlines can live in one place in front of it: a gateway, with a request log,
+an exact-match cache, a rate limit per caller, time limits and a fallback model. The
+[Agents lab's tab A gateway](http://127.0.0.1:8321/agents/gateway) builds one in front of
+the local Ollama and records what each part did to latency and to the calls that reached
+the model, measured on a busy Mac. [An AI gateway](../concepts/an-ai-gateway.md)
+
 ## Measure a request from both ends
 
 ```mermaid
@@ -206,6 +213,16 @@ and remote download features are separate choices.
 [Ollama local-only behaviour](https://docs.ollama.com/faq) ·
 [Model lab remote use](../running-on-another-machine.md) ·
 [Checkpoint export to Ollama](../export-for-ollama.md)
+
+**Try in this lab.** Open [Train, Run elsewhere](http://127.0.0.1:8321/train/run-elsewhere)
+to follow an adapter from training on this computer to a provider that already serves
+its base model, Cloudflare Workers AI. The base stays on both sides and only the two
+adapter files move, so the questions are whether the base is accepted, whether the
+files have the shape the provider asks for, and what exactly leaves the machine. The
+lab shows every request before it is sent and sends it only on your press, with your
+own account. On the owner's Mac no adapter has yet been sent: the guide says what has
+and has not been run.
+[Run an adapter elsewhere](../run-an-adapter-elsewhere.md)
 
 **Try in this lab.** In [Outpost recorder](http://127.0.0.1:8321/recorder), compare the recorder's first body byte with the model server's reported timings. Stop a running reply, then inspect which bytes and terminal fields were saved. [Read a stream and its measurements](../outpost-recorder.md#read-a-stream-and-its-measurements)
 

@@ -355,6 +355,9 @@
 
 /* A control with its explanation below it, in a row of fields. */
 .kb-fields > .explained { flex: 1 1 14rem; min-inline-size: min(100%, 11rem); align-self: start; }
+/* At twice the text size a field's own width (its 20 characters) passed 390 px: it may shrink to the column. */
+.kb-fields > .explained label { grid-template-columns: minmax(0, 1fr); }
+.kb-fields > .explained :is(input, select) { min-inline-size: 0; max-inline-size: 100%; }
 .kb-actions > .explained { flex: 0 1 22rem; justify-items: start; }
 
 /* Before any preview: two neighbouring passages and the characters they share (ChunkPicture). */
