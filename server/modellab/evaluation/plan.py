@@ -21,22 +21,25 @@ it from the store and does not send it. The plan counts them.
 **The estimate.** For each model, the median wall time of its last 20 calls of the same
 kind (`timings`), times its calls not yet saved; "not known" when a model has none.
 
-**The leak rule** (phase 1 review, 28 December 2026). A case whose expected answer is a
-number written in a planned prompt's system text (such as 42 in "End with a line like
-'Answer: 42'") would be scored right for a model that copies the example line. The
-generator draws such a case again; a set loaded with one (written or edited by hand) is
-refused here, naming the case and the prompt, so no plan scores it.
+**The leak rule** (phase 1 review, 28 December 2026; narrowed in phase 3). A case whose
+expected answer a planned prompt's system text gives as an example answer (such as 42 in
+"End with a line like 'Answer: 42'", read as the scorers read an answer line) would be
+scored right for a model that copies the example line. The generator draws such a case
+again (it avoids every number in the starter prompts); a set loaded with one (written or
+edited by hand) is refused here, naming the prompt and the cases, so no plan scores it.
+
+**A model listed without a digest** is refused: its keys would hold a null digest, so a
+model pulled again under the same name would be answered from the first one's replies.
 """
 
 import random
 import statistics
 from collections.abc import Callable
 from dataclasses import dataclass
-
-from modellab.agents import tasks
+from decimal import Decimal, InvalidOperation
 
 from . import cases as case_sets
-from . import request
+from . import request, scorers
 from .cases import Refusal
 
 MAX_CALLS = 2000
@@ -107,28 +110,75 @@ def _whole(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def leaks(case_set: dict, prompt_ids=None, case_ids=None) -> list[Refusal]:
-    """Every (number case, prompt) where the case's answer is written in the prompt's system text.
+QUOTES = "'\"‘’“”`"
 
+
+def example_answers(system: str) -> tuple[list[Decimal], list[str]]:
+    """The answers a prompt's system text gives as examples, read as the scorers read a reply.
+
+    Numbers: every number the tolerant answer line reads after an "Answer:" (so "Answer: 42",
+    "Answer: <42>", "**Answer:** 42"), not only the last, as `Decimal`. Texts: the text after
+    each "Answer:" to the end of its line or the next "Answer:", with the decorations the
+    exact-text scorer drops and any quotation marks around it removed, folded for case."""
+    numbers = []
+    for found in scorers.TOLERANT.findall(system):
+        try:
+            numbers.append(Decimal(found.replace(",", "")))
+        except InvalidOperation:
+            continue
+    texts = []
+    for line in system.splitlines():
+        for piece in line.split("Answer:")[1:]:
+            match = scorers.TEXT_LINE.search("Answer:" + piece)
+            text = match.group(1) if match else ""
+            text = text.strip().strip(QUOTES).strip().strip("*<>$. \t").strip(QUOTES).strip()
+            if text:
+                texts.append(text.casefold())
+    return numbers, texts
+
+
+def _expected_text(case: dict) -> str:
+    expected = case.get("expected")
+    return f"{expected:g}" if isinstance(expected, float) else str(expected)
+
+
+def leaks(case_set: dict, prompt_ids=None, case_ids=None) -> list[Refusal]:
+    """For each planned prompt whose system text gives a planned case's answer as an example
+    answer (`example_answers`), one refusal naming the prompt and every such case.
+
+    A model that copies the prompt's example line would be scored right on those cases
+    (phase 1 review: the starter prompts' "Answer: 42"). Narrowed in phase 3 from "any
+    number in the system text", which refused a whole plan for a prompt saying "answer in
+    1 line" when one case's answer was 1. What it therefore misses: an answer written in
+    another form (a number in the prose, "the answer is 42", "42 litres"), which a model
+    could still copy, and every worked example (the `leaky` prompt's leak is the lesson).
     `prompt_ids` and `case_ids` limit the check to a plan's prompts and cases."""
     found = []
-    prompts = [p for p in case_set.get("prompts") or []
-               if isinstance(p, dict) and (prompt_ids is None or p.get("id") in prompt_ids)]
-    numbers = [(p.get("id"), tasks.numbers_in(p.get("system") or "")) for p in prompts]
-    for i, case in enumerate(case_set.get("cases") or []):
-        if not isinstance(case, dict) or case.get("kind") != "number":
+    chosen = [c for c in case_set.get("cases") or []
+              if isinstance(c, dict) and (case_ids is None or c.get("id") in case_ids)]
+    for i, prompt in enumerate(case_set.get("prompts") or []):
+        if not isinstance(prompt, dict) or (prompt_ids is not None and prompt.get("id") not in prompt_ids):
             continue
-        if case_ids is not None and case.get("id") not in case_ids:
+        numbers, texts = example_answers(prompt.get("system") or "")
+        if not numbers and not texts:
             continue
-        expected = case.get("expected")
-        if not _whole(expected) and not isinstance(expected, float):
-            continue
-        for prompt_id, written in numbers:
-            if float(expected) in written:
-                found.append(Refusal(f"cases[{i}].expected",
-                                     f"case {case.get('id')}'s answer {expected:g} is written in prompt {prompt_id}'s "
-                                     "system text, so a model that copies the prompt's example line would be scored "
-                                     "right; change the case's numbers or the prompt"))
+        hit = []
+        for case in chosen:
+            expected = case.get("expected")
+            if case.get("kind") == "number" and (_whole(expected) or isinstance(expected, float)):
+                if any(Decimal(str(expected)) == number for number in numbers):
+                    hit.append(case)
+            elif case.get("kind") == "text" and isinstance(expected, str):
+                if expected.strip().casefold() in texts:
+                    hit.append(case)
+        if hit:
+            named = ", ".join(f"{c.get('id')} (answer {_expected_text(c)})" for c in hit)
+            answers = sorted({f"Answer: {_expected_text(c)}" for c in hit})
+            found.append(Refusal(f"prompts[{i}].system",
+                                 f"prompt {prompt.get('id')}'s system text gives {', '.join(answers)} as an example "
+                                 f"answer, which is the answer of case{'s' if len(hit) > 1 else ''} {named}; a "
+                                 "model that copies the example line would be scored right there. Change the "
+                                 "example in the prompt or the numbers of those cases"))
     return found
 
 
@@ -178,6 +228,13 @@ def current(line: dict, cases_by_id: dict, prompts_by_id: dict) -> bool:
     return request.key(body, line.get("digest")) == line.get("key")
 
 
+def no_digest(model: str) -> str:
+    """Why a model Ollama listed without a digest cannot be planned."""
+    return (f"Ollama listed {model} without a digest, so the lab cannot tell this model from another pulled "
+            "later under the same name, and that one would be answered from this one's saved replies; pull "
+            "the model again or choose another")
+
+
 def _check_spec(case_set: dict, spec: object, digests: dict, refuse) -> dict | None:
     """The spec's fields, checked; None when it cannot be planned at all."""
     if not isinstance(spec, dict):
@@ -193,6 +250,8 @@ def _check_spec(case_set: dict, spec: object, digests: dict, refuse) -> dict | N
         for i, model in enumerate(models):
             if model not in digests:
                 refuse(f"models[{i}]", f"{model} is not among the models Ollama listed; press Connect again")
+            elif not digests[model]:
+                refuse(f"models[{i}]", no_digest(model))
     prompt_ids = {p["id"] for p in case_set.get("prompts") or [] if isinstance(p, dict) and "id" in p}
     prompts = spec.get("prompts")
     if not isinstance(prompts, list) or not 1 <= len(prompts) <= case_sets.MAX_PROMPTS \

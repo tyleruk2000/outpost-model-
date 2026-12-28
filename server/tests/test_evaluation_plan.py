@@ -140,21 +140,67 @@ def test_a_set_the_check_refuses_is_not_planned(data):
 
 
 def test_the_leak_rule_holds_for_any_set_it_loads(data):
-    """A case whose answer is written in a prompt's system text (such as 42 in "Answer: 42")
-    would be right for a model that copies the example line: the plan refuses it, naming both."""
+    """A case whose answer a prompt's system text gives as an example answer (42 in "End with a
+    line like 'Answer: 42'") would be right for a model that copies the example line: the
+    plan refuses it, one refusal per prompt naming the prompt and every such case."""
     assert plans.leaks(_set()) == []  # the shipped set has none (the generator draws again)
     case_set = _set()
     case_set["cases"][4]["expected"] = 42
     case_set["cases"][4]["edited"] = True
+    case_set["cases"][9]["expected"] = 42.0
     found = plans.leaks(case_set)
-    assert [(r.field) for r in found] == ["cases[4].expected"] * 3  # example-line, steps, leaky
+    assert [r.field for r in found] == ["prompts[1].system", "prompts[2].system", "prompts[3].system"]
+    assert all("t005" in r.message and "t010" in r.message and "Answer: 42" in r.message for r in found)
+    assert "example-line" in found[0].message and "steps" in found[1].message and "leaky" in found[2].message
     plan = plans.make(case_set, _spec(), DIGESTS, ReplyStore(data))
-    assert "cases[4].expected" in _fields(plan)
+    assert "prompts[1].system" in _fields(plan)
     # A prompt not in the plan does not refuse it.
     assert plans.make(case_set, _spec(prompts=["template"]), DIGESTS, ReplyStore(data)).refusals == ()
     # Nor does a case not in the plan.
     assert plans.make(case_set, _spec(cases="held-out", seeds=[1], prompts=["steps"]), DIGESTS,
                       ReplyStore(data)).refusals == ()
+
+
+@pytest.mark.parametrize("system, leaks", [
+    ("Solve it. Answer in 1 line.", False),  # a number that is not an example answer
+    ("Use 3 steps, then end with a line like 'Answer: 42'.", False),  # 3 is not given as an answer
+    ("End with a line like 'Answer: 3'.", True),
+    ("End with a line like '**Answer:** <3>'.", True),
+    ("End with a line 'Answer: <number> 3'.", False),  # the tolerant line needs the number straight after
+    ("End with a line like 'Answer: **3**'.", True),
+    ("End with a line like 'Answer: <3>'.", True),
+    ("End with a line like 'Answer: 3.0'.", True),  # equal as the scorers compare (Decimal)
+    ("End with a line like 'Answer: 30'.", False),
+    ("Answer: <number>, never Answer: 3", True),  # any example answer, not only the last
+])
+def test_the_leak_rule_reads_example_answers_as_the_scorers_read_them(system, leaks):
+    """Narrowed in phase 3: only an "Answer: N" the tolerant scorer would read counts, so a
+    prompt saying "answer in 1 line" no longer refuses every case whose answer is 1."""
+    case_set = _set()
+    case_set["prompts"][0]["system"] = system
+    case_set["cases"][0]["expected"] = 3
+    case_set["cases"][1]["expected"] = 1
+    found = plans.leaks(case_set, {"template"}, {"t001", "t002"})
+    assert bool(found) is leaks
+    assert all("t001" in r.message and "t002" not in r.message for r in found)
+
+
+def test_a_text_case_leaks_when_a_prompt_gives_its_answer_as_an_example(data):
+    case_set = _set()
+    case_set["cases"][0].update(kind="text", expected="B", question="Which greenhouse? Answer with its letter.")
+    case_set["prompts"][0]["system"] = "End with a line like 'Answer: b'."
+    assert [r.field for r in plans.leaks(case_set, {"template"})] == ["prompts[0].system"]
+    case_set["prompts"][0]["system"] = "Be brief."
+    assert plans.leaks(case_set, {"template"}) == []
+
+
+def test_a_model_listed_without_a_digest_is_refused(data):
+    """Its keys would hold a null digest, so a model pulled again under the same name would
+    be answered from the first one's saved replies: the plan refuses it and says why."""
+    plan = plans.make(_set(), _spec(models=["qwen3:0.6b", "qwen3:1.7b"]), {"qwen3:0.6b": "a" * 64,
+                                                                          "qwen3:1.7b": None}, ReplyStore(data))
+    assert _fields(plan) == ["models[1]"] and plan.calls == ()
+    assert "qwen3:1.7b" in plan.refusals[0].message and "digest" in plan.refusals[0].message
 
 
 def test_a_plan_the_store_has_no_room_for_is_refused(data, monkeypatch):

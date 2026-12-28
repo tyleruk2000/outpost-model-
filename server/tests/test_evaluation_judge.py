@@ -148,6 +148,24 @@ def test_the_judge_plan_refuses_naming_the_field(scored, changes, field):
     assert field in [r.field for r in plan.refusals] and plan.calls == ()
 
 
+def test_a_judge_model_listed_without_a_digest_is_refused(scored):
+    lab, _, source = scored
+    plan = lab.plan(SET, _judge_spec(source), {**DIGESTS, "qwen3:1.7b": None})
+    assert [r.field for r in plan.refusals] == ["model"] and "digest" in plan.refusals[0].message
+
+
+def test_the_held_out_cases_replies_are_never_judged(scored):
+    """A judge's verdicts on held-out replies would be a look at them that no counter sees."""
+    lab, _, source = scored
+    moved = json.loads(json.dumps(SET))
+    judged = {c.case for c in lab.plan(moved, _judge_spec(source), DIGESTS).calls}
+    for case in moved["cases"]:
+        if case["id"] in judged:
+            case["part"] = "held-out"
+    plan = lab.plan(moved, _judge_spec(source), DIGESTS)
+    assert plan.calls == () or not {c.case for c in plan.calls} & judged
+
+
 def test_a_judge_run_reads_each_verdict_and_choice(scored):
     lab, fake, source = scored
     record = lab.start(SET, _judge_spec(source, replies=4, pairs=2, seeds=[1]))
