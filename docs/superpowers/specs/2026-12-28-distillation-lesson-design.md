@@ -13,6 +13,13 @@ note of 1 December 2026 on `lab-6t3`; the form follows the
 [edge inference design](2026-12-26-edge-inference-lesson-design.md) and the
 [narrow model for Outpost design](2026-12-25-narrow-model-for-outpost-design.md).
 
+**Design review, 28 December 2026** (a second agent, against the code at `6bfb10cd` and the
+sibling designs for evaluation and flow diagrams): approved with changes. Material changes
+are marked "(design review, 28 December 2026)"; the main ones are the word-count student,
+the paired teacher gate, the loss over the whole vocabulary, exact similarity in the
+protect step, intervals and the flow figure taken from the sibling designs instead of
+copied, the correction about the model slot, and decisions 16 to 18.
+
 ## Intent
 
 The owner, 28 December 2026: "Distillation and synthetic data. Use a large model to write
@@ -46,8 +53,8 @@ see. That is the pipeline this lesson runs, at the lab's scale.
 | Part | Where (file, screen) | What this lesson does with it |
 | --- | --- | --- |
 | The lab's GPT and presets | `server/modellab/model/gpt.py` (`GPT`, `PRESETS`) | **Reused as the student.** Tiny with the lesson's 44-token character vocabulary has **107,008 parameters**; Small has 815,360 (counted with the lab's code on 28 December 2026). |
-| Character tokeniser | `server/modellab/tokenisers/char.py` | Reused with a fixed alphabet, as `thinking/steps.py` does. |
-| A trainer outside the run queue | `server/modellab/thinking/steps.py` (`train_arm`), `thinking/steps_runs.py` (one job, a thread, `knowledge.inspect(work)` holding the lab's model slot, Stop between updates) | **The pattern followed.** Reuses `training/loop.py`'s `make_optimiser` and `training_step`-style update and `training/schedule.py`'s `lr_at`, and the Train form's Tiny defaults. `training/worker.py` and `training/auxiliary.py` are source-locked (`runtime/gpt2_product/`); they are **called through the existing lease, never edited**. |
+| Character tokeniser | `server/modellab/tokenisers/char.py` | Reused with a fixed alphabet, as `thinking/steps.py` does. `CharTokeniser(chars)` gives id 0 to "unknown" and ids 1 to 43 to the alphabet, so `vocab_size` is 44; the lesson uses **id 0 as its padding** (no line contains an unknown character after the parse step), not a new token (design review, 28 December 2026). |
+| A trainer outside the run queue | `server/modellab/thinking/steps.py` (`train_arm`), `thinking/steps_runs.py` (one job, a thread, `knowledge.inspect(work)`, Stop between updates) | **The pattern followed.** `train_arm` cuts windows of one long text (`get_batch`) and `training_step` scores every position through `GPT.forward`'s own loss (plain `F.cross_entropy`, no ignored positions), so neither can train one answer position or a soft target. The lesson's `train.py` therefore does its own forward pass and loss (about 30 lines) and reuses `training/loop.py`'s `make_optimiser` and `update_weights` (clipping and the AdamW step), `training/schedule.py`'s `lr_at` and `steps.train_settings()` (the Train form's Tiny defaults: batch 32, learning rate 0.003, warm-up 50, weight decay 0.1, clipping 1.0, dropout 0). **Correction (design review, 28 December 2026):** `knowledge.inspect` is the knowledge-base lab's lease (`knowledge/service.py`: it refuses while that lab is busy and holds it off meanwhile); it is **not** the lab's model slot (`training/auxiliary.py`, taken only by jobs with a native model process). The worked-steps run does not take the model slot and neither does this lesson; a Train run alongside is recorded, not refused. `training/worker.py` and `training/auxiliary.py` (locked, `runtime/gpt2_product/`) are not called at all. None of the reused files is source-locked (checked 28 December 2026). |
 | Train's queue and fine-tuning a saved GPT | `training/routes.py` `POST /api/runs`, `fine_tuning/native.py` | Not used for the lesson's student (it trains whole windows of one text and cannot train on soft targets). The cleaned set is offered as a **dataset** so a person can also train an ordinary run on it (below). |
 | Chat fine-tuning of Qwen3-0.6B, GPT-2 fine-tuning, own Qwen examples | `tuning/`, `fine_tuning/qwen_*`, `fine_tuning/gpt2_*`, `examples/standard_tools/chat_tuning/` | **Not used.** Locked (`runtime/chat_tuning*`, `runtime/gpt2_*`), off by default (`MODELLAB_QWEN_PREPARATION`), and the Qwen files are a download not on every machine. Named in the guide as the bigger version of the same idea. |
 | LoRA by hand, the model tree | `model_tree/`, `docs/concepts/model-tree.md` | Not used (it adapts a fine-tune; this student is trained from nothing). |
@@ -56,7 +63,9 @@ see. That is the pipeline this lesson runs, at the lab's scale.
 | Ollama, its guards and limits | `knowledge/ollama_transport.py` (loopback only, no proxy, local-only setting required, named `Limits` such as `EDGE_REFERENCE`), `edge/ollama_reference.py` (`/api/show`, `/api/ps` before and after, Ollama's METRICS read as reported), `components/OllamaLocalOnly` | **Reused** for every teacher call, with two new named `Limits`. The teacher's size and memory are read the way the edge reference reads them. |
 | Durable journals | `agents/durable.py`, `agents/actor_journal.py` (a journal written after each model call, replayed on resume) | **The pattern followed** for a generation job that survives Stop and a restart. |
 | Held-back evaluation, confusion matrix, classifier, data leakage | `ngram/evaluation.py`; glossary entries Classifier, Confusion matrix, Data leakage, Baseline, Held-back problems, MinHash, Answer-only labels, Cross-entropy, Softmax, Temperature, Top-k, Structured output | Linked; the confusion matrix is drawn for teacher and student. |
-| Intervals | Nothing: no Wilson interval, bootstrap or McNemar test anywhere in `server/modellab` or `web/src` (searched 28 December 2026) | **Needed from the evaluation lesson** (`lab-asr.1`), with a fallback (below). |
+| Intervals | Nothing on `main`: no Wilson interval, bootstrap or McNemar test anywhere in `server/modellab` or `web/src` (searched 28 December 2026) | **Taken from the evaluation lesson** (`lab-asr.1`): `modellab/evaluation/stats.py` and `web/src/components/PassRate.tsx`, `IntervalChart.tsx` (see "Intervals", revised in design review). |
+| Flow diagrams | Nothing shared on `main`; the flow-diagram design of the same day (`2026-12-28-flow-diagrams-design.md`, `lab-e5i`) proposes `web/src/components/processFlow/` (`ProcessFlow`, `ProcessFlowTable`, a `FlowRecord` of nodes, edges and figures, modes `plan`, `live`, `recorded`) and names this lesson as a user | **Used for the funnel figure** instead of a lesson-only `PipelineFlow.tsx` (design review, 28 December 2026): the server records the funnel as `stages`, and `features/distil/distilFlow.ts` adapts it. |
+| Classic models | `server/modellab/classic/` (logistic regression for **two** outcomes, trees, boosting, in NumPy) | Not reused: none is a seven-way text classifier. The word-count student below is new and small. |
 | Edge measurements | `edge/` (variants, cold-start ladder; built to phase 3, screen not yet built), `docs/superpowers/specs/2026-12-26-edge-inference-lesson-design.md` | **Its conventions reused** (one thread, load average and overlap recorded beside every timing, Ollama's figures labelled "reported by Ollama"). Its bench is not run on the student: the bench opens a saved GPT *run*, and this student is not one (decision 9). |
 | Synthetic questions in the knowledge-base lab | `knowledge/practice/inputs.json`, `learn-or-look-up` practice text | Authored by hand, not written by a model. **Nothing in the lab has a model write training data today.** |
 | The narrow model for Outpost | `docs/superpowers/specs/2026-12-25-narrow-model-for-outpost-design.md` (epic `lab-6t3`, no child tickets, nothing built: there is no `server/modellab/narrow/`) | Related below. |
@@ -78,7 +87,8 @@ not blocked by it. What it lists under "Later" is what it cannot do for lack of 
 search queries in Outpost's subject, which nobody has (Outpost keeps no search log, by
 design).
 
-This lesson builds, as code `lab-6t3` then calls:
+This lesson builds (the designer's list; the review below corrects which of these
+`lab-6t3` would really import):
 
 1. **A teacher generation job** (`distil/generate.py`, `distil/journal.py`): a plan of
    calls, the prompt and sampling settings recorded per call, a journal that survives Stop
@@ -94,8 +104,26 @@ This lesson builds, as code `lab-6t3` then calls:
 `lab-6t3`'s later phases would ask the teacher for search queries about the household
 library, run them through the same funnel, then let **code** put a slip into each
 (so the target is exact, not the teacher's guess), and train on them. This lesson does
-not build those phases or change the `lab-6t3` design; the ledger row for this lesson
-names the three modules as what `lab-6t3` reuses.
+not build those phases or change the `lab-6t3` design.
+
+**What `lab-6t3` would really import (design review, 28 December 2026).** Checked against
+its design: its later items need *queries*, not topics, and score code-made targets with
+its own `narrow/evaluate.py`. So of the three modules above only two are reusable, and
+only if built task-free:
+
+- `distil/generate.py` and `distil/journal.py`: the plan takes a list of prompts and
+  settings, not labels; nothing in them names the seven topics.
+- `distil/funnel.py`: the task-free steps (parse and check with the alphabet and length as
+  arguments, exact and near duplicates, protect a given set) work on records
+  `{text, group}` where `group` may be absent. The topic-specific steps (teacher labels
+  again, balance) live in `distil/topics.py`.
+- `distil/evaluate.py` is this task's evaluation (seven labels, copied mistakes) and is
+  **not** what `lab-6t3` reuses; the shared scoring and intervals are the evaluation
+  lesson's `evaluation/stats.py`, which both import.
+
+A test imports `generate`, `journal` and `funnel` with a two-prompt plan that has no labels,
+so the claim stays true. The ledger row names those three modules, not `evaluate.py`.
+Whether the lesson's task should instead **be** one of `lab-6t3`'s tasks is decision 16.
 
 ## The task: sort a search query by topic
 
@@ -138,14 +166,31 @@ fits the Tiny preset's 64 positions.
 | **Outside the task** | Authored | Code checks where there is an answer | 30 nonsense strings; 20 general requests with a code-checkable answer ("what is 12 times 7", "spell water backwards"); 20 searches that are clearly *not* in the library ("football results", "cheap flights") | What the student lost |
 | **Outpost's typed questions** (optional) | The owner, "slips and all" (`scripts/search-eval/owner-29-nov.json` in an Outpost checkout, read only, as `outpost_chat` finds it) | None | 23 | Shown after training with teacher's and student's labels side by side; agreement only, no score; never used to choose anything |
 
-The page says plainly that the authored set was written by the lab's builder (an AI
-agent, not a person typing at a search box), that its value is being **a different
-source from the teacher**, and that it has its own habits (decision 3).
+The page says plainly, in the section that first shows the authored set: "These 280
+queries were written by an AI agent (the coding agent that built this lesson) on {date},
+and each label was checked by a second AI agent. No person typed them into a search box."
+Their value is being **a different source from the teacher**: not the teacher, and written
+before any teacher data existed. They are still a language model's writing, so they may
+share habits with the teacher that real typing does not; the page says "a different
+source", never "real users" (decision 3, wording fixed in design review, 28 December 2026).
 
-**Tags on the authored test**, so robustness is measured, not assumed: `plain`,
-`no keyword` (the query does not contain the label's name or any word of its line in the
-guide, checked by code), `slip` (one typing slip, made by hand), `long` (a full question
-of 8 or more words). Each label has every tag at least five times in the test split.
+**Written before the teacher writes anything (design review, 28 December 2026).** The
+authored sets are committed in phase 1, before `generate.py` exists, and the set record
+names that commit; a test fails if `authored_test.json` changes after a recorded set
+names its SHA-256. So the builder cannot have written the test with the teacher's lines
+in view, and the funnel's protect step is checking a fixed target.
+
+**Tags on the authored test**, so robustness is measured, not assumed. A query may carry
+several tags; `plain` means none of the others. `no keyword`: no word of the query is in
+the keyword rule's list for any label (below), checked by code, so the rule answers
+`other` on these by construction and the page says so; `slip`: one typing slip, made by
+hand; `long`: 8 words or more. Each label has `no keyword`, `slip` and `long` at least
+five times each in the test split, and `plain` at least five times.
+
+**What 210 test items can show** (Wilson, worked out, design review): at an accuracy of
+0.8 the 95 per cent interval is about ±0.05 on all 210, about ±0.14 on one label's 30, and
+about ±0.13 on a tag of 35. The page shows these widths beside the numbers, so a
+per-label or per-tag gap smaller than that is read as "cannot tell".
 
 ## Teacher, student and references (all on this machine, no download)
 
@@ -154,14 +199,19 @@ of 8 or more words). Each label has every tag at least five times in the test sp
 | **Teacher** | `qwen3:1.7b` in Ollama 0.40.16 | `/api/show`: `general.parameter_count` 2,031,739,904; `parameter_size` "2.0B"; `quantization_level` Q4_K_M; 28 blocks; width 2,048; capabilities completion, tools, thinking. `ollama list`: 1.4 GB. |
 | **Student** | The lab's GPT, Tiny preset (Small offered), trained from nothing by the lesson | 107,008 parameters (Tiny, 44 tokens), 428,032 bytes as 32-bit numbers (worked out) |
 | **Untrained student** | The same model at update 0 | Shown as the starting point on the training curve |
-| **Keyword rule** | Code: count the guide's words for each label in the query; most wins; none or a tie gives `other` | The cheapest thing that could do the job; the teacher must beat it |
+| **Keyword rule** | Code. Each label's list is its name plus the words of its line in the guide, lower-cased, split on anything not a letter, with a fixed stop list (`a`, `or`, `that`, `for`, `the`, `and`, `of`, `about`, `without`, `does`, `not`) removed and any word in two labels' lists removed from both (so `power`, in the food line, counts for neither until the guide is reworded); `other` has no list. A query's words are matched whole and exactly, no stemming; the label with most matches wins; none or a tie gives `other`. The lists are shown on the page (design review, 28 December 2026: defined so two builders get the same number) | The cheapest thing that could do the job with no data; the teacher must beat it |
+| **Word-count student** (added in design review, 28 December 2026) | Code: multinomial naive Bayes over the words of each training line (split as the rule splits, no stop list), add-one smoothing, fitted on exactly the student's training lines and labels; for the soft arm each line adds its teacher probabilities as fractional counts. About 30 lines of plain Python, no seeds, under a second | **The obvious model trained on the same teacher data.** Set beside the GPT student so the page separates what *the teacher's data* bought (rule → word-count student) from what *the GPT* bought over counting words (word-count student → GPT student). Its ten heaviest words per label are shown, so the person sees what it learnt |
 | **Smaller general model, prompted** (optional) | `qwen3:0.6b`, same prompt as the teacher, not trained | A model that kept its general skill but is smaller; contrasts with the specialist |
 
 **The teacher must be shown better before anything else (phase 1 gate).** Phase 1
 measures the teacher and the keyword rule on the authored **dev** split and records it.
-If the teacher's accuracy's lower interval bound is not above the keyword rule's
-accuracy, the build stops and the label set or guide is revised **on dev only**, before
-generation is built. The screen repeats the check on the person's machine as section 2 and,
+The two are scored on the same 70 queries, so the comparison is **paired** (design
+review, 28 December 2026; an interval on one side set against the other's bare number was
+the wrong test): if the lower bound of the paired bootstrap interval for teacher minus
+rule (`evaluation/stats.py`) is not above zero, the build stops and the label set or guide
+is revised **on dev only**, before generation is built. Phase 1 also records, from the
+same 70 replies, the teacher's mean label entropy and the share with top probability
+below 0.9, so the soft-target arm's likely size is known before it is built (decision 6). The screen repeats the check on the person's machine as section 2 and,
 if it fails there, says "The teacher is not better than a keyword rule on this task here;
 a student would learn its mistakes" and still lets the person go on. A 1.7-billion
 model is small: that is why the task is seven labels and not open writing.
@@ -170,8 +220,13 @@ model is small: that is why the task is seven labels and not open writing.
 
 **Ollama 0.40.16 returns log-probabilities.** A chat request with `"logprobs": true,
 "top_logprobs": 20` returned, for each generated token, its log-probability and the 20
-likeliest tokens with theirs (probe 3 below). So the lab **can** read the teacher's
-distribution locally, within three limits the page states:
+likeliest tokens with theirs (probe 3 below). **The lab's transport passes them
+(checked in design review, 28 December 2026):** `ollama_transport.stream_chat` sends the
+caller's body bytes unchanged to `/api/chat` on the loopback address, with the
+local-only guard, and filters no field; the only place the lab refuses `logprobs` is its
+own OpenAI-compatible route (`openai/routes.py`), which is the lab acting as a server and
+is not involved here. So the lab **can** read the teacher's distribution locally, within
+three limits the page states:
 
 1. **Only the top 20 tokens** at each position (20 was accepted; a larger number was not
    tried, **not verified**). A label whose first token is not among them gets no mass, and
@@ -184,7 +239,12 @@ distribution locally, within three limits the page states:
    teacher's probabilities **over the seven labels**, read at the first token of its answer.
 
 **How the teacher's label distribution is read.** The labelling prompt asks for the label
-only, with thinking off (`think: false`) and temperature 0. At the first answer position,
+only, with thinking off (`think: false`), temperature 0, `num_predict` 4 (so a reply holds
+at most four positions of 20 alternatives each, a few kilobytes; generation calls do not
+ask for log-probabilities at all) (design review, 28 December 2026). Whether Ollama reports
+log-probabilities before or after applying the temperature sent is **not verified**;
+phase 1 labels five dev queries at temperature 0 and at 1 and records whether the top 20
+differ. If they do, the soft target is defined at the temperature the record names. At the first answer position,
 each of the 20 tokens is decoded from its `bytes`, stripped of leading spaces and
 punctuation and lower-cased; it counts towards a label when it is a non-empty start of
 exactly one label's name ("sh" would count for a label `shelter`, as probe 3 showed for
@@ -194,19 +254,45 @@ keeps the raw sums and the unmatched mass. An example whose unmatched mass is ab
 dropped as unreadable (counted). Phase 1 checks, on the dev split, that each label's own
 first token is unique to it; a label set that fails is changed before generation.
 
+**Why distinct first letters settle the tokeniser question (design review, 28 December
+2026).** The rule credits a token when the token is a start of a label's name, not when a
+label starts the token. Because the seven names begin with seven different letters, any
+non-empty start belongs to at most one name, whatever pieces Qwen's tokeniser cuts
+("haz", "Water", " medical" all map to one label). So no token can start two labels with
+this set, and the "starts more than one" branch exists only for a label set someone edits.
+What the letters do **not** settle, and phase 1 records on the 70 dev replies: how much
+mass goes to tokens that start no label (a markdown mark, "The", "Topic"), and tokens that
+start a label's name but begin another word (a token "co" from "communication" would count
+for `contact`). The worst five by unmatched mass are shown in section 10's advanced part.
+
 **How the student reads its own distribution.** Its next-character scores at the position
 after `>`, restricted to the seven label initials and passed through a softmax. Its answer
 is the label with the highest score ("held to the labels"). A free greedy answer is also
 recorded, to show how often the student would write something that is not a label.
 
 **The two training arms (call, decision 5).** The same model, data, updates, batch and
-seeds:
+seeds. Both losses are taken over the student's **whole 44-token** next-character
+distribution at the answer position, with the target putting zero on the 37 characters
+that start no label (design review, 28 December 2026: a loss over the seven initials alone
+never pushes the other characters down, so the "free greedy answer" figure would measure
+the loss's blind spot, not the student):
 
-- **Hard labels**: cross-entropy at the answer position against the teacher's chosen
-  label (one-hot).
-- **Soft targets**: cross-entropy at the same position against the teacher's renormalised
-  seven-label distribution, at temperature 1 (the distribution as read; a softening
-  temperature is left out, decision 6).
+- **Hard labels**: cross-entropy against the teacher's chosen label's initial (one-hot).
+- **Soft targets**: cross-entropy −Σ pᵢ log qᵢ against the teacher's renormalised
+  seven-label distribution placed on the seven initials, at temperature 1 (the
+  distribution as read; a softening temperature is left out, decision 6). Check by hand:
+  p = (0.9, 0.1) on two initials and a student giving them q = (0.5, 0.5) costs
+  0.9·0.693 + 0.1·0.693 = 0.693 nats; the hard target costs 0.693 too, and they part once
+  q moves (q = (0.8, 0.2): soft 0.362, hard 0.223).
+
+**Fairness between the arms.** Seed *n* fixes the starting weights and the order of
+batches in both arms, so arm pairs are matched by seed; only the target differs. The
+sentence in section 10 says "the soft arm scored higher" (or lower) only when, for the
+median seed, the paired interval for soft minus hard on the authored test excludes zero
+**and** all seeds' differences have the same sign; otherwise "on this set the two kinds of
+target cannot be told apart". With the relabel filter on (decision 8) the lines the teacher
+was least sure of are the ones most often dropped, which brings soft and hard closer; the
+uncertain share is shown before and after that step.
 
 Loss is counted at the answer position only (the glossary's answer-only labels): the
 student is not asked to learn to write queries. The page says, from the person's own run,
@@ -224,10 +310,16 @@ and says why it is not here.
 
 ## The pipeline, with the count surviving each step
 
-The page's central figure is this flow drawn as boxes and arrows (SVG, its table twin
+The page's central figure is this flow drawn as boxes and arrows (its table twin
 beneath), each box carrying **the count from the person's own set** and each arrow the
 count removed with the reason, as the dataset cleaning funnel does. Before a set exists
-the boxes show the plan's figures labelled "planned" and no removal counts.
+the boxes show the plan's figures labelled "planned" and no removal counts. It is drawn
+with the shared `ProcessFlow` component of the flow-diagram design (`lab-e5i`): the
+server's `funnel.json` holds `stages: [{id, label, state, started_ms, ended_ms, figures}]`
+as that design asks, `plan` mode before a set, `live` while one is written, `recorded`
+after; each step's removal count and reason are the edge's label and the box's figures,
+and the removed examples open in the screen's own `detail` (design review, 28 December
+2026).
 
 ```text
 Task and label guide ─► Plan ─► Generate ─► Parse and check ─► Exact duplicates ─► Near duplicates
@@ -248,7 +340,7 @@ Teacher labels again ─► Protect the test set ─► Balance ─► Split ─
 | **Exact duplicates** | After removing punctuation and collapsing spaces | Repeats of a kept line. A repeat asked for under a **different** label is counted apart as a **conflict** |
 | **Near duplicates** | `cleaning.minhash` and `cleaning.similarity` over character three-grams of the line with a space at each end; threshold 0.7 by default **(call: measured in phase 2 on dev pairs and fixed then)** | Lines too like a kept one; the closest pair for each of three examples shown with its similarity |
 | **Teacher labels again** | The labelling prompt on every surviving line, temperature 0, top 20 log-probabilities; the hard label is the teacher's top label from this pass, the soft target its distribution | Lines whose relabel disagrees with the label they were written for (switchable, on by default, decision 8); lines whose unmatched mass is above 0.5 |
-| **Protect the test set** | Exact and near-duplicate check (same threshold) of every line against every authored dev and test query, and every outside-task string | Lines too close to a protected query, with the pair shown. **Its count is the evidence that the test is not leaked** |
+| **Protect the test set** | Every line against every authored dev and test query and every outside-task string (about 2,500 × 350 pairs, seconds in plain Python), with **exact** Jaccard similarity, not MinHash (design review, 28 December 2026: MinHash's 64 hashes estimate a similarity of 0.7 to about ±0.06, and this count is the leakage evidence, so it is computed exactly): character three-grams at the near-duplicate threshold, **and** the sets of words (stop list removed) at 0.8, which catches the same words in another order ("how long boil water" against "boil water how long"), which three-grams can miss | Lines too close to a protected query, with the pair, the measure and its similarity shown. **Its count is the evidence that the test is not leaked**; beside it, the ten closest *surviving* pairs, so the person can judge the threshold |
 | **Balance** | Cap each label at the smallest label's count × 1.5 **(call)**, keeping the earliest by call number | Lines over the cap, by label |
 | **Split** | A tenth of each label, by a fixed seed, held back as the teacher-written test | Nothing removed |
 
@@ -292,8 +384,13 @@ no page scroll at 390 px; colour and type tokens only.
 2. **Is the teacher any good? (measured first).** **Check the teacher** sends the authored
    dev split (70 queries) to `qwen3:1.7b` and runs the keyword rule. Shows accuracy with
    interval for both, per label, the confusion matrix, and the teacher's time per query
-   (reported by Ollama). The untrained student's accuracy is shown too (it is about one in
-   seven by construction; the measured figure from update 0 is shown when a student exists).
+   (reported by Ollama). The untrained student's accuracy is shown when a student exists,
+   measured at update 0 (design review, 28 December 2026: not "one in seven by
+   construction"; an untrained model tends to give most queries the same label, which on
+   a balanced split scores near one in seven, but that is a measurement, not a given).
+   The teacher's licence as `/api/show` reports it, read at this press: its first line
+   and SHA-256, the full text in a disclosure, labelled "as Ollama reports it, read on
+   {date}" (see "Licence").
    Idea: *distilling a teacher that is not better than a rule teaches nothing but its
    mistakes.* Button only; opening the section contacts nothing.
 3. **Write the data.** The plan, the prompt with call 1's exact text, the sampling
@@ -308,7 +405,9 @@ no page scroll at 390 px; colour and type tokens only.
    per arm (loss, and teacher-written validation accuracy at 8 checks, from update 0).
    Dev accuracy is shown; **test is not shown until training ends**.
 6. **What it kept.** On the authored test: teacher, student (hard), student (soft),
-   keyword rule, `qwen3:0.6b` if run; accuracy with 95 per cent intervals (median over
+   word-count student (hard and soft), keyword rule, `qwen3:0.6b` if run, in that order
+   with a code-written sentence naming the two steps ("the teacher's data took a word
+   counter from {rule} to {counter}; the GPT student reached {student}"); accuracy with 95 per cent intervals (median over
    seeds, every seed in the table); **student minus teacher with a paired interval**; per
    tag; per label; agreement with the teacher. Then the **same student on the
    teacher-written test** beside it, with the gap and a sentence written by code from the
@@ -318,9 +417,9 @@ no page scroll at 390 px; colour and type tokens only.
 7. **What it copied.** Confusion matrices of teacher and student against the hand labels,
    side by side. For the authored-test queries the teacher got wrong: how many the student
    got wrong **with the teacher's same wrong label**, wrong with another label, and right;
-   beside the share expected if the student's wrong answers were spread as its wrong
-   answers are elsewhere (worked out from its own error counts, labelled so). Every such
-   query listed. Idea: *a student learns its teacher's mistakes as faithfully as its
+   beside the count expected if its wrong answers on those queries were spread evenly over
+   the six wrong labels (one sixth of the queries both got wrong, worked out, labelled so).
+   Every such query listed. Idea: *a student learns its teacher's mistakes as faithfully as its
    skill.*
 8. **What it lost.** The outside-task sets: the 20 general requests with the teacher's
    reply, checked by code, beside the student's label (the student can only give a label,
@@ -365,13 +464,13 @@ phase 5 replaces the examples with a recorded set.
 
 | Figure | How | Label on the page; too few values |
 | --- | --- | --- |
-| Accuracy (teacher, student, rule, `qwen3:0.6b`) | Right answers ÷ items on the named split; a teacher answer counts as its top label from the labelling pass; an unreadable teacher answer counts as wrong and is counted apart | Measured, with "k of n". With fewer than 20 items, no interval; "too few to say" |
-| 95 per cent interval for an accuracy | Wilson score interval on k of n (from the evaluation lesson's component, or the fallback) | Measured interval. n < 20: not shown |
-| Student minus teacher | Same items, paired: the difference of accuracies, with a paired bootstrap interval (2,000 resamples of items, seed 0) **(call: the evaluation lesson may choose McNemar or another; this design takes what it provides)** | Measured; "the interval includes zero" sentence when it does |
+| Accuracy (teacher, student, rule, `qwen3:0.6b`) | Right answers ÷ items on the named split; a teacher answer counts as its top label from the labelling pass; an unreadable teacher answer counts as wrong and is counted apart | Measured, with "k of n" always beside it |
+| 95 per cent interval for an accuracy | Wilson score interval on k of n, `evaluation/stats.py` | Measured interval, shown from n = 1 with the counts beside it, as the evaluation design's `PassRate` does (design review, 28 December 2026: the earlier "n < 20: not shown" disagreed with it) |
+| Student minus teacher | Same items, paired: the difference of accuracies, with the evaluation lesson's paired bootstrap interval (2,000 resamples of items, seeded) and its exact paired test (McNemar) on the items only one got right | Measured; "the interval includes zero" sentence when it does |
 | Seeds | Each seed's student scored separately; the headline is the median seed, every seed in the table; the interval is per seed (items, not seeds) | Measured. One seed: "one seed; another may differ" |
 | Teacher-written test accuracy | Student against the teacher's own labels on the held-back tenth of the set | Measured, labelled "graded against the teacher's labels" |
 | Agreement with the teacher | Share of items where the student's label equals the teacher's | Measured |
-| Copied mistakes | On authored-test items the teacher got wrong: student same wrong label / other wrong / right, as counts. Expected same-wrong share by chance: for each such item, the student's share of wrong answers going to the teacher's label among its wrong answers on the other test items with the same gold label, summed (worked out) | Measured counts; expected share "worked out from the student's other errors". Fewer than 5 teacher errors: listed, no shares |
+| Copied mistakes | On authored-test items the teacher got wrong: student same wrong label / other wrong / right, as counts. Expected same-wrong count if the student's wrong answers there were spread evenly: (items both got wrong) ÷ 6, worked out. (Design review, 28 December 2026: the earlier expectation, fitted to the student's errors on other items, was itself learnt from the same teacher, so it already contained copying and would hide it.) Check: 12 items both wrong, 9 with the teacher's label → 9 against 2 expected | Measured counts; expected count "if spread evenly, worked out". Fewer than 5 teacher errors: listed, no expectation |
 | Confusion matrix | Counts of (gold, predicted) on the authored test | Measured |
 | Teacher entropy, uncertain share | Mean over training lines of −Σ p log p of the renormalised label distribution (natural log, nats); share with top p < 0.9; mean unmatched mass | Measured, from the labelling pass |
 | Funnel counts | Lines entering and leaving each step, by reason, with three examples | Measured |
@@ -383,7 +482,7 @@ phase 5 replaces the examples with a recorded set.
 | Teacher size | `general.parameter_count` and `quantization_level` from `/api/show` | Reported by Ollama; the file's size on disk is not shown (the lab does not read Ollama's store) |
 | Teacher memory | `size` and `size_vram` from `/api/ps` after the check (as `edge/ollama_reference.py` `_memory`) | Reported by Ollama; absent if the model was unloaded |
 | Student memory | Bytes of its weights (worked out); process memory is not measured (the student runs inside the lab's server process, decision 9) | Worked out |
-| Student time per query | Batch of 1, CPU, one thread (`torch.set_num_threads(1)` in the evaluation worker thread; the server's own setting restored after), each authored test query once after 5 warm-up queries; median and range | Measured, "this Mac's CPU, one thread", load average before and after |
+| Student time per query | Batch of 1, CPU, at the server's own thread count (`torch.get_num_threads()`, recorded), each authored test query once after 5 warm-up queries; median and range. **Not** `torch.set_num_threads(1)` in a server thread (design review, 28 December 2026): the setting is process-wide and would slow every other request the server is serving; the lab sets one thread only in child processes (`edge/worker.py`, `inspect/model_debugger_worker.py`) | Measured, "this Mac's CPU, {n} threads, inside the lab's server", load average before and after |
 | Teacher time per query | From the labelling pass on the authored test: `prompt_eval_duration` + `eval_duration` per call, median and range (reported by Ollama); and the lab's own wall clock per call; `load_duration` shown apart; the processor Ollama reports (`/api/ps` `size_vram` > 0 means its GPU) | Reported by Ollama and measured by the lab, each labelled |
 | Conditions | Load average before and after each job; whether a lab training run, the knowledge-base lab or an edge bench was active (the overlap flags edge uses); other models listed in `/api/ps` before and after a teacher job; Ollama version; the teacher's digest from `/api/tags` | Recorded beside every result |
 
@@ -392,24 +491,29 @@ phone or a Raspberry Pi (not measured); "the student is X times faster" as one n
 (two different processors, CPU and GPU; the page shows both times with their processors
 and no ratio, decision 12).
 
-## Intervals: what this lesson needs from the evaluation lesson (`lab-asr.1`)
+## Intervals: taken from the evaluation lesson (`lab-asr.1`)
 
-The evaluation design (`2026-12-28-evaluation-lesson-design.md`) is being written at the
-same time and was not available to read. This lesson needs, as one importable server
-module and its web twin:
+**Revised in design review, 28 December 2026**, after reading the evaluation design
+(`2026-12-28-evaluation-lesson-design.md`, sibling worktree, commit `bb9cf088`). That
+design **owns** the statistics and their display; this lesson owns none of them:
 
-1. `wilson(k, n, confidence=0.95) -> (low, high)`.
-2. A paired comparison of two systems on the same items: `paired_difference(a_right,
-   b_right, *, seed, resamples) -> (difference, low, high)`, or whatever paired method that
-   lesson chooses, documented in its glossary entry.
-3. Glossary entries for **confidence interval** and the paired method, which this page
-   links rather than defines.
+| Piece | Owner | This lesson uses |
+| --- | --- | --- |
+| `modellab/evaluation/stats.py`: Wilson 95 per cent interval, the exact paired test (McNemar), the paired difference with its bootstrap interval (2,000 resamples of cases, seeded), Newcombe's unpaired interval, with `known_values.json` | Evaluation, its phase 1 (server only, no model) | Wilson for every accuracy; paired difference and McNemar for teacher against rule (the phase 1 gate), student against teacher, and soft against hard |
+| `web/src/components/PassRate.tsx`, `web/src/lib/passRate.ts`, `IntervalChart.tsx` | Evaluation | Every accuracy on sections 2, 6 and 10 is a `PassRate` of kind `cases`; the kept table's interval column is an `IntervalChart` |
+| Glossary entries: confidence interval, Wilson interval, bootstrap, paired comparison | Evaluation | Linked, not defined again |
+| `ProcessFlow` and its `FlowRecord` | Flow diagrams (`lab-e5i`), its phase 1 | The funnel figure |
+| The distillation pieces (teacher job, journal, funnel, label read-out, students, copied mistakes) | This lesson | — |
 
-**Fallback** if `lab-asr.1` has not merged when phase 1 starts: `distil/scores.py`
-implements exactly these two functions (about 40 lines, Wilson's formula and a seeded
-bootstrap), tested against values worked by hand, with the glossary entries added here.
-When the evaluation module lands, `distil/scores.py` becomes a re-export and a test checks
-both give the same numbers on the recorded set, so no figure on the page moves silently.
+Seeds follow the evaluation design's rule: Wilson is applied to one call per item, so
+each seed's student gets its own interval over the items, the headline is the median seed,
+and no interval pools seeds as if they were more items.
+
+**Order instead of a fallback.** The earlier draft planned a `distil/scores.py` copy if the
+evaluation lesson had not merged. Two implementations of the same interval would drift, so
+the order is fixed instead: evaluation phase 1 (statistics only, no model, no screen) merges
+before this lesson's phase 1, and flow-diagram phase 1 before this lesson's phase 4. If the
+owner wants this lesson first, the fallback returns as decision 17.
 
 ## Time, stopping and resuming
 
@@ -436,7 +540,11 @@ Ollama load a different model (1.7 to 3.5 s a time in the probes). Training six 
 the answer position) is
 estimated at a few minutes on a quiet machine (a 100-step Tiny run took 1.51 s on the CPU,
 30 November 2026; `docs/CURRENT-STATE.md`) and several times that on a busy one. Phase 2
-and 3 measure both and set the limits from the measurements.
+and 3 measure both and set the limits from the measurements. 2,000 updates of 32 lines on
+about 2,250 training lines is about 28 passes over the set, enough for a 107,008-parameter
+model to learn the lines by heart; the training curve's dev and teacher-written accuracy at
+each check shows whether it does, and decision 11's updates are re-set on dev from that
+curve, never on the test (design review, 28 December 2026).
 
 **Bounds (initial; each re-set from phase 2 and 3's measurements before the screen is
 built):**
@@ -450,6 +558,7 @@ built):**
 | A generation or labelling job | 90 minutes wall, then it stops as if Stop were pressed and can be resumed | Phase 2: the default plan's time ×3 |
 | A training job | 60 minutes wall per job, Stop between updates | Phase 3: the default job's time ×5 |
 | Journal | 16 MiB per set | 600 × 64 KiB would be 38 MiB; the real reply sizes are measured in phase 2 |
+| Relabel journal (`relabel.jsonl`) | 32 MiB per set (added in design review) | About 3,000 replies of four positions × 20 alternatives, each alternative with its token, log-probability and bytes: estimated 5 KB a reply, 15 MB; measured in phase 2 |
 | Sets kept | 20, and 256 MiB in all | — |
 | Students kept | 50 (each arm and seed is one file of about 0.43 MB for Tiny, 3.3 MB for Small) | — |
 | Edited prompt | 2,000 bytes; label guide is fixed | — |
@@ -488,9 +597,10 @@ when theirs was not quiet.
 | `journal.py` | Append-only journal with flush, read back with a byte limit, digest check |
 | `generate.py` | The plan and the generation and labelling jobs: one at a time, a thread, Stop, Resume, left-running state |
 | `funnel.py` | The steps above, as pure functions over journal lines; reuses `datasets/cleaning.py` `minhash` and `similarity`; takes the protected set as an argument |
-| `train.py` | The student trainer (`thinking/steps.py`'s pattern): per-example batches padded at the end, logits gathered at each example's answer position, hard or soft cross-entropy restricted to the seven label initials, AdamW from `training/loop.py`, `lr_at`; runs inside `knowledge.inspect(work)` so it holds the lab's model slot as the worked-steps run does |
-| `evaluate.py` | All sets, all arms, copied mistakes, speed, conditions |
-| `scores.py` | The interval functions or the re-export (above) |
+| `train.py` | The student trainer (`thinking/steps.py`'s pattern): per-example batches padded at the end with id 0, logits gathered at each example's answer position, hard or soft cross-entropy over all 44 characters (target zero outside the seven initials), `make_optimiser` and `update_weights` from `training/loop.py`, `lr_at`; runs inside `knowledge.inspect(work)` as the worked-steps run does (the knowledge-base lab's lease, not the model slot; see the audit) |
+| `counts.py` | The word-count student (naive Bayes, hard and soft) |
+| `topics.py` | The topic-specific funnel steps (teacher labels again, balance), kept out of `funnel.py` so `lab-6t3` can import the rest |
+| `evaluate.py` | All sets, all arms, copied mistakes, speed, conditions; intervals from `modellab.evaluation.stats` |
 | `store.py` | `<data>/distil/sets/<id>/` (`plan.json`, `journal.jsonl`, `relabel.jsonl`, `funnel.json`, `set.jsonl`) and `<data>/distil/students/<id>/` (`settings.json`, `arm-<arm>-seed-<n>.pt` weights only, `evaluation.json`), written in a `.making-<id>` folder and renamed, every file through `downloads/safefs.py` as edge does |
 | `routes.py` | `APIRouter(prefix="/api/distil")`: `GET /overview` (Ollama reachable is **not** checked here; limits, task, counts; contacts nothing); `POST /teacher-check` (dev split; `require_page`); `POST /sets` (plan settings; starts the job), `GET /sets`, `GET /sets/{id}`, `POST /sets/{id}/stop`, `POST /sets/{id}/resume`, `POST /sets/{id}/clean` (re-run the funnel, no model), `POST /sets/{id}/dataset` (save as a dataset); `POST /students`, `GET /students/{id}`, `POST /students/{id}/stop`, `POST /students/{id}/resume`; `POST /students/{id}/evaluate` (`include_teacher_general`, `include_small_reference`: the only other calls that contact Ollama) |
 
@@ -503,15 +613,17 @@ reason), `source/excerpts.py`, `text_limits.py` (the prompt limit, in `GET /api/
 
 **Refusals.** One teacher job at a time; a teacher job and an edge bench or Ollama
 reference refuse each other through the lock edge shares with the Model tree (each would
-change the other's timings); a training job takes the model slot and so waits for, or
-refuses while, a run or heavy job holds it, as the worked-steps run does. A teacher job is
-not refused while a lab run trains; it is recorded.
+change the other's timings); a training job refuses while the knowledge-base lab is busy
+and holds that lab's lease while it trains, exactly as the worked-steps run does; it does
+not take the lab's model slot, so a Train run is neither refused nor held back by it, and
+an overlapping Train run is recorded with the result (design review, 28 December 2026). A
+teacher job is not refused while a lab run trains; it is recorded.
 
-**What holds what, and for how long.** A teacher job holds no lab slot and keeps the
+**What holds what, and for how long.** A teacher job holds no lab lease and keeps the
 teacher loaded in Ollama only as Ollama itself decides (the lab never unloads a model,
-as edge decided). A training job holds the model slot for its whole length (estimated
-minutes, measured in phase 3). Evaluation of a student holds it for the student's part
-(seconds) and not during teacher calls.
+as edge decided). A training job holds the knowledge-base lab's lease for its whole length
+(estimated minutes, measured in phase 3). Evaluation of a student holds it for the
+student's part (seconds) and not during teacher calls.
 
 **Privacy.** A set holds no personal data unless the person writes it into the edited
 prompt; the edited prompt is kept in `plan.json` and shown on the page only. Outpost's 23
@@ -521,8 +633,9 @@ checkout path is found as `outpost_chat` finds it, or `MODELLAB_OUTPOST_CHECKOUT
 
 ### Web: `web/src/features/distil/`
 
-`DistilScreen.tsx` (sections 1 to 11), `PipelineFlow.tsx` (the SVG flow with counts, table
-twin, each arrow a button opening its removals), `Coverage.tsx`, `TeacherCheck.tsx`,
+`DistilScreen.tsx` (sections 1 to 11), `distilFlow.ts` (the adapter from `funnel.json`'s
+`stages` to the shared `ProcessFlow`'s `FlowRecord`, tested against the fixture; replaces
+the earlier `PipelineFlow.tsx`, design review), `Coverage.tsx`, `TeacherCheck.tsx`,
 `StudentTraining.tsx` (`LineChart`), `KeptTable.tsx`, `CopiedMistakes.tsx` (two
 `Heatmap` confusion matrices with numbers in every cell, not colour alone),
 `LostPanel.tsx`, `TradePanel.tsx`, `SoftOrHard.tsx`, `distilApi.ts`, `distilMath.ts`
@@ -531,7 +644,8 @@ twin, each arrow a button opening its removals), `Coverage.tsx`, `TeacherCheck.t
 teacher with a drift test, `distilEvidence.json` (phase 5). Reused: `TableScroll`,
 `StateViews`, `GlossaryTerm`, `ControlHelp` (every control in the settings inventory),
 `ConfirmDeletion`, `CodeExcerpt`, `Histogram`, `Heatmap`, `LineChart`, `BarList`,
-`OllamaLocalOnly`. Shared: `nav.ts` (one item in Build with models), the router,
+`OllamaLocalOnly`, and from the sibling designs `ProcessFlow`, `ProcessFlowTable`,
+`PassRate`, `IntervalChart`. Shared: `nav.ts` (one item in Build with models), the router,
 `patterns.ts` (a new Map card `distillation` with status `runs`, and `synthetic-data` with
 status `runs`; the `evaluation-set` card gains `/distil`), the Datasets screen (a set saved
 as a dataset shows its note).
@@ -563,7 +677,19 @@ both). Keyboard order follows the sections; job progress in a live region; no an
   the model is absent; the Outpost tests skip without the checkout.
 - **Test set hygiene.** No setting is chosen with the authored test or Outpost's 23 in
   view; tests check that the dev split, not the test split, is what section 2 and the
-  training curve read.
+  training curve read. The ledger row of each phase that chooses a setting (guide wording,
+  threshold, cap, updates) names the dev figures it was chosen on.
+- **Licence (design review, 28 December 2026).** The lab shows no Ollama model's licence
+  today (it shows the MiniLM bundle's on Retrieval and the pinned Qwen3-0.6B checkpoint's
+  in chat tuning, both from downloads). So the place is new: the teacher's card in section
+  2 shows the `license` field of `/api/show` as Ollama reports it (first line, SHA-256,
+  full text behind a disclosure, the date read), and nothing else. No sentence on the page
+  or in the guide says what the licence permits, forbids or means for training on outputs
+  until phase 5 quotes the exact words with the date and file read; until then the page
+  says only "The teacher's licence, as Ollama reports it, is below; read it before using
+  what a model writes outside this lab." The lab's earlier record that the Qwen3-0.6B
+  checkpoint is Apache-2.0 (`2026-12-03-chat-model-fine-tuning-design.md`) is about other
+  weights and is not quoted as this model's terms.
 - **Teaching text.** British spelling, sentence case, plain words; only what was measured
   or what the code does; new terms in `docs/glossary.md`.
 
@@ -574,7 +700,7 @@ Hard labels (hard targets); Soft targets (teacher probabilities); Log-probabilit
 (`logprobs`, top log-probabilities); Unmatched mass; Label guide; Test-set protection
 (decontamination); Class balance; Data coverage; Copied mistakes; Out-of-scope input;
 Top-p (nucleus sampling) if the inference lesson (`lab-asr.3`) has not added it;
-Confidence interval and the paired method, from `lab-asr.1` or here (fallback).
+Confidence interval and the paired method come from `lab-asr.1` and are linked, not added here.
 
 ## Outside claims the lesson would like (all to be read and quoted with a date)
 
@@ -623,8 +749,9 @@ None reaches the page until a phase with the owner's permission to connect reads
 - **Soft ≈ hard.** If the teacher is nearly always certain, the soft arm shows no
   difference, and the page must not imply it should have. Press on the code-written
   sentence.
-- **Copied-mistake expectation.** The "by chance" figure is a model of the student's
-  errors; press on whether it is worked out from data it was not fitted to.
+- **Copied-mistake expectation.** Changed in design review to an even spread over the six
+  wrong labels, because an expectation fitted to the student's other errors already holds
+  what it learnt from the teacher.
 - **A busy machine and Ollama's other users.** Other agents load other models, so the
   teacher reloads; `load_duration` is shown apart and the conditions are recorded.
 - **The teacher's licence for training** (above): unread.
@@ -636,12 +763,12 @@ None reaches the page until a phase with the owner's permission to connect reads
 - **Server, pure**: the funnel on authored fixture replies (every reason, counts, examples,
   conflicts, protect step finds an exact and a near copy of a test query); `read_labels`
   on recorded log-probability replies (including a token that starts two labels, and
-  unmatched mass); the keyword rule; scores against hand-worked values; the hard and soft
+  unmatched mass); the keyword rule and the word-count student against hand-worked values; the hard and soft
   losses against a hand computation on a 2-example batch; padding does not change the
   answer-position logits (a causal-mask test); held-to-labels readout.
 - **Server, jobs**: generation against the scripted fake with Stop after call 3, Resume,
   and a restart in between (journal entries once each); a changed digest refuses Resume;
-  limits; one job at a time; a 50-update training on a fixture set holding the model slot,
+  limits; one job at a time; a 50-update training on a fixture set holding the knowledge-base lab's lease,
   Stop, Resume of missing arms; evaluation record complete.
 - **Routes**: overview contacts no Ollama (a fake that fails if called); deletion preview
   and dependency refusal; reset; limits in `GET /api/limits`.
@@ -657,16 +784,21 @@ None reaches the page until a phase with the owner's permission to connect reads
 
 ## Phases (each one builder and one reviewer)
 
-1. **Task, sets and the teacher check** (server core, real model). `task.py`, the authored
-   sets and their reviewer pass, `rule.py`, `teacher.py` (labelling only), `read_labels`,
-   `scores.py` or the evaluation lesson's import; the teacher and rule on dev, the
-   first-token check and the licence read, recorded in the ledger. **Gate:** teacher's
-   lower bound above the rule, or the guide is revised on dev. Needs Ollama and
-   `qwen3:1.7b` on the owner's Mac; tests run on fakes.
+1. **Task, sets and the teacher check** (server core, real model; after evaluation phase
+   1 has merged). `task.py`, the authored sets committed before anything else and their
+   reviewer pass, `rule.py` with its word lists, `teacher.py` (labelling only),
+   `read_labels`; the teacher and rule on dev through `evaluation/stats.py`, the
+   first-token and unmatched-mass check, the temperature check on five queries, the
+   teacher's entropy on dev, and the licence read, recorded in the ledger. **Gate:** the
+   paired interval for teacher minus rule above zero, or the guide is revised on dev.
+   Needs Ollama and `qwen3:1.7b` on the owner's Mac; tests run on fakes. Its tests prove
+   what they claim only if the fake's replies are copies of real ones: the recorded
+   `logprobs` replies come from the real teacher on dev queries, with the request that
+   made them, not written by hand.
 2. **Generation and the funnel** (server). `journal.py`, `generate.py`, `funnel.py`, the
    `Limits`, `store.py` for sets, the near-duplicate threshold measured on dev pairs; one
    real default set made and timed; the bounds re-set from the timing.
-3. **Student, evaluation and routes** (server). `train.py`, `evaluate.py`, students in
+3. **Student, evaluation and routes** (server). `train.py`, `counts.py`, `evaluate.py`, students in
    `store.py`, every route, deletion kinds, reset, Save as a dataset; one real training
    timed and the training bound set; `distilFixture.json` from the code.
 4. **The screen** (web). `/distil`, sections 1 to 11, every state, the flow diagram, Map
@@ -677,7 +809,8 @@ None reaches the page until a phase with the owner's permission to connect reads
    `docs/CURRENT-STATE.md`; the ledger row naming what `lab-6t3` reuses; the second agent's
    learner-journey review.
 
-Order: 1, 2, 3, then 4 (it can start on phase 3's fixture), then 5.
+Order: evaluation phase 1, then 1, 2, 3; then 4 (it can start on phase 3's fixture, after
+flow-diagram phase 1 has merged `ProcessFlow`), then 5.
 
 ## Decisions taken, for the owner to overrule
 
@@ -702,7 +835,14 @@ Order: 1, 2, 3, then 4 (it can start on phase 3's fixture), then 5.
    (probe 3), with its three limits on the page.
 6. **Softening temperature.** **Recommendation: leave it out** of the first release
    (temperature 1); an arm later if the measured teacher entropy shows enough uncertainty to
-   soften.
+   soften. Reason, made exact in design review: softening divides log-probabilities by T,
+   and in probe 3 the runner-up sat 15.65 nats below the top, so even T = 2 leaves it at
+   e^−7.8, about 0.0004; and the labels outside the top 20 have no reading at all, so a
+   larger T would mostly spread mass by guesswork. **Added in design review:** if phase 1
+   measures fewer than one dev query in ten with top probability below 0.9, section 10
+   becomes a short advanced note ("the teacher was almost always certain here, so its
+   probabilities and its answers were nearly the same data") and the soft arm is trained
+   with one seed only, not three; the owner may overrule.
 7. **Default plan.** 7 labels × 6 styles × 8 repeats × 10 lines. **Recommendation: keep**,
    re-set after phase 2's timing.
 8. **Drop lines the teacher relabels differently.** **Recommendation: on by default,
@@ -723,7 +863,24 @@ Order: 1, 2, 3, then 4 (it can start on phase 3's fixture), then 5.
     small general model beside the tiny specialist on both kept and lost.
 15. **The teacher's licence.** Phase 1 reads the local licence text; **if it forbids
     training another model on outputs, the lesson stops** and this becomes the owner's
-    question.
+    question. Phase 1's reading is the builder's, for that decision only, and is recorded
+    in the ledger; it is not page text (see "Licence" under the rules).
+16. **Whether the task should be one of `lab-6t3`'s** (added in design review, 28 December
+    2026). (a) Keep the topic task, and make generation, journal and funnel task-free so
+    `lab-6t3` imports them (above); (b) make this lesson's task `lab-6t3`'s whole-query
+    completion, so its output is directly that project's data; (c) make it word
+    correction. `lab-6t3`'s design makes its targets **by code** so they are exact; a
+    teacher's guess would make them worse, so (c) teaches distillation where it does not
+    belong. (b) has no exact score for a completion and no seven-way distribution to
+    soften. **Recommendation: (a)**, and the set's raw query lines (without labels) are
+    saved by the same "Save as a dataset" so `lab-6t3`'s later whole-query work can start
+    from them.
+17. **Fallback intervals** if the owner wants this lesson built before the evaluation
+    lesson's phase 1. **Recommendation: no**; wait, because evaluation phase 1 is small,
+    has no model and no screen, and two copies of an interval drift.
+18. **The word-count student** (added in design review). **Recommendation: yes**: without
+    it, a GPT student scoring between the rule and the teacher cannot say whether the
+    teacher's data or the model did the work, which is the lesson's question.
 
 ## What could not be established
 
