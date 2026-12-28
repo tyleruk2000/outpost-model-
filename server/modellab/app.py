@@ -97,6 +97,8 @@ from modellab.evaluation import routes as evaluation_routes
 from modellab.evaluation.runner import EvaluationLab, ollama_work
 from modellab.edge.ollama_reference import OllamaReference
 from modellab.edge.service import EdgeBenchService
+from modellab.inference import routes as inference_routes
+from modellab.inference.service import InferenceService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
@@ -152,7 +154,7 @@ def system(request: Request, response: Response) -> dict:
     # These registers have separate locks. This describes observed activity and
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
-                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.recorder.activity_busy
+                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
                 or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None)
     response.headers["Cache-Control"] = "no-store"
@@ -345,6 +347,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.classic.shutdown)
         await stop_owned(app.state.model_tree.shutdown)
         await stop_owned(app.state.edge.shutdown)
+        await stop_owned(app.state.inference.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
@@ -431,16 +434,27 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
     app.state.classic = ClassicService(data_dir)
-    # A tree growing and a speed, size and quality bench exclude each other (each is a
-    # long processor-bound pass over a lab GPT's save that would change the other's
-    # timings); the shared lock stops both starting at once.
+    # A tree growing, a speed, size and quality bench and an Inside a reply section
+    # exclude each other (each is a long processor-bound pass over a lab GPT's save, or a
+    # measurement, that would change the others' timings); the shared lock stops two
+    # starting at once.
     heavy_gpt_work = Lock()
+    measuring = "An Inside a reply section is being measured"
     app.state.model_tree = ModelTreeService(
         data_dir, admission=heavy_gpt_work,
-        excluded=lambda: "A speed, size and quality bench is running" if app.state.edge.busy() else None)
+        excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
+                          else measuring if app.state.inference.busy() else None))
     app.state.edge = EdgeBenchService(
         data_dir, admission=heavy_gpt_work,
         excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
+                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy()
+                          else measuring if app.state.inference.busy() else None),
+        observe=lambda: {"training": app.state.worker.active_run_id is not None,
+                         "knowledge": app.state.knowledge.busy()})
+    app.state.inference = InferenceService(
+        data_dir, admission=heavy_gpt_work,
+        excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
+                          else "A speed, size and quality bench is running" if app.state.edge.busy()
                           else "Ollama is timing a reference reply" if app.state.edge_ollama.busy() else None),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy()})
@@ -449,7 +463,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # a training run, the knowledge-base lab or a tree growing is recorded, not refused.
     app.state.edge_ollama = OllamaReference(
         admission=heavy_gpt_work,
-        excluded=lambda: "A speed, size and quality bench is running" if app.state.edge.busy() else None,
+        excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
+                          else measuring if app.state.inference.busy() else None),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy(), "tree": app.state.model_tree.busy()})
     app.state.knowledge = KnowledgeService(data_dir)
@@ -616,6 +631,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         model_tree_routes.router,
         remote_run_routes.router,
         edge_routes.router,
+        inference_routes.router,
         interventions_routes.router,
         evaluation_routes.router,
         hub_lesson_routes.router,

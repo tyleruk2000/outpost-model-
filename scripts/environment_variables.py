@@ -179,6 +179,7 @@ TEST_ONLY = {
     "MODELLAB_WRITE_INTERVENTIONS_FIXTURE": "`1` makes the interventions fixture test rewrite `web/src/features/interventions/interventionsFixture.json` from the Swap one activation routes' own replies on a small GPT trained in the test.",
     "MODELLAB_WRITE_EVALUATION_FIXTURE": "`1` makes the evaluation fixture test rewrite `web/src/features/evaluation/evaluationFixture.json` from the evaluation routes' own replies, with the runner's calls sent to a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_GATEWAY_FIXTURE": "`1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama.",
+    "MODELLAB_WRITE_INFERENCE_FIXTURE": "`1` makes the Inside a reply fixture test rewrite `web/src/features/inference/inferenceFixture.json` from one record of each measured section, run in real child processes on two tiny test runs on this machine.",
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES": "`1` makes the pass-rate known-values test copy `server/modellab/evaluation/known_values.json` over `web/src/components/passRateKnownValues.json`, byte for byte.",
     "MODELLAB_WRITE_SAFETY_FIXTURE": "`1` makes the safety web fixture test rewrite `web/src/features/agents/safetyFixture.json` from the safety lesson's own routes, run against a scripted stand-in for Ollama.",
