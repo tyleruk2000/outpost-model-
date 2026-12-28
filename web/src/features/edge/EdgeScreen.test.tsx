@@ -340,3 +340,12 @@ it("lists Ollama's models and times one reply only when asked, labelled as Ollam
   expect(screen.getByText(/^Not saved: this reply is kept on this page only, and the saved bench is unchanged\./)).toBeInTheDocument();
   expectEveryControlExplained();
 });
+
+it("when the lab was not started local-only, says what a reference reply needs in a sentence that agrees (state review, 28 December 2026)", async () => {
+  const user = userEvent.setup();
+  mount({ "POST /api/agents/connect": { body: { ...fixture.connect, local_only_attested: false } } });
+  await user.click(await screen.findByText("Time one reply in a model Ollama runs"));
+  await user.click(screen.getByRole("button", { name: "List Ollama’s models" }));
+  expect(await screen.findByRole("heading", { name: "Reference replies need one setting first" })).toBeVisible();
+  expect(screen.queryByRole("combobox", { name: "Ollama model" })).not.toBeInTheDocument();
+});
