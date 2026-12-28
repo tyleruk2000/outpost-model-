@@ -21,6 +21,7 @@ own sets with the same code.
 import json
 import re
 import secrets
+import stat
 from datetime import UTC, datetime
 
 from modellab.downloads.safefs import Folder, UnsafeFile
@@ -56,9 +57,11 @@ class SetStore:
         return current
 
     def ids(self) -> list[str]:
+        """Every set folder's id, sorted: plain folders only (a link named like a set is not one, and is not followed)."""
         try:
             with self.folder() as root:
-                return sorted(name for name in root.names() if ID.fullmatch(name))
+                return sorted(name for name in root.names() if ID.fullmatch(name)
+                              and (info := root.lstat(name)) is not None and stat.S_ISDIR(info.st_mode))
         except (FileNotFoundError, NotADirectoryError, UnsafeFile):
             return []
 
