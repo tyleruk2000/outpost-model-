@@ -849,6 +849,58 @@ against a stand-in Ollama).
      `flowFits`, and a run going now served poll by poll (the first box keeps its place and
      focus).
 4. **MCP pair, and lanes.** The two lanes for one task; Vitest; one end-to-end step.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/mcpFlow.ts` (`mcpFlow`, `partnerOf`, `mcpPair`) and its test;
+     `McpRunFlow.tsx` (the flow, its partner and each box's detail). Section 6 draws it above
+     the list of steps (`McpRun`, which stays the full account; its rows now have ids and the
+     list is named "Every step, in order"); section 5 draws the run going now under the batch's
+     progress, whose short list of live steps stays. No change to `components/processFlow/`.
+   - *The pair.* The opened run's partner is a saved run by the other method with the same
+     task, model, server, settings and seed, not running: one from the same batch first (a
+     batch of both runs each seed by both), else the newest; the run list has no digest, so a
+     partner whose record has another digest is not drawn. Lanes are tool calls first, code mode
+     second; only "List the server's tools" shares an id, so both lanes start on the same row
+     and the one with fewer round trips ends sooner. A sentence above says whether the two are
+     from one batch, or that no partner exists yet ("run Both"). Each lane's total: model calls,
+     MCP tool calls and the run's time, from `totals`. No arrow between lanes: no step of one
+     run feeds a step of the other, so `across` is not used.
+   - *Boxes.* The `tools/list` exchange (its time; the tools listed as its note); each model
+     call (`wall_ms`; its note what the reply did, "Wrote a program" in code mode); tool calls:
+     each tool request with the host's verdict and its `tools/call` exchange's time, those of
+     one reply side by side under the call (as the Patterns tab); code mode: each program round
+     (its state in the interpreter's words, its time) and then **one box for the tool calls the
+     program made**, with how many (`rounds`) and their exchanges' times added up (worked out),
+     the tools named in its note. A box per program call would put five boxes side by side in
+     the code-mode lane and make the pair scroll sideways at 1440 px; and they went to the
+     program, not to the model, which the arrow words say ("its tool calls", "only what it
+     printed", "how it ended"). A reply with no program is the program box, skipped. Then the
+     end and the check. A lane past 40 boxes is the component's table only (no folding).
+   - *Live.* The server already saves an MCP run when a call is sent (phase 3's `save_sent` is
+     set for every batch), so no server change. The live flow reads the record with `useRun`,
+     which polls while it runs and stops on its end, an error or unmount; while the code-mode
+     run of a batch of both goes, the batch's finished tool-calls run is beside it. Box ids are
+     a call's number or a step's place, which only grow; the selection is kept by id.
+   - *Fixture.* `server/tests/test_agents_mcp_flow_fixture.py` writes `mcpFlowFixture.json`
+     (`MODELLAB_WRITE_MCP_FLOW_FIXTURE`, described in `scripts/environment_variables.py`)
+     through the real routes against the fake Ollama: best-run by both methods in one batch,
+     read while each of its five calls was out, and loss-drop by both with a host refusal and
+     a refused program; with the run list and the methods. Its drift test compares each run's
+     calls, steps, exchanges, end and check.
+   - *Found by screenshots.* Figure labels "time, the tools/call exchange" made every tool box
+     two lines longer: now "time", the detail naming the exchange. A check's failure note read
+     "Failed. Failed the check": now "Did not pass" with the first reason; a program's error
+     note "Failed while running" likewise ("An error ended it while it ran"). At twice the text
+     size with wider text the list's check rule (`get_run(run_id=run-c)`, one long word) passed
+     390 px: it now wraps anywhere (`mcp.css`).
+   - *Tests.* `mcpFlow.test.ts` (8: every fixture run drawn, both methods' boxes and figures, the
+     refusals and every program ending, no note repeating its state word, live reads appending
+     without moving a box, the partner rule, the two lanes' shift); `McpTab.test.tsx` gains the
+     pair by keyboard with its link to the list, a run alone, and the run going now (focus and
+     selection kept); its older assertions now look in the list, since the flow repeats some
+     words. `e2e/agents-mcp.spec.ts` gains the pair and the refusals with `flowFits`, and a
+     code-mode run going now (the first box keeps its place and focus); `wide-text.spec.ts` the
+     two pairs.
 5. **Dataset build.** The live and recorded build flow; Vitest against a build report
    fixture; end-to-end on the built-in sample's build.
 6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the

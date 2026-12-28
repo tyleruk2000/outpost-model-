@@ -319,6 +319,31 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
   expect(wide).toEqual([]);
 });
 
+test("keeps the MCP tab's pair of flows within 390 px when text is wider", async ({ page, baseURL }) => {
+  // Two batches of both methods made by the server against the scripted fake (server/tests/test_agents_mcp_flow_fixture.py).
+  const flows = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFlowFixture.json", import.meta.url), "utf-8"));
+  const saved = [...Object.values(flows.both), ...Object.values(flows.refusals)] as { id: string }[];
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.route(url => url.pathname.startsWith("/api/agents"), async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/agents") {
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), runs: flows.summaries, runs_total: flows.summaries.length } });
+    }
+    const record = saved.find(r => path === `/api/agents/runs/${r.id}`);
+    return record ? route.fulfill({ json: record }) : route.fallback();
+  });
+  await page.goto(`/agents/mcp?run=${flows.both.code_mode.id}`);
+  await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Tool\. The program’s tool calls\./ })).toBeVisible();
+  await check("/agents/mcp, the pair on best-run");
+  await page.goto(`/agents/mcp?run=${flows.refusals.tool_loop.id}`);
+  await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Code\. Program, round 1\. Failed\./ })).toBeVisible();
+  await check("/agents/mcp, the pair with refusals");
+  expect(wide).toEqual([]);
+});
+
 test("keeps the Browser agent tab within 390 px when text is wider", async ({ page, baseURL }) => {
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });

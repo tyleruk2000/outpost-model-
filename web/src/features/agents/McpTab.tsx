@@ -28,6 +28,7 @@ import { McpCompare } from "./McpCompare";
 import { McpDiagram } from "./McpDiagram";
 import { ExchangeText } from "./McpExchange";
 import { McpRun } from "./McpRun";
+import { McpRunFlow } from "./McpRunFlow";
 import { QUOTED, quotedText } from "./mcpSources";
 import { DeleteRun, endWord, type RunSettings, SettingsFields } from "./shared";
 import { ToolTranslation } from "./ToolTranslation";
@@ -145,6 +146,19 @@ function McpLive({ active, onStop, stopping, stopError }: { active: Active; onSt
     </Explained>}
     {stopError && <ErrorState error={stopError} />}
   </div>;
+}
+
+/**
+ * The run of a batch going now, read again while it goes (`useRun` polls while its record says
+ * running and stops when it ends or this unmounts), beside the finished run of the same batch by
+ * the other method once there is one. The batch's next run is a new record: its flow starts again.
+ */
+function LiveMcp({ id, runs, methods }: { id: string; runs: Overview["runs"]; methods: McpOverview["methods"] }) {
+  const run = useRun(id);
+  if (run.isPending) return <Loading label="Opening the run going now" />;
+  if (run.isError) return <ErrorState error={run.error} retry={() => void run.refetch()} />;
+  if (run.data.kind !== "mcp") return null;
+  return <McpRunFlow record={run.data as unknown as McpRecord} runs={runs} methods={methods} sameBatch label="The run going now, step by step" />;
 }
 
 /** What another run keeping the Agents lab busy is, in words. */
@@ -293,6 +307,7 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
       {start.isPending && <Loading label="Checking the model with Ollama" />}
       {start.isError && <ErrorState error={start.error} />}
       {active && <McpLive active={active} onStop={() => stop.mutate()} stopping={stop.isPending} stopError={stop.error} />}
+      {active && mine && active.current && <LiveMcp key={active.current} id={active.current} runs={overview.runs} methods={o.methods} />}
     </section>
 
     <section className="ag-panel" aria-labelledby="mcp-result">
@@ -301,7 +316,9 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
         : run.isPending ? <Loading label="Opening the saved run" />
           : run.isError ? <ErrorState error={run.error} retry={() => void run.refetch()} />
             : run.data.kind !== "mcp" ? <Empty title="That run is not an MCP run" hint="Open it on its own tab of the Agents lab." />
-              : opened && <McpRun record={opened} overview={o} callN={callN} onInspect={n => show(opened.id, n)} />}
+              : opened && <McpRun record={opened} overview={o} callN={callN} onInspect={n => show(opened.id, n)}
+                flow={<McpRunFlow record={opened} runs={overview.runs} methods={o.methods} label="The steps of this run" inList
+                  onInspect={n => show(opened.id, n)} onOpen={id => show(id)} />} />}
       <DeleteRun runId={runId} onGone={() => {
         void client.invalidateQueries({ queryKey: mcpCompareKey });
         setParams(old => { const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); return next; });

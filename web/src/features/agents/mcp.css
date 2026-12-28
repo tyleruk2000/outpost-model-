@@ -35,6 +35,8 @@
 .mcp-program__mark { grid-column: 2; color: var(--status-danger-ink); font-family: var(--font-sans); font-weight: var(--weight-medium); }
 
 .mcp-round { border-style: dashed; }
+/* The check's rule names calls such as get_run(run_id=run-c), one long word at twice the text size. */
+.ag-step--end .ag-note { overflow-wrap: anywhere; }
 .mcp-sends { color: var(--ink-1); }
 .mcp-compare { min-inline-size: 64rem; }
 .mcp-compare td, .mcp-compare th { vertical-align: top; }

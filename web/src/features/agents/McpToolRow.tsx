@@ -18,11 +18,11 @@ export function hostChecked(step: McpToolStep): string {
   return `Before sending, the host checked that ${step.tool} is a tool this server listed in this run and that the arguments fit its listed input schema; then it sent tools/call (MCP exchange ${step.mcp}).`;
 }
 
-export function McpToolRow({ record, step }: { record: McpRecord; step: McpToolStep }) {
+export function McpToolRow({ id, record, step }: { id?: string; record: McpRecord; step: McpToolStep }) {
   const tone = step.verdict === "ran" ? "ok" : step.verdict === "server_error" ? "warn" : "danger";
   const entry = step.mcp != null ? record.mcp?.exchanges.find(e => e.n === step.mcp) : undefined;
   const program = step.source === "program";
-  return <li className="ag-step ag-step--tool">
+  return <li id={id} tabIndex={id ? -1 : undefined} className="ag-step ag-step--tool">
     <div className="ag-step__head">
       <span className="ag-step__tag">{program ? "The program calls a tool" : "Tool request"}</span>
       <code>{step.tool}({json(step.arguments)})</code>
