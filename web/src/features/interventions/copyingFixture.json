@@ -7,8 +7,8 @@
   "lines": 20000,
   "bytes": 360000,
   "title": "Copying task, fixed length, seed 0, 20,000 lines",
-  "dataset_id": "53c9be810705",
-  "tokeniser_id": "6761e802c03a",
+  "dataset_id": "cf7443cf210e",
+  "tokeniser_id": "b5385c4f4875",
   "vocab_size": 29,
   "made": false,
   "steps": 2000,
@@ -31,7 +31,7 @@
    "form": "fixed",
    "seed": 0,
    "lines": 20000,
-   "dataset_id": "53c9be810705",
+   "dataset_id": "cf7443cf210e",
    "suggested_steps": 2000,
    "suggested_learning_rate": 0.001,
    "trained_with": {
@@ -82,7 +82,7 @@
   "stage": "written pairs",
   "done": 0,
   "total": 2150,
-  "elapsed_seconds": 0.029185875318944454,
+  "elapsed_seconds": 0.021548500284552574,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": true
  },
@@ -92,7 +92,7 @@
   "stage": "written pairs",
   "done": 0,
   "total": 2150,
-  "elapsed_seconds": 0.0312545420601964,
+  "elapsed_seconds": 0.022811375092715025,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": true
  },
@@ -102,10 +102,10 @@
   "stage": "written pairs",
   "done": 0,
   "total": 2150,
-  "elapsed_seconds": 0.03236675029620528,
+  "elapsed_seconds": 0.023738084360957146,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.99840783327818
+  "kept_seconds": 119.99910541716963
  },
  "average_ready": {
   "ticket": "fixture-ticket-average_ready",
@@ -113,15 +113,15 @@
   "stage": "probe",
   "done": 600,
   "total": 600,
-  "elapsed_seconds": 6.528449542354792,
+  "elapsed_seconds": 3.0884334999136627,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.9750411673449,
+  "kept_seconds": 119.98551562521607,
   "result": {
    "source": {
-    "run_id": "1f2982173416",
+    "run_id": "a3aca044fe5b",
     "step": 20,
-    "revision": "fef43af9383bf922e39216f5219d4ba479913a6160b2375d7377f5abbcf55a5c",
+    "revision": "dcb87db70a359a21934314307f6dd699497bf85b7239747ee5f2433898f2f2be",
     "format": "checkpoint"
    },
    "architecture": {
@@ -149,7 +149,7 @@
     "form": "fixed",
     "seed": 0,
     "lines": 20000,
-    "dataset_id": "53c9be810705",
+    "dataset_id": "cf7443cf210e",
     "suggested_steps": 2000,
     "suggested_learning_rate": 0.001,
     "trained_with": {
@@ -1042,7 +1042,7 @@
     "learning_rate": 0.05,
     "probe_seed": 0,
     "control_kind": "shuffled labels",
-    "seconds": 6.345272874925286,
+    "seconds": 2.994812958408147,
     "position_labels": [
      "line start",
      "letter 1",
@@ -1066,9 +1066,9 @@
    },
    "conditions": {
     "threads": 6,
-    "load_before": 15.57861328125,
-    "load_after": 15.6923828125,
-    "seconds": 6.497709000017494,
+    "load_before": 5.55712890625,
+    "load_after": 5.55712890625,
+    "seconds": 3.0645470418967307,
     "torch": "2.15.0",
     "training_running": {
      "at_start": false,

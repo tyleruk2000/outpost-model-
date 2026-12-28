@@ -410,7 +410,7 @@ to Train with the dataset, that tokeniser, the Tiny preset, the seed and the ste
 in (call: 2,000 for the fixed form, 6,000 for the varying form, from probes 2, 4 and 5; at
 2,000 the varying form copied only 667 of 1,400 letters; **corrected in the review of phase 4**:
 Train's default learning rate taught the fixed form in 3 of 9 runs, so the link fills in a
-learning rate of 0.001 as well, and the varying form is not offered until it is measured). (Design review, 28 December
+learning rate of 0.001 as well; the varying form, measured there, keeps 6,000 updates at 0.001). (Design review, 28 December
 2026: the draft made no tokeniser. Train's form offers only tokenisers that are ready on
 the chosen dataset (`TrainForm.tsx`), and a BPE tokeniser fitted on this text would merge
 letters into pieces, so pairs would no longer line up letter for letter; the form reads
@@ -1217,7 +1217,7 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      240 s limit). That meets the criterion, so **the link now fills in 2,000 updates at a
      learning rate of 0.001** (`copying.SUGGESTED`), and the page prints the lab's own counts
      (`copying.TRIES`: 5 of 5 at 0.001; 3 of 9 at 0.003, whose failures copy nothing, newline or
-     not). The trained fixture and the slow test are remade with the suggestion: same pattern as
+     not; the 3 that learnt were counted with the old pairs, and passed 50 of 50 even so). The trained fixture and the slow test are remade with the suggestion: same pattern as
      the worked example, now at position 4 (residual mean 1.000 at the changed letter after the
      embeddings and at the last position after blocks 0 and 1; block 0 head 1 1.003; probe 1.000
      at the changed letter, 0.89 at letter 5 after block 0 where copying restores 0.000; control
@@ -1231,10 +1231,14 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      against the suggestion (from the run's own record: `trained_with`), that such runs kept a
      validation loss near 2.94, that its maps show nothing about how the task is done, and why
      the probe still names the letter at its own position.
-   - **The varying form is off the page** until it is measured the same way: the server still
-     writes it (and names a run trained on it), but the Form choice is gone. The builder's one
-     varying run (6,000 updates at 0.003, seed 0) passed 0 of 50 with the old pairs, which lacked
-     the newline, so it says nothing either way.
+   - **The varying form, measured the same way** with the fixed pairs: 6,000 updates at 0.001,
+     seeds 0 to 4 (text seed = run seed), all learnt: 50 of 50 usable each, validation loss
+     1.924, 1.865, 1.905, 1.879, 1.834, training 2.0 to 3.5 minutes at load 4 to 13 (a quiet
+     spell), the average about 4 s. So the link fills in 6,000 updates at 0.001 for it, and the
+     page prints 5 of 5. It was not tried at 0.003 with the pairs as they are now; the builder's
+     one varying run (6,000 updates at 0.003, seed 0) passed 0 of 50 with the old pairs, which
+     lacked the newline, so it says nothing either way. Its averaged maps and probe were not read
+     in this review (only the usable count), so nothing on the page describes them.
    - Also fixed: a probe scored on its own training pairs passed every test (a test now checks
      which rows each split reads, and a hand-worked accuracy); the seed's help said "no seed is
      better than another", untrue of training outcomes here.

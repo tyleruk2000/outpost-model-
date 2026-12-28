@@ -79,6 +79,8 @@ def test_the_dataset_route_makes_the_text_and_a_character_tokeniser_once(lab):
     made = first.json()
     assert made["title"] == copying.dataset_title("varying", 4) and made["lines"] == 20_000
     assert made["steps"] == 6_000 and made["made"] is True and made["seed"] == 4
+    # What Train's link fills in, and the lab's own count of runs it taught (review of phase 4).
+    assert made["learning_rate"] == 0.001 and made["tries"]["suggested"] == {"learnt": 5, "runs": 5}
     dataset = lab.client.get(f"/api/datasets/{made['dataset_id']}").json()
     assert dataset["name"] == made["title"]
     again = lab.client.post(f"{PREFIX}/copying-dataset", json={"form": "varying", "seed": 4}).json()

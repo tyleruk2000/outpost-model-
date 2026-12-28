@@ -190,6 +190,18 @@ export const interventionsControls = {
     notMeasured: "A choice of what to draw; nothing is run again.",
     source: "web/src/features/interventions/RunsFlow.tsx SiteControls",
   },
+  "interventions.copying.form": {
+    kind: "setting",
+    label: "Form",
+    short: "Chooses which copying text Make the copying dataset writes: every line is some different letters, a bar, and the same letters again.",
+    choices: [["Fixed length", "Every line has 8 letters, so the letter to copy is always the same distance back."], ["Varying length", "4 to 12 letters, so the distance back changes from line to line."]],
+    defaultValue: "Fixed length",
+    defaultWhy: `${NO_REASON}`,
+    range: "The two forms the lab writes. The written pairs are the same for both: a newline, 8 letters, the bar and the first 3 letters again.",
+    term: "Copying task",
+    notMeasured: "A choice of text, not an amount.",
+    source: "server/modellab/interventions/copying.py copying_text, FORMS",
+  },
   "interventions.copying.seed": {
     kind: "setting",
     label: "Seed",
