@@ -18,6 +18,7 @@ import sys
 import time
 from pathlib import Path
 
+from modellab import paths
 from . import authored, evaluate, experiment, jobs
 from .store import TEST_READS, MAX_TEST_READS_BYTES
 
@@ -80,8 +81,8 @@ def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items
     return final
 
 
-DISTIL_RECORDED = Path(__file__).parents[3] / "web" / "src" / "features" / "distil" / "distilRecorded.json"
-STEPS_RECORDED = Path(__file__).parents[1] / "thinking" / "steps_recorded.json"
+DISTIL_RECORDED = paths.REPOSITORY / "web" / "src" / "features" / "distil" / "distilRecorded.json"
+STEPS_RECORDED = paths.PACKAGE / "thinking" / "steps_recorded.json"
 
 
 def measured_before() -> dict:
@@ -99,7 +100,7 @@ def measured_before() -> dict:
             "sums_recorded_at": sums["recorded_at"]}
 
 
-DEVELOPMENT = Path(__file__).parents[2] / "tests" / "fixtures" / "narrow" / "development.json"
+DEVELOPMENT = paths.SERVER / "tests" / "fixtures" / "narrow" / "development.json"
 
 
 def development_summary(development: dict) -> dict:
