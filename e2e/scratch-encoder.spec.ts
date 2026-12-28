@@ -341,6 +341,10 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
   expect(search.encoded_query?.coordinates).toHaveLength(32);
   const ranked = page.getByRole("table", { name: "Ranked passage scores" });
   await expect(ranked).toBeVisible();
+  // The steps this real encoder search ran (lab-e5i phase 6): the question encoded, then the passages.
+  await expect(page.getByRole("group", { name: /^The steps this search ran: one tab stop/ }).getByRole("button")).toHaveText([
+    /Open verified snapshot/, /Load encoder/, /Encode question/, /Encode passages.*8 passages, after the question/, /Score and rank/, /Fit passage map/]);
+  await expect(page.getByText(/The question is encoded first, then the passages, one after the other in the lab’s own process/)).toBeVisible();
   const source = examples.find(({ row }) => row.grade === 3)!;
   let chosen = "";
   let matched = 0;

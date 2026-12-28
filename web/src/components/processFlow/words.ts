@@ -36,7 +36,8 @@ export function figureValue(figure: Figure): string {
   const v = figure.value;
   if (v == null) return "not recorded";
   switch (figure.unit) {
-    case "ms": return `${formatNumber(v, { digits: 1 })} ms`;
+    // A measured time that rounds to 0.0 is not "0 ms".
+    case "ms": return v > 0 && v < 0.05 ? "under 0.1 ms" : `${formatNumber(v, { digits: 1 })} ms`;
     case "s": return `${formatNumber(v, { digits: 2 })} s`;
     case "bytes": return formatBytes(v);
     case "share": return formatPercent(v, { digits: 1 });

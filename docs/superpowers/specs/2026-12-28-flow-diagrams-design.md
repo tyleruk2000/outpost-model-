@@ -854,6 +854,60 @@ against a stand-in Ollama).
 6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the
    flow under the receipt; Vitest; end-to-end on the stand-in encoder's search if the
    suite has one, otherwise skipped with the reason.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Read in the code: one after the other.* Every path encodes the question first, then
+     the passages, never together. The scratch encoder: `dense.rank_dense` encodes the
+     question (one row), reports `encoding_question` done, then encodes the passages in
+     batches of up to 32 (`MAX_ENCODER_ROWS`), in the lab's own process. MiniLM:
+     `minilm_worker._run`, a separate process with `torch.set_num_threads(1)`, reads the
+     tokeniser's files, prepares the input, checks the weights (both checks' times are added
+     into `asset_verification_ms`), loads the model, encodes the question, then the passages;
+     scoring and the map run back in the lab. Word search encodes nothing: open the snapshot,
+     then `rank_bm25`. The page says so in one sentence above the flow.
+   - *Files.* `features/knowledge/searchFlow.ts` (`STEPS` per kind, `STEP_LABELS`, which the
+     receipt's timings table now also uses, `searchFlow`) and its test; `SearchRunFlow.tsx`
+     (the sentence, the flow and each step's detail: what that step of the code does) and its
+     test; drawn in "Search only" just above "Question-time measurements", which stays as it
+     was.
+   - *Boxes.* One for each step the receipt's kind runs, in the code's order, every one done
+     (a receipt is saved only for a finished search), one figure each: the step's time from
+     `timings`, measured ("not recorded" when null, as in a receipt older than the field).
+     Notes from the record: the passages counted, "n passages ranked of m" or the no-match
+     reason, the map's unavailable reason or "The question has no place on it". MiniLM's
+     worker steps carry the tag "in the MiniLM process". Edges: the chain, "then, one after
+     the other" from the question's box to the passages', and a long edge "the question's
+     vector" from the question's box past the passages' to the scoring (only that arrow into
+     the scoring is labelled, so its label is drawn). The total: `elapsed_ms` (measured; it
+     starts after the snapshot is opened) and the steps inside it added up (worked out), with
+     the note that the rest is work no step times (for MiniLM, such as starting its process:
+     the practice example's real MiniLM search took 4,120 ms against 256 ms of steps).
+   - *No plan, no live flow, no failed flow.* The live job names one coarse stage
+     (`running_minilm` covers six steps), and a search that fails or is stopped saves no
+     receipt; its job's error is shown by `WorkStatus` as before. So the flow is drawn only
+     from a saved receipt.
+   - *Fixture.* `server/tests/test_knowledge_search_fixture.py` writes `searchFixture.json`
+     through the real route (a word search, one matching nothing, a scratch encoder trained
+     for one step, the encoder given a blank question), cut to the fields the flow reads; the
+     code's own progress reports for an encoder search; and `minilm_order`, read from the
+     worker's source with `ast` (the worker needs the pinned runtime and weights, which a
+     fresh clone lacks). The drift test compares each receipt's timed steps, counts and
+     reasons, and the two orders. `MODELLAB_WRITE_SEARCH_FIXTURE` is described in
+     `scripts/environment_variables.py`. The web test also reads the MiniLM timings of the
+     practice example's real search.
+   - *Shared component (small).* `words.ts`: a measured time above 0 and below 0.05 ms reads
+     "under 0.1 ms", not "0 ms" (word search's steps take tenths of a millisecond).
+   - *Found by screenshots.* Two labelled arrows into the scoring drew neither label: the
+     passages' count moved to their box. A total of 4,120 ms beside boxes summing 256 ms read
+     as an error: the steps added up and the note were added. At twice the text size the
+     search form's question field (its own 20-character width) passed 390 px, before this
+     phase: the fields in `.kb-fields` may now shrink (`knowledge.css`).
+   - *Tests.* `searchFlow.test.ts` (8), `SearchRunFlow.test.tsx` (3), a `ProcessFlow` test of
+     "under 0.1 ms"; `e2e/knowledge-base.spec.ts` opens a word search's step by keyboard and
+     runs `flowFits`; `e2e/scratch-encoder.spec.ts` checks a real encoder search's six boxes
+     and the sentence; `e2e/wide-text.spec.ts` draws each kind (`knowledge-search-fixture.ts`
+     shows a real word search's receipt with the encoder kinds' recorded identities and
+     times). No MiniLM search runs end to end (it needs the optional runtime and weights).
 7. **Training run's loop** (design review, 28 December 2026). `trainingFlow.ts` from
    `run.phases` and the run's evaluation and checkpoint events, live and recorded, beside
    `WhereTimeGoes`; Vitest against the runs fixtures; one end-to-end step on the e2e
@@ -938,7 +992,8 @@ adopt it in their own phases once 1 is merged (and lanes once 4 is).
 - ~~Whether the gateway's steps' times can add up to more than `gateway_ms`~~: read in
   `core.py` by the review; only by rounding, up to 0.1 ms a term.
 - ~~The largest vote count~~: 5 (`VOTE_CHOICES`); evaluator rounds at most 4.
-- Whether the knowledge search encodes the question and the passages one after the other.
+- ~~Whether the knowledge search encodes the question and the passages one after the other~~:
+  it does, question first, on every path (phase 6's as-built notes).
 - ~~`dagre-d3-es`'s size and licence~~: MIT, sizes under "Why not a library". `elkjs`'s
   is not read (it is not installed: `package.json` removes it).
 - How long a redraw of 40 boxes takes in the browser; phase 1 measures it.

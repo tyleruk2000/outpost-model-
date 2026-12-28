@@ -52,6 +52,12 @@ describe("states and words", () => {
     expect(table()).toHaveTextContent("a fourth: 1");
   });
 
+  it("says a measured time under 0.05 ms as under 0.1 ms, never 0 ms", () => {
+    render(<ProcessFlow label="Short" record={recorded([node("a", { figures: [
+      { label: "time", value: 0.03, unit: "ms", basis: "measured" }, { label: "zero", value: 0, unit: "ms", basis: "measured" }] })], [])} />);
+    expect(screen.getByRole("button", { name: /Step a/ })).toHaveAccessibleName(/time: under 0\.1 ms; zero: 0 ms\./);
+  });
+
   it("says a score (a logit, a margin) with its sign and two places", () => {
     render(<ProcessFlow label="Scores" record={recorded([node("a", { figures: [
       { label: "logit difference", value: 8.9213, unit: "score", basis: "measured" },
