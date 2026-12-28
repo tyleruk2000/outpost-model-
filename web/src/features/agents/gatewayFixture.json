@@ -202,10 +202,10 @@
   "no_route": {
    "status": 409,
    "headers": {
-    "x-gateway-request": "g-20261227-0001",
+    "x-gateway-request": "g-20261228-0001",
     "x-gateway-cache": "off",
     "x-gateway-attempts": "0",
-    "x-gateway-ms": "0.4"
+    "x-gateway-ms": "7.0"
    },
    "body": {
     "error": {
@@ -218,11 +218,11 @@
   "miss": {
    "status": 200,
    "headers": {
-    "x-gateway-request": "g-20261227-0002",
+    "x-gateway-request": "g-20261228-0002",
     "x-gateway-cache": "miss",
     "x-gateway-model": "qwen3:1.7b",
     "x-gateway-attempts": "1",
-    "x-gateway-ms": "2.3"
+    "x-gateway-ms": "3.2"
    },
    "body": {
     "model": "qwen3:1.7b",
@@ -245,11 +245,11 @@
   "hit": {
    "status": 200,
    "headers": {
-    "x-gateway-request": "g-20261227-0003",
+    "x-gateway-request": "g-20261228-0003",
     "x-gateway-cache": "hit",
     "x-gateway-model": "qwen3:1.7b",
     "x-gateway-attempts": "0",
-    "x-gateway-ms": "0.3"
+    "x-gateway-ms": "0.4"
    },
    "body": {
     "model": "qwen3:1.7b",
@@ -272,11 +272,11 @@
   "one_space": {
    "status": 200,
    "headers": {
-    "x-gateway-request": "g-20261227-0004",
+    "x-gateway-request": "g-20261228-0004",
     "x-gateway-cache": "miss",
     "x-gateway-model": "qwen3:1.7b",
     "x-gateway-attempts": "1",
-    "x-gateway-ms": "1.9"
+    "x-gateway-ms": "2.6"
    },
    "body": {
     "model": "qwen3:1.7b",
@@ -299,7 +299,7 @@
   "limited": {
    "status": 429,
    "headers": {
-    "x-gateway-request": "g-20261227-0005",
+    "x-gateway-request": "g-20261228-0005",
     "x-gateway-cache": "off",
     "x-gateway-attempts": "0",
     "x-gateway-ms": "0.1",
@@ -316,10 +316,10 @@
   "refused_field": {
    "status": 422,
    "headers": {
-    "x-gateway-request": "g-20261227-0006",
+    "x-gateway-request": "g-20261228-0006",
     "x-gateway-cache": "off",
     "x-gateway-attempts": "0",
-    "x-gateway-ms": "0.0"
+    "x-gateway-ms": "0.1"
    },
    "body": {
     "error": {
@@ -332,10 +332,10 @@
   "off_route": {
    "status": 422,
    "headers": {
-    "x-gateway-request": "g-20261227-0007",
+    "x-gateway-request": "g-20261228-0007",
     "x-gateway-cache": "off",
     "x-gateway-attempts": "0",
-    "x-gateway-ms": "0.0"
+    "x-gateway-ms": "0.1"
    },
    "body": {
     "error": {
@@ -348,11 +348,11 @@
   "skip": {
    "status": 200,
    "headers": {
-    "x-gateway-request": "g-20261227-0008",
+    "x-gateway-request": "g-20261228-0008",
     "x-gateway-cache": "skip",
     "x-gateway-model": "qwen3:1.7b",
     "x-gateway-attempts": "1",
-    "x-gateway-ms": "0.9"
+    "x-gateway-ms": "1.8"
    },
    "body": {
     "model": "qwen3:1.7b",
@@ -375,11 +375,11 @@
   "fallback": {
    "status": 200,
    "headers": {
-    "x-gateway-request": "g-20261227-0009",
+    "x-gateway-request": "g-20261228-0009",
     "x-gateway-cache": "miss",
     "x-gateway-model": "qwen3:0.6b",
     "x-gateway-attempts": "2",
-    "x-gateway-ms": "2.5"
+    "x-gateway-ms": "4.3"
    },
    "body": {
     "model": "qwen3:0.6b",
@@ -402,10 +402,10 @@
   "failed": {
    "status": 502,
    "headers": {
-    "x-gateway-request": "g-20261227-0010",
+    "x-gateway-request": "g-20261228-0010",
     "x-gateway-cache": "miss",
     "x-gateway-attempts": "2",
-    "x-gateway-ms": "1.8"
+    "x-gateway-ms": "2.5"
    },
    "body": {
     "error": {
@@ -420,8 +420,8 @@
   "requests": [
    {
     "v": 1,
-    "id": "g-20261227-0010",
-    "at": "2026-12-27T02:28:23.654Z",
+    "id": "g-20261228-0010",
+    "at": "2026-12-28T03:08:36.382Z",
     "caller": "other-script",
     "source": "front_door",
     "from": "network",
@@ -440,7 +440,7 @@
     },
     "retry_after": null,
     "cache": "miss",
-    "gateway_ms": 1.8,
+    "gateway_ms": 2.5,
     "check_ms": 0.1,
     "lookup_ms": 0.0,
     "attempts": [
@@ -450,10 +450,10 @@
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "limit_s": 20,
       "started_ms": 0.1,
-      "ended_ms": 1.1,
+      "ended_ms": 1.4,
       "ended": "server_error",
       "status": 500,
-      "wall_ms": 0.2,
+      "wall_ms": 0.3,
       "usage": null,
       "timings_ns": null,
       "done_reason": null,
@@ -467,8 +467,8 @@
       "model": "qwen3:0.6b",
       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "limit_s": 20,
-      "started_ms": 1.1,
-      "ended_ms": 1.8,
+      "started_ms": 1.4,
+      "ended_ms": 2.5,
       "ended": "server_error",
       "status": 500,
       "wall_ms": 0.2,
@@ -486,8 +486,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0009",
-    "at": "2026-12-27T02:28:23.650Z",
+    "id": "g-20261228-0009",
+    "at": "2026-12-28T03:08:36.365Z",
     "caller": "my-script",
     "source": "front_door",
     "from": "network",
@@ -499,14 +499,14 @@
     "model_asked": "qwen3:1.7b",
     "model_answered": "qwen3:0.6b",
     "bucket": {
-     "before": 2.0,
-     "after": 1.0,
+     "before": 2.001,
+     "after": 1.001,
      "capacity": 3,
      "refill_seconds": 10
     },
     "retry_after": null,
     "cache": "miss",
-    "gateway_ms": 2.5,
+    "gateway_ms": 4.3,
     "check_ms": 0.1,
     "lookup_ms": 0.0,
     "attempts": [
@@ -516,7 +516,7 @@
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "limit_s": 20,
       "started_ms": 0.1,
-      "ended_ms": 0.9,
+      "ended_ms": 1.5,
       "ended": "timed_out",
       "status": null,
       "wall_ms": 0.2,
@@ -533,11 +533,11 @@
       "model": "qwen3:0.6b",
       "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "limit_s": 20,
-      "started_ms": 0.9,
-      "ended_ms": 1.7,
+      "started_ms": 1.5,
+      "ended_ms": 2.7,
       "ended": "ok",
       "status": 200,
-      "wall_ms": 0.2,
+      "wall_ms": 0.3,
       "usage": {
        "prompt_eval_count": 61,
        "prompt_eval_cached_count": 0,
@@ -566,8 +566,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0008",
-    "at": "2026-12-27T02:28:23.647Z",
+    "id": "g-20261228-0008",
+    "at": "2026-12-28T03:08:36.359Z",
     "caller": "my-script",
     "source": "front_door",
     "from": "network",
@@ -586,8 +586,8 @@
     },
     "retry_after": null,
     "cache": "skip",
-    "gateway_ms": 0.9,
-    "check_ms": 0.0,
+    "gateway_ms": 1.8,
+    "check_ms": 0.1,
     "lookup_ms": null,
     "attempts": [
      {
@@ -596,10 +596,10 @@
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "limit_s": 20,
       "started_ms": 0.1,
-      "ended_ms": 0.9,
+      "ended_ms": 1.8,
       "ended": "ok",
       "status": 200,
-      "wall_ms": 0.2,
+      "wall_ms": 0.3,
       "usage": {
        "prompt_eval_count": 61,
        "prompt_eval_cached_count": 0,
@@ -628,8 +628,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0007",
-    "at": "2026-12-27T02:28:23.645Z",
+    "id": "g-20261228-0007",
+    "at": "2026-12-28T03:08:36.329Z",
     "caller": "my-script",
     "source": "front_door",
     "from": "network",
@@ -643,8 +643,8 @@
     "bucket": null,
     "retry_after": null,
     "cache": null,
-    "gateway_ms": 0.0,
-    "check_ms": 0.0,
+    "gateway_ms": 0.1,
+    "check_ms": 0.1,
     "lookup_ms": null,
     "attempts": [],
     "check": null,
@@ -652,8 +652,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0006",
-    "at": "2026-12-27T02:28:23.643Z",
+    "id": "g-20261228-0006",
+    "at": "2026-12-28T03:08:36.321Z",
     "caller": "my-script",
     "source": "front_door",
     "from": "network",
@@ -667,7 +667,7 @@
     "bucket": null,
     "retry_after": null,
     "cache": null,
-    "gateway_ms": 0.0,
+    "gateway_ms": 0.1,
     "check_ms": 0.0,
     "lookup_ms": null,
     "attempts": [],
@@ -676,8 +676,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0005",
-    "at": "2026-12-27T02:28:23.641Z",
+    "id": "g-20261228-0005",
+    "at": "2026-12-28T03:08:36.318Z",
     "caller": "page",
     "source": "page",
     "from": "network",
@@ -689,8 +689,8 @@
     "model_asked": "qwen3:1.7b",
     "model_answered": null,
     "bucket": {
-     "before": 0.001,
-     "after": 0.001,
+     "before": 0.002,
+     "after": 0.002,
      "capacity": 3,
      "refill_seconds": 10
     },
@@ -705,8 +705,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0004",
-    "at": "2026-12-27T02:28:23.637Z",
+    "id": "g-20261228-0004",
+    "at": "2026-12-28T03:08:36.310Z",
     "caller": "page",
     "source": "page",
     "from": "network",
@@ -725,8 +725,8 @@
     },
     "retry_after": null,
     "cache": "miss",
-    "gateway_ms": 1.9,
-    "check_ms": 0.0,
+    "gateway_ms": 2.6,
+    "check_ms": 0.1,
     "lookup_ms": 0.0,
     "attempts": [
      {
@@ -735,10 +735,10 @@
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "limit_s": 20,
       "started_ms": 0.1,
-      "ended_ms": 0.9,
+      "ended_ms": 1.4,
       "ended": "ok",
       "status": 200,
-      "wall_ms": 0.2,
+      "wall_ms": 0.3,
       "usage": {
        "prompt_eval_count": 61,
        "prompt_eval_cached_count": 0,
@@ -767,8 +767,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0003",
-    "at": "2026-12-27T02:28:23.635Z",
+    "id": "g-20261228-0003",
+    "at": "2026-12-28T03:08:36.306Z",
     "caller": "page",
     "source": "page",
     "from": "network",
@@ -780,16 +780,16 @@
     "model_asked": "qwen3:1.7b",
     "model_answered": "qwen3:1.7b",
     "bucket": {
-     "before": 2.0,
-     "after": 1.0,
+     "before": 2.001,
+     "after": 1.001,
      "capacity": 3,
      "refill_seconds": 10
     },
     "retry_after": null,
     "cache": "hit",
-    "gateway_ms": 0.3,
+    "gateway_ms": 0.4,
     "check_ms": 0.1,
-    "lookup_ms": 0.2,
+    "lookup_ms": 0.3,
     "attempts": [],
     "check": {
      "rule": {
@@ -801,8 +801,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0002",
-    "at": "2026-12-27T02:28:23.631Z",
+    "id": "g-20261228-0002",
+    "at": "2026-12-28T03:08:36.299Z",
     "caller": "page",
     "source": "page",
     "from": "network",
@@ -821,8 +821,8 @@
     },
     "retry_after": null,
     "cache": "miss",
-    "gateway_ms": 2.3,
-    "check_ms": 0.1,
+    "gateway_ms": 3.2,
+    "check_ms": 0.2,
     "lookup_ms": 0.0,
     "attempts": [
      {
@@ -830,11 +830,11 @@
       "model": "qwen3:1.7b",
       "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "limit_s": 20,
-      "started_ms": 0.1,
-      "ended_ms": 1.2,
+      "started_ms": 0.2,
+      "ended_ms": 1.8,
       "ended": "ok",
       "status": 200,
-      "wall_ms": 0.4,
+      "wall_ms": 0.5,
       "usage": {
        "prompt_eval_count": 61,
        "prompt_eval_cached_count": 0,
@@ -863,8 +863,8 @@
    },
    {
     "v": 1,
-    "id": "g-20261227-0001",
-    "at": "2026-12-27T02:28:23.625Z",
+    "id": "g-20261228-0001",
+    "at": "2026-12-28T03:08:36.250Z",
     "caller": "page",
     "source": "page",
     "from": "network",
@@ -878,8 +878,8 @@
     "bucket": null,
     "retry_after": null,
     "cache": null,
-    "gateway_ms": 0.4,
-    "check_ms": 0.3,
+    "gateway_ms": 7.0,
+    "check_ms": 7.0,
     "lookup_ms": null,
     "attempts": [],
     "check": null,
@@ -893,8 +893,8 @@
  "request_miss": {
   "request": {
    "v": 1,
-   "id": "g-20261227-0002",
-   "at": "2026-12-27T02:28:23.631Z",
+   "id": "g-20261228-0002",
+   "at": "2026-12-28T03:08:36.299Z",
    "caller": "page",
    "source": "page",
    "from": "network",
@@ -913,8 +913,8 @@
    },
    "retry_after": null,
    "cache": "miss",
-   "gateway_ms": 2.3,
-   "check_ms": 0.1,
+   "gateway_ms": 3.2,
+   "check_ms": 0.2,
    "lookup_ms": 0.0,
    "attempts": [
     {
@@ -922,11 +922,11 @@
      "model": "qwen3:1.7b",
      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      "limit_s": 20,
-     "started_ms": 0.1,
-     "ended_ms": 1.2,
+     "started_ms": 0.2,
+     "ended_ms": 1.8,
      "ended": "ok",
      "status": 200,
-     "wall_ms": 0.4,
+     "wall_ms": 0.5,
      "usage": {
       "prompt_eval_count": 61,
       "prompt_eval_cached_count": 0,
@@ -963,8 +963,8 @@
  "request_fallback": {
   "request": {
    "v": 1,
-   "id": "g-20261227-0009",
-   "at": "2026-12-27T02:28:23.650Z",
+   "id": "g-20261228-0009",
+   "at": "2026-12-28T03:08:36.365Z",
    "caller": "my-script",
    "source": "front_door",
    "from": "network",
@@ -976,14 +976,14 @@
    "model_asked": "qwen3:1.7b",
    "model_answered": "qwen3:0.6b",
    "bucket": {
-    "before": 2.0,
-    "after": 1.0,
+    "before": 2.001,
+    "after": 1.001,
     "capacity": 3,
     "refill_seconds": 10
    },
    "retry_after": null,
    "cache": "miss",
-   "gateway_ms": 2.5,
+   "gateway_ms": 4.3,
    "check_ms": 0.1,
    "lookup_ms": 0.0,
    "attempts": [
@@ -993,7 +993,7 @@
      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      "limit_s": 20,
      "started_ms": 0.1,
-     "ended_ms": 0.9,
+     "ended_ms": 1.5,
      "ended": "timed_out",
      "status": null,
      "wall_ms": 0.2,
@@ -1010,11 +1010,11 @@
      "model": "qwen3:0.6b",
      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
      "limit_s": 20,
-     "started_ms": 0.9,
-     "ended_ms": 1.7,
+     "started_ms": 1.5,
+     "ended_ms": 2.7,
      "ended": "ok",
      "status": 200,
-     "wall_ms": 0.2,
+     "wall_ms": 0.3,
      "usage": {
       "prompt_eval_count": 61,
       "prompt_eval_cached_count": 0,
@@ -1065,8 +1065,8 @@
     "request_sha256": "991dc23366fc89ac3e74a4d317c64bed7163179b8e2b8680ffacfbbc389cbed0",
     "reply_sha256": "688db9d761ddecf3fba850a41f28403dcc42b082088a534d55990e49b90579b4",
     "size": 364,
-    "created": 1798338503.652062,
-    "expires": 1798339103.652062,
+    "created": 1798427316.36818,
+    "expires": 1798427916.36818,
     "hits": 0,
     "last_hit": null,
     "expired": false,
@@ -1079,8 +1079,8 @@
     "request_sha256": "a90e336aa098ae2617b5999edb00117d5351c7464fd5f9fad162d8cc35d74b30",
     "reply_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a",
     "size": 364,
-    "created": 1798338503.638869,
-    "expires": 1798339103.638869,
+    "created": 1798427316.312115,
+    "expires": 1798427916.312115,
     "hits": 0,
     "last_hit": null,
     "expired": false,
@@ -1093,10 +1093,10 @@
     "request_sha256": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
     "reply_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a",
     "size": 364,
-    "created": 1798338503.632482,
-    "expires": 1798339103.632482,
+    "created": 1798427316.3014011,
+    "expires": 1798427916.3014011,
     "hits": 1,
-    "last_hit": 1798338503.635925,
+    "last_hit": 1798427316.306578,
     "expired": false,
     "routed": true
    }
@@ -1111,7 +1111,7 @@
  "experiments": {
   "cache": {
    "v": 1,
-   "id": "e-20261227-022823671-5994a1",
+   "id": "e-20261228-030836538-8e829d",
    "kind": "cache",
    "options": {},
    "settings": {
@@ -1140,41 +1140,41 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.671Z",
-   "ended_at": "2026-12-27T02:28:23.679Z",
+   "started_at": "2026-12-28T03:08:36.538Z",
+   "ended_at": "2026-12-28T03:08:36.555Z",
    "steps": [
     {
      "role": "miss",
-     "request": "g-20261227-0011"
+     "request": "g-20261228-0011"
     },
     {
      "role": "hit",
-     "request": "g-20261227-0012"
+     "request": "g-20261228-0012"
     },
     {
      "role": "hit",
-     "request": "g-20261227-0013"
+     "request": "g-20261228-0013"
     },
     {
      "role": "hit",
-     "request": "g-20261227-0014"
+     "request": "g-20261228-0014"
     },
     {
      "role": "hit",
-     "request": "g-20261227-0015"
+     "request": "g-20261228-0015"
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "miss",
-      "request": "g-20261227-0011",
+      "request": "g-20261228-0011",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "miss",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 2.7,
+      "gateway_ms": 8.7,
       "lookup_ms": 0.0,
       "check": {
        "rule": {
@@ -1190,10 +1190,10 @@
         "model": "qwen3:1.7b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 1.7,
+        "ended_ms": 1.6,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.4,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1205,74 +1205,74 @@
      },
      {
       "role": "hit",
-      "request": "g-20261227-0012",
+      "request": "g-20261228-0012",
       "outcome": "cached",
       "status": 200,
       "error": null,
       "cache": "hit",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 0.2,
+      "gateway_ms": 0.4,
+      "lookup_ms": 0.3,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0013",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.7,
+      "lookup_ms": 0.4,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0014",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.4,
+      "lookup_ms": 0.3,
+      "check": {
+       "rule": {
+        "number": 24
+       },
+       "passed": true
+      },
+      "bucket": null,
+      "retry_after": null,
+      "attempts": []
+     },
+     {
+      "role": "hit",
+      "request": "g-20261228-0015",
+      "outcome": "cached",
+      "status": 200,
+      "error": null,
+      "cache": "hit",
+      "model_answered": "qwen3:1.7b",
+      "gateway_ms": 0.3,
       "lookup_ms": 0.2,
-      "check": {
-       "rule": {
-        "number": 24
-       },
-       "passed": true
-      },
-      "bucket": null,
-      "retry_after": null,
-      "attempts": []
-     },
-     {
-      "role": "hit",
-      "request": "g-20261227-0013",
-      "outcome": "cached",
-      "status": 200,
-      "error": null,
-      "cache": "hit",
-      "model_answered": "qwen3:1.7b",
-      "gateway_ms": 0.2,
-      "lookup_ms": 0.1,
-      "check": {
-       "rule": {
-        "number": 24
-       },
-       "passed": true
-      },
-      "bucket": null,
-      "retry_after": null,
-      "attempts": []
-     },
-     {
-      "role": "hit",
-      "request": "g-20261227-0014",
-      "outcome": "cached",
-      "status": 200,
-      "error": null,
-      "cache": "hit",
-      "model_answered": "qwen3:1.7b",
-      "gateway_ms": 0.2,
-      "lookup_ms": 0.1,
-      "check": {
-       "rule": {
-        "number": 24
-       },
-       "passed": true
-      },
-      "bucket": null,
-      "retry_after": null,
-      "attempts": []
-     },
-     {
-      "role": "hit",
-      "request": "g-20261227-0015",
-      "outcome": "cached",
-      "status": 200,
-      "error": null,
-      "cache": "hit",
-      "model_answered": "qwen3:1.7b",
-      "gateway_ms": 0.2,
-      "lookup_ms": 0.1,
       "check": {
        "rule": {
         "number": 24
@@ -1290,12 +1290,12 @@
      "total_duration": 1790000000,
      "attempts": 1
     },
-    "miss_ms": 2.7,
+    "miss_ms": 8.7,
     "hit_ms": [
-     0.2,
-     0.2,
-     0.2,
-     0.2
+     0.4,
+     0.7,
+     0.4,
+     0.3
     ],
     "hit_median_ms": null,
     "estimated_not_spent": {
@@ -1311,7 +1311,7 @@
   },
   "burst": {
    "v": 1,
-   "id": "e-20261227-022823706-ac482f",
+   "id": "e-20261228-030836584-b8d956",
    "kind": "burst",
    "options": {
     "size": 8
@@ -1342,69 +1342,69 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.706Z",
-   "ended_at": "2026-12-27T02:28:23.715Z",
+   "started_at": "2026-12-28T03:08:36.584Z",
+   "ended_at": "2026-12-28T03:08:36.646Z",
    "steps": [
     {
      "role": "burst",
-     "request": "g-20261227-0019",
-     "k": 4,
-     "offset_ms": 1.068
-    },
-    {
-     "role": "burst",
-     "request": "g-20261227-0023",
-     "k": 5,
-     "offset_ms": 1.247
-    },
-    {
-     "role": "burst",
-     "request": "g-20261227-0021",
-     "k": 6,
-     "offset_ms": 1.193
-    },
-    {
-     "role": "burst",
-     "request": "g-20261227-0022",
-     "k": 7,
-     "offset_ms": 1.215
-    },
-    {
-     "role": "burst",
-     "request": "g-20261227-0020",
+     "request": "g-20261228-0019",
      "k": 1,
-     "offset_ms": 1.169
+     "offset_ms": 2.208
     },
     {
      "role": "burst",
-     "request": "g-20261227-0016",
+     "request": "g-20261228-0020",
+     "k": 3,
+     "offset_ms": 2.504
+    },
+    {
+     "role": "burst",
+     "request": "g-20261228-0021",
+     "k": 7,
+     "offset_ms": 2.733
+    },
+    {
+     "role": "burst",
+     "request": "g-20261228-0022",
+     "k": 4,
+     "offset_ms": 2.811
+    },
+    {
+     "role": "burst",
+     "request": "g-20261228-0023",
+     "k": 5,
+     "offset_ms": 2.657
+    },
+    {
+     "role": "burst",
+     "request": "g-20261228-0016",
      "k": 8,
      "offset_ms": 0.0
     },
     {
      "role": "burst",
-     "request": "g-20261227-0017",
+     "request": "g-20261228-0017",
      "k": 2,
-     "offset_ms": 0.402
+     "offset_ms": 0.885
     },
     {
      "role": "burst",
-     "request": "g-20261227-0018",
-     "k": 3,
-     "offset_ms": 0.802
+     "request": "g-20261228-0018",
+     "k": 6,
+     "offset_ms": 1.707
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "burst",
-      "request": "g-20261227-0016",
+      "request": "g-20261228-0016",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 3.6,
+      "gateway_ms": 18.9,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1425,10 +1425,10 @@
         "model": "qwen3:1.7b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 3.6,
+        "ended_ms": 18.8,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.4,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1442,13 +1442,13 @@
      },
      {
       "role": "burst",
-      "request": "g-20261227-0017",
+      "request": "g-20261228-0017",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 5.5,
+      "gateway_ms": 42.0,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1468,11 +1468,11 @@
         "n": 1,
         "model": "qwen3:1.7b",
         "limit_s": 20,
-        "started_ms": 0.1,
-        "ended_ms": 5.5,
+        "started_ms": 0.2,
+        "ended_ms": 41.9,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.3,
+        "wall_ms": 0.5,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1482,21 +1482,21 @@
        }
       ],
       "k": 2,
-      "offset_ms": 0.402
+      "offset_ms": 0.885
      },
      {
       "role": "burst",
-      "request": "g-20261227-0018",
+      "request": "g-20261228-0018",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 5.9,
+      "gateway_ms": 56.2,
       "lookup_ms": null,
       "check": {
        "rule": {
-        "number": 25.5
+        "number": 27.0
        },
        "passed": false
       },
@@ -1512,8 +1512,8 @@
         "n": 1,
         "model": "qwen3:1.7b",
         "limit_s": 20,
-        "started_ms": 0.0,
-        "ended_ms": 5.8,
+        "started_ms": 0.1,
+        "ended_ms": 56.1,
         "ended": "ok",
         "status": 200,
         "wall_ms": 0.2,
@@ -1525,12 +1525,12 @@
         "eval_duration": 1600000000
        }
       ],
-      "k": 3,
-      "offset_ms": 0.802
+      "k": 6,
+      "offset_ms": 1.707
      },
      {
       "role": "burst",
-      "request": "g-20261227-0019",
+      "request": "g-20261228-0019",
       "outcome": "limited",
       "status": 429,
       "error": "gateway_limited",
@@ -1547,40 +1547,18 @@
       },
       "retry_after": 10,
       "attempts": [],
-      "k": 4,
-      "offset_ms": 1.068
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0020",
-      "outcome": "limited",
-      "status": 429,
-      "error": "gateway_limited",
-      "cache": null,
-      "model_answered": null,
-      "gateway_ms": 1.4,
-      "lookup_ms": null,
-      "check": null,
-      "bucket": {
-       "before": 0.0,
-       "after": 0.0,
-       "capacity": 3,
-       "refill_seconds": 10
-      },
-      "retry_after": 10,
-      "attempts": [],
       "k": 1,
-      "offset_ms": 1.169
+      "offset_ms": 2.208
      },
      {
       "role": "burst",
-      "request": "g-20261227-0021",
+      "request": "g-20261228-0020",
       "outcome": "limited",
       "status": 429,
       "error": "gateway_limited",
       "cache": null,
       "model_answered": null,
-      "gateway_ms": 1.5,
+      "gateway_ms": 0.7,
       "lookup_ms": null,
       "check": null,
       "bucket": {
@@ -1591,52 +1569,74 @@
       },
       "retry_after": 10,
       "attempts": [],
-      "k": 6,
-      "offset_ms": 1.193
+      "k": 3,
+      "offset_ms": 2.504
      },
      {
       "role": "burst",
-      "request": "g-20261227-0022",
+      "request": "g-20261228-0023",
       "outcome": "limited",
       "status": 429,
       "error": "gateway_limited",
       "cache": null,
       "model_answered": null,
-      "gateway_ms": 1.6,
+      "gateway_ms": 15.6,
       "lookup_ms": null,
       "check": null,
       "bucket": {
-       "before": 0.0,
-       "after": 0.0,
-       "capacity": 3,
-       "refill_seconds": 10
-      },
-      "retry_after": 10,
-      "attempts": [],
-      "k": 7,
-      "offset_ms": 1.215
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0023",
-      "outcome": "limited",
-      "status": 429,
-      "error": "gateway_limited",
-      "cache": null,
-      "model_answered": null,
-      "gateway_ms": 1.7,
-      "lookup_ms": null,
-      "check": null,
-      "bucket": {
-       "before": 0.0,
-       "after": 0.0,
+       "before": 0.002,
+       "after": 0.002,
        "capacity": 3,
        "refill_seconds": 10
       },
       "retry_after": 10,
       "attempts": [],
       "k": 5,
-      "offset_ms": 1.247
+      "offset_ms": 2.657
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0021",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 14.1,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.002,
+       "after": 0.002,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 7,
+      "offset_ms": 2.733
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0022",
+      "outcome": "limited",
+      "status": 429,
+      "error": "gateway_limited",
+      "cache": null,
+      "model_answered": null,
+      "gateway_ms": 15.0,
+      "lookup_ms": null,
+      "check": null,
+      "bucket": {
+       "before": 0.002,
+       "after": 0.002,
+       "capacity": 3,
+       "refill_seconds": 10
+      },
+      "retry_after": 10,
+      "attempts": [],
+      "k": 4,
+      "offset_ms": 2.811
      }
     ],
     "spent": {
@@ -1647,14 +1647,14 @@
     },
     "size": 8,
     "outcomes": {
-     "limited": 5,
-     "answered": 3
+     "answered": 3,
+     "limited": 5
     },
     "admitted": 3,
     "limited": 5,
     "parallel": {
-     "span_ms": 6.5,
-     "attempt_ms_added": 0.7,
+     "span_ms": 57.7,
+     "attempt_ms_added": 1.1,
      "ollama_working_ns_added": 5070000000
     }
    },
@@ -1662,7 +1662,7 @@
   },
   "fallback_time": {
    "v": 1,
-   "id": "e-20261227-022823746-9929dc",
+   "id": "e-20261228-030836663-17fdef",
    "kind": "fallback",
    "options": {
     "failure": "time"
@@ -1693,29 +1693,29 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.746Z",
-   "ended_at": "2026-12-27T02:28:23.752Z",
+   "started_at": "2026-12-28T03:08:36.663Z",
+   "ended_at": "2026-12-28T03:08:36.675Z",
    "steps": [
     {
      "role": "direct_to_fallback",
-     "request": "g-20261227-0024"
+     "request": "g-20261228-0024"
     },
     {
      "role": "fallback",
-     "request": "g-20261227-0025"
+     "request": "g-20261228-0025"
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0024",
+      "request": "g-20261228-0024",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:0.6b",
-      "gateway_ms": 2.3,
+      "gateway_ms": 1.4,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1731,10 +1731,10 @@
         "model": "qwen3:0.6b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 2.2,
+        "ended_ms": 1.4,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.3,
+        "wall_ms": 0.4,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1746,13 +1746,13 @@
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0025",
+      "request": "g-20261228-0025",
       "outcome": "answered_by_fallback",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:0.6b",
-      "gateway_ms": 1.5,
+      "gateway_ms": 7.8,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1767,11 +1767,11 @@
         "n": 1,
         "model": "qwen3:1.7b",
         "limit_s": 1,
-        "started_ms": 0.1,
-        "ended_ms": 0.8,
+        "started_ms": 0.2,
+        "ended_ms": 3.1,
         "ended": "timed_out",
         "status": null,
-        "wall_ms": 0.2,
+        "wall_ms": 0.5,
         "prompt_eval_count": null,
         "eval_count": null,
         "total_duration": null,
@@ -1783,11 +1783,11 @@
         "n": 2,
         "model": "qwen3:0.6b",
         "limit_s": 20,
-        "started_ms": 0.8,
-        "ended_ms": 1.5,
+        "started_ms": 3.1,
+        "ended_ms": 7.7,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.6,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1808,16 +1808,16 @@
     "injected": null,
     "first_answered_in_time": false,
     "fell_back": true,
-    "time_lost_ms": 0.8,
+    "time_lost_ms": 3.1,
     "fallback_load_duration": 1200000,
-    "baseline_ms": 2.3,
-    "with_fallback_ms": 1.5
+    "baseline_ms": 1.4,
+    "with_fallback_ms": 7.8
    },
    "error": null
   },
   "fallback_in_time": {
    "v": 1,
-   "id": "e-20261227-022823777-c0c2a3",
+   "id": "e-20261228-030836721-4fe2d1",
    "kind": "fallback",
    "options": {
     "failure": "time"
@@ -1848,29 +1848,29 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.777Z",
-   "ended_at": "2026-12-27T02:28:23.783Z",
+   "started_at": "2026-12-28T03:08:36.721Z",
+   "ended_at": "2026-12-28T03:08:36.732Z",
    "steps": [
     {
      "role": "direct_to_fallback",
-     "request": "g-20261227-0026"
+     "request": "g-20261228-0026"
     },
     {
      "role": "fallback",
-     "request": "g-20261227-0027"
+     "request": "g-20261228-0027"
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0026",
+      "request": "g-20261228-0026",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:0.6b",
-      "gateway_ms": 2.0,
+      "gateway_ms": 3.2,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1886,10 +1886,10 @@
         "model": "qwen3:0.6b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 2.0,
+        "ended_ms": 3.2,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.4,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1901,13 +1901,13 @@
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0027",
+      "request": "g-20261228-0027",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 1.2,
+      "gateway_ms": 4.6,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -1923,10 +1923,10 @@
         "model": "qwen3:1.7b",
         "limit_s": 1,
         "started_ms": 0.1,
-        "ended_ms": 1.2,
+        "ended_ms": 4.5,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.6,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -1949,14 +1949,14 @@
     "fell_back": false,
     "time_lost_ms": null,
     "fallback_load_duration": null,
-    "baseline_ms": 2.0,
-    "with_fallback_ms": 1.2
+    "baseline_ms": 3.2,
+    "with_fallback_ms": 4.6
    },
    "error": null
   },
   "fallback_injected": {
    "v": 1,
-   "id": "e-20261227-022823816-5691e5",
+   "id": "e-20261228-030836777-26a25f",
    "kind": "fallback",
    "options": {
     "failure": "injected"
@@ -1987,29 +1987,29 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.816Z",
-   "ended_at": "2026-12-27T02:28:23.821Z",
+   "started_at": "2026-12-28T03:08:36.777Z",
+   "ended_at": "2026-12-28T03:08:36.796Z",
    "steps": [
     {
      "role": "direct_to_fallback",
-     "request": "g-20261227-0028"
+     "request": "g-20261228-0028"
     },
     {
      "role": "fallback",
-     "request": "g-20261227-0029"
+     "request": "g-20261228-0029"
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0028",
+      "request": "g-20261228-0028",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:0.6b",
-      "gateway_ms": 1.6,
+      "gateway_ms": 6.1,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -2025,10 +2025,10 @@
         "model": "qwen3:0.6b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 1.6,
+        "ended_ms": 6.1,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.3,
+        "wall_ms": 0.4,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -2040,13 +2040,13 @@
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0029",
+      "request": "g-20261228-0029",
       "outcome": "answered_by_fallback",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:0.6b",
-      "gateway_ms": 1.0,
+      "gateway_ms": 9.2,
       "lookup_ms": null,
       "check": {
        "rule": {
@@ -2061,8 +2061,8 @@
         "n": 1,
         "model": "qwen3:1.7b",
         "limit_s": 20,
-        "started_ms": 0.0,
-        "ended_ms": 0.1,
+        "started_ms": 5.7,
+        "ended_ms": 5.7,
         "ended": "injected",
         "status": null,
         "wall_ms": 0.0,
@@ -2077,11 +2077,11 @@
         "n": 2,
         "model": "qwen3:0.6b",
         "limit_s": 20,
-        "started_ms": 0.1,
-        "ended_ms": 1.0,
+        "started_ms": 5.7,
+        "ended_ms": 9.1,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.8,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -2102,16 +2102,16 @@
     "injected": "The lab refused this attempt itself, before sending it: no model was asked.",
     "first_answered_in_time": false,
     "fell_back": true,
-    "time_lost_ms": 0.1,
+    "time_lost_ms": 5.7,
     "fallback_load_duration": 1200000,
-    "baseline_ms": 1.6,
-    "with_fallback_ms": 1.0
+    "baseline_ms": 6.1,
+    "with_fallback_ms": 9.2
    },
    "error": null
   },
   "time_limit": {
    "v": 1,
-   "id": "e-20261227-022823852-c22303",
+   "id": "e-20261228-030836823-29ad0d",
    "kind": "time_limit",
    "options": {},
    "settings": {
@@ -2140,29 +2140,29 @@
     }
    },
    "state": "complete",
-   "started_at": "2026-12-27T02:28:23.853Z",
-   "ended_at": "2026-12-27T02:28:23.858Z",
+   "started_at": "2026-12-28T03:08:36.823Z",
+   "ended_at": "2026-12-28T03:08:36.842Z",
    "steps": [
     {
      "role": "long",
-     "request": "g-20261227-0030"
+     "request": "g-20261228-0030"
     },
     {
      "role": "probe",
-     "request": "g-20261227-0031"
+     "request": "g-20261228-0031"
     }
    ],
    "summary": {
     "rows": [
      {
       "role": "long",
-      "request": "g-20261227-0030",
+      "request": "g-20261228-0030",
       "outcome": "timed_out",
       "status": 504,
       "error": "gateway_timed_out",
       "cache": "skip",
       "model_answered": null,
-      "gateway_ms": 1.9,
+      "gateway_ms": 2.8,
       "lookup_ms": null,
       "check": null,
       "bucket": null,
@@ -2173,10 +2173,10 @@
         "model": "qwen3:1.7b",
         "limit_s": 3.0,
         "started_ms": 0.1,
-        "ended_ms": 1.9,
+        "ended_ms": 2.8,
         "ended": "timed_out",
         "status": null,
-        "wall_ms": 0.2,
+        "wall_ms": 0.3,
         "prompt_eval_count": null,
         "eval_count": null,
         "total_duration": null,
@@ -2188,13 +2188,13 @@
      },
      {
       "role": "probe",
-      "request": "g-20261227-0031",
+      "request": "g-20261228-0031",
       "outcome": "answered",
       "status": 200,
       "error": null,
       "cache": "skip",
       "model_answered": "qwen3:1.7b",
-      "gateway_ms": 1.4,
+      "gateway_ms": 1.3,
       "lookup_ms": null,
       "check": null,
       "bucket": null,
@@ -2205,10 +2205,10 @@
         "model": "qwen3:1.7b",
         "limit_s": 20,
         "started_ms": 0.1,
-        "ended_ms": 1.4,
+        "ended_ms": 1.3,
         "ended": "ok",
         "status": 200,
-        "wall_ms": 0.2,
+        "wall_ms": 0.3,
         "prompt_eval_count": 61,
         "eval_count": 14,
         "total_duration": 1790000000,
@@ -2226,10 +2226,10 @@
      "attempts": 2
     },
     "limit_s": 3.0,
-    "ended_ms": 1.9,
+    "ended_ms": 2.8,
     "ended": "timed_out",
     "timed_out": true,
-    "probe_wall_ms": 0.2,
+    "probe_wall_ms": 0.3,
     "probe_total_duration": 1790000000,
     "probe_load_duration": 1200000
    },
@@ -2240,7 +2240,7 @@
   "experiments": [
    {
     "v": 1,
-    "id": "e-20261227-022823852-c22303",
+    "id": "e-20261228-030836823-29ad0d",
     "kind": "time_limit",
     "options": {},
     "settings": {
@@ -2269,23 +2269,23 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.853Z",
-    "ended_at": "2026-12-27T02:28:23.858Z",
+    "started_at": "2026-12-28T03:08:36.823Z",
+    "ended_at": "2026-12-28T03:08:36.842Z",
     "steps": [
      {
       "role": "long",
-      "request": "g-20261227-0030"
+      "request": "g-20261228-0030"
      },
      {
       "role": "probe",
-      "request": "g-20261227-0031"
+      "request": "g-20261228-0031"
      }
     ],
     "error": null
    },
    {
     "v": 1,
-    "id": "e-20261227-022823816-5691e5",
+    "id": "e-20261228-030836777-26a25f",
     "kind": "fallback",
     "options": {
      "failure": "injected"
@@ -2316,23 +2316,23 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.816Z",
-    "ended_at": "2026-12-27T02:28:23.821Z",
+    "started_at": "2026-12-28T03:08:36.777Z",
+    "ended_at": "2026-12-28T03:08:36.796Z",
     "steps": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0028"
+      "request": "g-20261228-0028"
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0029"
+      "request": "g-20261228-0029"
      }
     ],
     "error": null
    },
    {
     "v": 1,
-    "id": "e-20261227-022823777-c0c2a3",
+    "id": "e-20261228-030836721-4fe2d1",
     "kind": "fallback",
     "options": {
      "failure": "time"
@@ -2363,23 +2363,23 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.777Z",
-    "ended_at": "2026-12-27T02:28:23.783Z",
+    "started_at": "2026-12-28T03:08:36.721Z",
+    "ended_at": "2026-12-28T03:08:36.732Z",
     "steps": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0026"
+      "request": "g-20261228-0026"
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0027"
+      "request": "g-20261228-0027"
      }
     ],
     "error": null
    },
    {
     "v": 1,
-    "id": "e-20261227-022823746-9929dc",
+    "id": "e-20261228-030836663-17fdef",
     "kind": "fallback",
     "options": {
      "failure": "time"
@@ -2410,23 +2410,23 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.746Z",
-    "ended_at": "2026-12-27T02:28:23.752Z",
+    "started_at": "2026-12-28T03:08:36.663Z",
+    "ended_at": "2026-12-28T03:08:36.675Z",
     "steps": [
      {
       "role": "direct_to_fallback",
-      "request": "g-20261227-0024"
+      "request": "g-20261228-0024"
      },
      {
       "role": "fallback",
-      "request": "g-20261227-0025"
+      "request": "g-20261228-0025"
      }
     ],
     "error": null
    },
    {
     "v": 1,
-    "id": "e-20261227-022823706-ac482f",
+    "id": "e-20261228-030836584-b8d956",
     "kind": "burst",
     "options": {
      "size": 8
@@ -2457,63 +2457,63 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.706Z",
-    "ended_at": "2026-12-27T02:28:23.715Z",
+    "started_at": "2026-12-28T03:08:36.584Z",
+    "ended_at": "2026-12-28T03:08:36.646Z",
     "steps": [
      {
       "role": "burst",
-      "request": "g-20261227-0019",
-      "k": 4,
-      "offset_ms": 1.068
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0023",
-      "k": 5,
-      "offset_ms": 1.247
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0021",
-      "k": 6,
-      "offset_ms": 1.193
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0022",
-      "k": 7,
-      "offset_ms": 1.215
-     },
-     {
-      "role": "burst",
-      "request": "g-20261227-0020",
+      "request": "g-20261228-0019",
       "k": 1,
-      "offset_ms": 1.169
+      "offset_ms": 2.208
      },
      {
       "role": "burst",
-      "request": "g-20261227-0016",
+      "request": "g-20261228-0020",
+      "k": 3,
+      "offset_ms": 2.504
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0021",
+      "k": 7,
+      "offset_ms": 2.733
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0022",
+      "k": 4,
+      "offset_ms": 2.811
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0023",
+      "k": 5,
+      "offset_ms": 2.657
+     },
+     {
+      "role": "burst",
+      "request": "g-20261228-0016",
       "k": 8,
       "offset_ms": 0.0
      },
      {
       "role": "burst",
-      "request": "g-20261227-0017",
+      "request": "g-20261228-0017",
       "k": 2,
-      "offset_ms": 0.402
+      "offset_ms": 0.885
      },
      {
       "role": "burst",
-      "request": "g-20261227-0018",
-      "k": 3,
-      "offset_ms": 0.802
+      "request": "g-20261228-0018",
+      "k": 6,
+      "offset_ms": 1.707
      }
     ],
     "error": null
    },
    {
     "v": 1,
-    "id": "e-20261227-022823671-5994a1",
+    "id": "e-20261228-030836538-8e829d",
     "kind": "cache",
     "options": {},
     "settings": {
@@ -2542,28 +2542,28 @@
      }
     },
     "state": "complete",
-    "started_at": "2026-12-27T02:28:23.671Z",
-    "ended_at": "2026-12-27T02:28:23.679Z",
+    "started_at": "2026-12-28T03:08:36.538Z",
+    "ended_at": "2026-12-28T03:08:36.555Z",
     "steps": [
      {
       "role": "miss",
-      "request": "g-20261227-0011"
+      "request": "g-20261228-0011"
      },
      {
       "role": "hit",
-      "request": "g-20261227-0012"
+      "request": "g-20261228-0012"
      },
      {
       "role": "hit",
-      "request": "g-20261227-0013"
+      "request": "g-20261228-0013"
      },
      {
       "role": "hit",
-      "request": "g-20261227-0014"
+      "request": "g-20261228-0014"
      },
      {
       "role": "hit",
-      "request": "g-20261227-0015"
+      "request": "g-20261228-0015"
      }
     ],
     "error": null,
@@ -2652,19 +2652,19 @@
   "buckets": [
    {
     "caller": "burst",
-    "permits": 0.018
+    "permits": 0.034
    },
    {
     "caller": "my-script",
-    "permits": 1.024
+    "permits": 1.056
    },
    {
     "caller": "other-script",
-    "permits": 2.024
+    "permits": 2.054
    },
    {
     "caller": "page",
-    "permits": 0.026
+    "permits": 0.062
    }
   ],
   "in_flight": 0,
@@ -2678,7 +2678,7 @@
    "entries": 3
   },
   "storage": {
-   "bytes": 59014,
+   "bytes": 59068,
    "kept_bodies": {
     "requests": 17,
     "bytes": 12044
@@ -2778,7 +2778,7 @@
     "name": "The gateway's request log",
     "path": "agents/gateway/log.jsonl",
     "files": 1,
-    "bytes": 27941,
+    "bytes": 27973,
     "used_by": []
    },
    {
@@ -2805,16 +2805,355 @@
     "name": "The gateway's experiments' records",
     "path": "agents/gateway/experiments",
     "files": 6,
-    "bytes": 16139,
+    "bytes": 16161,
     "used_by": []
    }
   ],
   "files": 51,
-  "bytes": 58525,
+  "bytes": 58579,
   "elsewhere": [],
   "used_by": [],
   "working": null,
   "blocked": false,
   "expires_in": 600
+ },
+ "flow_lines": {
+  "injected": {
+   "v": 1,
+   "id": "g-20261228-0029",
+   "at": "2026-12-28T03:08:36.787Z",
+   "caller": "experiment",
+   "source": "experiment",
+   "from": null,
+   "experiment": "e-20261228-030836777-26a25f",
+   "key": "17a64a959568c1b8bb6c11fe7445189627f8abcc629ba2660ac8e5c53e7c6800",
+   "outcome": "answered_by_fallback",
+   "status": 200,
+   "error": null,
+   "model_asked": "qwen3:1.7b",
+   "model_answered": "qwen3:0.6b",
+   "bucket": null,
+   "retry_after": null,
+   "cache": "skip",
+   "gateway_ms": 9.2,
+   "check_ms": 5.7,
+   "lookup_ms": null,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 5.7,
+     "ended_ms": 5.7,
+     "ended": "injected",
+     "status": null,
+     "wall_ms": 0.0,
+     "usage": null,
+     "timings_ns": null,
+     "done_reason": null,
+     "request_bytes": 0,
+     "response_bytes": 0,
+     "request_sha256": null,
+     "response_sha256": null
+    },
+    {
+     "n": 2,
+     "model": "qwen3:0.6b",
+     "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "limit_s": 20,
+     "started_ms": 5.7,
+     "ended_ms": 9.1,
+     "ended": "ok",
+     "status": 200,
+     "wall_ms": 0.8,
+     "usage": {
+      "prompt_eval_count": 61,
+      "prompt_eval_cached_count": 0,
+      "eval_count": 14
+     },
+     "timings_ns": {
+      "total_duration": 1790000000,
+      "load_duration": 1200000,
+      "prompt_eval_duration": 90000000,
+      "eval_duration": 1600000000
+     },
+     "done_reason": "stop",
+     "request_bytes": 339,
+     "response_bytes": 364,
+     "request_sha256": "e1c057a92e97a6ad5260d48a2d0778efed6fafd740c46fca6b8b393ae62f996b",
+     "response_sha256": "688db9d761ddecf3fba850a41f28403dcc42b082088a534d55990e49b90579b4"
+    }
+   ],
+   "check": {
+    "rule": {
+     "number": 24
+    },
+    "passed": true
+   },
+   "other_ollama_work": false
+  },
+  "timed_out": {
+   "v": 1,
+   "id": "g-20261228-0030",
+   "at": "2026-12-28T03:08:36.837Z",
+   "caller": "experiment",
+   "source": "experiment",
+   "from": null,
+   "experiment": "e-20261228-030836823-29ad0d",
+   "key": "50547a02d3dd854f406edb7980066ee43de79c6b2ce9f1cf07938ebb2fe7b43c",
+   "outcome": "timed_out",
+   "status": 504,
+   "error": "gateway_timed_out",
+   "model_asked": "qwen3:1.7b",
+   "model_answered": null,
+   "bucket": null,
+   "retry_after": null,
+   "cache": "skip",
+   "gateway_ms": 2.8,
+   "check_ms": 0.1,
+   "lookup_ms": null,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 3.0,
+     "started_ms": 0.1,
+     "ended_ms": 2.8,
+     "ended": "timed_out",
+     "status": null,
+     "wall_ms": 0.3,
+     "usage": null,
+     "timings_ns": null,
+     "done_reason": null,
+     "request_bytes": 350,
+     "response_bytes": 0,
+     "request_sha256": "8a98b7fd27fd90f47fbf75829cd17a44462086ab1b48253e10d531830cb079be",
+     "response_sha256": null
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "full": {
+   "v": 1,
+   "id": "g-20261228-0032",
+   "at": "2026-12-28T03:08:37.023Z",
+   "caller": "flow-full",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "94539a8f620d497522a8b591fc6c7908484df94cfb5a588129c5b04f2af5b3d6",
+   "outcome": "full",
+   "status": 503,
+   "error": "gateway_full",
+   "model_asked": "qwen3:1.7b",
+   "model_answered": null,
+   "bucket": {
+    "before": 3.0,
+    "after": 2.0,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "miss",
+   "gateway_ms": 0.1,
+   "check_ms": 0.1,
+   "lookup_ms": 0.0,
+   "attempts": [],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "refused_by_lab": {
+   "v": 1,
+   "id": "g-20261228-0033",
+   "at": "2026-12-28T03:08:37.128Z",
+   "caller": "flow-lab",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "690524384cc7dc7ba4cdab0f5c3e37db9930d00f419f108062b5462200d57587",
+   "outcome": "failed",
+   "status": 403,
+   "error": "ollama_local_only",
+   "model_asked": "qwen3:1.7b",
+   "model_answered": null,
+   "bucket": {
+    "before": 3.0,
+    "after": 2.0,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "miss",
+   "gateway_ms": 0.3,
+   "check_ms": 0.2,
+   "lookup_ms": 0.0,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 0.3,
+     "ended_ms": 0.3,
+     "ended": "refused_by_lab",
+     "status": null,
+     "usage": null,
+     "timings_ns": null,
+     "done_reason": null,
+     "request_bytes": 0,
+     "response_bytes": 0,
+     "request_sha256": null,
+     "response_sha256": null
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "cache_off": {
+   "v": 1,
+   "id": "g-20261228-0034",
+   "at": "2026-12-28T03:08:37.156Z",
+   "caller": "flow-off",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "a19f4d1fbb2ff17ba0af159d4dba5201a11bd8facb086b747ce7128fa3eae8e5",
+   "outcome": "answered",
+   "status": 200,
+   "error": null,
+   "model_asked": "qwen3:1.7b",
+   "model_answered": "qwen3:1.7b",
+   "bucket": {
+    "before": 3.0,
+    "after": 2.0,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "off",
+   "gateway_ms": 3.8,
+   "check_ms": 0.1,
+   "lookup_ms": null,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 0.1,
+     "ended_ms": 3.8,
+     "ended": "ok",
+     "status": 200,
+     "wall_ms": 0.3,
+     "usage": {
+      "prompt_eval_count": 61,
+      "prompt_eval_cached_count": 0,
+      "eval_count": 14
+     },
+     "timings_ns": {
+      "total_duration": 1790000000,
+      "load_duration": 1200000,
+      "prompt_eval_duration": 90000000,
+      "eval_duration": 1600000000
+     },
+     "done_reason": "stop",
+     "request_bytes": 352,
+     "response_bytes": 364,
+     "request_sha256": "af2558b373defbeb71ac50547d9731540e594bf2b7c574c1ee5f39a2e39abbe5",
+     "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "cache_damaged": {
+   "v": 1,
+   "id": "g-20261228-0035",
+   "at": "2026-12-28T03:08:37.220Z",
+   "caller": "flow-damaged",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "674f29409639b48ff3059635fc00720bd34a8600ca7e8f8507df7cff2ac95135",
+   "outcome": "answered",
+   "status": 200,
+   "error": null,
+   "model_asked": "qwen3:1.7b",
+   "model_answered": "qwen3:1.7b",
+   "bucket": {
+    "before": 3.0,
+    "after": 2.0,
+    "capacity": 3,
+    "refill_seconds": 10
+   },
+   "retry_after": null,
+   "cache": "damaged",
+   "gateway_ms": 3.4,
+   "check_ms": 0.1,
+   "lookup_ms": null,
+   "attempts": [
+    {
+     "n": 1,
+     "model": "qwen3:1.7b",
+     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "limit_s": 20,
+     "started_ms": 0.1,
+     "ended_ms": 3.4,
+     "ended": "ok",
+     "status": 200,
+     "wall_ms": 0.3,
+     "usage": {
+      "prompt_eval_count": 61,
+      "prompt_eval_cached_count": 0,
+      "eval_count": 14
+     },
+     "timings_ns": {
+      "total_duration": 1790000000,
+      "load_duration": 1200000,
+      "prompt_eval_duration": 90000000,
+      "eval_duration": 1600000000
+     },
+     "done_reason": "stop",
+     "request_bytes": 352,
+     "response_bytes": 364,
+     "request_sha256": "92a27b20087023fd5e03651ad9c98fa666c57c68d87b4f83ef248e7086a7ea32",
+     "response_sha256": "72057e8f55a4bf93ce91b4d6192c7a7844f6762864ada173d9bba97a92dcfc2a"
+    }
+   ],
+   "check": null,
+   "other_ollama_work": false
+  },
+  "limited_callers": {
+   "v": 1,
+   "id": "g-20261228-0052",
+   "at": "2026-12-28T03:08:37.684Z",
+   "caller": "flow-caller-16",
+   "source": "front_door",
+   "from": "network",
+   "experiment": null,
+   "key": "76e7ccbef1d39f366ed7e2cb4917bc35eda9b4966cd68ac3b8a121e7d7587dac",
+   "outcome": "limited",
+   "status": 429,
+   "error": "gateway_callers",
+   "model_asked": "qwen3:1.7b",
+   "model_answered": null,
+   "bucket": {
+    "before": 0.0,
+    "after": 0.0,
+    "capacity": 1,
+    "refill_seconds": 60
+   },
+   "retry_after": null,
+   "cache": null,
+   "gateway_ms": 0.1,
+   "check_ms": 0.1,
+   "lookup_ms": null,
+   "attempts": [],
+   "check": null,
+   "other_ollama_work": false
+  }
  }
 }

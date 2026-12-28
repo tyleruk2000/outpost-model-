@@ -129,6 +129,19 @@ EDGE_METADATA = Limits(
     too_slow=lambda: LabError("ollama_timeout", "Ollama did not describe the model within a minute, the lab's limit.",
                               "Check that Ollama is still answering, then try again.", 504))
 
+# The distillation lesson labels one query per call with ``stream: false`` and at most
+# 16 tokens (``distil/task.py`` NUM_PREDICT), so the wait for the first byte covers the
+# model's loading and the whole reply: a minute, where the design-time probes took 1.8 to
+# 3.3 s with loading on this busy Mac; two minutes in all. The reply is one JSON object
+# with at most 16 positions of 20 alternatives each (about 1.5 KB a position in the real
+# replies of 28 December 2026, so about 25 KB at most); 64 KiB. Initial values, re-set
+# from phase 2's measured labelling pass.
+DISTIL_LABEL = Limits(
+    read_seconds=60, max_reply_bytes=64 * 1024, overall_seconds=2 * 60,
+    too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one label.",
+                               "Check the model in Ollama; a label reply is a few kilobytes.", 502),
+    too_slow=_too_slow("labelling this query", 2, "Check that Ollama is still answering, then try again."))
+
 # The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
 monotonic = time.monotonic
 

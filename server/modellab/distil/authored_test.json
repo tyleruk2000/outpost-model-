@@ -1,0 +1,2525 @@
+{
+ "version": 1,
+ "about": "The distillation lesson's authored queries (lab-asr.4): written for this repository before any teacher data existed, so the test is a different source from the teacher. Split by code (modellab/distil/task.py split) into 10 development and 30 test queries per label from the seed below. The development split is for choosing the prompt, guide and settings; the test split is read only for final scores and never used to choose anything.",
+ "written_by": "an AI agent (the coding agent that built this lesson; 7 test queries reworded by the reviewing agent)",
+ "written_on": "2026-12-28",
+ "checked_by_words": "a second AI agent",
+ "review": {
+  "status": "checked by the phase 1 reviewer, 28 December 2026",
+  "how": "The reviewer labelled all 280 queries from the label guide and the seven rules alone, shown in a shuffled order without labels or ids, before reading the builder's labels; the two agreed on 280 of 280. No label was changed and none was disputed.",
+  "disputed_and_removed": [],
+  "reworded": [
+   {
+    "id": "wa06",
+    "was": "is rain water safe to drink",
+    "now": "can we drink from the garden pond",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query wa26 \"rain barel water safe to drink?\""
+   },
+   {
+    "id": "fo26",
+    "was": "emergancy food stores",
+    "now": "pasta and rice stores for a montth",
+    "tags_were": [
+     "slip"
+    ],
+    "why": "a near-copy of the development query fo04 \"emergency food stores for a week\""
+   },
+   {
+    "id": "po01",
+    "was": "batteries for a torch",
+    "now": "light for the stairs at night",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query po23 \"spare batterys for torches\""
+   },
+   {
+    "id": "me06",
+    "was": "medical supplies to keep at home",
+    "now": "medicines to pack in a grab bag",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query me26 \"medicnes to keep at home\""
+   },
+   {
+    "id": "ha05",
+    "was": "sandbags for floods",
+    "now": "covering air bricks before floods",
+    "tags_were": [
+     "plain"
+    ],
+    "why": "a near-copy of the development query ha23 \"sandbags for floodds\""
+   },
+   {
+    "id": "co23",
+    "was": "famly emergency plan",
+    "now": "who colects the kids if roads close",
+    "tags_were": [
+     "no keyword",
+     "slip"
+    ],
+    "why": "a near-copy of the development query co01 \"family emergency plans\""
+   },
+   {
+    "id": "co28",
+    "was": "meeting point for the familly",
+    "now": "video cal with cousins after the storm",
+    "tags_were": [
+     "no keyword",
+     "slip"
+    ],
+    "why": "a near-copy of the development query co07 \"family meeting point if we are apart\""
+   }
+  ],
+  "reworded_note": "Seven test queries were near-copies of development queries (the same words, or the same words with a slip), so a prompt chosen on the development split would have been partly chosen on them. The reviewer reworded the test side only, keeping each label, so the development split and its recorded teacher replies are unchanged. The new wordings were written by the reviewer after the builder's teacher replies on the development split existed, without reference to them; the test split has never been sent to a model."
+ },
+ "tags": {
+  "no keyword": "No word of the query is in the keyword rule's list for any label (checked by code), so the rule answers other on it.",
+  "slip": "One typing slip, made by hand.",
+  "long": "Eight words or more (checked by code).",
+  "plain": "None of the other tags."
+ },
+ "label_rules": [
+  {
+   "id": "rule 1",
+   "rule": "Label a query by what the person wants to find out or do, not by the event behind it: \"drinking water after floods\" is water, \"food in the freezer after power cuts\" is food, \"text messages during a power cut\" is contact, \"is it safe to walk through flood water\" is hazard."
+  },
+  {
+   "id": "rule 2",
+   "rule": "Batteries, charging, generators, lamps, candles and torches are power, whatever they are for: \"batteries for the radio\" is power. A radio as a way to hear news or reach people is contact."
+  },
+  {
+   "id": "rule 3",
+   "rule": "Heat as weather (a heatwave) is hazard; heating or warming a home or a person indoors is power."
+  },
+  {
+   "id": "rule 4",
+   "rule": "Injuries and illness, their signs and their treatment, and medicines are medical, even when a hazard or a power cut caused them or threatens them: \"keeping medicines cold in a power cut\" is medical."
+  },
+  {
+   "id": "rule 5",
+   "rule": "Warnings: how to hear, find or send them (a radio station, a phone alert, an update) is contact; what to do in the event itself is hazard."
+  },
+  {
+   "id": "rule 6",
+   "rule": "Whether food is safe to eat, keep or refreeze is food; being ill from it would be medical."
+  },
+  {
+   "id": "rule 7",
+   "rule": "A search with no household emergency purpose (sport, shopping, travel, hobbies, everyday cooking, home decoration) is other, even when it shares a word with a topic: \"fire tv stick setup\"."
+  }
+ ],
+ "split": {
+  "seed": 20261228,
+  "dev_per_label": 10
+ },
+ "items": [
+  {
+   "id": "wa01",
+   "query": "storing water in plastic bottles",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa02",
+   "query": "how much drinking water per person",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa03",
+   "query": "purifying water with bleach",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa04",
+   "query": "rationing water for a family of four",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa05",
+   "query": "finding water when the taps stop",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa06",
+   "query": "can we drink from the garden pond",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa07",
+   "query": "drinking water from a hot water tank",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa08",
+   "query": "water purification tablets dose",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa09",
+   "query": "storing tap water how long",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa10",
+   "query": "boil water notice what to do",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa11",
+   "query": "drinking water after floods",
+   "label": "water",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "wa12",
+   "query": "emergency water storage containers",
+   "label": "water",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "wa13",
+   "query": "how many litres to store per person",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa14",
+   "query": "boiling a stream before you drink it",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa15",
+   "query": "bleach drops per litre to drink safely",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa16",
+   "query": "ceramic fliter for a jerrycan",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "wa17",
+   "query": "is the cistern tank safe to drink",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa18",
+   "query": "how to collect rainwater",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa19",
+   "query": "does bottled spring stay fresh for years",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa20",
+   "query": "sterilisng a stream with tablets",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "wa21",
+   "query": "how much should a child drink each day in a crisis",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa22",
+   "query": "mains supply off where to fill bottles",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "wa23",
+   "query": "storing watr in the loft",
+   "label": "water",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "wa24",
+   "query": "purifying water with iodene",
+   "label": "water",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "wa25",
+   "query": "how much drinkng water to keep",
+   "label": "water",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "wa26",
+   "query": "rain barel water safe to drink?",
+   "label": "water",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "wa27",
+   "query": "water filtr for camping and emergencies",
+   "label": "water",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "wa28",
+   "query": "rationnig water in a heatwave",
+   "label": "water",
+   "tags": [
+    "slip"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "wa29",
+   "query": "bottled watter shelf life",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "wa30",
+   "query": "can you drink melted snwo",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "wa31",
+   "query": "how long can i keep water stored in old milk bottles",
+   "label": "water",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "wa32",
+   "query": "what is the safest way to make stream water drinkable",
+   "label": "water",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "wa33",
+   "query": "how many bottles of water should we keep for the dog",
+   "label": "water",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "wa34",
+   "query": "our taps have run dry where can we get safe supplies",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa35",
+   "query": "is it safe to drink from the hot tank in the loft",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa36",
+   "query": "what do i put in a jerrycan to keep it clean",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa37",
+   "query": "how much bleach to add to a big bucket before we drink",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa38",
+   "query": "do i need to boil the tap after the mains are repaired",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa39",
+   "query": "how to ration what is left in the tank between us",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "wa40",
+   "query": "water butt for drinking in a long dry summer",
+   "label": "water",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "fo01",
+   "query": "food that keeps without a fridge",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo02",
+   "query": "cooking without electricity",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo03",
+   "query": "tinned food shelf life",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo04",
+   "query": "emergency food stores for a week",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo05",
+   "query": "what food keeps longest",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo06",
+   "query": "cooking rice with no gas",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo07",
+   "query": "food for a baby in a power cut",
+   "label": "food",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "fo08",
+   "query": "is fridge food safe after a power cut",
+   "label": "food",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 6"
+  },
+  {
+   "id": "fo09",
+   "query": "food stores in a small flat",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo10",
+   "query": "cooking pasta with less fuel",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo11",
+   "query": "dried food list for winter",
+   "label": "food",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "fo12",
+   "query": "food in the freezer after power cuts",
+   "label": "food",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "fo13",
+   "query": "how long do tins last",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo14",
+   "query": "meals with no fridge or freezer",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo15",
+   "query": "best long life milk",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo16",
+   "query": "rotating a pantry stockpile",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo17",
+   "query": "tinned meals without heating them",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo18",
+   "query": "emergency rations for children",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo19",
+   "query": "oats rice and beans how much per week",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo20",
+   "query": "eating well from tins for two weeks",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "fo21",
+   "query": "barbecue for hot meals during an outage",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "fo22",
+   "query": "what to eat first when the freezer thaws",
+   "label": "food",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "fo23",
+   "query": "food that keeps for yeras",
+   "label": "food",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "fo24",
+   "query": "cooking without powr",
+   "label": "food",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "fo25",
+   "query": "tinned fod list",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo26",
+   "query": "pasta and rice stores for a montth",
+   "label": "food",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "fo27",
+   "query": "how lond does rice last",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo28",
+   "query": "dried beans storage tipps",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo29",
+   "query": "cookin pasta in a power cut",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "fo30",
+   "query": "powdered milk shelf lfe",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo31",
+   "query": "hay box cookng to save fuel",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo32",
+   "query": "vegtable soup from tins with no hob",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "fo33",
+   "query": "what can i cook on a tealight stove in a flat",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo34",
+   "query": "how much food should a family store for three days",
+   "label": "food",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "fo35",
+   "query": "which foods keep longest once the fridge has gone warm",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo36",
+   "query": "can you eat tinned beans cold straight from the tin",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo37",
+   "query": "how do i keep bread from going mouldy in an outage",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo38",
+   "query": "is it safe to refreeze meat that has partly thawed",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 6"
+  },
+  {
+   "id": "fo39",
+   "query": "simple meals for children when there is no gas",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "fo40",
+   "query": "a list of cupboard staples that last over a year",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "po01",
+   "query": "light for the stairs at night",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po02",
+   "query": "generators indoors are they safe",
+   "label": "power",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po03",
+   "query": "light in a power cut without candles",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po04",
+   "query": "rechargeable batteries how long they hold",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po05",
+   "query": "solar light to charge in the day",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po06",
+   "query": "planned power cuts schedule",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po07",
+   "query": "small petrol generators noise",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po08",
+   "query": "lantern or head torch for light",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po09",
+   "query": "storing spare batteries safely",
+   "label": "power",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po10",
+   "query": "batteries for the radio",
+   "label": "power",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po11",
+   "query": "how long do power cuts last",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po12",
+   "query": "light a room with a car battery",
+   "label": "power",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "po13",
+   "query": "keeping warm with no heating",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po14",
+   "query": "power bank to charge a phone",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "po15",
+   "query": "inverter for a car socket",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "po16",
+   "query": "what to unplug when the power goes off",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "po17",
+   "query": "candles or lanterns which is safer",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po18",
+   "query": "heating one room in winter",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po19",
+   "query": "wind up torch",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "po20",
+   "query": "camping gas heater in a living room",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po21",
+   "query": "how many watts does a fridge use",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "po22",
+   "query": "solar panel for a balcony",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "po23",
+   "query": "spare batterys for torches",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "po24",
+   "query": "powr cut what to do first",
+   "label": "power",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "po25",
+   "query": "charging a phone with no electrcity",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "po26",
+   "query": "generater safety indoors",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po27",
+   "query": "lantrens that run on batteries",
+   "label": "power",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "po28",
+   "query": "how to keep warm withuot heating",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po29",
+   "query": "torch wont work in a powre cut",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "po30",
+   "query": "heatnig a flat in a power cut",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po31",
+   "query": "car battry to run a lamp",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "po32",
+   "query": "power supply for the wifi routr",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po33",
+   "query": "how long will a full power bank charge my phone",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "po34",
+   "query": "is it safe to run a generator in the garage",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "po35",
+   "query": "what size of battery do i need to run a small fridge",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "po36",
+   "query": "which rooms should we heat first when the boiler fails",
+   "label": "power",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po37",
+   "query": "how do i reset the fuse box after a power cut",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "po38",
+   "query": "tea lights in a flower pot to warm a room",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "po39",
+   "query": "how long do batteries last in a cold garage",
+   "label": "power",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "po40",
+   "query": "what should we switch off first when power cuts come",
+   "label": "power",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "me01",
+   "query": "first aid for a deep cut",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me02",
+   "query": "storing medicines in a heatwave",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me03",
+   "query": "first aid kit checklist",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me04",
+   "query": "keeping medicines cold in a power cut",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me05",
+   "query": "treating burn injuries at home",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me06",
+   "query": "medicines to pack in a grab bag",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me07",
+   "query": "first aid for hypothermia",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me08",
+   "query": "stomach illness after drinking stream water",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me09",
+   "query": "first aid for a sprained ankle",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "me10",
+   "query": "how long do medicines last past the date",
+   "label": "medical",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "me11",
+   "query": "carbon monoxide poisoning first aid",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me12",
+   "query": "first aid after a fire",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me13",
+   "query": "how to stop a nosebleed",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me14",
+   "query": "signs of a broken wrist",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me15",
+   "query": "splint for a wrist",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me16",
+   "query": "dehydration symptoms in children",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me17",
+   "query": "treating a minor burn",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me18",
+   "query": "paracetamol dose for a child",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me19",
+   "query": "cleaning a wound with no running tap",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me20",
+   "query": "insulin without a fridge",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me21",
+   "query": "signs of heat exhaustion",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me22",
+   "query": "what to do if someone faints",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "me23",
+   "query": "frist aid for burns",
+   "label": "medical",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "me24",
+   "query": "treating a sprainde ankle",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me25",
+   "query": "how to stop bleding",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me26",
+   "query": "medicnes to keep at home",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me27",
+   "query": "signs of concusion after a fall",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me28",
+   "query": "first aid for a chld who is choking",
+   "label": "medical",
+   "tags": [
+    "slip",
+    "long"
+   ]
+  },
+  {
+   "id": "me29",
+   "query": "reocvery position steps",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me30",
+   "query": "asthma inhaller spare",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me31",
+   "query": "dressing a cut fingre",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me32",
+   "query": "what to do for a bee stign",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "me33",
+   "query": "how do i know if a cut needs stitches",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "me34",
+   "query": "what should be in a first aid kit for a family",
+   "label": "medical",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "me35",
+   "query": "how long can insulin stay out of the fridge",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me36",
+   "query": "what to do if someone has hypothermia after the floods",
+   "label": "medical",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me37",
+   "query": "how much water does a person with a fever need",
+   "label": "medical",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 4"
+  },
+  {
+   "id": "me38",
+   "query": "can i give my child adult tablets cut in half",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "me39",
+   "query": "is it safe to take tablets a year out of date",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "me40",
+   "query": "how to tell if a burn needs a doctor straight away",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ha01",
+   "query": "what to do in floods",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha02",
+   "query": "preparing a house for storms",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha03",
+   "query": "snow on the roof how much is too much",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "ha04",
+   "query": "fire escape plan for a flat",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha05",
+   "query": "covering air bricks before floods",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha06",
+   "query": "driving in snow is it safe",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha07",
+   "query": "chimney fire signs",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha08",
+   "query": "storms and fallen trees",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha09",
+   "query": "clearing snow from the path",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha10",
+   "query": "house fire what to do first",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha11",
+   "query": "fire extinguisher types for home",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha12",
+   "query": "smoke alarm and fire blanket",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "ha13",
+   "query": "heatwave keeping a bedroom cool",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "ha14",
+   "query": "flood barrier for a front door",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha15",
+   "query": "what to do in a thunderstorm",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha16",
+   "query": "icy pavement safety",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha17",
+   "query": "strong winds and loose roof tiles",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha18",
+   "query": "wildfire smoke near my home",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha19",
+   "query": "burst river banks warning signs",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "ha20",
+   "query": "moving furniture upstairs before a flood",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha21",
+   "query": "blizzard staying indoors",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha22",
+   "query": "lightning safety at home",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ha23",
+   "query": "sandbags for floodds",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha24",
+   "query": "preparing for a stomr",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha25",
+   "query": "what to do in a heatwvae",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "ha26",
+   "query": "chimeny fire signs",
+   "label": "hazard",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "ha27",
+   "query": "flash flod what to do",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha28",
+   "query": "strong wnds and the roof",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha29",
+   "query": "smoke alarm testng",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha30",
+   "query": "clearing snw off the drive",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha31",
+   "query": "storm shuters for windows",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ha32",
+   "query": "fire blanket in the kichen",
+   "label": "hazard",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "ha33",
+   "query": "what should we do if water comes in under the door",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "ha34",
+   "query": "how do i keep the house cool during a long heatwave",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 3"
+  },
+  {
+   "id": "ha35",
+   "query": "is it safe to walk through flood water to get out",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "ha36",
+   "query": "what to do when a tree falls on the house in a gale",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ha37",
+   "query": "how do we get out if there is a fire on the stairs",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "ha38",
+   "query": "how deep does snow need to be before roads close",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "ha39",
+   "query": "what to do with garden furniture before a big storm",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ha40",
+   "query": "what to do if you are caught outside in a lightning storm",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co01",
+   "query": "family emergency plans",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co02",
+   "query": "checking on neighbours in a storm",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co03",
+   "query": "wind up radios for news",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 2"
+  },
+  {
+   "id": "co04",
+   "query": "emergency contact list template",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co05",
+   "query": "local news when the internet is down",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co06",
+   "query": "sending messages with no signal",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co07",
+   "query": "family meeting point if we are apart",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co08",
+   "query": "news on long wave radio",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co09",
+   "query": "checking neighbours who live alone",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co10",
+   "query": "text messages during a power cut",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "co11",
+   "query": "floods news on the radio",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co12",
+   "query": "family plans if school closes early",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ]
+  },
+  {
+   "id": "co13",
+   "query": "how to tell relatives we are safe",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "co14",
+   "query": "emergency alert on my phone what is it",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co15",
+   "query": "walkie talkie range for a street",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "co16",
+   "query": "which radio station for local warnings",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co17",
+   "query": "phone tree for our street",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "co18",
+   "query": "reaching grandparents with no mobile signal",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "co19",
+   "query": "where to hear official updates in a blackout",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co20",
+   "query": "a note for the door to say where we went",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co21",
+   "query": "sharing a spare key with next door",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "co22",
+   "query": "daily check in call with an older relative",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co23",
+   "query": "who colects the kids if roads close",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co24",
+   "query": "wind up radoi for updates",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co25",
+   "query": "how to contcat family abroad",
+   "label": "contact",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "co26",
+   "query": "sending a mesage when phones are down",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co27",
+   "query": "local nwes during a blackout",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co28",
+   "query": "video cal with cousins after the storm",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co29",
+   "query": "checking on nieghbours",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co30",
+   "query": "emergancy contact card for children",
+   "label": "contact",
+   "tags": [
+    "slip"
+   ]
+  },
+  {
+   "id": "co31",
+   "query": "radio frequncy for local alerts",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co32",
+   "query": "texting relatvies that we are ok",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "co33",
+   "query": "how do we let family know we are safe after a storm",
+   "label": "contact",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "co34",
+   "query": "what radio station gives local warnings in a flood",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "note": "rule 5"
+  },
+  {
+   "id": "co35",
+   "query": "how can i check on the old man next door during snow",
+   "label": "contact",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 1"
+  },
+  {
+   "id": "co36",
+   "query": "where should the family meet if the house is not safe",
+   "label": "contact",
+   "tags": [
+    "long"
+   ]
+  },
+  {
+   "id": "co37",
+   "query": "how do i get updates if the phone network is down",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co38",
+   "query": "a list of numbers to keep on paper in case phones fail",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co39",
+   "query": "how to set up a group chat for everyone on our street",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "co40",
+   "query": "what to write on a card for the door if we leave",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot01",
+   "query": "fire tv stick setup",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot02",
+   "query": "family holiday deals",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot03",
+   "query": "first class stamp price",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot04",
+   "query": "snow globe gift ideas",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot05",
+   "query": "football news today",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot06",
+   "query": "light fittings for a kitchen",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot07",
+   "query": "cooking class near me",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot08",
+   "query": "water polo rules",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot09",
+   "query": "food festival this weekend",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot10",
+   "query": "medical school entry requirements",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot11",
+   "query": "family tree research",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot12",
+   "query": "fire pit for the patio",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot13",
+   "query": "hotel deals by the sea",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot14",
+   "query": "knitting patterns for a scarf",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot15",
+   "query": "how to train for a 10k run",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot16",
+   "query": "best mobile phone deals",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot17",
+   "query": "crossword answers",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot18",
+   "query": "how to change a bike tyre",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot19",
+   "query": "tax return deadline",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot20",
+   "query": "dog grooming near me",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot21",
+   "query": "learn guitar chords",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot22",
+   "query": "chess opening for beginners",
+   "label": "other",
+   "tags": [
+    "no keyword"
+   ]
+  },
+  {
+   "id": "ot23",
+   "query": "rugby scroes",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot24",
+   "query": "chepa train tickets",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot25",
+   "query": "how to grwo tomatoes",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot26",
+   "query": "pizza recipie",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot27",
+   "query": "knitting patern for socks",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot28",
+   "query": "best holiday destinatons",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot29",
+   "query": "car insurance quotse",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot30",
+   "query": "wedding dress shps",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot31",
+   "query": "how to paitn a fence",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot32",
+   "query": "film times tonihgt",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ]
+  },
+  {
+   "id": "ot33",
+   "query": "what time does the football start on saturday night",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot34",
+   "query": "how do i get better at drawing faces and hands",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot35",
+   "query": "which board games are good for a family of four",
+   "label": "other",
+   "tags": [
+    "long"
+   ],
+   "note": "rule 7"
+  },
+  {
+   "id": "ot36",
+   "query": "how long does it take to learn to play the piano",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot37",
+   "query": "what is the best way to clean a laptop screen",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot38",
+   "query": "where can i buy cheap tickets for the summer festival",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot39",
+   "query": "how to make my garden look nice for the spring",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  },
+  {
+   "id": "ot40",
+   "query": "good films to watch with friends on a friday night",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ]
+  }
+ ]
+}

@@ -76,6 +76,10 @@ def _local_ollama_model(model: str) -> str | None:
     return None
 
 
+# For an opt-in test that needs another local model (the distillation lesson's teacher, qwen3:1.7b).
+local_ollama_model_reason = _local_ollama_model
+
+
 # A test that makes the real local Ollama generate is opt-in: the suite is otherwise CPU
 # only with no network, and collecting it contacts nothing. Only when the variable is 1
 # does the test, as it starts, ask the local Ollama whether the model is installed.

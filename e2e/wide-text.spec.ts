@@ -8,6 +8,7 @@
  * files and their limit" panel needs the managed lab, so its spec widens text itself.
  */
 
+import { readFileSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { evidence, guard } from "./agents-fixture";
 import type { RunInfo } from "../web/src/api/types";
@@ -944,5 +945,34 @@ test("keeps a run another lab sent, with the longest name a lab may have, within
   await page.goto(`/runs/${run.id}`);
   await expect(page.getByText(new RegExp(`^Sent by ${sentBy.name}\\.`))).toBeVisible();
   await check("a sent run's page");
+  expect(wide).toEqual([]);
+});
+
+test("keeps a gateway request's flow within 390 px when text is wider, for every path a request can take", async ({ page }) => {
+  // The log and its lines are the server-made fixture's (web/src/features/agents/gatewayFixture.json,
+  // server/tests/test_gateway_fixture.py), so every outcome's flow is drawn, the widest (a branch at the
+  // check, the limit or the room) among them; the rest of the tab is the real server's.
+  const fixture = JSON.parse(readFileSync(new URL("../web/src/features/agents/gatewayFixture.json", import.meta.url), "utf-8"));
+  type Line = { id: string; outcome: string };
+  const lines: Line[] = [...fixture.requests.requests, ...Object.values(fixture.flow_lines as Record<string, Line>)];
+  await page.route(url => url.pathname.startsWith("/api/gateway/requests"), route => {
+    const url = new URL(route.request().url());
+    const one = url.pathname.match(/^\/api\/gateway\/requests\/(g-[0-9-]+)$/)?.[1];
+    if (one) return route.fulfill({ json: { request: lines.find(l => l.id === one), kept: {} } });
+    return route.fulfill({ json: { ...fixture.requests, requests: lines } });
+  });
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/agents/gateway");
+  const outcomes = new Set<string>();
+  for (const line of lines) {
+    if (outcomes.has(line.outcome) && line.id !== fixture.flow_lines.limited_callers.id) continue;
+    outcomes.add(line.outcome);
+    await page.getByRole("button", { name: `Details of ${line.id}`, exact: true }).click();
+    await expect(page.getByRole("region", { name: `Details of request ${line.id}` }).getByRole("group", { name: /went through: one tab stop/ })).toBeVisible();
+    await check(`the flow of a request ${line.outcome} (${line.id})`);
+  }
+  expect([...outcomes].sort()).toEqual([...fixture.overview.outcomes].sort());
   expect(wide).toEqual([]);
 });
