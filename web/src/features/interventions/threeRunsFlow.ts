@@ -148,7 +148,7 @@ export function threeRunsFlow(check: CheckReply, map: { result: MapResult; site:
     ...(box.id === "output" ? { figures: scoreFigures } : {}),
   }));
   const record = (nodes: FlowNode[], mode: FlowRecord["mode"], note?: string): FlowRecord =>
-    ({ mode, source, nodes, edges: chain(nodes, mode === "plan" ? null : true), ...(note ? { note } : {}) });
+    ({ mode, source: /[.!?]$/.test(source) ? source : `${source}.`, nodes, edges: chain(nodes, mode === "plan" ? null : true), ...(note ? { note } : {}) });
 
   const clean = plain(scores(check.margins.clean, top(check.top?.[0]), answers), "done");
   const corrupted = plain(scores(check.margins.corrupted, top(check.top?.[1]), answers), "done");
