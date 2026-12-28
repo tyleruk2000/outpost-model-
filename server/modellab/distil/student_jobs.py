@@ -43,6 +43,7 @@ from types import SimpleNamespace
 
 import torch
 
+from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport as ollama
 
@@ -68,6 +69,15 @@ MAX_JOB_SECONDS = (MAX_SEEDS + 1) * train.MAX_SECONDS
 MAX_EVALUATION_SECONDS = 30 * 60
 REFERENCE = "qwen3:0.6b"
 RESUMABLE = ("stopped", "failed", "left_running")
+# The lab's own count of the openings of the authored test split, in `<data>/distil/`: each
+# student keeps its own reads, so a person who scores a student, trains a new one and scores
+# it again has read the same split twice while each student's record says once. Deleting a
+# student keeps its entry here; a data reset empties the lesson's folder and this with it.
+LAB_READS = "test-reads.json"
+MAX_LAB_READS_BYTES = 256 * 1024  # about 1,500 openings
+LAB_READS_ABOUT = ("Each opening of the authored test split by a student's scoring in this lab, kept when the "
+                   "student is deleted. Each opening also sends the test queries to the teacher (and to the "
+                   "reference when asked), so the teacher's labels on the test split are part of the same read.")
 RUNNING = ("queued", "training", "stopping")
 
 
@@ -96,6 +106,12 @@ def _key(arm: str, seed: int) -> str:
 
 def _closed() -> LabError:
     return _refused("distil_closed", "The lab is stopping, so no student can start.", "Start the lab again.", 503)
+
+
+def _lab_reads_damaged() -> LabError:
+    return _refused("distil_lab_reads_damaged", "The lab's count of reads of the authored test split cannot be read, "
+                    "so it cannot say how often the test split has been opened; the test split is not opened until "
+                    "it can.", "Put the file test-reads.json in the lesson's folder back as it was.")
 
 
 def _busy(what: str) -> LabError:
@@ -175,7 +191,8 @@ class StudentJobs:
             progress = dict(self._progress or {}) if self._running and self._running["id"] == student_id else None
         evaluation = self.store.evaluation(student_id)
         reads = self._reads(student_id).reads() if self._readable_reads(student_id) else []
-        return {**record, "progress": progress, "result": evaluation, "test_reads": reads}
+        return {**record, "progress": progress, "result": evaluation, "test_reads": reads,
+                "test_split": self.test_split()}
 
     def students(self) -> list[dict]:
         found = []
@@ -186,13 +203,72 @@ class StudentJobs:
             found.append(self.summary(record))
         return found
 
-    @staticmethod
-    def summary(record: dict) -> dict:
+    def summary(self, record: dict) -> dict:
+        """What the list shows of one student: its set, setting, state, arms done, scoring and its own test reads."""
         done = [key for key, arm in record["arms"].items() if isinstance(arm, dict)]
+        reads = len(self._reads(record["id"]).reads()) if self._readable_reads(record["id"]) else None
         return {"id": record["id"], "set_id": record["set_id"], "created": record["created"],
                 "candidate": record.get("candidate"), "state": record["state"], "plan": record["plan"],
                 "arms_done": sorted(done), "evaluation": (record.get("evaluation") or {}).get("state"),
-                "error": record.get("error")}
+                "test_reads": reads, "error": record.get("error")}
+
+    # ---- the lab's count of the test split's openings ----
+
+    def _lab_reads_raw(self) -> bytes | None:
+        try:
+            with Folder.registered(self.store.data_dir) as root, root.folder("distil") as folder, \
+                    folder.open(LAB_READS, "rb") as stream:
+                raw = stream.read(MAX_LAB_READS_BYTES + 1)
+        except FileNotFoundError:
+            return None
+        except (OSError, UnsafeFile):
+            raise _lab_reads_damaged() from None
+        if len(raw) > MAX_LAB_READS_BYTES:
+            raise _lab_reads_damaged()
+        return raw
+
+    def lab_reads(self) -> list[dict]:
+        """Every opening of the test split in this lab, by any student, kept or deleted; refused when unreadable."""
+        raw = self._lab_reads_raw()
+        if raw is None:
+            return []
+        try:
+            value = json.loads(raw)
+        except (ValueError, RecursionError, UnicodeDecodeError):
+            raise _lab_reads_damaged() from None
+        reads = value.get("reads") if isinstance(value, dict) else None
+        if not isinstance(reads, list) or not all(isinstance(entry, dict) for entry in reads):
+            raise _lab_reads_damaged()
+        return reads
+
+    def _count_read(self, record: dict, change: str | None) -> int:
+        """Add this opening to the lab's count before the test split is opened; return its number in this lab."""
+        reads = [*self.lab_reads(), {"student_id": record["id"], "set_id": record["set_id"], "at": _now(),
+                                     "configuration_sha256": record["configuration_sha256"], "change": change}]
+        raw = (json.dumps({"about": LAB_READS_ABOUT, "reads": reads}, ensure_ascii=False, indent=1) + "\n").encode()
+        if len(raw) > MAX_LAB_READS_BYTES:
+            raise _refused("distil_lab_reads_full", "The lab's count of reads of the authored test split is as long "
+                           "as the lab keeps, so the test split is not opened again.",
+                           "A data reset empties the lesson and its count.")
+        try:
+            with Folder.registered(self.store.data_dir) as root, root.folder("distil", create=True) as folder:
+                folder.write(LAB_READS, raw, durable=True, strict=True)
+        except UnsafeFile:
+            raise _lab_reads_damaged() from None
+        return len(reads)
+
+    def test_split(self) -> dict:
+        """How often the authored test split has been opened in this lab, for every page that shows a test score."""
+        try:
+            reads, readable = self.lab_reads(), True
+        except LabError:
+            reads, readable = [], False
+        return {"test_n": len(self.test_items()), "readable": readable,
+                "reads_in_this_lab": len(reads) if readable else None,
+                "students": len({entry.get("student_id") for entry in reads}) if readable else None,
+                "recorded_result_reads": 1, "about": LAB_READS_ABOUT,
+                "recorded_result_about": "The lesson's recorded result (28 December 2026) read it once, on the "
+                                         "owner's computer; that read is not counted in this lab's."}
 
     def students_of(self, set_id: str) -> list[str]:
         """The ids of every readable student made from the set (a damaged one names no set)."""
@@ -447,6 +523,7 @@ class StudentJobs:
         if record["state"] != "complete":
             raise _refused("distil_student_not_trained", "This student's training has not ended complete, so it cannot "
                            "be scored.", "Resume its training, then score it.")
+        self.lab_reads()  # refused, before anything is sent, when the lab's count cannot be read
         change = body.get("change")
         change = change.strip() if isinstance(change, str) and change.strip() else None
         if self.store.read_test_reads(student_id) is not None:
@@ -485,7 +562,8 @@ class StudentJobs:
                 # The reply is the state just written, taken before the job opens the test split.
                 reply = {**json.loads(json.dumps(record)), "progress": dict(self._progress),
                          "result": self.store.evaluation(student_id),
-                         "test_reads": self._reads(student_id).reads() if self._readable_reads(student_id) else []}
+                         "test_reads": self._reads(student_id).reads() if self._readable_reads(student_id) else [],
+                         "test_split": self.test_split()}
                 self._thread = threading.Thread(target=self._evaluate,
                                                 args=(record, rows, options, change, facts, token),
                                                 name=THREAD + "-score", daemon=True)
@@ -520,7 +598,9 @@ class StudentJobs:
             labeller = teacher.Teacher(self.transport())
             model_name = record["teacher"]["model"]
             outside = task.load_outside()
-            # The one opening of the test split for this student (or a further one, with its reason).
+            # Counted in the lab first, then the one opening of the test split for this student (or a
+            # further one, with its reason).
+            read_number = self._count_read(record, change)
             items = self._reads(record["id"]).open(record["configuration"], change=change, items=self.test_items())
 
             def go_on():
@@ -585,7 +665,7 @@ class StudentJobs:
                 about="This person's own student, scored on the authored test split by its own read (its "
                       "test_reads.json); not a second read of the lesson's recorded result.",
                 student_id=record["id"], set_id=record["set_id"], teacher=facts, change=change,
-                made=_now(), test_ids=[item.id for item in items])
+                made=_now(), test_ids=[item.id for item in items], test_split_read_in_this_lab=read_number)
         except LabError as failure:
             state, error = "failed", {"code": failure.code, "message": failure.message, "hint": failure.hint}
         except Exception:  # noqa: BLE001 - a job never leaves its record running, nor the lab busy

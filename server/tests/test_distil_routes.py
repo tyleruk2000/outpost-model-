@@ -433,6 +433,42 @@ def test_a_student_is_scored_once_and_a_second_read_needs_its_reason(connected, 
     assert len(reads) == 2 and reads[1]["repeat"] is True and reads[1]["change"] == reason
 
 
+def test_the_lab_counts_every_read_of_the_test_split_across_students_and_deletions(connected):
+    """Each student has its own test reads, so scoring, retraining a new student and scoring again would read
+    the same test split twice with each student's record saying once; the lab's own count says how often."""
+    def scored(set_id, **body):
+        student_id, _ = trained(connected, set_id)
+        reply = connected.client.post(f"/api/distil/students/{student_id}/evaluate", json=body, headers=world.PAGE)
+        assert reply.status_code == 200, reply.text
+        world.wait_for(lambda: connected.app.state.distil.students.running() is None)
+        return student_id
+
+    empty = connected.client.get("/api/distil/overview").json()["test_split"]
+    assert empty["reads_in_this_lab"] == 0 and empty["readable"] is True and empty["test_n"] == len(world.STAND_IN)
+    set_id = world.write_set(connected.data_dir, world.small_rows())
+    first = scored(set_id)
+    second = scored(set_id)
+    got = connected.client.get(f"/api/distil/students/{second}").json()
+    assert len(got["test_reads"]) == 1  # this student's own record: once
+    assert got["test_split"]["reads_in_this_lab"] == 2 and got["test_split"]["students"] == 2
+    assert got["result"]["test_split_read_in_this_lab"] == 2
+    preview = connected.client.get(f"/api/deletions/distil-student/{first}").json()
+    assert connected.client.post(f"/api/deletions/distil-student/{first}",
+                                 json={"token": preview["token"]}).status_code == 200
+    after = connected.client.get("/api/distil/overview").json()["test_split"]
+    assert after["reads_in_this_lab"] == 2  # deleting a student does not take its read back
+    listed = connected.client.get("/api/distil/students").json()
+    assert listed[0]["test_reads"] == 1
+
+    (connected.data_dir / "distil" / student_jobs.LAB_READS).write_text("{", encoding="utf-8")
+    third, _ = trained(connected, set_id)
+    refused = connected.client.post(f"/api/distil/students/{third}/evaluate", json={}, headers=world.PAGE)
+    assert refused.status_code == 409 and error(refused)["code"] == "distil_lab_reads_damaged"
+    assert students.StudentStore(connected.data_dir).read_test_reads(third) is None  # nothing was read
+    assert connected.client.get("/api/distil/overview").json()["test_split"]["readable"] is False
+    assert connected.app.state.distil.gate.busy() is None and connected.app.state.distil.busy() is None
+
+
 def test_scoring_is_refused_before_training_ends_and_when_the_teacher_has_changed(connected, fake, monkeypatch):
     set_id = world.write_set(connected.data_dir, world.small_rows())
     student_id, _ = trained(connected, set_id)

@@ -218,6 +218,7 @@ class DistilLab:
                      "teacher": self.gate.busy(), "student": self.students.running(),
                      "excluded": self._gate_excluded()},
             "teacher_check": self.teacher_check_record(),
+            "test_split": self.students.test_split(),
             "contacts": "nothing: this overview reads the lesson's files only",
         }
 
