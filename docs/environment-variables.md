@@ -113,7 +113,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_QWEN_E2E` | `1` runs the chat tuning browser test (needs verified Qwen assets). | `e2e/chat-tuning.spec.ts` |
 | `MODELLAB_RAG_PRACTICE_E2E` | `1` runs the Knowledge practice browser test (needs local MiniLM and Qwen). | `e2e/knowledge-practice.spec.ts` |
 | `MODELLAB_REAL_EXPORT` | A real chat export step folder (with `variants/` and `gguf/`) for the GGUF reader test. | `examples/standard_tools/tests/test_chat_export_convert.py` |
-| `MODELLAB_SCREENSHOTS_DIR` | Saves the Follow browser test's screenshots into this folder. | `e2e/follow-example.spec.ts`, `e2e/model-chat-handoff.spec.ts`, `e2e/tiny-laboratory.spec.ts` |
+| `MODELLAB_SCREENSHOTS_DIR` | Saves the Follow browser test's screenshots into this folder. | `e2e/follow-example.spec.ts`, `e2e/model-chat-handoff.spec.ts`, `e2e/timeline-chances.spec.ts`, `e2e/tiny-laboratory.spec.ts` |
 | `MODELLAB_SPARK_UI_SCREENSHOTS` | `1` saves the Spark browser test's screenshots. | `e2e/dataset-spark.spec.ts` |
 | `MODELLAB_TEST_BUSY_DIR` | A folder a test's child process waits on, to hold a tokeniser build busy. | `server/tests/bpe_children.py`, `server/tests/test_tokenisers_bpe.py` |
 | `MODELLAB_TEST_CLIPSEG_DIR` | The lab's downloaded CLIPSeg folder, for the Hub lesson's real-model tests (skipped without it). | `examples/hub_models/tests/test_reproduce.py`, `examples/hub_models/tests/test_segment.py` |
