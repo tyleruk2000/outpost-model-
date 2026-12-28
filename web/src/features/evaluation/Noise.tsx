@@ -221,9 +221,9 @@ function HowManyCases({ report, setting, pair }: { report: Report; setting: Full
       {!pair ? <p>Choose two settings above to see how often the paired test finds their difference.</p>
         : !pair.power ? <p>Not drawn: fewer than 10 scored pairs.</p>
           : <>
-            <p>From your own pair counts, {formatCount(pair.cases)} cases drawn again 1,000 times (seeded) at each size: the share of draws in which the exact paired test gives p below 0.05. A simulation, labelled as one. That “cannot tell” on 40 cases is the expected result for a modest difference, not a failure of the lesson.</p>
+            <p>From your own pair counts, {formatCount(pair.cases)} cases drawn again 1,000 times (seeded) at each size: the share of draws in which the exact paired test gives p below 0.05. A simulation, labelled as one. That “cannot tell” on 40 cases is the expected result for a modest difference, not a failure of the lesson.{pair.paired.only_a + pair.paired.only_b === 0 ? " Here the two settings never disagreed, so no draw can find a difference and every share is 0%." : ""}</p>
             <LineChart series={[{ name: "Share of draws with p below 0.05", points: pair.power.map(w => ({ x: w.cases, y: w.share })), dots: true }]}
-              xLabel="Cases" yLabel="Share found" logX formatY={v => formatPercent(v)} />
+              xLabel="Cases" yLabel="Share found" logX formatY={v => formatPercent(v)} references={[{ y: 1, label: "every draw" }]} />
             <TableScroll label="Statistical power by number of cases">
               <table className="data-table teaching-table">
                 <caption>The paired test’s <GlossaryTerm term="Statistical power">power</GlossaryTerm> from your pair counts, by simulation</caption>
@@ -265,7 +265,7 @@ function RunToRun({ set, setting }: { set: CaseSet; setting: FullSetting }) {
             </tbody>
           </table>
         </TableScroll>
-        <p>More seeds of these cases could narrow the standard error from {three(v.se_now)} to at most {three(v.se_unlimited_seeds)}; twice the cases would narrow it to {three(v.se_twice_cases)}. Computed from the two variances, which correct the plain split for the noise the seeds add. A picture of these cases: no sentence elsewhere on the page is chosen from it.</p>
+        <p>More seeds of these cases could narrow the standard error from {three(v.se_now)} at best to {three(v.se_unlimited_seeds)}; twice the cases would narrow it to {three(v.se_twice_cases)}. Computed from the two variances, which correct the plain split for the noise the seeds add. A picture of these cases: no sentence elsewhere on the page is chosen from it.</p>
       </>}
     </>}
   </section>;

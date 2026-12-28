@@ -101,14 +101,14 @@ function Comparison({ report }: { report: Report }) {
 
 function Optimism({ report }: { report: Report }) {
   return <div className="ev-part">
-    <h3>What choosing the best does to its score</h3>
-    <p>Each prompt tried on the tuning cases is one more chance for one of them to do well by luck. A simulation shows how much: if k prompts were all equally good, at your average pass rate, the best one’s score on these cases would on average be this far above their true rate. One run cannot show it, because one held-out pass rate moves by more than this; it is a simulation, labelled as one.</p>
+    <h3>What choosing the highest of several does to its score</h3>
+    <p>Each prompt tried on the tuning cases is one more chance for one of them to do well by luck. A simulation shows how much: if k prompts were all equally good, at your average pass rate, the highest one’s score on these cases would on average be this far above their true rate. One run cannot show it, because one held-out pass rate moves by more than this; it is a simulation, labelled as one.</p>
     <p>Prompt texts tried on this set’s tuning cases so far, an edited prompt counted again: {formatCount(report.prompts_tried)}.</p>
     {report.optimism.length === 0 ? <p>Nothing scored on the tuning cases yet.</p>
       : <ul className="ev-readings">{report.optimism.map(o => <li key={`${o.model}-${o.temperature}-${o.num_predict}`}>
         {o.model}, temperature {o.temperature}: {!o.shown ? "one prompt scored, so there is no choice to simulate."
           : o.optimism == null ? `${formatCount(o.prompts)} prompts on ${formatCount(o.cases)} cases; not simulated in this reading.`
-            : `${formatCount(o.prompts)} prompts on ${formatCount(o.cases)} cases at an average pass rate of ${formatRate(o.mean_rate!)}: the best one’s score is on average ${formatDifference(o.optimism)} above the true rate, over ${formatCount(o.draws ?? 2000)} simulated draws (seeded).`}
+            : `${formatCount(o.prompts)} prompts on ${formatCount(o.cases)} cases at an average pass rate of ${formatRate(o.mean_rate!)}: the highest one’s score is on average ${formatDifference(o.optimism)} above the true rate, over ${formatCount(o.draws ?? 2000)} simulated draws (seeded).`}
       </li>)}</ul>}
   </div>;
 }
