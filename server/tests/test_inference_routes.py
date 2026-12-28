@@ -79,7 +79,7 @@ def test_the_setup_says_what_can_be_measured_and_starts_nothing(trained_run, tra
         "sections": {str(number): {**entry, "repetitions": SHORT.get(number)}
                      for number, entry in routes.SECTION_SETTINGS.items()},
         "limits": {"startup_seconds": 120, "base_seconds": jobs.BASE_SECONDS, "margin": jobs.MARGIN,
-                   "max_limit_seconds": 900.0, "max_prompt_characters": 2000},
+                   "max_limit_seconds": 1800.0, "max_prompt_characters": 2000},
         "kept": store.kept(trained_lab.data_dir), "busy": {"section": False, "excluded": None},
     }
 

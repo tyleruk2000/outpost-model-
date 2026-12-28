@@ -122,27 +122,44 @@ def test_the_limit_grows_with_the_work_and_has_rates_for_every_device():
     for device, threads in (("cpu", 1), ("cpu", 4), ("mps", 1)):
         assert set(limits.RATES[limits.rate_key(device, threads)]) == set(limits.SECTIONS)
         for section in limits.SECTIONS:
-            rates = limits.rates(device, threads, section)
-            assert set(rates) == {"block_calls", "multiply_adds", "pick_entries", "mask_entries"}
-            assert all(rate > 0 for rate in rates.values())
+            used = limits.rates(device, threads, section)
+            key = limits.rate_key(device, threads)
+            assert list(used) == ([key, "cpu-1"] if key in limits.UP_TO_MEDIUM else [key])
+            for rates in used.values():
+                assert set(rates) == {"forward_calls", "block_calls", "multiply_adds", "picks", "pick_entries",
+                                      "mask_entries"}
+                assert all(rate >= 0 for rate in rates.values()) and any(rate > 0 for rate in rates.values())
+            counted = limits.work(section, small, {"prompt": list(range(20)), "position": 3, "replacement": 1,
+                                                   "max_new_tokens": 4, "temperature": 1.0, "top_k": None,
+                                                   "seed": 0}, 1).counts() if section in (3, 5) else None
+            if counted:  # the larger of the device's own prediction and the one thread's
+                assert limits.predicted_seconds(device, threads, section, counted) == max(
+                    sum(counted[kind] * rate for kind, rate in rates.items()) for rates in used.values())
         low, _ = jobs.limit_seconds(5, small, inputs, device, threads)
         high, _ = jobs.limit_seconds(5, large, inputs, device, threads)
-        assert jobs.BASE_SECONDS < low < high
+        # On MPS a call cost the same whatever the model's size (Tiny took as long as Medium).
+        assert jobs.BASE_SECONDS < low <= high and (low < high or device == "mps")
     assert limits.rate_key("mps", 4) == "mps" and limits.rate_key("cpu", 4) == "cpu-4"
 
 
 def test_settings_whose_limit_is_too_long_are_refused_saying_what_to_make_smaller():
-    config = model_for(8192, "medium", block_size=256).config
+    # Larger than any shape measured: twelve layers of Medium's width, 16,384 tokens.
+    config = GPTConfig(vocab_size=16384, n_layer=12, n_head=6, n_embd=288, block_size=256, dropout=0.0)
     inputs = {"prompts": [list(range(64))] * 16, "batch_sizes": [1, 2, 4, 8, 16], "prompt_length": 64,
               "reply_length": 64, "uneven_prompts": False, "uneven_replies": False}
     with pytest.raises(jobs.LabError) as refused:
         jobs.limit_seconds(6, config, inputs, "cpu", 1)
     assert refused.value.code == "inference_too_long" and refused.value.status == 422
-    assert "more than the 15 minutes a section may take" in refused.value.message
+    assert "more than the 30 minutes a section may take" in refused.value.message
     assert refused.value.hint == "Choose fewer or smaller batch sizes, or shorter prompts and replies."
     smaller = {**inputs, "batch_sizes": [1, 2, 4], "prompts": [list(range(32))] * 4, "prompt_length": 32,
                "reply_length": 32}
     assert jobs.limit_seconds(6, config, smaller, "cpu", 1)[0] <= jobs.MAX_LIMIT_SECONDS
+    # Section 6 at its caps runs on the largest shape each device was measured with: Medium
+    # with 8,192 tokens at one thread, Medium with 100 tokens at four threads and on MPS.
+    for vocab, device, threads in ((8192, "cpu", 1), (100, "cpu", 4), (100, "mps", 1)):
+        measured = GPTConfig(vocab_size=vocab, **PRESETS["medium"], dropout=0.0)
+        assert jobs.limit_seconds(6, measured, inputs, device, threads)[0] <= jobs.MAX_LIMIT_SECONDS
 
 
 def test_a_stop_at_the_limit_says_whether_the_machine_was_busy(monkeypatch):

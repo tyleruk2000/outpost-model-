@@ -73,11 +73,13 @@ KINDS_9 = json_grammar.KINDS
 BASE_SECONDS = 60.0
 MARGIN = 3.0
 # The longest limit a section may have: settings whose limit passes it are refused before
-# the child starts, saying what to make smaller. The caps above bound most sections well
-# under it; this is for section 6 at its caps on a large vocabulary (Medium with 8,192
-# tokens took 454 s at one thread under a load of 67, a limit of about 39 minutes) and
-# for a run larger than any measured.
-MAX_LIMIT_SECONDS = 900.0
+# the child starts, saying what to make smaller. Every case measured at the caps above
+# has a limit under it on the device it was measured on (the longest, 1,586 s, is
+# section 6 on Medium on MPS, which measured 226 s; `limits.RATES`), so it refuses only
+# what is larger than anything measured there, where the rates would be guesses: for
+# example section 6 at its caps on Medium with 8,192 tokens at four threads (about 31
+# minutes; measured only at one thread, 454 s).
+MAX_LIMIT_SECONDS = 1800.0
 SMALLER = {2: "a run with a smaller context", 3: "a shorter reply", 5: "a shorter prompt",
            6: "fewer or smaller batch sizes, or shorter prompts and replies",
            8: "fewer settings or seeds, or a shorter reply", 9: "fewer record cards or a shorter reply"}
@@ -399,9 +401,7 @@ def prepare(request: dict, config: GPTConfig, tokeniser, rows: Rows | None) -> t
 def limit_seconds(section: int, config: GPTConfig, inputs: dict, device: str, threads: int) -> tuple[float, dict]:
     """The child's work limit in seconds for this section, model and inputs, and the work it rests on."""
     counted = limits.work(section, config, inputs, REPETITIONS.get(section, 0)).counts()
-    rates = limits.rates(device, threads, section)
-    seconds = sum(counted[name] * rates[name] for name in rates)
-    limit = BASE_SECONDS + MARGIN * seconds
+    limit = BASE_SECONDS + MARGIN * limits.predicted_seconds(device, threads, section, counted)
     if limit > MAX_LIMIT_SECONDS:
         where = "MPS" if device == "mps" else f"the CPU at {threads} thread{'s' if threads > 1 else ''}"
         raise _refuse("inference_too_long",
