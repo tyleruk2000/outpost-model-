@@ -293,6 +293,42 @@ it("starts the held-out run without counting a look, then looks once, counts it 
   expect(body).toEqual({ setting: fixture.report.settings[0]!.id, start: true });
 });
 
+it("moves the focus to the started line even when a frame is drawn before the line is (GitHub's Linux run, 28 December)", async () => {
+  // The button is disabled while the request is out, so the browser drops its focus; the line
+  // that says the run started must then take it. A slow runner drew a frame between the
+  // answer and the render that adds the line, and focus set in that frame found no line.
+  // Running every frame callback at once makes that order happen here every time.
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 0; });
+  try {
+    const user = userEvent.setup();
+    mount({ [`POST ${B}/sets/garden/held-out`]: { body: fixture.held_out_started } }, "/evaluation/prompts");
+    await user.click(await screen.findByRole("button", { name: "Check on the held-out cases" }));
+    const started = await screen.findByText(/^Started a run of .* No look is counted\./);
+    await waitFor(() => expect(started).toHaveFocus());
+  } finally {
+    frame.mockRestore();
+  }
+});
+
+it("moves the focus to the resumed line even when a frame is drawn before the line is", async () => {
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 0; });
+  try {
+    const user = userEvent.setup();
+    const held = fixture.held_out_run;
+    const stopped = { ...held, state: "stopped", progress: { ...held.progress, held: 37 } };
+    mount({
+      [B]: { body: withHeldRun({ state: "stopped", progress: stopped.progress }) },
+      [`${B}/runs/${held.id}`]: { body: { ...stopped, summary: { ...held.summary, state: "stopped", held: 37, scored: 37, sent: 37 } } },
+      [`POST ${B}/runs/${held.id}/resume`]: { body: { ...fixture.held_out_started.run, resumed_from: held.id } },
+    }, "/evaluation/prompts");
+    await user.click(await screen.findByRole("button", { name: "Resume the held-out run" }));
+    const line = await screen.findByText(/^Resumed the held-out run of .* No look is counted, and nothing held-out is shown\./);
+    await waitFor(() => expect(line).toHaveFocus());
+  } finally {
+    frame.mockRestore();
+  }
+});
+
 /** The overview with the held-out run in another state (its record as the overview lists it). */
 const withHeldRun = (change: Record<string, unknown>) => ({ ...overview, runs: overview.runs.map(r => r.id === fixture.held_out_run.id ? { ...r, ...change } : r) });
 
