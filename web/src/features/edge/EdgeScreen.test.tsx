@@ -271,6 +271,46 @@ it("moves focus to the line that says what happened after Start and after Stop",
   await waitFor(() => expect(stopped).toHaveFocus());
 });
 
+it("follows the worked example on the person's own bench, beside the recorded one, and says how they were not measured alike", async () => {
+  mount();
+  const section = (await screen.findByRole("heading", { name: "The worked example, on your bench" })).closest("section")!;
+  const table = within(section).getByRole("table", { name: /^The worked example’s stages/ });
+  const entry = recorded.benches.find(item => item.device === bench.settings.device)!;
+  const params = within(table).getByRole("rowheader", { name: "Parameters in the chosen run" }).closest("tr")!;
+  expect(params).toHaveTextContent(`${first!.parameters.toLocaleString("en-GB")}${entry.bench.runs[0]!.parameters.toLocaleString("en-GB")}Counted from the save`);
+  expect(within(table).getByRole("columnheader", { name: `Recorded (${recorded.machine.label}, ${longDate(recorded.recorded_on)})` })).toBeInTheDocument();
+  // The fixture's run is another shape with fewer repetitions: both are said, with what they change.
+  const how = within(section).getByRole("list", { name: "How your bench and the recorded one were measured" });
+  expect(how).toHaveTextContent(/The model’s shape: yours 2 layers.*Another shape has other parameters/);
+  expect(how).toHaveTextContent("Device the ladder was timed on: the same (CPU)");
+  expect(within(section).getByRole("list", { name: "Read off your bench" })).toHaveTextContent(/Size: the 8-bit storage file is \d+\.\d% of the 32-bit file/);
+  await expectGlossaryAtFirstUseSoon();
+});
+
+it("does not draw the worked example inside the recorded example itself", async () => {
+  mount({ "/api/edge/benches": { body: [] } });
+  expect(await screen.findByRole("heading", { name: new RegExp(`^Recorded on ${recorded.machine.label}`) })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "The worked example, on your bench" })).toBeNull();
+});
+
+it("keeps focus on the same status line while polls bring new stages and counts", async () => {
+  const user = userEvent.setup();
+  let polls = 0;
+  const later = { ...fixture.job_running, stage: "making variants", done: 2, total: 6, elapsed_seconds: 3 };
+  mount({
+    "/api/edge/benches": { body: [] },
+    "POST /api/edge/benches": { body: { job_id: "job1" } },
+    "/api/edge/jobs/job1": () => ({ body: polls++ < 1 ? fixture.job_running : later }),
+  });
+  await user.click(await screen.findByRole("button", { name: "Start the bench" }));
+  const line = (await screen.findByText(/^Opening the saved steps/)).closest("[role=status]")!;
+  await waitFor(() => expect(line).toHaveFocus());
+  await screen.findByText(/^Making the variants/, {}, { timeout: 5000 });
+  // The same element, not a new one drawn by the refresh, and it still has focus.
+  expect(screen.getByText(/^Making the variants/).closest("[role=status]")).toBe(line);
+  expect(line).toHaveFocus();
+});
+
 it("moves focus to the line that says the bench was measured when it finishes", async () => {
   const user = userEvent.setup();
   mount({

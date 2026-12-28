@@ -217,6 +217,15 @@ reports whether Ollama listed the model as loaded before the reply, beside Ollam
 
 ## Recorded on the owner's Mac, 28 December 2026
 
+Once you have a bench of your own, the screen follows the worked example on it in
+**The worked example, on your bench**: the same stages (the run's parameters, each
+variant's file, the ladder, speed and quality figures) beside the recorded bench timed on
+the same device, each read or worked out from the two saved benches, with every setting
+in which the two were not measured alike said with what it changes (another shape,
+device, thread count, number of repetitions, PyTorch or computer), and the load each was
+taken under. A bench does not record which text its run learned from, so the losses are
+the same kind of figure, not a loss on the same text.
+
 With no bench of your own, the screen opens two benches recorded on the owner's Mac
 (macOS on Apple silicon, 12 processor cores, Python 3.15.2, PyTorch 2.15.0) through the
 lab's own routes by
