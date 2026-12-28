@@ -277,6 +277,20 @@ watchdog text with lab-dte's (c31ae737).
   spec passed; examples 660 passed, 13 skipped. Under Python 3.13: 12,542 passed, 50
   skipped, none failed. Evidence: `.evidence/gates-2026-12-26-499d5569/`. GitHub's run
   on the earlier push (87c542a4) had failed on Linux only: see the row above.
+- **GitHub on 499d5569** (run 52335649330): Web and End to end passed at once, so the
+  four Linux-only faults are fixed on Linux. Server failed once on
+  `test_dataset_spark.py::test_spark_failure_and_retry_keep_selection_and_never_fall_back`,
+  which read the dataset's folder between the build removing its request and its
+  placement journal; the job passed when run again. The test now waits for the journal
+  (4f89ef65, not read by a second agent).
+- **On 4f89ef65, 28 December** (load 28 to 35): every lock unchanged; server 12,566
+  passed, 50 skipped, none failed, in 20 minutes; web 4,498 passed, none failed;
+  typecheck and build clean; end to end 268 passed, 10 skipped, 1 did not run, and the
+  run ended in error: `runs-list-text-size.spec.ts` left a request in its route when it
+  ended. It now releases the route (a6feee4d, not read by a second agent), and it and
+  the spec that did not run passed alone. The saved-file limit spec passed; examples 660
+  passed, 13 skipped. Under Python 3.13: 12,566 passed, 50 skipped, none failed.
+  Evidence: `.evidence/gates-2026-12-26-4f89ef65/`.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
