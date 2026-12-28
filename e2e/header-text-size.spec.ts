@@ -74,7 +74,8 @@ test("the theme switch and its help work by keyboard at twice the text size at 3
     await expect(help).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(help).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("banner").getByText("Chooses the colour set", { exact: false }).last()).toBeVisible();
+    // The panel itself (the short line is always in the page, hidden from sight).
+    await expect(page.getByRole("banner").getByRole("region", { name: "About Theme" })).toBeVisible();
     await headerWithinWindow(page, `the theme's help open, ${size}`);
     await noPageOverflow(page, 390, `the theme's help open, ${size}`);
     await page.keyboard.press("Enter");
