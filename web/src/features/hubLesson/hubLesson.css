@@ -254,7 +254,8 @@
 }
 
 .hub-facts caption,
-.hub-kinds__table caption {
+.hub-kinds__table caption,
+.hub-check__result caption {
   text-align: start;
 }
 
