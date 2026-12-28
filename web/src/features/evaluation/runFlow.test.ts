@@ -34,7 +34,7 @@ describe("planFlow", () => {
 
   it("a refused plan fails at the plan, and nothing after it is reached", () => {
     const flow = planFlow(fixture.plan_over_limit as unknown as PlanSummary);
-    expect(node(flow, "plan")).toMatchObject({ state: "failed", stateNote: "Refused: one reason, each named under the plan" });
+    expect(node(flow, "plan")).toMatchObject({ state: "failed", stateNote: "Refused: one reason, listed above the Start button" });
     expect(flow.nodes.slice(1).every(n => n.state === "not_reached" && !n.figures)).toBe(true);
     expect(figure(flow, "plan")).toBe(2400);
   });

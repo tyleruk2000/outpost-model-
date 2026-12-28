@@ -28,7 +28,7 @@ import { planFlow, runFlow } from "./runFlow";
 import { ScorerTable } from "./ScorerTable";
 import { OUTCOME_WORDS, progressLine, runLabel, SCORER_NAMES, SCORER_RULES, SPIKE, SPIKE_ENDINGS, STATE_WORDS } from "./evaluationWords";
 
-const minutes = (seconds: number) => seconds < 90 ? `about ${Math.round(seconds)} seconds` : `about ${Math.round(seconds / 60)} minutes`;
+const minutes = (seconds: number) => seconds < 1 ? "under a second" : seconds < 90 ? `about ${Math.round(seconds)} seconds` : `about ${Math.round(seconds / 60)} minutes`;
 
 /** The first look: the design's spike, measured once, before any run of your own. */
 function FirstLook({ canUse, onUse }: { canUse: boolean; onUse: () => void }) {
@@ -173,7 +173,7 @@ function RunStatus({ view, error, retry, stopping, onStop, onResume, resuming, a
   const state: RunState | undefined = view?.state;
   return <div className="ev-part">
     <div className="ev-status" role="status" aria-live="polite" tabIndex={-1} ref={line}>
-      {view ? <>{STATE_WORDS[view.state]}. {progressLine(view.summary)}{view.summary.held ? <progress value={view.summary.held} max={view.calls} aria-label="Calls held" /> : null}</> : error == null ? "No run chosen." : null}
+      {view ? <>{STATE_WORDS[view.state]}. {progressLine(view.summary)}{view.summary.held ? <progress value={view.summary.held} max={view.calls} aria-label="Calls held" /> : null}</> : null}
     </div>
     {view?.error && <ErrorState error={view.error} />}
     {error != null && <ErrorState error={error} retry={retry} />}

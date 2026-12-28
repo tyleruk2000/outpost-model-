@@ -46,7 +46,7 @@ export function planFlow(plan: PlanSummary): FlowRecord {
   const refused = plan.refusals.length > 0;
   const nodes: FlowNode[] = [
     { id: "plan", label: LABELS.plan, kind: "code", state: refused ? "failed" : "not_started",
-      ...(refused ? { stateNote: `Refused: ${plan.refusals.length === 1 ? "one reason" : `${plan.refusals.length} reasons`}, each named under the plan` } : {}),
+      ...(refused ? { stateNote: `Refused: ${plan.refusals.length === 1 ? "one reason" : `${plan.refusals.length} reasons`}, listed above the Start button` } : {}),
       figures: count("calls planned", plan.calls, "planned") },
     { id: "saved", label: LABELS.saved, kind: "data", state: refused ? "not_reached" : "not_started", fanOut: "one",
       ...(refused ? {} : { figures: count("saved already", plan.saved, "planned") }) },

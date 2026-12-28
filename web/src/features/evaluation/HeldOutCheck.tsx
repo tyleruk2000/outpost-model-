@@ -38,7 +38,7 @@ function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
       <li>Held-out cases: <PassRate right={found.held_out.k} total={found.held_out.n} unit="cases" of="case" interval={sentInterval(found.held_out)} /></li>
     </ul>
     <p>Both at seed {answer.seed}, by the tolerant scorer; {formatCount(answer.scored)} of the {formatCount(answer.cases)} held-out cases are scored.{d.shown && d.difference != null && d.low != null && d.high != null
-      ? ` Tuning minus held-out: ${formatDifference(d.difference)} (95% interval, ${d.method}, ${formatDifference(d.low)} to ${formatDifference(d.high)}). The two parts are different cases, so this interval is unpaired.`
+      ? ` Tuning minus held-out: ${formatDifference(d.difference)} (95% interval ${formatDifference(d.low)} to ${formatDifference(d.high)}). The two parts are different cases, so this interval is unpaired.`
       : found.held_out.rate != null ? ` Held-out pass rate ${formatRate(found.held_out.rate)}; no interval for the difference: too few cases.` : ""}</p>
     <p className="ev-caption">This result is not kept on the page: leaving or reloading it loses it, and seeing it again counts another look.</p>
   </section>;
