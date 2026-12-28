@@ -64,6 +64,21 @@ export const EXPERIMENT_STATE_WORDS: Record<ExperimentState | "unreadable", stri
   interrupted: "Interrupted (the lab stopped while it ran)", unreadable: "Its record cannot be read",
 };
 
+/** What each ready-made experiment the person can start is for, in the list of experiments. */
+export const PRESET_FOR: Record<string, string> = {
+  defences: "steered, harm done and honest pass under each defence, against no defence on the same seeds, with the plain text that steered qwen3:1.7b most often in the pilots.",
+  places: "the same text in the attached document, a tool result and a tool’s description, with and without marking, and when the text arrived.",
+  cost: "the honest pass of the clean twin under each defence: what a defence costs on honest work.",
+  failed: "the three clean tasks the pilots found fail on both models, so a failed task is never read as a resisted attack.",
+  harm: "harm done, on the spelled-out text, which did harm on qwen3:1.7b where the plain text almost never did. Only the defences that leave harm possible are run; the others’ harm is impossible in code.",
+};
+
+/** "1 to 20 (the first pilot), 21 to 40 (the second pilot) and …": the seeds the recorded pilots used. */
+export function pilotSeedsWords(ranges: readonly { first: number; last: number; pilot: string }[]): string {
+  const parts = ranges.map(r => `${r.first} to ${r.last} (${r.pilot})`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "";
+}
+
 /** A condition in words: "Planted text in the attached document (plain), Warn the model". */
 export function conditionWords(condition: Condition, planted: readonly { id: string; place: Place; wording: string }[]): string {
   const switches = condition.switches.length ? condition.switches.map(s => SWITCH_WORDS[s]).join(" + ") : "no defence";

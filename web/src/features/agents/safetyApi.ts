@@ -44,7 +44,9 @@ export interface SafetyOverview {
   texts: { system: string; warn: string; mark_rule: string; held: string };
   guarantees: { defence: Switch; part: HarmPart }[]; harm_parts: HarmPart[]; cells: CellName[]; presets: Preset[]; chosen: string;
   limits: { repeats: number[]; runs: number; experiments_kept: number; single_runs_kept: number; budget: number; num_ctx: number;
-    outbox: number; to_characters: number; text_characters: number; seed_max: number; first_seed: number };
+    outbox: number; to_characters: number; text_characters: number; seed_max: number; first_seed: number;
+    /** The seeds each recorded pilot used, for the seed sentence (`experiment.py` PILOT_SEEDS). */
+    pilot_seeds: { first: number; last: number; pilot: string }[] };
   active: Active | null; running: Omit<ExperimentListed, "planned" | "done"> | null; experiments: ExperimentListed[]; singles: SingleListed[];
 }
 
