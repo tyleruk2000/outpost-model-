@@ -65,7 +65,7 @@ export function TrainSection({ overview, runs, run, runSlot, onChoose }: { overv
           </select></label>}
       </Explained>
     </div>
-    <TimeWords candidate={candidate} seeds={Number(seeds)} splits={SPLIT_CHOICES[splits].length} />
+    <TimeWords candidate={candidate} seeds={Number(seeds)} splits={SPLIT_CHOICES[splits].length} recordedSteps={chosen?.steps ?? null} steps={Number(steps)} />
     <div className="nm-actions">
       <Explained action="narrow.train.start">
         {control => <button type="button" className="button button--primary" {...control} disabled={start.isPending || !!overview.busy}
@@ -81,7 +81,7 @@ export function TrainSection({ overview, runs, run, runSlot, onChoose }: { overv
 }
 
 /** The recorded times for this candidate, from the development record: a measurement, not a promise. */
-function TimeWords({ candidate, seeds: count, splits }: { candidate: string; seeds: number; splits: number }) {
+function TimeWords({ candidate, seeds: count, splits, recordedSteps, steps }: { candidate: string; seeds: number; splits: number; recordedSteps: number | null; steps: number }) {
   const measured = RECORDED.development?.[candidate];
   if (!measured || measured.length === 0) return <p className="nm-caption">No time was recorded for this setting, so none is given.</p>;
   const low = Math.min(...measured.map(entry => entry.seconds));
@@ -89,10 +89,14 @@ function TimeWords({ candidate, seeds: count, splits }: { candidate: string; see
   const loads = measured.map(entry => entry.load_1m).filter((value): value is number => value !== null);
   const models = (Number.isFinite(count) ? count : 0) * splits;
   return <div className="nm-summary">
-    <p>Recorded for {candidate}: {seconds(low)} to {seconds(high)} a seed, checks included, so about {Math.round(models * low / 60)} to {Math.round(models * high / 60)} minutes for {models} models.</p>
+    <p>Recorded for {candidate}{recordedSteps ? ` at ${formatCount(recordedSteps)} updates` : ""}: {seconds(low)} to {seconds(high)} a seed, checks included, so about {Math.round(models * low / 60)} to {Math.round(models * high / 60)} minutes for {models} models.</p>
+    {recordedSteps && Number.isFinite(steps) && steps > 0 && steps !== recordedSteps
+      ? <p className="nm-caption">These times are for {formatCount(recordedSteps)} updates a seed; this plan’s {formatCount(steps)} will take a different time, not worked out here.</p> : null}
     <p className="nm-caption">Measured on the owner’s Mac with other work running{loads.length ? `, load average ${Math.round(Math.min(...loads))} to ${Math.round(Math.max(...loads))} on 12 cores` : ""}. Another computer, or this one when quiet, will give other times.</p>
   </div>;
 }
+
+const readWords = (reads: number) => reads === 0 ? "test not read" : reads === 1 ? "test read once" : reads === 2 ? "test read twice" : `test read ${formatCount(reads)} times`;
 
 function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null }) {
   const [search] = useSearchParams();
@@ -101,7 +105,7 @@ function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null
     <h3>Runs kept here</h3>
     <ul className="nm-list">{runs.map(entry => <li key={entry.id} className="nm-item">
       <Link to={to(entry.id)} aria-current={entry.id === current ? "true" : undefined}>{entry.id}</Link>
-      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${entry.trained?.length ?? 0} models trained, test read ${entry.test_reads ?? 0} times`}</span>
+      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${entry.trained?.length ?? 0} models trained, ${readWords(entry.test_reads ?? 0)}`}</span>
     </li>)}</ul>
     <p className="nm-caption">Delete a run in <Link to="/storage">Storage</Link>; resetting the lab’s data clears them all.</p>
   </div>;

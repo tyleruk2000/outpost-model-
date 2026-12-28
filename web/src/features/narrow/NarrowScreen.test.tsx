@@ -49,8 +49,10 @@ it("leads with the recorded read: the rule was right more often than the GPT, in
   expect(text).toContain("GPT held to the list, new words was worse than the rule on this test, by the rule written before the read.");
   expect(text).toContain("Counted corrector, new words was not shown to be better than the rule on this test.");
   // Each seed's paired verdict, in pairedWords' own words.
-  expect(text).toContain("On these slips, the rule was right more often than GPT held to the list, new words, seed 0.");
-  expect(text).toContain("On these slips this comparison cannot tell Counted corrector, new words and the rule apart.");
+  expect(text).toContain("On these slips, the rule was right more often than the GPT held to the list, new words, seed 0.");
+  expect(text).toContain("On these slips this comparison cannot tell the counted corrector, new words and the rule apart.");
+  // An arm's name inside a sentence is not capitalised (state review, 28 December 2026).
+  expect(text).not.toMatch(/(tell|than) (Counted|GPT)/);
   expect(text).not.toMatch(/significant/i);
   // What the read covers, beside the headline, and completion said not to be a blind read.
   expect(text).toContain("What this read covers: one word list (the built-in sample, “Being ready”), 260 slips an AI agent wrote rather than slips people typed, and the lab’s Tiny GPT trained for 2,000 updates at 3 seeds.");
@@ -105,6 +107,10 @@ it("scores the baselines only from a press, and moves focus to the result", asyn
   const result = await screen.findByLabelText("The baselines’ result");
   await waitFor(() => expect(result).toHaveFocus());
   expect(within(result).getByRole("table", { name: "Right by kind of slip, development cases" })).toBeInTheDocument();
+  // The rates count cases in plain English (state review: it read "developments case", the shared
+  // plural making the first word plural); the section's own words say they are development cases.
+  expect(result.textContent).toMatch(/The rule: right on \d+ of \d+ cases \(/);
+  expect(result.textContent).not.toMatch(/developments case/);
   expect(sent(net).filter(call => call === `GET ${B}/baselines`)).toHaveLength(1);
   expectEveryControlExplained();
 });
@@ -169,6 +175,30 @@ it("shows the server's refusal when no setting is frozen", async () => {
 it("says there is no run to score when none exists", async () => {
   mount({ [`${B}/runs`]: { body: [] } }, "/narrow?section=score");
   expect(await screen.findByText("No run to score")).toBeInTheDocument();
+});
+
+it("lists the runs kept here with their reads of the test in words", async () => {
+  const stopped = fixture.run_stopped;
+  mount({ [`${B}/runs/${stopped.id}`]: { body: stopped } }, `/narrow?section=train&run=${stopped.id}`);
+  expect(await screen.findByText("tiny-2000, stopped, 0 models trained, test not read")).toBeInTheDocument();
+  expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
+});
+
+it("says the look count in words, with no count of 0 times", async () => {
+  const unread = { ...fixture.overview, looks: { readable: true, authored: { cases: 350, looked: 0, least: 0, most: 0 }, completion: { cases: 427, looked: 0, least: 0, most: 0 } } };
+  mount({ [B]: { body: unread }, [`${B}/runs`]: { body: [] } }, "/narrow?section=score");
+  expect(await screen.findByText("Looks so far: none of the 350 authored items has been read in this lab.")).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/most 0 times/);
+});
+
+it("says a time recorded for another number of updates is not this plan's", async () => {
+  const user = userEvent.setup();
+  mount({ [`${B}/runs`]: { body: [] } }, "/narrow?section=train");
+  const updates = await screen.findByLabelText("Updates", { exact: true });
+  expect(screen.getByText(/^Recorded for tiny-2000 at 2,000 updates:/)).toBeInTheDocument();
+  await user.clear(updates);
+  await user.type(updates, "8000");
+  expect(screen.getByText("These times are for 2,000 updates a seed; this plan’s 8,000 will take a different time, not worked out here.")).toBeInTheDocument();
 });
 
 it("shows the recorded costs beside Outpost's, and ends with the boundary sentence", async () => {

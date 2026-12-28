@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { setGoing, studentGoing } from "./distilApi";
 import { funnelFlow, loopFlow, pipelineFlow, writingFlow } from "./distilFlow";
 import fixture from "./distilFixture.json";
-import { RECORDED, recordedLead } from "./Recorded";
+import { gptAgainstRuleLead, RECORDED, recordedLead } from "./Recorded";
 import { aboutTime, confusionColumns, confusionWords, keptCopiedLost, listWords, overSeeds, percentOf, planWords, readsWords, timeRange, tokenWords, trainingEstimate } from "./distilWords";
 import type { Candidate, Funnel, Overview, Plan, SetRecord } from "./distilApi";
 
@@ -19,6 +19,15 @@ it("says the seeds' verdict once only when every seed agrees", () => {
     .toBe("On these queries, the keyword rule was right more often than the GPT student. That is these cases only; it says nothing about cases of another kind. That held on each of three seeds of one setting; another seed may differ.");
   const mixed = { ...verdicts, 2: { ...verdicts[0]!, verdict: "cannot-tell" as const } };
   expect(overSeeds(mixed, "the GPT student", "the keyword rule")).toMatch(/^Seed 0: .* Seed 2: /);
+});
+
+it("says in the lead which way the GPT student and the keyword rule went, from the paired verdicts", () => {
+  const verdicts = RECORDED.comparisons.gpt_hard_minus_rule;
+  expect(gptAgainstRuleLead(verdicts)).toBe("So at each of its three seeds the GPT student was right less often than the keyword rule on these queries.");
+  const more = Object.fromEntries(Object.entries(verdicts).map(([seed, paired]) => [seed, { ...paired, verdict: "a-more" as const }]));
+  expect(gptAgainstRuleLead(more)).toBe("So at each of its three seeds the GPT student was right more often than the keyword rule on these queries.");
+  const mixed = { ...verdicts, 2: { ...verdicts[0]!, verdict: "cannot-tell" as const } };
+  expect(gptAgainstRuleLead(mixed)).toBe("Its seeds did not all differ from the keyword rule the same way; the comparisons below give each.");
 });
 
 it("writes counts, shares and times in plain words", () => {

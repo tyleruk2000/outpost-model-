@@ -52,6 +52,7 @@ it("leads with what was measured, as recorded, and sends nothing", async () => {
   expect(text).toContain("A keyword rule was right on 93");
   expect(text).toContain("right on 126 with hard labels and 127 with soft targets");
   expect(text).toContain("was right on 61, 66 and 74 over three seeds; untrained, on 32");
+  expect(text).toContain("So at each of its three seeds the GPT student was right less often than the keyword rule on these queries.");
   expect(text).toContain("right on 75 to 79");
   expect(text).toContain("28% of the words in the test queries never occur in the training lines, against 4.6%");
   // The GPT student against the rule is said once, over the seeds, from the paired verdicts.

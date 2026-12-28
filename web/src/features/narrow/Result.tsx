@@ -14,7 +14,7 @@ import type { Rate } from "../../components/passRateStats";
 import { type PairedNames, pairedWords } from "../../components/passRateWords";
 import { TableScroll } from "../../components/TableScroll";
 import type { Against, ArmScore, CompletionArm, LookSummary, OutpostSlip, Verdict } from "./narrowApi";
-import { armName, conclusionWords, sent } from "./narrowWords";
+import { armName, armNameAfter, conclusionWords, sent } from "./narrowWords";
 
 export interface ReadResult {
   scores: Record<string, ArmScore>;
@@ -27,7 +27,8 @@ export interface ReadResult {
   looks_after: LookSummary;
 }
 
-const names = (arm: string): PairedNames => ({ a: armName(arm), b: "the rule", unit: "cases", of: "slip" });
+// Inside the shared sentences an arm is named as it reads mid-sentence: "the counted corrector, new words".
+const names = (arm: string): PairedNames => ({ a: armNameAfter(arm), b: "the rule", unit: "cases", of: "slip" });
 const PRIMARY = ["counted-new", "held-new"];
 
 /** A rate through `PassRate`, with the server's interval. */
