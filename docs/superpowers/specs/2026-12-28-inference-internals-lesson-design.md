@@ -1185,6 +1185,29 @@ measured)**.
    cache charts, the heatmaps), `inferenceApi.ts`, the controls registry and glossary
    entries for what it shows, the nav item, every state, keyboard and 390 px, one
    end-to-end spec on its own port (a random-weight GPT run made by the test harness).
+
+   **As built (28 December 2026).** `web/src/features/inference/`: `InsideAReplyScreen.tsx`
+   (the shell, section 0 and the order of sections), `SectionMeasure.tsx` (each section's
+   plan, Measure, Stop, stage line and record picker), `Journey.tsx` with `journeyFlow.ts`
+   (section 1), `FirstSecond.tsx` (2), `ReplyBothWays.tsx` (3 and 4), `ChangedPrompt.tsx`
+   (5), `timings.ts` (medians, ranges, the overlap rule and every timing sentence),
+   `timeSeries.ts` and `inferenceApi.ts`; the registry in `content/controls/inference.ts`;
+   `e2e/inference.spec.ts`. Decisions taken while building:
+   - Fewer than 3 kept repetitions draw each repetition as a dot and compare nothing
+     (`timings.ts MIN_TO_COMPARE`); the fixture keeps 1, so its screen tests see that state.
+   - Section 4's bytes chart draws its reference line at the full context's bytes, not at
+     the weights' size (the weights are said in the sentence beside it): in the fixture's
+     model the weights are 6.6 times the full-context cache (431,360 against 65,536
+     bytes), so a line at their size would squash the measured curve to the axis.
+   - Section 5's position picker reads the prompt's tokens through `POST /distribution`
+     only when the person presses "Read the prompt's tokens"; until then the server's
+     defaults (the middle position, the next token id) apply.
+   - The ceiling refusal keeps the code `inference_too_long` it shares with a prompt past
+     the context (phase 4 review's question): the page shows only the server's message
+     and hint, which differ, so a code of its own would change nothing a person sees.
+   - The fixture gained `setup_without_mps`, `distribution_refused.no_held_back` and
+     `job_failed.no_held_back`, written by `server/tests/test_inference_fixture.py`.
+   - The closing caption says sections 6 to 9 are still to be built (phase 6).
 6. **The screen, second half (web).** Sections 6 to 9, `samplingMath.ts` and its drift
    test, the constrained-step adapter, `PassRate` if the evaluation design's is on `main`
    (plain counts otherwise), the rest of the registry and glossary, the Map cards, and the
