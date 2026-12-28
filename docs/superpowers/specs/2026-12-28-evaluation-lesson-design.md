@@ -1051,6 +1051,45 @@ Each is one builder and one reviewer, shippable and testable alone.
    without an interval, keyboard and 390 px; `importBoundaries.test.ts` unchanged. This is
    what agent safety's and distillation's screens import, so it ships before either of
    their screen phases.
+
+   **As built (28 December 2026, built beside phase 1, not yet reviewed).**
+   - `passRate.ts` is **`passRateStats.ts`**: beside `PassRate.tsx` the design's name
+     differs only in case, and on the Mac's case-insensitive disk an import of
+     `./PassRate` found it instead of the component. Its exports are the contract's:
+     `Unit`, `MIN_N`, `Z95`, `wilson(k, n) -> { low, high }` (RangeError when n < 1 or k is
+     not a whole number in 0..n; ends exactly 0 and 1 at k = 0 and k = n), `rate(k, n,
+     unit) -> Rate` (the rule in the order nothing scored, same request, fewer than
+     `MIN_N`), `RateReason`, `PairedVerdict`.
+   - `PassRate` props as the contract: `right`, `total`, `unit`, `of` (singular; the
+     plural is made from its first word), `interval?: { low, high, method }`, `explain?`
+     (default true). The rule wins over a sent interval (none below `MIN_N` or for
+     `same-request`). Until the evaluation screen exists, `explain` links "95% interval"
+     to the glossary's Confidence interval entry, not to `/evaluation/noise`; phase 4
+     moves the link. Counts that cannot be a pass rate are said in words, not thrown.
+   - `IntervalChart` props as the contract (`rows`, `domain`, `caption`, `valueLabel`,
+     `source`; `IntervalRow` unchanged). It draws what it is given: null `low`/`high` is
+     the dot alone, "no interval" and the row's `note`. Added beside it, not changing the
+     contract: `rateRow({ id, label, right, total, unit, of, interval? })`, which builds a
+     row with the rule applied and the reason as the note (null for nothing scored). The
+     plot is one tab stop: arrow keys, Home and End move a polite read-out from row to row;
+     the key names each mark in words; the `TableScroll` twin carries every value; rows
+     stack at narrow widths and large text (a container query in rem).
+   - `passRateWords.ts` exports `formatRate`, `formatDifference`, `plural`,
+     `passRateWords`/`passRateText`, `afterCount`, `reasonSentence(reason, of)` and
+     `pairedWords(verdict, { a, b, unit, of })`. The a-more sentence reads "On these cases,
+     A was right more often than B. That is these cases only; …", so a lower-case setting
+     name never starts a sentence.
+   - `passRateKnownValues.json` holds `z95`, `min_n`, `tolerance`, `wilson`, `rate` and
+     `paired` rows (the design's values to four decimals). Phase 1 was built at the same
+     time, so whether its `known_values.json` has the same shape is not known:
+     `server/tests/test_pass_rate_known_values.py` skips its equality test until
+     `stats.py` is in the tree, then requires the two files to be equal. When they merge,
+     copy the server's file over the web copy and adjust the two web tests that read it.
+   - Glossary: Confidence interval (95% interval), Wilson interval, McNemar's test (exact
+     paired test, exact test), Paired comparison (discordant case).
+   - No screen draws it yet, and no browser test does. It was drawn once in a temporary
+     page (removed) at 390 and 1440 px, in both themes, with the suite's wider text and at
+     twice the text size: no page scroll and no overlapping ticks.
 1c. **Scorers and cases** (server only, no model). `scorers.py` with the spike's reply
    endings as fixtures, `cases.py` and the generator. Tests prove the scorers' outcome on
    each ending, the generator's rules (whole-number answers, answer not in the question,
