@@ -169,3 +169,18 @@ def test_a_refused_pair_is_never_judged_by_the_model():
     pair = tokenise_pair(CHAR, context=64, clean="abc", corrupted="abc")
     with pytest.raises(ValueError):
         judge_pair(pair, torch.zeros(CHAR.vocab_size), torch.zeros(CHAR.vocab_size), CHAR)
+
+
+@pytest.mark.parametrize("tokeniser, clean, corrupted", [
+    (WORD, "the zebra sat", "the lion sat"),  # neither word is in the vocabulary
+    (CHAR, "ab€", "ab£"),  # neither character is
+], ids=["word", "char"])
+def test_prompts_that_differ_only_in_unknown_tokens_say_so(tokeniser, clean, corrupted):
+    # The texts differ, so "the prompts are the same" would be false; the tokeniser reads
+    # both differing parts as the same unknown token.
+    pair = tokenise_pair(tokeniser, context=64, clean=clean, corrupted=corrupted)
+    check = outcome(pair.checks, "something_changed")
+    assert not pair.usable and check.outcome == "failed"
+    assert check.message == (
+        "The prompts differ as text but not as tokens: where they differ, this model's tokeniser reads "
+        "both as its unknown token. Change a word or character the model knows.")

@@ -156,8 +156,16 @@ def tokenise_pair(tokeniser: Tokeniser, *, context: int, clean: str, corrupted: 
     else:
         changed = tuple(i for i, (x, y) in enumerate(zip(a, b)) if x != y)
         if not changed:
-            checks.append(Check("something_changed", "failed",
-                                "The prompts are the same, so there is nothing to restore.", {"changed": 0}))
+            if clean == corrupted:
+                message = "The prompts are the same, so there is nothing to restore."
+            elif getattr(tokeniser, "unknown_id", None) in a:
+                # A word or character outside the vocabulary becomes the one unknown token.
+                message = ("The prompts differ as text but not as tokens: where they differ, this model's "
+                           "tokeniser reads both as its unknown token. Change a word or character the model knows.")
+            else:
+                message = ("The prompts differ as text but not as tokens: this model's tokeniser reads them "
+                           "the same way, so there is nothing to restore.")
+            checks.append(Check("something_changed", "failed", message, {"changed": 0}))
             checks.append(Check("one_fact", "not_run", NOT_RUN))
         else:
             where = ", ".join(map(str, changed))
