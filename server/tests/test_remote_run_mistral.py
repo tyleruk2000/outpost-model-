@@ -215,6 +215,37 @@ def test_a_file_that_does_not_match_publishes_nothing(data, monkeypatch):
         downloads.close()
 
 
+def test_after_a_restart_the_lab_waits_again_for_a_press_s_downloads_and_starts_none(data, monkeypatch):
+    served = Served(monkeypatch)
+    downloads = _service(data)
+    first = mistral_assets.MistralAssets(data, downloads=lambda: downloads, free_bytes=PLENTY)
+    ids = first.download()["downloads"]
+    first.close()  # the lab stops before any file has come
+    again = mistral_assets.MistralAssets(data, downloads=lambda: downloads, free_bytes=PLENTY)
+    try:
+        again.rejoin()
+        assert again.busy() and again.status()["progress"] == dict(state="downloading", downloads=ids, error=None)
+        assert len(downloads.lists()["in_progress"]) == 12  # the press's own entries: none added
+        downloads.start_scheduler()
+        _wait(lambda: not again.busy())
+        assert mistral_assets.published(data) == "ready" and len(served.fetched) == 12
+    finally:
+        again.close()
+        downloads.close()
+
+
+def test_at_start_with_no_press_to_rejoin_nothing_is_queued(data):
+    downloads = _service(data)
+    assets = mistral_assets.MistralAssets(data, downloads=lambda: downloads, free_bytes=PLENTY)
+    try:
+        assets.rejoin()
+        assert not assets.busy() and downloads.lists()["in_progress"] == []
+        assert assets.status()["progress"]["state"] == "idle"
+    finally:
+        assets.close()
+        downloads.close()
+
+
 # ---------------------------------------------------------------- routes
 
 

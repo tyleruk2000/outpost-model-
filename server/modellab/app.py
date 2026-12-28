@@ -539,6 +539,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.hub_assets.rejoin()
     # Train here, run there: Mistral's files, downloaded only on a press (starts nothing).
     app.state.mistral_assets = remote_run_mistral.MistralAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
+    # A Mistral download the lab's stopping cut short: wait for it again (starts nothing).
+    app.state.mistral_assets.rejoin()
     # Hub lesson runs: the start-up sweep of earlier job folders happens here (starts nothing).
     app.state.hub_runs = hub_lesson_runs.HubRuns(
         data_dir, app.state.worker, app.state.bus,

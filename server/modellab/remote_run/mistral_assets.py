@@ -330,6 +330,37 @@ class MistralAssets:
                     self._lock.release()
             raise
 
+    def rejoin(self) -> None:
+        """At start: wait again for the downloads of a press the lab's stopping cut short.
+
+        If the files are not published as checked and every pinned file has a matching entry
+        in Downloads (unfinished, or completed and not yet moved), the worker waits for them
+        and publishes them, as after the press, so the page shows the download under way
+        rather than "Not downloaded". Starts no download and connects to nothing itself:
+        Downloads carries on its own entries, as it does for every download left unfinished."""
+        if self._closed:
+            return
+        try:
+            service = self._service()
+        except LabError:
+            return
+        if not self._lock.acquire(blocking=False):
+            return
+        try:
+            found = [service.find(None, p.name, p.url, p.bytes, p.sha256) for p in pinned()]
+            if any(item is None for item in found) or published(self.data_dir) == "ready":
+                self._lock.release()
+                return
+            job = _Job(tuple(item["id"] for item in found))
+            self._job = job
+            job.thread = threading.Thread(target=self._finish, args=(job,), name="remote-run-mistral-download", daemon=True)
+            job.thread.start()
+        except BaseException:
+            self._job = None
+            if self._lock.locked():
+                self._lock.release()
+            raise
+
     def _check_stop(self) -> None:
         if self._stop.is_set():
             raise LabError("mistral_assets_stopped", "The lab is stopping.", status=503)
