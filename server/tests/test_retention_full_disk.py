@@ -10,6 +10,7 @@ byte, and the next start settles the state. Needs macOS's hdiutil; skipped elsew
 import errno
 import hashlib
 import os
+import signal
 import subprocess
 from contextlib import contextmanager
 
@@ -27,9 +28,26 @@ pytestmark = needs_hdiutil
 
 @pytest.fixture
 def small_disk(tmp_path):
-    """A 20 MB APFS volume attached at tmp_path/volume, detached and deleted afterwards."""
+    """A 20 MB APFS volume attached at tmp_path/volume, detached and deleted afterwards.
+
+    A run stopped with SIGTERM (a timeout, say) still detaches it: the signal is turned
+    into SystemExit while the image exists, so the `finally` below runs. Only SIGKILL,
+    which nothing can catch, would leave it attached (`hdiutil info` lists it).
+    """
     image, mount = tmp_path / "small.dmg", tmp_path / "volume"
     mount.mkdir()
+
+    def stop(signum, frame):
+        raise SystemExit(f"stopped by signal {signum}")
+
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield from _attached(image, mount)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def _attached(image, mount):
     for command in (["create", "-quiet", "-size", "20m", "-fs", "APFS", "-volname", "retention-full", str(image)],
                     ["attach", "-quiet", "-nobrowse", "-noautoopen", "-owners", "on", "-mountpoint", str(mount),
                      str(image)]):
