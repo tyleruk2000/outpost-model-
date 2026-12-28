@@ -183,10 +183,17 @@ def run_row(settings: dict, job: Job, *, transport=None, observe=None) -> dict:
             job.progress("asking", done=2 * seed + WAYS.index(way), total=total)
             body = request_body(model, card, seed=seed, temperature=settings["temperature"],
                                 num_predict=settings["num_predict"], way=way)
-            answer = _reply(client.chat(body))
+            called = client.chat(body)
+            answer = _reply(called)
             if answer["error"]:
                 raise LabError("inference_ollama_refused", f"Ollama refused a reply: {answer['error']}",
                                "Check the model in Ollama, then try again.", status=502)
+            # A reply the lab cannot read as Ollama's JSON is not the model's text: counted, it
+            # would pass for a reply that failed every check.
+            message = called["reply"].get("message") if isinstance(called.get("reply"), dict) else None
+            if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+                raise LabError("inference_ollama_unreadable", "Ollama sent a reply the lab could not read as a chat answer.",
+                               "Check that the address is Ollama's and that it is up to date, then try again.", status=502)
             row[way] = answer | {"checks": check(answer["content"], card["values"])}
         replies.append(row)
     job.check_stop()

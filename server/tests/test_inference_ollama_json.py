@@ -230,3 +230,54 @@ def test_the_row_and_a_section_refuse_each_other(lab, row, monkeypatch):
     refused = _start(lab)
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "inference_excluded"
     assert "Inside a reply section is being measured" in refused.json()["error"]["message"]
+
+
+def test_ollama_absent_is_named_for_look_and_for_the_row(lab, row):
+    row(FakeOllama(running=False))
+    looked = lab.client.post("/api/inference/ollama/look", headers=PAGE)
+    assert looked.status_code >= 400 and looked.json()["error"]["message"]
+    done = _finish(lab, _start(lab).json()["job_id"])
+    assert done["state"] == "failed" and done["error"]["message"] and "result" not in done
+
+
+def test_a_reply_too_slow_is_named_and_keeps_nothing(lab, row):
+    def slow(body):
+        raise httpx.ReadTimeout("no answer")
+    fake = row(FakeOllama(show=SHOW, script=slow))
+    done = _finish(lab, _start(lab, cards=2).json()["job_id"])
+    assert done["state"] == "failed" and done["error"]["message"] and "result" not in done
+    assert len(fake.chats) <= 1
+
+
+@pytest.mark.parametrize("reply", [httpx.Response(200, text="not json"),
+                                   httpx.Response(200, json={"done": True}),
+                                   httpx.Response(200, json={"message": {"content": 3}})])
+def test_a_reply_the_lab_cannot_read_is_refused_not_counted(lab, row, reply):
+    row(FakeOllama(show=SHOW, script=lambda body: reply))
+    done = _finish(lab, _start(lab, cards=2).json()["job_id"])
+    assert done["state"] == "failed" and done["error"]["code"] == "inference_ollama_unreadable"
+    assert "result" not in done
+
+
+def test_the_lab_is_busy_and_refuses_a_reset_while_the_row_is_asked(lab, row):
+    """The row's thread is named "inference-ollama", which a reset already refuses (`reset_data.WRITER_PREFIXES`)."""
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(body):
+        entered.set()
+        release.wait(10)
+        return by_way(body)
+    row(FakeOllama(show=SHOW, script=slow))
+    job_id = _start(lab, cards=1).json()["job_id"]
+    assert entered.wait(10)
+    try:
+        assert lab.client.get("/api/system").json()["activity"]["busy"] is True
+        from modellab.reset_data import _assert_idle
+        from modellab.errors import LabError
+        with pytest.raises(LabError) as refused:
+            _assert_idle(lab.app.state)
+        assert refused.value.code == "reset_busy"
+    finally:
+        release.set()
+        _finish(lab, job_id)
+    assert lab.app.state.inference_ollama.busy() is False

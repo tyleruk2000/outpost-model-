@@ -6,7 +6,7 @@ import { formatBytes } from "../../components/format";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon, undefinedAtFirstUse } from "../../test/glossaryFirstUse";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
 import fixture from "./inferenceFixture.json";
 import { InsideAReplyScreen } from "./InsideAReplyScreen";
 import { nats, percent, probability } from "./samplingMath";
@@ -22,7 +22,7 @@ const recordRoutes = Object.fromEntries(Object.values(fixture.records).map(recor
 const noRecords = { [`/api/inference/records?run_id=${RUN}&step=${STEP}`]: { body: [] } };
 
 // The run is named in the address: the setup lists runs by ID, and the fixture's IDs are new each time it is made.
-function mount(routes: Replies = {}, path = `/inference?run=${RUN}`) {
+function mount(routes: Replies = {}, path = `/inference?run=${RUN}`, client = testQueryClient()) {
   const net = fakeFetch({
     "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
     "/api/inference/setup": { body: fixture.setup },
@@ -32,7 +32,7 @@ function mount(routes: Replies = {}, path = `/inference?run=${RUN}`) {
     ...recordRoutes,
     ...routes,
   });
-  renderWithApp(<Routes><Route path="/inference" element={<InsideAReplyScreen />} /></Routes>, { path });
+  renderWithApp(<Routes><Route path="/inference" element={<InsideAReplyScreen />} /></Routes>, { path, client });
   return net;
 }
 
@@ -634,5 +634,30 @@ it("follows the row the server keeps when the page is opened again", async () =>
     "/api/inference/setup": { body: { ...fixture.setup, ollama: { ...fixture.setup.ollama, latest: { id: ROW.id, state: "completed" } } } },
     [`/api/inference/ollama/jobs/${ROW.id}`]: { body: ROW },
   });
-  expect(await screen.findByText(/^The row was asked; it is kept until the lab stops/, {}, { timeout: 5000 })).toBeInTheDocument();
+  const done = await screen.findByText(/^The row was asked; it is kept until the lab stops/, {}, { timeout: 5000 });
+  // The person did nothing on this page, so the focus stays where it was.
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(done).not.toHaveFocus();
+});
+
+it("follows a running row with one chain of reads when the setup read again names it", async () => {
+  const user = userEvent.setup();
+  const client = testQueryClient();
+  let asked = false;
+  const running = { ...ROW, state: "running", stage: "asking", done: 1, total: 10, result: undefined };
+  const net = mount({
+    "/api/inference/setup": () => ({ body: { ...fixture.setup, ollama: { ...fixture.setup.ollama, latest: asked ? { id: ROW.id, state: "running" } : null } } }),
+    "POST /api/inference/ollama/look": { body: fixture.ollama.look },
+    "POST /api/inference/ollama/jobs": () => { asked = true; return { body: { job_id: ROW.id } }; },
+    [`/api/inference/ollama/jobs/${ROW.id}`]: { body: running },
+  }, undefined, client);
+  await user.click(await screen.findByRole("button", { name: "Look for Ollama" }, { timeout: 5000 }));
+  await user.click(await screen.findByRole("button", { name: "Ask Ollama" }));
+  expect(await screen.findByText(/^Asking qwen3:0\.6b: 1 of 10 replies so far\./)).toBeInTheDocument();
+  const reads = () => sent(net).filter(call => call === `GET /api/inference/ollama/jobs/${ROW.id}`).length;
+  const first = reads();
+  await act(async () => { await client.refetchQueries({ queryKey: ["inference", "setup"] }); });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  // The setup now names the row this page already follows: no second read starts before the next poll.
+  expect(reads()).toBe(first);
 });

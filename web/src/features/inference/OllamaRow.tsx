@@ -85,28 +85,37 @@ export function OllamaRow({ setup }: { setup: Setup }) {
   const work = useRef<AbortController | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const [ended, setEnded] = useState(0);
+  // The row this page follows, the newest read asked of it (an older reply that comes back
+  // later is dropped, so one row is followed by one chain of reads), and whether the person
+  // asked or stopped it here: only then does its end take the focus.
+  const followed = useRef<string | null>(null);
+  const reads = useRef(0);
+  const acted = useRef(false);
   useEffect(() => () => { work.current?.abort(); clearTimeout(timer.current); }, []);
-  // The status line takes the focus once the row has ended and the line is drawn.
-  useEffect(() => { if (ended) line.current?.focus(); }, [ended]);
+  // The status line takes the focus once the row the person asked or stopped has ended and the line is drawn.
+  useEffect(() => { if (ended && acted.current) line.current?.focus(); }, [ended]);
 
   async function follow(id: string, stop = false) {
     clearTimeout(timer.current);
+    followed.current = id;
+    const read = reads.current += 1;
     const controller = work.current ?? new AbortController();
     work.current = controller;
     try {
       const next = await ollamaStatus(id, stop, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || read !== reads.current) return;
       setStatus(next);
       if (next.state === "running") timer.current = setTimeout(() => void follow(id), POLL_MS);
       else setEnded(n => n + 1);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(cause);
+      if (!controller.signal.aborted && read === reads.current) setError(cause);
     }
   }
 
-  // A page opened again finds the row the server keeps: running, or its finished result.
+  // A page opened again finds the row the server keeps: running, or its finished result. A
+  // setup read again while this page already follows that row starts no second chain.
   const latest = info.latest?.id;
-  useEffect(() => { if (latest) void follow(latest); }, [latest]);
+  useEffect(() => { if (latest && latest !== followed.current) void follow(latest); }, [latest]);
 
   async function look() {
     setLooking(true); setLookError(null);
@@ -123,6 +132,7 @@ export function OllamaRow({ setup }: { setup: Setup }) {
 
   async function ask() {
     setStarting(true); setError(null); setStatus(null);
+    acted.current = true;
     try {
       const { job_id } = await askOllama({ model, cards: Number(cards), temperature: Number(temperature), num_predict: info.defaults.num_predict });
       await follow(job_id);
@@ -166,7 +176,7 @@ export function OllamaRow({ setup }: { setup: Setup }) {
     {starting && !status && <Loading label="Starting the row" />}
     {status?.state === "running" && <div className="inside-actions">
       <p role="status" aria-live="polite">Asking {status.model}: {formatCount(status.done)} of {formatCount(status.total || 2 * Number(cards))} replies so far.</p>
-      <Explained action="inference.ollama.stop">{control => <button {...control} type="button" className="button" onClick={() => void follow(status.id, true)}>Stop</button>}</Explained>
+      <Explained action="inference.ollama.stop">{control => <button {...control} type="button" className="button" onClick={() => { acted.current = true; void follow(status.id, true); }}>Stop</button>}</Explained>
     </div>}
     {status?.state === "cancelled" && <p role="status" tabIndex={-1} ref={line}>The row was stopped after the reply being written; nothing of it is kept.</p>}
     {status?.state === "failed" && <div>
