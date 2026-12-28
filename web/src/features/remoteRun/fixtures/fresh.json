@@ -1,6 +1,6 @@
 {
- "answer": "Nothing this lab trains today can run on Workers AI.",
- "can_any_run": false,
+ "answer": "Some adapters this lab trains could be exported for Workers AI.",
+ "can_any_run": true,
  "lab_kinds": [
   {
    "id": "chat_lesson",
@@ -283,13 +283,96 @@
      }
     ]
    }
+  },
+  {
+   "id": "mistral",
+   "name": "Mistral adapter",
+   "made_in": "Train → Run elsewhere, after downloading Mistral 7B (14.5 GB) and running the training command",
+   "link": "/train/run-elsewhere",
+   "base": "Mistral 7B Instruct v0.2",
+   "rank": [
+    8
+   ],
+   "target_modules": [
+    "q_proj",
+    "v_proj"
+   ],
+   "number_type": "float32 as trained; float16 in the export",
+   "assessment": {
+    "verdict": "can_export",
+    "reason": null,
+    "checks": [
+     {
+      "id": "base",
+      "label": "Accepted base",
+      "value": "Mistral 7B Instruct v0.2, served as @cf/mistral/mistral-7b-instruct-v0.2-lora",
+      "outcome": "pass",
+      "rule": "One of the 4 Workers AI models whose page shows LoRA: Yes",
+      "detail": "Cloudflare's AutoTrain tutorial names mistralai/Mistral-7B-Instruct-v0.2 as the base; which exact copy of those weights it serves is not stated.",
+      "facts": [
+       "lora_models",
+       "mistral_lora_yes",
+       "qwen_coder_lora_yes",
+       "llama_vision_lora_yes",
+       "llama_guard_lora_yes",
+       "autotrain_bases"
+      ]
+     },
+     {
+      "id": "model_type",
+      "label": "model_type in adapter_config.json",
+      "value": "mistral",
+      "outcome": "pass",
+      "rule": "One of mistral, gemma, llama",
+      "detail": "The export writes it into adapter_config.json.",
+      "facts": [
+       "lora_model_type",
+       "lora_config_example"
+      ]
+     },
+     {
+      "id": "rank",
+      "label": "Rank",
+      "value": "8",
+      "outcome": "pass",
+      "rule": "Up to 32",
+      "detail": "",
+      "facts": [
+       "lora_rank",
+       "lora_rank_changelog"
+      ]
+     },
+     {
+      "id": "size",
+      "label": "File size",
+      "value": "6,815,744 bytes of numbers (worked out)",
+      "outcome": "pass",
+      "rule": "Under 300,000,000 bytes",
+      "detail": "3,407,872 numbers (32 layers × 8 × ((4,096 + 4,096) + (4,096 + 1,024))), 2 bytes each in the export, from the shapes in the downloaded files' headers. A file adds a small header.",
+      "facts": [
+       "lora_file_size"
+      ]
+     },
+     {
+      "id": "number_type",
+      "label": "Number type",
+      "value": "float32 as trained; float16 in the export",
+      "outcome": "not_stated",
+      "rule": "Not stated by Cloudflare",
+      "detail": "No page read says which number types the file may hold.",
+      "facts": [
+       "lora_file_types"
+      ]
+     }
+    ]
+   }
   }
  ],
  "smallest_path": {
   "id": "mistral",
-  "name": "A Mistral adapter (not yet possible here)",
-  "made_in": "The lab has no recipe or download for this model yet",
-  "link": null,
+  "name": "A Mistral adapter",
+  "made_in": "Train → Run elsewhere, after downloading Mistral 7B (14.5 GB) and running the training command",
+  "link": "/train/run-elsewhere",
   "base": "Mistral 7B Instruct v0.2",
   "rank": [
    8
@@ -298,7 +381,7 @@
    "q_proj",
    "v_proj"
   ],
-  "number_type": "float16 (planned)",
+  "number_type": "float32 as trained; float16 in the export",
   "assessment": {
    "verdict": "can_export",
    "reason": null,
@@ -349,7 +432,7 @@
      "value": "6,815,744 bytes of numbers (worked out)",
      "outcome": "pass",
      "rule": "Under 300,000,000 bytes",
-     "detail": "3,407,872 numbers (32 layers × 8 × ((4,096 + 4,096) + (4,096 + 1,024))), 2 bytes each, worked out from the model's published shapes as the design read them; not measured. A file adds a small header.",
+     "detail": "3,407,872 numbers (32 layers × 8 × ((4,096 + 4,096) + (4,096 + 1,024))), 2 bytes each in the export, from the shapes in the downloaded files' headers. A file adds a small header.",
      "facts": [
       "lora_file_size"
      ]
@@ -357,7 +440,7 @@
     {
      "id": "number_type",
      "label": "Number type",
-     "value": "float16 (planned)",
+     "value": "float32 as trained; float16 in the export",
      "outcome": "not_stated",
      "rule": "Not stated by Cloudflare",
      "detail": "No page read says which number types the file may hold.",
@@ -404,6 +487,16 @@
    "name": "Model tree adapter",
    "made_in": "Model tree, from a finished fine-tune of the lab's GPT",
    "link": "/model-tree",
+   "error": null,
+   "adapters": [],
+   "total": 0,
+   "left_out": 0
+  },
+  {
+   "id": "mistral",
+   "name": "Mistral adapter",
+   "made_in": "Train → Run elsewhere, after downloading Mistral 7B (14.5 GB) and running the training command",
+   "link": "/train/run-elsewhere",
    "error": null,
    "adapters": [],
    "total": 0,

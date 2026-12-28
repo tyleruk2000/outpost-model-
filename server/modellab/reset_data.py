@@ -58,7 +58,7 @@ COLLECTIONS = {
     "qwen-export": "Merged copies and GGUF files made from own-example Qwen training runs, their receipts and Ollama import records. A model you imported stays in Ollama: remove it with ollama rm and its name",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
-    "remote-run": "Workers AI exports and deploy records: adapter files made for Cloudflare Workers AI, their reports, and a record of each deploy you made (no token or account ID). Deleting them here deletes nothing on Cloudflare: delete a deployed fine-tune first on Train, Run elsewhere",
+    "remote-run": "Workers AI exports and deploy records: adapter files made for Cloudflare Workers AI, their reports, and a record of each deploy you made (no token or account ID); also the downloaded Mistral 7B files (about 14.5 GB) and the Mistral adapter runs. Deleting them here deletes nothing on Cloudflare: delete a deployed fine-tune first on Train, Run elsewhere",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, saved thinking runs, worked-steps runs and learn-or-look-up comparisons",
     "uploads": "Uploaded copies",
     "courses": "Course progress: the steps you finished in each course and the answers kept for review",
@@ -194,6 +194,7 @@ def _assert_idle(state):
     if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
             or (getattr(state, "hub_assets", None) is not None and state.hub_assets.busy())
             or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
+            or (getattr(state, "mistral_assets", None) is not None and state.mistral_assets.busy())
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()

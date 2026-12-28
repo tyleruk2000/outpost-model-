@@ -141,6 +141,7 @@
   "/api/remote-run/exports",
   "/api/remote-run/exports/{export_id}",
   "/api/remote-run/fake-cloudflare",
+  "/api/remote-run/mistral",
   "/api/roots",
   "/api/runs",
   "/api/runs/{run_id}",

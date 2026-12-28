@@ -37,16 +37,20 @@ MODEL_TREE_RECIPE = AdapterFacts(
     size_note="Depends on the size of the model it was grown from; not worked out, because the base already refuses.")
 
 # The smallest real path (design, "The short answer first"): a rank-8 adapter on the
-# smallest base Workers AI accepts adapters for, saved in float16. Worked out from the shapes
-# in Mistral's published config.json as the design read them (hidden size 4,096, 32 layers,
-# 8 key-value heads of 128): 32 × 8 × ((4,096 + 4,096) + (4,096 + 1,024)) numbers.
+# smallest base Workers AI accepts adapters for, trained in float32 and exported in float16
+# (phase 4, `examples/standard_tools/mistral_lora/`). The shapes were read from the pinned
+# files' own headers on 28 December 2026 (32 layers; q_proj 4,096 × 4,096 and v_proj
+# 1,024 × 4,096, as outputs × inputs), and a test reads them again where the files are present.
 MISTRAL_ELEMENTS = 32 * 8 * ((4096 + 4096) + (4096 + 1024))
 MISTRAL_PATH = AdapterFacts(
     base="Mistral 7B Instruct v0.2", base_repository="mistralai/Mistral-7B-Instruct-v0.2",
-    rank=(8,), target_modules=("q_proj", "v_proj"), number_type="float16 (planned)",
+    rank=(8,), target_modules=("q_proj", "v_proj"), number_type="float32 as trained; float16 in the export",
     tensor_bytes=MISTRAL_ELEMENTS * 2,
-    size_note=(f"{MISTRAL_ELEMENTS:,} numbers (32 layers × 8 × ((4,096 + 4,096) + (4,096 + 1,024))), 2 bytes each, "
-               "worked out from the model's published shapes as the design read them; not measured."))
+    size_note=(f"{MISTRAL_ELEMENTS:,} numbers (32 layers × 8 × ((4,096 + 4,096) + (4,096 + 1,024))), 2 bytes each in "
+               "the export, from the shapes in the downloaded files' headers."))
+MISTRAL_KIND = dict(id="mistral", name="Mistral adapter",
+                    made_in="Train → Run elsewhere, after downloading Mistral 7B (14.5 GB) and running the training command",
+                    link="/train/run-elsewhere", facts=MISTRAL_PATH)
 
 
 def lab_kinds() -> list[dict]:
@@ -60,10 +64,9 @@ def lab_kinds() -> list[dict]:
              link="/train/fine-tune?origin=local", facts=GPT2_RECIPE),
         dict(id="model_tree", name="Model tree adapter", made_in="Model tree, from a finished fine-tune of the lab's GPT",
              link="/model-tree", facts=MODEL_TREE_RECIPE),
+        MISTRAL_KIND,
     ]
 
 
 def smallest_path() -> dict:
-    return dict(id="mistral", name="A Mistral adapter (not yet possible here)",
-                made_in="The lab has no recipe or download for this model yet",
-                link=None, facts=MISTRAL_PATH)
+    return dict(MISTRAL_KIND, name="A Mistral adapter")

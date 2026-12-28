@@ -361,8 +361,9 @@ def _export(data_dir, adapter, rules, now, export_id) -> dict:
                 tensors=[dict(name=name, dtype=dtype, shape=list(shape)) for name, (dtype, shape, _) in sorted(converted.items())],
                 checks_before=before, checks_after=after, round_trip=trip,
                 whole_model_round_trip=dict(run=False, why=(
-                    "Not run on the real base: its weights are not on this machine (they come only after phase 3, "
-                    "by the owner's decision). The standard-tools tests run it on a tiny randomly initialised Mistral model.")),
+                    "Not run by the export: on the real base it loads Mistral 7B (about 14.5 GB) on the GPU, so it is its "
+                    "own step, examples/standard_tools/remote_run/roundtrip.py with --base and the downloaded folder. The "
+                    "standard-tools tests run it on a tiny randomly initialised Mistral model and on a tiny saved one.")),
                 sent_anywhere=False)
             raw = json.dumps(report, indent=1, ensure_ascii=False, allow_nan=False).encode("utf-8")
             if len(raw) > MAX_REPORT_BYTES:

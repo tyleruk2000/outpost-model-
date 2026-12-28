@@ -82,11 +82,12 @@ def test_every_check_names_the_rule_it_was_checked_against_and_its_quoted_source
             RULES.fact(fact)
 
 
-def test_nothing_the_lab_trains_today_can_run_there():
+def test_of_what_the_lab_trains_only_the_mistral_adapter_can_run_there():
     kinds = lab_adapters.lab_kinds()
-    assert {kind["id"] for kind in kinds} == {"chat_lesson", "own_qwen", "gpt2", "model_tree"}
+    assert {kind["id"] for kind in kinds} == {"chat_lesson", "own_qwen", "gpt2", "model_tree", "mistral"}
     for kind in kinds:
-        assert eligibility.assess(kind["facts"], RULES)["verdict"] == "cannot_run", kind["id"]
+        expected = "can_export" if kind["id"] == "mistral" else "cannot_run"
+        assert eligibility.assess(kind["facts"], RULES)["verdict"] == expected, kind["id"]
 
 
 def test_the_model_tree_recipe_matches_the_model_tree_code():

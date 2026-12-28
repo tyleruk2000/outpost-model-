@@ -11,6 +11,7 @@ passed to the action and never written, logged or returned.
 """
 from dataclasses import replace
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
@@ -20,7 +21,7 @@ from modellab.errors import LabError
 from modellab.hosts import require_page
 from modellab.fine_tuning import qwen_saved
 
-from . import cloudflare, deploys, eligibility, export, fixture, lab_adapters, peft_format, plan as plans
+from . import cloudflare, deploys, eligibility, export, fixture, lab_adapters, mistral_runs, peft_format, plan as plans
 from . import rules as rules_record
 from .run_here import run_here
 from .saved import saved_adapters
@@ -76,12 +77,38 @@ def adapters(request: Request):
         rules=record.summary(_today()))
 
 
+# ---------------------------------------------------------------- Mistral's files and runs (phase 4)
+
+
+class Acknowledge(BaseModel):
+    """The person's press: `acknowledge` must be true, and nothing else is accepted."""
+    model_config = ConfigDict(extra="forbid")
+    acknowledge: Literal[True]
+
+
+@router.get("/mistral")
+def mistral(request: Request):
+    """The download's plan (files, sizes, the disk before and after), what is on disk, its
+    progress, the saved Mistral runs and the commands that make one. Local: nothing is sent
+    and no file's bytes are read but the receipts'."""
+    data_dir = request.app.state.data_dir
+    return dict(request.app.state.mistral_assets.status(), runs=mistral_runs.list_runs(data_dir),
+                commands=mistral_runs.commands(data_dir))
+
+
+@router.post("/mistral/download", dependencies=[Depends(require_page)])
+def mistral_download(body: Acknowledge, request: Request):
+    """Download Mistral's 12 pinned files through Downloads (14.5 GB). Connects out to
+    huggingface.co only, on a press on Download, with no token and no account."""
+    return request.app.state.mistral_assets.download()
+
+
 # ---------------------------------------------------------------- export (phase 2), local only
 
 # How to read a saved adapter of each kind into an `export.LabAdapter`, for the kinds whose
-# base Workers AI accepts. None does today: every kind the lab trains is refused for its
-# base before any file is opened. Phase 4's Mistral adapter adds its reader here.
-SOURCES: dict = {}
+# base Workers AI accepts: the Mistral adapter (phase 4). Every other kind the lab trains is
+# refused for its base before any file is opened.
+SOURCES: dict = {"mistral": mistral_runs.lab_adapter}
 # The screen's words for each refusal (`eligibility.REASONS`), as RunElsewhere.tsx says them.
 REFUSALS = {"wrong_base": "wrong base", "model_type_not_allowed": "model type not allowed",
             "rank_too_large": "rank too large", "file_too_large": "file too large"}

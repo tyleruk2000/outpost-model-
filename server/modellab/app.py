@@ -81,6 +81,7 @@ from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
+from modellab.remote_run import mistral_assets as remote_run_mistral
 from modellab.remote_run import routes as remote_run_routes
 from modellab.remote_run.fake_cloudflare import FakeCloudflare, fake_mode as fake_cloudflare_mode
 from modellab.hub_lesson import assets as hub_lesson_assets
@@ -146,7 +147,7 @@ def system(request: Request, response: Response) -> dict:
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
-                or state.hub_runs.busy())
+                or state.hub_runs.busy() or state.mistral_assets.busy())
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -354,6 +355,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(gpt2_services.close_services, app.state.gpt2_assets, app.state.gpt2_jobs)
         await stop_owned(_close_chat_assets, app.state.chat_assets)
         await stop_owned(app.state.hub_assets.close)
+        await stop_owned(app.state.mistral_assets.close)
         # A download stops where it is and carries on from its partial file next time.
         await stop_owned(downloads.close_service, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
@@ -535,6 +537,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.hub_assets = hub_lesson_assets.HubAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
     # A Hub lesson download the lab's stopping cut short: wait for it again (starts nothing).
     app.state.hub_assets.rejoin()
+    # Train here, run there: Mistral's files, downloaded only on a press (starts nothing).
+    app.state.mistral_assets = remote_run_mistral.MistralAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
     # Hub lesson runs: the start-up sweep of earlier job folders happens here (starts nothing).
     app.state.hub_runs = hub_lesson_runs.HubRuns(
         data_dir, app.state.worker, app.state.bus,

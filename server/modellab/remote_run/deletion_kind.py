@@ -70,3 +70,82 @@ def _catalogue(state) -> list[dict]:
 
 register(Kind("remote-run-export", NOUN, _listing, working=_working, lock=_lock, catalogue=_catalogue,
               staging=(export.ROOT,)))
+
+
+# ---------------------------------------------------------------- Mistral's downloaded files (phase 4)
+
+MISTRAL_NOUN = "Mistral model files"
+
+
+def _mistral_listing(state, item_id: str) -> list[Item]:
+    from . import mistral_assets
+
+    folder = state.data_dir.joinpath(*mistral_assets.ROOT, mistral_assets.FOLDER)
+    if item_id != mistral_assets.FOLDER or not folder.is_dir() or folder.is_symlink():
+        raise LabError("deletion_not_found", f"There are no {MISTRAL_NOUN} {item_id!r} to delete.",
+                       "Refresh the page to see what is saved now.", status=404)
+    return [Item(MISTRAL_NOUN, item_id, f"Mistral 7B Instruct v0.2 model files ({item_id})", (*mistral_assets.ROOT, item_id))]
+
+
+def _mistral_working(state, item_id: str) -> str | None:
+    assets = getattr(state, "mistral_assets", None)
+    return "Mistral's files are being downloaded or checked" if assets is not None and assets.busy() else None
+
+
+@contextmanager
+def _mistral_lock(state, item_id: str):
+    assets = getattr(state, "mistral_assets", None)
+    if assets is None:
+        yield
+        return
+    with assets.held():
+        yield
+
+
+def _mistral_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from . import mistral_assets
+
+    try:
+        item = deletion.measure(state.data_dir, _mistral_listing(state, mistral_assets.FOLDER)[0])
+    except LabError:
+        return []
+    return [] if item is None else [{"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []}]
+
+
+register(Kind("remote-run-mistral-files", MISTRAL_NOUN, _mistral_listing, working=_mistral_working, lock=_mistral_lock,
+              catalogue=_mistral_catalogue, staging=(("remote-run", "mistral"),)))
+
+
+RUN_NOUN = "Mistral adapter run"
+
+
+def _run_listing(state, item_id: str) -> list[Item]:
+    from . import mistral_runs
+
+    folder = state.data_dir.joinpath(*mistral_runs.ROOT, item_id)
+    if not mistral_runs.ID.fullmatch(item_id) or not folder.is_dir() or folder.is_symlink():
+        raise LabError("deletion_not_found", f"There is no {RUN_NOUN} {item_id!r} to delete.",
+                       "Refresh the page to see what is saved now.", status=404)
+    return [Item(RUN_NOUN, item_id, f"Mistral adapter run {item_id}", (*mistral_runs.ROOT, item_id))]
+
+
+def _run_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from . import mistral_runs
+
+    rows = []
+    root = state.data_dir.joinpath(*mistral_runs.ROOT)
+    names = sorted(path.name for path in root.iterdir()) if root.is_dir() and not root.is_symlink() else []
+    for name in names:
+        try:
+            item = deletion.measure(state.data_dir, _run_listing(state, name)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("remote-run-mistral-run", RUN_NOUN, _run_listing, catalogue=_run_catalogue,
+              staging=(("remote-run", "mistral-runs"),)))
