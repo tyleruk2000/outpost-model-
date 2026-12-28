@@ -1208,6 +1208,42 @@ measured)**.
    - The fixture gained `setup_without_mps`, `distribution_refused.no_held_back` and
      `job_failed.no_held_back`, written by `server/tests/test_inference_fixture.py`.
    - The closing caption says sections 6 to 9 are still to be built (phase 6).
+   - **(Review, 28 December 2026.)** Read from screenshots of a real run (2 layers × 32,
+     context 32, load 80 to 90 on 12 hardware threads) and of every fixture state. Changed:
+     section 1's cached lane gains a box the uncached lane has not, "Read the cache"
+     (`run_reply` sends only the positions the cache does not hold; figure: positions
+     reused), so what is reused shows as a box, and every box carries one measured figure
+     (the keys attended to, worked out, moved to the box's detail); a space token is drawn
+     `␣` (`TokenStrip.visibleText`), never as empty quotes; Measure waits for a plan of the
+     choices on the screen now that the server accepted (a refused or stale plan starts
+     nothing); `GET /setup`'s `busy.job` (`{id, section}` or null, `InferenceService.running`)
+     lets a page opened while a section runs follow it, with its stage and Stop; a timed
+     verdict says "on this run"; section 2's straight line says no cost can be read when its
+     slope or its value at 0 is not positive (measured: −0.006 ms a position at load 84);
+     section 5's heatmap uses the square-root curve and marks every cell that is not exactly
+     0 (a change of 0.01 beside 5.1 was the page's colour, while the list said "every
+     position from 16 on changed"); section 5's meaning says the reuse gap "need not be
+     exactly 0" (it was measured 0.0, which "not bit for bit" contradicted); with fewer than
+     3 kept repetitions section 2 fits no straight line (it did, through one run a length);
+     the journey's median forward time is printed to three figures as its range is (the
+     shared component's one decimal printed a median of 0.43 ms as "0.4 ms" beside a range
+     from 0.409 ms).
+   - **Section 4's reference line (review).** Kept at the full-context bytes, now labelled
+     with the positions and the number; the design's sense of scale is met by bars under
+     the chart: the cache after the reply (measured), at the full context and 16 of them
+     (worked out), and the weights (measured from the parameters).
+   - **The end-to-end spec (review)** waits for each section's own end (start-up 120 s and
+     its limit), and skips with the server's words when a section ran past its time limit on
+     a loaded runner, rather than failing the gate.
+   - **For phase 6 (review).** Reuse `SectionMeasure` (plan gating, Stop, stages, focus, record
+     picker; add a `MeasureButton` and `RecordPicker` branch and registry ids per section),
+     `RecordFacts`, `staleWords`, `useShown`, `timings.ts` (`compareWords`, `spreadWords`,
+     `loadWords`, `sameWords`, `MIN_TO_COMPARE`), `timeSeries.ts` (`timedSeries`, `tooFew`,
+     `wholeTokens`), `shownToken` for any token text, and `useSectionJob` (one job for the
+     page; `follow` already takes sections 6, 8 and 9). `Device`, `JobSection` and the record
+     types are in `inferenceApi.ts`; sections 6, 8 and 9's result types are not written yet.
+     Section 7 runs in the server (`readDistribution`), with `samplingMath.ts` checked against
+     `sampling_reference`. The closing caption naming sections 6 to 9 goes.
 6. **The screen, second half (web).** Sections 6 to 9, `samplingMath.ts` and its drift
    test, the constrained-step adapter, `PassRate` if the evaluation design's is on `main`
    (plain counts otherwise), the rest of the registry and glossary, the Map cards, and the
