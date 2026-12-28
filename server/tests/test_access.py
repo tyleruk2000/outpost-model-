@@ -236,6 +236,9 @@ def test_remote_protection_covers_the_registered_route_table(network, monkeypatc
             path = re.sub(r"{[^}]+}", "sample", full)
             for method in route.methods:
                 result = api.request(method, path)
+                # The gateway's routes too: its own refusal of another computer
+                # (agents/gateway/local_only.py) sits inside this check, so a caller without the
+                # token learns nothing more than on any other route.
                 assert result.status_code == 401, (full, method)
             paths.add(full)
         assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions",

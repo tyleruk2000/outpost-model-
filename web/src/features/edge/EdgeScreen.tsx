@@ -28,6 +28,7 @@ import { runName, SizeAgainstQuality } from "./SizeAgainstQuality";
 import { VariantQuality } from "./VariantQuality";
 import { VariantSpeed } from "./VariantSpeed";
 import { WherePanel } from "./WherePanel";
+import { WorkedExample } from "./WorkedExample";
 import "./edge.css";
 
 const when = (iso: string) => iso.replace("T", " ").slice(0, 16);
@@ -128,6 +129,7 @@ function BenchView({ data, overview, confirmedPrivate, recordedVocab, sizes }: {
         {runName(index, sizes)}: {isRecorded ? `run ${run.run_id}` : <Link to={`/runs/${run.run_id}`}>run {run.run_id}</Link>}, step {formatCount(run.step)}, {formatCount(run.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>; its {run.original_kind} is {formatBytes(run.original_file_bytes)}{isRecorded ? " (a run in the lab that made this record, not in this one)" : overview && !known.has(run.run_id) ? ". This run is no longer in the lab; the bench still opens" : ""}.
       </li>)}</ul>
     </section>
+    {!isRecorded && <WorkedExample bench={data} />}
     <ColdStartLadder bench={data} />
     <VariantSpeed bench={data} />
     <VariantQuality bench={data} recordedVocab={recordedVocab} />

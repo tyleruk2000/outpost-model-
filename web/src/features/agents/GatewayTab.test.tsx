@@ -66,6 +66,15 @@ it("shows a loading state while the gateway is read, then an error with a retry"
   expect(await screen.findByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
 });
 
+it("says plainly, from another computer, that the gateway answers this computer only", async () => {
+  const refusal = { code: "gateway_this_computer_only", message: "The gateway answers this computer only: this request came from another computer on the network.",
+    hint: "Send it from the computer the lab runs on (to 127.0.0.1 or localhost). The rest of the lab is reachable from the network as before; the gateway is not, by the owner’s choice." };
+  fakeFetch(routes({ [gw]: { status: 403, body: { error: refusal } } }));
+  draw();
+  expect(await screen.findByText(refusal.message)).toBeVisible();
+  expect(screen.getByText(refusal.hint)).toBeVisible();
+});
+
 it("opens with GET requests only, no chat sent, every empty state, the drawing's twin and every control explained", async () => {
   const calls = fakeFetch(routes({}, fresh, { ...fixture.requests, requests: [] }));
   draw();
@@ -315,6 +324,7 @@ it("gives a curl command with the JSON content type, its own caller, curl's time
   expect(JSON.parse(command.match(/--data-binary '(.*)' \\/)![1]!)).toEqual({ ...routed.example.body, model: "qwen3:1.7b" });
   await userEvent.click(within(terminal).getByText("The curl command"));
   expect(within(terminal).getByLabelText("The curl command")).toHaveTextContent(`${window.location.origin}/api/gateway/chat`);
-  expect(within(terminal).getByText(/another computer on the network can send chats through it, and can name itself caller page/)).toBeVisible();
+  expect(within(terminal).getByText(/^This computer only\. Every gateway route, this page’s included, refuses a request from another computer/)).toBeVisible();
+  expect(within(terminal).getByText("gateway_this_computer_only", { selector: "code" })).toBeVisible();
   for (const header of routed.front_door.reply_headers) expect(within(terminal).getByText(header, { selector: "code" })).toBeVisible();
 });

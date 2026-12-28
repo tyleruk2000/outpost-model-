@@ -226,6 +226,14 @@ def test_the_ninth_concurrent_request_finds_the_gateway_full(daemon, data):
 # ---- phase 2: the front door and an experiment, on real sockets ----
 
 
+@pytest.fixture
+def lab(tmp_path):
+    """A lab whose client is this computer: the gateway answers nothing else."""
+    from conftest import running_lab
+    with running_lab(tmp_path / "data", peer="127.0.0.1") as app:
+        yield app
+
+
 def _route(lab, **limits):
     settings = json.loads(json.dumps(core.DEFAULTS))
     settings["route"] = {"first": {"name": "qwen3:1.7b", "digest": None}, "fallback": None}

@@ -21,7 +21,7 @@ from modellab.errors import LabError
 from modellab.hosts import require_page
 from modellab.fine_tuning import qwen_saved
 
-from . import cloudflare, deploys, eligibility, export, fixture, journey, lab_adapters, mistral_runs, peft_format, plan as plans
+from . import by_hand, cloudflare, deploys, eligibility, export, fixture, journey, lab_adapters, mistral_runs, peft_format, plan as plans
 from . import rules as rules_record
 from .run_here import run_here
 from .saved import saved_adapters
@@ -132,9 +132,12 @@ def _format() -> dict:
 
 @router.get("/exports")
 def exports(request: Request):
-    """The exports saved in the data folder (newest first), their bounds and what an export writes."""
+    """The exports saved in the data folder (newest first), their bounds and what an export writes.
+    Each export carries the commands for an upload by hand (`by_hand`), made from the record."""
     data_dir = request.app.state.data_dir
-    return dict(exports=export.list_exports(data_dir), usage=export.usage(data_dir), format=_format(),
+    record = _rules()
+    listed = [dict(report, by_hand=by_hand.commands(report, record)) for report in export.list_exports(data_dir)]
+    return dict(exports=listed, usage=export.usage(data_dir), format=_format(),
                 writing=export.writing())
 
 

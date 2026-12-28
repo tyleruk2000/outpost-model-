@@ -1084,7 +1084,11 @@ against a stand-in Ollama).
    step says it includes evaluation and saves. Seen at 150 ms redraws: no box remounted, focus
    kept, the live region silent while only counts change. The run page at twice the text size
    at 390 px still reaches 391 to 420 px through the header's `.progress__text` ("step … of
-   100,000"), running, queued and stopped; the loss legend did not overflow in these runs.
+   100,000"), running, queued and stopped; the loss legend did not overflow in these runs. *Later the
+   same day (lab-97v, 82ea59f6) the count wraps under its bar; the review re-ran
+   `header-run-readout-text-size.spec.ts` (passes) and added `e2e/training-loop-failed.spec.ts`:
+   a failed run's loop by keyboard, its end box "Failed" with the record's message, and the
+   whole page within 390 px in both themes with wider text and at twice the text size.*
 
 Order: 1, then 2, then 3 to 7 in any order (each touches one feature). The five lessons
 adopt it in their own phases once 1 is merged (and lanes once 4 is).
@@ -1169,4 +1173,8 @@ adopt it in their own phases once 1 is merged (and lanes once 4 is).
   it does, question first, on every path (phase 6's as-built notes).
 - ~~`dagre-d3-es`'s size and licence~~: MIT, sizes under "Why not a library". `elkjs`'s
   is not read (it is not installed: `package.json` removes it).
-- How long a redraw of 40 boxes takes in the browser; phase 1 measures it.
+- ~~How long a redraw of 40 boxes takes in the browser~~: measured by the review of 28 December
+  in Chromium (the end-to-end harness, 1440 px, a 1-minute load of 29 on the owner's Mac): the
+  agents fixture's 12-call run cut to 9 rounds drew 38 boxes unfolded, with no task of 50 ms or
+  more while the page drew; ten arrow-key moves between boxes took 25 to 33 ms each to two
+  frames. A throwaway spec, removed; the limit stays 40.

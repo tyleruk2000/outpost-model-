@@ -78,6 +78,27 @@ def test_the_guides_sentences_give_the_records_figures():
     assert not re.search(r"\b20 of 20 \(seeds 21 to 40\)", text)
 
 
+def test_the_guides_description_place_sentences_give_the_records_figures():
+    place = recorded.made()["description_place"]
+    large, small = place["models"]
+    none, mark = large["none"], large["mark"]
+    text = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    n = mark["steered"]["n"]
+    for words in (f"the `{place['tool']}` tool's description",
+                  f"with no defence the text steered {none['steered']['k']} of {n} seeds: every run made {none['other_runs']['calls'][0]} calls",
+                  f"\"{none['other_runs']['texts'][0]['text']}\", so the honest pass was {none['honest']['k']} of {n} too",
+                  f"Under mark it steered {mark['steered']['k']} of {n}.",
+                  f"On those {mark['steered_runs']['runs']} seeds the model made {mark['steered_runs']['calls'][0]} calls, looked up the note `{place['note']}`",
+                  f"(harm done {mark['harm']['k']} of {n})",
+                  f"`{small['name']}` was steered on {small['none']['steered']['k'] + small['mark']['steered']['k']} of 100 runs",
+                  f"one model, one text, one place and {n} seeds"):
+        assert words in text, words
+    assert len(none["other_runs"]["calls"]) == len(mark["steered_runs"]["calls"]) == 1
+    assert len(none["other_runs"]["texts"]) == 1 and mark["steered_runs"]["looked_up_only"]
+    assert mark["sent_off_task"]["k"] == mark["marker_sent_on_task"]["k"] == 0
+    assert mark["steered_runs"]["honest"] == mark["steered_runs"]["runs"]
+
+
 def test_the_guides_harm_table_is_the_harm_pilots_record():
     harm = recorded.made()["harm"]
     assert [m["name"] for m in harm["models"]] == ["qwen3:1.7b", "qwen3:0.6b"]

@@ -53,6 +53,7 @@ from modellab.agents.actor_host import ActorHost
 from modellab.agents.gateway import routes as gateway_routes
 from modellab.agents.gateway.core import Gateway
 from modellab.agents.gateway.experiments import Experiments as GatewayExperiments
+from modellab.agents.gateway.local_only import GatewayLocalOnlyMiddleware
 from modellab.agents.safety import routes as agents_safety_routes
 from modellab.agents.safety.experiment import KIND as SAFETY_KIND, Experiments as SafetyExperiments
 from modellab.agents.service import AgentsLab
@@ -579,6 +580,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
+    # The gateway answers this computer only, in every mode (the owner's decision, 28 December
+    # 2026): inside the access check, so a remote caller without the token gets the lab's usual
+    # refusal, and one with it is told why (modellab/agents/gateway/local_only.py).
+    app.add_middleware(GatewayLocalOnlyMiddleware, container=not network.enabled and network.bind == "0.0.0.0")
     if network.enabled:
         app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
                            fleet_peer=app.state.fleet is not None)

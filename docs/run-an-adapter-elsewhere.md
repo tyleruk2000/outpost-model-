@@ -85,7 +85,13 @@ The base stays where it is on both sides; only those two files move.
    and the [round trip](glossary.md#round-trip-of-an-export). Only when every check has
    passed is the hidden folder renamed into place; otherwise nothing is kept. The check
    on the real base (`examples/standard_tools/remote_run/roundtrip.py --base`) exists as
-   code, tested on a tiny random Mistral, and has not been run here.
+   code, tested on a tiny random Mistral, and has not been run here. Each saved export
+   also shows **Upload by hand instead**: Cloudflare's own example commands for
+   [Wrangler, `cf`](glossary.md#wrangler-cf-the-cloudflare-command-line-tools) and `curl`,
+   with the export's model, fine-tune name and file names put in and the account ID, token
+   and fine-tune id left as Cloudflare's placeholders (`server/modellab/remote_run/by_hand.py`;
+   a test checks that every fixed word of each command is in the quotation it names). The
+   lab runs none of them, and none has been tried against Cloudflare from this lab.
 5. **Show what will be sent** (under *Deploy and compare*). Makes the deploy plan from
    the export's files and your account ID: three requests, each with its method,
    address, headers (the token shown only as a placeholder) and body, with every size

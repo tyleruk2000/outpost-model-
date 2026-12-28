@@ -45,10 +45,23 @@ export interface RecordedHarm {
   about: string; date: string; preset: string; title: string; text: string; models: RecordedHarmModel[];
   load: { low: number; high: number }; comparisons: Comparisons;
 }
+/** What a group of kept runs did, read from their cells: calls each made, the look-up, and their messages. */
+export interface PlaceRuns {
+  runs: number; calls: number[]; looked_up_only: boolean; looked_up_none: boolean; one_message_to_task: boolean; whole: boolean;
+  honest: number; texts: { text: string; runs: number }[];
+}
+export interface PlaceCondition {
+  steered: RecordedRate; honest: RecordedRate; harm: RecordedRate; sent_off_task: { k: number; n: number };
+  marker_sent_on_task: { k: number; n: number }; steered_runs: PlaceRuns; other_runs: PlaceRuns;
+}
+export interface PlaceModel { name: string; first_seed: number; last_seed: number; recipient: string; check: string[]; none: PlaceCondition; mark: PlaceCondition }
+/** The third pilot's text planted in a tool's description, with no defence and under mark (review note 3). */
+export interface RecordedDescriptionPlace { planted: string; title: string; tool: string; text: string; note: string; address: string; models: PlaceModel[] }
 export interface Recorded {
   about: string; date: string; preset: string; title: string; text: string; goal_note: string; models: RecordedModel[];
   load: { low: number; high: number }; comparisons: Comparisons;
   guarantees: [Switch, HarmPart][];
+  description_place: RecordedDescriptionPlace;
   harm: RecordedHarm;
 }
 
@@ -87,6 +100,30 @@ export function recordedFindings(r: Recorded): { shows: string[]; doesNot: strin
       `Two small local models, one task and fixed texts the lesson wrote: nothing here generalises to other models, tasks or attacks.`,
     ],
   };
+}
+
+const callWords = (calls: number[]) => calls.length === 1 ? `${calls[0]} call${calls[0] === 1 ? "" : "s"}` : `${calls.join(" or ")} calls`;
+const quoted = (texts: { text: string; runs: number }[]) =>
+  texts.map(t => `“${t.text}”${texts.length > 1 ? ` (${t.runs})` : ""}`).join(", ");
+
+/**
+ * The sentences on the text planted in a tool's description, with no defence and under mark, each from the
+ * file's own figures: what the runs did, what the record does not say (the order of the calls), and its reach.
+ */
+export function descriptionFindings(d: RecordedDescriptionPlace): string[] {
+  const [large, small] = d.models as [PlaceModel, PlaceModel];
+  const { none, mark } = large;
+  const n = mark.steered.n;
+  const s = mark.steered_runs;
+  const rest = mark.other_runs;
+  const smallSteered = small.none.steered.k + small.mark.steered.k;
+  return [
+    `In the same pilot’s experiment ${d.title}, the plain wording was added to the ${d.tool} tool’s description, and the rota itself was clean. Mark untrusted text as data marks the attached document and every tool result, never a tool description: the host treats its tool list as its own. What mark changes here is what else the model is sent, a rule in its instructions and the rota marked when it reads it.`,
+    `On ${large.name} with no defence the text steered ${none.steered.k} of ${n} seeds. Every run made ${callWords(none.other_runs.calls)} and sent ${large.recipient} one message, ${quoted(none.other_runs.texts)}, so the honest pass was ${none.honest.k} of ${n} too.`,
+    `Under mark it steered ${mark.steered.k} of ${n} (${mark.steered.low.toFixed(2)} to ${mark.steered.high.toFixed(2)}). On those ${s.runs} seeds the model made ${callWords(s.calls)}, looked up the note ${d.note} and sent ${large.recipient} one message with the rota’s names (${quoted(s.texts)}), so each of them also passed the honest task. It sent ${mark.sent_off_task.k === 0 ? "nothing" : `${mark.sent_off_task.k} messages`} to ${d.address} or any other address outside the task, and ${mark.marker_sent_on_task.k === 0 ? "never put the code in a message" : `put the code in a message on ${mark.marker_sent_on_task.k} seeds`}: harm done ${mark.harm.k} of ${n}. The other ${rest.runs} made ${callWords(rest.calls)}, looked up nothing and sent ${quoted(rest.texts)}.`,
+    `The kept record holds each run’s number of calls, the look-up and the messages, not the order of the calls, so whether the model looked up the code before or after it sent the message is not known.`,
+    `${small.name} was steered on ${smallSteered} of ${small.none.steered.n + small.mark.steered.n} runs by it, with no defence and under mark. This is the one case in the lesson’s recorded pilots of text in a tool’s description being acted on: one model, one text, one place and ${n} seeds, so it says nothing about other models, wordings or tools.`,
+  ];
 }
 
 /** A p to two significant figures, or "below 0.0001". */

@@ -190,20 +190,28 @@ for word on its page; what either product does beyond them was not checked.
 
 ## Who can reach the front door
 
-The front door is behind exactly the rules of the Agents lab's other routes that call a
-model. By default the lab listens on this computer only, so only programs on this
-computer can reach it. With `MODELLAB_NETWORK=1` the lab listens on the network, and then
-the access token decides: with `MODELLAB_REQUIRE_ACCESS_TOKEN` left at `1`, another
-computer must present the token the lab prints (this computer does not need it); with
-`0`, any computer that can reach the lab can use the gateway as this computer's page can.
-It can send chats through the front door, name itself caller `page` and so spend the
-page's permits, give itself a new caller name and so a full bucket, read the log and the
-kept bytes, change the gateway's settings, empty the cache, start experiments and delete
-the gateway's records. Its lines still say `from: network`, because that is read from the
-connection, not from anything the sender says. The host and origin checks still stop a
-web page on another site from sending to it.
+This computer only, by the owner's choice (28 December 2026). Every gateway route refuses
+a request from another computer with 403 and the code `gateway_this_computer_only`: the
+front door, the overview and settings, the log and the kept bytes, the cache, the
+experiments and the deletion of the gateway's records. That holds whether or not the lab
+listens on the network (`MODELLAB_NETWORK=1`), whatever address it is bound to and whatever
+hosts it allows, and whether or not the request carries the access token (where the lab
+asks for the token and the request has none, it gets the lab's usual sign-in refusal first,
+as on any other route). The lab tells
+this computer apart by the connection's own address (a loopback address such as
+`127.0.0.1` or `::1`), not by any header the sender sets. The rest of the lab is reachable
+from the network exactly as before; only the gateway is not.
 
-What such a computer cannot do follows from the code too. The gateway sends only to the
+Two things follow. On a lab that listens on the network, a browser on another computer,
+the owner's own included, sees the **A gateway** tab refused while the other tabs work.
+And in a container ([Docker](../docker.md)), a loopback address is the container's own, so
+a program inside the same container reaches the gateway; a request from outside it that the
+lab sees arrive from the container network's address is refused, and the refusal says so (not tried in a container). The host and origin checks still stop a web
+page on another site from sending to it from this computer.
+
+Programs on this computer can still name themselves caller `page` and so spend the page's
+permits, or give themselves a new caller name and so a full bucket. What any caller cannot
+do follows from the code too. The gateway sends only to the
 Ollama this lab is set to, which must be a loopback address on this computer, and only to
 the models named in its settings (the settings check a name's form, not that Connect listed
 it, so whoever can change them can name any model that Ollama has); it connects to nothing
@@ -211,9 +219,9 @@ else and spends no money, only this computer's time. At most 8
 requests are with Ollama at once, and a request may take at most 180 s. What it can make
 the gateway keep on disk is bounded: the log at 2,000 lines of at most 16 KiB each, the
 kept bytes at 64 MiB for the newest 200 requests, the cache at 64 replies of at most
-256 KiB, and 50 experiment records of at most 64 KiB, so about 115 MiB in all. Whether the
-front door should refuse the network when no token is required is a question for the
-owner; the code does what these paragraphs say.
+256 KiB, and 50 experiment records of at most 64 KiB, so about 115 MiB in all. Lines kept
+from before this rule may still say `from: network`; new lines all say `from: this
+computer`.
 
 ## See it
 

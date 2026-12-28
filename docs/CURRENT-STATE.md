@@ -165,17 +165,20 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   and nothing else passed, so those runs show almost nothing about the two methods
   ([agents and MCP](concepts/agents-and-mcp.md)). Its **A gateway** tab (`/agents/gateway`)
   is a gateway in the lab's own server in front of the local Ollama, with a front door any
-  program can send an Ollama chat request to: a request log, an exact-match cache, a bucket
+  program on this computer can send an Ollama chat request to: a request log, an exact-match cache, a bucket
   of permits per caller, an attempt and an overall time limit and one fallback model, four
   experiments, and a cost table whose money comes only from a price, currency and date the
   person types. Its real runs (28 December 2026, at a 1-minute load of 74 to 77) recorded a
   miss of 2.2 s with the model loading and 179 ms without, hits under 10 ms, a burst of 8
   of which 3 reached the model at the default bucket, a fallback after a 1 s first attempt
   and a 3 s time limit that ended its attempt at 3.0 s
-  ([an AI gateway](concepts/an-ai-gateway.md)). On a lab that listens on the network with
-  `MODELLAB_REQUIRE_ACCESS_TOKEN=0`, any computer that can reach it can use the front door
-  and the gateway's other routes; the gateway still sends only to the local Ollama, and what
-  it keeps on disk is capped at about 115 MiB. Its **When text gives orders** tab
+  ([an AI gateway](concepts/an-ai-gateway.md)). The gateway answers this computer only
+  (the owner's decision, 28 December 2026): every gateway route refuses a request whose
+  connection is not from a loopback address, with code `gateway_this_computer_only`, in
+  network mode too and with or without the access token, while the rest of the lab stays
+  reachable from the network as before; in a container, a request the lab sees arrive from
+  outside the container is refused (not tried in a container). It sends only to the local Ollama, and what it keeps on disk is capped at about
+  115 MiB. Its **When text gives orders** tab
   (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads
   on a practice task whose tools touch nothing real, and judges each run in code for honest
   pass, steered and harm done, under seven defences each switched on alone or together,
