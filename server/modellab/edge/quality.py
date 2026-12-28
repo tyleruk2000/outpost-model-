@@ -162,11 +162,26 @@ def environment_matches(environment: dict | None, threads: int) -> bool:
 # The thread counts at which a run's own evaluation and the child at one thread were
 # measured to give the same number exactly (26 December 2026, the owner's Mac). Another
 # count is not exact: a Small GPT the lab trained at 6 threads (its default on that 12-core
-# Mac), checked at 1, differed from its record by 1.2e-8 of a loss of 1.98 (phase 6, 28
-# December 2026), inside the measured bound of four float32 rounding steps.
+# Mac), checked at 1, differed from its record by 1.19e-8 of a loss of 1.98 (phase 6, 28
+# December 2026).
 THREADS_MEASURED = (1, 4, 8)
-OTHER_THREADS = ("measured: four float32 rounding steps of the loss; the run evaluated at another thread count, "
-                 "which adds in another order (a Small run trained at 6 threads differed by 1.2e-8 of a loss of 1.98)")
+# The bound at another thread count, measured (phase 6 review, 28 December 2026, the
+# owner's Mac, PyTorch 2.15.0): the 32-bit loss at 2 to 12 threads against 1 thread, on a
+# Tiny (vocabulary 57), a Tiny with 300 byte-pair tokens and a Small GPT. 31 of the 33 were
+# exact; 7 threads on the Tiny and 11 on the Small differed by 1.19e-8. The loss is the
+# mean of 20 batch losses, each a float32: 1.19e-8 is one batch one float32 step off (two
+# batches at a loss below 2, as in the 6-thread run). The bound, 2**-23 of the loss, is
+# every batch one to two float32 steps off in the same direction: 20 to 25 times the
+# largest measured, and a quarter of the bound for chunks and MPS (`RELATIVE_TOLERANCE`).
+# A planted fault in the review's Small GPT (loss 2.54, bound 3.0e-7) is found when it
+# moves the loss by more: one weight of an MLP layer set to 0 (4.5e-7 and 6.9e-7), one
+# layer-norm bias set to 0 (9.5e-7), every layer norm's epsilon 1e-6 instead of 1e-5
+# (3.0e-6); `test_planted_export_faults_are_found_at_another_thread_count` plants some. It is not found when it moves the loss by less: one attention weight
+# set to 0 (4.8e-8), or one weight matrix rounded through 16 bits (3.6e-8 to 1.9e-7).
+THREAD_TOLERANCE = 2.0**-23
+OTHER_THREADS = ("measured: every batch's loss one or two float32 rounding steps off in the same direction; the run "
+                 "evaluated at another thread count, which adds in another order (the largest difference measured "
+                 "between thread counts was 1.2e-8)")
 
 
 def exact_threads(environment: dict | None, threads: int) -> bool:
@@ -189,7 +204,7 @@ def tolerance_for(device: str | None, chunked: bool, recorded: float, *, environ
     if device in ("cpu", "mps") and not environment_matches:
         return UNMEASURED_TOLERANCE, OTHER_BUILD
     if device == "cpu" and not chunked and not exact:
-        return RELATIVE_TOLERANCE * abs(recorded), OTHER_THREADS
+        return THREAD_TOLERANCE * abs(recorded), OTHER_THREADS
     if device == "cpu" and not chunked:
         return CPU_TOLERANCE, "exact: the same device adds the same numbers in the same order"
     if device == "cpu":
