@@ -56,6 +56,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/model/{edits,gpt,sampling}.py",
   "../../../../server/modellab/model/{lora,quantise}.py",
   "../../../../server/modellab/model_tree/{build,files}.py",
+  "../../../../server/modellab/inference/{batched,sampling_lab,json_grammar,constrained}.py",
   "../../../../server/modellab/openai/routes.py",
   "../../../../server/modellab/tokenisers/{base,bpe,char,checked,compare,prompt,word}.py",
   "../../../../server/modellab/training/{lesson,loop,one_step,schedule,timing,weight_updates}.py",

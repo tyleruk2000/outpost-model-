@@ -137,6 +137,11 @@ TITLES: dict[str, str] = {
     "distil_read_labels": "Reading the teacher's 20 tokens as a distribution over the labels",
     "distil_soft_loss": "Hard and soft targets, and the one loss both use",
     "linear_probe": "Training a linear probe to read a letter from activations",
+    "batched_forward": "Several prompts in one forward pass: per-row positions and a mask over the pads",
+    "top_p": "Top-p: keep the likeliest tokens until their probability reaches p",
+    "json_machine": "The record grammar as a machine: one character at a time, or dead",
+    "allowed_set": "The budget rule: only tokens after which the reply can still finish",
+    "mask": "The mask: minus infinity for every token the grammar does not allow",
 }
 
 REQUIRED: list[str] = list(TITLES)

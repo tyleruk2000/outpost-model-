@@ -326,6 +326,7 @@ class ShapeGrammar:
         """Whether the record is whole: its closing `}` is written."""
         return state is not None and state.mode == "done"
 
+    # [excerpt: json_machine]
     def feed(self, state: State, character: str) -> State | None:
         """The state after `character`, or `DEAD` if no record of this shape begins this way."""
         mode, place, sub = state
@@ -362,6 +363,7 @@ class ShapeGrammar:
         if word is None:
             return DEAD
         return self._enter(index + 1) if written == word else State(TRUE_FALSE, place, written)
+    # [/excerpt: json_machine]
 
     def shortest_completion(self, state: State) -> str:
         """The fewest characters that finish the record: the rest of the current piece,
