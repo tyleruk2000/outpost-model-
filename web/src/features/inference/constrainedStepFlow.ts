@@ -57,8 +57,8 @@ export function recordedStep(step: ForcedStep, steps: number, source: string): {
     if (box.id === "forward") return { ...done, figures: [{ label: "forward time", value: step.forward_ms, text: ms(step.forward_ms), unit: "ms", basis: "measured" }] };
     if (box.id === "allowed") return { ...done, stateNote: step.state, figures: [{ label: `tokens allowed of ${step.vocab_size}`, value: step.allowed_count, unit: "count", basis: "measured" }],
       ...(step.forced ? { tags: ["forced"] } : {}), ...(step.budget_removed ? { marks: [`budget rule removed ${step.budget_removed}`] } : {}) };
-    if (box.id === "mask") return { ...done, figures: [{ label: "model’s own probability on allowed tokens, temperature 1, no cuts", value: step.allowed_share, unit: "share", basis: "measured" }] };
-    if (box.id === "settings") return { ...done, figures: [{ label: "likeliest allowed token, after the mask and settings", value: top?.prob ?? null, unit: "share", basis: "measured" }] };
+    if (box.id === "mask") return { ...done, figures: [{ label: "model’s own probability on allowed tokens, temperature 1, no cuts", value: step.allowed_share, text: probability(step.allowed_share), unit: "share", basis: "measured" }] };
+    if (box.id === "settings") return { ...done, figures: [{ label: "likeliest allowed token, after the mask and settings", value: top?.prob ?? null, ...(top ? { text: probability(top.prob) } : {}), unit: "share", basis: "measured" }] };
     return { ...done, figures: [{ label: "token drawn", value: null, text: quoted, unit: "tokens", basis: "measured" }] };
   });
   return {

@@ -86,8 +86,9 @@ export function recordedBatch(result: BatchingResult, size: number, source: stri
     pad: count("pad positions, prefill", pads),
     positions: count("positions computed, all steps", sum(steps.map(step => step.computed_positions))),
     mask: count("pad keys hidden, all steps", sum(steps.map(step => step.masked_key_slots))),
-    forward: { label: "forward time, all steps", value: sum(steps.map(step => step.forward_ms)), unit: "ms", basis: "measured" },
-    pick: { label: "pick time, all steps", value: sum(steps.map(step => step.pick_ms)), unit: "ms", basis: "measured" },
+    // Printed as the page prints every time (`ms`, three figures), not to the flow's one decimal.
+    forward: { label: "forward time, all steps", value: sum(steps.map(step => step.forward_ms)), text: ms(sum(steps.map(step => step.forward_ms))), unit: "ms", basis: "measured" },
+    pick: { label: "pick time, all steps", value: sum(steps.map(step => step.pick_ms)), text: ms(sum(steps.map(step => step.pick_ms))), unit: "ms", basis: "measured" },
     keep: count("row-steps after a reply ended", finishedRowSteps),
   };
   const nodes = BATCH_BOXES.map((box): FlowNode => ({

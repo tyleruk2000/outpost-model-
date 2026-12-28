@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { prepare } from "../../components/processFlow/prepare";
 import fixture from "./inferenceFixture.json";
 import type { ForcedResult } from "./inferenceApi";
+import { figureValue } from "../../components/processFlow/words";
 import { CONSTRAINED_BOXES, plannedStep, recordedStep } from "./constrainedStepFlow";
+import { probability } from "./samplingMath";
 
 // Section 9's record, made by the server's own code on a tiny byte-pair GPT trained in the tests.
 expect(fixture.real_model).toBe(false);
@@ -31,6 +33,18 @@ describe("one constrained step", () => {
     expect(record.edges.find(edge => edge.back)!.times).toBe(reply.steps.length - 1);
     expect(details.allowed).toContain(step.state);
     expect(() => prepare([{ title: "Forced", record }], [])).not.toThrow();
+  });
+
+  it("prints each share on its box as the words beside it print it, at every step", () => {
+    // Review of phase 6: the box rounded 0.268% to "0.3%" while the sentence said "0.268%".
+    for (const step of result.replies.flatMap(entry => entry.forced.steps)) {
+      const { record, details } = recordedStep(step, reply.steps.length, "Section 9's record");
+      const value = (id: string) => figureValue(record.nodes.find(entry => entry.id === id)!.figures![0]!);
+      expect(value("mask")).toBe(probability(step.allowed_share));
+      expect(details.mask).toContain(value("mask"));
+      expect(value("settings")).toBe(probability(step.allowed_top[0]!.prob));
+      expect(details.settings).toContain(value("settings"));
+    }
   });
 
   it("marks a step where the budget rule took tokens away, and never calls the reply's wall time the mask's cost", () => {
