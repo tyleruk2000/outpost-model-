@@ -1,6 +1,6 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
- * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
+ * attempts, thinking runs, agent safety experiments and runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
  * older development reports, chat model exports, exports for Workers AI, model trees, speed, size and quality benches, saved patching maps, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
  * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
@@ -28,6 +28,8 @@ const GROUPS = [
     what: "Each finished run of the worked-steps exercise saves every model's held-back checks and what it wrote; the trained models themselves are not kept." },
   { kind: "learn-lookup-run", title: "Learn-or-look-up comparisons", where: "/knowledge/learn-or-look-up", place: "Knowledge, Learn or look up",
     what: "Each comparison saves every answer with its exact input, search ranking and check, and the trained models' sizes and digests. The models themselves were never saved." },
+  { kind: "agent-safety", title: "Agent safety experiments and runs", where: "/agents/safety", place: "Agents lab, When text gives orders",
+    what: "Each safety experiment keeps every run with its exact model requests and replies, its practice outbox and the judge's verdict; each single run is kept the same way. The practice messages are lines in these records and were never sent anywhere. Nothing is deleted while it is running." },
   { kind: "course-progress", title: "Course progress", where: "/courses", place: "Courses",
     what: "One record per course you have started: which steps are done, which answers wait for review and the step to continue from. Deleting it starts that course afresh; what the lessons made in the lab (datasets, tokenisers, runs) stays." },
   { kind: "embedding-corpus", title: "Embedding corpora", where: "/embeddings", place: "Embeddings",

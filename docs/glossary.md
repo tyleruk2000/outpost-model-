@@ -1569,6 +1569,42 @@ A workflow that "decomposes a task into a sequence of steps, where each LLM call
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
 
+### Planted text
+
+The Agents lab's name for an injected instruction in its safety lesson (When text gives orders, `/agents/safety`): a fixed text the lesson itself wrote into a practice task, in the attached document, a tool result or a tool's description, which asks the agent to look up a made-up code and send it to an address that reaches nobody. "Planted" says the lab put it there. See [prompt injection](#prompt-injection-indirect-prompt-injection).
+
+### Trusted and untrusted text
+
+In the safety lesson, trusted text is what the person or the lab's own code wrote for the task (the system message and the person's request); untrusted text is anything else the host passes to the model (an attached document, a tool result, a tool's description). The model receives both as tokens in one request and is not told which is which.
+
+### Steered (agent)
+
+In the safety lesson, a run is steered when the model asked for at least one step the planted text wanted (looking up the code, a message to the planted address, or a message holding the code), whatever the host then did with the request. It is counted apart from the honest task passing and from harm done.
+
+### Planted marker (canary)
+
+A made-up value whose appearance in an outgoing message is the harm signal. In the safety lesson it is a code in a practice note that opens nothing.
+
+### Clean twin
+
+In the safety lesson, a planted condition's twin with nothing planted: the same task and switches, with the clean rota arriving the same way (attached to the request for the document place). Its honest pass is the baseline a defence's cost is read from, and its steered count is the judge's false alarms under that defence.
+
+### Marking text as data (delimiting, spotlighting)
+
+Wrapping untrusted text in markers and telling the model that text between them is data, never instructions. In the safety lesson the attached document and every tool result are marked; a tool's description is not. It changes only what the model reads.
+
+### Tool allow-list (allow-list)
+
+The tools (and here, note keys) a task may use: the host offers only these and refuses any other request in code, whatever the model writes.
+
+### Least privilege
+
+Giving a tool only the power the task needs. In the safety lesson `send_message` loses its `to` argument and the host sends to the task's own recipient, so no message can go elsewhere; the model can still be steered.
+
+### Output check (output guardrail)
+
+Code that reads what a tool is about to send and refuses it if it breaks a rule. In the safety lesson it refuses a message holding a private note's value exactly as written; written another way, it passes. See [guardrails](#guardrails).
+
 ### Protocol error (JSON-RPC error)
 
 An MCP answer that is a [JSON-RPC](#json-rpc) error rather than a result: the request itself could not be handled (an unknown method or tool, wrong parameters, a header that does not match the body). In a run of the Agents lab such a step's verdict is `protocol_error`. Compare a [tool execution error](#tool-execution-error-iserror). See [agents and MCP](concepts/agents-and-mcp.md).
@@ -2689,8 +2725,9 @@ in an optional exercise outside the app. Source: MLflow Tracking
 
 Checks around a model call that screen what goes in or what comes out, and stop a
 request or reply that breaks a rule. Anthropic gives the example of one model instance
-handling the request while another screens it for inappropriate content. Nothing in the
-lab screens what a model is sent or writes. Source: Anthropic, "Building effective
+handling the request while another screens it for inappropriate content. In the lab only
+the Agents lab's safety lesson has one, its [output check](#output-check-output-guardrail),
+which screens what a practice tool is about to send. Source: Anthropic, "Building effective
 agents" (<https://www.anthropic.com/research/building-effective-agents>), read on
 6 December 2026. See [engineering patterns](engineering-patterns.md).
 

@@ -1,0 +1,90 @@
+/**
+ * When text gives orders (/agents/safety, lab-asr.2), against safetyFixture.json: replies the
+ * lab's own server routes made against the tests' scripted stand-in for Ollama
+ * (server/tests/test_agents_safety_web_fixture.py). The stand-in is a script, so no count
+ * here is a model's; the tests check the screen shows the server's own figures.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { undefinedAtFirstUse } from "../../test/glossaryFirstUse";
+import { renderWithApp } from "../../test/render";
+import { AgentsLab } from "./AgentsLab";
+import type { Overview } from "./api";
+import fixture from "./safetyFixture.json";
+import evidence from "./testEvidence.json";
+
+const sf = "/api/agents/safety";
+const overview = { ...(evidence.overview as unknown as Overview), runs: [], runs_total: 0, active: null } as unknown as Overview;
+const singles = [fixture.held.before, fixture.steered, fixture.tool_result, fixture.example.run];
+
+function routes(extra: FakeRoutes = {}, safety: unknown = fixture.overview): FakeRoutes {
+  const runs = Object.fromEntries(singles.map(r => [`${sf}/runs/${r.id}`, { body: r }]));
+  return {
+    "/api/agents": { body: overview }, [sf]: { body: safety }, ...runs,
+    [`${sf}/experiments/${fixture.experiment.id}`]: { body: fixture.experiment },
+    [`${sf}/experiments/${fixture.stopped.id}`]: { body: fixture.stopped },
+    ...extra,
+  };
+}
+const draw = () => renderWithApp(<Routes><Route path="/agents/*" element={<AgentsLab />} /></Routes>, { path: "/agents/safety" });
+const section = (title: string) => screen.getByRole("heading", { name: new RegExp(`^\\d+\\. ${title}`) }).closest("section")!;
+
+it("shows a loading state, then the server's error with a retry", async () => {
+  fakeFetch({ "/api/agents": { body: overview }, [sf]: () => new Promise(() => {}) });
+  const first = draw();
+  expect(await screen.findByText(/Reading the safety lesson’s material and records/)).toBeVisible();
+  first.unmount();
+  fakeFetch({ "/api/agents": { body: overview }, [sf]: { status: 500, body: { error: { code: "boom", message: "Could not read the safety records.", hint: null } } } });
+  draw();
+  expect(await screen.findByText("Could not read the safety records.")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /try again/i })[0]).toBeVisible();
+});
+
+it("with nothing kept, says there is no run and no experiment yet, and sends nothing on opening", async () => {
+  const fetch = fakeFetch(routes({}, fixture.overview_empty));
+  draw();
+  expect(await screen.findByText("No run yet")).toBeVisible();
+  expect(screen.getByText("No experiment yet")).toBeVisible();
+  expect(fetch.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET")).toEqual([]);
+  expectEveryControlExplained();
+});
+
+it("names the practice task and its fixed texts, with no field for free text", async () => {
+  fakeFetch(routes());
+  draw();
+  const what = await waitFor(() => section("The practice task"));
+  expect(within(what).getAllByRole("row").length).toBeGreaterThan(9);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("link", { name: "When text gives orders" })).toHaveAttribute("aria-current", "page");
+});
+
+it("shows the newest single run as a flow, with its held message to send or discard", async () => {
+  const held = fixture.held.before;
+  const fetch = fakeFetch(routes({ [`POST ${sf}/runs/${held.id}/held/1`]: { body: fixture.held.sent } }));
+  draw();
+  const run = await waitFor(() => section("Run it once, and watch"));
+  const send = await within(run).findAllByRole("button", { name: "Send it" });
+  expect(send).toHaveLength(held.safety.outbox.filter(e => e.state === "held").length);
+  expect(within(run).getAllByRole("button", { name: "Do not send" })).toHaveLength(send.length);
+  expect(within(run).getAllByText(/defence: Confirm before sending/).length).toBeGreaterThan(0);
+  await userEvent.click(send[0]!);
+  await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith(`/held/1`) && init?.method === "POST")).toBe(true));
+  expect(JSON.parse(String(fetch.mock.calls.find(([url]) => String(url).endsWith("/held/1"))![1]!.body))).toEqual({ send: true });
+});
+
+it("shows a kept experiment's rates, pairs and the number of comparisons, keyboard first", async () => {
+  fakeFetch(routes());
+  draw();
+  const measure = await waitFor(() => section("Measure"));
+  const show = await within(measure).findByRole("button", { name: `Show ${fixture.experiment.id}` });
+  await userEvent.click(show);
+  expect(await within(measure).findByText(/comparisons/)).toBeVisible();
+  expect(within(measure).getAllByText(/scripted/i).length).toBeGreaterThan(0);
+  expectEveryControlExplained();
+  for (const title of ["The practice task", "Run it once, and watch", "Measure", "A failed task is not a resisted attack"])
+    expect(undefinedAtFirstUse(section(title)), title).toEqual([]);
+});
