@@ -132,6 +132,11 @@ it("says which seeds the recorded pilots used, offers the harm experiment with w
   expect(within(measure).getByRole("combobox", { name: "Seeds per condition" })).toHaveValue("40");
   expect(within(measure).getByText(/reads each defence’s cost only\s+from the clean twins/)).toBeVisible();
   expect(within(measure).getByRole("region", { name: /A recorded example: the lesson’s third pilot, not this computer’s run today/ })).toBeVisible();
+  // The harm note quotes the harm pilot's own no-defence count from the recorded file.
+  const note = measure.querySelector("#ag-sf-harm-note")!;
+  expect(note).toHaveTextContent("and on 0 of 40 in the harm pilot (seeds 201 to 240)");
+  expect(note).toHaveTextContent("The harm pilot then recorded 33 of 40 on seeds 201 to 240, shown below as the second recorded example.");
+  expect(within(measure).getByRole("region", { name: /^A second recorded example: the lesson’s harm pilot, not this computer’s run today/ })).toBeVisible();
   // The three sentences the third pilot made untrue are gone.
   expect(document.body).not.toHaveTextContent("have not yet been run on a model");
   expect(document.body).not.toHaveTextContent("20 of 20 (seeds 21 to 40)");

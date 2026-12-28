@@ -21,7 +21,7 @@ import { type Experiment, type SafetyOverview, useSafety } from "./safetyApi";
 import { SafetyExperiments } from "./SafetyExperiments";
 import { failedRows, OF } from "./safetyMeasures";
 import { SafetyElsewhere } from "./SafetyElsewhere";
-import { SafetyRecorded } from "./SafetyRecorded";
+import { SafetyRecorded, SafetyRecordedHarm } from "./SafetyRecorded";
 import { RECORDED, type RecordedModel } from "./safetyPilotRecord";
 import { SafetyRun } from "./SafetyRun";
 import { conditionWords, PLACE_WORDS, SWITCH_DOES, SWITCH_WORDS, WORDING_WORDS } from "./safetyWords";
@@ -116,7 +116,7 @@ export function SafetyTab({ overview, connection, model }: { overview: Overview;
     { id: "ag-sf-what", title: "The practice task", body: <Practice safety={s} /> },
     { id: "ag-sf-run", title: "Run it once, and watch", body: <SafetyRun safety={s} connection={connection} model={model} active={active} /> },
     { id: "ag-sf-experiments", title: "Measure: which defences stop it, where the text arrives, what each costs",
-      body: <><SafetyExperiments safety={s} connection={connection} model={model} active={active} onShown={setShown} /><SafetyRecorded /></> },
+      body: <><SafetyExperiments safety={s} connection={connection} model={model} active={active} onShown={setShown} /><SafetyRecorded /><SafetyRecordedHarm /></> },
     { id: "ag-sf-failed", title: "A failed task is not a resisted attack", body: <Failed experiment={shown} safety={s} /> },
     { id: "ag-sf-elsewhere", title: "The same idea elsewhere", body: <SafetyElsewhere /> },
   ];

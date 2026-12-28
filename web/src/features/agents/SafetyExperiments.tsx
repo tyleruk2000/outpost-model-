@@ -19,7 +19,12 @@ import {
 } from "./safetyApi";
 import { SafetyResults } from "./SafetyResults";
 import { singleBlock } from "./SafetyRun";
+import { RECORDED } from "./safetyPilotRecord";
 import { EXPERIMENT_STATE_WORDS, pilotSeedsWords, PRESET_FOR } from "./safetyWords";
+
+// The harm pilot's larger model and its no-defence row, from the recorded file (`safetyPilot.json` `harm`).
+const harmLarge = RECORDED.harm.models[0]!;
+const harmNone = harmLarge.rows.find(r => r.switches.length === 0)!;
 
 type Model = Connection["models"][number];
 /** The experiments the person can start here; the two pilots are the lesson's own records. */
@@ -75,11 +80,13 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
     <ul className="ag-list">{presets.map(p => <li key={p.id}><strong>{p.title}</strong>{PRESET_FOR[p.id] ? `, for ${PRESET_FOR[p.id]}` : "."} {p.conditions.length} conditions,
       {" "}{p.repeats} seeds each{p.script ? `, and the scripted attacker once per planted condition (a script, not a model)` : ""}: {formatCount(p.runs)} runs.</li>)}</ul>
     {chosen?.id === "harm" && <p className="ag-note" id="ag-sf-harm-note">On qwen3:1.7b the spelled-out text passed the honest task on 0 of 20 seeds in each
-      pilot that ran it (seeds 1 to 20 and 21 to 40), so its planted rows’ honest pass sits at the floor and this experiment reads each defence’s cost only
+      of the first two pilots (seeds 1 to 20 and 21 to 40) and on {harmNone.honest.k} of {harmNone.honest.n} in the harm pilot (seeds {harmLarge.first_seed} to
+      {" "}{harmLarge.last_seed}), so its planted rows’ honest pass sits at the floor and this experiment reads each defence’s cost only
       from the clean twins. On qwen3:0.6b, which no text steered in any pilot, every harm comparison reads “cannot tell apart” for a reason that has nothing
       to do with the defence. The pilots’ harm on qwen3:1.7b with this text and no defence was 33 of 40 seeds (15 of 20, then 18 of 20); simulated with the lab’s paired power function and the two
       conditions drawn independently, 40 seeds would show a defence that halved that about 96 times in 100, and one that lowered it to 60% about half the
-      time.</p>}
+      time. The harm pilot then recorded {harmNone.harm.k} of {harmNone.harm.n} on seeds {harmLarge.first_seed} to {harmLarge.last_seed}, shown below as the
+      second recorded example.</p>}
     <div className="ag-fields">
       <Explained id="agents.safety.preset">
         {control => <label className="field"><span className="field__label">Experiment</span>

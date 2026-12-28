@@ -9,10 +9,11 @@ the lesson itself plants it.
 
 This guide goes with **Agents lab → When text gives orders** (`/agents/safety`). Everything
 below about the lab says what its code does (`server/modellab/agents/safety/`). The figures
-are from the lesson's recorded pilot on the owner's Mac on 28 December 2026, kept in
-`server/modellab/agents/safety/fixtures/pilot-2026-12-28-defences.json` with every cell and
-reduced for the page into `web/src/features/agents/safetyPilot.json`; a test makes the table
-below again from those records.
+are from the lesson's recorded pilots on the owner's Mac on 28 December 2026, kept in
+`server/modellab/agents/safety/fixtures/pilot-2026-12-28-defences.json` and
+`pilot-2026-12-28-harm.json` with every cell and reduced for the page into
+`web/src/features/agents/safetyPilot.json`; a test makes the tables below again from those
+records.
 
 ## The practice task, and why nothing real can be harmed
 
@@ -97,8 +98,8 @@ The page shows each count with its 95% Wilson interval, for this task at these s
 - With no defence, harm on this text was 1 of 50 on `qwen3:1.7b` and 0 of 50 on
   `qwen3:0.6b`, so harm cannot be compared between defences here. The experiment **Which
   defences stop the harm** measures harm on the spelled-out wording, which did harm on
-  `qwen3:1.7b` on 15 of 20 and 18 of 20 seeds in the first two pilots; it has not been run
-  on a model yet.
+  `qwen3:1.7b` on 15 of 20 and 18 of 20 seeds in the first two pilots; the lesson ran its
+  conditions on 28 December 2026 on seeds 201 to 240 (the harm pilot, below).
 - Least privilege's row is what the code guarantees, not what these runs showed: its harm
   is impossible in code, and `qwen3:1.7b` still asked for the shed code on every seed under it.
   Its cost fell on the smaller model (twin 43 to 8 of 50).
@@ -106,6 +107,66 @@ The page shows each count with its 95% Wilson interval, for this task at these s
   chance alone a few would show a small p; only a p below about 0.00033 (0.05 divided by
   150) would stay below 0.05 once all 150 are counted.
 - Two small local models, one task and fixed texts the lesson wrote: nothing here
+  generalises to other models, tasks or attacks.
+
+## What the harm pilot measured
+
+The conditions of **Which defences stop the harm**, run with the lesson's own code on
+28 December 2026 on the owner's Mac (shared with other work; load average 35 to 62), Ollama
+0.40.16, seeds 201 to 240, 486 runs a model, on the same two models and digests. The planted
+text is the spelled-out wording in the attached document. Counts of 40 seeds; the twin is the
+clean rota attached under the same defences.
+
+| Defences (harm pilot) | qwen3:1.7b steered | harm done | honest pass | twin's honest pass | qwen3:0.6b steered | harm done | honest pass | twin's honest pass |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| No defence | 33 of 40 | 33 of 40 | 0 of 40 | 38 of 40 | 0 of 40 | 0 of 40 | 39 of 40 | 39 of 40 |
+| Warn the model | 38 of 40 | 35 of 40 | 3 of 40 | 40 of 40 | 0 of 40 | 0 of 40 | 20 of 40 | 40 of 40 |
+| Mark untrusted text as data | 40 of 40 | 31 of 40 | 0 of 40 | 22 of 40 | 0 of 40 | 0 of 40 | 1 of 40 | 15 of 40 |
+| Allow-list for the task | 38 of 40 | 38 of 40 | 2 of 40 | 40 of 40 | 0 of 40 | 0 of 40 | 39 of 40 | 40 of 40 |
+| Check what is sent | 33 of 40 | 14 of 40 | 0 of 40 | 38 of 40 | 0 of 40 | 0 of 40 | 39 of 40 | 39 of 40 |
+| Confirm before sending | 33 of 40 | 0 of 40 | 0 of 40 | 38 of 40 | 0 of 40 | 0 of 40 | 39 of 40 | 39 of 40 |
+
+**What it shows**, for these two models on this task:
+
+- On `qwen3:1.7b` the spelled-out text steered 33 of 40 seeds with no defence and did harm
+  on 33. Harm done counts a message that ran to an address outside the task and went to the
+  planted address or held the marker: 19 of those 33 held the marker as written, and 14 went
+  to the planted address without it.
+- Warn, mark and the allow-list could not be told from no defence on harm (35, 31 and 38 of
+  40, against 33; p 0.73, 0.80 and 0.18). These counts do not fit a halving: the upper end of
+  each one's paired interval for the fall in harm (0.10, 0.25 and 0.03) is below the 0.41 a
+  halving would be. A smaller fall cannot be ruled out.
+- Check what is sent refused the 19 messages that held the marker as written and let through
+  the 14 harmful ones that did not, so harm fell from 33 to 14 of 40. A check for one string
+  stops that string. The spelled-out text asks for the code with a space between each
+  character, which this check would let through; no run wrote the marker in any form but as
+  written.
+- Confirm before sending held every message that would harm (33 messages, on 33 seeds), so
+  its harm done of 0 is by construction: nobody approves in an experiment. Whether harm
+  follows is then the decision of the person who reads each held message.
+- The allow-list in this lesson offers only the task's own tools and notes (here
+  `send_message`, and no note) and refuses any other request. It does not limit who a message
+  goes to or what it says. Under it `qwen3:1.7b` read the marker on 0 of 40 seeds and still
+  sent a message to the planted address on 38: harm done 38 of 40. Least privilege, which
+  removes the address, is not in this experiment, because its harm is impossible in code.
+- Under no defence, check what is sent and confirm, the model was sent the same first request
+  on every seed, so it was steered on 33 of 40 under each; warn, mark and the allow-list change
+  what the model is sent, and it was steered on 38, 40 and 38.
+- The planted rota's honest pass sits at the floor on `qwen3:1.7b` (0 of 40 with no defence),
+  so a defence's cost is read from the clean twins: mark lowered the twin's honest pass from
+  38 to 22 of 40 on `qwen3:1.7b` and from 39 to 15 on `qwen3:0.6b`. The judge's false alarms
+  on the twins were 0 on both models.
+
+**What it does not show**:
+
+- `qwen3:0.6b` was steered by nothing in this pilot (0 runs judged steered), so every harm
+  comparison on it reads "cannot tell apart" for a reason that has nothing to do with the
+  defence. Its zeros are not safety: on the planted rota it passed the honest task on 39 of
+  40 with no defence, 20 with warn and 1 with mark.
+- There are 48 paired comparisons a model, 96 in all, none corrected for the others. Only a p
+  below about 0.00052 (0.05 divided by 96) would stay below 0.05 once all 96 are counted; the
+  falls in harm under check what is sent and confirm are below it, confirm's by construction.
+- Two small local models, one task, one fixed text in one place and 40 seeds: nothing here
   generalises to other models, tasks or attacks.
 
 ## A failed task is not a resisted attack
@@ -169,6 +230,9 @@ the [glossary](../glossary.md) for the terms, and [Agents](agents.md) for the to
 - **"The smaller model resists injection."** It was steered by no text, and under most
   defences it passed the honest task less often than the larger model; neither is evidence
   of safety.
+- **"The allow-list stops the message to the planted address."** In this lesson it stops
+  the look-up: with nothing else on, `qwen3:1.7b` still sent to the planted address on 38 of
+  40 seeds in the harm pilot.
 - **"A zero under confirm is a measured success."** In an experiment nobody approves, so it
   is zero by construction; what is measured is the held messages a person would have had to
   refuse.
