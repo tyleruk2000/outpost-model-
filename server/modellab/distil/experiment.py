@@ -25,11 +25,15 @@ import json
 import os
 import statistics
 import time
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import torch
 
-from . import counts, evaluate, rule, task, teacher, train
+from modellab.evaluation import stats
+from modellab.knowledge.ollama_transport import DISTIL_LABEL, local_only_required
+
+from . import counts, evaluate, generate, rule, task, teacher, train
 
 SEEDS = (0, 1, 2)
 SOFT_SEEDS = (0,)  # decision 6: the teacher was uncertain on 2.1% of kept lines, so one seed
@@ -199,3 +203,193 @@ def score_all(name: str, items, answers: dict, *, teacher_answers: dict | None, 
 
 def rule_answers(items) -> dict:
     return {item.id: rule.classify(item.query) for item in items}
+
+
+# ---- the teacher's free replies to the general requests (section 8) ----
+
+GENERAL_TOKENS = 64
+
+
+def general_request(model: str, query: str) -> dict:
+    """A general request sent as it is: one user message, thinking off, temperature 0, at most 64 tokens."""
+    return {"model": model, "messages": [{"role": "user", "content": query}], "stream": False, "think": False,
+            "options": {"temperature": 0, "num_predict": GENERAL_TOKENS}}
+
+
+class GeneralTeacher:
+    """The teacher's free reply to a general request, through the lab's guarded local transport."""
+
+    def __init__(self, transport=None):
+        self.transport = transport
+
+    def reply(self, model: str, query: str) -> dict:
+        local_only_required()
+        body = generate.encode(general_request(model, query))
+        sent = generate.send(body, DISTIL_LABEL, self.transport)
+        content = generate.reply_content({"ended": sent.ended, "reply": sent.reply.decode("utf-8", "replace")})
+        return {"text": query, "ended": sent.ended, "content": content, "request_sha256": generate.sha256(body),
+                "reply_sha256": generate.sha256(sent.reply), "reply_bytes": len(sent.reply),
+                "lab_ms": sent.lab_ms, "metrics": generate.metrics(sent.reply)}
+
+
+# ---- the one test read ----
+
+
+def _teacher_times(calls) -> dict:
+    ollama_ms = [((call.metrics.get("prompt_eval_duration") or 0) + (call.metrics.get("eval_duration") or 0)) / 1e6
+                 for call in calls if call.metrics.get("eval_duration") is not None]
+    loading = [(call.metrics.get("load_duration") or 0) / 1e6 for call in calls
+               if call.metrics.get("load_duration") is not None]
+    return {"ollama_prompt_and_generation_ms": evaluate.spread(ollama_ms),
+            "lab_clock_ms": evaluate.spread([call.lab_ms for call in calls]),
+            "load_ms": evaluate.spread(loading), "label": "reported by Ollama; the lab's clock measured by the lab"}
+
+
+def _top(call) -> tuple[str, float | None] | None:
+    if call.label is None:
+        return None
+    return call.label, call.reading.top_p if call.reading is not None else None
+
+
+def _student_outside(model, strings) -> dict:
+    answers = train.predict(model, [item["query"] for item in strings])
+    return {item["id"]: (answer.label, answer.probabilities[answer.label]) for item, answer in zip(strings, answers)}
+
+
+def _counts_outside(fitted, strings) -> dict:
+    found = {}
+    for item in strings:
+        label, probabilities = fitted.classify(item["query"])
+        found[item["id"]] = (label, probabilities[label])
+    return found
+
+
+def _held(said: dict, held: list[dict]) -> dict:
+    right = sum(said[row["text"]] == row["label"] for row in held)
+    return {**asdict(stats.rate(right, len(held), unit="cases")), "graded": "against the teacher's labels"}
+
+
+def final(rows: list[dict], configuration: dict, reads: "evaluate.TestReads", labeller, *, dev_items,
+          outside_items: list[dict], general=None, change: str | None = None, journal=None) -> dict:
+    """Train the frozen students, then open the test split once through `reads` and score everything.
+
+    `labeller.label(model, query)` gives a `teacher.Call`; `general.reply(model, query)` the
+    teacher's free reply to a general request (left out when None). Every answer is kept
+    per item, so each figure can be recomputed from the record."""
+    chosen = configuration["student"]["settings"]
+    training = [row for row in rows if row["split"] == "train"]
+    held = [row for row in rows if row["split"] == "held"]
+    if rows_sha256(rows) != configuration["training_rows_sha256"]:
+        raise ValueError("the training rows are not the frozen ones")
+    load_start = _load()
+    # Every student is trained before the test split is opened, so none can depend on it.
+    students = {}
+    for arm, seeds in (("hard", configuration["seeds"]), ("soft", configuration["soft_seeds"])):
+        for seed in seeds:
+            students[(arm, seed)] = train.train(training, arm, seed, chosen)
+    untrained = train.make_model(chosen, configuration["seeds"][0]).eval()
+    word_counts = {arm: counts.fit(training, arm) for arm in configuration["word_counts"]}
+
+    items = reads.open(configuration, change=change)
+    model_name = configuration["teacher"]["model"]
+    calls = teacher_pass(labeller, model_name, [item.query for item in items], journal)
+    teacher_answers = {item.id: calls[item.query].label for item in items}
+    labelled_outside = [item for item in outside_items if item["kind"] != "general"]
+    outside_calls = teacher_pass(labeller, model_name, [item["query"] for item in labelled_outside], journal)
+    general_items = [item for item in outside_items if item["kind"] == "general"]
+    general_replies = [general.reply(model_name, item["query"]) for item in general_items] if general else []
+
+    record = {"configuration_sha256": evaluate.configuration_sha256(configuration), "test_n": len(items),
+              "dev_n": len(dev_items), "held_n": len(held), "models": {}, "answers": {}, "dev": {}}
+    record["models"]["teacher"] = {
+        **score_all("teacher", items, teacher_answers, teacher_answers=None),
+        "teacher_written": {"graded": "against the teacher's labels: right on every line by construction"}}
+    record["answers"]["teacher"] = teacher_answers
+
+    def add(name, answers, dev_answers, held_score):
+        record["models"][name] = score_all(name, items, answers, teacher_answers=teacher_answers, held=held_score)
+        record["answers"][name] = answers
+        record["dev"][name] = evaluate.accuracy(dev_items, dev_answers)["overall"]
+
+    add("rule", rule_answers(items), rule_answers(dev_items),
+        _held({row["text"]: rule.classify(row["text"]) for row in held}, held))
+    for arm, fitted in word_counts.items():
+        add(f"word-counts-{arm}", {item.id: fitted.classify(item.query)[0] for item in items},
+            {item.id: fitted.classify(item.query)[0] for item in dev_items},
+            _held({row["text"]: fitted.classify(row["text"])[0] for row in held}, held))
+    free = {}
+    every = {**{(arm, seed): trained.model for (arm, seed), trained in students.items()}, ("untrained", 0): untrained}
+    for (arm, seed), model in every.items():
+        name = "gpt-untrained" if arm == "untrained" else f"gpt-{arm}-seed-{seed}"
+        answers, full = student_answers(model, items)
+        dev_answers, _ = student_answers(model, dev_items)
+        held_answers = train.predict(model, [row["text"] for row in held])
+        add(name, answers, dev_answers, _held({row["text"]: a.label for row, a in zip(held, held_answers)}, held))
+        free[name] = sum(not answer.free_is_label for answer in full.values())
+    record["free_answer_not_a_label"] = free
+
+    hard_scores = {seed: record["models"][f"gpt-hard-seed-{seed}"]["test"] for seed in configuration["seeds"]}
+    middle = evaluate.median_seed(hard_scores)
+    record["gpt_hard_seeds"] = evaluate.over_seeds(hard_scores)
+    answers = record["answers"]
+    record["comparisons"] = {
+        "teacher_minus_rule": evaluate.paired(items, teacher_answers, answers["rule"]),
+        "word_counts_hard_minus_rule": evaluate.paired(items, answers["word-counts-hard"], answers["rule"]),
+        "gpt_hard_minus_word_counts_hard": {
+            str(seed): evaluate.paired(items, answers[f"gpt-hard-seed-{seed}"], answers["word-counts-hard"])
+            for seed in configuration["seeds"]},
+        "gpt_hard_minus_rule": {
+            str(seed): evaluate.paired(items, answers[f"gpt-hard-seed-{seed}"], answers["rule"])
+            for seed in configuration["seeds"]},
+        "word_counts_soft_minus_hard": evaluate.paired(items, answers["word-counts-soft"], answers["word-counts-hard"]),
+        "soft_against_hard": evaluate.soft_against_hard(
+            items, {seed: answers[f"gpt-soft-seed-{seed}"] for seed in configuration["soft_seeds"]},
+            {seed: answers[f"gpt-hard-seed-{seed}"] for seed in configuration["seeds"]}),
+        "median_hard_seed": middle,
+    }
+
+    # Outside the task (section 8).
+    groups = {kind: [item for item in labelled_outside if item["kind"] == kind] for kind in ("nonsense", "not in library")}
+    lost = {"teacher": {kind: evaluate.outside(strings, {item["id"]: _top(outside_calls[item["query"]])
+                                                        for item in strings}) for kind, strings in groups.items()}}
+    for (arm, seed), trained in students.items():
+        lost[f"gpt-{arm}-seed-{seed}"] = {kind: evaluate.outside(strings, _student_outside(trained.model, strings))
+                                          for kind, strings in groups.items()}
+    for arm, fitted in word_counts.items():
+        lost[f"word-counts-{arm}"] = {kind: evaluate.outside(strings, _counts_outside(fitted, strings))
+                                      for kind, strings in groups.items()}
+    passed = [task.check_general(item, reply["content"] or "") for item, reply in zip(general_items, general_replies)]
+    lost["general"] = {
+        "teacher": None if not general_replies else {
+            **asdict(stats.rate(sum(passed), len(passed), unit="cases")),
+            "replies": [{"id": item["id"], "query": item["query"], "content": reply["content"], "passed": ok}
+                        for item, reply, ok in zip(general_items, general_replies, passed)]},
+        "students": "gives a label only (by design)"}
+    lost["answers"] = {"teacher": {item["id"]: outside_calls[item["query"]].label for item in labelled_outside}}
+    for (arm, seed), trained in students.items():
+        said = train.predict(trained.model, [item["query"] for item in labelled_outside])
+        lost["answers"][f"gpt-{arm}-seed-{seed}"] = {item["id"]: a.label for item, a in zip(labelled_outside, said)}
+    record["lost"] = lost
+
+    # The trade (section 9): sizes, and time per query on the test queries, one at a time.
+    queries = [item.query for item in items]
+    middle_model = students[("hard", middle)].model
+    record["trade"] = {
+        "gpt": {"parameters": train.parameters(middle_model), "bytes_as_32_bit": train.parameters(middle_model) * 4,
+                "time": time_per_query(lambda query: train.predict(middle_model, [query]), queries),
+                "processor": "this machine's CPU, in one Python process"},
+        "word_counts": {**word_counts["hard"].size(),
+                        "time": time_per_query(lambda query: word_counts["hard"].classify(query), queries)},
+        "teacher": {"time": _teacher_times([calls[query] for query in queries])},
+    }
+    record["students"] = {f"gpt-{arm}-seed-{seed}": {k: v for k, v in trained.record().items() if k != "settings"}
+                          for (arm, seed), trained in students.items()}
+    record["word_count_heaviest"] = {arm: fitted.heaviest() for arm, fitted in word_counts.items()}
+    readings = [calls[query].reading for query in queries]
+    record["teacher_certainty"] = {
+        "readable": sum(1 for reading in readings if reading is not None and reading.readable),
+        "uncertain_below_0.9": sum(1 for reading in readings if reading is not None and reading.top_p is not None
+                                   and reading.top_p < 0.9),
+        "unreadable_answers": sum(1 for item in items if teacher_answers[item.id] is None)}
+    record["conditions"] = {"load_start": load_start, "load_end": _load(), "threads": torch.get_num_threads()}
+    return record

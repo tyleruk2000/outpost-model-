@@ -124,6 +124,82 @@ def test_the_development_step_cannot_reach_the_test_split():
     assert "load_authored" not in inspect.getsource(experiment)
 
 
+class FakeLabeller:
+    """Labels by the keyword rule, always certain."""
+
+    def __init__(self):
+        self.sent = []
+
+    def label(self, model, query):
+        from types import SimpleNamespace
+
+        from modellab.distil import rule
+        self.sent.append(query)
+        said = rule.classify(query)
+        reading = SimpleNamespace(top_p=1.0, readable=True, distribution={said: 1.0}, unmatched=0.0,
+                                  unlisted=0.0, top=said, entropy=0.0)
+        return SimpleNamespace(query=query, label=said, reading=reading, content=f'{{"label":"{said}"}}',
+                               request_sha256="r", reply_bytes=b"{}", position=4, lab_ms=100.0,
+                               metrics={"prompt_eval_duration": 50_000_000, "eval_duration": 30_000_000,
+                                        "load_duration": 1_000_000})
+
+
+class FakeGeneral:
+    def reply(self, model, query):
+        return {"content": "84" if "12 times 7" in query else "I do not know"}
+
+
+def tiny_rows():
+    lines = {"water": ["boil water", "store water", "water filter", "clean water"],
+             "food": ["tinned food", "cook food", "food stores", "dried food"],
+             "power": ["torch batteries", "power cut", "generator fuel", "candles light"],
+             "medical": ["first aid", "bandage a cut", "medicines kit", "burn cream"],
+             "hazard": ["flood warning", "storm shutters", "snow drifts", "house fire"],
+             "contact": ["family plan", "radio news", "message neighbours", "call family"],
+             "other": ["football scores", "cheap flights", "film times", "shoe sale"]}
+    rows = []
+    for label, texts in lines.items():
+        for i, text in enumerate(texts):
+            rows.append({"text": text, "label": label, "split": "held" if i == 3 else "train",
+                         "distribution": {label: 0.9, "other" if label != "other" else "water": 0.1}})
+    return rows
+
+
+def test_the_final_scores_train_first_then_read_the_test_once(tmp_path):
+    rows = tiny_rows()
+    candidate = {"name": "tiny-test", "preset": "tiny", "steps": 4, "batch_size": 4, "warmup_steps": 1}
+    configuration = experiment.frozen_configuration(candidate, rows, {"model": "qwen3:1.7b", "version": "x",
+                                                                      "digest": "d"})
+    reads = evaluate.TestReads(tmp_path / "reads.json")
+    authored = task.load_authored()
+    labeller, journal = FakeLabeller(), []
+    record = experiment.final(rows, configuration, reads, labeller, dev_items=authored.dev,
+                              outside_items=task.load_outside(), general=FakeGeneral(), journal=journal)
+    assert len(reads.reads()) == 1 and record["test_n"] == 210
+    test_queries = {item.query for item in authored.test}
+    assert test_queries <= set(labeller.sent) and len(journal) == 210 + 50
+    # The teacher is the rule here, so the rule and the teacher agree everywhere.
+    assert record["models"]["teacher"]["test"]["overall"]["k"] == record["models"]["rule"]["test"]["overall"]["k"]
+    assert record["comparisons"]["teacher_minus_rule"]["difference"] == 0
+    for name in ("gpt-hard-seed-0", "gpt-hard-seed-1", "gpt-hard-seed-2", "gpt-soft-seed-0", "gpt-untrained",
+                 "word-counts-hard", "word-counts-soft"):
+        scored = record["models"][name]
+        assert scored["test"]["overall"]["n"] == 210 and scored["teacher_written"]["n"] == 7
+        again = evaluate.accuracy(authored.test, record["answers"][name])
+        assert again == scored["test"]
+    assert record["lost"]["general"]["teacher"]["k"] == 1
+    assert record["lost"]["teacher"]["nonsense"]["other"]["n"] == 30
+    assert record["trade"]["gpt"]["parameters"] == 107_008
+    assert record["comparisons"]["soft_against_hard"]["note"] == "one seed; another may differ"
+    # A changed configuration is refused without its reason, and recorded with one.
+    changed = {**configuration, "seeds": [0]}
+    with pytest.raises(evaluate.TestReadRefused):
+        experiment.final(rows, changed, reads, FakeLabeller(), dev_items=authored.dev, outside_items=[])
+    assert len(reads.reads()) == 1
+    with pytest.raises(ValueError):
+        experiment.final(rows[:-1], configuration, reads, FakeLabeller(), dev_items=authored.dev, outside_items=[])
+
+
 def test_the_candidates_were_declared_with_their_rule():
     names = [candidate["name"] for candidate in experiment.CANDIDATES]
     assert names[0] == "tiny-2000" and len(set(names)) == len(names)
