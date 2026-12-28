@@ -10,6 +10,7 @@ import { EdgeScreen } from "./EdgeScreen";
 import fixture from "./edgeFixture.json";
 import type { Bench, BenchSummary, EdgeOverview, EdgePlan } from "./edgeApi";
 import { ladder, median, ms } from "./edgeMath";
+import { longDate, recorded, recordedKey } from "./recordedEvidence";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -128,7 +129,9 @@ it("states a non-zero tolerance and whether the difference is within it", async 
 
 it("says quality is not available when the run's held-back text is gone, and keeps the speed", async () => {
   mount({ [`/api/edge/benches/${bench.id}`]: { body: { ...bench, quality: { [first!.run_id]: { unavailable: "Not available: the held-back text this run trained against is no longer in the lab." } } } } });
-  expect(await screen.findByText(/^Not available: the held-back text this run trained against is no longer in the lab\./)).toBeInTheDocument();
+  // Said in the quality section, and again on the bench's flow, whose quality box is skipped with the record's reason.
+  expect((await screen.findAllByText(/^Not available: the held-back text this run trained against is no longer in the lab\./)).length).toBeGreaterThan(0);
+  expect(screen.getByRole("heading", { name: "Quality by variant" }).closest("section")).toHaveTextContent("Not available: the held-back text this run trained against is no longer in the lab.");
   expect(screen.getByRole("region", { name: "Speed and memory by variant, table" })).toBeInTheDocument();
 });
 
@@ -175,6 +178,41 @@ it("starts a bench, follows it, opens it, and can stop one", async () => {
   expect(await screen.findByText(/^Opening the saved steps/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Stop the bench" }));
   await waitFor(() => expect(sent(net)).toContain("POST /api/edge/jobs/job1/cancel"));
+});
+
+it("with no bench saved, opens the recorded example labelled with its machine, date and load, and asks the lab for nothing about it", async () => {
+  const net = mount({ "/api/edge/benches": { body: [] } });
+  expect(await screen.findByText("No bench saved yet")).toBeInTheDocument();
+  const entry = recorded.benches[0]!;
+  const heading = await screen.findByRole("heading", { name: `Recorded on ${recorded.machine.label}, ${longDate(recorded.recorded_on)}` });
+  const note = heading.closest("section")!;
+  expect(note).toHaveTextContent("This is not your bench.");
+  expect(note).toHaveTextContent(`was ${entry.load_before[0]} when the bench started and ${entry.load_after[0]} when it ended`);
+  expect(note).toHaveTextContent("They are not this computer’s best times");
+  expect(note).toHaveTextContent("Not measured: the network");
+  expect(screen.getByRole("combobox", { name: "Saved bench" })).toHaveValue(recordedKey(0));
+  // Its runs are not in this lab: no run link, no request for their vocabulary, no Chat reply to time.
+  expect(screen.queryByRole("link", { name: `run ${entry.bench.runs[0]!.run_id}` })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Time one Chat reply through the lab" })).toBeNull();
+  expect(sent(net).some(call => call.includes("/vocab") || call.includes(entry.bench.id))).toBe(false);
+  // The replies are written out from the recorded vocabulary, not as token numbers.
+  const reply = screen.getByRole("list", { name: "32-bit (as trained)’s greedy reply" });
+  const vocab = recorded.vocab[entry.bench.runs[0]!.run_id]!;
+  const quality = entry.bench.quality[entry.bench.runs[0]!.run_id] as { variants: { f32: { greedy_ids: number[] } } };
+  expect(within(reply).getAllByRole("listitem")[0]).toHaveTextContent(vocab[quality.variants.f32.greedy_ids[0]!]!.text.replace(/\n/g, "⏎"));
+  // The bench's path as a flow, from the recorded record, one figure a box.
+  expect(screen.getAllByText(/^The path 32-bit \(as trained\) took through the bench/).length).toBeGreaterThan(0);
+  expectEveryControlExplained();
+});
+
+it("lists the recorded examples after the person's own benches and opens one when chosen", async () => {
+  const user = userEvent.setup();
+  mount();
+  const picker = await screen.findByRole("combobox", { name: "Saved bench" });
+  expect(picker).toHaveValue(bench.id);
+  await user.selectOptions(picker, recordedKey(0));
+  expect(await screen.findByRole("heading", { name: new RegExp(`^Recorded on ${recorded.machine.label}`) })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete this bench" })).toBeNull();
 });
 
 it("moves focus to the line that says what happened after Start and after Stop", async () => {

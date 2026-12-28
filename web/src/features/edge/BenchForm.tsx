@@ -43,13 +43,15 @@ function Plan({ runIds, variants }: { runIds: string[]; variants: EdgeOverview["
   const about = (id: string) => variants.find(variant => variant.id === id);
   const label = (id: string) => about(id)?.label ?? id;
   const { data } = plan;
+  // With one run the column would say "Chosen run" on every row, and at twice the text size it breaks mid-word.
+  const many = data.runs.length > 1;
   return <div className="edge-part">
     <TableScroll label="What the bench will write, worked out before it runs">
       <table className="data-table teaching-table">
         <caption>What the bench will write, worked out from the shapes before it runs</caption>
-        <thead><tr><th scope="col">Run</th><th scope="col">Variant</th><th scope="col">Stores</th><th scope="col">Computes in</th><th scope="col">Numbers, worked out</th><th scope="col">File, at most</th></tr></thead>
+        <thead><tr>{many && <th scope="col">Run</th>}<th scope="col">Variant</th><th scope="col">Stores</th><th scope="col">Computes in</th><th scope="col">Numbers, worked out</th><th scope="col">File, at most</th></tr></thead>
         <tbody>{data.runs.flatMap((run, index) => run.files.map(file => <tr key={`${run.run_id}-${file.id}`}>
-          <td>{index === 0 ? "Chosen run" : `Run ${index + 1}`}</td>
+          {many && <td>{index === 0 ? "Chosen run" : `Run ${index + 1}`}</td>}
           <th scope="row">{label(file.id)}</th>
           <td>{about(file.id)?.stores ?? "—"}</td><td>{about(file.id)?.computes_in ?? "—"}</td>
           {file.available

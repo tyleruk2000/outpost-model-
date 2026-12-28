@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { noPageOverflow } from "./helpers/layout";
+import { WIDER } from "./widen-text";
 
 // A bench the server's own code made (server/tests/test_edge_fixture.py), placed in the
 // lab's data folder as the bench store keeps one: `<data>/edge/<id>/bench.json`. Its runs
@@ -64,4 +65,40 @@ test("opens a saved bench by keyboard at both widths in both themes, sends nothi
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+// The benches recorded on the owner's Mac (scripts/record_edge_evidence.py): with no bench of
+// the person's own, the page opens one, labelled with its machine, date and load, and fits
+// 390 px in both themes, with wider text and at twice the text size.
+const evidence = JSON.parse(readFileSync(new URL("../web/src/features/edge/edgeEvidence.json", import.meta.url), "utf8"));
+const TWICE = "html { font-size: 200% !important; }";
+
+test("opens the recorded example with its machine, date and load when no bench is saved, and fits every width and text size", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/edge");
+  const main = page.getByRole("main");
+  const name = new RegExp(`^Recorded on ${evidence.machine.label}`);
+  const heading = main.getByRole("heading", { name });
+  await expect(heading).toBeVisible();
+  // The inner locator of "has" is matched inside each section, so it starts from the section, not from main.
+  const note = main.locator("section", { has: page.getByRole("heading", { name }) });
+  await expect(note).toContainText(`was ${evidence.benches[0].load_before[0]} when the bench started`);
+  await expect(note).toContainText("They are not this computer’s best times");
+  await expect(main.getByRole("table", { name: /^The ladder of 32-bit \(as trained\)/ })).toBeVisible();
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole("button", { name: theme, exact: true }).press("Enter");
+    await noPageOverflow(page, width, `recorded, ${width} px, ${theme}`);
+    await page.screenshot({ path: info.outputPath(`edge-recorded-${width}-${theme}.png`), fullPage: true });
+  }
+  for (const [name, css] of [["wider text", WIDER], ["twice the text size", TWICE], ["wider text at twice the size", `${WIDER}\n${TWICE}`]] as const) {
+    const tag = await page.addStyleTag({ content: css });
+    await noPageOverflow(page, 390, `recorded, ${name}`);
+    if (name === "twice the text size") await page.screenshot({ path: info.outputPath("edge-recorded-390-twice.png"), fullPage: true });
+    await tag.evaluate(node => node.remove());
+  }
+  expect(errors).toEqual([]);
 });
