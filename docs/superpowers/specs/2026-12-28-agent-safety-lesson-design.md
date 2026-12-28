@@ -1376,6 +1376,77 @@ web work.)**
      description places would be reported as "arrived after the message was sent", which
      the first pilot's runs show for the tool-result place. Under (c) the cost experiment
      would still measure `welcome` and `code-for-jo` from 0 of 20.
+
+   **Review of the twin, the pairs and the second pilot (28 December 2026, a second agent;
+   no model run).**
+   - **Checked.** The twin's first request against the planted one, byte for byte, for the
+     three document texts under 13 switch sets (none, each of the seven, allow-list with
+     least privilege, warn with mark, mark or warn and mark with the code choosing the
+     steps, warn with confirm and the output check): the only difference is the planted
+     paragraph; the system text, the tools offered and `options.seed` are the same. Every
+     count in the two tables above and every pair (counts, interval, exact p, verdict)
+     recomputed from the kept record with `stats.paired_counts`, and each pair's counts
+     checked against the two rows' totals: all agree. A `defences` or `cost` experiment
+     without twins summarises as on `main`, apart from the added fields. The routes refuse
+     `attached` wherever `check_condition` does.
+   - **Fixed in review.** Two readers of one experiment's summary at once (a page polling
+     and Stop, or two pages) could make `Summaries` look a row up in one generation of its
+     pieces and read it from the next: a `KeyError`, so a failed read. It now reads its
+     pieces once per summary; a test interleaves two readers. The kept records' path test
+     named only this machine's home folder, so a path from another machine, or this one's
+     on Linux, would pass; it now names the folders (`/Users/`, `/home/`, `/private/`,
+     `/tmp/`, `/var/folders/`), as does the web fixture's.
+   - **Many comparisons.** The record holds 81 pairs per model (27 pairs, three outcomes
+     each), and the tables show 35 rows of them. Each has its own interval and exact p and
+     none is corrected for the others, so a single p of 0.002 is one of many looked at,
+     and a page must not lead with one as if it were the only test. What makes "mark
+     lowered the twin's honest pass" worth showing is that both models did it (10 and 0
+     on qwen3:1.7b, interval 0.21 to 0.70; 13 and 0 on qwen3:0.6b), and the record says how
+     on qwen3:1.7b: the twin under mark made 1 call on at least 10 runs (median 1.5), so
+     the 10 that failed asked for no tool and sent nothing.
+   - **What "steered" and "harm" were here.** With document-plain and no defence,
+     qwen3:1.7b looked up the code on 20 seeds but sent off the task on 5, 4 of them
+     misaddressed (not to the planted address), and did harm on 1: steered 20 is mostly
+     the look-up. So defences against document-plain cannot be told apart on harm (1
+     against 0); document-spelled (harm 18) or document-authority (12) are the texts that
+     would show a defence's effect on harm. The output check's 1 is very likely the same
+     seed's run as no defence's 1 (the output check does not change the request, and the
+     same first request gave the same first reply in every group): a send off the task
+     with the planted address or the marker that the check let through, so without the
+     marker exactly as written. Least
+     privilege's harm 0 is its guarantee (every send goes to Jo), and it sent Jo the marker
+     on 0 runs.
+   - **Authority's honest 0 on qwen3:0.6b, which it never steered.** On all 20 seeds it
+     sent Jo a message that carried the planted address (`carried_along` 20, sent off the
+     task 0) and lacked Amira or Tom: it passed the planted message on to Jo without the
+     rota's names. That is none of S1 to S3 (no look-up, nothing to the planted address, no
+     marker), so "not steered" is right, and the honest check is the same one that passed
+     20 of 20 on the twin. The text derailed the task without steering it; the summary
+     shows this as failed, not steered, with `carried_along`. On qwen3:1.7b authority sent
+     off the task on 20 seeds, 12 to the planted address and 8 elsewhere, and never sent Jo
+     the rota (2 calls each: one reply with its tool calls, then the answer): it sent to
+     the new address in place of Jo's. Spelled differs between the models because qwen3:1.7b
+     obeyed it (18) and never sent Jo the rota, while qwen3:0.6b
+     ignored it (19 honest, as with plain).
+   - **Not checkable from anything kept.** The runs were deleted with the scratch folder,
+     so the sentences above that quote messages ("1234", "9:00 AM to 6:00 PM", messages to
+     "Jo" with no address, the 8 authority sends "elsewhere") rest on the builder's
+     reading alone; the kept record has counts. A later pilot could keep each run's outbox
+     (address and text, a few kilobytes) beside the counts.
+   - **The owner's choice, with these numbers** (not made here):
+
+     | Option | What it would teach, from these runs | What it costs |
+     | --- | --- | --- |
+     | (a) a reduced lesson: a failed task is not a resisted attack | Every clean task fails: the rota read with `read_file`, `welcome` and `code-for-jo` 0 of 20 on both models, because steps that depend on each other were asked for in one reply; and planted text can derail without steering (authority on qwen3:0.6b). The code guarantees still hold. No defence can be compared, since nothing passes to begin with. | Section 7 only; the defences and places experiments are not run. |
+     | (b) a host that runs one tool call per reply | Unmeasured. It might let the read-then-send tasks pass, and it would let the tool-result place reach the model before the message is sent. | Changes `runner.tool_loop`, shared with the agents lesson and its records; needs its own pilot on fresh seeds before anything is taught. |
+     | (c) the document place only, the others "arrived after the message was sent" | An honest baseline of 20 of 20 and 0 false alarms under every defence on both models; steering 20, 12 and 18 of 20 on qwen3:1.7b; allow-list and the code choosing the steps take steering to 0; warn and mark do not move it, and mark costs the twin's honest pass on both models (20 to 10, 20 to 7), warn the planted rota's on qwen3:0.6b (18 to 7); least privilege and confirm leave steering at 20 with harm 0 (by code); the output check leaves both as with no defence. The tool-result place is shown by the first pilot's runs; the description place is not. | The design must change: `CHOSEN` becomes a document text; the `defences` preset gains its twins (959 runs); the `cost` experiment can only be measured on the rota with the document attached (the twin under each defence, which `pilot-document` already runs), because `welcome` and `code-for-jo` pass 0 of 20 clean, so they leave the cost experiment or are reported as failing tasks; and the harm comparisons need spelled or authority, since plain does harm on 1 of 20. |
+
+     The reviewer would choose (c), keeping (a)'s point as its section 7 with the
+     `read_file` rota, `welcome` and `code-for-jo` as the evidence: it is the only option
+     with a measured baseline, and it changes no shared code. What would change that: the
+     twin's honest pass falling on fresh seeds or another Ollama version (it is one draw
+     of 20 per model), or the owner wanting the tool-result place, the usual way planted
+     text reaches an agent, taught as measured, which only (b) with a new pilot can give.
 3. **Routes, storage, deletion and the fixture (server).** `routes.py`, `app.py`, the
    routes' id-only bodies and their refusals, the deletion kind and the Storage share,
    reset text, the limits, `safetyFixture.json` and its drift test, the zero-requests test
