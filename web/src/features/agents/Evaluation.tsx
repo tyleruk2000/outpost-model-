@@ -2,6 +2,8 @@
  * The person's own saved runs, grouped by task, model and pattern: how many passed the code's
  * check, and the spread of model calls, tokens and time. Nothing here is recorded in advance.
  */
+import { PassRate } from "../../components/PassRate";
+import { intervalNote, unitOf } from "../../components/passRateWords";
 import { Empty } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
@@ -10,7 +12,11 @@ import type { Overview, RunSummary } from "./api";
 import { ms } from "./shared";
 
 export interface Group { task: string; model: string; pattern: string; setting: string; runs: RunSummary[]; passed: number;
-  calls: number[]; tokens: number[]; times: number[] }
+  /** The seed each run sent (repeat k sends seed k), so a pass rate's unit can be told: seeds, or the same request again. */
+  seeds: number[]; calls: number[]; tokens: number[]; times: number[] }
+
+/** What one unit of a group's pass rate is: one run of the task at one seed. */
+const RUN = "run of this task";
 
 /** Finished runs grouped by task, model and pattern, in the order the table shows them. */
 export function groupRuns(runs: RunSummary[]): Group[] {
@@ -21,8 +27,9 @@ export function groupRuns(runs: RunSummary[]): Group[] {
     const s = run.settings;
     const setting = `${s.num_ctx.toLocaleString("en-GB")}-token window, ${s.budget} calls per role${s.overflow === "cut" ? ", Ollama may cut" : ""}`;
     const key = `${run.task_id}|${run.model}|${run.pattern}|${setting}`;
-    const group = groups.get(key) ?? { task: run.task_id, model: run.model, pattern: run.pattern, setting, runs: [], passed: 0, calls: [], tokens: [], times: [] };
+    const group = groups.get(key) ?? { task: run.task_id, model: run.model, pattern: run.pattern, setting, runs: [], passed: 0, seeds: [], calls: [], tokens: [], times: [] };
     group.runs.push(run);
+    group.seeds.push(s.seed);
     if (run.passed) group.passed += 1;
     group.calls.push(run.totals.model_calls);
     group.tokens.push(run.totals.prompt_tokens + run.totals.output_tokens);
@@ -59,8 +66,9 @@ export function Evaluation({ overview, taskId, onShow }: { overview: Overview; t
         show how often it works, and what it costs, rather than one lucky or unlucky try.</>}
       source={<>Each run’s saved record: the check is the code’s rule shown with the task; tokens are Ollama’s prompt and output counts added up over
         every call; time is the lab’s clock from the run’s start to its end, including any time Ollama spent loading the model.</>}
-      limits={<>A handful of runs on one computer is not a benchmark: a different seed, model or machine can give a different picture. The check
-        tests the final answer’s text, not whether the reasoning was sound.</>} />
+      limits={<>A handful of runs on one computer is not a benchmark: a different seed, model or machine can give a different picture. Each
+        interval is over the seeds of this one task, and is shown only from 5 runs at different seeds; two runs at the same seed are the
+        same request again, so a row that holds them has none. The check tests the final answer’s text, not whether the reasoning was sound.</>} />
     <TableScroll label="Runs grouped by model and pattern">
       <table className="data-table teaching-table ag-table">
         <caption>How each pattern did on this task</caption>
@@ -68,7 +76,7 @@ export function Evaluation({ overview, taskId, onShow }: { overview: Overview; t
           <th scope="col">Tokens (read + written)</th><th scope="col">Time</th><th scope="col">Newest run</th></tr></thead>
         <tbody>{groups.map(g => <tr key={`${g.model}${g.pattern}${g.setting}`}>
           <td>{g.model}</td><th scope="row">{title(g.pattern)}</th><td>{g.setting}</td>
-          <td><PassDots group={g} /> {g.passed} of {g.runs.length}</td>
+          <td><PassDots group={g} /> <PassRate right={g.passed} total={g.runs.length} unit={unitOf(g.seeds)} of={RUN} brief /></td>
           <td className="data-table__num">{spread(g.calls, n => (Math.round(n * 10) / 10).toLocaleString("en-GB"))}</td>
           <td className="data-table__num">{spread(g.tokens, n => formatCount(Math.round(n)))}</td>
           <td className="data-table__num">{spread(g.times, ms)}</td>
@@ -77,5 +85,6 @@ export function Evaluation({ overview, taskId, onShow }: { overview: Overview; t
         </tr>)}</tbody>
       </table>
     </TableScroll>
+    <p className="ag-note">{intervalNote("seeds", RUN)}</p>
   </>;
 }

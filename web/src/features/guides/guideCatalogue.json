@@ -51,6 +51,7 @@
       "docs/concepts/an-ai-gateway.md",
       "docs/concepts/agent-safety.md",
       "docs/concepts/distillation.md",
+      "docs/concepts/evaluation.md",
       "docs/concepts/designing-an-agentic-workload.md",
       "docs/concepts/what-runs-this-in-real-work.md",
       "docs/concepts/context-and-comparison.md",

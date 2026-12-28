@@ -200,6 +200,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   **Read it** shows the teacher's 20 tokens for a labelling call, one exact call from the
   journal, the code and read-only commands. A new set needs Ollama with `qwen3:1.7b`
   ([distillation](concepts/distillation.md)).
+- **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
+  tuning and 100 held-out cases generated with exact answers; a person edits, writes and
+  generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama
+  model) and starts, stops and resumes it, with every call already made read from the saved
+  replies. Each reply is scored by four code scorers side by side; each pass rate comes with a
+  Wilson interval under the lab-wide rule for when none is shown; two settings are compared case
+  by case (McNemar's exact test and a paired interval); the Noise step shows a resample, how many
+  cases a difference needs and the run-to-run split; a judge model is measured against the code
+  scorer; the Prompts step compares prompts, lists leaks and holds the one held-out check, whose
+  looks are counted for the whole lab by each case's question. The only real-model figures are
+  the design's scorer table of 28 December 2026 (on a busy Mac); the worked example's full runs
+  have not been recorded. Its end-to-end spec drives a whole run against the server tests'
+  scripted stand-in for Ollama ([is it better?](concepts/evaluation.md)).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
   (`examples/data_tools/airflow/`) writes the lab's build, fit, train and evaluate steps
   as four tasks. Here its plain Python version ran end to end on the sample text, and its

@@ -225,7 +225,7 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
         Ollama. The worked example below uses the name <code>{example?.actor ?? "greenhouse-keeper"}</code> and {example?.model ?? "qwen3:1.7b"}; a smaller model
         may well fail at choosing tools, and the page shows that as it happens. Its message asks for the memory and for a timer whose note says to
         look up the notes, work out the litres and post them; one tool runs per reply. On the owner’s Mac, by the code check, qwen3:1.7b passed in 1 of 5 runs
-        (that run never looked up the water per plant) and qwen3:0.6b in none.</p>
+        (that run never looked up the water per plant) and qwen3:0.6b in none. Those runs were the same requests again, so neither count has an interval.</p>
       {actors.isPending ? <Loading label="Reading the agents’ folders" />
         : actors.isError ? <ErrorState error={actors.error} retry={() => void actors.refetch()} />
           : <>

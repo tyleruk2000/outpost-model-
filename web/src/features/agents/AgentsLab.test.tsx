@@ -145,6 +145,18 @@ it("groups runs by task, model, pattern and settings for the evaluation table", 
   const groups = groupRuns([passed, failed, other]);
   expect(groups.map(g => [g.setting, g.passed, g.runs.length])).toEqual([
     ["1,024-token window, 6 calls per role", 1, 1], ["4,096-token window, 6 calls per role", 1, 2]]);
+  expect(groups.map(g => g.seeds)).toEqual([[record.settings.seed], [record.settings.seed, record.settings.seed]]);
+});
+
+it("gives a group's pass rate an interval over its seeds from 5 runs at different seeds, and none when a seed repeats", async () => {
+  const runs = [1, 2, 3, 4, 5].map(seed => ({ ...summary(record, seed === 1), id: String(seed).repeat(32), settings: { ...record.settings, seed } }));
+  const repeated = runs.map(run => ({ ...run, id: `r${run.id.slice(1)}`, model: "other:1b", settings: { ...run.settings, seed: 1 } }));
+  fakeFetch({ [base]: { body: { ...overview, runs: [...runs, ...repeated], runs_total: 10 } } });
+  draw("/agents?task=seed-cost");
+  const table = await screen.findByRole("table", { name: "How each pattern did on this task" });
+  expect(table).toHaveTextContent("1 of 5 runs of this task (95% interval 0.04 to 0.62)");
+  expect(table).toHaveTextContent("1 of 5, the same request repeated: no interval");
+  expect(screen.getByText(/^Each 95% interval \(Wilson\) is for this task at these settings, over runs with different seeds/)).toBeVisible();
 });
 
 it("shows a saved team run: plan, timeline, judge against the code, and the single agent", async () => {

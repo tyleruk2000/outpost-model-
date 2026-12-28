@@ -14,16 +14,14 @@ import httpx
 import pytest
 
 from conftest import running_lab
+from evaluation_script import SET, answer, reply
 from fakes.ollama import DIGEST, FakeOllama
 from modellab import reset_data
 from modellab.evaluation import runner
-from modellab.evaluation.cases import shipped_set
 from modellab.evaluation.runner import EvaluationLab
 from modellab.hosts import PAGE_HEADER
 
 PAGE = {PAGE_HEADER: "1"}
-SET = shipped_set("2026-12-28T00:00:00Z")
-EXPECTED = {c["question"]: c["expected"] for c in SET["cases"]}
 SMALL = {"kind": "score", "models": ["qwen3:0.6b"], "prompts": ["template", "steps"], "seeds": [1, 2],
          "temperature": 0.7, "cases": "tuning", "first": 12}
 
@@ -32,23 +30,6 @@ SMALL = {"kind": "score", "models": ["qwen3:0.6b"], "prompts": ["template", "ste
 def local_only(monkeypatch):
     monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     monkeypatch.setenv("MODELLAB_OLLAMA_URL", "http://127.0.0.1:11434")
-
-
-def reply(content):
-    return {"model": "qwen3:0.6b", "message": {"role": "assistant", "content": content}, "done": True,
-            "done_reason": "stop", "prompt_eval_count": 40, "eval_count": 12, "total_duration": 2_000_000_000,
-            "load_duration": 1_000_000, "prompt_eval_duration": 10, "eval_duration": 20}
-
-
-def answer(body):
-    """The template prompt's replies copy the angle brackets; the steps prompt is right on odd seeds."""
-    if body["messages"][0]["role"] == "user":  # a judge call
-        return reply("YES")
-    expected = EXPECTED[body["messages"][-1]["content"]]
-    if "<number>" in body["messages"][0]["content"]:
-        return reply(f"The plants need water.\nAnswer: <{expected}>")
-    seed = body["options"]["seed"]
-    return reply(f"Step one.\nAnswer: {expected if seed % 2 or expected % 3 else expected + 1}")
 
 
 @pytest.fixture

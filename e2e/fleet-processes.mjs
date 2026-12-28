@@ -8,6 +8,12 @@
  * - `startFakeMachine()`: the fake machine of the server's tests
  *   (`server/tests/fleet_fake_peer.py`, through `fleet_fake_process.py`) with a new key
  *   and identity of its own, steered between exchanges (`mode`, `hello`, `rows`, ...).
+ * - `startFakeOllama()`: the server tests' scripted stand-in for Ollama
+ *   (`server/tests/fakes/ollama.py` answering with `evaluation_script.py`, through
+ *   `ollama_fake_process.py`), steered the same way (`delay`, `chats`, `requests`). A lab
+ *   started with `startMachineLab({ fleet: false, environment: { MODELLAB_OLLAMA_URL } })`
+ *   sends it every model call, so a spec can drive a whole run without a real model and
+ *   without changing the suite's own server, whose Ollama address other specs rely on.
  *
  * Never on 8321 or 8399 (`e2e-port.mjs`), never on the owner's data: every folder is made
  * here under the system's temporary folder and removed when its process stops.
@@ -145,9 +151,11 @@ function machineEnvironment(extra) {
  * printed (`lines()`), its key as the file holds it (`keyFile()`, with its newline), the
  * fleet requests it answered (`exchanges()`, as "POST hello"), the pids of its process
  * tree (`pids()`), and `stop()`, `start()` (again, on the same folder and port) and
- * `remove()`. `port` is for the helper's own test of its refusals.
+ * `remove()`. `port` is for the helper's own test of its refusals. With `fleet: false` the
+ * lab has fleet access off and is ready once it answers; `environment` adds Model lab
+ * settings to its own (such as `MODELLAB_OLLAMA_URL` at `startFakeOllama()`'s address).
  */
-export async function startMachineLab({ port: wanted } = {}) {
+export async function startMachineLab({ port: wanted, fleet = true, environment = {} } = {}) {
   const port = await machinePort(wanted);
   const folder = newFolder("machine");
   const dataDir = join(folder, "data");
@@ -160,8 +168,8 @@ export async function startMachineLab({ port: wanted } = {}) {
     output = "";
     child = spawn(process.execPath, [watchdog, folder, python, "-m", "modellab"], {
       cwd: server,
-      env: machineEnvironment({ PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1", MODELLAB_FLEET_PEER: "1",
-        MODELLAB_NETWORK: "0", MODELLAB_CODING_RUNNER: "0" }),
+      env: machineEnvironment({ ...environment, PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1",
+        ...(fleet ? { MODELLAB_FLEET_PEER: "1" } : {}), MODELLAB_NETWORK: "0", MODELLAB_CODING_RUNNER: "0" }),
       stdio: ["pipe", "pipe", "pipe"],
       detached: true,
     });
@@ -177,7 +185,7 @@ export async function startMachineLab({ port: wanted } = {}) {
       // between its choice and the lab's bind must never be taken for this machine.
       if (child.exitCode !== null) throw new Error(`The machine lab stopped at start:\n${log}`);
       const status = await fetch(`http://127.0.0.1:${port}/api/system`).then(answer => answer.status, () => 0);
-      if (status === 200 && child.exitCode === null && existsSync(join(dataDir, "fleet-machine-id"))) return;
+      if (status === 200 && child.exitCode === null && (!fleet || existsSync(join(dataDir, "fleet-machine-id")))) return;
       await delay(100);
     }
     throw new Error("The machine lab did not answer within 60 s.");
@@ -221,20 +229,15 @@ export async function startMachineLab({ port: wanted } = {}) {
 }
 
 /**
- * Start the fake machine with a new key and identity. Its key is also in its folder's
- * `fleet-key` file (mode 0600), as a real machine's is. Returns `address`, `port`, `key`,
- * `machine`, `folder`, `keyFile()`, `pids()`, `stop()` (also `remove()`), and the steering
- * calls `mode`, `hello`, `report`, `rows`, `refuse`, `identity`, `runs`, `run`,
- * `requests`, `clear` (see `server/tests/fleet_fake_process.py`).
+ * Start one of the server tests' helper processes (`server/tests/<script>`), steered over
+ * its standard input: `first` is its configuration line, which it answers with `{port}`.
+ * Returns the `child`, its `port`, `command(body)` (one at a time, in turn; an `error`
+ * answer throws) and `stop()`, which ends its group and then calls `cleanup`. `label`
+ * names it in errors ("The fake machine").
  */
-export async function startFakeMachine() {
-  const folder = newFolder("fake");
-  const key = randomBytes(32).toString("hex");
-  const machine = randomBytes(16).toString("hex");
-  writeFileSync(join(folder, "fleet-key"), `${key}\n`, { mode: 0o600 });
-  chmodSync(join(folder, "fleet-key"), 0o600);
-  const child = spawn(python, [join(server, "tests/fleet_fake_process.py")], {
-    cwd: folder,
+async function startSteered(script, { cwd, first, label, portLabel, cleanup = () => undefined }) {
+  const child = spawn(python, [join(server, "tests", script)], {
+    cwd,
     env: machineEnvironment({ PYTHONDONTWRITEBYTECODE: "1" }),
     stdio: ["pipe", "pipe", "pipe"],
     detached: true,
@@ -251,8 +254,7 @@ export async function startFakeMachine() {
     try {
       await stopGroup(child);
     } finally {
-      rmSync(folder, { recursive: true, force: true });
-      folders.delete(folder);
+      cleanup();
       running.delete(child.pid);
     }
   }
@@ -264,7 +266,7 @@ export async function startFakeMachine() {
       answers.next(),
       delay(30_000).then(() => ({ timeout: true })),
     ]);
-    if (line.timeout || line.done) throw new Error(`The fake machine did not answer.\n${errors}`);
+    if (line.timeout || line.done) throw new Error(`${label} did not answer.\n${errors}`);
     return JSON.parse(line.value);
   }
 
@@ -273,7 +275,7 @@ export async function startFakeMachine() {
     const answer = queue.then(async () => {
       child.stdin.write(`${JSON.stringify(body)}\n`);
       const reply = await next();
-      if ("error" in reply) throw new Error(`The fake machine refused ${body.op}: ${reply.error}`);
+      if ("error" in reply) throw new Error(`${label} refused ${body.op}: ${reply.error}`);
       return reply.ok;
     });
     queue = answer.catch(() => undefined);
@@ -282,12 +284,38 @@ export async function startFakeMachine() {
 
   let port;
   try {
-    child.stdin.write(`${JSON.stringify({ key, machine, folder })}\n`);
-    port = e2ePort(String((await next()).port), () => { throw new Error("no port"); }, "fake machine port");
+    child.stdin.write(`${JSON.stringify(first)}\n`);
+    port = e2ePort(String((await next()).port), () => { throw new Error("no port"); }, portLabel);
   } catch (error) {
     await stop();
     throw error;
   }
+  return { child, port, command, stop };
+}
+
+/**
+ * Start the fake machine with a new key and identity. Its key is also in its folder's
+ * `fleet-key` file (mode 0600), as a real machine's is. Returns `address`, `port`, `key`,
+ * `machine`, `folder`, `keyFile()`, `pids()`, `stop()` (also `remove()`), and the steering
+ * calls `mode`, `hello`, `report`, `rows`, `refuse`, `identity`, `runs`, `run`,
+ * `requests`, `clear` (see `server/tests/fleet_fake_process.py`).
+ */
+export async function startFakeMachine() {
+  const folder = newFolder("fake");
+  const key = randomBytes(32).toString("hex");
+  const machine = randomBytes(16).toString("hex");
+  writeFileSync(join(folder, "fleet-key"), `${key}\n`, { mode: 0o600 });
+  chmodSync(join(folder, "fleet-key"), 0o600);
+  const { child, port, command, stop } = await startSteered("fleet_fake_process.py", {
+    cwd: folder,
+    first: { key, machine, folder },
+    label: "The fake machine",
+    portLabel: "fake machine port",
+    cleanup: () => {
+      rmSync(folder, { recursive: true, force: true });
+      folders.delete(folder);
+    },
+  });
   return {
     address: `http://127.0.0.1:${port}`,
     port,
@@ -308,6 +336,33 @@ export async function startFakeMachine() {
     run: (id, patch) => command({ op: "run", id, patch }),
     requests: () => command({ op: "requests" }),
     clear: () => command({ op: "clear" }),
+  };
+}
+
+/**
+ * Start the server tests' scripted stand-in for Ollama (`server/tests/ollama_fake_process.py`)
+ * listing `models`. No reply it gives is a real model's: the chats are answered by
+ * `server/tests/evaluation_script.py`. Returns `address` (for `MODELLAB_OLLAMA_URL`), `port`,
+ * `pids()`, `stop()` (also `remove()`), and the steering calls `delay(seconds)` (each chat
+ * waits this long from now on), `chats()` (`{model, seed, judge}` for each chat answered)
+ * and `requests()` (the paths it was asked, in order).
+ */
+export async function startFakeOllama({ models = ["qwen3:0.6b", "qwen3:1.7b"] } = {}) {
+  const { child, port, command, stop } = await startSteered("ollama_fake_process.py", {
+    cwd: join(server, "tests"),
+    first: { models },
+    label: "The stand-in for Ollama",
+    portLabel: "stand-in for Ollama port",
+  });
+  return {
+    address: `http://127.0.0.1:${port}`,
+    port,
+    pids: () => (groupAlive(child.pid) ? processTree(child.pid) : []),
+    stop,
+    remove: stop,
+    delay: seconds => command({ op: "delay", seconds }),
+    chats: () => command({ op: "chats" }),
+    requests: () => command({ op: "requests" }),
   };
 }
 
