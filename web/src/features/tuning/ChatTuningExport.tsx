@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ErrorState, Loading } from '../../components/StateViews';
 import { ControlHelp, useExplained } from '../../components/ControlHelp';
 import { GlossaryTerm } from '../../components/GlossaryTerm';
+import { guideHref } from '../../content/guideSlugs';
 import { exportKey, exportQuery, previewImport, runImport, startStep, stopStep, type ExportAction, type ExportSource, type ExportStatus, type ImportPreview, type Imported, type StepState } from './chatTuningExportApi';
 
 const bytes = (n:number) => `${n.toLocaleString('en-GB')} bytes`;
@@ -121,6 +122,7 @@ function ExportSteps({status, runId, step, source}:{status:ExportStatus;runId:st
    </li>
   </ol>
   <p>This step’s export files can be deleted on <Link to='/storage'>Storage</Link>, under {source==='own'?'Own-examples exports':'Chat model exports'}; that leaves any model you imported in Ollama. <Link to='/guides/export-for-ollama'>Read the export guide</Link>, with what was measured and what was not.</p>
+ <p>To run this adapter on someone else’s servers instead, <Link to='/train/run-elsewhere'>Train, Run elsewhere</Link> checks it against Cloudflare Workers AI’s recorded rules: Workers AI does not offer Qwen3-0.6B, so it cannot apply an adapter trained on it. <Link to={guideHref('docs/run-an-adapter-elsewhere.md')}>Read the guide to running an adapter elsewhere</Link>.</p>
  </>;
 }
 

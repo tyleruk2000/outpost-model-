@@ -207,6 +207,16 @@ and remote download features are separate choices.
 [Model lab remote use](../running-on-another-machine.md) ·
 [Checkpoint export to Ollama](../export-for-ollama.md)
 
+**Try in this lab.** Open [Train, Run elsewhere](http://127.0.0.1:8321/train/run-elsewhere)
+to follow an adapter from training on this computer to a provider that already serves
+its base model, Cloudflare Workers AI. The base stays on both sides and only the two
+adapter files move, so the questions are whether the base is accepted, whether the
+files have the shape the provider asks for, and what exactly leaves the machine. The
+lab shows every request before it is sent and sends it only on your press, with your
+own account. On the owner's Mac no adapter has yet been sent: the guide says what has
+and has not been run.
+[Run an adapter elsewhere](../run-an-adapter-elsewhere.md)
+
 **Try in this lab.** In [Outpost recorder](http://127.0.0.1:8321/recorder), compare the recorder's first body byte with the model server's reported timings. Stop a running reply, then inspect which bytes and terminal fields were saved. [Read a stream and its measurements](../outpost-recorder.md#read-a-stream-and-its-measurements)
 
 **Try in this lab.** In [Knowledge-base lab](http://127.0.0.1:8321/knowledge),

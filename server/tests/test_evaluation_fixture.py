@@ -27,6 +27,7 @@ import pytest
 
 from conftest import running_lab
 from fakes.ollama import FakeOllama
+from modellab.evaluation import store as reply_store
 from test_evaluation_routes import PAGE, SMALL, Gate, answer, setting_of, wait_for
 
 REPO = Path(__file__).resolve().parents[2]
@@ -179,6 +180,18 @@ def _make(lab, fake) -> dict:
                                                   "ended": None, "progress": None, "summary": None, "lines": None}))
     lab.app.state.evaluation.recover()
     out["run_interrupted"] = get(f"/api/evaluation/runs/{folder.name}")
+    # The two bounds a plan meets (phase 4, the screen shows both refusals): over the call
+    # limit (60 cases × 4 prompts × 2 models × 5 seeds = 2,400 calls), on a set of its own so
+    # nothing above changes; and the reply store with no room, its limit lowered for this one
+    # plan to the replies it already holds.
+    sixty = client.post("/api/evaluation/sets", json={"from": "generated", "name": "Sixty cases",
+                                                      "template": "two-steps", "seed": 7, "count": 60}).json()
+    out["plan_over_limit"] = client.post("/api/evaluation/plans", json={"set_id": sixty["id"],
+                                                                         "spec": TOO_LARGE}).json()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(reply_store, "MAX_REPLIES", lab.app.state.evaluation.replies.sizes()["replies"])
+        out["plan_store_full"] = client.post("/api/evaluation/plans", json={"set_id": sixty["id"],
+                                                                             "spec": FIRST_LOOK}).json()
     return out
 
 
@@ -240,7 +253,8 @@ def facts(made: dict) -> dict:
         "deletion": len(made["deletion_preview"]["items"]),
         "refused": [[r["field"] for r in made[name]["refusals"]]
                     for name in ("plan_no_digest", "plan_held_out_settings", "plan_from_held_out",
-                                 "plan_copied_question")],
+                                 "plan_copied_question", "plan_over_limit", "plan_store_full")],
+        "over_limit": made["plan_over_limit"]["calls"],
         "part_scored": made["part_scored"]["body"]["error"]["code"],
         "stale": [r["stale"] for r in made["report_stale"]["runs"]],
         "too_few": [(s["rate"]["n"], s["rate"]["reason"]) for s in made["report_too_few"]["settings"]],
@@ -259,7 +273,8 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(tmp_path):
     assert found["held_out"][:2] == (0, 1) and found["looks"] == 1 and found["held_out_lines_scored"] == 0
     assert found["again"] == (True, False) and found["failed"] == "evaluation_calls_failing"
     assert "held_out" not in made["report"]
-    assert found["refused"] == [["models[0]"], ["cases"], ["cases"], ["prompts[4].system"]]
+    assert found["refused"] == [["models[0]"], ["cases"], ["cases"], ["prompts[4].system"], ["calls"], ["store"]]
+    assert found["over_limit"] == 2400
     assert found["part_scored"] == "evaluation_part_scored" and found["interrupted"] == "interrupted"
     assert found["stale"] == [4] and all(reason == "too-few" for _, reason in found["too_few"])
     if os.environ.get("MODELLAB_WRITE_EVALUATION_FIXTURE") == "1":

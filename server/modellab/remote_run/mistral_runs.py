@@ -74,11 +74,18 @@ def _read(folder: Folder, name: str, limit: int) -> bytes:
 
 
 def _report(folder: Folder, run_id: str) -> dict:
-    report = json.loads(_read(folder, REPORT, MAX_REPORT_BYTES))
+    raw = _read(folder, REPORT, MAX_REPORT_BYTES)
+    try:
+        report = json.loads(raw)
+    except RecursionError:
+        raise ValueError(f"run {run_id}'s report is nested too deep to read") from None
     if (not isinstance(report, dict) or report.get("mode") != "train" or report.get("finished") is not True
             or report.get("recipe_version") != RECIPE["version"]
             or (report.get("model") or {}).get("revision") != mistral_assets.REVISION):
         raise ValueError(f"run {run_id} is not a finished run of this recipe")
+    # The list sorts on it: a start time that is not text is damage, and hides no other run.
+    if not isinstance(report.get("started_at"), (str, type(None))):
+        raise ValueError(f"run {run_id}'s start time is not text")
     return report
 
 

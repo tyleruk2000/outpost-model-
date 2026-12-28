@@ -1,0 +1,551 @@
+{
+ "controls": {
+  "evaluation.cases.set": {
+   "kind": "setting",
+   "label": "Test set",
+   "short": "Chooses which saved test set the Cases and Score steps show: its cases, its prompts, its runs and its count of held-out looks.",
+   "choices": [
+    [
+     "A saved set",
+     "Its cases and prompts are read from the lab's own file; a set the lab cannot read is listed but cannot be chosen."
+    ]
+   ],
+   "defaultValue": "The set the address names, or else the first set listed",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the address keeps the choice when the page is reloaded or shared.",
+   "range": "The lab keeps at most 20 sets.",
+   "term": "Test set",
+   "notMeasured": "A choice of set, not an amount.",
+   "source": "web/src/features/evaluation/EvaluationScreen.tsx EvaluationScreen; server/modellab/evaluation/cases.py MAX_SETS"
+  },
+  "evaluation.cases.open_garden": {
+   "kind": "action",
+   "label": "Open the garden set",
+   "does": "Makes the lesson's own set: 40 tuning and 100 held-out watering problems drawn by the lab's generator with fixed seeds, with its four starter prompts. Nothing is sent to Ollama: the set is a file of the lab's own, checked whole by the server before it is kept.",
+   "undo": "Delete the set on the Storage screen.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py make_set; server/modellab/evaluation/sets.py SetStore.create; server/modellab/evaluation/cases.py garden"
+  },
+  "evaluation.cases.new_name": {
+   "kind": "setting",
+   "label": "Name",
+   "short": "The name the new set is listed under; the set's id is made by the lab and does not change.",
+   "up": "A longer name is shown whole wherever the set is listed.",
+   "down": "An empty name is refused.",
+   "defaultValue": "My garden cases",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 80 characters.",
+   "term": null,
+   "noTermReason": "A label of the lab's own, with no wider name.",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/evaluation/cases.py MAX_NAME"
+  },
+  "evaluation.cases.new_template": {
+   "kind": "setting",
+   "label": "Template",
+   "short": "The kind of watering problem the generator draws for the new set; each template's answer is worked out in code from its drawn numbers.",
+   "choices": [
+    [
+     "A template",
+     "The templates are listed in rising difficulty, from the server's own list."
+    ]
+   ],
+   "defaultValue": "The first template listed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only the templates the server lists; another is refused with their names.",
+   "term": null,
+   "noTermReason": "The lab's own problem generator, with no wider name.",
+   "notMeasured": "A choice of template, not an amount.",
+   "source": "server/modellab/evaluation/cases.py template_ids, generate; server/modellab/evaluation/sets.py SetStore._generated"
+  },
+  "evaluation.cases.new_seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "The seed the generator draws the new set's tuning questions from: the same seed and template give the same questions on every computer.",
+   "up": "Another seed draws other numbers; a higher seed is not a harder set.",
+   "down": "Another seed draws other numbers; a lower seed is not an easier set.",
+   "defaultValue": "3",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "A whole number of at least 0; another value is refused.",
+   "term": "Seed",
+   "notMeasured": "A seed, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore._generated; server/modellab/evaluation/cases.py generate"
+  },
+  "evaluation.cases.new_count": {
+   "kind": "setting",
+   "label": "Tuning cases",
+   "short": "How many problems the new set's tuning part gets: the cases prompts and models are compared on as often as you like.",
+   "up": "More cases give a narrower interval around each pass rate, and more calls in every run.",
+   "down": "Fewer cases give a wider interval; with fewer than 5 finished, no interval is shown.",
+   "defaultValue": "20",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At least 1; tuning and held-out cases together are at most 200, or the set is refused.",
+   "term": "Tuning cases",
+   "notMeasured": "A count chosen, not measured.",
+   "source": "server/modellab/evaluation/sets.py SetStore._generated; server/modellab/evaluation/cases.py MAX_CASES"
+  },
+  "evaluation.cases.new_held_out_count": {
+   "kind": "setting",
+   "label": "Held-out cases",
+   "short": "How many problems the new set keeps aside for one counted look at the end, drawn with their own seed.",
+   "up": "More held-out cases give the final check a narrower interval, and more calls when it is run.",
+   "down": "0 makes a set with no held-out part, so it cannot be checked once at the end.",
+   "defaultValue": "20",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At least 0; tuning and held-out cases together are at most 200.",
+   "term": "Held-out cases",
+   "notMeasured": "A count chosen, not measured.",
+   "source": "server/modellab/evaluation/sets.py SetStore._generated; server/modellab/evaluation/cases.py MAX_CASES"
+  },
+  "evaluation.cases.new_held_out_seed": {
+   "kind": "setting",
+   "label": "Held-out seed",
+   "short": "The seed the held-out questions are drawn from; a question the tuning part already asks is drawn again.",
+   "up": "A different seed draws other held-out numbers; a higher one is not harder.",
+   "down": "A different seed draws other held-out numbers; a lower one is not easier.",
+   "defaultValue": "4",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it differs from the tuning seed, so the two parts start from different draws.",
+   "range": "A whole number of at least 0, needed when there are held-out cases.",
+   "term": "Seed",
+   "notMeasured": "A seed, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore._generated"
+  },
+  "evaluation.cases.make_set": {
+   "kind": "action",
+   "label": "Make the set",
+   "does": "Draws a new set from the template and seeds, with the four starter prompts. Nothing is sent to Ollama: the set is a file of the lab's own, checked whole by the server before it is kept.",
+   "undo": "Delete the set on the Storage screen.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py make_set; server/modellab/evaluation/sets.py SetStore.create"
+  },
+  "evaluation.cases.question": {
+   "kind": "setting",
+   "label": "Question",
+   "short": "The problem as the model reads it: it is sent after the prompt's system text and worked examples.",
+   "up": "A longer question costs more tokens in every call.",
+   "down": "An empty question is refused.",
+   "defaultValue": "The case's own question, or empty for a new case",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 2,000 characters, asked by no other case of the set; changing a generated case's text marks it edited.",
+   "term": "Test case",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/evaluation/cases.py MAX_QUESTION, Checked"
+  },
+  "evaluation.cases.expected": {
+   "kind": "setting",
+   "label": "Expected answer",
+   "short": "The answer that counts as right, written before any model runs; each code scorer compares a reply's answer with it.",
+   "up": "A number case compares numbers; a text case compares text without regard to capitals.",
+   "down": "An empty answer is refused.",
+   "defaultValue": "The case's own answer",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "A number for a number case; 1 to 64 characters for a text case.",
+   "term": null,
+   "noTermReason": "Called the reference answer elsewhere; the glossary has no entry of its own for it.",
+   "notMeasured": "A value written, not measured.",
+   "source": "server/modellab/evaluation/cases.py MAX_EXPECTED_TEXT, KINDS"
+  },
+  "evaluation.cases.kind": {
+   "kind": "setting",
+   "label": "Answer kind",
+   "short": "Whether the expected answer is a number, scored by the three number scorers, or text, scored by exact text.",
+   "choices": [
+    [
+     "A number",
+     "Scored by the strict, tolerant and anywhere scorers."
+    ],
+    [
+     "Text",
+     "Scored by exact text: the tolerant answer line's text, trimmed, compared without regard to capitals."
+    ]
+   ],
+   "defaultValue": "A number",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: every generated case is a number case.",
+   "range": "A number or text.",
+   "term": null,
+   "noTermReason": "A distinction of the lab's own scorers.",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/evaluation/cases.py KINDS; server/modellab/evaluation/scorers.py"
+  },
+  "evaluation.cases.part": {
+   "kind": "setting",
+   "label": "Part",
+   "short": "Puts the case in the tuning cases, compared as often as you like, or the held-out cases, kept for one counted look.",
+   "choices": [
+    [
+     "Tuning cases",
+     "Scored in every run of the Score step."
+    ],
+    [
+     "Held-out cases",
+     "Scored only by the held-out check, whose figures count a look."
+    ]
+   ],
+   "defaultValue": "The case's own part; tuning cases for a new case",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "A case a run has scored keeps its part: moving it is refused, since its outcome has been seen in that part.",
+   "term": "Held-out cases",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore._parts_kept; server/modellab/evaluation/cases.py PARTS"
+  },
+  "evaluation.cases.save_case": {
+   "kind": "action",
+   "label": "Save the case",
+   "does": "Keeps the set with this case changed or added. The whole set is checked and kept, or refused with every broken rule named. Nothing is sent to Ollama: the set is a file of the lab's own, checked whole by the server before it is kept.",
+   "undo": "Edit the case again. A changed case's saved replies no longer count in the report.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py change_set; server/modellab/evaluation/sets.py SetStore.change"
+  },
+  "evaluation.cases.delete_case": {
+   "kind": "action",
+   "label": "Delete the case",
+   "does": "Keeps the set without this case; its scored calls stay in their runs but no longer count. Nothing is sent to Ollama: the set is a file of the lab's own, checked whole by the server before it is kept.",
+   "undo": "Write the case again; it gets a new id.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py change_set; server/modellab/evaluation/sets.py SetStore.change"
+  },
+  "evaluation.cases.generate_template": {
+   "kind": "setting",
+   "label": "Template",
+   "short": "The kind of problem the generator adds to this set, each with its answer worked out in code.",
+   "choices": [
+    [
+     "A template",
+     "The server's templates, in rising difficulty."
+    ]
+   ],
+   "defaultValue": "The first template listed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only the templates the server lists.",
+   "term": null,
+   "noTermReason": "The lab's own problem generator, with no wider name.",
+   "notMeasured": "A choice of template, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore.generate; server/modellab/evaluation/cases.py template_ids"
+  },
+  "evaluation.cases.generate_seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "The seed the added problems are drawn from; a question this set already asks is drawn again.",
+   "up": "A different seed draws other numbers; a higher one is not harder.",
+   "down": "A different seed draws other numbers; a lower one is not easier.",
+   "defaultValue": "11",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the garden set's own draws use other seeds.",
+   "range": "A whole number of at least 0.",
+   "term": "Seed",
+   "notMeasured": "A seed, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore.generate"
+  },
+  "evaluation.cases.generate_count": {
+   "kind": "setting",
+   "label": "How many",
+   "short": "How many problems are drawn and added after the part's last id, as t041, t042 and on.",
+   "up": "More cases give narrower intervals and longer runs.",
+   "down": "Fewer cases add less.",
+   "defaultValue": "10",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 200, and the set holds at most 200 cases; past that it is refused with the count it holds.",
+   "term": null,
+   "noTermReason": "A count of cases, with no wider name.",
+   "notMeasured": "A count chosen, not measured.",
+   "source": "server/modellab/evaluation/sets.py SetStore.generate; server/modellab/evaluation/cases.py MAX_CASES"
+  },
+  "evaluation.cases.generate_part": {
+   "kind": "setting",
+   "label": "Into",
+   "short": "Which part of the set the drawn problems join: the tuning cases or the held-out cases.",
+   "choices": [
+    [
+     "Tuning cases",
+     "Ids t…, scored in every run."
+    ],
+    [
+     "Held-out cases",
+     "Ids h…, scored only by the held-out check."
+    ]
+   ],
+   "defaultValue": "Tuning cases",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Tuning or held-out.",
+   "term": "Tuning cases",
+   "notMeasured": "A choice, not an amount.",
+   "source": "server/modellab/evaluation/sets.py SetStore.generate"
+  },
+  "evaluation.cases.generate": {
+   "kind": "action",
+   "label": "Generate the cases",
+   "does": "Draws the problems and adds them to the set's part with new ids. Nothing is sent to Ollama: the set is a file of the lab's own, checked whole by the server before it is kept.",
+   "undo": "Delete the added cases one at a time.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py generate; server/modellab/evaluation/sets.py SetStore.generate"
+  },
+  "evaluation.score.first_look": {
+   "kind": "action",
+   "label": "Plan the first look",
+   "does": "Fills the plan with the first 10 tuning cases, the prompt named template, seed 1 and one model: 10 calls. It plans only; nothing is sent until Start.",
+   "undo": "Change the plan's settings.",
+   "connectsOut": false,
+   "source": "web/src/features/evaluation/Score.tsx FirstLook"
+  },
+  "evaluation.score.connect": {
+   "kind": "action",
+   "label": "Connect to local Ollama",
+   "does": "Asks the Ollama service on this computer for its version and its installed models with their digests. It sends no question.",
+   "undo": "Nothing to undo; it reads only.",
+   "connectsOut": "Yes: the Ollama service on this computer (its address from the lab's settings), for its model list only.",
+   "source": "server/modellab/evaluation/routes.py connect; server/modellab/evaluation/runner.py EvaluationLab.connect"
+  },
+  "evaluation.score.model": {
+   "kind": "setting",
+   "label": "Model",
+   "short": "Includes this installed Ollama model in the plan: every chosen case, prompt and seed is one call to it.",
+   "choices": [
+    [
+     "Ticked",
+     "The model's calls are planned, under the digest Ollama listed."
+    ],
+    [
+     "Not ticked",
+     "None of its calls are planned."
+    ]
+   ],
+   "defaultValue": "The first model listed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 or 2 models; a third cannot be ticked. A model not in the last list is refused by the plan.",
+   "term": "Ollama",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "server/modellab/evaluation/plan.py MAX_MODELS"
+  },
+  "evaluation.score.prompt": {
+   "kind": "setting",
+   "label": "Prompt",
+   "short": "Includes this prompt of the set in the plan: its system text and worked examples are sent before each question.",
+   "choices": [
+    [
+     "Ticked",
+     "Each chosen case is asked with this prompt."
+    ],
+    [
+     "Not ticked",
+     "This prompt is not used."
+    ]
+   ],
+   "defaultValue": "Every prompt of the set",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to 6 prompts.",
+   "term": null,
+   "noTermReason": "A system prompt with worked examples; the glossary names it under its parts.",
+   "notMeasured": "A choice of prompt, not an amount.",
+   "source": "server/modellab/evaluation/cases.py MAX_PROMPTS"
+  },
+  "evaluation.score.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "Includes this sampling seed in the plan: the same request with the same seed is answered from the saved replies.",
+   "choices": [
+    [
+     "Ticked",
+     "Every case is asked once more at this seed."
+    ],
+    [
+     "Not ticked",
+     "This seed is not used."
+    ]
+   ],
+   "defaultValue": "Seeds 1 and 2",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's spike used seeds 1 and 2.",
+   "range": "1 to 5 seeds. Pass rates use one outcome per case, at each setting's smallest seed.",
+   "term": "Seed",
+   "notMeasured": "A seed, not an amount.",
+   "source": "server/modellab/evaluation/plan.py MAX_SEEDS"
+  },
+  "evaluation.score.temperature": {
+   "kind": "setting",
+   "label": "Temperature",
+   "short": "The sampling temperature sent with every call of the plan: higher spreads the model's choice of each next token.",
+   "up": "Higher gives replies that differ more from seed to seed.",
+   "down": "0 always takes the most likely token, so the seed no longer changes the reply.",
+   "defaultValue": "0.7",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's spike used 0.7.",
+   "range": "0, 0.3, 0.7 or 1.0.",
+   "term": "Temperature",
+   "notMeasured": "A setting sent, not measured.",
+   "source": "server/modellab/evaluation/plan.py TEMPERATURES"
+  },
+  "evaluation.score.num_predict": {
+   "kind": "setting",
+   "label": "Reply limit (tokens)",
+   "short": "The most tokens Ollama writes for one reply; a reply that reaches it is cut off and scored as written.",
+   "up": "A higher limit cuts fewer replies off and lets each call take longer.",
+   "down": "A lower limit cuts more replies off before their answer line.",
+   "defaultValue": "256",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the server's default for a scoring call (server/modellab/evaluation/request.py NUM_PREDICT).",
+   "range": "128, 256, 384 or 512.",
+   "term": null,
+   "noTermReason": "Ollama's num_predict option; the glossary has no entry for it.",
+   "notMeasured": "A limit sent, not measured.",
+   "source": "server/modellab/evaluation/request.py NUM_PREDICT, NUM_PREDICT_CHOICES"
+  },
+  "evaluation.score.first": {
+   "kind": "setting",
+   "label": "Tuning cases, from the first",
+   "short": "Plans only this many tuning cases, the first in the set's order, so a short run can be tried before the whole part.",
+   "up": "More cases give narrower intervals and more calls.",
+   "down": "Fewer cases give wider intervals; under 5 finished, no interval is shown.",
+   "defaultValue": "Every tuning case",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "1 to the set's tuning cases.",
+   "term": "Tuning cases",
+   "notMeasured": "A count chosen, not measured.",
+   "source": "server/modellab/evaluation/plan.py MAX_CALLS"
+  },
+  "evaluation.score.start": {
+   "kind": "action",
+   "label": "Start",
+   "does": "Lists the models again, checks the plan and sends its calls to Ollama one at a time; a call already in the saved replies is answered from them and not sent.",
+   "undo": "Stop it; the calls held so far are kept.",
+   "connectsOut": "Yes: the Ollama service on this computer, one call at a time.",
+   "source": "server/modellab/evaluation/routes.py start; server/modellab/evaluation/runner.py EvaluationLab.start"
+  },
+  "evaluation.score.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Stops the run after the call in flight; every call held so far is kept and counted.",
+   "undo": "Resume it: a new run of the same plan, which answers the calls held from the saved replies.",
+   "connectsOut": false,
+   "source": "server/modellab/evaluation/routes.py stop; server/modellab/evaluation/runner.py EvaluationLab.stop"
+  },
+  "evaluation.score.resume": {
+   "kind": "action",
+   "label": "Resume",
+   "does": "Starts a new run of the same plan: the calls already saved are answered from the saved replies and only the rest are sent.",
+   "undo": "Stop it.",
+   "connectsOut": "Yes: the Ollama service on this computer, for the calls not saved.",
+   "source": "server/modellab/evaluation/routes.py resume; server/modellab/evaluation/runner.py EvaluationLab.resume"
+  },
+  "evaluation.score.run": {
+   "kind": "setting",
+   "label": "Run shown",
+   "short": "Chooses which saved run of this set the status, the flow and the grid show; the scorer table reports every run.",
+   "choices": [
+    [
+     "A run",
+     "Read from its saved record; read again every 2 seconds while it goes."
+    ]
+   ],
+   "defaultValue": "The run the address names, else the run going, else the newest",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "This set's scoring runs; the lab keeps a bounded number of runs.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own runs.",
+   "notMeasured": "A choice of run, not an amount.",
+   "source": "web/src/features/evaluation/Score.tsx ScoreTab; web/src/features/evaluation/evaluationApi.ts POLL_MS"
+  },
+  "evaluation.score.grid_scorer": {
+   "kind": "setting",
+   "label": "Scorer shown",
+   "short": "Chooses which code scorer's outcome each cell of the grid shows; the saved replies do not change.",
+   "choices": [
+    [
+     "Strict answer line",
+     "Only a bare last line such as Answer: 58."
+    ],
+    [
+     "Tolerant answer line",
+     "The last Answer: anywhere, read through brackets, $ and units."
+    ],
+    [
+     "Right number anywhere",
+     "Any number equal to the expected one."
+    ]
+   ],
+   "defaultValue": "Tolerant answer line",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's report also scores by tolerant unless asked (server/modellab/evaluation/views.py report).",
+   "range": "The three number scorers; a text case is always scored by exact text.",
+   "term": "Scorer",
+   "notMeasured": "A choice of view, not an amount.",
+   "source": "server/modellab/evaluation/report.py NUMBER_SCORERS; server/modellab/evaluation/judge.py CODE_SCORER"
+  },
+  "evaluation.score.grid_seed": {
+   "kind": "setting",
+   "label": "Seed shown",
+   "short": "Chooses which of the run's seeds the grid shows, one cell per case, model and prompt.",
+   "choices": [
+    [
+     "A seed of the run",
+     "The calls made at that seed."
+    ]
+   ],
+   "defaultValue": "The run's first seed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The run's own seeds.",
+   "term": "Seed",
+   "notMeasured": "A choice of view, not an amount.",
+   "source": "web/src/features/evaluation/ResultsGrid.tsx ResultsGrid"
+  },
+  "evaluation.score.report_scorer": {
+   "kind": "setting",
+   "label": "Scorer for the pass rates",
+   "short": "Chooses which code scorer the pass rates and their intervals are worked out by; the counts by each scorer stay.",
+   "choices": [
+    [
+     "Strict answer line",
+     "The bare answer line only."
+    ],
+    [
+     "Tolerant answer line",
+     "Read through brackets, $ and units."
+    ],
+    [
+     "Right number anywhere",
+     "Any equal number in the reply."
+    ]
+   ],
+   "defaultValue": "Tolerant answer line",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's report scores by tolerant unless asked (server/modellab/evaluation/views.py report).",
+   "range": "The three number scorers; text cases use exact text.",
+   "term": "Pass rate",
+   "notMeasured": "A choice of scorer, not an amount.",
+   "source": "server/modellab/evaluation/views.py report; server/modellab/evaluation/report.py NUMBER_SCORERS"
+  },
+  "evaluation.score.held_out_setting": {
+   "kind": "setting",
+   "label": "Setting to check",
+   "short": "Chooses the one model, prompt and temperature that the held-out check runs and reports, chosen from the tuning cases.",
+   "choices": [
+    [
+     "A setting scored on the tuning cases",
+     "Its held-out calls are made at its first tuning seed."
+    ]
+   ],
+   "defaultValue": "The first setting of the report",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only settings with a scored tuning case; another is refused.",
+   "term": "Held-out cases",
+   "notMeasured": "A choice of setting, not an amount.",
+   "source": "server/modellab/evaluation/views.py held_out"
+  },
+  "evaluation.score.held_out_resume": {
+   "kind": "action",
+   "label": "Resume the held-out run",
+   "does": "Resumes the chosen setting's held-out run that stopped, failed or was interrupted: a new run of the same plan, its calls held so far answered from the saved replies. It shows no held-out figure and counts no look.",
+   "undo": "Stop it. A look is counted only by Check, once the held-out cases are scored.",
+   "connectsOut": "Yes: the Ollama service on this computer, for the held-out calls not saved.",
+   "source": "server/modellab/evaluation/routes.py resume; server/modellab/evaluation/runner.py EvaluationLab.resume"
+  },
+  "evaluation.score.held_out_partial": {
+   "kind": "action",
+   "label": "Look at the scored held-out cases only",
+   "does": "Shows the held-out pass rate over the held-out cases scored so far, saying how many of them it covers, and counts one look. Offered after a held-out run whose calls did not all end ok.",
+   "undo": "A look cannot be taken back: only deleting the set removes its count.",
+   "connectsOut": "No: it reads the saved results only.",
+   "source": "server/modellab/evaluation/routes.py held_out; server/modellab/evaluation/views.py held_out; server/modellab/evaluation/sets.py SetStore.look"
+  },
+  "evaluation.score.held_out": {
+   "kind": "action",
+   "label": "Check on the held-out cases",
+   "does": "Starts a run of the chosen setting on the held-out cases not scored yet, counting no look; once they are scored, shows the held-out pass rate and counts one look.",
+   "undo": "A look cannot be taken back: only deleting the set removes its count.",
+   "connectsOut": "Only when held-out calls are still to be made: the Ollama service on this computer, for those calls.",
+   "source": "server/modellab/evaluation/routes.py held_out; server/modellab/evaluation/views.py held_out; server/modellab/evaluation/sets.py SetStore.look"
+  }
+ }
+}

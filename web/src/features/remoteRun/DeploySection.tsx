@@ -23,7 +23,7 @@ import {
   type AnyPlan, type DeployPlan, type DeployRecord, type DeployState, type DeployStep, type ExportReport, type HereResult,
   type PlanField, type PlanRequest, type RemoteRunAdapters, type Rules, type SendFailure, type ThereResult,
   comparePlan, deleteDeploy, deployQuery, forgetDeploy, longDate, remoteRunDeploysQuery, remoteRunEvidenceQuery,
-  remoteRunExportsQuery, runHere, runThere, showPlan, startDeploy, stopDeploy,
+  remoteRunExportsQuery, remoteRunJourneyQuery, runHere, runThere, showPlan, startDeploy, stopDeploy,
 } from "./api";
 
 export const EXAMPLE_PROMPT = "[INST] My order arrived damaged. What do I do? [/INST]";
@@ -207,7 +207,12 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
   // (a delete changes it, and the polled copy would still say deployed).
   const shown = record.live && live.data ? live.data : record;
   const ended = record.live && live.data !== undefined && !live.data.live;
-  useEffect(() => { if (ended) void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey }); }, [ended, client]);
+  useEffect(() => {
+    if (!ended) return;
+    void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey });
+    // The path's send box says whether a deploy created a fine-tune.
+    void client.invalidateQueries({ queryKey: remoteRunJourneyQuery.queryKey });
+  }, [ended, client]);
   const gone = shown.state === "deleted" || shown.state === "not_found";
   const canDelete = !shown.live && !gone && ACCOUNT.test(secrets.account) && secrets.hasToken;
   return <li className="run-elsewhere__export">

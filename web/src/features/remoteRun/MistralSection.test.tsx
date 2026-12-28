@@ -144,4 +144,5 @@ it("lists saved runs with their held-back loss before and after, and counts thos
   const item = await section.findByText(run.id);
   expect(item.closest("li")).toHaveTextContent("saved steps 4, 8, 12 · held-back loss 2.345 before, 1.234 after · 900 s in all");
   expect(section.getByText(/run folder is not listed: unfinished, or not of this recipe/)).toBeVisible();
+  expect(section.getByRole("link", { name: "The guide to running an adapter elsewhere" })).toHaveAttribute("href", "/guides/run-an-adapter-elsewhere");
 });

@@ -1,12 +1,15 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { Route, Routes } from "react-router";
 import type { DatasetInfo } from "../../api/types";
+import { formatReading } from "../../components/format";
 import { renderWithApp } from "../../test/render";
-import { fakeFetch } from "../../test/fakes";
+import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { BuildReport } from "./BuildReport";
 import { DatasetDetail } from "./DatasetDetail";
+import flowFixture from "./buildFlowFixture.json";
+import { stageMeaning } from "./buildStages";
 
 const dataset: DatasetInfo = { id: "report-example", name: "Notes", source_dir: null,
   created_at: "2026-12-02T20:00:00Z", preview: "", files: [], skipped: [], train_chars: 90, val_chars: 10 };
@@ -27,6 +30,9 @@ const report = {
 it("does not invent historical resource measurements for older datasets", () => {
   renderWithApp(<BuildReport dataset={dataset} />);
   expect(screen.getByText(/No build measurements were recorded/)).toBeVisible();
+  // No drawing of its stages, and the page says why in words.
+  expect(screen.getByText(/so there are no stage times to draw/)).toBeVisible();
+  expect(screen.queryByRole("group", { name: /^The stages of this build: / })).not.toBeInTheDocument();
   expect(screen.queryByRole("table", { name: "Recorded resource samples" })).not.toBeInTheDocument();
 });
 
@@ -106,4 +112,68 @@ it("writes the build's totals to three significant figures; the exact samples ke
   await userEvent.click(screen.getByText("Exact recorded samples"));
   const samples = screen.getByRole("table", { name: "Recorded resource samples" });
   expect(within(samples).getByRole("row", { name: /0.238953 s/ })).toHaveTextContent("52.0781 MiB");
+});
+
+// buildFlowFixture.json: datasets the lab's build code made in the background (server/tests/test_dataset_build_flow_fixture.py).
+const flowLive = flowFixture.live as unknown as DatasetInfo[];
+const detail = (id: string, search = "") => renderWithApp(<Routes><Route path="/datasets/:id" element={<DatasetDetail />} /></Routes>,
+  { path: `/datasets/${id}${search}` });
+
+it("draws a finished build's stages as a flow, each with its measured time, beside the table it came from", async () => {
+  const ready = flowLive.at(-1)!;
+  fakeFetch({ [`/api/datasets/${ready.id}`]: { body: ready } });
+  detail(ready.id, "?view=report");
+  const flow = await screen.findByRole("group", { name: /^The stages of this build: / });
+  const stages = ready.build_report!.stages;
+  // The figure is the stage's end less its start, in seconds to two places.
+  const time = ((stages[1]!.end_ms! - stages[1]!.start_ms) / 1000).toFixed(2).replace(".", "\\.");
+  const read = within(flow).getByRole("button", { name: new RegExp(`^Code\\. Extract, clean and split\\. Done\\. time: ${time} s\\.`) });
+  expect(within(flow).getAllByRole("button")).toHaveLength(3);
+  await userEvent.click(read);
+  expect(screen.getByText(stageMeaning.read, { selector: ".pf-detail p" })).toBeVisible();
+  // The table stays, with the same three stages.
+  expect(within(screen.getByRole("table", { name: "Recorded preparation stages" })).getAllByRole("row")).toHaveLength(4);
+});
+
+it("draws a refused build's failed stage with the server's words, and saving not reached", async () => {
+  const failed = flowFixture.failed as unknown as DatasetInfo;
+  fakeFetch({ [`/api/datasets/${failed.id}`]: { body: failed } });
+  detail(failed.id);
+  const flow = await screen.findByRole("group", { name: /^The stages of this build: / });
+  const read = within(flow).getByRole("button", { name: /^Code\. Extract, clean and split\. Failed\. The fixture's reader refused the input\./ });
+  expect(read).toHaveAttribute("aria-pressed", "true");
+  expect(within(flow).getByRole("button", { name: /^Code\. Save records\. Not reached\./ })).toBeVisible();
+});
+
+it("a cancelled build's stopped stage: no end was recorded (not \"yet\"), its offsets in ms below a second", async () => {
+  const cancelled = flowFixture.cancelled as unknown as DatasetInfo;
+  fakeFetch({ [`/api/datasets/${cancelled.id}`]: { body: cancelled } });
+  detail(cancelled.id);
+  const flow = await screen.findByRole("group", { name: /^The stages of this build: / });
+  expect(within(flow).getByRole("button", { name: /^Code\. Extract, clean and split\. Stopped\. Cancel was pressed while it ran\./ })).toHaveAttribute("aria-pressed", "true");
+  const start = cancelled.build_report!.stages[1]!.start_ms;
+  expect(start).toBeLessThan(1000);
+  expect(screen.getByText(new RegExp(`^Started ${formatReading(start).replace(".", "\\.")} ms after the build began; no end was recorded\\.$`))).toBeVisible();
+});
+
+it("follows a build going now: each move of its progress to another stage reads the dataset again, and the boxes stay put", async () => {
+  fakeEventSource();
+  let read = 0;
+  const id = flowLive[0]!.id;
+  fakeFetch({ [`/api/datasets/${id}`]: () => ({ body: flowLive[Math.min(read++, flowLive.length - 2)] }) });
+  detail(id);
+  const flow = await screen.findByRole("group", { name: /^The stages of this build: / });
+  const sources = within(flow).getByRole("button", { name: /^Code\. Collect sources\. Running\./ });
+  sources.focus();
+  const reads = read;
+  // Progress within one stage reads nothing; a new stage reads the dataset once.
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: id, stage: "decode", label: "Station log", done: 1, total: 2 }));
+  await waitFor(() => expect(within(flow).getByRole("button", { name: /^Code\. Extract, clean and split\. Running\./ })).toBeVisible());
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: id, stage: "decode", label: "Station log", done: 2, total: 2 }));
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: "elsewhere", stage: "read", label: "Other", done: 1, total: 2 }));
+  expect(read).toBe(reads + 1);
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: id, stage: "read", label: "Station log", done: 1, total: 1 }));
+  await waitFor(() => expect(within(flow).getByRole("button", { name: /^Code\. Save records\. Running\./ })).toBeVisible());
+  expect(within(flow).getByRole("button", { name: /^Code\. Collect sources\. Done\. time: / })).toBe(sources);
+  expect(sources).toHaveFocus();
 });

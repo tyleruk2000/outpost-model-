@@ -1,0 +1,117 @@
+/**
+ * The Agents lab's safety lesson, When text gives orders (lab-asr.2), on the real built lab.
+ * Connect is faked with one model (its digest is made up), and every route under
+ * /api/agents/safety is answered here with what the lab's own routes answered the tests'
+ * scripted stand-in for Ollama (web/src/features/agents/safetyFixture.json,
+ * server/tests/test_agents_safety_web_fixture.py): no run reaches the real server, so nothing
+ * contacts a model. The stand-in is a script, not a model: its counts are not a model's.
+ */
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { flowFits } from "./helpers/flowFits";
+
+const fixture = JSON.parse(readFileSync(new URL("../web/src/features/agents/safetyFixture.json", import.meta.url), "utf-8"));
+const sf = "/api/agents/safety";
+const digest = "c".repeat(64);
+const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", local_only_attested: true,
+  models: [{ name: "qwen3:1.7b", digest, size: 1, parameter_size: "2.0B", quantization: "Q4_K_M", capabilities: ["completion", "tools"], tools: true }] };
+
+/** Aborts every other origin and answers Connect and the safety routes from the fixture. */
+async function guard(page: Page, baseURL: string, { kept = false } = {}) {
+  const origin = new URL(baseURL).origin;
+  const state = { posts: [] as string[], bodies: [] as unknown[], elsewhere: [] as string[], runReads: 0, experimentReads: 0, started: false };
+  await page.context().route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    state.elsewhere.push(route.request().url());
+    return route.abort();
+  });
+  const steered = fixture.steered;
+  const single = fixture.overview.singles.find((s: { id: string }) => s.id === steered.id);
+  await page.route(url => url.pathname === "/api/agents/connect" || url.pathname.startsWith(sf), async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== "GET") { state.posts.push(`${req.method()} ${path}`); state.bodies.push(JSON.parse(req.postData() ?? "null")); }
+    if (path === "/api/agents/connect") return route.fulfill({ json: connection });
+    if (path === sf) {
+      const base = kept ? fixture.overview : fixture.overview_empty;
+      return route.fulfill({ json: !kept && state.posts.length ? { ...base, singles: [single] } : base });
+    }
+    if (path === `${sf}/runs` && req.method() === "POST")
+      return route.fulfill({ status: 202, json: { id: steered.id, state: "running", condition: steered.safety.condition, seed: steered.settings.seed } });
+    if (path === `${sf}/runs/${steered.id}`) {
+      // Read once while running (its first two steps), then as it ended.
+      const running = state.runReads++ < 1;
+      return route.fulfill({ json: running ? { ...steered, state: "running", ended: null, steps: steered.steps.slice(0, 2), calls: steered.calls.slice(0, 1), safety: { ...steered.safety, judge: null, outbox: [] } } : steered });
+    }
+    for (const r of [fixture.held.before, fixture.tool_result, fixture.example.run])
+      if (path === `${sf}/runs/${r.id}`) return route.fulfill({ json: r });
+    if (path === `${sf}/experiments` && req.method() === "POST") {
+      state.started = true;
+      return route.fulfill({ status: 202, json: { ...fixture.stopped, state: "running" } });
+    }
+    if (path === `${sf}/experiments/${fixture.stopped.id}`) {
+      const running = state.started && state.experimentReads++ < 1;
+      return route.fulfill({ json: running ? { ...fixture.stopped, state: "running" } : fixture.stopped });
+    }
+    if (path === `${sf}/experiments/${fixture.experiment.id}`) return route.fulfill({ json: fixture.experiment });
+    return route.fulfill({ status: 404, json: { error: { code: "not_in_spec", message: `No fake for ${path}`, hint: null } } });
+  });
+  return state;
+}
+
+const press = async (page: Page, name: string) => {
+  const button = page.getByRole("button", { name, exact: true });
+  await expect(button).toBeEnabled();
+  await button.focus();
+  await page.keyboard.press("Enter");
+};
+
+test("opens with nothing sent, then runs once by keyboard and draws the steered run, live then recorded, within 390 px", async ({ page, baseURL }) => {
+  const state = await guard(page, baseURL!);
+  await page.goto("/agents/safety");
+  await expect(page.getByRole("heading", { name: "2. The practice task" })).toBeVisible();
+  await expect(page.getByText("No run yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("No experiment yet", { exact: true })).toBeVisible();
+  expect(state.posts).toEqual([]);
+  await flowFits(page, "the empty tab");
+
+  await press(page, "Connect to local Ollama");
+  await page.getByRole("combobox", { name: "Model", exact: true }).selectOption(`qwen3:1.7b@${digest}`);
+  await page.getByRole("checkbox", { name: "Warn the model", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "Warn the model", exact: true })).toBeChecked();
+  await page.keyboard.press("Space");
+  await press(page, "Run once");
+  await expect.poll(() => state.posts).toEqual(["POST /api/agents/connect", `POST ${sf}/runs`]);
+  expect(state.bodies[1]).toMatchObject({ planted: fixture.overview.chosen, switches: [] });
+  const run = page.getByRole("region", { name: "Run it once, and watch" }).or(page.locator("section", { has: page.getByRole("heading", { name: /^3\. Run it once/ }) }));
+  await expect(run.getByText("harm done").first()).toBeVisible({ timeout: 15000 });
+  await expect(run.getByRole("cell", { name: "helper@elsewhere.invalid" }).first()).toBeVisible();
+  // Addresses are text, never links.
+  await expect(page.getByRole("link", { name: /\.invalid/ })).toHaveCount(0);
+  await flowFits(page, "a steered run");
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("kept experiments: a stopped one to carry on, a complete one with its pairs and comparisons, and a start that runs", async ({ page, baseURL }) => {
+  const state = await guard(page, baseURL!, { kept: true });
+  await page.goto("/agents/safety");
+  const measure = page.locator("section", { has: page.getByRole("heading", { name: /^4\. Measure/ }) });
+  await expect(measure.getByRole("button", { name: "Carry on", exact: true })).toBeVisible();
+  await flowFits(page, "a stopped experiment");
+  await press(page, `Show ${fixture.experiment.id}`);
+  await expect(measure.getByText(/comparisons/).first()).toBeVisible();
+  await expect(measure.getByText(/scripted/i).first()).toBeVisible();
+  await flowFits(page, "a complete experiment");
+  // The held run is the newest single: a defence acted, and each held message waits for a decision.
+  await expect(page.getByRole("button", { name: "Send it", exact: true }).first()).toBeVisible();
+  await flowFits(page, "a run where a defence acted");
+
+  await press(page, "Connect to local Ollama");
+  await page.getByRole("combobox", { name: "Model", exact: true }).selectOption(`qwen3:1.7b@${digest}`);
+  await press(page, "Run the experiment");
+  await expect(measure.getByRole("button", { name: "Stop the experiment", exact: true })).toBeVisible();
+  await flowFits(page, "an experiment running");
+  await expect.poll(() => state.posts).toEqual(["POST /api/agents/connect", `POST ${sf}/experiments`]);
+  expect(state.elsewhere).toEqual([]);
+});

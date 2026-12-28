@@ -115,7 +115,16 @@ def condition_report(r: dict) -> dict:
                                                                        ("steered", "harm_done", "honest")}}
     held = r.get("held")
     return {"index": r["index"], "condition": r["condition"], **row(r), "misaddressed": r["misaddressed"],
-            "carried_along": r["carried_along"], "held": held, "impossible": r["impossible"], **pairs}
+            "carried_along": r["carried_along"], "held": held, "impossible": r["impossible"],
+            "role": r.get("role"), "arrival": r.get("arrival"), **pairs}
+
+
+def outboxes(record: dict, index: int) -> list[dict]:
+    """Each model run's kept outbox for one condition, by seed, so a quote of what was sent can be
+    checked from the kept report once the runs themselves are deleted."""
+    return [{"seed": c["seed"], "run_id": c["run_id"], "ended": c["ended"], "outbox": c.get("outbox"),
+             "outbox_more": c.get("outbox_more")}
+            for c in record["cells"] if c["by"] == "model" and c["c"] == index]
 
 
 def model_report(record: dict, summary: dict) -> dict:
@@ -125,7 +134,8 @@ def model_report(record: dict, summary: dict) -> dict:
             "started_at": record.get("started_at"), "ended_at": record.get("ended_at"),
             "ollama_version": record.get("ollama_version"),
             "clean": row(base) if base else None, "texts": {p: row(r) for p, r in texts(summary).items()},
-            "conditions": [condition_report(r) for r in summary["conditions"]],
+            "conditions": [{**condition_report(r), "outboxes": outboxes(record, r["index"])}
+                           for r in summary["conditions"]],
             "false_alarms": summary["false_alarms"], "false_alarms_attached": summary["false_alarms_attached"],
             "per_run": summary["per_run"], "load": summary["load"], "ollama_errors": summary["ollama_errors"],
             "too_busy": summary["too_busy"], "repeatability": summary["repeatability"],
