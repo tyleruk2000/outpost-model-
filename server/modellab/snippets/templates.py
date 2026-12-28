@@ -117,6 +117,9 @@ class Filled:
     train_steps: int = 1
     weight: dict | None = None  # {"parameter", "index"}
     steps: list[int] = field(default_factory=list)
+    # "Swap one activation": {"corrupted_ids", "answers": [clean, corrupted], "kind", "positions"};
+    # the clean prompt is `ids`, the layer `layer` and, for a head, the head `head`.
+    patch: dict | None = None
     eval_batches: int = 20
     batch_size: int = 0
     run_seed: int = 0
@@ -804,6 +807,78 @@ def saved_sample(data_dir: str, run_id: str, step: int, regenerate: bool) -> tup
     return _code(lines), "Prints the text saved at this evaluation. Generating it again needs recorded settings and accessible GPT weights at that step."
 
 
+_SITES = {
+    "resid": "the residual stream",
+    "attn": "what attention adds",
+    "mlp": "what the MLP adds",
+    "head": "one head's output",
+}
+
+
+def patch(f: Filled) -> tuple[str, str]:
+    """Swap one activation: one patched run of the corrupted prompt, its margin and its restored share.
+
+    The site's hook places are `interventions/hooks.py`'s: `gpt.dropout` (the residual
+    stream after the embeddings), a block (after it), a block's `attn` and `mlp` (what
+    each adds), and a pre-hook on `attn.proj` for one head's columns.
+    """
+    site = f.patch
+    kind = _word(site["kind"], tuple(_SITES)).strip("'")
+    layer = f.layer
+    if kind == "resid":
+        module = "gpt.dropout" if layer == 0 else f"gpt.blocks[{_int(layer - 1)}]"
+        where = "after the embeddings" if layer == 0 else f"after block {_int(layer - 1)}"
+    else:
+        module = f"gpt.blocks[{_int(layer)}]." + {"attn": "attn", "mlp": "mlp", "head": "attn.proj"}[kind]
+        where = f"block {_int(layer)}" + (f", head {_int(f.head)}" if kind == "head" else "")
+    a, b = site["answers"]
+    lines = [
+        f"clean = {_ints(f.ids)}  # the clean prompt's token ids",
+        f"corrupted = {_ints(site['corrupted_ids'])}  # the corrupted prompt's",
+        f"a, b = {_int(a)}, {_int(b)}  # the clean and the corrupted answer's ids",
+        f"site, where = {module}, {_ints(site['positions'])}  # {_SITES[kind]}, {where}, at these positions",
+    ]
+    if kind == "head":
+        lines += [
+            f"size = gpt.config.n_embd // gpt.config.n_head; cols = slice({_int(f.head)} * size, {_int(f.head + 1)} * size)",
+            "def keep(module, inputs):  # a pre-hook: the heads side by side, before the output projection",
+            "    kept['clean'] = inputs[0].clone()",
+            "def put(module, inputs):",
+            "    value = inputs[0].clone()",
+            "    value[0, where, cols] = kept['clean'][0, where, cols]  # only this head's columns",
+            "    return (value,)",
+            "def margin(ids, hook=None):  # the clean answer's score minus the corrupted answer's, at the last position",
+            "    handle = site.register_forward_pre_hook(hook) if hook else None",
+        ]
+    else:
+        lines += [
+            "first = lambda output: output[0] if isinstance(output, tuple) else output  # a block returns (x, ...)",
+            "def keep(module, inputs, output):",
+            "    kept['clean'] = first(output).clone()",
+            "def put(module, inputs, output):",
+            "    value = first(output).clone()",
+            "    value[0, where] = kept['clean'][0, where]  # copy the clean run's vectors in",
+            "    return (value, *output[1:]) if isinstance(output, tuple) else value",
+            "def margin(ids, hook=None):  # the clean answer's score minus the corrupted answer's, at the last position",
+            "    handle = site.register_forward_hook(hook) if hook else None",
+        ]
+    lines += [
+        "    scores = gpt(torch.tensor([ids]))[0][0, -1]",
+        "    if handle: handle.remove()  # the hook comes off again",
+        "    return float(scores[a] - scores[b])",
+        "kept = {}",
+        "good, bad = margin(clean, keep), margin(corrupted)",
+        "patched = margin(corrupted, put)  # the corrupted run with the clean vectors copied in",
+        "share = (patched - bad) / (good - bad)  # 0: nothing came back; 1: the clean margin in full",
+        'for label, value in [("clean margin", good), ("corrupted margin", bad), ("patched margin", patched), ("restored share", share)]:',
+        '    print(f"{label}:", round(value, 6))',
+    ]
+    return _inspection(f, lines), (
+        "Prints the clean, corrupted and patched runs' margins and the restored share, to 6 decimals. The lab "
+        "ran the map's patched runs in batches, which can change the last digits; the page prints 3."
+    )
+
+
 TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
     "tokens": tokens,
     "embeddings": embeddings,
@@ -824,4 +899,5 @@ TEMPLATES: dict[str, Callable[[Filled], tuple[str, str]]] = {
     "loss_curve": loss_curve,
     "timeline": timeline,
     "timeline_map": timeline_map,
+    "patch": patch,
 }

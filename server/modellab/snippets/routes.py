@@ -74,6 +74,19 @@ class Weight(BaseModel):
     index: list[Whole] = Field(min_length=1, max_length=4)
 
 
+PATCH_POSITIONS = 32  # "Swap one activation" patches prompts of at most 32 tokens (`interventions/pairs.py`)
+
+
+class PatchSite(BaseModel):
+    """One cell of a patching map: the corrupted prompt, the two answers and where to copy."""
+
+    model_config = ConfigDict(extra="forbid")
+    corrupted_ids: list[Whole] = Field(min_length=2, max_length=PATCH_POSITIONS)
+    answers: list[Whole] = Field(min_length=2, max_length=2)
+    kind: Literal["resid", "attn", "mlp", "head"]
+    positions: list[Whole] = Field(min_length=1, max_length=PATCH_POSITIONS)
+
+
 class SnippetRequest(BaseModel):
     """A panel's current state: which checkpoint, which prompt, and its own settings.
 
@@ -107,6 +120,7 @@ class SnippetRequest(BaseModel):
     reference_step: Whole | None = Field(default=None, ge=0)
     use_cache: Annotated[bool, Strict()] = True
     steps: list[Whole] | None = Field(default=None, max_length=timeline.STEPS_PER_REQUEST)
+    patch: PatchSite | None = None  # "Swap one activation": the clean prompt is `ids`
 
 
 def _refuse(code: str, message: str, hint: str, status: int = 400) -> LabError:
@@ -294,11 +308,41 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
             _check_range("step", index, body.new_tokens, "Force a token at one of the steps written.", "bad_position")
             _check_range("token", token, vocab, "Choose a token from the vocabulary.", "bad_token")
         values.update(whole_ids=ids, use_cache=body.use_cache and len(whole) <= gpt_config.block_size, seed=body.seed or 0, new_tokens=body.new_tokens, forced=dict(body.forced))
+    if name == "patch":
+        values.update(ids=whole, patch=_check_patch(body, whole, gpt_config, vocab))
     if name == "trace_step":
         values["operation"] = _check_operation(body.operation, gpt_config)
     if name == "timeline":
         values["steps"] = _timeline_steps(run, body.steps)
     return Filled(**values)
+
+
+def _check_patch(body: SnippetRequest, clean: list[int], config, vocab: int) -> dict:
+    """One map cell, checked as `interventions/hooks.py` checks a patch."""
+    site = body.patch
+    if site is None:
+        raise _refuse("bad_patch", "Say which cell of the map to reproduce.", "Send the corrupted prompt, the "
+                      "two answers, the site and its positions.")
+    limit = min(config.block_size, PATCH_POSITIONS)
+    if len(clean) != len(site.corrupted_ids) or not 2 <= len(clean) <= limit:
+        raise _refuse("bad_patch", f"The two prompts must be the same length, from 2 to {limit} tokens; they are "
+                      f"{len(clean)} and {len(site.corrupted_ids)}.", "Send the pair the map was drawn for.")
+    for token in [*site.corrupted_ids, *site.answers]:
+        _check_range("token", token, vocab, "Choose tokens from the vocabulary.", "bad_token")
+    if site.answers[0] == site.answers[1]:
+        raise _refuse("bad_patch", "The two answers are the same token, so there is no margin to restore.",
+                      "Send the map's two answers.")
+    layers = config.n_layer + 1 if site.kind == "resid" else config.n_layer
+    _check_range("layer", body.layer, layers, "Choose a layer of this map.")
+    if site.kind == "mlp" and not config.use_mlp:
+        raise _refuse("bad_patch", "This model was built without MLP layers.", "Choose another site.")
+    if site.kind == "head":
+        _check_range("head", body.head, config.n_head, "Choose one of the layer's heads.")
+    if len(set(site.positions)) != len(site.positions):
+        raise _refuse("bad_position", "A position is named twice.", "Name each position once.")
+    for position in site.positions:
+        _check_range("position", position, len(clean), "Choose positions in the prompt.", "bad_position")
+    return site.model_dump()
 
 
 def _check_operation(operation: str | None, config) -> str:
