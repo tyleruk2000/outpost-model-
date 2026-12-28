@@ -287,6 +287,11 @@ def test_a_second_section_is_refused_and_stop_keeps_nothing(trained_run, trained
     assert trained_lab.client.get("/api/system").json()["activity"]["busy"] is True
     running = trained_lab.client.get(f"/api/inference/jobs/{job_id}").json()
     assert running["section"] == 6 and running["stage"] == "measuring" and running["limit_seconds"] > 0
+    # The run being measured is not deleted under it (its record would outlive it).
+    for kind in ("run",):  # this run has no snapshots to delete; the same check guards them
+        preview = trained_lab.client.get(f"/api/deletions/{kind}/{trained_run['id']}").json()
+        assert preview.get("blocked") is True, (kind, preview)
+        assert preview["working"] == "An Inside a reply section of this run is being measured", kind
     assert trained_lab.client.post(f"/api/inference/jobs/{job_id}/stop").status_code == 200
     assert _wait(trained_lab, job_id)["state"] == "cancelled"
     root = store.root(trained_lab.data_dir)

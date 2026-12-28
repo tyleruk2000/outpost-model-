@@ -186,12 +186,18 @@ def _records(state, run_id: str, steps=None) -> list[Item]:
             if steps is None or entry["step"] in steps]
 
 
-def _with_records_working(state, items: list[Item], working: str | None) -> str | None:
+def _with_records_working(state, run_id: str, items: list[Item], working: str | None) -> str | None:
     from modellab.deletion_kinds import inference_working
 
-    if working is None and any(item.kind == _RECORD for item in items):
+    if working is not None:
+        return working
+    # A section of this run would keep a record of it after the run had gone.
+    inference = getattr(state, "inference", None)
+    if inference is not None and inference.measuring_run() == run_id:
+        return "An Inside a reply section of this run is being measured"
+    if any(item.kind == _RECORD for item in items):
         return inference_working(state)
-    return working
+    return None
 
 
 _RECORD = "Inside a reply measurement"
@@ -204,7 +210,7 @@ def _run_listing(state, run_id: str) -> list[Item]:
 
 
 def _run_working(state, run_id: str) -> str | None:
-    return _with_records_working(state, _records(state, run_id), _working(state, run_id))
+    return _with_records_working(state, run_id, _records(state, run_id), _working(state, run_id))
 
 
 def _unread_elsewhere(state, run_id: str) -> list[str]:
@@ -318,7 +324,7 @@ def _snapshots_working(state, run_id: str) -> str | None:
     if run is None:
         return working
     gone = set(run.snapshots or []) - set(run.checkpoints or [])
-    return _with_records_working(state, _records(state, run_id, gone), working)
+    return _with_records_working(state, run_id, _records(state, run_id, gone), working)
 
 
 def _snapshots_delete(state, run_id: str, items: list[Item]) -> None:

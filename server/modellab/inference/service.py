@@ -51,6 +51,11 @@ class InferenceService:
         with self.lock:
             return self.worker is not None
 
+    def measuring_run(self) -> str | None:
+        """The run whose section is being measured now, or None: deleting it, or its snapshots, waits."""
+        with self.lock:
+            return self.job.status.get("run_id") if self.worker is not None and self.job is not None else None
+
     def start(self, body: dict) -> str:
         """Start a section; return the job's ID. Refuses a second at once, and a bad request before starting."""
         jobs.check_body(body)
@@ -64,6 +69,7 @@ class InferenceService:
                                "Wait for it to finish, or stop it, then measure the section.", status=409)
             job = Job(self.lock, "opening", None)
             job.status["section"] = body["section"]
+            job.status["run_id"] = body["run_id"]
             thread = threading.Thread(target=self._run, args=(job, body), name="inference-section", daemon=True)
             self.job, self.worker = job, thread
             try:
