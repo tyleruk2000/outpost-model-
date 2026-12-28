@@ -127,13 +127,19 @@ const SOURCE_SHA = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece27770806056
 const OUTPOST_STAGE_SHA = "29c31c1e5d81d415b427cd1ef20bcf1708dc473feaab4dc9f3e0b614ac9d0eb9";
 const PASSED_Q8_REPORT = "07756bdb727bab47df72e176f7234ab0232cecc87c1d6e6382dc4894743399b0";
 
-async function pinnedJson(path, expected, maximum = 2 * 1024 * 1024) {
+/** Read one bounded JSON input whose SHA-256 must be `expected`; `changed` says which input
+ * differed and what to do, as the person running the comparison needs it. */
+async function pinnedJson(path, expected, changed, maximum = 2 * 1024 * 1024) {
   const status = await lstat(path);
   insist(status.isFile() && status.size > 0 && status.size <= maximum, "A bounded development input is unavailable.");
   const raw = await readFile(path);
-  insist(raw.length === status.size && (!expected || sha256(raw) === expected), "A frozen development input changed.");
+  insist(raw.length === status.size && (!expected || sha256(raw) === expected), changed);
   return JSON.parse(raw);
 }
+
+const STAGE_CHANGED = "The staged Outpost app's stage-receipt.json is not the receipt this version pins. Stage the app again with examples/embeddings/stage_development.py outpost-app.";
+const INPUT_CHANGED = name => `${name} in the inputs folder is not the frozen file this comparison pins. `
+  + "Stage the inputs again with examples/embeddings/stage_development.py inputs.";
 
 function child(root, name) {
   const pieces = name.split("/");
@@ -145,7 +151,7 @@ async function verifiedStage(stage, pin) {
   const root = await realpath(stage);
   const status = await stat(root);
   insist(status.uid === process.getuid() && !(status.mode & 0o077), "The Outpost test stage must be private.");
-  const receipt = await pinnedJson(join(root, "stage-receipt.json"), OUTPOST_STAGE_SHA, 8 * 1024 * 1024);
+  const receipt = await pinnedJson(join(root, "stage-receipt.json"), OUTPOST_STAGE_SHA, STAGE_CHANGED, 8 * 1024 * 1024);
   insist(receipt.revision === pin.outpost_pin, "The Outpost stage is for another source revision.");
   const { readlink } = await import("node:fs/promises");
   for (const [name, kind, size, digest] of receipt.entries) {
@@ -165,7 +171,9 @@ async function verifiedStage(stage, pin) {
 /** Pair exact passing candidate bytes with the earlier compatibility report. */
 export async function passingCandidate(config) {
   const candidate = await candidateContract(config.candidate);
-  const report = await pinnedJson(config.compatibility, PASSED_Q8_REPORT, 8 * 1024 * 1024);
+  const report = await pinnedJson(config.compatibility, PASSED_Q8_REPORT,
+    "The compatibility report named in comparison.json is not the passing worker comparison this comparison pins.",
+    8 * 1024 * 1024);
   insist(report.passed === true && report.candidate_id === candidate.id
     && report.parent.lineage_sha256 === candidate.parent.lineage_sha256
     && candidate.graphs.fp32.sha256 === "96e15980d5e19e010be09e230a5bbc39a1a2d9a8760465018f9c5fb58029285f"
@@ -249,11 +257,14 @@ async function bytesIfPresent(file) {
 
 async function hybridRun(action, config, arm) {
   await requireOffline();
-  const pin = await pinnedJson(SOURCE_RECEIPT, SOURCE_SHA);
+  const pin = await pinnedJson(SOURCE_RECEIPT, SOURCE_SHA,
+    "examples/embeddings/fixtures/development-sources.json is not the version hybrid-eval.mjs pins.");
   const root = await verifiedStage(config.outpost, pin);
   const entitySpec = pin.hybrid;
-  const entities = await pinnedJson(join(config.inputs, "hybrid-own-entities.json"), entitySpec.frozen_entities_sha256);
-  const queries = await pinnedJson(join(config.inputs, "hybrid-ordinary-queries.json"), entitySpec.frozen_rows_sha256);
+  const entities = await pinnedJson(join(config.inputs, "hybrid-own-entities.json"), entitySpec.frozen_entities_sha256,
+    INPUT_CHANGED("hybrid-own-entities.json"));
+  const queries = await pinnedJson(join(config.inputs, "hybrid-ordinary-queries.json"), entitySpec.frozen_rows_sha256,
+    INPUT_CHANGED("hybrid-ordinary-queries.json"));
   const { library } = await import(pathToFileURL(join(root, "scripts/search-eval/library.mjs")));
   const helpers = await import(pathToFileURL(join(root, "scripts/search-eval/metrics.mjs")));
   const frozenEntities = new Map(entities.map(row => [key(row), row]));
@@ -335,7 +346,7 @@ async function hybridRun(action, config, arm) {
 async function main([action, file, arm]) {
   insist(["build", "measure"].includes(action) && ["shipping", "tuned"].includes(arm) && file,
     "Use build or measure with a frozen configuration and a model arm.");
-  const config = await pinnedJson(resolve(file));
+  const config = await pinnedJson(resolve(file), null, "");
   process.stdout.write(JSON.stringify(await hybridRun(action, config, arm)));
 }
 

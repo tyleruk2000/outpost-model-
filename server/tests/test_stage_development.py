@@ -71,7 +71,17 @@ def test_a_bin_folder_that_is_not_a_package_shim_folder_stays_pinned(tmp_path):
 
 
 def test_python_and_node_pin_the_same_stage_receipt():
+    """Staging writes it, evaluate.py checks it first (lab-edz) and hybrid-eval.mjs checks it again."""
     python_pin = _stage_module()._STAGE_SHA
     node_source = (_ROOT / "runtime" / "embeddings" / "hybrid-eval.mjs").read_text()
     node_pin = re.search(r'const OUTPOST_STAGE_SHA = "([0-9a-f]{64})";', node_source).group(1)
-    assert python_pin == node_pin
+    evaluate_source = (_ROOT / "examples" / "embeddings" / "evaluate.py").read_text()
+    evaluate_pin = re.search(r'^OUTPOST_STAGE_SHA = "([0-9a-f]{64})"$', evaluate_source, re.MULTILINE).group(1)
+    assert python_pin == node_pin == evaluate_pin
+
+
+def test_the_node_check_names_the_stage_receipt_and_says_to_stage_again():
+    node_source = (_ROOT / "runtime" / "embeddings" / "hybrid-eval.mjs").read_text()
+    assert "A frozen development input changed." not in node_source
+    assert ("The staged Outpost app's stage-receipt.json is not the receipt this version pins. "
+            "Stage the app again with examples/embeddings/stage_development.py outpost-app.") in node_source

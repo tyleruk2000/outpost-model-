@@ -37,6 +37,21 @@ _OFFLINE = Path("/usr/bin/sandbox-exec")
 # children start with no TMPDIR, evaluate.py _CHILD_ENV), which then uses the job
 # folder, its working directory. Off, the rerun uses offline.sb: offline, writes anywhere.
 _CONFINE_WRITES = True
+# The whole rerun's time limit, for evaluate.py and every tool it starts (lab-edz). Measured
+# on the owner's Mac, the real confined rerun through this route: 56 s on 26 December 2026;
+# 265 s and 279 s on 28 December at load averages of 60 to 96 (another project's tests).
+# The earlier 360 s left 1.3 times the slower of those; 600 s leaves just over twice. A
+# rerun that finishes is not made to wait longer; only one that is stuck is found later.
+_RERUN_SECONDS = 600
+# evaluate.py's exit status for a refused Outpost stage (its STAGE_REFUSED), with one of
+# these lines on stdout.
+_STAGE_REFUSED = 3
+_STAGE_WHY = {
+    b"outpost-stage-changed": "The staged Outpost app's stage-receipt.json is not the receipt this version of the lab expects",
+    b"outpost-stage-missing": "The staged Outpost app has no readable stage-receipt.json",
+}
+_STAGE_HINT = ("Stage the Outpost app again with examples/embeddings/stage_development.py outpost-app into a new "
+               "folder, point comparison.json at it, then rerun. A stage made before 26 December 2026 is refused this way.")
 
 
 def _profile_path(path: Path) -> str:
@@ -263,6 +278,29 @@ def question(request: Request, corpus: Literal["outpost", "authored", "hybrid"],
     return {"revision": revision, "arms": arms}
 
 
+def _run_rerun(session, command) -> bytes:
+    """Run evaluate.py and say what ended it in the rerun's own terms. The session's general
+    MiniLM messages point at a checkpoint; the rerun has none. Whatever ends it, its job
+    folder, with all it wrote, is removed when the session closes, and the comparison saved
+    before (latest.json) is left as it was."""
+    try:
+        return session.run_command(command, timeout=_RERUN_SECONDS, allowed=(0, _STAGE_REFUSED))
+    except LabError as error:
+        if error.code == "minilm_timeout":
+            raise LabError("development_time_limit",
+                           f"Stopped: the rerun reached its {_RERUN_SECONDS // 60}-minute time limit before it finished.",
+                           "Nothing from this attempt was kept, so the next rerun starts from the beginning. "
+                           "A comparison saved before is unchanged. Try again when the Mac is less busy.",
+                           status=503) from None
+        if error.code == "minilm_worker":
+            raise LabError("development_failed",
+                           "The rerun stopped with an error before it finished, so no comparison was saved.",
+                           "Nothing from this attempt was kept. To see the error, run examples/embeddings/evaluate.py "
+                           "by hand with the same paths, as examples/embeddings/README.md describes.",
+                           status=503) from None
+        raise
+
+
 @router.post("/rerun")
 def rerun(request: Request) -> dict:
     """Remeasure the configured public fixtures with bounded child and reset ownership."""
@@ -287,7 +325,10 @@ def rerun(request: Request) -> dict:
         command = [*_sandbox(session.root), paths["core_python"], str(_EXAMPLE), "--output", str(output)]
         for name in ("config", "node", "optional_python", "base", "tuned", "scratch_data", "scratch_run"):
             command.extend(["--" + name.replace("_", "-"), paths[name]])
-        session.run_command(command, timeout=360)
+        said = _run_rerun(session, command)
+        if (why := _STAGE_WHY.get(said.strip())) is not None:
+            raise LabError("development_stage", why + ", so the rerun measured nothing "
+                           "and saved nothing.", _STAGE_HINT, status=409)
         try:
             with Folder.anchored(output) as staged:
                 raw, report = _read(staged)

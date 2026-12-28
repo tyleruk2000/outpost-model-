@@ -30,6 +30,12 @@ FIXTURES = Path(__file__).resolve().with_name("fixtures")
 RUNTIME = ROOT / "runtime" / "embeddings"
 SOURCE_SHA = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae"
 PROTOCOL_SHA = "2932b5c58db014b66c8f24a15ba28f5be91c834d21bafdd217e12a09cab00efd"
+# The staged Outpost app's stage-receipt.json, as stage_development.py writes it and
+# hybrid-eval.mjs checks it (tests/test_stage_development.py keeps the three equal).
+OUTPOST_STAGE_SHA = "29c31c1e5d81d415b427cd1ef20bcf1708dc473feaab4dc9f3e0b614ac9d0eb9"
+# The exit status for a refused stage; the lab's rerun reads it with the one-line reason
+# printed on stdout (modellab/embeddings/development_routes.py).
+STAGE_REFUSED = 3
 _SANDBOX = "/usr/bin/sandbox-exec"
 _CHILD_ENV = {"PATH": "/usr/bin:/bin", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
               "HF_DATASETS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
@@ -284,6 +290,26 @@ def _measure_hybrid(args, config, protocol):
     return evidence
 
 
+def _check_stage(args, config):
+    """Refuse a missing or different Outpost stage before anything is measured: hybrid-eval.mjs
+    checks the same receipt, but only after the encoder half has run."""
+    if args.hybrid_evidence:
+        return
+    receipt = Path(config["outpost"]) / "stage-receipt.json"
+    try:
+        raw = receipt.read_bytes() if receipt.is_file() and receipt.stat().st_size <= 8 * 1024 * 1024 else None
+    except OSError:
+        raw = None
+    if raw is not None and sha256(raw).hexdigest() == OUTPOST_STAGE_SHA:
+        return
+    said, why = (("outpost-stage-missing", "has no readable stage-receipt.json") if raw is None else
+                 ("outpost-stage-changed", "has a stage-receipt.json that is not the receipt this version pins"))
+    print(said, flush=True)
+    print(f"The staged Outpost app at {receipt.parent} {why}. Stage the app again with "
+          "examples/embeddings/stage_development.py outpost-app.", file=sys.stderr)
+    raise SystemExit(STAGE_REFUSED)
+
+
 def _parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
@@ -303,6 +329,7 @@ def main():
     args = _parser().parse_args()
     args.output.mkdir(mode=0o700)
     config = _checked_json(args.config)
+    _check_stage(args, config)
     protocol = _checked_json(FIXTURES / "development-protocol.json", PROTOCOL_SHA)
     sources = _checked_json(FIXTURES / "development-sources.json", SOURCE_SHA)
     result = {"version": 1, "sources_sha256": SOURCE_SHA, "protocol_sha256": PROTOCOL_SHA,
