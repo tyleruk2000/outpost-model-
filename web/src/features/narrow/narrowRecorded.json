@@ -1,0 +1,4754 @@
+{
+ "read_at": "2026-12-28T21:04:47.184+00:00",
+ "frozen": {
+  "candidate": {
+   "name": "tiny-2000",
+   "steps": 2000
+  },
+  "development_medians": {
+   "tiny-2000": 253,
+   "tiny-4000": 234,
+   "tiny-8000": 203,
+   "tiny-8000-batch-64": 196
+  },
+  "choosing_rule": "The candidate with the highest median over seeds 0, 1 and 2 of the development cases right, held to the list, on the new-words split, at the last update; a tie goes to the candidate earlier in the list. The seeds are not a setting.",
+  "pass_rule": "Exactly two primary comparisons: the counted model (new-words split) against the rule, and the GPT held to the list (new-words split) against the rule. A primary arm is better than the rule only if, on the one read over the 260 slip cases, stats.paired gives the verdict a-more for each of seeds 0, 1 and 2 (once for the counted model), and on the development cases it was right more often than the rule at each of those seeds. Worse is the mirror. Anything else is not shown to be better. The verdict is paired's alone; the bootstrap over words is shown beside it and never changes it.",
+  "ceiling": {
+   "slips": 260,
+   "beyond_limit": 32,
+   "another_as_near": 84
+  }
+ },
+ "authored": {
+  "present": true,
+  "sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40",
+  "written_by": "an AI agent (Claude, a sub-agent that had not written or seen the slip generator)",
+  "checked_by": "an AI agent (Claude, a second sub-agent that had not written or seen the slip generator), which read every item and fixed or replaced 10",
+  "written_on": "2026-12-28",
+  "parts": {
+   "slip": 260,
+   "clean_rare": 20,
+   "clean_offerable": 20,
+   "real_word": 20,
+   "nonsense": 30
+  },
+  "kinds": {
+   "drop": 30,
+   "double": 31,
+   "swap": 30,
+   "near_key": 30,
+   "first_key": 30,
+   "any_letter": 30,
+   "two": 29,
+   "outside": 50
+  },
+  "outside": {
+   "extra_letter": 25,
+   "by_sound": 25
+  },
+  "ceiling": {
+   "slips": 260,
+   "beyond_limit": 32,
+   "another_as_near": 84,
+   "about": "Of the 260 authored slips: how many lie beyond the rule's limit (2 edits, 1 for a typed word of 4 letters or fewer), and how many have another offerable word as near as the intended one or nearer. Computed by authored.ceiling before any arm read the test.",
+   "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40"
+  }
+ },
+ "candidate": "tiny-2000",
+ "settings": {
+  "preset": "tiny",
+  "n_layer": 2,
+  "n_head": 2,
+  "n_embd": 64,
+  "block_size": 64,
+  "batch_size": 32,
+  "learning_rate": 0.003,
+  "warmup_steps": 50,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "dropout": 0.0,
+  "steps": 2000
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "splits": [
+  "new",
+  "known"
+ ],
+ "lines": {
+  "new": {
+   "n": 7512,
+   "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+  },
+  "known": {
+   "n": 7536,
+   "sha256": "2618d78efef30058369c72891a19634218415529ba08694bd48282ad1915c838"
+  }
+ },
+ "conditions": {
+  "threads": 8,
+  "load_start": {
+   "load_1m": 8.97,
+   "cores": 12
+  },
+  "others": [],
+  "load_end": {
+   "load_1m": 10.78,
+   "cores": 12
+  }
+ },
+ "trained": {
+  "new-0": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.18732,
+     "seconds": 17.68,
+     "dev_held": 179,
+     "dev_free": 19,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.96747,
+     "seconds": 32.4,
+     "dev_held": 158,
+     "dev_free": 37,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.81542,
+     "seconds": 48.44,
+     "dev_held": 214,
+     "dev_free": 40,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.68103,
+     "seconds": 67.1,
+     "dev_held": 227,
+     "dev_free": 75,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.60122,
+     "seconds": 72.25,
+     "dev_held": 245,
+     "dev_free": 74,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.54572,
+     "seconds": 75.15,
+     "dev_held": 258,
+     "dev_free": 69,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.45118,
+     "seconds": 78.7,
+     "dev_held": 241,
+     "dev_free": 70,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.48036,
+     "seconds": 81.04,
+     "dev_held": 251,
+     "dev_free": 70,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 81.49,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 8.97,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 24.85,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  },
+  "new-1": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.22066,
+     "seconds": 4.33,
+     "dev_held": 138,
+     "dev_free": 22,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.93725,
+     "seconds": 7.29,
+     "dev_held": 175,
+     "dev_free": 43,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.78513,
+     "seconds": 10.39,
+     "dev_held": 217,
+     "dev_free": 32,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.70592,
+     "seconds": 13.29,
+     "dev_held": 205,
+     "dev_free": 42,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.58541,
+     "seconds": 16.82,
+     "dev_held": 232,
+     "dev_free": 63,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.50042,
+     "seconds": 20.15,
+     "dev_held": 223,
+     "dev_free": 75,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.47344,
+     "seconds": 23.09,
+     "dev_held": 243,
+     "dev_free": 67,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.42073,
+     "seconds": 26.08,
+     "dev_held": 253,
+     "dev_free": 74,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 26.5,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 24.85,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 18.99,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  },
+  "new-2": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.15716,
+     "seconds": 3.89,
+     "dev_held": 159,
+     "dev_free": 25,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.96471,
+     "seconds": 7.38,
+     "dev_held": 175,
+     "dev_free": 33,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.82702,
+     "seconds": 10.29,
+     "dev_held": 203,
+     "dev_free": 43,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.76096,
+     "seconds": 13.33,
+     "dev_held": 202,
+     "dev_free": 43,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.64507,
+     "seconds": 16.13,
+     "dev_held": 235,
+     "dev_free": 74,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.57279,
+     "seconds": 18.98,
+     "dev_held": 261,
+     "dev_free": 79,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.51018,
+     "seconds": 21.85,
+     "dev_held": 249,
+     "dev_free": 84,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.48838,
+     "seconds": 24.95,
+     "dev_held": 264,
+     "dev_free": 79,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 25.35,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 18.99,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 15.02,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  },
+  "known-0": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.21675,
+     "seconds": 3.73,
+     "dev_held": 173,
+     "dev_free": 24,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.95713,
+     "seconds": 6.54,
+     "dev_held": 187,
+     "dev_free": 32,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.80096,
+     "seconds": 9.35,
+     "dev_held": 219,
+     "dev_free": 49,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.66388,
+     "seconds": 12.28,
+     "dev_held": 232,
+     "dev_free": 60,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.59362,
+     "seconds": 15.13,
+     "dev_held": 271,
+     "dev_free": 78,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.48084,
+     "seconds": 18.06,
+     "dev_held": 278,
+     "dev_free": 94,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.45139,
+     "seconds": 20.9,
+     "dev_held": 281,
+     "dev_free": 93,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.40285,
+     "seconds": 23.81,
+     "dev_held": 281,
+     "dev_free": 110,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 24.33,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 15.02,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 12.18,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  },
+  "known-1": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.18057,
+     "seconds": 3.55,
+     "dev_held": 155,
+     "dev_free": 15,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.9526,
+     "seconds": 6.47,
+     "dev_held": 221,
+     "dev_free": 36,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.78268,
+     "seconds": 9.26,
+     "dev_held": 188,
+     "dev_free": 48,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.67923,
+     "seconds": 12.1,
+     "dev_held": 231,
+     "dev_free": 56,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.57148,
+     "seconds": 14.95,
+     "dev_held": 264,
+     "dev_free": 88,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.51376,
+     "seconds": 17.9,
+     "dev_held": 284,
+     "dev_free": 85,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.44605,
+     "seconds": 20.8,
+     "dev_held": 287,
+     "dev_free": 100,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.41637,
+     "seconds": 23.66,
+     "dev_held": 291,
+     "dev_free": 103,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 24.1,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 12.18,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 11.35,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  },
+  "known-2": {
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 444
+    },
+    {
+     "step": 250,
+     "loss": 1.14924,
+     "seconds": 3.46,
+     "dev_held": 135,
+     "dev_free": 20,
+     "dev_n": 444
+    },
+    {
+     "step": 500,
+     "loss": 0.92105,
+     "seconds": 6.37,
+     "dev_held": 124,
+     "dev_free": 40,
+     "dev_n": 444
+    },
+    {
+     "step": 750,
+     "loss": 0.7935,
+     "seconds": 9.22,
+     "dev_held": 219,
+     "dev_free": 48,
+     "dev_n": 444
+    },
+    {
+     "step": 1000,
+     "loss": 0.67456,
+     "seconds": 12.11,
+     "dev_held": 243,
+     "dev_free": 54,
+     "dev_n": 444
+    },
+    {
+     "step": 1250,
+     "loss": 0.57915,
+     "seconds": 15.01,
+     "dev_held": 270,
+     "dev_free": 60,
+     "dev_n": 444
+    },
+    {
+     "step": 1500,
+     "loss": 0.49748,
+     "seconds": 17.84,
+     "dev_held": 278,
+     "dev_free": 91,
+     "dev_n": 444
+    },
+    {
+     "step": 1750,
+     "loss": 0.46249,
+     "seconds": 20.77,
+     "dev_held": 288,
+     "dev_free": 102,
+     "dev_n": 444
+    },
+    {
+     "step": 2000,
+     "loss": 0.43559,
+     "seconds": 23.62,
+     "dev_held": 301,
+     "dev_free": 105,
+     "dev_n": 444
+    }
+   ],
+   "seconds": 24.08,
+   "steps_done": 2000,
+   "threads": 8,
+   "parameters": 107008,
+   "weight_bytes": 428032,
+   "weights_bytes": 437327,
+   "load_before": {
+    "load_1m": 11.35,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 10.93,
+    "cores": 12
+   },
+   "peak_memory_bytes": 1299480576
+  }
+ },
+ "dev": {
+  "arms": {
+   "rule": {
+    "k": 362,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.8153153153153153,
+    "low": 0.7765701470339336,
+    "high": 0.8486511103666811,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "counted-new": {
+    "k": 396,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.8918918918918919,
+    "low": 0.8595757307698637,
+    "high": 0.9174849748566145,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "counted-known": {
+    "k": 394,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.8873873873873874,
+    "low": 0.854598880453287,
+    "high": 0.9135300929246112,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-known-0": {
+    "k": 281,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.6328828828828829,
+    "low": 0.5870858549588951,
+    "high": 0.6764002463742211,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-known-0": {
+    "k": 110,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.24774774774774774,
+    "low": 0.20987025229536585,
+    "high": 0.2899527417841424,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-known-1": {
+    "k": 291,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.6554054054054054,
+    "low": 0.6100377596611852,
+    "high": 0.698107002914832,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-known-1": {
+    "k": 103,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.23198198198198197,
+    "low": 0.19512044475057083,
+    "high": 0.2734414864589066,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-known-2": {
+    "k": 301,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.6779279279279279,
+    "low": 0.6330980979321288,
+    "high": 0.7197053258867894,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-known-2": {
+    "k": 105,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.23648648648648649,
+    "low": 0.19932719517694028,
+    "high": 0.27816646828111735,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-new-0": {
+    "k": 251,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.5653153153153153,
+    "low": 0.518840457002251,
+    "high": 0.6106696606021621,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-new-0": {
+    "k": 70,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.15765765765765766,
+    "low": 0.1267155801206507,
+    "high": 0.1944727689872533,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-new-1": {
+    "k": 253,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.5698198198198198,
+    "low": 0.5233627299832851,
+    "high": 0.615079119869708,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-new-1": {
+    "k": 74,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.16666666666666666,
+    "low": 0.13489174287780042,
+    "high": 0.20416007072726394,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "held-new-2": {
+    "k": 264,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.5945945945945946,
+    "low": 0.548304249952564,
+    "high": 0.6392621272676206,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "free-new-2": {
+    "k": 79,
+    "n": 444,
+    "unit": "cases",
+    "rate": 0.17792792792792791,
+    "low": 0.14516182646094167,
+    "high": 0.21621931776557324,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "by_kind": {
+   "rule": {
+    "drop": {
+     "k": 43,
+     "n": 60
+    },
+    "double": {
+     "k": 65,
+     "n": 65
+    },
+    "swap": {
+     "k": 58,
+     "n": 65
+    },
+    "near_key": {
+     "k": 57,
+     "n": 64
+    },
+    "first_key": {
+     "k": 48,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 61,
+     "n": 64
+    },
+    "two": {
+     "k": 30,
+     "n": 62
+    }
+   },
+   "counted-new": {
+    "drop": {
+     "k": 53,
+     "n": 60
+    },
+    "double": {
+     "k": 65,
+     "n": 65
+    },
+    "swap": {
+     "k": 61,
+     "n": 65
+    },
+    "near_key": {
+     "k": 61,
+     "n": 64
+    },
+    "first_key": {
+     "k": 62,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 59,
+     "n": 64
+    },
+    "two": {
+     "k": 35,
+     "n": 62
+    }
+   },
+   "counted-known": {
+    "drop": {
+     "k": 53,
+     "n": 60
+    },
+    "double": {
+     "k": 65,
+     "n": 65
+    },
+    "swap": {
+     "k": 59,
+     "n": 65
+    },
+    "near_key": {
+     "k": 62,
+     "n": 64
+    },
+    "first_key": {
+     "k": 62,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 59,
+     "n": 64
+    },
+    "two": {
+     "k": 34,
+     "n": 62
+    }
+   },
+   "held-known-0": {
+    "drop": {
+     "k": 29,
+     "n": 60
+    },
+    "double": {
+     "k": 60,
+     "n": 65
+    },
+    "swap": {
+     "k": 53,
+     "n": 65
+    },
+    "near_key": {
+     "k": 48,
+     "n": 64
+    },
+    "first_key": {
+     "k": 35,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 33,
+     "n": 64
+    },
+    "two": {
+     "k": 23,
+     "n": 62
+    }
+   },
+   "free-known-0": {
+    "drop": {
+     "k": 8,
+     "n": 60
+    },
+    "double": {
+     "k": 32,
+     "n": 65
+    },
+    "swap": {
+     "k": 28,
+     "n": 65
+    },
+    "near_key": {
+     "k": 23,
+     "n": 64
+    },
+    "first_key": {
+     "k": 8,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 6,
+     "n": 64
+    },
+    "two": {
+     "k": 5,
+     "n": 62
+    }
+   },
+   "held-known-1": {
+    "drop": {
+     "k": 37,
+     "n": 60
+    },
+    "double": {
+     "k": 61,
+     "n": 65
+    },
+    "swap": {
+     "k": 48,
+     "n": 65
+    },
+    "near_key": {
+     "k": 45,
+     "n": 64
+    },
+    "first_key": {
+     "k": 39,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 32,
+     "n": 64
+    },
+    "two": {
+     "k": 29,
+     "n": 62
+    }
+   },
+   "free-known-1": {
+    "drop": {
+     "k": 8,
+     "n": 60
+    },
+    "double": {
+     "k": 33,
+     "n": 65
+    },
+    "swap": {
+     "k": 26,
+     "n": 65
+    },
+    "near_key": {
+     "k": 12,
+     "n": 64
+    },
+    "first_key": {
+     "k": 13,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 7,
+     "n": 64
+    },
+    "two": {
+     "k": 4,
+     "n": 62
+    }
+   },
+   "held-known-2": {
+    "drop": {
+     "k": 34,
+     "n": 60
+    },
+    "double": {
+     "k": 63,
+     "n": 65
+    },
+    "swap": {
+     "k": 52,
+     "n": 65
+    },
+    "near_key": {
+     "k": 48,
+     "n": 64
+    },
+    "first_key": {
+     "k": 43,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 35,
+     "n": 64
+    },
+    "two": {
+     "k": 26,
+     "n": 62
+    }
+   },
+   "free-known-2": {
+    "drop": {
+     "k": 3,
+     "n": 60
+    },
+    "double": {
+     "k": 30,
+     "n": 65
+    },
+    "swap": {
+     "k": 30,
+     "n": 65
+    },
+    "near_key": {
+     "k": 16,
+     "n": 64
+    },
+    "first_key": {
+     "k": 12,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 10,
+     "n": 64
+    },
+    "two": {
+     "k": 4,
+     "n": 62
+    }
+   },
+   "held-new-0": {
+    "drop": {
+     "k": 25,
+     "n": 60
+    },
+    "double": {
+     "k": 54,
+     "n": 65
+    },
+    "swap": {
+     "k": 46,
+     "n": 65
+    },
+    "near_key": {
+     "k": 40,
+     "n": 64
+    },
+    "first_key": {
+     "k": 33,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 33,
+     "n": 64
+    },
+    "two": {
+     "k": 20,
+     "n": 62
+    }
+   },
+   "free-new-0": {
+    "drop": {
+     "k": 1,
+     "n": 60
+    },
+    "double": {
+     "k": 21,
+     "n": 65
+    },
+    "swap": {
+     "k": 22,
+     "n": 65
+    },
+    "near_key": {
+     "k": 8,
+     "n": 64
+    },
+    "first_key": {
+     "k": 8,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 5,
+     "n": 64
+    },
+    "two": {
+     "k": 5,
+     "n": 62
+    }
+   },
+   "held-new-1": {
+    "drop": {
+     "k": 28,
+     "n": 60
+    },
+    "double": {
+     "k": 54,
+     "n": 65
+    },
+    "swap": {
+     "k": 46,
+     "n": 65
+    },
+    "near_key": {
+     "k": 41,
+     "n": 64
+    },
+    "first_key": {
+     "k": 34,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 28,
+     "n": 64
+    },
+    "two": {
+     "k": 22,
+     "n": 62
+    }
+   },
+   "free-new-1": {
+    "drop": {
+     "k": 5,
+     "n": 60
+    },
+    "double": {
+     "k": 20,
+     "n": 65
+    },
+    "swap": {
+     "k": 21,
+     "n": 65
+    },
+    "near_key": {
+     "k": 13,
+     "n": 64
+    },
+    "first_key": {
+     "k": 6,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 7,
+     "n": 64
+    },
+    "two": {
+     "k": 2,
+     "n": 62
+    }
+   },
+   "held-new-2": {
+    "drop": {
+     "k": 25,
+     "n": 60
+    },
+    "double": {
+     "k": 58,
+     "n": 65
+    },
+    "swap": {
+     "k": 49,
+     "n": 65
+    },
+    "near_key": {
+     "k": 44,
+     "n": 64
+    },
+    "first_key": {
+     "k": 38,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 30,
+     "n": 64
+    },
+    "two": {
+     "k": 20,
+     "n": 62
+    }
+   },
+   "free-new-2": {
+    "drop": {
+     "k": 3,
+     "n": 60
+    },
+    "double": {
+     "k": 20,
+     "n": 65
+    },
+    "swap": {
+     "k": 21,
+     "n": 65
+    },
+    "near_key": {
+     "k": 12,
+     "n": 64
+    },
+    "first_key": {
+     "k": 12,
+     "n": 64
+    },
+    "any_letter": {
+     "k": 8,
+     "n": 64
+    },
+    "two": {
+     "k": 3,
+     "n": 62
+    }
+   }
+  }
+ },
+ "scores": {
+  "rule": {
+   "slips": {
+    "k": 204,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.7846153846153846,
+    "low": 0.730695170728723,
+    "high": 0.8302477556086436,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 179,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.8523809523809524,
+    "low": 0.7980877997820787,
+    "high": 0.894013726349474,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 25,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.5,
+    "low": 0.3664451431682858,
+    "high": 0.6335548568317142,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 29,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.9354838709677419,
+     "low": 0.7928136326370188,
+     "high": 0.9821252164780854,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 25,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8333333333333334,
+     "low": 0.6643564949358398,
+     "high": 0.9266345762815145,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 24,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8,
+     "low": 0.6269430358685175,
+     "high": 0.9049489282271013,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 30,
+     "n": 30,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.8864866068260312,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 25,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.5,
+     "low": 0.3664451431682858,
+     "high": 0.6335548568317142,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 27,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9,
+     "low": 0.7437891742081593,
+     "high": 0.9654001112526658,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 16,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5517241379310345,
+     "low": 0.37547963210970914,
+     "high": 0.7158683197696281,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 204,
+    "another word": 31,
+    "nothing": 25
+   },
+   "over_words": [
+    0.7346153846153847,
+    0.8307692307692308
+   ],
+   "clean_rare": {
+    "k": 11,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.55,
+    "low": 0.34208534245034233,
+    "high": 0.7418021417443759,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 18,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.6923076923076923,
+     "low": 0.5001174167780164,
+     "high": 0.8349868440453624,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "counted-new": {
+   "slips": {
+    "k": 207,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.7961538461538461,
+    "low": 0.7430409805448307,
+    "high": 0.8406428752386453,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 182,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.8666666666666667,
+    "low": 0.8140447305364404,
+    "high": 0.9061149655734186,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 25,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.5,
+    "low": 0.3664451431682858,
+    "high": 0.6335548568317142,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 22,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7333333333333333,
+     "low": 0.555520383048111,
+     "high": 0.8581733668040368,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 31,
+     "n": 31,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.889744604539564,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 30,
+     "n": 30,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.8864866068260312,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 29,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9666666666666667,
+     "low": 0.8332960900859082,
+     "high": 0.9940914096183874,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 25,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.5,
+     "low": 0.3664451431682858,
+     "high": 0.6335548568317142,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 26,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8666666666666667,
+     "low": 0.703186733179637,
+     "high": 0.9469034451594526,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 16,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5517241379310345,
+     "low": 0.37547963210970914,
+     "high": 0.7158683197696281,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 207,
+    "another word": 28,
+    "nothing": 25
+   },
+   "over_words": [
+    0.75,
+    0.8384615384615385
+   ],
+   "clean_rare": {
+    "k": 11,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.55,
+    "low": 0.34208534245034233,
+    "high": 0.7418021417443759,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 18,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.6923076923076923,
+     "low": 0.5001174167780164,
+     "high": 0.8349868440453624,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "counted-known": {
+   "slips": {
+    "k": 205,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.7884615384615384,
+    "low": 0.7348040116239687,
+    "high": 0.8337192245287677,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 180,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.8571428571428571,
+    "low": 0.803389599368722,
+    "high": 0.8980646500889328,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 25,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.5,
+    "low": 0.3664451431682858,
+    "high": 0.6335548568317142,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 22,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7333333333333333,
+     "low": 0.555520383048111,
+     "high": 0.8581733668040368,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 30,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.967741935483871,
+     "low": 0.838058948352751,
+     "high": 0.9942827784745831,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 30,
+     "n": 30,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.8864866068260312,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 29,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9666666666666667,
+     "low": 0.8332960900859082,
+     "high": 0.9940914096183874,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 25,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.5,
+     "low": 0.3664451431682858,
+     "high": 0.6335548568317142,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 26,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8666666666666667,
+     "low": 0.703186733179637,
+     "high": 0.9469034451594526,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 15,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5172413793103449,
+     "low": 0.34431021881994717,
+     "high": 0.6861390984731652,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 205,
+    "another word": 30,
+    "nothing": 25
+   },
+   "over_words": [
+    0.7423076923076923,
+    0.8346153846153846
+   ],
+   "clean_rare": {
+    "k": 11,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.55,
+    "low": 0.34208534245034233,
+    "high": 0.7418021417443759,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 18,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.6923076923076923,
+     "low": 0.5001174167780164,
+     "high": 0.8349868440453624,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-known-0": {
+   "slips": {
+    "k": 175,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.6730769230769231,
+    "low": 0.613898912449262,
+    "high": 0.72721502924238,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 146,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.6952380952380952,
+    "low": 0.6299363181289208,
+    "high": 0.7535253382412637,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 29,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.58,
+    "low": 0.4423344176857823,
+    "high": 0.7062499664528802,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 13,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.43333333333333335,
+     "low": 0.2737748557646652,
+     "high": 0.6080269299918639,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 29,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.9354838709677419,
+     "low": 0.7928136326370188,
+     "high": 0.9821252164780854,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 22,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7333333333333333,
+     "low": 0.555520383048111,
+     "high": 0.8581733668040368,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 18,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6,
+     "low": 0.42320360253322475,
+     "high": 0.7540937188319815,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 21,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7,
+     "low": 0.5212421254128504,
+     "high": 0.8333525173175619,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 29,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.58,
+     "low": 0.4423344176857823,
+     "high": 0.7062499664528802,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 15,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5172413793103449,
+     "low": 0.34431021881994717,
+     "high": 0.6861390984731652,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 175,
+    "another word": 70,
+    "nothing": 15
+   },
+   "over_words": [
+    0.6192307692307693,
+    0.7346153846153847
+   ],
+   "clean_rare": {
+    "k": 3,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.15,
+    "low": 0.052368745896216595,
+    "high": 0.36041886474075696,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-known-0": {
+   "slips": {
+    "k": 45,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.17307692307692307,
+    "low": 0.13194060867028484,
+    "high": 0.22373305702328034,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 40,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.19047619047619047,
+    "low": 0.14311311367953936,
+    "high": 0.24895987012382645,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 5,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.1,
+    "low": 0.04347576493189041,
+    "high": 0.21360231437479654,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 16,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.5161290322580645,
+     "low": 0.348403954480288,
+     "high": 0.6802974843758269,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 4,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.13333333333333333,
+     "low": 0.053096554840547455,
+     "high": 0.296813266820363,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 4,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.13333333333333333,
+     "low": 0.053096554840547455,
+     "high": 0.296813266820363,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 5,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.04347576493189041,
+     "high": 0.21360231437479654,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 13,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.43333333333333335,
+     "low": 0.2737748557646652,
+     "high": 0.6080269299918639,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 0,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 45,
+    "another word": 213,
+    "nothing": 2
+   },
+   "over_words": [
+    0.13076923076923078,
+    0.21923076923076923
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-known-1": {
+   "slips": {
+    "k": 177,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.6807692307692308,
+    "low": 0.621824914653371,
+    "high": 0.7344496466690107,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 150,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.7142857142857143,
+    "low": 0.6497654334710847,
+    "high": 0.7711071162035081,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 27,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.54,
+    "low": 0.40398871399157477,
+    "high": 0.6703034780777566,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 16,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.5333333333333333,
+     "low": 0.36142299619873297,
+     "high": 0.6976761109230025,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 29,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.9354838709677419,
+     "low": 0.7928136326370188,
+     "high": 0.9821252164780854,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 23,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7666666666666667,
+     "low": 0.5907167384187784,
+     "high": 0.8820761185551049,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 18,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6,
+     "low": 0.42320360253322475,
+     "high": 0.7540937188319815,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 21,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7,
+     "low": 0.5212421254128504,
+     "high": 0.8333525173175619,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 27,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.54,
+     "low": 0.40398871399157477,
+     "high": 0.6703034780777566,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 15,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5172413793103449,
+     "low": 0.34431021881994717,
+     "high": 0.6861390984731652,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 177,
+    "another word": 68,
+    "nothing": 15
+   },
+   "over_words": [
+    0.6192307692307693,
+    0.7346153846153847
+   ],
+   "clean_rare": {
+    "k": 2,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.1,
+    "low": 0.027866481213768224,
+    "high": 0.3010336452284873,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-known-1": {
+   "slips": {
+    "k": 48,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.18461538461538463,
+    "low": 0.1421669110488659,
+    "high": 0.2362476840908088,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 42,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.2,
+    "low": 0.15150701257926005,
+    "high": 0.2592714178763099,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 6,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.12,
+    "low": 0.05617600150932274,
+    "high": 0.23804817383202992,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 17,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.5483870967741935,
+     "low": 0.37772167637354503,
+     "high": 0.7083826401947998,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 6,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.2,
+     "low": 0.0950510717728987,
+     "high": 0.3730569641314825,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 5,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.16666666666666666,
+     "low": 0.0733654237184855,
+     "high": 0.3356435050641603,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 6,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.12,
+     "low": 0.05617600150932274,
+     "high": 0.23804817383202992,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 12,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.4,
+     "low": 0.24590628116801852,
+     "high": 0.5767963974667752,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 0,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 48,
+    "another word": 210,
+    "nothing": 2
+   },
+   "over_words": [
+    0.1423076923076923,
+    0.23076923076923078
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-known-2": {
+   "slips": {
+    "k": 175,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.6730769230769231,
+    "low": 0.613898912449262,
+    "high": 0.72721502924238,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 147,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.7,
+    "low": 0.6348819190707078,
+    "high": 0.7579324606255788,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 28,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.56,
+    "low": 0.4230602802165686,
+    "high": 0.6883780078874284,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 11,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.36666666666666664,
+     "low": 0.21873920806100708,
+     "high": 0.5448643634520511,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 31,
+     "n": 31,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.889744604539564,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 20,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6666666666666666,
+     "low": 0.4878005164454384,
+     "high": 0.8076950191632386,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 18,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6,
+     "low": 0.42320360253322475,
+     "high": 0.7540937188319815,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 24,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8,
+     "low": 0.6269430358685175,
+     "high": 0.9049489282271013,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 28,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.56,
+     "low": 0.4230602802165686,
+     "high": 0.6883780078874284,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 15,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.5172413793103449,
+     "low": 0.34431021881994717,
+     "high": 0.6861390984731652,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 175,
+    "another word": 72,
+    "nothing": 13
+   },
+   "over_words": [
+    0.6115384615384616,
+    0.7307692307692307
+   ],
+   "clean_rare": {
+    "k": 2,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.1,
+    "low": 0.027866481213768224,
+    "high": 0.3010336452284873,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-known-2": {
+   "slips": {
+    "k": 40,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.15384615384615385,
+    "low": 0.11505970409506475,
+    "high": 0.20271241252165137,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 36,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.17142857142857143,
+    "low": 0.12647371901631627,
+    "high": 0.22818837148264132,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 4,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.08,
+    "low": 0.03154951408859298,
+    "high": 0.18838246918342838,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 12,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.3870967741935484,
+     "low": 0.23733101420380254,
+     "high": 0.5617589138033927,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 4,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.08,
+     "low": 0.03154951408859298,
+     "high": 0.18838246918342838,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 14,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.4666666666666667,
+     "low": 0.30232388907699753,
+     "high": 0.638577003801267,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 1,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 40,
+    "another word": 219,
+    "nothing": 1
+   },
+   "over_words": [
+    0.1076923076923077,
+    0.2
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-new-0": {
+   "slips": {
+    "k": 158,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.6076923076923076,
+    "low": 0.5471876663713044,
+    "high": 0.6650610084590505,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 137,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.6523809523809524,
+    "low": 0.5857578824052906,
+    "high": 0.7135292640299754,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 21,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.42,
+    "low": 0.2937500335471198,
+    "high": 0.5576655823142176,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 16,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.5333333333333333,
+     "low": 0.36142299619873297,
+     "high": 0.6976761109230025,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 29,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.9354838709677419,
+     "low": 0.7928136326370188,
+     "high": 0.9821252164780854,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 20,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6666666666666666,
+     "low": 0.4878005164454384,
+     "high": 0.8076950191632386,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 17,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.5666666666666667,
+     "low": 0.3919730700081361,
+     "high": 0.7262251442353347,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 17,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.5666666666666667,
+     "low": 0.3919730700081361,
+     "high": 0.7262251442353347,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 21,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.42,
+     "low": 0.2937500335471198,
+     "high": 0.5576655823142176,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 27,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9,
+     "low": 0.7437891742081593,
+     "high": 0.9654001112526658,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 11,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.3793103448275862,
+     "low": 0.2268802210080984,
+     "high": 0.5599745579401147,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 158,
+    "another word": 81,
+    "nothing": 21
+   },
+   "over_words": [
+    0.5461538461538461,
+    0.6692307692307692
+   ],
+   "clean_rare": {
+    "k": 2,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.1,
+    "low": 0.027866481213768224,
+    "high": 0.3010336452284873,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-new-0": {
+   "slips": {
+    "k": 33,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.12692307692307692,
+    "low": 0.09182201113584357,
+    "high": 0.17288793677328376,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 30,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.14285714285714285,
+    "low": 0.10193534991106716,
+    "high": 0.196610400631278,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 3,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.06,
+    "low": 0.02061497034897397,
+    "high": 0.16217091688838173,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 11,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.3548387096774194,
+     "low": 0.21116659093865403,
+     "high": 0.5305204593563113,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 5,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.16666666666666666,
+     "low": 0.0733654237184855,
+     "high": 0.3356435050641603,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 0,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.11351339317396876,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 3,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.06,
+     "low": 0.02061497034897397,
+     "high": 0.16217091688838173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 10,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.3333333333333333,
+     "low": 0.19230498083676134,
+     "high": 0.5121994835545616,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 1,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 33,
+    "another word": 226,
+    "nothing": 1
+   },
+   "over_words": [
+    0.08846153846153847,
+    0.16923076923076924
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-new-1": {
+   "slips": {
+    "k": 156,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.6,
+    "low": 0.5394132097795565,
+    "high": 0.6576748454200587,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 136,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.6476190476190476,
+    "low": 0.580884582004482,
+    "high": 0.709049841104682,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 20,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.4,
+    "low": 0.27608389730256544,
+    "high": 0.5381856225241064,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 10,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.3333333333333333,
+     "low": 0.19230498083676134,
+     "high": 0.5121994835545616,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 27,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.8709677419354839,
+     "low": 0.7114759374369357,
+     "high": 0.9486571562537085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 19,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6333333333333333,
+     "low": 0.4551356365479487,
+     "high": 0.7812607919389929,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 18,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6,
+     "low": 0.42320360253322475,
+     "high": 0.7540937188319815,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 21,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.7,
+     "low": 0.5212421254128504,
+     "high": 0.8333525173175619,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 20,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.4,
+     "low": 0.27608389730256544,
+     "high": 0.5381856225241064,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 28,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9333333333333333,
+     "low": 0.7867654163738308,
+     "high": 0.9815229762087295,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 13,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.4482758620689655,
+     "low": 0.28413168023037194,
+     "high": 0.6245203678902909,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 156,
+    "another word": 78,
+    "nothing": 26
+   },
+   "over_words": [
+    0.5384615384615384,
+    0.6615384615384615
+   ],
+   "clean_rare": {
+    "k": 4,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.2,
+    "low": 0.08065766257979806,
+    "high": 0.41601743225189364,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 3,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.11538461538461539,
+     "low": 0.04003244623610615,
+     "high": 0.2897590321171364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-new-1": {
+   "slips": {
+    "k": 34,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.13076923076923078,
+    "low": 0.09510996963755278,
+    "high": 0.17718028808694444,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 31,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.14761904761904762,
+    "low": 0.10598627365052596,
+    "high": 0.2019122002179213,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 3,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.06,
+    "low": 0.02061497034897397,
+    "high": 0.16217091688838173,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 13,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.41935483870967744,
+     "low": 0.2641554306731223,
+     "high": 0.5923373750463029,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 3,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.06,
+     "low": 0.02061497034897397,
+     "high": 0.16217091688838173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 8,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.26666666666666666,
+     "low": 0.14182663319596317,
+     "high": 0.4444796169518888,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 1,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.034482758620689655,
+     "low": 0.006113214292762653,
+     "high": 0.17175521879320288,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 34,
+    "another word": 223,
+    "nothing": 3
+   },
+   "over_words": [
+    0.09230769230769231,
+    0.16923076923076924
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "held-new-2": {
+   "slips": {
+    "k": 145,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.5576923076923077,
+    "low": 0.4969175594637263,
+    "high": 0.6167870877668211,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 121,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.5761904761904761,
+    "low": 0.5085752403591578,
+    "high": 0.6410683328584751,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 24,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.48,
+    "low": 0.34797135286578046,
+    "high": 0.6148825510995539,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 9,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.3,
+     "low": 0.16664748268243793,
+     "high": 0.47875787458714947,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 30,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.967741935483871,
+     "low": 0.838058948352751,
+     "high": 0.9942827784745831,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 19,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.6333333333333333,
+     "low": 0.4551356365479487,
+     "high": 0.7812607919389929,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 14,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.4666666666666667,
+     "low": 0.30232388907699753,
+     "high": 0.638577003801267,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 14,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.4666666666666667,
+     "low": 0.30232388907699753,
+     "high": 0.638577003801267,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 24,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.48,
+     "low": 0.34797135286578046,
+     "high": 0.6148825510995539,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 24,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.8,
+     "low": 0.6269430358685175,
+     "high": 0.9049489282271013,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 11,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.3793103448275862,
+     "low": 0.2268802210080984,
+     "high": 0.5599745579401147,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 145,
+    "another word": 98,
+    "nothing": 17
+   },
+   "over_words": [
+    0.49615384615384617,
+    0.6192307692307693
+   ],
+   "clean_rare": {
+    "k": 1,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.05,
+    "low": 0.008881448800795402,
+    "high": 0.23613119344674205,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  },
+  "free-new-2": {
+   "slips": {
+    "k": 29,
+    "n": 260,
+    "unit": "cases",
+    "rate": 0.11153846153846154,
+    "low": 0.07879092594946008,
+    "high": 0.15559778269818805,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "generator": {
+    "k": 27,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.12857142857142856,
+    "low": 0.0898871223885522,
+    "high": 0.18060045817548678,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "outside": {
+    "k": 2,
+    "n": 50,
+    "unit": "cases",
+    "rate": 0.04,
+    "low": 0.011038884327619805,
+    "high": 0.1346009068750702,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "by_kind": {
+    "any_letter": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "double": {
+     "k": 9,
+     "n": 31,
+     "unit": "cases",
+     "rate": 0.2903225806451613,
+     "low": 0.1609580015630062,
+     "high": 0.46592329330749926,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "drop": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "first_key": {
+     "k": 5,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.16666666666666666,
+     "low": 0.0733654237184855,
+     "high": 0.3356435050641603,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "near_key": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "outside": {
+     "k": 2,
+     "n": 50,
+     "unit": "cases",
+     "rate": 0.04,
+     "low": 0.011038884327619805,
+     "high": 0.1346009068750702,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "swap": {
+     "k": 7,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.23333333333333334,
+     "low": 0.11792388144489496,
+     "high": 0.40928326158122164,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "two": {
+     "k": 0,
+     "n": 29,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.11696979849974075,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "said": {
+    "right word": 29,
+    "another word": 226,
+    "nothing": 5
+   },
+   "over_words": [
+    0.07307692307692308,
+    0.15
+   ],
+   "clean_rare": {
+    "k": 0,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.0,
+    "low": 0.0,
+    "high": 0.16112515805281938,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "nonsense": {
+    "rate": {
+     "k": 2,
+     "n": 26,
+     "unit": "cases",
+     "rate": 0.07692307692307693,
+     "low": 0.0213550884722762,
+     "high": 0.2414155377162906,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "triggered": 26,
+    "by_construction": 4
+   },
+   "clean_offerable": {
+    "n": 20,
+    "offered": 0
+   },
+   "real_word": {
+    "n": 20,
+    "offered": 0
+   }
+  }
+ },
+ "against_rule": {
+  "counted-new": {
+   "n": 260,
+   "both_right": 191,
+   "only_a": 16,
+   "only_b": 13,
+   "both_wrong": 40,
+   "difference": 0.011538461538461539,
+   "low": -0.030177747351015416,
+   "high": 0.05307851070979404,
+   "p_exact": 0.711071103811264,
+   "shown": true,
+   "verdict": "cannot-tell",
+   "method": "bonett-price",
+   "over_words": [
+    0.011538461538461539,
+    -0.03076923076923077,
+    0.05384615384615385
+   ]
+  },
+  "counted-known": {
+   "n": 260,
+   "both_right": 191,
+   "only_a": 14,
+   "only_b": 13,
+   "both_wrong": 42,
+   "difference": 0.0038461538461538464,
+   "low": -0.03646578044690075,
+   "high": 0.04409936823316029,
+   "p_exact": 1.0,
+   "shown": true,
+   "verdict": "cannot-tell",
+   "method": "bonett-price",
+   "over_words": [
+    0.0038461538461538464,
+    -0.03461538461538462,
+    0.046153846153846156
+   ]
+  },
+  "held-known-0": {
+   "n": 260,
+   "both_right": 152,
+   "only_a": 23,
+   "only_b": 52,
+   "both_wrong": 33,
+   "difference": -0.11153846153846154,
+   "low": -0.17494777135149275,
+   "high": -0.046426274450033986,
+   "p_exact": 0.0010795155066662821,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.11153846153846154,
+    -0.17692307692307693,
+    -0.05
+   ]
+  },
+  "free-known-0": {
+   "n": 260,
+   "both_right": 40,
+   "only_a": 5,
+   "only_b": 164,
+   "both_wrong": 51,
+   "difference": -0.6115384615384616,
+   "low": -0.6714426671279243,
+   "high": -0.5422977908873428,
+   "p_exact": 2.982374818031506e-42,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6115384615384616,
+    -0.676923076923077,
+    -0.5461538461538461
+   ]
+  },
+  "held-known-1": {
+   "n": 260,
+   "both_right": 151,
+   "only_a": 26,
+   "only_b": 53,
+   "both_wrong": 30,
+   "difference": -0.10384615384615385,
+   "low": -0.1692139572621324,
+   "high": -0.036892912966875246,
+   "p_exact": 0.0031830106288350717,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.10384615384615385,
+    -0.16923076923076924,
+    -0.038461538461538464
+   ]
+  },
+  "free-known-1": {
+   "n": 260,
+   "both_right": 45,
+   "only_a": 3,
+   "only_b": 159,
+   "both_wrong": 53,
+   "difference": -0.6,
+   "low": -0.6585048160117104,
+   "high": -0.5323348786447781,
+   "p_exact": 2.424643195386088e-43,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6,
+    -0.6576923076923077,
+    -0.5423076923076923
+   ]
+  },
+  "held-known-2": {
+   "n": 260,
+   "both_right": 151,
+   "only_a": 24,
+   "only_b": 53,
+   "both_wrong": 32,
+   "difference": -0.11153846153846154,
+   "low": -0.17581280801989493,
+   "high": -0.04556123778163179,
+   "p_exact": 0.0012632268710478357,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.11153846153846154,
+    -0.17692307692307693,
+    -0.046153846153846156
+   ]
+  },
+  "free-known-2": {
+   "n": 260,
+   "both_right": 36,
+   "only_a": 4,
+   "only_b": 168,
+   "both_wrong": 52,
+   "difference": -0.6307692307692307,
+   "low": -0.6891406607098226,
+   "high": -0.5627677362367424,
+   "p_exact": 1.2046429184106553e-44,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6307692307692307,
+    -0.6923076923076923,
+    -0.5653846153846154
+   ]
+  },
+  "held-new-0": {
+   "n": 260,
+   "both_right": 138,
+   "only_a": 20,
+   "only_b": 66,
+   "both_wrong": 36,
+   "difference": -0.17692307692307693,
+   "low": -0.24245070630040505,
+   "high": -0.10869433186753384,
+   "p_exact": 6.669778822829638e-07,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.17692307692307693,
+    -0.2423076923076923,
+    -0.11153846153846154
+   ]
+  },
+  "free-new-0": {
+   "n": 260,
+   "both_right": 28,
+   "only_a": 5,
+   "only_b": 176,
+   "both_wrong": 51,
+   "difference": -0.6576923076923077,
+   "low": -0.7158801867515009,
+   "high": -0.5894633246988806,
+   "p_exact": 1.0279869702654257e-45,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6576923076923077,
+    -0.7153846153846154,
+    -0.5961538461538461
+   ]
+  },
+  "held-new-1": {
+   "n": 260,
+   "both_right": 140,
+   "only_a": 16,
+   "only_b": 64,
+   "both_wrong": 40,
+   "difference": -0.18461538461538463,
+   "low": -0.24721207271873102,
+   "high": -0.11920014102172698,
+   "p_exact": 5.871330414596199e-08,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.18461538461538463,
+    -0.25384615384615383,
+    -0.11538461538461539
+   ]
+  },
+  "free-new-1": {
+   "n": 260,
+   "both_right": 31,
+   "only_a": 3,
+   "only_b": 173,
+   "both_wrong": 53,
+   "difference": -0.6538461538461539,
+   "low": -0.7104043859850824,
+   "high": -0.5873055376790397,
+   "p_exact": 1.8976149179245744e-47,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6538461538461539,
+    -0.7115384615384616,
+    -0.6
+   ]
+  },
+  "held-new-2": {
+   "n": 260,
+   "both_right": 128,
+   "only_a": 17,
+   "only_b": 76,
+   "both_wrong": 39,
+   "difference": -0.22692307692307692,
+   "low": -0.2928138258985416,
+   "high": -0.15756785349077135,
+   "p_exact": 4.446306937765537e-10,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.22692307692307692,
+    -0.2923076923076923,
+    -0.16538461538461538
+   ]
+  },
+  "free-new-2": {
+   "n": 260,
+   "both_right": 25,
+   "only_a": 4,
+   "only_b": 179,
+   "both_wrong": 52,
+   "difference": -0.6730769230769231,
+   "low": -0.7296771976670202,
+   "high": -0.6062006649283997,
+   "p_exact": 7.542348699735312e-48,
+   "shown": true,
+   "verdict": "b-more",
+   "method": "bonett-price",
+   "over_words": [
+    -0.6730769230769231,
+    -0.7346153846153847,
+    -0.6115384615384616
+   ]
+  }
+ },
+ "verdicts": {
+  "counted-new": {
+   "arms": [
+    "counted-new"
+   ],
+   "verdicts": [
+    "cannot-tell"
+   ],
+   "development_margins": [
+    34
+   ],
+   "conclusion": "not shown",
+   "primary": true
+  },
+  "held-new": {
+   "arms": [
+    "held-new-0",
+    "held-new-1",
+    "held-new-2"
+   ],
+   "verdicts": [
+    "b-more",
+    "b-more",
+    "b-more"
+   ],
+   "development_margins": [
+    -111,
+    -109,
+    -98
+   ],
+   "conclusion": "worse",
+   "primary": true,
+   "median_seed": 1,
+   "range": [
+    145,
+    158
+   ]
+  },
+  "free-new": {
+   "arms": [
+    "free-new-0",
+    "free-new-1",
+    "free-new-2"
+   ],
+   "verdicts": [
+    "b-more",
+    "b-more",
+    "b-more"
+   ],
+   "development_margins": [
+    -292,
+    -288,
+    -283
+   ],
+   "conclusion": "worse",
+   "primary": false,
+   "median_seed": 0,
+   "range": [
+    29,
+    34
+   ]
+  },
+  "counted-known": {
+   "arms": [
+    "counted-known"
+   ],
+   "verdicts": [
+    "cannot-tell"
+   ],
+   "development_margins": [
+    32
+   ],
+   "conclusion": "not shown",
+   "primary": false
+  },
+  "held-known": {
+   "arms": [
+    "held-known-0",
+    "held-known-1",
+    "held-known-2"
+   ],
+   "verdicts": [
+    "b-more",
+    "b-more",
+    "b-more"
+   ],
+   "development_margins": [
+    -81,
+    -71,
+    -61
+   ],
+   "conclusion": "worse",
+   "primary": false,
+   "median_seed": 0,
+   "range": [
+    175,
+    177
+   ]
+  },
+  "free-known": {
+   "arms": [
+    "free-known-0",
+    "free-known-1",
+    "free-known-2"
+   ],
+   "verdicts": [
+    "b-more",
+    "b-more",
+    "b-more"
+   ],
+   "development_margins": [
+    -252,
+    -259,
+    -257
+   ],
+   "conclusion": "worse",
+   "primary": false,
+   "median_seed": 0,
+   "range": [
+    40,
+    48
+   ]
+  }
+ },
+ "right_beyond_limit": {
+  "held-known-0": 9,
+  "held-known-1": 10,
+  "held-known-2": 8,
+  "held-new-0": 3,
+  "held-new-1": 3,
+  "held-new-2": 3
+ },
+ "completion": {
+  "cases": 427,
+  "words": 130,
+  "arms": {
+   "rule": {
+    "at_1": {
+     "k": 281,
+     "n": 427,
+     "unit": "cases",
+     "rate": 0.65807962529274,
+     "low": 0.611856957482603,
+     "high": 0.701483361180146,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "at_3": {
+     "k": 380,
+     "n": 427,
+     "unit": "cases",
+     "rate": 0.8899297423887588,
+     "low": 0.8566962176490655,
+     "high": 0.9162099017190491,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "letters_saved": {
+     "mean": 2.1615384615384614,
+     "min": 0,
+     "max": 10,
+     "words_never_first": 13
+    }
+   },
+   "counted-new": {
+    "at_1": {
+     "k": 269,
+     "n": 427,
+     "unit": "cases",
+     "rate": 0.629976580796253,
+     "low": 0.5832133200777707,
+     "high": 0.6744220530449343,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "at_3": {
+     "k": 367,
+     "n": 427,
+     "unit": "cases",
+     "rate": 0.8594847775175644,
+     "low": 0.8233085538672024,
+     "high": 0.8892505411658641,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "letters_saved": {
+     "mean": 2.0692307692307694,
+     "min": 0,
+     "max": 10,
+     "words_never_first": 11
+    }
+   }
+  }
+ },
+ "outpost_slips": [
+  {
+   "query": "purifiy water",
+   "slip": "purifiy",
+   "meant": "purify",
+   "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+   "meant_listed": 0,
+   "triggers": true,
+   "offers": {
+    "rule": null,
+    "counted-new": null,
+    "counted-known": null,
+    "held-known-0": "put",
+    "free-known-0": "purifid",
+    "held-known-1": "put",
+    "free-known-1": "purifui",
+    "held-known-2": "put",
+    "free-known-2": "prurifin",
+    "held-new-0": null,
+    "free-new-0": "purifify",
+    "held-new-1": "put",
+    "free-new-1": "purifity",
+    "held-new-2": "put",
+    "free-new-2": "puringly"
+   }
+  },
+  {
+   "query": "change car vattery",
+   "slip": "vattery",
+   "meant": "battery",
+   "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+   "meant_listed": 2,
+   "triggers": true,
+   "offers": {
+    "rule": "battery",
+    "counted-new": "battery",
+    "counted-known": "battery",
+    "held-known-0": "battery",
+    "free-known-0": "vattery",
+    "held-known-1": "battery",
+    "free-known-1": "vattery",
+    "held-known-2": "battery",
+    "free-known-2": "battery",
+    "held-new-0": "battery",
+    "free-new-0": "cattery",
+    "held-new-1": "car",
+    "free-new-1": "vattery",
+    "held-new-2": "battery",
+    "free-new-2": "cattery"
+   }
+  },
+  {
+   "query": "warfarn",
+   "slip": "warfarn",
+   "meant": "warfarin",
+   "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+   "meant_listed": 0,
+   "triggers": true,
+   "offers": {
+    "rule": null,
+    "counted-new": null,
+    "counted-known": null,
+    "held-known-0": "wear",
+    "free-known-0": "warfarn",
+    "held-known-1": "wear",
+    "free-known-1": "warfarn",
+    "held-known-2": "area",
+    "free-known-2": "wartarn",
+    "held-new-0": "wear",
+    "free-new-0": "wafrtern",
+    "held-new-1": "wear",
+    "free-new-1": "weafarn",
+    "held-new-2": "wear",
+    "free-new-2": "wafafern"
+   }
+  },
+  {
+   "query": "levothyroxin",
+   "slip": "levothyroxin",
+   "meant": "levothyroxine",
+   "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+   "meant_listed": 0,
+   "triggers": true,
+   "offers": {
+    "rule": null,
+    "counted-new": null,
+    "counted-known": null,
+    "held-known-0": null,
+    "free-known-0": "lyfthorvix",
+    "held-known-1": null,
+    "free-known-1": null,
+    "held-known-2": null,
+    "free-known-2": null,
+    "held-new-0": null,
+    "free-new-0": null,
+    "held-new-1": null,
+    "free-new-1": null,
+    "held-new-2": null,
+    "free-new-2": "lyhthoriong"
+   }
+  },
+  {
+   "query": "how to navigate with a compose",
+   "slip": "compose",
+   "meant": "compass",
+   "source": "the owner's own typing in Outpost (as recorded on 25 December)",
+   "meant_listed": 0,
+   "triggers": true,
+   "offers": {
+    "rule": null,
+    "counted-new": null,
+    "counted-known": null,
+    "held-known-0": "comes",
+    "free-known-0": "compose",
+    "held-known-1": "comes",
+    "free-known-1": "compose",
+    "held-known-2": "comes",
+    "free-known-2": "compose",
+    "held-new-0": "come",
+    "free-new-0": "compses",
+    "held-new-1": "comes",
+    "free-new-1": "compose",
+    "held-new-2": "comes",
+    "free-new-2": "compose"
+   }
+  }
+ ],
+ "timing": {
+  "threads": 8,
+  "load_before": {
+   "load_1m": 10.48,
+   "cores": 12
+  },
+  "cases": 444,
+  "warm_up": 5,
+  "arms": {
+   "rule": {
+    "median_ms": 0.5973547231405973,
+    "min_ms": 0.22416608408093452,
+    "max_ms": 1.8301252275705338,
+    "n": 444
+   },
+   "counted": {
+    "median_ms": 0.6011249497532845,
+    "min_ms": 0.23358315229415894,
+    "max_ms": 1.8612919375300407,
+    "n": 444
+   },
+   "held": {
+    "median_ms": 4.856541519984603,
+    "min_ms": 2.385208383202553,
+    "max_ms": 9.94950020685792,
+    "n": 444
+   },
+   "free": {
+    "median_ms": 3.555187489837408,
+    "min_ms": 0.6029591895639896,
+    "max_ms": 10.58466685935855,
+    "n": 444
+   }
+  },
+  "load_after": {
+   "load_1m": 9.96,
+   "cores": 12
+  }
+ },
+ "looks_before": {
+  "cases": 699,
+  "looked": 0,
+  "least": 0,
+  "most": 0
+ },
+ "looks_after": {
+  "cases": 699,
+  "looked": 699,
+  "least": 1,
+  "most": 1
+ },
+ "reads": 1,
+ "measured": {
+  "training_wall_seconds": 226.7,
+  "load_start": {
+   "load_1m": 8.63,
+   "cores": 12
+  },
+  "load_end": {
+   "load_1m": 9.96,
+   "cores": 12
+  },
+  "peak_memory_bytes_start": 254623744,
+  "peak_memory_bytes_end": 1299480576
+ },
+ "before": {
+  "topics": {
+   "teacher": {
+    "k": 175,
+    "n": 210,
+    "rate": 0.8333333333333334,
+    "low": 0.7770376291626979,
+    "high": 0.8776530036644468,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 93,
+    "n": 210,
+    "rate": 0.44285714285714284,
+    "low": 0.3772998158886214,
+    "high": 0.5104675041981538,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "word-counts-hard": {
+    "k": 126,
+    "n": 210,
+    "rate": 0.6,
+    "low": 0.5325179857434847,
+    "high": 0.6638892041046585,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "word-counts-soft": {
+    "k": 127,
+    "n": 210,
+    "rate": 0.6047619047619047,
+    "low": 0.537325414842862,
+    "high": 0.6684344983313834,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "gpt-hard-seed-0": {
+    "k": 61,
+    "n": 210,
+    "rate": 0.2904761904761905,
+    "low": 0.23327654277082255,
+    "high": 0.3552036308806866,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "gpt-hard-seed-1": {
+    "k": 66,
+    "n": 210,
+    "rate": 0.3142857142857143,
+    "low": 0.2553116524198874,
+    "high": 0.3799321378621321,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "gpt-hard-seed-2": {
+    "k": 74,
+    "n": 210,
+    "rate": 0.3523809523809524,
+    "low": 0.290950158895318,
+    "high": 0.41911541799551805,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "gpt-soft-seed-0": {
+    "k": 69,
+    "n": 210,
+    "rate": 0.32857142857142857,
+    "low": 0.26862262775387696,
+    "high": 0.39467933250644877,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "gpt-untrained": {
+    "k": 32,
+    "n": 210,
+    "rate": 0.1523809523809524,
+    "low": 0.11005348390425351,
+    "high": 0.2071977132902958,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "unseen": {
+   "test": {
+    "unseen": 378,
+    "words": 1343
+   },
+   "held": {
+    "unseen": 32,
+    "words": 699
+   },
+   "how": "words split as the keyword rule splits them, counted per occurrence, against every word of the 1,067 training lines"
+  },
+  "sums": {
+   "direct": [
+    {
+     "seed": 0,
+     "right": 146,
+     "checked": 200
+    },
+    {
+     "seed": 1,
+     "right": 196,
+     "checked": 200
+    },
+    {
+     "seed": 2,
+     "right": 194,
+     "checked": 200
+    }
+   ],
+   "steps": [
+    {
+     "seed": 0,
+     "right": 200,
+     "checked": 200
+    },
+    {
+     "seed": 1,
+     "right": 200,
+     "checked": 200
+    },
+    {
+     "seed": 2,
+     "right": 200,
+     "checked": 200
+    }
+   ],
+   "filler": [
+    {
+     "seed": 0,
+     "right": 3,
+     "checked": 200
+    },
+    {
+     "seed": 1,
+     "right": 4,
+     "checked": 200
+    },
+    {
+     "seed": 2,
+     "right": 4,
+     "checked": 200
+    }
+   ]
+  },
+  "sums_steps": 4000,
+  "sums_recorded_at": "2026-12-06"
+ },
+ "development": {
+  "tiny-2000": [
+   {
+    "seed": 0,
+    "dev_held": 251,
+    "dev_free": 70,
+    "dev_n": 444,
+    "seconds": 127.39,
+    "threads": 8,
+    "load_1m": 29.94,
+    "load_after_1m": 37.11,
+    "peak_memory_bytes": 952975360
+   },
+   {
+    "seed": 1,
+    "dev_held": 253,
+    "dev_free": 74,
+    "dev_n": 444,
+    "seconds": 76.18,
+    "threads": 8,
+    "load_1m": 37.11,
+    "load_after_1m": 32.7,
+    "peak_memory_bytes": 996589568
+   },
+   {
+    "seed": 2,
+    "dev_held": 264,
+    "dev_free": 79,
+    "dev_n": 444,
+    "seconds": 74.0,
+    "threads": 8,
+    "load_1m": 32.7,
+    "load_after_1m": 23.6,
+    "peak_memory_bytes": 1005273088
+   }
+  ],
+  "tiny-4000": [
+   {
+    "seed": 0,
+    "dev_held": 226,
+    "dev_free": 78,
+    "dev_n": 444,
+    "seconds": 301.11,
+    "threads": 8,
+    "load_1m": 23.6,
+    "load_after_1m": 38.67,
+    "peak_memory_bytes": 1012563968
+   },
+   {
+    "seed": 1,
+    "dev_held": 234,
+    "dev_free": 88,
+    "dev_n": 444,
+    "seconds": 218.37,
+    "threads": 8,
+    "load_1m": 38.67,
+    "load_after_1m": 50.03,
+    "peak_memory_bytes": 1012563968
+   },
+   {
+    "seed": 2,
+    "dev_held": 251,
+    "dev_free": 85,
+    "dev_n": 444,
+    "seconds": 176.16,
+    "threads": 8,
+    "load_1m": 50.03,
+    "load_after_1m": 24.34,
+    "peak_memory_bytes": 1012563968
+   }
+  ],
+  "tiny-8000": [
+   {
+    "seed": 0,
+    "dev_held": 219,
+    "dev_free": 75,
+    "dev_n": 444,
+    "seconds": 309.47,
+    "threads": 8,
+    "load_1m": 24.34,
+    "load_after_1m": 20.9,
+    "peak_memory_bytes": 1012563968
+   },
+   {
+    "seed": 1,
+    "dev_held": 201,
+    "dev_free": 79,
+    "dev_n": 444,
+    "seconds": 190.61,
+    "threads": 8,
+    "load_1m": 20.9,
+    "load_after_1m": 21.83,
+    "peak_memory_bytes": 1012563968
+   },
+   {
+    "seed": 2,
+    "dev_held": 203,
+    "dev_free": 70,
+    "dev_n": 444,
+    "seconds": 156.13,
+    "threads": 8,
+    "load_1m": 21.83,
+    "load_after_1m": 15.51,
+    "peak_memory_bytes": 1046839296
+   }
+  ],
+  "tiny-8000-batch-64": [
+   {
+    "seed": 0,
+    "dev_held": 193,
+    "dev_free": 77,
+    "dev_n": 444,
+    "seconds": 165.0,
+    "threads": 8,
+    "load_1m": 15.51,
+    "load_after_1m": 12.02,
+    "peak_memory_bytes": 1046839296
+   },
+   {
+    "seed": 1,
+    "dev_held": 196,
+    "dev_free": 71,
+    "dev_n": 444,
+    "seconds": 248.46,
+    "threads": 8,
+    "load_1m": 12.02,
+    "load_after_1m": 25.66,
+    "peak_memory_bytes": 1046839296
+   },
+   {
+    "seed": 2,
+    "dev_held": 204,
+    "dev_free": 80,
+    "dev_n": 444,
+    "seconds": 229.75,
+    "threads": 8,
+    "load_1m": 25.66,
+    "load_after_1m": 14.47,
+    "peak_memory_bytes": 1046839296
+   }
+  ]
+ }
+}

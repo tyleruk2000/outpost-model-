@@ -1,0 +1,49 @@
+/* A narrow model for a search box (/narrow), from the distillation screen's own rules: colour, type and spacing tokens only (app/tokens.css). */
+.nm, .nm-stack, .nm-section, .nm-part, .nm-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.nm, .nm-stack, .nm-section, .nm-part, .nm-detail) > * { min-inline-size: 0; }
+.nm-section { padding-block: var(--space-4); }
+.nm-part { padding-block-start: var(--space-4); border-block-start: var(--line-width) solid var(--line-1); }
+/* The screen's own text only: the shared charts and the flow (each a figure) keep their own layout. */
+.nm :is(h2, h3, h4, p, ul, ol, dl):not(figure *) { margin: 0; }
+.nm :where(p, li, dd):not(figure *) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.nm :is(ul, ol):not(figure *) { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.nm-sections { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.nm-sections .button { white-space: normal; text-align: start; }
+
+.nm-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); min-inline-size: 0; }
+.nm label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.nm label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.nm label textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
+.nm-wide { grid-column: 1 / -1; }
+.nm label.nm-check { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-1); font-size: var(--text-md); font-weight: var(--weight-regular); min-block-size: var(--target-min); }
+.nm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.nm-caption { font-size: var(--text-sm); color: var(--ink-2); }
+.nm-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
+.nm-lead { padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-raised); display: grid; gap: var(--space-3); }
+.nm-recorded-tag { font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.nm-num { font-variant-numeric: tabular-nums; }
+.nm-quote { margin: 0; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A disclosure keeps its marker (display: list-item), so it reads as one that opens. */
+.nm-details > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); padding-block: var(--space-2); }
+.nm-details[open] > summary { margin-block-end: var(--space-3); }
+.nm-defs { display: grid; gap: var(--space-3); }
+.nm-defs dt { font-weight: var(--weight-medium); }
+.nm-defs dd { margin: 0; }
+.nm-refusal { padding: var(--space-3); border-inline-start: var(--space-1) solid var(--status-danger); background: var(--status-danger-wash); color: var(--status-danger-ink); border-radius: var(--radius-sm); display: grid; gap: var(--space-2); }
+.nm-refusal:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+.nm-refusal code { overflow-wrap: anywhere; }
+.nm-warn { padding: var(--space-3); border-inline-start: var(--space-1) solid var(--status-warn); background: var(--status-warn-wash); color: var(--status-warn-ink); border-radius: var(--radius-sm); }
+.nm-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+.nm-status:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+.nm-status progress { inline-size: min(100%, 16rem); }
+/* Long words wrap only when they must; the table scrolls in its own box rather than split "chosen". */
+.nm table td, .nm table th { overflow-wrap: break-word; }
+.nm-list { display: grid; gap: var(--space-3); padding: 0; margin: 0; list-style: none; }
+.nm ul.nm-list { padding-inline-start: 0; }
+.nm-item { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); display: grid; gap: var(--space-2); min-inline-size: 0; }
+.nm-heading:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+/* A source line names files: it breaks anywhere rather than push the page wider. */
+.nm .interval-chart__source, .nm-details { overflow-wrap: anywhere; min-inline-size: 0; max-inline-size: 100%; }
+.nm-figure { margin: 0; display: grid; gap: var(--space-2); min-inline-size: 0; }
+/* position: relative keeps the hidden " right" inside the cell, so it cannot reach past the scroll box at 390 px. */
+.nm h4 { font-size: var(--text-md); }

@@ -135,6 +135,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the distillation lesson" />,
           },
           {
+            path: "narrow",
+            lazy: async () => ({ Component: (await import("../features/narrow/NarrowScreen")).NarrowScreen }),
+            HydrateFallback: () => <Loading label="Loading the narrow-model lesson" />,
+          },
+          {
             path: "edge",
             lazy: async () => ({ Component: (await import("../features/edge/EdgeScreen")).EdgeScreen }),
             HydrateFallback: () => <Loading label="Loading Speed, size and quality" />,

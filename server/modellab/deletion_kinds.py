@@ -1503,3 +1503,6 @@ from modellab.evaluation import deletion_kind as evaluation_deletion_kind  # noq
 
 # ---------------------------------------------------------------- the distillation lesson's sets and students
 from modellab.distil import deletion_kind as distil_deletion_kind  # noqa: E402,F401
+
+# ---------------------------------------------------------------- the narrow-model lesson's runs
+from modellab.narrow import deletion_kind as narrow_deletion_kind  # noqa: E402,F401

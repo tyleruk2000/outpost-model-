@@ -39,6 +39,7 @@ COLLECTIONS = {
     "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
     "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, the lab-wide count of looks at each held-out case, every run's plan and results, and the saved model replies",
     "distil": "Distillation lesson: synthetic sets (each plan, every request's hash and the teacher's replies, the labelling replies, the funnel, the kept lines and the datasets saved from them), the latest teacher check, and the students: their weights, the lines they were trained on, each read of the authored test split and their scores",
+    "narrow": "Narrow-model lesson: each run's settings, weights, development scores, reads of the authored test and its counts",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
@@ -75,7 +76,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-", "inference-", "distil-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-", "inference-", "distil-", "narrow-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -222,6 +223,10 @@ def _assert_idle(state):
     distil = getattr(state, "distil", None)
     if distil is not None and distil.busy() is not None:
         raise busy()
+    # A narrow-model run training or being scored writes under narrow/.
+    narrow = getattr(state, "narrow", None)
+    if narrow is not None and narrow.busy() is not None:
+        raise busy()
     service = state.downloads
     if service is not None:
         with service._lock:
@@ -352,6 +357,8 @@ def reset(body: ResetRequest, request: Request):
                 state.evaluation.reset()
             if getattr(state, "distil", None) is not None:
                 state.distil.reset()
+            if getattr(state, "narrow", None) is not None:
+                state.narrow.reset()
             state.knowledge.reset()
             state.recorder.reset()
             if getattr(state, "gateway", None) is not None:

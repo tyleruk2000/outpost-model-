@@ -1,0 +1,10 @@
+{
+ "about": "Each time this run read the narrow lesson's authored test.",
+ "reads": [
+  {
+   "at": "2026-12-28T21:04:51.378+00:00",
+   "frozen_sha256": "ab33d5ed26e1238a427845ba3460387e77ee99a75a48b4b1a36d0b1812667d1e",
+   "cases": 777
+  }
+ ]
+}

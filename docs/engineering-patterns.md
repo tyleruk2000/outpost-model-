@@ -172,6 +172,15 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: For every place in the residual stream, the attention and MLP outputs and the heads: the share of the clean answer's margin restored, with the raw margins; how different the two runs are; each head switched off by zero and mean ablation; on a copying-task run, a linear probe's held-out accuracy beside a shuffled-label control.
 - In the lab: The lab's own GPT of 2 to 6 layers on this computer's processor, one pair at a time or 50 written pairs averaged; GPT-2 and models served by Ollama are not patched. See [Activation patching](concepts/activation-patching.md).
 
+### Narrow model
+
+**Runs here.** Train a small model for one job with one checkable answer, such as correcting a typed word, and judge it only on that job.
+
+- Real-world name: Narrow model.
+- Where: A narrow model for a search box (`/narrow`).
+- Measures: Right on the authored slips with a 95% interval for the rule, a counted corrector and the GPT held to the word list and free, each against the rule, by kind of slip; completion; size and time an answer.
+- In the lab: The built-in sample's 1,056 words, a GPT of 107,008 parameters, three seeds on two splits, trained in about 4 minutes on the owner’s Mac. In the recorded read the rule was right on 204 of 260 authored slips and the GPT on 145 to 158. See the [glossary](glossary.md#narrow-model).
+
 ### Training in batches
 
 **Runs here.** Train on several pieces of text at once instead of one at a time, so each update is steadier and the computer stays busy.

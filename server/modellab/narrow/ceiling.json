@@ -1,0 +1,7 @@
+{
+ "slips": 260,
+ "beyond_limit": 32,
+ "another_as_near": 84,
+ "about": "Of the 260 authored slips: how many lie beyond the rule's limit (2 edits, 1 for a typed word of 4 letters or fewer), and how many have another offerable word as near as the intended one or nearer. Computed by authored.ceiling before any arm read the test.",
+ "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40"
+}

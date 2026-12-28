@@ -1,0 +1,133 @@
+"""The web fixture for the narrow-model screen (lab-6t3, phase 4), made by the lab's own server code.
+
+Every reply in `web/src/features/narrow/narrowFixture.json` is made here through the real
+routes: the overview and the baselines on the built-in sample as they are; a run of Tiny
+trained for 20 updates a seed (both splits, seeds 0, 1 and 2) on this machine, its checks
+on 12 development cases only, and its test read on four items written here in place of
+the authored test, which no test reads; so no score of the run means anything. A stopped
+run and the refusals the screen shows are made the same way.
+
+Without `MODELLAB_WRITE_NARROW_FIXTURE=1` everything is made again and compared with the
+saved file: the same field names everywhere, and the same values where the code is
+deterministic (the overview's counts, the baselines, every refusal's code and words). With
+it the file is written again:
+
+    cd server && MODELLAB_WRITE_NARROW_FIXTURE=1 uv run --offline pytest tests/test_narrow_fixture.py -q -n0
+"""
+
+import json
+import os
+import socket
+import time
+from pathlib import Path
+
+import pytest
+
+from conftest import running_lab
+from modellab.narrow import authored, evaluate, jobs
+
+FIXTURE = Path(__file__).parents[2] / "web" / "src" / "features" / "narrow" / "narrowFixture.json"
+STAND_IN = [
+    {"id": "t1", "part": "slip", "query": "my car vattery", "slip": "vattery", "word": "battery", "kind": "first_key"},
+    {"id": "t2", "part": "slip", "query": "spare battrey", "slip": "battrey", "word": "battery", "kind": "swap"},
+    {"id": "t3", "part": "clean_rare", "query": "zzqx flurble"},
+    {"id": "t4", "part": "nonsense", "query": "qq zz"},
+]
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the narrow lesson tried to connect out")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+def _wait(client, run_id):
+    deadline = time.monotonic() + 600
+    while time.monotonic() < deadline:
+        reply = client.get(f"/api/narrow/runs/{run_id}").json()
+        if reply["state"] not in jobs.RUNNING:
+            return reply
+        time.sleep(0.1)
+    raise AssertionError("timed out")
+
+
+def make(data_dir: Path, frozen_file: Path) -> dict:
+    with running_lab(data_dir) as lab:
+        narrow = lab.app.state.narrow
+        narrow._cache["cases"] = narrow.cases()[:12]
+        narrow.items = lambda: STAND_IN
+        narrow.completion_words = lambda: narrow.split().train[:3]  # never the test words
+        client = lab.client
+        made = {"real_model": False, "about": __doc__.split("\n\n")[0]}
+        made["overview_empty"] = client.get("/api/narrow").json()
+        made["baselines"] = client.get("/api/narrow/baselines").json()
+        made["runs_empty"] = client.get("/api/narrow/runs").json()
+        started = client.post("/api/narrow/runs", json={"steps": 20, "seeds": 3, "splits": ["new", "known"]})
+        made["run_started"] = started.json()
+        made["run_complete"] = _wait(client, started.json()["id"])
+        run_id = started.json()["id"]
+        made["refused_not_frozen"] = client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"}).json()
+        frozen_file.write_text(json.dumps({"candidate": {"name": "tiny-2000"},
+                                           "authored_sha256": authored.file_sha256()}), encoding="utf-8")
+        made["run_scored"] = client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"}).json()
+        made["refused_second_read"] = client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"}).json()
+        made["answer"] = client.post(f"/api/narrow/runs/{run_id}/answer", json={"word": "vattery"}).json()
+        stopping = client.post("/api/narrow/runs", json={"steps": 8000, "seeds": 1, "splits": ["new"]}).json()
+        deadline = time.monotonic() + 120
+        while not (client.get(f"/api/narrow/runs/{stopping['id']}").json().get("progress") or {}).get("step"):
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        made["run_training"] = client.get(f"/api/narrow/runs/{stopping['id']}").json()
+        made["refused_busy"] = client.post("/api/narrow/runs", json={"steps": 10, "seeds": 1,
+                                                                    "splits": ["new"]}).json()
+        client.post(f"/api/narrow/runs/{stopping['id']}/stop")
+        made["run_stopped"] = _wait(client, stopping["id"])
+        made["runs"] = client.get("/api/narrow/runs").json()
+        made["overview"] = client.get("/api/narrow").json()
+        return made
+
+
+def _shape(value):
+    if isinstance(value, dict):
+        return {key: _shape(item) for key, item in sorted(value.items())}
+    if isinstance(value, list):
+        return [_shape(value[0])] if value else []
+    return type(value).__name__ if value is not None else None
+
+
+DETERMINISTIC = ("baselines", "refused_not_frozen", "refused_second_read", "refused_busy")
+
+
+def test_the_fixture_is_made_by_the_routes_and_matches_the_saved_file(tmp_path, monkeypatch):
+    frozen_file = tmp_path / "frozen.json"
+    monkeypatch.setattr(evaluate, "FROZEN_FILE", frozen_file)
+    made = make(tmp_path / "data", frozen_file)
+    if os.environ.get("MODELLAB_WRITE_NARROW_FIXTURE") == "1":
+        FIXTURE.parent.mkdir(parents=True, exist_ok=True)
+        FIXTURE.write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert saved.keys() == made.keys()
+    for key in made:
+        if key in DETERMINISTIC:
+            assert made[key] == saved[key], key
+    for part in ("word_list", "split", "kinds", "first_rows", "dev_cases", "candidates", "authored"):
+        assert made["overview"][part] == saved["overview"][part], part
+
+
+def test_the_fixture_holds_every_state_the_screen_needs():
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert saved["real_model"] is False
+    assert saved["run_started"]["state"] == "queued"
+    assert saved["run_training"]["state"] == "training" and saved["run_training"]["progress"]["step"]
+    assert saved["run_complete"]["state"] == "complete" and saved["run_scored"]["test"]["read"] == 1
+    assert saved["run_stopped"]["state"] == "stopped"
+    assert saved["refused_not_frozen"]["error"]["code"] == "narrow_not_frozen"
+    assert saved["refused_second_read"]["error"]["code"] == "narrow_second_read"
+    assert saved["refused_busy"]["error"]["code"] == "narrow_busy"
+    # The stand-in read scored completion on three training words, never the test words.
+    assert saved["run_scored"]["test"]["completion"]["words"] == 3
+    # No authored item's text is in the fixture.
+    text = json.dumps(saved)
+    assert all(query not in text for query in authored.queries() if len(query) > 12)
