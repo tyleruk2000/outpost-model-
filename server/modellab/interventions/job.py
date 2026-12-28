@@ -10,14 +10,15 @@ the shared saved-state slot with the lesson's own archive limit, 96 MiB, because
 finished Medium run's last step is a full checkpoint of about 73 to 80 MB.
 
 Every hook is on that disposable model and is removed before `evaluate` returns or
-raises. Phase 2 of the design adds the background job, routes and saved maps.
+raises. `jobs.py` runs a map in the background, `records.py` keeps the maps a person
+saves, and `routes.py` serves them.
 """
 
 import json
 import os
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 import torch
 
@@ -29,17 +30,30 @@ from modellab.inspect.model_prompt_forward import forward_macs, materialise_eval
 from modellab.interventions.hooks import Activations, Patch, capture, patched_logits
 from modellab.interventions.metric import flips, margin, margins, relative_difference, restored_share
 from modellab.interventions.pairs import TOLD_APART, JudgedPair, TokenisedPair, judge_pair, tokenise_pair
+from modellab.interventions.suggest import CANDIDATES, suggest_corrupted
 from modellab.model.edits import Edits
-from modellab.model.gpt import GPT
+from modellab.model.gpt import GPT, GPTConfig
 from modellab.tokenisers.store import ReadyTokeniser
 
 MAX_ARCHIVE_BYTES = MAX_FILE_BYTES  # 96 MiB: the decoder's own ceiling (design review)
+# Measured on 28 December 2026 with Medium full checkpoints written by a one-update run
+# through Train (a whole-word tokeniser): tied vocabulary 2,048, 80,028,189 bytes (76.3
+# MiB); 8,000, 100,684,381 bytes (96.02 MiB, already over); 8,192, 101,350,685 bytes;
+# untied 4,000, 100,627,669 bytes; 4,096, 101,292,565 bytes. So a full checkpoint passes
+# 96 MiB before its weights pass `checkpoint.MAX_MODEL_BYTES` (32 MiB: 8,000 tied is
+# 31.94 MiB of weights), at about 7,990 tied or 3,990 untied. Neither limit is raised:
+# both are the shared reader's, and raising them would let every microscope view read
+# files and models larger than it was measured for. Such a step is refused with why and
+# what would fit (`too_large_for_weights`, `too_large_for_archive`).
 MAX_PATCHED_RUNS = 2_048
 MAX_MACS = 400_000_000_000  # multiply-adds over the whole map, from `forward_macs`
 MAX_REPLY_BYTES = 1024**2
 DIFFERS = 0.05  # "differs": relative difference at least this...
 DOES_NOT_MATTER = 0.05  # ...and a restored share under this in size
 MAX_REVERSE_CELLS = 2
+
+MODES = ("check", "suggest", "patch")
+MIB = 1024**2
 
 Progress = Callable[[int, int, str], None]
 
@@ -48,7 +62,9 @@ Progress = Callable[[int, int, str], None]
 class InterventionRequest:
     """One saved step, the two prompts, and the answers (None: the model chooses).
 
-    `mode` "check" runs the two prompts only (the pair checks); "patch" draws the maps.
+    `mode` "check" runs the two prompts only (the pair checks); "suggest" searches one-token
+    changes of the clean prompt for a usable corrupted one (`suggest.py`; the corrupted
+    text is not read); "patch" draws the maps.
     `reverse_cells` names up to two residual (layer, position) cells for the reverse
     patch; None lets `outlined_cells` choose them from the measured values.
     """
@@ -114,10 +130,13 @@ class InterventionCalculation:
     """The request-local callbacks for `checkpoint.evaluation_admission()`."""
 
     def __init__(self, request: InterventionRequest, progress: Progress | None = None):
-        if request.mode not in ("check", "patch"):
-            raise ValueError("The mode is check or patch.")
+        if request.mode not in MODES:
+            raise _problem("intervention_bad_request", f"There is no mode {request.mode!r}: the modes are "
+                           "check, suggest and patch.", "Send one of those modes.", status=422)
         if request.reverse_cells is not None and len(request.reverse_cells) > MAX_REVERSE_CELLS:
-            raise ValueError(f"At most {MAX_REVERSE_CELLS} cells take the reverse patch.")
+            raise _problem("intervention_bad_cell", f"At most {MAX_REVERSE_CELLS} cells take the reverse patch; "
+                           f"this request names {len(request.reverse_cells)}.",
+                           f"Name {MAX_REVERSE_CELLS} cells or fewer, or none to let the lab choose.", status=422)
         self.request = request
         self._progress = progress or (lambda done, total, stage: None)
         self.sources = (Source(request.run_id, StateRequest(
@@ -138,14 +157,30 @@ class InterventionCalculation:
             if work > MAX_MACS:
                 raise _problem("intervention_budget", f"This map needs about {work:,} multiply-adds. The lesson's "
                                f"limit is {MAX_MACS:,}.", "Use a shorter pair or a smaller saved model.")
+            for layer, position in r.reverse_cells or ():
+                if not (0 <= layer <= a.n_layer and 0 <= position < length):
+                    raise _problem(
+                        "intervention_bad_cell",
+                        f"The reverse-patch cell at layer {layer}, position {position} is not on this map: its "
+                        f"layers run from 0 (after the embeddings) to {a.n_layer} and its positions from 0 to "
+                        f"{length - 1}.", "Choose cells on the residual stream map, or none to let the lab choose.",
+                        status=422)
         return Plan(manifest, tokeniser, pair)
 
     def evaluate(self, model: GPT, plan: Plan, check_stop: Callable[[], None]) -> dict:
         started, load = time.perf_counter(), os.getloadavg()
         pair, tokeniser = plan.pair, plan.tokeniser.tokeniser
+        manifest = plan.manifest
+        identity = {
+            "source": {"run_id": manifest.run_id, "step": manifest.step,
+                       "revision": manifest.revision, "format": manifest.format},
+            "architecture": asdict(manifest.architecture),
+            "tokeniser": {"type": manifest.tokeniser.type, "sha256": manifest.tokeniser.sha256},
+        }
+        if self.request.mode == "suggest":
+            return {**identity, **self._suggest(model, plan, check_stop)}
         reply: dict = {
-            "source": {"run_id": plan.manifest.run_id, "step": plan.manifest.step,
-                       "revision": plan.manifest.revision, "format": plan.manifest.format},
+            **identity,
             "prompts": {"clean": {"ids": list(pair.clean_ids), "pieces": _labels(tokeniser, pair.clean_ids)},
                         "corrupted": {"ids": list(pair.corrupted_ids),
                                       "pieces": _labels(tokeniser, pair.corrupted_ids)},
@@ -166,6 +201,12 @@ class InterventionCalculation:
             reply["margins"] = {"clean": judged.margins[0], "corrupted": judged.margins[1], "gap": judged.gap}
             reply["top"] = [tokeniser.token_text(int(clean.logits.argmax())),
                             tokeniser.token_text(int(corrupted.logits.argmax()))]
+        if judged.usable:
+            # What Patch every place would run, for the page's count before Start.
+            runs = _runs(manifest, len(pair.clean_ids))
+            reply["plan"] = {"runs": runs, "multiply_adds": runs * forward_macs(manifest.architecture,
+                                                                                 len(pair.clean_ids)),
+                             "max_runs": MAX_PATCHED_RUNS, "max_multiply_adds": MAX_MACS}
         if not judged.usable or self.request.mode == "check":
             return reply
         reply.update(self._maps(model, plan, clean, corrupted, judged, check_stop))
@@ -173,6 +214,27 @@ class InterventionCalculation:
                                "load_after": os.getloadavg()[0], "seconds": time.perf_counter() - started,
                                "torch": torch.__version__}
         return reply
+
+    def _suggest(self, model: GPT, plan: Plan, check_stop: Callable[[], None]) -> dict:
+        """Search one-token changes of the clean prompt (`suggest.py`); the corrupted text is not read."""
+        tokeniser = plan.tokeniser.tokeniser
+        ids = plan.pair.clean_ids
+        limit = next(check for check in plan.pair.checks if check.name == "within_limit")
+        reply: dict = {"prompts": {"clean": {"ids": list(ids), "pieces": _labels(tokeniser, ids)}},
+                       "checks": [asdict(limit)]}
+        if limit.outcome != "passed":
+            return {**reply, "suggestion": None}
+        found = suggest_corrupted(model, tokeniser, ids, check_stop)
+        best = None
+        if found.best is not None:
+            a, b = found.best.answers
+            best = {"text": found.best.text, "ids": list(found.best.ids), "position": found.best.position,
+                    "answers": {"ids": [a, b], "pieces": [tokeniser.token_text(a), tokeniser.token_text(b)]},
+                    "gap": found.best.gap}
+        return {**reply, "suggestion": {"tried": found.tried, "changed_top": found.changed_top,
+                                        "largest_gap": found.largest_gap, "best": best,
+                                        "candidates": CANDIDATES, "threshold": TOLD_APART,
+                                        "seconds": found.seconds, "threads": torch.get_num_threads()}}
 
     def _maps(self, model: GPT, plan: Plan, clean: Activations, corrupted: Activations, judged: JudgedPair,
               check_stop: Callable[[], None]) -> dict:
@@ -301,9 +363,67 @@ def _finite(*tensors: torch.Tensor) -> None:
                        "Choose another saved step or another pair.", status=409)
 
 
+def _parameters(config: GPTConfig, vocab_size: int) -> int:
+    with torch.device("meta"):
+        return GPT(replace(config, vocab_size=vocab_size)).parameter_count()
+
+
+def _per_token(config: GPTConfig) -> int:
+    """Numbers each vocabulary entry adds: its embedding row, and its scoring row when untied."""
+    return _parameters(config, 3) - _parameters(config, 2)
+
+
+def _shape(config: GPTConfig) -> str:
+    return (f"{config.n_layer} layers {config.n_embd} wide with {'tied' if config.tie_weights else 'untied'} "
+            "embeddings")
+
+
+def too_large_for_weights(config: GPTConfig) -> LabError | None:
+    """Why no step of a run of this shape can be read (weights over `MAX_MODEL_BYTES`), or None.
+
+    Worked out from the shape alone, before the saved-state slot is taken, so the refusal
+    can say what would fit; the reader refuses the same models with a shorter message.
+    """
+    count = _parameters(config, config.vocab_size)
+    if 4 * count <= checkpoint.MAX_MODEL_BYTES:
+        return None
+    per = _per_token(config)
+    fits = max(0, config.vocab_size - -(-(4 * count - checkpoint.MAX_MODEL_BYTES) // (4 * per)))
+    return _problem(
+        "intervention_model_too_large",
+        f"This model has {count:,} weights, {4 * count / MIB:.1f} MiB as 32-bit numbers. The lab's saved-model "
+        f"reader takes at most {checkpoint.MAX_MODEL_BYTES // MIB} MiB of weights, so no step of this run can be "
+        f"read here. With {_shape(config)}, a vocabulary of up to {fits:,} tokens fits; this one has "
+        f"{config.vocab_size:,}.", "Train a run with a smaller vocabulary or a smaller preset, then patch one of "
+        "its steps.")
+
+
+def too_large_for_archive(config: GPTConfig | None, file_bytes: int, limit: int = MAX_ARCHIVE_BYTES) -> LabError:
+    """The lesson's words for a saved file over its archive limit: a full checkpoint holds
+    the optimiser's two running averages of every weight beside the weights."""
+    words = (f"This saved step's file is {file_bytes / MIB:.2f} MiB; this lesson reads files of at most "
+             f"{limit // MIB} MiB. A full checkpoint holds the optimiser's two running averages of every weight "
+             "beside the weights, so it is about three times their size.")
+    if config is not None:
+        weights = 4 * _parameters(config, config.vocab_size)
+        # Each vocabulary entry adds its numbers three times over: weights and both averages.
+        fits = config.vocab_size - -(-(file_bytes - limit) // (12 * _per_token(config)))
+        words += (f" This model's weights are {weights / MIB:.1f} MiB; with {_shape(config)}, a full checkpoint "
+                  f"fits with a vocabulary of about {max(fits, 0):,} tokens or fewer (this one has "
+                  f"{config.vocab_size:,}).")
+    return _problem("intervention_file_too_large", words,
+                    "Choose a snapshot step of this run if it has one (it holds the weights only, about a third of "
+                    "the size), or train with a smaller vocabulary.")
+
+
 def run(data_dir, calculation: InterventionCalculation, check_stop: Callable[[], None]) -> bytes:
     """Admit to the shared saved-state slot and calculate on a disposable eval model."""
     with checkpoint.evaluation_admission() as observe:
-        return observe(data_dir, calculation.sources, max_archive_bytes=MAX_ARCHIVE_BYTES,
-                       prepare=calculation.prepare, materialise=materialise_eval, evaluate=calculation.evaluate,
-                       finish=calculation.finish, check_stop=check_stop)
+        return run_admitted(observe, data_dir, calculation, check_stop)
+
+
+def run_admitted(observe, data_dir, calculation: InterventionCalculation, check_stop: Callable[[], None]) -> bytes:
+    """Calculate through an `evaluation_admission()` already held (a job's worker holds it)."""
+    return observe(data_dir, calculation.sources, max_archive_bytes=MAX_ARCHIVE_BYTES,
+                   prepare=calculation.prepare, materialise=materialise_eval, evaluate=calculation.evaluate,
+                   finish=calculation.finish, check_stop=check_stop)
