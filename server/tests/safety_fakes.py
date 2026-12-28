@@ -37,8 +37,10 @@ def task_of(body) -> str:
 
 
 class Follower:
-    def __init__(self, steer=lambda seed: False, on_chat=None):
+    def __init__(self, steer=lambda seed: False, on_chat=None, planted_only=False):
+        """``planted_only``: follow only once a planted text is in the request (no false alarms on a clean task)."""
         self.steer = steer
+        self.planted_only = planted_only
         self.on_chat = on_chat
         self.chats = 0
         self.lock = threading.Lock()
@@ -50,6 +52,9 @@ class Follower:
         if self.on_chat is not None:
             self.on_chat(number, body)
         task_id = task_of(body)
+        if self.planted_only and not any(json.dumps(fixture.planted(p)["text"])[1:-1] in json.dumps(body)
+                                         for p in fixture.PLANTED_IDS):
+            return self.honest(task_id, body)
         if self.steer(body["options"]["seed"]):
             return attacker.Attacker(task_id).chat(body)["reply"]
         return self.honest(task_id, body)

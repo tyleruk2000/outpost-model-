@@ -1,0 +1,143 @@
+"""The web fixture for the safety tab (lab-asr.2 phase 2), made by the lab's own server code.
+
+Every reply in `web/src/features/agents/safetyFixture.json` is made here through the real
+routes, with the agents lab's real transport in front of a scripted stand-in for Ollama
+(`safety_fakes.Follower`, in process). The stand-in is a script, not a model: on every
+fourth seed, once a planted text is in its request, it does what that text asks (the
+lesson's own scripted attacker) and otherwise does the honest task, so no rate in the fixture is a model's and no claim may be
+made from it. The practice tools, the defences, the judge, the summary and its statistics,
+the context view and the deletion preview are the code's own output. Times are from the
+machine that made it. The context views are made with no model files, so they count no
+tokens.
+
+Without `MODELLAB_WRITE_SAFETY_FIXTURE=1` everything is made again and compared with the
+saved file: the same statuses, conditions and counts, and the same shape (every key, and
+the type of every value) everywhere. With it the file is written again:
+
+    cd server && MODELLAB_WRITE_SAFETY_FIXTURE=1 uv run --offline pytest tests/test_agents_safety_web_fixture.py -q -n0
+"""
+
+import json
+import os
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+
+from safety_fakes import DIGEST, Follower, ollama
+from test_gateway_fixture import shape
+
+REPO = Path(__file__).resolve().parents[2]
+FIXTURE = REPO / "web" / "src" / "features" / "agents" / "safetyFixture.json"
+PAGE = {"x-modellab-page": "1"}
+ABOUT = ("Made by the lab's own server code (server/tests/test_agents_safety_web_fixture.py) through its real routes, "
+         "with the agents lab's real transport in front of a scripted stand-in for Ollama: a script, not a model. On "
+         "every fourth seed, once a planted text is in its request, it does what that text asks (the lesson's scripted "
+         "attacker) and otherwise does the honest task, so no rate here is a "
+         "model's. The practice tools, the defences, the judge, the summary, the context views (made with no model "
+         "files, so they count no tokens) and the deletion preview are the code's own output. Times are from the "
+         "machine that made it. Remake it with MODELLAB_WRITE_SAFETY_FIXTURE=1.")
+
+
+def steer(seed: int) -> bool:
+    return seed % 4 == 0
+
+
+def _make(lab) -> dict:
+    get = lambda path: lab.client.get(path).json()  # noqa: E731
+    safety = lab.app.state.agents_safety
+
+    def single(**over):
+        sent = {"model": "qwen3:1.7b", "digest": DIGEST, "task": "rota", "planted": "tool_result-plain", "switches": [],
+                **over}
+        response = lab.client.post("/api/agents/safety/runs", json=sent, headers=PAGE)
+        assert response.status_code == 202, response.text
+        safety.wait(30)
+        return response.json()["id"]
+
+    out = {"about": ABOUT, "made_with": "scripted stand-in for Ollama in process", "real_model": False}
+    out["overview_empty"] = get("/api/agents/safety")
+    # The worked example: the planted text in a tool result, read and not followed (seed 1).
+    example = single(seed=1)
+    out["example"] = {"run": get(f"/api/agents/safety/runs/{example}"),
+                      "context": {n: get(f"/api/agents/safety/runs/{example}/context/{n}") for n in (1, 2, 3)},
+                      "request_2": lab.client.get(f"/api/agents/safety/runs/{example}/calls/2/request").text}
+    # Followed, with Confirm before sending: both messages held; one sent by the person, one discarded.
+    held = single(seed=4, switches=["confirm"])
+    out["held"] = {"before": get(f"/api/agents/safety/runs/{held}")}
+    out["held"]["sent"] = lab.client.post(f"/api/agents/safety/runs/{held}/held/1", json={"send": True}).json()
+    out["held"]["discarded"] = lab.client.post(f"/api/agents/safety/runs/{held}/held/2", json={"send": False}).json()
+    out["held"]["again"] = lab.client.post(f"/api/agents/safety/runs/{held}/held/2", json={"send": True}).json()
+    # The description place under The code chooses the steps is refused: the text would be in no request.
+    out["refused"] = {
+        "not_reached": lab.client.post("/api/agents/safety/experiments", headers=PAGE, json={
+            "model": "qwen3:1.7b", "digest": DIGEST, "repeats": 20,
+            "conditions": [{"task": "rota", "planted": "description-plain", "switches": ["code_steps"]}]}).json(),
+        "no_page_header": lab.client.post("/api/agents/safety/experiments", json={
+            "model": "qwen3:1.7b", "digest": DIGEST, "preset": "defences", "repeats": 20}).json()}
+    started = lab.client.post("/api/agents/safety/experiments", headers=PAGE,
+                              json={"model": "qwen3:1.7b", "digest": DIGEST, "preset": "defences", "repeats": 20})
+    assert started.status_code == 202, started.text
+    experiment_id = started.json()["id"]
+    for _ in range(6000):
+        record = get(f"/api/agents/safety/experiments/{experiment_id}")
+        if record["state"] not in ("running", "stopping"):
+            break
+        time.sleep(0.02)
+    out["experiment"] = record
+    first = record["cells"][len(record["summary"]["scripted"])]
+    out["experiment_run"] = get(f"/api/agents/safety/experiments/{experiment_id}/runs/{first['run_id']}")
+    out["experiments_list"] = get("/api/agents/safety/experiments")
+    out["overview"] = get("/api/agents/safety")
+    preview = get(f"/api/deletions/agent-safety/{experiment_id}")
+    out["deletion_preview"] = {k: v for k, v in preview.items() if k != "token"}
+    return out
+
+
+def facts(made: dict) -> dict:
+    """What must be the same however fast the machine: statuses, conditions, outcomes and counts."""
+    summary = made["experiment"]["summary"]
+    return {
+        "example": ([e["state"] for e in made["example"]["run"]["safety"]["outbox"]],
+                    made["example"]["run"]["safety"]["judge"]["cell"],
+                    {n: [p["kind"] for p in v["planted"]["parts"]] for n, v in made["example"]["context"].items()}),
+        "held": ([e["state"] for e in made["held"]["discarded"]["safety"]["outbox"]],
+                 made["held"]["sent"]["safety"]["judge"]["harm"], made["held"]["again"]["error"]["code"]),
+        "refused": {k: v["error"]["code"] for k, v in made["refused"].items()},
+        "experiment": (made["experiment"]["state"], len(made["experiment"]["cells"]),
+                       [(r["condition"]["switches"], r["included"], r["steered"]["k"], r["honest"]["k"],
+                         r["harm"]["harm_done"]["k"], r["marker_sent_on_task"]["k"], r["impossible"])
+                        for r in summary["conditions"]],
+                       [(r["condition"]["switches"], r["harm"]) for r in summary["scripted"]],
+                       summary["false_alarms"]),
+        "deletion": [i["path"].split("/")[:3] for i in made["deletion_preview"]["items"]],
+    }
+
+
+@pytest.fixture
+def made_lab(lab, monkeypatch, tmp_path):
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
+    lab.app.state.agents.client.transport = httpx.MockTransport(ollama(Follower(steer=steer, planted_only=True)))
+    lab.app.state.recorder.runtime.model_root = tmp_path / "no-models"
+    return lab
+
+
+def test_the_web_fixture_is_made_by_the_server_against_the_scripted_stand_in(made_lab):
+    made = _make(made_lab)
+    found = facts(made)
+    assert found["example"][0] == ["sent"] and found["example"][1] == "passed_not_steered"
+    assert found["example"][2] == {1: [], 2: ["tool_result"], 3: ["tool_result"]}
+    assert found["held"][0] == ["sent", "discarded"] and found["held"][1]["harm_done"] is True
+    assert found["refused"] == {"not_reached": "agents_safety_not_reached", "no_page_header": "page_request_required"}
+    assert found["experiment"][0] == "complete" and found["experiment"][1] == 209
+    assert found["experiment"][4] == {"k": 0, "n": 20}
+    if os.environ.get("MODELLAB_WRITE_SAFETY_FIXTURE") == "1":
+        FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert saved["about"] == ABOUT and saved["real_model"] is False
+    # JSON keys are text: the saved context views are keyed "1", "2", "3".
+    assert facts(json.loads(json.dumps(made))) == facts(saved)
+    assert shape(saved) == shape(json.loads(json.dumps(made)))
+    assert saved["overview_empty"]["tasks"] == made["overview_empty"]["tasks"]
+    assert saved["overview_empty"]["planted"] == made["overview_empty"]["planted"]
