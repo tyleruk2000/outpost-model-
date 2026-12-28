@@ -212,6 +212,62 @@ generating a response" ([Ollama FAQ](https://docs.ollama.com/faq)). The lab neve
 reports whether Ollama listed the model as loaded before the reply, beside Ollama's own
 `load_duration`.
 
+## Recorded on the owner's Mac, 28 December 2026
+
+With no bench of your own, the screen opens two benches recorded on the owner's Mac
+(macOS on Apple silicon, 12 processor cores, Python 3.15.2, PyTorch 2.15.0) through the
+lab's own routes by
+[record_edge_evidence.py](../../scripts/record_edge_evidence.py): a Small GPT (817,024
+parameters, vocabulary 57 tokens) and a Tiny GPT, each trained for 500 updates with the
+Train screen's defaults on the built-in sample with the character tokeniser, then benched
+at one thread with the lab's own settings (3 new processes and 5 warm replies a variant),
+once on the CPU and once on MPS. The figures are in
+[edgeEvidence.json](../../web/src/features/edge/edgeEvidence.json).
+
+**The machine was busy.** Other programs were running, and the one-minute load average
+stayed between 51.18 and 65.48 during the CPU bench and between 44.54 and 58.04 during the
+MPS bench, on 12 cores. Every time below was taken under that load; none is this Mac's
+best, and the record does not say how much faster a quiet machine would be. Sizes, losses
+and agreement do not depend on the load. Read the speed figures as one busy morning's,
+not as a ranking of the variants: on this record 16-bit (F16) made more later tokens a
+second than 32-bit, which a second busy run need not repeat.
+
+Measured on the CPU, from the saved bench (medians of the raw rows, as the screen works
+them out):
+
+| Variant | File | Held-back loss | Top-token agreement | Greedy reply against 32-bit |
+| --- | ---: | ---: | ---: | --- |
+| 32-bit | 3,272,736 bytes | 1.98411 | 1 | the reference |
+| F16 | 1,638,648 bytes | 1.98413 | 0.998645 | the same |
+| BF16 | 1,638,704 bytes | 1.98414 | 0.98855 | the same |
+| 8-bit storage | 869,629 bytes | 1.98423 | 0.993872 | the same |
+| 4-bit storage | 464,557 bytes | 2.00079 | 0.885376 | first differs at token 19 (from 0) |
+| 8-bit compute | 946,139 bytes | 1.98512 | 0.97644 | the same |
+
+For the 32-bit variant on the CPU, a start from nothing was mostly the new process: a
+median of 2,448 ms for Python, PyTorch and the lab's code to import, against 136 ms to
+build the model and make the first token in it, and 1.17 ms for a warm first token. On
+MPS the new process took a median of 1,713 ms, building and the first token 546 ms, and a
+warm first token 18.5 ms, with 36 later tokens a second against 768 on the CPU: for a
+model this small the graphics processor was slower on this machine that morning. The
+8-bit compute variant was not timed on MPS, since PyTorch's dynamic 8-bit layers run on
+the CPU only.
+
+The 32-bit held-back loss, 1.98411, differs from the run's own recorded validation loss
+by 1.2e-8. The run trained at 6 threads (the lab's default on this Mac) and the bench
+measures at 1, which adds the same numbers in another order; the screen states the bound
+it allows for that, four float32 rounding steps of the loss.
+
+After 500 updates the Tiny GPT's loss on the shared windows, 1.86863, was lower than the
+Small GPT's, 1.97256: at these settings the larger model had not yet caught up, so a
+larger file did not buy a lower loss here. That is one pair of runs, not a rule.
+
+One reply from `qwen3:0.6b` in the local Ollama, timed the same morning (load 47.11
+before, 47.18 after), reported a load time of 1.67 s (Ollama did not list it as loaded
+before the reply), 64 tokens in 0.954 s, `parameter_size` 751.63M and
+`quantization_level` Q4_K_M. Those are Ollama's own figures for one reply, beside a GPT
+about 900 times smaller; there is no quality comparison.
+
 ## Sources
 
 Read on 28 December 2026 with a plain request that sent nothing about this lab or its

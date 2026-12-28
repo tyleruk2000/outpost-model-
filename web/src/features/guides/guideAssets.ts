@@ -25,7 +25,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../examples/embeddings/{prepare.py,scratch.py,embedding_numpy.py,evaluate.py,stage_development.py}",
   "../../../../exercises/{01_char_tokeniser,02_bpe_merge_step,03_embeddings,04_one_attention_head,05_causal_mask,06_multi_head_attention,07_mlp,08_block,09_full_model,10_loss,11_training_step,12_sampling}/exercise.py",
   "../../../../exercises/{solutions,train_model}.py",
-  "../../../../scripts/start.sh",
+  "../../../../scripts/{start.sh,record_edge_evidence.py}",
   "../../../../runtime/gpt2_product/policy.json",
   "../../../../server/modellab/recorder/{capture,model_assets,protocol,proxy,routes,service}.py",
   "../../../../server/tests/test_recorder_proxy.py",
@@ -60,7 +60,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
 ], { query: "?raw", import: "default" });
 
 // Client files resolve relative to this folder after Vite normalises their paths.
-const CLIENT_SOURCE_LOADERS = import.meta.glob<string>(["../chat/portableReply.ts", "../edge/edgeSources.json"], { query: "?raw", import: "default" });
+const CLIENT_SOURCE_LOADERS = import.meta.glob<string>(["../chat/portableReply.ts", "../edge/edgeSources.json", "../edge/edgeEvidence.json"], { query: "?raw", import: "default" });
 
 const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png,jpg,jpeg,webp,gif}", {
   eager: true, query: "?url", import: "default",

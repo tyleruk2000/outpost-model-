@@ -819,7 +819,43 @@ networked session the owner allows; any that cannot be sourced is dropped.
    - Glossary: **Keep-alive (Ollama keep_alive)** new; **Edge inference** now quotes one
      provider with its date.
 6. **Real runs and acceptance**. The runs listed above on the owner's Mac, `edgeEvidence.json`,
-   the ledger rows, the second agent's learner-journey review.
+   the ledger rows, the second agent's learner-journey review. As built (28 December 2026),
+   not yet reviewed by a second agent; the ledger rows are the coordinator's:
+   - **The writer.** `scripts/record_edge_evidence.py` drives a running lab on a spare
+     port with scratch data through its own routes only: it makes the Sample dataset and a
+     character tokeniser, trains a Tiny and a Small GPT for 500 updates with the Train
+     screen's defaults (`POST /api/runs`), benches Small with Tiny beside it on the CPU at
+     one thread and then Small alone on MPS, and with `--ollama-only` adds one reply from a
+     model Ollama already holds (the screen's own reference route; nothing pulled, with
+     `MODELLAB_OLLAMA_LOCAL_ONLY=1`). Every bench and every repetition carries the load
+     average before and after; the file names no machine path (the writer refuses one, and
+     `server/tests/test_edge_evidence.py` checks the file and the lab's settings in it).
+     Remake it after any change to the bench, the variants or PyTorch.
+   - **A fault the real run found.** The first recording reported the 32-bit loss as
+     outside its bound: 1.19e-8 from the run's recorded validation loss where an exact match
+     was required. The run trained at 6 threads (the lab's default on this 12-core Mac) and
+     the bench evaluates at 1; the rule treated every thread count on the Mac as adding in
+     the same order, but only 1, 4 and 8 had been measured. `quality.exact_threads` now
+     requires an exact match only at a measured count and otherwise allows four float32
+     rounding steps of the loss, with that basis stated (aefba754). The record was remade
+     on the fixed code.
+   - **The recorded examples.** `web/src/features/edge/edgeEvidence.json` is built into the
+     screen. With no bench of the person's own the first recorded example opens, labelled
+     with the machine, the date, Python and PyTorch, and the load ("The machine was busy"
+     when the lowest load exceeds the cores), what was and was not measured, and that its
+     runs are not in this lab; the picker lists them after the person's benches; they have
+     no delete button, no loopback timing and no curl; the greedy replies are written out
+     from the vocabulary the record holds. The CPU example shows the Ollama reply beside it.
+   - **The bench path** as a `ProcessFlow` in recorded mode under the ladder, one figure
+     per box from the saved bench (file size, quality agreement, the median of each rung,
+     the median later-token time); a step the record says did not run is "skipped" with the
+     record's reason.
+   - **Learner-journey review** (screenshots at 1440 and 390 px, both themes, twice the
+     text size, built app): no page scroll at any of them. Fixed: the plan table's "Run"
+     column broke "Chosen run" mid-word at twice the size and is now shown only with two
+     runs or more; the loopback row of a recorded bench no longer claims a loopback label;
+     the flow's heading appeared twice. Figures and load are in the guide's "Recorded on
+     the owner's Mac" section.
 
 Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
 6. Phase 5 can be written without the network, with every outside claim kept off the page.
