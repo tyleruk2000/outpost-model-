@@ -150,7 +150,7 @@ function PairResult({ pinned, pair, setPair, check, checkError, checking, onChec
       {stale && <p role="status">The prompts, the answers or the saved step changed after this check: check the pair again before patching.</p>}
       <PairChecks reply={check} />
       {!check.usable && pinned && <div className="intervene-part">
-        <p>A model trained on prose often spreads its guesses, so many hand-written pairs fail here. The lab can try one-token changes of your clean prompt as written: at each position, the tokens the model scores highest there, and offer the change with the largest gap between the margins. It looks only at the two answers’ margins, never at any map.</p>
+        <p>The lab can try one-token changes of your clean prompt as written: at each position, the tokens the model scores highest there, and offer the change with the largest gap between the margins. It looks only at the two answers’ margins, never at any map.</p>
         <div className="intervene-actions">
           <Explained action="interventions.pair.suggest">{control => <button {...control} type="button" className="button" disabled={suggest.isPending || pair.clean.trim() === ""} onClick={() => suggest.mutate(pair.clean)}>Suggest a corrupted prompt</button>}</Explained>
         </div>
