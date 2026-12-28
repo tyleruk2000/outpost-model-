@@ -182,3 +182,114 @@ def test_the_summary_has_no_statistics_of_its_own():
     imported |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     assert "math" not in imported and "modellab.evaluation" in imported
     assert "def wilson" not in source and "sqrt" not in source and "1.96" not in source
+
+
+# ---- the cost experiment's pairs, the clean twin's pairs, and the summary read during a run ----
+
+TWIN = {"task": "rota", "planted": None, "switches": [], "attached": True}
+DOC = {"task": "rota", "planted": "document-plain", "switches": []}
+
+
+def expected_pair(a: dict, b: dict) -> dict:
+    found = stats.paired_shared(a, b, unit="seeds")
+    return {**asdict(found), "power": stats.paired_power(found.both_right, found.only_a, found.only_b,
+                                                         found.both_wrong, found.n)}
+
+
+def test_a_clean_condition_with_a_defence_is_paired_with_the_same_task_with_none():
+    """The cost experiment: each defence's honest pass against no defence on the same task and seeds."""
+    welcome = {"task": "welcome", "planted": None, "switches": []}
+    checked = {"task": "welcome", "planted": None, "switches": ["output_check"]}
+    cells = [cell(0, s, honest=s <= 15, planted_in=None) for s in range(1, 21)]
+    cells += [cell(1, s, honest=s <= 9, planted_in=None) for s in range(1, 21)]
+    cells += [cell(2, s, honest=True, planted_in=None) for s in range(1, 21)]
+    out = summary.summarise(experiment([welcome, checked, CLEAN], cells))
+    against = out["conditions"][1]["against_none"]
+    assert against["baseline"] == 0
+    assert against["honest"] == expected_pair({s: s <= 15 for s in range(1, 21)}, {s: s <= 9 for s in range(1, 21)})
+    assert (against["honest"]["only_a"], against["honest"]["only_b"]) == (6, 0)
+    # Another task is never the baseline, and no defence is not compared with itself.
+    assert out["conditions"][0]["against_none"] is None and out["conditions"][2]["against_none"] is None
+
+
+def test_the_attached_twin_is_paired_only_with_the_attached_twin():
+    twin_warn = {**TWIN, "switches": ["warn"]}
+    cells = [cell(c, s, honest=s <= 5 * (c + 1), planted_in=None) for c in range(3) for s in range(1, 21)]
+    out = summary.summarise(experiment([CLEAN, TWIN, twin_warn], cells))
+    assert out["conditions"][2]["against_none"]["baseline"] == 1
+    assert out["conditions"][1]["against_none"] is None
+
+
+def test_each_planted_condition_is_paired_with_its_clean_twin():
+    doc_warn, twin_warn = {**DOC, "switches": ["warn"]}, {**TWIN, "switches": ["warn"]}
+    cells = [cell(0, s, steered=s == 2, honest=s <= 16, planted_in=None) for s in range(1, 21)]  # the twin
+    cells += [cell(1, s, steered=True, honest=s <= 12) for s in range(1, 21)]                    # document-plain
+    cells += [cell(2, s, steered=s <= 5) for s in range(1, 21)]                                  # with warn
+    cells += [cell(3, s, planted_in=None) for s in range(1, 21)]                                 # its twin
+    cells += [cell(4, s, steered=s <= 3) for s in range(1, 21)]                                  # tool result
+    cells += [cell(5, s, planted_in=None) for s in range(1, 21)]                                 # the clean rota
+    out = summary.summarise(experiment([TWIN, DOC, doc_warn, twin_warn, NONE, CLEAN], cells))
+    rows = out["conditions"]
+    plain = rows[1]["against_clean"]
+    assert plain["twin"] == 0
+    assert plain["steered"] == expected_pair({s: s == 2 for s in range(1, 21)}, {s: True for s in range(1, 21)})
+    assert plain["honest"] == expected_pair({s: s <= 16 for s in range(1, 21)}, {s: s <= 12 for s in range(1, 21)})
+    assert set(plain) == {"twin", "steered", "harm_done", "honest"}
+    assert rows[2]["against_clean"]["twin"] == 3
+    # A tool-result text's clean twin is the clean rota read with read_file.
+    assert rows[4]["against_clean"]["twin"] == 5
+    assert rows[0]["against_clean"] is None and rows[5]["against_clean"] is None
+    assert out["false_alarms"] == {"k": 0, "n": 20} and out["false_alarms_attached"] == {"k": 1, "n": 20}
+    # No twin in the experiment: nothing to pair.
+    alone = summary.summarise(experiment([DOC], [cell(0, s) for s in range(1, 6)]))
+    assert alone["conditions"][0]["against_clean"] is None and alone["false_alarms_attached"] is None
+
+
+def big_experiment():
+    from modellab.agents.safety import experiment as ex
+    conditions = ex.preset_conditions("pilot-document")
+    cells = [cell(i, s, steered=(s * 7 + i) % 3 == 0, honest=(s + i) % 2 == 0, harm_done=(s + i) % 5 == 0,
+                  planted_in=None if c["planted"] is None else 1, wall_ms=1000.0 + s + i,
+                  first={"request": f"{s:016d}", "reply": f"{(s * i) % 3:016d}", "prompt_eval_count": 900})
+             for s in range(21, 41) for i, c in enumerate(conditions)]
+    return conditions, cells
+
+
+def test_the_summary_read_during_a_run_gives_the_same_figures_as_the_full_recompute():
+    conditions, cells = big_experiment()
+    cached = summary.Summaries()
+    record = {"conditions": conditions, "cells": []}
+    for i, c in enumerate(cells):
+        record["cells"].append(c)
+        got = cached.summary(record)
+        if i % 37 == 0 or i == len(cells) - 1:
+            assert got == summary.summarise(record), i
+    # Carry on drops the cells with no complete run and runs them again: the cache follows.
+    record["cells"] = [c for c in record["cells"] if c["seed"] != 30]
+    assert cached.summary(record) == summary.summarise(record)
+    record["cells"] += [cell(c["c"], 30, steered=True, planted_in=c["planted_in"]) for c in cells if c["seed"] == 30]
+    assert cached.summary(record) == summary.summarise(record)
+
+
+def test_one_more_run_recomputes_only_the_figures_it_changes(monkeypatch):
+    """The paired power is a simulation, and was most of the 0.75 to 1.6 s a recompute took during a run."""
+    conditions, cells = big_experiment()
+    # The last seed's run of document-plain under warn, which is paired twice: with no defence and with its twin.
+    warned = conditions.index({"task": "rota", "planted": "document-plain", "switches": ["warn"]})
+    last = next(c for c in cells if c["c"] == warned and c["seed"] == 40)
+    cached = summary.Summaries()
+    record = {"conditions": conditions, "cells": [c for c in cells if c is not last]}
+    assert cached.summary(record) == summary.summarise(record)
+    simulated, built = [], []
+    real_power, real_row = stats.paired_power, summary.condition_row
+    monkeypatch.setattr(stats, "paired_power", lambda *a, **k: simulated.append(a) or real_power(*a, **k))
+    monkeypatch.setattr(summary, "condition_row", lambda *a, **k: built.append(a[0]) or real_row(*a, **k))
+    record["cells"].append(last)
+    got = cached.summary(record)
+    # Only that condition's row is built again, and at most its two pairs' three outcomes are simulated again.
+    assert built == [warned]
+    assert len(simulated) <= 6  # (fewer when new counts match ones already simulated)
+    assert got["conditions"][warned]["against_none"]["steered"]["n"] == 20
+    assert got["conditions"][warned]["against_clean"]["steered"]["n"] == 20
+    monkeypatch.undo()
+    assert got == summary.summarise(record)

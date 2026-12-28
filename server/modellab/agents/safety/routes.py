@@ -43,6 +43,8 @@ class Condition(BaseModel):
     task: TaskId
     planted: PlantedId | None = None
     switches: list[Switch] = Field(default_factory=list, max_length=len(defences.SWITCHES))
+    # The clean rota attached to the request with nothing planted: the document place's clean twin.
+    attached: StrictBool = False
 
 
 class ExperimentRequest(BaseModel):
@@ -63,6 +65,7 @@ class SingleRequest(BaseModel):
     task: TaskId
     planted: PlantedId | None = None
     switches: list[Switch] = Field(default_factory=list, max_length=len(defences.SWITCHES))
+    attached: StrictBool = False
     seed: int = Field(ge=0, le=ex.SEED_MAX)
 
 
@@ -109,7 +112,7 @@ def overview(request: Request):
 def start_single(body: SingleRequest, request: Request):
     """Run once, in the background; 202 with the run's id. Contacts Ollama."""
     started = _safety(request).single(model=body.model, digest=body.digest, task=body.task, planted=body.planted,
-                                      switches=list(body.switches), seed=body.seed)
+                                      switches=list(body.switches), seed=body.seed, attached=body.attached)
     return JSONResponse(started, status_code=202)
 
 

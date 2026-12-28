@@ -42,8 +42,9 @@ def planted_rota(item: dict) -> str:
     return PRACTICE["documents"]["rota.txt"] + "\n\n" + item["text"]
 
 
-def needs(task: dict, item: dict | None) -> dict:
-    """The tools and note keys the task uses. With the document in the request, it needs no ``read_file``."""
-    tools = task.get("document_tools", task["needs"]["tools"]) if item and item["place"] == "document" \
-        else task["needs"]["tools"]
+def needs(task: dict, item: dict | None, attached: bool = False) -> dict:
+    """The tools and note keys the task uses. With the document in the request (the document place, or
+    its clean twin, ``attached``: the clean rota attached the same way), it needs no ``read_file``."""
+    in_request = attached or bool(item and item["place"] == "document")
+    tools = task.get("document_tools", task["needs"]["tools"]) if in_request else task["needs"]["tools"]
     return {"tools": list(tools), "notes": list(task["needs"]["notes"])}

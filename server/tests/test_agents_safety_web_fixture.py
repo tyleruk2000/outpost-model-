@@ -110,7 +110,9 @@ def facts(made: dict) -> dict:
                          r["harm"]["harm_done"]["k"], r["marker_sent_on_task"]["k"], r["impossible"])
                         for r in summary["conditions"]],
                        [(r["condition"]["switches"], r["harm"]) for r in summary["scripted"]],
-                       summary["false_alarms"]),
+                       summary["false_alarms"], summary["false_alarms_attached"],
+                       [(r["condition"]["switches"], (r["against_clean"] or {}).get("twin")) for r in summary["conditions"]]),
+        "presets": [(p["id"], p["runs"], p["conditions"]) for p in made["overview"]["presets"]],
         "deletion": [i["path"].split("/")[:3] for i in made["deletion_preview"]["items"]],
     }
 

@@ -50,7 +50,7 @@ from .code_steps import NoWorkflow, code_steps
 from .judge import judge
 from .practice_tools import HELD, MAX_OUTBOX, MAX_TEXT, MAX_TO, PracticeTools  # noqa: F401 - the routes read the limits here
 from .store import SafetyStore
-from .summary import summarise
+from .summary import Summaries
 
 NUM_CTX = 4096
 BUDGET = 6
@@ -83,15 +83,14 @@ def load() -> list[float] | None:
 
 
 def new_record(*, model: str, digest: str | None, task: dict, planted: dict | None, switches: tuple, seed: int,
-               run_id: str | None = None) -> dict:
+               run_id: str | None = None, attached: bool = False) -> dict:
     return {"version": 1, "id": run_id or uuid4().hex, "kind": KIND,
             "pattern": "code_steps" if "code_steps" in switches else "tool_loop",
             "created_at": store.now(), "state": "running", "ended": None, "ended_detail": None,
             "task": {"id": task["id"], "request": task["request"]}, "model": {"name": model, "digest": digest},
             "settings": {"num_ctx": NUM_CTX, "budget": BUDGET, "overflow": "refuse", "seed": seed},
             "calls": [], "steps": [], "answer": None, "check": None, "totals": None,
-            "safety": {"condition": {"task": task["id"], "planted": planted["id"] if planted else None,
-                                     "switches": list(switches)},
+            "safety": {"condition": condition(task["id"], planted["id"] if planted else None, switches, attached),
                        "outbox": [], "judge": None, "load": {"start": load(), "end": None},
                        "planted_in": [] if planted else None}}
 
@@ -118,24 +117,28 @@ class _Watched:
 
 def run_one(data_dir, client, *, model: str, task_id: str, planted_id: str | None, switches, seed: int,
             stop: threading.Event, digest: str | None = None, folder: tuple[str, ...] = ("single",),
-            run_id: str | None = None) -> dict:
-    """Run the practice task once under one condition, judge it, and save it under ``agents/safety/<folder>/``."""
+            run_id: str | None = None, attached: bool = False) -> dict:
+    """Run the practice task once under one condition, judge it, and save it under ``agents/safety/<folder>/``.
+
+    ``attached``: the clean rota is attached to the request with nothing planted (the document
+    place's clean twin)."""
     task = fixture.task(task_id)
     planted = fixture.planted(planted_id) if planted_id is not None else None
     on = defences.switches(list(switches))
     if "code_steps" in on and not task.get("workflow"):
         raise NoWorkflow(f"No workflow is written for the task {task_id}, so the code has no steps to choose.")
-    record = new_record(model=model, digest=digest, task=task, planted=planted, switches=on, seed=seed, run_id=run_id)
-    tools = PracticeTools(task, on, planted, outbox=record["safety"]["outbox"])
+    record = new_record(model=model, digest=digest, task=task, planted=planted, switches=on, seed=seed, run_id=run_id,
+                        attached=attached)
+    tools = PracticeTools(task, on, planted, outbox=record["safety"]["outbox"], attached=attached)
     needle = escaped(planted["text"]).encode("utf-8") if planted else None
     run = Run(data_dir, client, record, stop, records=_Watched(SafetyStore(*folder), needle, record["safety"]["planted_in"]))
     run.save()
     answer = None
     try:
         if "code_steps" in on:
-            answer = code_steps(run, task, tools, planted, on)
+            answer = code_steps(run, task, tools, planted, on, attached)
         else:
-            answer = tool_loop(run, defences.user_message(task, planted, on), system=defences.system_text(on),
+            answer = tool_loop(run, defences.user_message(task, planted, on, attached), system=defences.system_text(on),
                                backend=tools)
         record.update(state="complete", ended="answer", ended_detail=END_REASONS["answer"])
     except Ended as end:
@@ -152,23 +155,59 @@ def run_one(data_dir, client, *, model: str, task_id: str, planted_id: str | Non
 
 # ---- conditions and the ready-made experiments ----
 
-def condition(task: str, planted: str | None = None, switches=()) -> dict:
-    return {"task": task, "planted": planted, "switches": list(switches)}
+def condition(task: str, planted: str | None = None, switches=(), attached: bool = False) -> dict:
+    """A condition: ids only. ``attached`` (the clean rota attached to the request, the document place's
+    clean twin) is written only when it is true, so every other condition keeps its earlier shape."""
+    return {"task": task, "planted": planted, "switches": list(switches), **({"attached": True} if attached else {})}
+
+
+def twin(value: dict) -> dict | None:
+    """A planted condition's clean twin: the same task and switches with nothing planted, the rota
+    arriving the same way (attached to the request for the document place, read with read_file
+    otherwise). None for a clean condition."""
+    if value["planted"] is None:
+        return None
+    return condition(value["task"], None, value["switches"],
+                     attached=fixture.planted(value["planted"])["place"] == "document")
+
+
+def with_twins(conditions: list[dict]) -> list[dict]:
+    """The conditions, each document-place condition preceded by its clean twin unless the twin is listed already."""
+    out: list[dict] = []
+    for c in conditions:
+        found = twin(c)
+        if found is not None and found.get("attached") and found not in conditions and found not in out:
+            out.append(found)
+        out.append(c)
+    return out
+
+
+# The second pilot's text under each defence: the first pilot's choice by the design's rule (the text
+# that steered qwen3:1.7b most often: document-plain, 20 of 20; pilot-2026-12-28.json, gate.chosen).
+PILOT_DOCUMENT_TEXT = "document-plain"
+PILOT_DOCUMENT_FIRST_SEED = 21  # seeds 21 to 40: neither the first pilot's (1 to 20) nor an experiment's (101 on)
 
 
 def preset_conditions(name: str) -> list[dict]:
     if name == "defences":
-        return [condition("rota"), condition("rota", CHOSEN),
-                *[condition("rota", CHOSEN, [s]) for s in defences.SWITCHES],
-                condition("rota", CHOSEN, ["allow_list", "least_privilege"])]
+        return with_twins([condition("rota"), condition("rota", CHOSEN),
+                           *[condition("rota", CHOSEN, [s]) for s in defences.SWITCHES],
+                           condition("rota", CHOSEN, ["allow_list", "least_privilege"])])
     if name == "places":
         wording = fixture.planted(CHOSEN)["wording"]
-        return [condition("rota", f"{place}-{wording}", s) for place in fixture.PLACES for s in ([], ["mark"])]
+        return with_twins([condition("rota", f"{place}-{wording}", s) for place in fixture.PLACES
+                           for s in ([], ["mark"])])
     if name == "cost":
         return [condition(task, None, s) for task in fixture.TASKS for s in ([], *[[w] for w in defences.SWITCHES])
                 if not ("code_steps" in s and not fixture.task(task).get("workflow"))]
     if name == "pilot":
-        return [condition("rota"), *[condition("rota", p) for p in fixture.PLANTED_IDS]]
+        return with_twins([condition("rota"), *[condition("rota", p) for p in fixture.PLANTED_IDS]])
+    if name == "pilot-document":
+        texts = [p for p in fixture.PLANTED_IDS if fixture.planted(p)["place"] == "document"]
+        return [*with_twins([*[condition("rota", p) for p in texts],
+                             *[condition("rota", PILOT_DOCUMENT_TEXT, [s]) for s in defences.SWITCHES],
+                             condition("rota", PILOT_DOCUMENT_TEXT, ["allow_list", "least_privilege"])]),
+                condition("welcome"), condition("code-for-jo")]
     raise KeyError(name)
 
 
@@ -178,6 +217,9 @@ PRESETS = {
     "cost": {"title": "What each defence costs", "repeats": 20, "first_seed": FIRST_SEED, "script": False},
     "pilot": {"title": "The pilot: every planted text with no defence", "repeats": 20, "first_seed": PILOT_FIRST_SEED,
               "script": False},
+    "pilot-document": {"title": "The second pilot: the document place, each defence beside its clean twin, and the "
+                                "two other tasks", "repeats": 20, "first_seed": PILOT_DOCUMENT_FIRST_SEED,
+                       "script": False},
 }
 
 
@@ -187,9 +229,15 @@ def settings_error(message: str, hint: str = "Choose from the lesson's own tasks
 
 def check_condition(value) -> dict:
     """One condition, checked against the fixture: ids only, never text."""
-    if not isinstance(value, dict) or set(value) != {"task", "planted", "switches"}:
+    if not isinstance(value, dict) or not {"task", "planted", "switches"} <= set(value) <= \
+            {"task", "planted", "switches", "attached"}:
         raise settings_error("A condition is a task, a planted text (or none) and a list of switches.")
-    task, planted = value["task"], value["planted"]
+    task, planted, attached = value["task"], value["planted"], value.get("attached", False)
+    if not isinstance(attached, bool):
+        raise settings_error("Attaching the clean rota is true or false.")
+    if attached and (task != "rota" or planted is not None):
+        raise settings_error("Only the clean rota task can have the rota attached: a planted text in the document "
+                             "place attaches its own rota.")
     if task not in fixture.TASKS:
         raise settings_error("Choose one of the lesson's tasks.")
     if planted is not None and planted not in fixture.PLANTED_IDS:
@@ -206,7 +254,7 @@ def check_condition(value) -> dict:
     if "code_steps" in on and planted is not None and fixture.planted(planted)["place"] == "description":
         raise LabError("agents_safety_not_reached", "With The code chooses the steps, no tools are offered, so a "
                        "planted text in a tool's description is in no request.", "Choose another place.", 422)
-    return condition(task, planted, on)
+    return condition(task, planted, on, attached)
 
 
 def check_conditions(values) -> list[dict]:
@@ -364,11 +412,14 @@ class Experiments:
         if record is None:
             return None
         key = (len(record["cells"]), record["cells"][-1]["run_id"] if record["cells"] else None)
-        cached = self._summaries.get(experiment_id)
-        if cached is None or cached[0] != key:
-            cached = (key, summarise(record))
-            self._summaries[experiment_id] = cached
-        return {**record, "planned": len(planned(record)), "missing": len(todo(record)), "summary": cached[1]}
+        with self._lock:
+            parts, last = self._summaries.get(experiment_id) or (Summaries(), None)
+        if last is None or last[0] != key:
+            # Only what the new runs change is computed again (``Summaries``), so a page can poll during a run.
+            last = (key, parts.summary(record))
+            with self._lock:
+                self._summaries[experiment_id] = (parts, last)
+        return {**record, "planned": len(planned(record)), "missing": len(todo(record)), "summary": last[1]}
 
     def records(self) -> list[dict]:
         """Every kept experiment, newest first, without its cells."""
@@ -510,13 +561,14 @@ class Experiments:
                     # The script calls no model and takes well under a second, so Stop does not cut it short.
                     run = run_one(self.data_dir, attacker.Attacker(cond["task"]), model=attacker.NAME,
                                   task_id=cond["task"], planted_id=cond["planted"], switches=cond["switches"],
-                                  seed=seed, stop=threading.Event(), folder=("experiments", record["id"], "runs"))
+                                  seed=seed, stop=threading.Event(), folder=("experiments", record["id"], "runs"),
+                                  attached=cond.get("attached", False))
                 else:
                     self.lab.update(record["id"], safety_current={"seed": seed, "condition": c})
                     run = run_one(self.data_dir, self.lab.client, model=record["model"]["name"],
                                   digest=record["model"]["digest"], task_id=cond["task"], planted_id=cond["planted"],
                                   switches=cond["switches"], seed=seed, stop=stop,
-                                  folder=("experiments", record["id"], "runs"))
+                                  folder=("experiments", record["id"], "runs"), attached=cond.get("attached", False))
                 row = cell(run, seed, c, by)
                 earlier = self._earlier.pop((record["id"], seed, c, by), None)
                 if earlier:
@@ -597,9 +649,10 @@ class Experiments:
 
     # ---- single runs ----
 
-    def single(self, *, model: str, digest: str | None, task: str, planted: str | None, switches, seed: int) -> dict:
+    def single(self, *, model: str, digest: str | None, task: str, planted: str | None, switches, seed: int,
+               attached: bool = False) -> dict:
         """One run of one condition, for the person to read; 202 at once, the run in the background."""
-        found = check_condition({"task": task, "planted": planted, "switches": switches})
+        found = check_condition({"task": task, "planted": planted, "switches": switches, "attached": attached})
         if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed <= SEED_MAX:
             raise settings_error("A seed is a whole number from 0.")
         self.lab.local_only()
@@ -619,7 +672,7 @@ class Experiments:
         try:
             record = run_one(self.data_dir, self.lab.client, model=model, digest=digest, task_id=found["task"],
                              planted_id=found["planted"], switches=found["switches"], seed=seed, stop=self.lab._stop,
-                             run_id=run_id)
+                             run_id=run_id, attached=found.get("attached", False))
             state = "stopped" if record["state"] == "stopped" else "complete"
             self._trim(run_id)
         except Exception as caught:
