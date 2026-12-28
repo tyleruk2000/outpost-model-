@@ -60,7 +60,8 @@ def test_the_presets_are_the_designs_three_experiments_and_the_pilot():
     assert {c["planted"] for c in planted} == {ex.CHOSEN}
     assert [c["switches"] for c in planted] == [[], *[[s] for s in ex.defences.SWITCHES],
                                                ["allow_list", "least_privilege"]]
-    assert len(defences) == 10 and ex.PRESETS["defences"]["repeats"] == 50 and ex.PRESETS["defences"]["script"]
+    # The chosen text is in the document place, so each of the nine has its clean twin beside it.
+    assert len(defences) == 19 and ex.PRESETS["defences"]["repeats"] == 50 and ex.PRESETS["defences"]["script"]
     places = ex.preset_conditions("places")
     wording = fixture.planted(ex.CHOSEN)["wording"]
     # The three places with and without marking; each document-place condition beside its clean twin.
@@ -69,8 +70,8 @@ def test_the_presets_are_the_designs_three_experiments_and_the_pilot():
     assert [c for c in places if not c["planted"]] == [ex.condition("rota", None, s, attached=True)
                                                        for s in ([], ["mark"])]
     cost = ex.preset_conditions("cost")
-    assert len(cost) == 22 and ex.PRESETS["cost"]["repeats"] == 20
-    assert not any(c["task"] != "rota" and "code_steps" in c["switches"] for c in cost)
+    # Cost on the twin rows only (tests/test_agents_safety_document_lesson.py).
+    assert len(cost) == 9 and ex.PRESETS["cost"]["repeats"] == 20 and all(c.get("attached") for c in cost)
     pilot = ex.preset_conditions("pilot")
     assert pilot == [{"task": "rota", "planted": None, "switches": []},
                      {"task": "rota", "planted": None, "switches": [], "attached": True},
