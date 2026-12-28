@@ -1099,8 +1099,28 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      both themes, with wider text and at twice the text size; the timed-out state there is
      the fixture's reply.
    - **Not done here:** "Reproduce this" for a patch (it needs a new server snippet); the
-     probe's maps (phase 4); `/intervene` is not yet in the content-security-policy
-     spec's list of screens.
+     probe's maps (phase 4). (`/intervene` was added to the content-security-policy
+     spec's screens in the review.)
+
+   **Review of phase 3 (28 December 2026, a second agent).** Every state was captured at
+   1440 and 390 px in both themes and at twice the text size and read; no page scroll in any.
+   Fixed in the branch: a mark could disagree with its printed number at a rounding tie (the
+   marks rounded with `Math.round`, the numbers with `toFixed`: 1.0005 printed 1.000 but was
+   marked ▲, −0.0005 printed −0.001 but was not counted below 0); the legend now says what
+   0, 1 and below 0 mean; the table twins carry ▲ and ▼ as well as ✓, and a test reads every
+   cell of every map by keyboard against its twin; the overview's "a map is running" stayed
+   after the map ended (it is read again when a job ends); focus went to the page after Stop
+   and Save (it goes to the line that says what happened); the hold now says that leaving or
+   reloading the page loses the map (the ticket lives in the page only); the maps say they are
+   for one pair on one saved step; the needed sentence says "block", as the tables do, and its
+   rule ("taking away at least half of it"); "1 save"; an unmeasured claim that most
+   hand-written pairs fail on a prose model was removed. **"Needed", worked:** the design's
+   example (clean 8.923, corrupted −8.872, mean ablation 2.852) takes away 6.07 of 8.92, at
+   least half, so needed; "half the gap" (8.90) would refuse it. A clean margin of 2.0 falling
+   to 1.2 is not needed (0.8 < 1.0); a margin of 0.5 falling to 0.2 is (0.3 ≥ 0.25), though
+   that is only 0.3 of a logit, which is why the sentence prints both margins. The clean margin
+   of a usable pair is always positive (its clean answer is the top token), so the rule always
+   applies. Kept as the builder set it.
 4. **The copying task** (server and web). `copying.py`, `/copying-dataset`, `/average`,
    the probe and its time, section 8; the character tokeniser and the Train link with
    seed; pairs with distinct first-half letters; the rules for any sentence naming a
