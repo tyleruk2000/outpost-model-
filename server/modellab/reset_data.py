@@ -36,6 +36,7 @@ COLLECTIONS = {
     "model_tree": "Model trees: base, fine-tune, adapter, merged, averaged and quantised copies of fine-tuned lab GPTs, and their measurements",
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
     "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
+    "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, every run's plan and results, and the saved model replies",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
@@ -72,7 +73,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -210,6 +211,10 @@ def _assert_idle(state):
     gateway = getattr(state, "gateway", None)
     if gateway is not None and (gateway.busy() or state.gateway_experiments.running() is not None):
         raise busy()
+    # An evaluation run, or one call being asked again, writes under evaluation/.
+    evaluation = getattr(state, "evaluation", None)
+    if evaluation is not None and evaluation.busy() is not None:
+        raise busy()
     service = state.downloads
     if service is not None:
         with service._lock:
@@ -333,6 +338,8 @@ def reset(body: ResetRequest, request: Request):
             state.classic.reset()
             state.model_tree.reset()
             state.edge.reset()
+            if getattr(state, "evaluation", None) is not None:
+                state.evaluation.reset()
             state.knowledge.reset()
             state.recorder.reset()
             if getattr(state, "gateway", None) is not None:

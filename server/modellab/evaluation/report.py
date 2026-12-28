@@ -50,6 +50,7 @@ are made only for the settings in `focus` and the pair they make, and the optimi
 `simulations` is true; everything else is counts and formulas.
 """
 
+import random
 from dataclasses import asdict
 from itertools import combinations
 
@@ -86,16 +87,19 @@ def _outcome(line: dict, scorer: str) -> str | None:
     return found
 
 
-def _merge(runs, cases_by_id: dict, prompts: dict) -> tuple[list[dict], list[int]]:
+def _merge(runs, cases_by_id: dict, prompts: dict, held_out: bool = True) -> tuple[list[dict], list[int]]:
     """The current scoring lines of the runs, each with its run's settings and its setting id,
     and each run's count of stale lines; for a call in several runs, the later run's line
-    wins unless it did not end `ok` and an earlier one did."""
+    wins unless it did not end `ok` and an earlier one did. Without `held_out`, the lines of
+    cases that are held-out now are left out (neither scored nor counted stale)."""
     calls: dict[tuple, dict] = {}
     stale = []
     for record, lines in runs:
         count = 0
         for line in plans.with_run(record, lines):
             if line.get("kind") != "score":
+                continue
+            if not held_out and plans.held_out_line(line, cases_by_id):
                 continue
             if not plans.current(line, cases_by_id, prompts):
                 count += 1
@@ -109,7 +113,9 @@ def _merge(runs, cases_by_id: dict, prompts: dict) -> tuple[list[dict], list[int
     return list(calls.values()), stale
 
 
-def _run_summary(record: dict, lines: list[dict], stale: int | None = None) -> dict:
+def run_summary(record: dict, lines: list[dict], stale: int | None = None) -> dict:
+    """A run's state and counts for the page: calls held, scored, from the store, sent, the
+    calls that did not end `ok` (named, without outcomes), cut off, overlapped, and `stale`."""
     not_ok = [{k: line.get(k) for k in ("n", "case", "prompt", "model", "seed", "ended")}
               for line in lines if line.get("ended") != "ok"]
     return {"id": record.get("id"), "kind": record.get("kind"), "state": record.get("state"),
@@ -147,21 +153,14 @@ def _unpaired(k1: int, n1: int, k2: int, n2: int) -> dict:
             "excludes_zero": low > 0 or high < 0, "method": "newcombe"}
 
 
-def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), simulations: bool = True,
-                 settings=None) -> dict:
-    """Every figure of the page's sections 2 to 6 and 8 for the scoring runs given.
-
-    `runs` is a list of (record, results lines); a call in several runs is counted once.
-    `settings`, when given, keeps only those setting ids (the finished cases are the ones
-    every kept setting has, so a 10-case first look left out does not shrink the rest).
-    `focus` names up to two setting ids for the resampling pictures and their pair."""
+def _collect(case_set: dict, runs: list, scorer: str, settings, held_out: bool) -> dict:
+    """What the report is made from: each setting's lines, its outcome per case at its first
+    seed and over all its seeds, the settings compared and the finished tuning cases."""
     if scorer not in NUMBER_SCORERS + ("exact-text",):
         raise ValueError(f"the scorer is one of {', '.join(NUMBER_SCORERS)} or exact-text, not {scorer!r}")
-    runs = list(runs)
     cases_by_id = {c["id"]: c for c in case_set.get("cases") or [] if isinstance(c, dict)}
     prompts = {p["id"]: p for p in case_set.get("prompts") or [] if isinstance(p, dict)}
-    by_question = {c["question"].strip(): c["id"] for c in cases_by_id.values()}
-    lines, stale = _merge(runs, cases_by_id, prompts)
+    lines, stale = _merge(runs, cases_by_id, prompts, held_out)
     kept = None if settings is None else set(settings)
 
     grouped: dict[str, list[dict]] = {}
@@ -193,6 +192,30 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
     finished = set.intersection(*(set(c for c in at_first[s] if tuning(c)) for s in comparable)) if comparable else set()
     planned_cases = {c for record, _ in runs for c in record.get("case_ids") or []
                      if c in cases_by_id and tuning(c)}
+    return {"cases_by_id": cases_by_id, "prompts": prompts, "stale": stale, "grouped": grouped,
+            "settings_order": settings_order, "first_seed": first_seed, "at_first": at_first,
+            "over_seeds": over_seeds, "comparable": comparable, "finished": finished,
+            "planned_cases": planned_cases}
+
+
+def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), simulations: bool = True,
+                 settings=None, held_out: bool = True) -> dict:
+    """Every figure of the page's sections 2 to 6 and 8 for the scoring runs given.
+
+    `runs` is a list of (record, results lines); a call in several runs is counted once.
+    `settings`, when given, keeps only those setting ids (the finished cases are the ones
+    every kept setting has, so a 10-case first look left out does not shrink the rest).
+    `focus` names up to two setting ids for the resampling pictures and their pair.
+    Without `held_out` (the page's report, phase 3) no line of a case that is held-out now
+    is read, and there is no `parts["held-out"]` and no `held_out`: a held-out figure is
+    made only by the held-out check, which counts the look."""
+    runs = list(runs)
+    collected = _collect(case_set, runs, scorer, settings, held_out)
+    cases_by_id, prompts, stale = collected["cases_by_id"], collected["prompts"], collected["stale"]
+    grouped, settings_order = collected["grouped"], collected["settings_order"]
+    first_seed, at_first, over_seeds = collected["first_seed"], collected["at_first"], collected["over_seeds"]
+    comparable, finished, planned_cases = collected["comparable"], collected["finished"], collected["planned_cases"]
+    by_question = {c["question"].strip(): c["id"] for c in cases_by_id.values()}
 
     entries = []
     for s in settings_order:
@@ -212,7 +235,7 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
                 disagreements.append({"case": line["case"], "seed": line["seed"], "key": line["key"],
                                       "strict": scores["strict"], "tolerant": scores["tolerant"]})
         parts = {}
-        for part in ("tuning", "held-out"):
+        for part in ("tuning", "held-out") if held_out else ("tuning",):
             chosen = {c: v for c, v in at_first[s].items() if cases_by_id.get(c, {}).get("part") == part}
             parts[part] = _rate(sum(chosen.values()), len(chosen))
         complete = [list(seeds.values()) for c, seeds in sorted(over_seeds[s].items()) if c in finished]
@@ -281,17 +304,48 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
             entry["draws"] = stats.DRAWS
         optimism.append(entry)
 
-    held_out = []
-    for entry in entries:
-        tuning, held = entry["parts"]["tuning"], entry["parts"]["held-out"]
-        if tuning["n"] and held["n"]:
-            held_out.append({"setting": entry["id"], "tuning": tuning, "held_out": held,
-                             "difference": _unpaired(tuning["k"], tuning["n"], held["k"], held["n"])})
+    report = {"scorer": scorer, "text_scorer": "exact-text",
+              "runs": [run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
+              "finished": {"cases": len(finished), "planned": len(planned_cases)},
+              "settings": entries, "pairs": pairs, "optimism": optimism}
+    if held_out:
+        report["held_out"] = []
+        for entry in entries:
+            tuning, held = entry["parts"]["tuning"], entry["parts"]["held-out"]
+            if tuning["n"] and held["n"]:
+                report["held_out"].append({"setting": entry["id"], "tuning": tuning, "held_out": held,
+                                           "difference": _unpaired(tuning["k"], tuning["n"], held["k"], held["n"])})
+    return report
 
-    return {"scorer": scorer, "text_scorer": "exact-text",
-            "runs": [_run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
-            "finished": {"cases": len(finished), "planned": len(planned_cases)},
-            "settings": entries, "pairs": pairs, "optimism": optimism, "held_out": held_out}
+
+def resample_step(case_set: dict, runs, setting: str, draw: int, *, scorer: str = "tolerant") -> dict | None:
+    """One resample of a setting's finished tuning cases, for the page's step-through.
+
+    Draw number `draw` (1 to `stats.DRAWS`) of the very draws `stats.bootstrap_rates` makes
+    for the report's bootstrap (`random.Random(0)`, one `choices` call per draw, over the
+    finished cases in the report's order), so the step's pass rate is one of the 2,000 in
+    the histogram. Each drawn case brings all its seeds' outcomes. None when the setting
+    has no scored line; `shown` false below `stats.BOOTSTRAP_MIN_CASES` cases."""
+    if isinstance(draw, bool) or not isinstance(draw, int) or not 1 <= draw <= stats.DRAWS:
+        raise ValueError(f"draw is 1 to {stats.DRAWS}")
+    collected = _collect(case_set, list(runs), scorer, [setting], held_out=False)
+    if setting not in collected["over_seeds"]:
+        return None
+    over = collected["over_seeds"][setting]
+    ids = [c for c in sorted(over) if c in collected["finished"]]
+    outcomes = {c: list(over[c].values()) for c in ids}  # as `score_report` hands them to the bootstrap
+    base = {"setting": setting, "draw": draw, "draws": stats.DRAWS, "seed": 0, "cases": ids, "outcomes": outcomes}
+    if len(ids) < stats.BOOTSTRAP_MIN_CASES:
+        return {**base, "shown": False, "reason": "too-few", "drawn": None, "right": None, "total": None,
+                "rate": None, "repeats": None}
+    rng = random.Random(0)
+    for _ in range(draw):
+        drawn = rng.choices(range(len(ids)), k=len(ids))
+    picked = [ids[i] for i in drawn]
+    right = sum(sum(outcomes[c]) for c in picked)
+    total = sum(len(outcomes[c]) for c in picked)
+    return {**base, "shown": True, "reason": None, "drawn": picked, "right": right, "total": total,
+            "rate": right / total, "repeats": len(picked) - len(set(picked))}
 
 
 def _repeats(lines: list[dict]) -> tuple[int, int]:
@@ -428,7 +482,7 @@ def judge_report(record: dict, lines: list[dict], judge_prompts: list[dict]) -> 
             if shown["first_both"] == shown["second_both"] == 0:
                 statements.append({"id": "order-unchanged", "prompt": prompt_id, "m": shown["m"]})
 
-    return {"run": _run_summary(record, lines), "model": spec.get("model"), "seeds": seeds,
+    return {"run": run_summary(record, lines), "model": spec.get("model"), "seeds": seeds,
             "temperature": temperature, "chosen": spec.get("chosen"), "prompts": prompts, "wording": wording,
             "order": order, "statements": statements}
 

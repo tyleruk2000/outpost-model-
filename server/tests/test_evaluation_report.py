@@ -291,6 +291,48 @@ def test_the_held_out_cases_are_in_no_comparison_and_in_no_choice():
     assert [x["setting"] for x in found["held_out"]] == ["m|a|0.7"]
 
 
+def test_without_held_out_no_figure_reads_a_held_out_line():
+    """The page's report (phase 3): the held-out cases' lines are not read at all, so no
+    count, scorer table, disagreement or repeat holds a held-out outcome; the held-out
+    figures are made only by the held-out check, which counts the look."""
+    lines = [line("m", "a", case, 1, outcome(i % 2 == 0)) for i, case in enumerate(TUNING)]
+    held = [line("m", "a", case, 1, "right", strict="no-answer") for case in HELD]
+    tuning_only = report.score_report(SET, [run(lines)])
+    hidden = report.score_report(SET, [run(lines + held)], held_out=False)
+    assert "held_out" not in hidden and set(hidden["settings"][0]["parts"]) == {"tuning"}
+    for name in ("scorers", "disagreements", "calls", "scored", "repeats", "rate", "variance"):
+        assert hidden["settings"][0][name] == tuning_only["settings"][0][name], name
+    assert hidden["runs"][0]["stale"] == 0 and hidden["runs"][0]["held"] == 140  # calls counted, never scored
+    shown = report.score_report(SET, [run(lines + held)])
+    assert shown["settings"][0]["parts"]["held-out"]["k"] == 100 and len(shown["held_out"]) == 1
+
+
+def test_one_resample_is_one_of_the_bootstraps_own_draws():
+    lines = two_settings(lambda i, s: i % 3 != 0, lambda i, s: i % 2 == 0, seeds=(1, 2))
+    runs = [run(lines)]
+    boot = report.score_report(SET, runs, focus=("m|a|0.7",))["settings"][0]["bootstrap"]["rates"]
+    steps = [report.resample_step(SET, runs, "m|a|0.7", d) for d in range(1, 21)]
+    assert all(step["shown"] and len(step["drawn"]) == 40 and step["total"] == 80 for step in steps)
+    assert all(step["cases"] == TUNING and step["outcomes"]["t001"] == [False, False] for step in steps)
+    # The same draws as `stats.bootstrap_rates`: replayed here by hand from random.Random(0).
+    import random
+    rng = random.Random(0)
+    rights = [2 if i % 3 != 0 else 0 for i in range(40)]
+    for step in steps:
+        drawn = rng.choices(range(40), k=40)
+        assert step["drawn"] == [TUNING[i] for i in drawn]
+        assert step["rate"] == sum(rights[i] for i in drawn) / 80 == step["right"] / step["total"]
+        assert round(step["rate"], 6) in boot
+        assert step["repeats"] == 40 - len(set(drawn))
+    assert report.resample_step(SET, runs, "m|a|0.7", 1) == steps[0]  # the same on every call
+    few = report.resample_step(SET, [run(two_settings(lambda i, s: True, lambda i, s: True, cases=TUNING[:6]))],
+                               "m|a|0.7", 1)
+    assert few["shown"] is False and few["reason"] == "too-few" and few["drawn"] is None
+    assert report.resample_step(SET, runs, "nobody|a|0.7", 1) is None
+    with pytest.raises(ValueError):
+        report.resample_step(SET, runs, "m|a|0.7", 2001)
+
+
 def test_a_stopped_runs_resampling_pictures_are_on_its_finished_cases():
     lines = two_settings(lambda i, s: i % 2 == 0, lambda i, s: i % 3 == 0, seeds=(1, 2))
     lines = lines[:80] + lines[80:110]  # seed 1 whole, seed 2 on 15 cases
