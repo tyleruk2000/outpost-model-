@@ -7,6 +7,7 @@ import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { InterventionScreen } from "./InterventionScreen";
+import copying from "./copyingFixture.json";
 import fixture from "./interventionsFixture.json";
 
 // Every reply below the runs list is the server's own (server/tests/test_interventions_fixture.py),
@@ -22,7 +23,7 @@ const manifest = {
   run_id: RUN, step: source.step, revision: source.revision, kind: "gpt", format: "checkpoint", file_bytes: 1,
   architecture: fixture.check.architecture, settings: {}, tokeniser: { id: "t", ...fixture.check.tokeniser }, capabilities: [],
 };
-const sources = Object.fromEntries(["pair_checks", "patch_hooks", "restored_share"]
+const sources = Object.fromEntries(["pair_checks", "patch_hooks", "restored_share", "linear_probe"]
   .map(name => [`/api/source/${name}`, { body: { name, title: name, file: "server/modellab/interventions/hooks.py", start_line: 1, code: "x = 1" } }]));
 const ready = fixture.job_ready;
 
@@ -35,6 +36,7 @@ function mount(routes: Replies = {}, path = "/intervene") {
     "/api/interventions/overview": { body: fixture.overview_empty },
     "/api/interventions/records": { body: { maps: [], kept: fixture.overview_empty.kept } },
     "POST /api/interventions/check": { body: fixture.check },
+    [`/api/interventions/copying?run_id=${RUN}`]: { body: copying.copying_other },
     ...routes,
   });
   renderWithApp(<Routes><Route path="/intervene" element={<InterventionScreen />} /></Routes>, { path });
@@ -119,7 +121,7 @@ it("checks a usable pair, draws the three runs, patches every place, follows a c
 
   await user.click(screen.getByRole("button", { name: "Patch every place" }));
   expect(await screen.findByRole("button", { name: "Stop" })).toBeInTheDocument();
-  expect(await screen.findByText(/^0 of 92 patched runs; now the residual stream · 0\.3 s of at most 75 s\./)).toBeInTheDocument();
+  expect(await screen.findByText(new RegExp(`^0 of 92 patched runs; now the residual stream · ${fixture.job_running.elapsed_seconds.toFixed(1).replace(".", "\\.")} s of at most 75 s\\.`))).toBeInTheDocument();
 
   // Ready: the maps, the hold for Save in words, and the patched run following the default cell.
   expect(await screen.findByRole("heading", { name: "Residual stream" }, { timeout: 3000 })).toBeInTheDocument();

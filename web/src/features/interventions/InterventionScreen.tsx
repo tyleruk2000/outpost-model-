@@ -1,9 +1,9 @@
 /**
- * Swap one activation (`/intervene`, lab-asr.5 phase 3): run a saved GPT on two prompts that
- * differ in one fact, then run the second again with one vector copied in from the first,
- * place by place, and see where the answer comes back. Sections 1 to 7 and 9 of the design
- * (`docs/superpowers/specs/2026-12-28-intervening-in-a-model-lesson-design.md`); the copying
- * task (section 8) and the recorded example are later phases.
+ * Swap one activation (`/intervene`, lab-asr.5 phases 3 and 4): run a saved GPT on two prompts
+ * that differ in one fact, then run the second again with one vector copied in from the first,
+ * place by place, and see where the answer comes back. Sections 1 to 9 of the design
+ * (`docs/superpowers/specs/2026-12-28-intervening-in-a-model-lesson-design.md`), with the
+ * copying task as section 8 (`CopyingTask`); the recorded example is a later phase.
  *
  * Opening the screen reads the runs, the overview and the saved maps only. Choosing a saved
  * step reads its identity (the microscope's `model-state`); a check, a search and a map each
@@ -18,6 +18,7 @@ import { readOnlyRunsQuery } from "../../api/queries";
 import { shortId } from "../../api/runQueries";
 import type { RunInfo } from "../../api/types";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
+import { ReproduceThis } from "../../components/ReproduceThis";
 import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
@@ -29,6 +30,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { BUSY_RETRY_DELAYS_MS, observeStep } from "../microscope/index.modelState";
 import { savedChoices } from "../runs";
 import { AblationCompare } from "./AblationCompare";
+import { CopyingTask } from "./CopyingTask";
 import { DiffersOrMatters } from "./DiffersOrMatters";
 import {
   checkPair, hasMaps, isFinished, overviewQuery, recordPath, recordQuery, recordsQuery, suggestCorrupted, useMapJob,
@@ -36,6 +38,7 @@ import {
 } from "./interventionsApi";
 import { PairChecks } from "./PairChecks";
 import { PatchMaps } from "./PatchMaps";
+import { patchRequest } from "./reproducePatch";
 import { RunsFlow } from "./RunsFlow";
 import { three } from "./sentences";
 import type { Site } from "./threeRunsFlow";
@@ -409,6 +412,8 @@ export function InterventionScreen() {
         {job.status && <Keeping status={job.status} saving={job.saving} onSave={save} />}
         {view === "saved" && savedSummary && shown === saved.record.data && <p role="status">Showing the saved map made {when(savedSummary.made_at)}.{mapResult ? " " : ""}{mapResult && <button type="button" className="button button--small" data-no-explain="view" onClick={() => setView("job")}>Show the map just drawn</button>}</p>}
         {shown ? <PatchMaps result={shown} site={site} onSelect={setSite} /> : <p>No map yet. The maps appear here when one finishes, or when you open a saved map below.</p>}
+        {shown && <ReproduceThis name="patch" label="Reproduce the chosen cell in Python" request={patchRequest(shown, site)}
+          emptyReason="Choose a cell of a map above: the program copies that one vector and prints its margins and restored share." />}
       </Section>
 
       <Section id="intervene-differs" number={6} title="It differs here, but does it matter here?">
@@ -419,7 +424,12 @@ export function InterventionScreen() {
         {shown ? <AblationCompare result={shown} /> : <p>Drawn from a finished map.</p>}
       </Section>
 
-      <Section id="intervene-read" number={8} title="Read it">
+      <Section id="intervene-copying" number={8} title="A task the lab writes: copying">
+        <CopyingTask runId={run?.id} pinned={pinned} overview={overview.data} mapRunning={job.running}
+          setPair={setPair} />
+      </Section>
+
+      <Section id="intervene-read" number={9} title="Read it">
         <h3>Saved maps</h3>
         <SavedMaps chosen={savedId} runs={runsQuery.data ?? []} onOpen={id => { update({ map: id }); setView(id ? "saved" : "job"); }} />
         {savedSummary && saved.needs && <Explained id="interventions.saved.confirm_private">{control => <label className="intervene-check"><input {...control} type="checkbox" checked={saved.confirmed} onChange={event => saved.setConfirmed(event.target.checked)} />Open this private map</label>}</Explained>}
@@ -430,6 +440,7 @@ export function InterventionScreen() {
         <CodeExcerpt name="pair_checks" disclosureTitle="Checking that a pair of prompts can be patched" />
         <CodeExcerpt name="patch_hooks" disclosureTitle="Copying one activation from one run into another" />
         <CodeExcerpt name="restored_share" disclosureTitle="How much of the clean answer a patch brings back" />
+        <CodeExcerpt name="linear_probe" disclosureTitle="Training a linear probe to read a letter from activations" />
       </Section>
     </div>
   </Page>;

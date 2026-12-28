@@ -484,6 +484,14 @@ Source: Unicode Standard Annex #44, Unicode Character Database, General_Category
 
 A reading that lines up with an answer, against an intervention that changes it. A difference between two runs' activations, or a probe that reads a fact from them, is a reading: it shows the fact can be found there, not that the answer uses it. Copying an activation from one run into the other is an intervention: if the answer changes, the answer depended on that activation for that input. On Swap one activation the two are drawn side by side.
 
+### Copying task
+
+A text the lab writes for Swap one activation (`server/modellab/interventions/copying.py`): each of its 20,000 lines is some different random letters, a bar and the same letters again, so the second half can be predicted only from the first. The fixed form has 8 letters on every line; the varying form 4 to 12. Because the lab also writes the pairs of prompts, a position means the same in every pair and a map can be averaged over many pairs. The lab recognises a run trained on it from the run's own record of its dataset, and checks that text against the one it writes.
+
+### Linear probe
+
+A small classifier, one weight matrix and a bias, trained to name a fact from a model's activations at one site. On Swap one activation a probe at every site of the residual stream names the changed letter of a copying-task prompt; it is trained on one set of prompts and scored on others, beside a control trained on shuffled labels. A probe that names the fact shows it is linearly readable there, not that the model uses it there.
+
 ### Cosine similarity
 
 How alike two nonzero vectors’ directions are: 1 for the same, 0 for

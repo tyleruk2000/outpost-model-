@@ -116,7 +116,8 @@ export type ExcerptName =
   | "edge_ladder"
   | "patch_hooks"
   | "restored_share"
-  | "pair_checks";
+  | "pair_checks"
+  | "linear_probe";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

@@ -22,6 +22,9 @@ export interface Limits {
   max_multiply_adds: number;
   max_archive_bytes: number;
   deadline_seconds: number;
+  /** "Average over 50 pairs" has a time limit of its own. */
+  average_deadline_seconds: number;
+  average_pairs: number;
   check_deadline_seconds: number;
   ready_seconds: number;
   differs: number;
@@ -157,6 +160,101 @@ export interface MapResult extends CheckReply {
   };
 }
 
+/** A run trained on the lab's copying text, as the server reads it from the run's own record. */
+export interface CopyingRun {
+  form: "fixed" | "varying";
+  seed: number;
+  lines: number;
+  dataset_id: string | null;
+  suggested_steps: number;
+}
+
+export interface WrittenPairText {
+  clean: string;
+  corrupted: string;
+  clean_answer: string;
+  corrupted_answer: string;
+  seed: number;
+  changed: number;
+}
+
+/** `GET /copying?run_id=…`: whether the run was trained on the copying text, and the pair the lab writes. */
+export interface CopyingReply {
+  copying: CopyingRun | null;
+  pair: WrittenPairText;
+  pairs: number;
+  min_usable: number;
+}
+
+/** `POST /copying-dataset`: the dataset and character tokeniser made (or found again). */
+export interface CopyingDataset {
+  form: "fixed" | "varying";
+  seed: number;
+  lines: number;
+  bytes: number;
+  title: string;
+  dataset_id: string;
+  tokeniser_id: string;
+  vocab_size: number;
+  made: boolean;
+  steps: number;
+}
+
+/** One averaged map: each cell's mean, 10th and 90th percentile over the usable written pairs; null under the minimum. */
+export interface AveragedTable {
+  kind: "resid" | "heads";
+  rows: string[];
+  columns: string[];
+  mean: number[][] | null;
+  p10: number[][] | null;
+  p90: number[][] | null;
+}
+
+export interface WrittenPairResult {
+  clean: string;
+  corrupted: string;
+  answers: string[];
+  usable: boolean;
+  failed: string[];
+  gap: number | null;
+}
+
+export interface ProbeResult {
+  accuracy: number[][];
+  control: number[][];
+  chance: number;
+  label_position: number;
+  train: { pairs: number; seed: number };
+  test: { pairs: number; seed: number };
+  steps: number;
+  learning_rate: number;
+  probe_seed: number;
+  control_kind: string;
+  seconds: number;
+  position_labels: string[];
+  rows: string[];
+}
+
+/** "Average over 50 pairs" (`POST /average`): the job's result. */
+export interface AverageResult {
+  source: Source;
+  architecture: SavedArchitecture;
+  tokeniser: { type: string; sha256: string };
+  copying: CopyingRun;
+  average: {
+    seed: number;
+    pairs: number;
+    usable: number;
+    min_usable: number;
+    written: WrittenPairResult[];
+    position_labels: string[];
+    resid: AveragedTable;
+    heads: AveragedTable;
+  };
+  probe: ProbeResult;
+  conditions: MapResult["conditions"];
+}
+
 export interface SavedSummary {
   id: string;
   made_at: string;
@@ -191,8 +289,8 @@ export interface JobStatus {
   load_at_end?: number;
   cores?: number | null;
   error?: { code: string; message: string; hint: string | null };
-  /** Ready or saved: the map, or a refused pair's checks (with no `maps`). */
-  result?: MapResult | CheckReply;
+  /** Ready or saved: the map, a refused pair's checks (with no `maps`), or an average over written pairs. */
+  result?: MapResult | CheckReply | AverageResult;
   record?: SavedSummary;
 }
 
@@ -255,6 +353,27 @@ export function hasMaps(result: JobStatus["result"]): result is MapResult {
   return !!result && "maps" in result;
 }
 
+export function hasAverage(result: JobStatus["result"]): result is AverageResult {
+  return !!result && "average" in result;
+}
+
+export function copyingQuery(runId: string) {
+  return {
+    queryKey: ["interventions", "copying", runId] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CopyingReply>(`${BASE}/copying?run_id=${encodeURIComponent(runId)}`, { signal }),
+  };
+}
+
+export function makeCopyingDataset(form: CopyingRun["form"], seed: number): Promise<CopyingDataset> {
+  return api.post<CopyingDataset>(`${BASE}/copying-dataset`, { form, seed });
+}
+
+/** Train's form, filled in from the address (`TrainForm.tsx` reads every field it names). */
+export function trainAddress(made: Pick<CopyingDataset, "dataset_id" | "tokeniser_id" | "steps" | "seed">): string {
+  const params = new URLSearchParams({ dataset_id: made.dataset_id, tokeniser_id: made.tokeniser_id, steps: String(made.steps), seed: String(made.seed) });
+  return `/train?${params.toString()}`;
+}
+
 const FINISHED: ReadonlySet<JobState> = new Set(["ready", "saved", "stopped", "failed", "timed_out"]);
 export const isFinished = (state: JobState) => FINISHED.has(state);
 
@@ -292,7 +411,12 @@ export function useMapJob() {
     }
   }
 
-  async function start(pinned: Pinned, pair: PairInput) {
+  /** Draw the maps of one pair (`POST /start`). */
+  const start = (pinned: Pinned, pair: PairInput) => begin("start", pairBody(pinned, pair));
+  /** Average over the lab's written pairs on a copying-task run, and train the probe (`POST /average`). */
+  const startAverage = (pinned: Pinned) => begin("average", pinned);
+
+  async function begin(path: "start" | "average", body: object) {
     if (starting || (status && !isFinished(status.state))) return;
     work.current?.abort();
     clearTimeout(timer.current);
@@ -300,7 +424,7 @@ export function useMapJob() {
     work.current = controller;
     setStarting(true); setStatus(undefined); setError(undefined); ticket.current = "";
     try {
-      const first = await api.post<JobStatus>(`${BASE}/start`, pairBody(pinned, pair), { signal: controller.signal });
+      const first = await api.post<JobStatus>(`${BASE}/${path}`, body, { signal: controller.signal });
       if (controller.signal.aborted) return;
       ticket.current = first.ticket;
       setStatus(first);
@@ -336,7 +460,7 @@ export function useMapJob() {
 
   const running = starting || (!!status && !isFinished(status.state));
   return {
-    status, error, starting, saving, running, start, stop: () => void read("cancel"), save, reset,
+    status, error, starting, saving, running, start, startAverage, stop: () => void read("cancel"), save, reset,
     /** Read the status again after a failed read. */
     retry: () => { setError(undefined); void read("status"); },
   };
