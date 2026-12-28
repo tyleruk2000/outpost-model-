@@ -858,8 +858,11 @@ against a stand-in Ollama).
      progress, whose short list of live steps stays. No change to `components/processFlow/`.
    - *The pair.* The opened run's partner is a saved run by the other method with the same
      task, model, server, settings and seed, not running: one from the same batch first (a
-     batch of both runs each seed by both), else the newest; the run list has no digest, so a
-     partner whose record has another digest is not drawn. Lanes are tool calls first, code mode
+     batch of both runs each seed by both), else the newest; what the run list does not hold is
+     checked on the partner's record (`partnerDiffers`: the model's digest, the question, the tools
+     listed, the server's version), and a partner that differs is named and not drawn (review).
+     A drawn pair says what it was matched on and that one pair's times do not show which method
+     is faster; a partner from another batch, that its times depend on the computer's load then. Lanes are tool calls first, code mode
      second; only "List the server's tools" shares an id, so both lanes start on the same row
      and the one with fewer round trips ends sooner. A sentence above says whether the two are
      from one batch, or that no partner exists yet ("run Both"). Each lane's total: model calls,
@@ -870,7 +873,8 @@ against a stand-in Ollama).
      each tool request with the host's verdict and its `tools/call` exchange's time, those of
      one reply side by side under the call (as the Patterns tab); code mode: each program round
      (its state in the interpreter's words, its time) and then **one box for the tool calls the
-     program made**, with how many (`rounds`) and their exchanges' times added up (worked out),
+     program made**, with how many in its note ("5 calls: ..."; not `rounds`, whose "Ran 5 times"
+     read as one call run five times, review) and their exchanges' times added up (worked out),
      the tools named in its note. A box per program call would put five boxes side by side in
      the code-mode lane and make the pair scroll sideways at 1440 px; and they went to the
      program, not to the model, which the arrow words say ("its tool calls", "only what it
@@ -921,7 +925,8 @@ against a stand-in Ollama).
    builds and "Not reached" after a failure or cancel, their arrows not taken. A failed stage
    carries the server's error message; a cancelled one "Cancel was pressed while it ran"; an
    interrupted one "The lab stopped while it ran; no end was recorded". Total: elapsed time
-   and the saved record files' size. No end box. A dataset with no report draws nothing.
+   and the saved record files' size. No end box. A dataset with no report draws nothing; its report's words say there are no stage
+   times to draw (review).
    Live: only while the dataset is building, the page listens to `dataset.progress` for that
    dataset and reads the dataset again when the event's stage changes (progress within one
    stage reads nothing); the ready and failed events already read it. Ids are the stage

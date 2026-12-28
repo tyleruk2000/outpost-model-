@@ -56,7 +56,7 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
   return <section className="section build-report" aria-labelledby="dataset-build-report">
     <h2 className="section__title" id="dataset-build-report">Build report</h2>
     <p>Making a dataset prepares examples; it does not train a model. This report connects that preparation to time, working memory and saved files.</p>
-    {!report ? <p role="status">No build measurements were recorded for this dataset. Older builds and attempts that stop before measurement begins have no report. The lab cannot recreate their past CPU or memory use.</p> : <>
+    {!report ? <p role="status">No build measurements were recorded for this dataset. Older builds and attempts that stop before measurement begins have no report, so there are no stage times to draw. The lab cannot recreate their past stage times, CPU or memory use.</p> : <>
       <p><strong>{report.outcome === "ready" ? "Preparation complete" : report.outcome === "building" ? "Preparation in progress" : report.outcome === "cancelled" ? "Preparation cancelled" : report.outcome === "interrupted" ? "Preparation interrupted" : "Preparation failed"}</strong>
         {" · "}{report.processor === "spark" ? "Spark" : "Python"}{" · "}Started {formatDate(report.started_at)}</p>
       {report.outcome === "interrupted" && <p>{report.wall_ms === null

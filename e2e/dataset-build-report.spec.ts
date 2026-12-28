@@ -10,6 +10,8 @@ import { noPageOverflow } from "./helpers/layout";
 // The exact samples table keeps six significant figures; every other reading is written with formatReading.
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
 const format = (exact: boolean) => exact ? numbers.format : formatReading;
+// The flow's detail writes an offset in ms below a second, as its boxes do (BuildStagesFlow.tsx).
+const offset = (ms: number) => ms < 1000 ? `${formatReading(ms)} ms` : `${formatReading(ms / 1000)} s`;
 const seconds = (ms: number | null, exact = false) => ms === null ? "Unavailable" : `${format(exact)(ms / 1000)} s`;
 const memory = (bytes: number | null, exact = false) => bytes === null ? "Unavailable" : `${format(exact)(bytes / 1024 ** 2)} MiB`;
 const percentage = (value: number | null, exact = false) => value === null ? "Unavailable" : `${format(exact)(value)}%`;
@@ -107,7 +109,7 @@ test("reads a real dataset build report by keyboard and matches its saved measur
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(flow.getByRole("button", { name: /^Code\. Extract, clean and split\. Done\. time: / })).toHaveAttribute("aria-pressed", "true");
-  await expect(report.getByRole("region", { name: "Details of Extract, clean and split" })).toContainText(`ended after ${seconds(evidence.stages[1]!.end_ms)}`);
+  await expect(report.getByRole("region", { name: "Details of Extract, clean and split" })).toContainText(`ended after ${offset(evidence.stages[1]!.end_ms!)}`);
   await flowFits(page, "a finished build's stages");
   await page.setViewportSize({ width: 1440, height: 1040 });
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { Route, Routes } from "react-router";
 import type { DatasetInfo } from "../../api/types";
+import { formatReading } from "../../components/format";
 import { renderWithApp } from "../../test/render";
 import { eventSources, fakeEventSource, fakeFetch } from "../../test/fakes";
 import { BuildReport } from "./BuildReport";
@@ -29,6 +30,9 @@ const report = {
 it("does not invent historical resource measurements for older datasets", () => {
   renderWithApp(<BuildReport dataset={dataset} />);
   expect(screen.getByText(/No build measurements were recorded/)).toBeVisible();
+  // No drawing of its stages, and the page says why in words.
+  expect(screen.getByText(/so there are no stage times to draw/)).toBeVisible();
+  expect(screen.queryByRole("group", { name: /^The stages of this build: / })).not.toBeInTheDocument();
   expect(screen.queryByRole("table", { name: "Recorded resource samples" })).not.toBeInTheDocument();
 });
 
@@ -139,6 +143,17 @@ it("draws a refused build's failed stage with the server's words, and saving not
   const read = within(flow).getByRole("button", { name: /^Code\. Extract, clean and split\. Failed\. The fixture's reader refused the input\./ });
   expect(read).toHaveAttribute("aria-pressed", "true");
   expect(within(flow).getByRole("button", { name: /^Code\. Save records\. Not reached\./ })).toBeVisible();
+});
+
+it("a cancelled build's stopped stage: no end was recorded (not \"yet\"), its offsets in ms below a second", async () => {
+  const cancelled = flowFixture.cancelled as unknown as DatasetInfo;
+  fakeFetch({ [`/api/datasets/${cancelled.id}`]: { body: cancelled } });
+  detail(cancelled.id);
+  const flow = await screen.findByRole("group", { name: /^The stages of this build: / });
+  expect(within(flow).getByRole("button", { name: /^Code\. Extract, clean and split\. Stopped\. Cancel was pressed while it ran\./ })).toHaveAttribute("aria-pressed", "true");
+  const start = cancelled.build_report!.stages[1]!.start_ms;
+  expect(start).toBeLessThan(1000);
+  expect(screen.getByText(new RegExp(`^Started ${formatReading(start).replace(".", "\\.")} ms after the build began; no end was recorded\\.$`))).toBeVisible();
 });
 
 it("follows a build going now: each move of its progress to another stage reads the dataset again, and the boxes stay put", async () => {

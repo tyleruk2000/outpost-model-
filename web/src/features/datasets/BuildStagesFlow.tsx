@@ -15,7 +15,8 @@ import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { buildFlow } from "./buildFlow";
 import { type BuildStage, stageWhat } from "./buildStages";
 
-const seconds = (ms: number) => `${formatReading(ms / 1000)} s`;
+/** An offset on the build's clock: in ms below a second (as the boxes), so 0.15 ms is not "0.000146 s". */
+const offset = (ms: number) => ms < 1000 ? `${formatReading(ms)} ms` : `${formatReading(ms / 1000)} s`;
 
 /** While a build goes: read the dataset again each time its progress moves to another stage. Mounted only then. */
 function FollowBuild({ id }: { id: string }) {
@@ -41,7 +42,8 @@ export function BuildStagesFlow({ dataset }: { dataset: DatasetInfo }) {
       const stage = report.stages.find(s => s.stage === node.id);
       return <>
         <p className="section__note">{stageWhat(node.id as BuildStage, report.processor)}</p>
-        {stage ? <p className="section__note">Started {seconds(stage.start_ms)} after the build began; {stage.end_ms == null ? "no end recorded yet" : `ended after ${seconds(stage.end_ms)}`}.</p>
+        {stage ? <p className="section__note">Started {offset(stage.start_ms)} after the build began; {stage.end_ms != null ? `ended after ${offset(stage.end_ms)}`
+          : building ? "no end recorded yet" : "no end was recorded"}.</p>
           : <p className="section__note">{building ? "Not started yet: the code runs it after the stages above." : "Not reached: the build ended before it."}</p>}
       </>;
     }} /></>;

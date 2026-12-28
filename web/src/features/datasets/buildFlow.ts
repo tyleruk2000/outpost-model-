@@ -58,5 +58,5 @@ export function buildFlow(dataset: DatasetInfo): FlowRecord | null {
   const source = `Build attempt ${report.attempt_id.slice(0, 8)} of “${dataset.name}”, from its saved report${live
     ? ", read again each time the build’s progress moves to another stage" : ""}`;
   return { mode: live ? "live" : "recorded", source, nodes, edges, ...(total.length ? { total } : {}),
-    ...(live ? { note: "A stage’s time is recorded when the next one starts; the stages to come are the ones the code runs next" } : {}) };
+    ...(live ? { note: "A stage’s time is recorded when the next one starts or the build ends; the stages to come are the ones the code runs next" } : {}) };
 }
