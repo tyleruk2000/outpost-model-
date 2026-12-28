@@ -391,7 +391,7 @@ labelled Explore links to follow a prompt's calculation through the model.
 Open a run's **Timeline** in **Runs** and choose **Follow the next-token chances**.
 The panel takes the five likeliest next tokens after the attention prompt at the
 last saved step, then reads those same tokens' chances at every saved step. Move the
-step control to see the table for that step; every other token's share is beside them.
+step control to see the table for that step; its last row is every other token's share.
 
 ![The run timeline's step control at step 30 of 0 to 60, with the five tokens likeliest at step 60 and their chances at every saved step](docs/screenshots/timeline-chances-1440-light.png)
 
