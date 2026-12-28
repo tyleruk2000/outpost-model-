@@ -85,6 +85,7 @@ const GATEWAY_NEEDS = "Ollama with two installed models, for a new request. The 
 const SAFETY_NEEDS = "Ollama with an installed model that offers tool calling, for a new run. The recorded pilot and the scripted attacker need nothing.";
 const DISTIL_NEEDS = "Ollama with qwen3:1.7b, for a new set. The recorded run, saved sets and students open without it.";
 const DISTIL_GUIDE = (anchor: string, label: string): PatternLink => ({ label, href: guideHref("docs/concepts/distillation.md", anchor) });
+const EVALUATION_GUIDE = (anchor: string, label: string): PatternLink => ({ label, href: guideHref("docs/concepts/evaluation.md", anchor) });
 const PRICING = { label: "Anthropic API pricing", href: "https://platform.claude.com/docs/en/about-claude/pricing" };
 
 export const patterns: Pattern[] = [
@@ -139,6 +140,24 @@ export const patterns: Pattern[] = [
     scale: "A case set holds recorded Outpost requests replayed byte for byte to models on this computer, one model at a time.",
     flow: ["Freeze the cases", "Send each to every model", "Time and grade each reply", "Compare"],
     latest: "outpost_comparison",
+  },
+  {
+    id: "scored-test-set",
+    name: "Test set scored by code, with intervals",
+    term: "Test set",
+    plain: "Write down cases with checkable answers, score every reply by a rule in code, and give each pass rate with the range it could move in.",
+    problem: "A change that looks better on the few replies you read may be luck, or a change in how the replies were read.",
+    tradeOff: "Telling a small difference apart needs many cases and many model calls; a held-out part can be looked at only once before it becomes tuning data.",
+    watch: "The scorer is part of the result: in the design's one measurement the same 40 replies passed 4, 12 or 40 times by three reasonable rules.",
+    status: "runs",
+    where: [{ label: "Evaluation lab", href: "/evaluation" }],
+    needs: "Ollama with an installed chat model, for a new run. The cases, plans and saved runs open without it.",
+    measures: "Each reply's outcome by four code scorers, each setting's pass rate with its 95% interval, paired comparisons on the same cases, the cases a difference needs, a judge model's agreement with the code, and a count of looks at the held-out cases.",
+    code: ["server/modellab/evaluation/stats.py", "server/modellab/evaluation/scorers.py", "server/modellab/evaluation/looks.py"],
+    manual: EVALUATION_GUIDE("what-an-interval-says", "Is it better? What an interval says"),
+    scale: "One generated task with exact answers, up to 200 cases and 2,000 calls a run to the local models, one call at a time.",
+    flow: ["Write the cases", "Score each reply in code", "Count and give an interval", "Compare on the same cases", "Look once at the held-out part"],
+    noLatest: "Not gathered here: the Evaluation lab shows each set's runs and their reports.",
   },
   {
     id: "rag",

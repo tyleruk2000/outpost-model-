@@ -72,6 +72,16 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: For each reply: time to the first byte and total time on the lab’s clock, request and reply sizes, and a grade.
 - In the lab: A case set holds recorded Outpost requests replayed byte for byte to models on this computer, one model at a time.
 
+### Test set scored by code, with intervals
+
+**Runs here.** Write down cases with checkable answers, score every reply by a rule in code, and give each pass rate with the range it could move in.
+
+- Real-world name: Test set.
+- Where: Evaluation lab (`/evaluation`).
+- Needs: Ollama with an installed chat model, for a new run. The cases, plans and saved runs open without it.
+- Measures: Each reply's outcome by four code scorers, each setting's pass rate with its 95% interval, paired comparisons on the same cases, the cases a difference needs, a judge model's agreement with the code, and a count of looks at the held-out cases.
+- In the lab: One generated task with exact answers, up to 200 cases and 2,000 calls a run to the local models, one call at a time. See [Is it better?](concepts/evaluation.md).
+
 ### Retrieval before generation
 
 **Runs here.** Look up passages that might hold the answer, then give them to the model with the question.

@@ -203,6 +203,14 @@ under the recorded setup. The Morrow evaluation instead measures
 whether the app answered a particular question from its evidence.
 [Recorded Model lab experiments and repeat steps](../experiments.md)
 
+**Try in this lab.** Open the
+[Evaluation lab](http://127.0.0.1:8321/evaluation) to do the steps above on
+generated garden problems with exact answers: tuning and held-out cases, a
+reply scored by several code rules side by side, each pass rate with its
+interval, paired outcomes on the same cases, a judge model checked against
+the code, and one counted look at the held-out cases.
+[Is it better? Scoring a model on a test set](../concepts/evaluation.md)
+
 **Run outside the lab.** Outpost has a separate answers evaluator and a
 source file of labelled questions. In a prepared local Outpost checkout
 with its dependencies installed, start local Ollama with a chat model
