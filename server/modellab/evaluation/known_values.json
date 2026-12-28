@@ -1,0 +1,90 @@
+{
+  "about": "Known values for the shared statistics (modellab/evaluation/stats.py), worked by hand or by the design review of 28 December 2026 and checked by server/tests/test_evaluation_stats.py; the rows for 3 of 10, McNemar 9 against 2 and the paired tables 9 and 2 of 40 and 7 and 2 of 40 were added by the phase 1 review, worked a third way (Wilson by bisection on the score test, the exact p as fractions, Bonett and Price in fractions). This file is the source: server/tests/test_pass_rate_known_values.py copies it to web/src/components/passRateKnownValues.json (MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES=1) and fails when the copy differs. Rates and interval ends are given to four places; tolerance is the largest difference a test allows from them. The golden entries pin the module's own seeded draws, so a change to the draw order shows.",
+  "v": 1,
+  "z95": 1.959963984540054,
+  "min_n": 5,
+  "tolerance": 0.00005,
+  "wilson": [
+    {"k": 5, "n": 5, "low": 0.5655, "high": 1.0},
+    {"k": 3, "n": 5, "low": 0.2307, "high": 0.8824},
+    {"k": 1, "n": 5, "low": 0.0362, "high": 0.6245},
+    {"k": 0, "n": 5, "low": 0.0, "high": 0.4345},
+    {"k": 0, "n": 20, "low": 0.0, "high": 0.1611},
+    {"k": 20, "n": 20, "low": 0.8389, "high": 1.0},
+    {"k": 21, "n": 40, "low": 0.3750, "high": 0.6706},
+    {"k": 146, "n": 200, "low": 0.6646, "high": 0.7868},
+    {"k": 3, "n": 10, "low": 0.1078, "high": 0.6032},
+    {"k": 0, "n": 1, "low": 0.0, "high": 0.7935},
+    {"k": 1, "n": 1, "low": 0.2065, "high": 1.0}
+  ],
+  "rate": [
+    {"k": 21, "n": 40, "unit": "cases", "rate": 0.525, "low": 0.3750, "high": 0.6706, "shown": true, "reason": null},
+    {"k": 1, "n": 5, "unit": "seeds", "rate": 0.2, "low": 0.0362, "high": 0.6245, "shown": true, "reason": null},
+    {"k": 5, "n": 5, "unit": "cases", "rate": 1.0, "low": 0.5655, "high": 1.0, "shown": true, "reason": null},
+    {"k": 1, "n": 5, "unit": "same-request", "rate": 0.2, "low": null, "high": null, "shown": false, "reason": "same-request"},
+    {"k": 4, "n": 4, "unit": "seeds", "rate": 1.0, "low": null, "high": null, "shown": false, "reason": "too-few"},
+    {"k": 0, "n": 0, "unit": "same-request", "rate": null, "low": null, "high": null, "shown": false, "reason": "nothing-scored"},
+    {"k": 3, "n": 4, "unit": "cases", "rate": 0.75, "low": null, "high": null, "shown": false, "reason": "too-few"},
+    {"k": 0, "n": 0, "unit": "cases", "rate": null, "low": null, "high": null, "shown": false, "reason": "nothing-scored"}
+  ],
+  "mcnemar": [
+    {"only_a": 6, "only_b": 1, "p": 0.125},
+    {"only_a": 2, "only_b": 0, "p": 0.5},
+    {"only_a": 5, "only_b": 0, "p": 0.0625},
+    {"only_a": 10, "only_b": 4, "p": 0.179565},
+    {"only_a": 3, "only_b": 3, "p": 1.0},
+    {"only_a": 16, "only_b": 0, "p": 0.0000305},
+    {"only_a": 4, "only_b": 0, "p": 0.125},
+    {"only_a": 9, "only_b": 2, "p": 0.065430},
+    {"only_a": 0, "only_b": 0, "p": 1.0}
+  ],
+  "paired": [
+    {"only_a": 4, "only_b": 0, "n": 40, "difference": 0.1, "low": -0.0154, "high": 0.2059, "p_exact": 0.125, "verdict": "cannot-tell"},
+    {"only_a": 6, "only_b": 1, "n": 40, "difference": 0.125, "low": -0.0162, "high": 0.2543, "p_exact": 0.125, "verdict": "cannot-tell"},
+    {"only_a": 9, "only_b": 0, "n": 40, "difference": 0.225, "low": 0.0737, "high": 0.3548, "p_exact": 0.003906, "verdict": "a-more"},
+    {"only_a": 0, "only_b": 9, "n": 40, "difference": -0.225, "low": -0.3548, "high": -0.0737, "p_exact": 0.003906, "verdict": "b-more"},
+    {"only_a": 16, "only_b": 0, "n": 20, "difference": 0.8, "low": 0.5025, "high": 0.9520, "p_exact": 0.0000305, "verdict": "a-more"},
+    {"only_a": 0, "only_b": 0, "n": 20, "difference": 0.0, "low": -0.1260, "high": 0.1260, "p_exact": 1.0, "verdict": "cannot-tell"},
+    {"only_a": 5, "only_b": 0, "n": 5, "difference": 1.0, "low": 0.1958, "high": 1.0, "p_exact": 0.0625, "verdict": "edge"},
+    {"only_a": 9, "only_b": 2, "n": 40, "difference": 0.175, "low": 0.0061, "high": 0.3272, "p_exact": 0.065430, "verdict": "edge"},
+    {"only_a": 7, "only_b": 2, "n": 40, "difference": 0.125, "low": -0.0315, "high": 0.2696, "p_exact": 0.179688, "verdict": "cannot-tell"}
+  ],
+  "newcombe": [
+    {"k1": 56, "n1": 70, "k2": 48, "n2": 80, "difference": 0.2, "low": 0.0524, "high": 0.3339}
+  ],
+  "wilson_least_coverage": [
+    {"n": 5, "low": 0.0, "high": 1.0, "least": 0.8315},
+    {"n": 20, "low": 0.0, "high": 1.0, "least": 0.8366},
+    {"n": 40, "low": 0.0, "high": 1.0, "least": 0.8374},
+    {"n": 5, "low": 0.1, "high": 0.9, "least": 0.8914},
+    {"n": 20, "low": 0.1, "high": 0.9, "least": 0.9263},
+    {"n": 40, "low": 0.1, "high": 0.9, "least": 0.9278}
+  ],
+  "bonett_price_grid": [[0.1, 0.1], [0.2, 0.05], [0.3, 0.0], [0.05, 0.05], [0.15, 0.0], [0.02, 0.0], [0.0, 0.0], [0.4, 0.1], [0.05, 0.0]],
+  "bonett_price_coverage": [
+    {"n": 10, "least": 0.9630},
+    {"n": 20, "least": 0.9572},
+    {"n": 40, "least": 0.9385}
+  ],
+  "wilson_width": [
+    {"p": 0.5, "n": 20, "width": 0.4014},
+    {"p": 0.5, "n": 100, "width": 0.1923},
+    {"p": 0.5, "n": 400, "width": 0.0975}
+  ],
+  "cases_needed": [
+    {"p1": 0.5, "p2": 0.6, "n": 388},
+    {"p1": 0.5, "p2": 0.7, "n": 93},
+    {"p1": 0.6, "p2": 0.8, "n": 82}
+  ],
+  "variance_split": {
+    "cases": [[1, 1], [0, 0], [1, 0], [1, 1], [0, 1]],
+    "rate": 0.6, "between": 0.14, "within": 0.10, "run_to_run": 0.20, "case_to_case": 0.04,
+    "se_now": 0.1673, "se_unlimited_seeds": 0.0894, "se_twice_cases": 0.1183
+  },
+  "agreement": [
+    {"table": [[20, 5], [10, 15]], "observed": 0.7, "kappa": 0.4},
+    {"table": [[20, 0], [12, 6]], "observed": 0.6842, "kappa": 0.3448}
+  ],
+  "coin_golden": {"only_a": 10, "only_b": 4, "runs": 1000, "seed": 0, "share": 0.201},
+  "bootstrap_golden": {"cases": "case i (0 to 39) right at seed 1 when i % 3 == 0 and at seed 2 when i % 2 == 0", "draws": 2000, "seed": 0, "interval": [0.325, 0.525]}
+}

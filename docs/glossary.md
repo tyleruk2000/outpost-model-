@@ -403,6 +403,16 @@ Source: the Hugging Face Datasets documentation, "Load a dataset from the Hub"
 as *configurations* or *subsets*, and you must explicitly select one when loading the
 dataset."
 
+### Confidence interval (95% interval)
+
+A range computed from results, shown beside a pass rate such as "21 of 40". The lab's
+95% interval for a pass rate is the Wilson interval: if the cases were drawn again the
+same way many times, about 95 in 100 intervals made by that formula would contain the
+pass rate of a very large set of such cases. That 95 is an average over pass rates: with
+few cases and a pass rate near 0 or 1 the share is lower. It says nothing about a
+different kind of case. The lab shows an interval only from 5 cases or seeds, and never for the same
+request sent again. See [evaluation and experiments](real-world/evaluation.md).
+
 ### Container
 
 A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
@@ -1108,6 +1118,14 @@ Training seeks to reduce its objective, but every individual update need not
 reduce a reported batch loss. See [loss and gradients](concepts/loss-and-gradients.md)
 and [encoder training](embedding-training.md).
 
+### McNemar's test (exact paired test, exact test)
+
+A test for a paired comparison that uses only the cases on which the two settings
+disagree. If the two were right equally often, each disagreement would be like a fair
+coin; the test's p is the chance of a split at least as lopsided as the one seen. The
+lab computes it exactly from the two counts. See
+[evaluation and experiments](real-world/evaluation.md).
+
 ### Machine learning
 
 Building a model whose adjustable behaviour is learned from examples using an objective, rather than specifying every rule by hand. See [the learning path](learning-path.md).
@@ -1392,6 +1410,13 @@ Adapting a model by updating a smaller set of parameters than full fine-tuning w
 
 A column-oriented file format for tables. A file is split into groups of rows, and within each group the values of one column are stored together as a column chunk. A reader reads the file's metadata first to find the column chunks it needs. The lab uses rows for passages of training and validation text.
 Source: the Apache Parquet documentation, read 18 December 2026: "Apache Parquet is an open source, column-oriented data file format designed for efficient data storage and retrieval" (<https://parquet.apache.org/docs/overview/>); its file-format page lays a file out as row groups of column chunks and says "Readers are expected to first read the file metadata to find all the column chunks they are interested in" (<https://parquet.apache.org/docs/file-format/>).
+
+### Paired comparison (discordant case)
+
+Two settings, such as two prompts, scored on the same cases and compared case by case.
+Only the discordant cases, right under one setting and not the other, say which was
+right more often; pairing takes away the differences between cases that both settings
+share. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Partial file
 
@@ -2274,6 +2299,13 @@ own weights. See [embeddings](concepts/embeddings.md).
 ### Weighted sum
 
 The sum of input values multiplied by their corresponding weights. The checkpoint lesson shows this sum before the separate bias is added; its full table lists every product. See [neurons](concepts/neurons.md).
+
+### Wilson interval
+
+A formula for a pass rate's confidence interval that needs only the counts (k right
+of n) and stays between 0 and 1. With few cases it is wide, which is the honest
+statement of how little a few cases show. See
+[evaluation and experiments](real-world/evaluation.md).
 
 ### Whole-word tokeniser
 
