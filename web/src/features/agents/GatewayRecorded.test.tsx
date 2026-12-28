@@ -22,7 +22,7 @@ it("shows each run's figures from the evidence, with its own load beside them", 
   draw();
   const cache = screen.getByRole("table", { name: /^One miss, then four hits/ });
   for (const run of cacheRuns()) {
-    const row = within(cache).getByRole("rowheader", { name: run.step.label }).closest("tr")!;
+    const row = within(cache).getByRole("rowheader", { name: run.step.name === "cache-1" ? "First run" : "Second run" }).closest("tr")!;
     const cells = within(row).getAllByRole("cell").map(c => c.textContent);
     expect(cells[0]).toBe(formatDuration(run.missMs!, "ms"));
     expect(cells[4]).toBe(String(run.reachedModel));

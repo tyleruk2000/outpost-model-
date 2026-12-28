@@ -14,6 +14,13 @@ import { burstRuns, cacheRuns, curlStep, EVIDENCE, type Evidence, fallbackRuns, 
 const ms = (value: number | null | undefined) => value == null ? "not reported" : formatDuration(value, "ms");
 const ns = (value: number | null | undefined) => value == null ? "not reported" : formatDuration(value, "ns");
 const yes = (value: boolean | null | undefined) => value == null ? "not compared" : value ? "yes" : "no";
+/** Short row names, so a row's name is not squeezed to a word a line at 390 px; the step's whole label is its title. */
+const SHORT: Record<string, string> = {
+  "cache-1": "First run", "cache-2": "Second run", "same-again": "The same again", "one-space": "One space added",
+  curl: "curl, from a terminal", "fallback-time-1": "1 s first attempt", "fallback-time-2": "1 s first attempt, again",
+  "fallback-injected-1": "Refused by the lab", "fallback-injected-2": "Refused by the lab, again",
+};
+const short = (step: { name: string; label: string }) => SHORT[step.name] ?? step.label;
 
 export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }) {
   const about = evidence.about;
@@ -42,7 +49,7 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
         <caption>One miss, then four hits of the worked example: the gateway’s time for each, and how many requests reached the model</caption>
         <thead><tr><th scope="col">Run</th><th scope="col">Miss</th><th scope="col">Model loading in the miss</th><th scope="col">Each hit</th>
           <th scope="col">Requests</th><th scope="col">Reached the model</th><th scope="col">Load (1 min)</th></tr></thead>
-        <tbody>{caches.map(run => <tr key={run.step.name}><th scope="row">{run.step.label}</th>
+        <tbody>{caches.map(run => <tr key={run.step.name}><th scope="row" title={run.step.label}>{short(run.step)}</th>
           <td className="data-table__num">{ms(run.missMs)}</td><td className="data-table__num">{ns(run.missLoadNs)}</td>
           <td>{run.hitMs.map(v => ms(v)).join(", ")}</td><td className="data-table__num">{formatCount(run.requests)}</td>
           <td className="data-table__num">{formatCount(run.reachedModel)}</td><td>{loadWords(run.step)}</td></tr>)}</tbody>
@@ -57,9 +64,9 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
         <caption>Straight after: requests sent to the front door as a program sends them</caption>
         <thead><tr><th scope="col">Request</th><th scope="col">Cache</th><th scope="col">Gateway’s time</th><th scope="col">Load (1 min)</th></tr></thead>
         <tbody>
-          {sends.map(s => <tr key={s.name}><th scope="row">{s.label}</th><td>{s.line.cache}</td><td className="data-table__num">{ms(s.line.gateway_ms)}</td>
+          {sends.map(s => <tr key={s.name}><th scope="row" title={s.label}>{short(s)}</th><td>{s.line.cache}</td><td className="data-table__num">{ms(s.line.gateway_ms)}</td>
             <td>{loadWords(s)}</td></tr>)}
-          {curl && <tr><th scope="row">{curl.label}</th><td>{curl.line?.cache ?? curl.headers["x-gateway-cache"]}</td>
+          {curl && <tr><th scope="row" title={curl.label}>{short(curl)}</th><td>{curl.line?.cache ?? curl.headers["x-gateway-cache"]}</td>
             <td className="data-table__num">{ms(curl.line?.gateway_ms)}; curl measured {curl.time_total_s == null ? "nothing" : formatDuration(curl.time_total_s, "s", { as: "ms" })} in all</td>
             <td>{loadWords(curl)}</td></tr>}
         </tbody>
@@ -102,7 +109,7 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
         <thead><tr><th scope="col">Run</th><th scope="col">Straight to the fallback</th><th scope="col">First attempt ended</th>
           <th scope="col">Through the fallback, in all</th><th scope="col">Fallback model’s loading</th><th scope="col">Answers passed the check</th>
           <th scope="col">Reached the model</th><th scope="col">Load (1 min)</th></tr></thead>
-        <tbody>{fallbacks.map(run => <tr key={run.step.name}><th scope="row">{run.step.label}</th>
+        <tbody>{fallbacks.map(run => <tr key={run.step.name}><th scope="row" title={run.step.label}>{short(run.step)}</th>
           <td className="data-table__num">{ms(run.baselineMs)}</td>
           <td>{run.firstEnded === "injected" ? "refused by the lab, before it was sent" : run.firstEnded === "timed_out" ? `at its limit, ${ms(run.firstEndedMs)}` : run.firstEnded ?? "not recorded"}</td>
           <td className="data-table__num">{run.fellBack ? ms(run.withFallbackMs) : `no fallback: ${ms(run.withFallbackMs)}`}</td>
