@@ -133,10 +133,34 @@ def nothing_strings(listed: WordList, count: int, *, seed: int = NOTHING_SEED, a
         text = "".join(rng.choice(slips.LETTERS) for _ in range(rng.randint(low, high)))
         if text in taken or not listed.triggers(text):
             continue
-        if all(rule.distance(text, word, NOTHING_DISTANCE) > NOTHING_DISTANCE for word in listed.offerable):
+        if all(_surplus(text, word) > NOTHING_DISTANCE or rule.distance(text, word, NOTHING_DISTANCE) > NOTHING_DISTANCE
+               for word in listed.offerable):
             found.append(text)
             taken.add(text)
     return found
+
+
+def _surplus(a: str, b: str) -> int:
+    """A floor under the edit distance that is cheap to count: one edit (a letter added, dropped or changed, or two
+    side by side swapped) takes at most one letter out of a string's letters and puts at most one in, so two strings
+    are at least as far apart as the larger number of letters one has that the other lacks. It only spares the full
+    distance for pairs that are certainly too far: without it the overview's first reading took 10 to 24 seconds."""
+    spare = list(b)
+    lacking = 0
+    for letter in a:
+        if letter in spare:
+            spare.remove(letter)
+        else:
+            lacking += 1
+    return max(lacking, len(spare))
+
+
+def _letters(text: str) -> int:
+    """The set of characters in a string as bits of one number, for a quick count of those another string lacks."""
+    bits = 0
+    for letter in text:
+        bits |= 1 << (ord(letter) % 64)
+    return bits
 
 
 def _deletions(text: str) -> set[str]:
@@ -174,9 +198,9 @@ def protect(texts: list[str], protected) -> tuple[list[str], list[dict]]:
 
 def closest_kept(texts: list[str], protected, n: int = CLOSEST) -> list[dict]:
     """The `n` kept slips nearest a protected slip, nearest first (`word>word.` and nothing lines left out)."""
-    by_length: dict[int, list[str]] = {}
+    by_length: dict[int, list[tuple[str, int]]] = {}
     for slip in sorted(set(protected)):
-        by_length.setdefault(len(slip), []).append(slip)
+        by_length.setdefault(len(slip), []).append((slip, _letters(slip)))
     typed_words = []
     for text in texts:
         typed, answer = parse(text)
@@ -186,8 +210,15 @@ def closest_kept(texts: list[str], protected, n: int = CLOSEST) -> list[dict]:
         pairs = []
         for typed in typed_words:
             best = None
+            have = _letters(typed)
             for length in range(len(typed) - limit, len(typed) + limit + 1):
-                for slip in by_length.get(length, ()):
+                for slip, their in by_length.get(length, ()):
+                    # Each letter one string has and the other lacks altogether costs an edit, so a pair with more
+                    # such letters than the limit is too far; the full distance is kept for the rest.
+                    if (have & ~their).bit_count() > limit or (their & ~have).bit_count() > limit:
+                        continue
+                    if _surplus(typed, slip) > limit:
+                        continue
                     edits = rule.distance(typed, slip, limit)
                     if edits <= limit and (best is None or (edits, slip) < best):
                         best = (edits, slip)
