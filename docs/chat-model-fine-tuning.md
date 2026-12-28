@@ -103,8 +103,9 @@ in this app session. A fresh check at the actual model opening still verifies
 live conditions; an earlier receipt is not a promise that memory remains free.
 
 **Prepare authored examples** records the four training rows with the original
-tokeniser. The two validation and four final cases stay held back. Check the
-prepared labels before **Start training** becomes available.
+tokeniser. The two validation and four final cases stay held back. **Start
+training** appears as soon as preparation has finished, so check the prepared
+labels first: **Inspect** shows each row's exact tokens, IDs and labels.
 
 ## Read the saved update honestly
 
@@ -144,7 +145,9 @@ correctness, citation support and appropriate abstention remain separate judgeme
 A reply may pass a formatting check and still name the wrong place.
 
 Comparison evidence can be available while an arm is incomplete. Inspect each
-case's operational status, raw reply and reason. The measured CPU comparison
+case's operational status, raw reply and reason. An arm can also end early after
+its replies were saved, so every case reads complete; the screen then says
+**Comparison incomplete** above the cases, with the reason. The measured CPU comparison
 completed. On MPS, macOS writes warnings to the child's error output that it has
 no permission to save `mpsgraph` files in the folder
 `com.apple.MetalPerformanceShadersGraph`. Until 25 December 2026 the lab ended a

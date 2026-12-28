@@ -679,7 +679,8 @@ MODELLAB_DATA="$practice_data" PORT=18321 MODELLAB_OLLAMA_URL=http://127.0.0.1:1
   MODELLAB_OLLAMA_LOCAL_ONLY=1 scripts/start.sh
 ```
 
-In the browser select **Connect**, or run `kb connect` to see installed
+In the browser choose **Local Ollama** as the answer provider under **Build model
+input** and select **Connect to local Ollama**, or run `kb connect`, to see installed
 local completion models. Use the returned exact `model` and `digest` as
 `--ollama-tag` and `--ollama-digest` in place of `--native-run` and
 `--step` in both preview and compare. Set `--num-ctx` if you want a context
