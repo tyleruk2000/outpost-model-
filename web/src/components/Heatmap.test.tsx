@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Heatmap, scaleSteps, stepOf } from "./Heatmap";
 
@@ -114,6 +115,20 @@ describe("Heatmap", () => {
     expect(screen.getByText(/Strongest/)).toHaveTextContent("Strongest: c → z 1, c → w 0.9, b → z 0.8.");
     const legend = screen.getByRole("img", { name: /Colour scale/ });
     expect(legend).toHaveAccessibleName("Colour scale from 0 to 1");
+  });
+
+  it("keeps each drawn row label at least one label line tall, so labels never overlap at a large text size (lab-fr5)", () => {
+    fakeCanvas();
+    const { rerender } = render(<Heatmap values={values} label="Attention" rowLabels={["after embeddings", "after block 0", "after block 1"]} />);
+    const plot = document.querySelector(".heatmap__plot") as HTMLElement;
+    // The row count goes to the stylesheet, which makes the plot at least that many label lines tall.
+    expect(plot.style.getPropertyValue("--heatmap-rows")).toBe("3");
+    const css = readFileSync("src/components/Heatmap.css", "utf8").replace(/\s+/g, " ");
+    expect(css).toContain(".heatmap__grid--labelled .heatmap__plot { min-block-size: calc(var(--heatmap-rows, 0) * var(--text-xs)); }");
+    // The labels' column takes at most part of the width, so the map keeps room beside long labels.
+    expect(css).toContain("grid-template-columns: fit-content(40%) minmax(0, 1fr);");
+    rerender(<Heatmap values={values} label="Attention" rowLabels={["a", "b", "c"]} drawLabels={false} />);
+    expect((document.querySelector(".heatmap__plot") as HTMLElement).style.getPropertyValue("--heatmap-rows")).toBe("");
   });
 
   it("marks the selected row", () => {

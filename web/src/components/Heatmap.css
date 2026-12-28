@@ -14,8 +14,16 @@
   gap: var(--space-1) var(--space-2);
 }
 
+/* The labels take at most 40% of the width (a longer one is cut short with an ellipsis; the
+   readout, the strongest cells and the table twins name it in full), so the map keeps room. */
 .heatmap__grid--labelled {
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+}
+
+/* Each row at least one label line tall (the label's line height is 1): at a large text size the
+   rows grow taller than square rather than their labels running into each other (lab-fr5). */
+.heatmap__grid--labelled .heatmap__plot {
+  min-block-size: calc(var(--heatmap-rows, 0) * var(--text-xs));
 }
 
 /* The column labels sit under the plot, in its column. */
@@ -98,15 +106,18 @@
 
 .heatmap__row-labels {
   flex-direction: column;
+  min-inline-size: 0;
 }
 
+/* A block, not a flex box, so a label longer than its column ends in an ellipsis; centred in its row. */
 .heatmap__row-labels .heatmap__label {
-  display: flex;
+  display: block;
   flex: 1 1 0;
-  align-items: center;
-  justify-content: flex-end;
+  align-content: center;
   min-block-size: 0;
   overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
   white-space: pre;
 }
 

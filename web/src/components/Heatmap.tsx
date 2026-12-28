@@ -13,7 +13,7 @@
  *   text alternative.
  */
 
-import { type KeyboardEvent, memo, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatValue } from "./chart";
 import "./Heatmap.css";
 import { countNumber } from "./partNumbers";
@@ -385,7 +385,10 @@ export const Heatmap = memo(function Heatmap({
   const showColLabels = drawLabels && colLabels !== undefined && cols <= MAX_LABELS;
   // Square cells, no larger than `maxCell`, and the whole map no taller than `MAX_SIDE`.
   const side = Math.min(cols * maxCell, (MAX_SIDE * cols) / rows);
-  const plotStyle = rowHeight ? { blockSize: `${rows * rowHeight}px` } : { aspectRatio: `${cols} / ${rows}`, maxInlineSize: `${Math.round(side)}px` };
+  const plotStyle: CSSProperties & { "--heatmap-rows"?: number } = rowHeight ? { blockSize: `${rows * rowHeight}px` } : { aspectRatio: `${cols} / ${rows}`, maxInlineSize: `${Math.round(side)}px` };
+  // Drawn row labels: the stylesheet keeps each row at least one label line tall (Heatmap.css), so at a large
+  // text size the rows grow taller than square instead of the labels running into each other.
+  if (showRowLabels) plotStyle["--heatmap-rows"] = rows;
   const percent = (index: number, count: number) => `${(index / count) * 100}%`;
   const band = (count: number) => `${100 / count}%`;
 
