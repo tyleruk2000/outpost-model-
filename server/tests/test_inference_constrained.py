@@ -11,6 +11,7 @@ import math
 import random
 import time
 from collections import deque
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -257,6 +258,10 @@ def test_the_budget_rule_keeps_only_tokens_that_can_still_finish_in_time():
     ("the cat", None),
     ("", None),
     ("null", None),
+    # Python's `json` reads NaN and Infinity, which JSON does not have.
+    ('{"a":NaN}', None),
+    ('{"a":[Infinity]} more', None),
+    ('{"a":-Infinity}', None),
 ])
 def test_a_free_reply_is_valid_only_if_it_begins_with_an_object(reply, value):
     assert cd.free_value(reply) == value
@@ -267,6 +272,7 @@ def test_a_forced_reply_is_read_whole():
     assert cd.forced_value('{"a":1} more') is None
     assert cd.forced_value('{"a":') is None
     assert cd.forced_value("[1]") is None
+    assert cd.forced_value('{"a":NaN}') is None  # Python's `json` reads it; JSON has no NaN
 
 
 @pytest.mark.parametrize("value,shaped", [
@@ -350,6 +356,62 @@ def test_every_forced_reply_is_valid_has_the_shape_and_is_never_cut_off(kind, gr
     # With the budget exactly the fewest tokens, the reply is exactly that long.
     tight = cd.forced_reply(model, tokeniser, constraint, prompt, max_new_tokens=fewest, temperature=1.0, seed=0)
     assert len(tight["tokens"]) == fewest
+
+
+class Adversary(torch.nn.Module):
+    """A stand-in model that never wants to finish: every step, it scores highest the
+    token whose next state is furthest from a whole document (with `letters`, any
+    token of letters above all, which keeps a string open for ever). It reads the reply so far
+    through the grammar to know the state. Random weights do not test the budget rule;
+    this does."""
+
+    def __init__(self, constraint, prompt_length: int, block_size: int, letters: bool):
+        super().__init__()
+        self.weight = torch.nn.Parameter(torch.zeros(1))  # so `parameters()` names a device
+        self.constraint, self.prompt_length, self.letters = constraint, prompt_length, letters
+        # Uncached, so every call sees the whole sequence (the loop's path for a model
+        # without the causal mask).
+        self.config = SimpleNamespace(block_size=block_size, use_causal_mask=False)
+
+    def forward(self, idx, cache=None):
+        state = self.constraint.grammar.start()
+        for id_ in idx[0, self.prompt_length:].tolist():
+            state = self.constraint.transitions(state)[id_]
+        row = torch.full((self.constraint.vocab_size,), -5.0)
+        for id_, following in self.constraint.transitions(state).items():
+            text = self.constraint.texts[id_]
+            fewest = self.constraint.distance(following)
+            row[id_] = 10.0 * (100 if fewest is None else fewest) + len(text)
+            if self.letters and text.isalpha():
+                row[id_] += 1000.0
+        return row.expand(1, idx.shape[1], -1).clone(), None
+
+
+@pytest.mark.parametrize("kind", TOKENISERS)
+@pytest.mark.parametrize("grammar", GRAMMARS)
+@pytest.mark.parametrize("letters", [False, True], ids=["furthest", "letters"])
+def test_a_model_that_never_wants_to_finish_is_still_closed_within_the_budget(kind, grammar, letters):
+    tokeniser = TOKENISERS[kind]()
+    constraint = cd.Constraint(GRAMMARS[grammar](), cd.token_texts(tokeniser))
+    prompt = card_prompt(tokeniser)
+    fewest = constraint.distance(constraint.grammar.start())
+    for budget in sorted({fewest, fewest + 1, fewest + 5, fewest + 40}):
+        model = Adversary(constraint, len(prompt), len(prompt) + budget, letters)
+        for temperature, top_k in [(0.0, None), (1.0, None), (3.0, 2)]:
+            reply = cd.forced_reply(model, tokeniser, constraint, prompt, max_new_tokens=budget,
+                                    temperature=temperature, top_k=top_k, seed=budget)
+            assert reply["complete"] is True and len(reply["tokens"]) <= budget, reply["text"]
+            assert cd.has_shape(cd.forced_value(reply["text"]), RECORD if grammar == "record" else None)
+    # Greedy, the adversary uses the whole budget, and only the budget rule closes it:
+    # its last steps record the grammar-allowed tokens the rule removed.
+    if grammar == "object":
+        greedy = cd.forced_reply(model, tokeniser, constraint, prompt, max_new_tokens=budget)
+        assert len(greedy["tokens"]) == budget and greedy["complete"]
+        assert greedy["steps"][-1]["budget_removed"] > 0
+        assert greedy["steps"][1]["budget_removed"] == 0
+        for step in greedy["steps"]:
+            state = jg.run(constraint.grammar, tokeniser.decode(greedy["tokens"][:step["index"]]))[0]
+            assert step["allowed_count"] + step["budget_removed"] == len(constraint.transitions(state))
 
 
 def test_forced_generation_stops_when_the_object_closes():

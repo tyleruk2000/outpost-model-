@@ -1,4 +1,4 @@
-"""A JSON recogniser, one character at a time: the grammar that forced JSON is forced by.
+"""A JSON recogniser, one character at a time: the grammar this lesson forces JSON with.
 
 To force a model to write JSON, something has to answer, after every character, "could
 this still become a valid document?" This module answers it with a small machine. It

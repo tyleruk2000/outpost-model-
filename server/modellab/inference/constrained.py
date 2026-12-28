@@ -354,7 +354,8 @@ def forced_reply(
 ) -> dict:
     """Write a reply after `prompt` that the grammar allows, at most `max_new_tokens` tokens.
 
-    Each step: the forward pass; the allowed set (the budget rule) and the mask, timed
+    Each step: the forward pass; the allowed set (the grammar's tokens less any the
+    budget rule removes, counted as `budget_removed`) and the mask, timed
     as `mask_ms`; the lab's own temperature, top-k and draw on the masked logits (all
     three timed as `pick_ms`, the mask included); and what the model wanted (its
     likeliest tokens before the mask, at temperature 1) against what it was allowed.
@@ -387,6 +388,9 @@ def forced_reply(
         probs = sampling.adjust(masked, temperature, top_k)  # (V,): 0 for every token not allowed
         token = sampling.sample(probs, generator)
         pick_ms = _elapsed_ms(started)
+        # Tokens the grammar allows here that the budget rule took away: 0 until the
+        # steps left run short.
+        budget_removed = sum(map(len, constraint._grouped(state).values())) - len(ids)
         if token not in allowed:
             raise NoAllowedToken(f"The draw picked token {token}, which is not allowed in state {grammar.describe(state)!r}.")
 
@@ -406,6 +410,7 @@ def forced_reply(
             "state": grammar.describe(state),
             "vocab_size": constraint.vocab_size,
             "allowed_count": len(ids),
+            "budget_removed": budget_removed,
             "forced": len(ids) == 1,
             "allowed_share": allowed_share,
             "removed_share": 1.0 - allowed_share,
@@ -468,19 +473,24 @@ def free_value(reply: str) -> dict | None:
     removed; then the first JSON value is read from the next character, and the reply
     counts only if that value is an object. Text after the object is allowed (the model
     is not marked down for writing on). Reading the first value alone would count a
-    reply beginning "3 apples" as the number 3."""
+    reply beginning "3 apples" as the number 3. `NaN`, `Infinity` and `-Infinity`, which
+    Python's `json` reads but JSON does not have, make a reply not valid."""
     text = reply.lstrip(_LEADING_SPACE)
     try:
-        value, _ = json.JSONDecoder().raw_decode(text)
+        value, _ = json.JSONDecoder(parse_constant=_not_json).raw_decode(text)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
 
 
+def _not_json(constant: str):
+    raise ValueError(f"{constant} is not JSON")
+
+
 def forced_value(reply: str) -> dict | None:
     """A forced reply's JSON object, read whole (`json.loads`), or None."""
     try:
-        value = json.loads(reply)
+        value = json.loads(reply, parse_constant=_not_json)
     except ValueError:
         return None
     return value if isinstance(value, dict) else None
