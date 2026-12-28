@@ -999,6 +999,15 @@ against a stand-in Ollama).
      and the sentence; `e2e/wide-text.spec.ts` draws each kind (`knowledge-search-fixture.ts`
      shows a real word search's receipt with the encoder kinds' recorded identities and
      times). No MiniLM search runs end to end (it needs the optional runtime and weights).
+   **Review (28 December 2026).** The order was checked in `dense.rank_dense`,
+   `retrieval.search_snapshot` and `minilm_worker._run`: one after the other, question first,
+   on every path. Word search's step now says what `rank_bm25` does with repeats and passage
+   length. Seen in a browser: each kind, a search that ranked none ("None ranked: …" on the
+   scoring box) and a receipt that cannot be read (the screen's error state). A search job that
+   fails saves no receipt; its error is shown by the work status, and no flow is drawn.
+   Unverified: a MiniLM search's flow from a receipt this lab made (the drawings use the
+   practice example's recorded MiniLM timings), and its "Open verified snapshot" time, which
+   that record does not hold.
 7. **Training run's loop** (design review, 28 December 2026). `trainingFlow.ts` from
    `run.phases` and the run's evaluation and checkpoint events, live and recorded, beside
    `WhereTimeGoes`; Vitest against the runs fixtures; one end-to-end step on the e2e
@@ -1062,6 +1071,20 @@ against a stand-in Ollama).
      the loop alone at twice the text size), and the live run's "Making
      predictions" keeping focus while its count grows. The run screen's existing tests pass;
      the flow is not shown a second error when the metrics cannot be read at all.
+   **Review (28 December 2026).** Every box checked against `train_gpt`, `compute_gradients`
+   and `update_weights` (clipping is inside "Updating weights"; no accumulation or mixed
+   precision); the section now says that setting the learning rate and clearing gradients
+   happen between the parts, untimed. Shares checked by hand against a 24-step run's `/phases`
+   (they and "other" make the whole; `other` is the timer's remainder). Fixed: the loop's
+   bracket was drawn past the side steps' row, 450 to 550 px from the boxes it joins, so a lone
+   loop now takes the first free column beside its boxes (`Loop.beside` in `layout.ts`); a
+   snapshot step that is off carried "0%" (now no figure, and its arrow says "never: the
+   snapshot interval is 0"); "other" was rounded to a whole per cent (now as the boxes'
+   shares); a lesson's evaluation detail listed step 0, which its count leaves out; the time a
+   step says it includes evaluation and saves. Seen at 150 ms redraws: no box remounted, focus
+   kept, the live region silent while only counts change. The run page at twice the text size
+   at 390 px still reaches 391 to 420 px through the header's `.progress__text` ("step … of
+   100,000"), running, queued and stopped; the loss legend did not overflow in these runs.
 
 Order: 1, then 2, then 3 to 7 in any order (each touches one feature). The five lessons
 adopt it in their own phases once 1 is merged (and lanes once 4 is).

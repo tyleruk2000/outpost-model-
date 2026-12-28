@@ -87,6 +87,11 @@ describe("trainingFlow", () => {
     expect(running.edges.find(e => e.to === "end")!.taken).toBeNull();
     expect(node(running, "checkpoint").figures![0]!.label).toBe("share of measured time, with the starting save");
     expect(node(running, "snapshot")).toMatchObject({ state: "skipped", stateNote: "Off for this run" });
+    // Off for the run: no share of the time at all (it read "0%"), and the arrow says why in words.
+    expect(node(running, "snapshot").figures).toBeUndefined();
+    expect(running.edges.find(e => e.to === "snapshot")!.label).toBe("never: the snapshot interval is 0");
+    // "Other" is worded as the boxes' shares are, to a tenth.
+    expect(running.note).toMatch(/took (\d+\.\d|under 0\.1)% of the measured time$/);
     expect(node(running, "end")).toMatchObject({ state: "not_started", label: "The last step" });
     expect(node(running, "end").stateNote).toMatch(/^Step 100,000; \d+ steps done so far$/);
   });

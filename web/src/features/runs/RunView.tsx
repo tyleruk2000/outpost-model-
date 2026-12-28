@@ -47,6 +47,7 @@ import { TrainingLessonResult } from "./TrainingLessonResult";
 import { isTrainingLesson } from "./trainingLessonModel";
 import { savedSteps } from "../explore/index.state";
 import { SendRun } from "../fleet/SendRun";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
 const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware", "bottlenecks"];
@@ -308,7 +309,7 @@ export function RunView() {
       {/* When the metrics cannot be read at all, the error above says so once; the loop waits for them. */}
       {info.kind === "gpt" && !encoder && !(metrics.isError && metrics.data === undefined) && <RunSection title="The training loop" topic="training_loop">
         <h2 className="section__title">The training loop</h2>
-        <p className="run-chart__note">Every step runs the same five parts in this order, so they are drawn once, with how many times the loop went round. Evaluating and saving run only on the steps their intervals pick.</p>
+        <p className="run-chart__note">Every step runs the same five parts in this order, so they are drawn once, with how many times the loop went round. Between them the code also sets the step’s <GlossaryTerm term="Learning rate">learning rate</GlossaryTerm> and clears the last step’s <GlossaryTerm term="Gradient">gradients</GlossaryTerm>; neither is timed on its own, so neither has a box. Evaluating and saving run only on the steps their intervals pick.</p>
         <TrainingLoopFlow run={info} metrics={metrics.data} />
       </RunSection>}
       {/* After the loss curve, so the run's picture comes first, on a phone too. */}

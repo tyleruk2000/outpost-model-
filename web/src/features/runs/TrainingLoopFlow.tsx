@@ -20,7 +20,7 @@ function Detail({ id, record }: { id: string; record: TrainingRecord }) {
   const words = id === "initial" ? "Writes a checkpoint of the weights before the first update: step 0."
     : id === "end" ? (record.run.error?.hint ?? "How the run left the loop, from its status.")
     : MEANING[id] ?? "";
-  const at = id === "evaluation" ? record.evals.map(row => row.step) : id === "checkpoint" ? saved.checkpoints.filter(s => s > 0)
+  const at = id === "evaluation" ? record.evals.map(row => row.step).filter(step => step > 0) : id === "checkpoint" ? saved.checkpoints.filter(s => s > 0)
     : id === "snapshot" ? saved.snapshots : id === "initial" ? saved.checkpoints.filter(s => s === 0) : [];
   return <>
     <p className="run-chart__note">{words}</p>

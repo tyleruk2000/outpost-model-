@@ -24,6 +24,7 @@
  */
 import type { Figure, FlowEdge, FlowNode, FlowRecord, NodeKind, StepState } from "../../components/processFlow/types";
 import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
+import { figureValue } from "../../components/processFlow/words";
 import { phases as PHASES } from "./phaseTimings";
 
 export const LOOP = ["data", "transfer", "forward", "backward", "optimiser"] as const;
@@ -97,7 +98,8 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
     const after = key === "evaluation" ? "Then a save, if one is due on that step, then the next step" : key === "snapshot" ? "Then the next step" : undefined;
     nodes.push({ id: key, label: LABEL[key], kind: KINDS[key], state, ...(off ? { stateNote: "Off for this run" } : {}),
       ...(after ? { after } : {}),
-      ...(ran > 0 ? { rounds: ran } : {}), ...([...figures, ...share(key)].length ? { figures: [...figures, ...share(key)] } : {}) });
+      // A step that is off for this run has no share of the time, not a share of 0.
+      ...(ran > 0 ? { rounds: ran } : {}), ...([...figures, ...(off ? [] : share(key))].length ? { figures: [...figures, ...(off ? [] : share(key))] } : {}) });
     // In a live run a side step not yet run may still run: undecided, not "not taken".
     edges.push({ from: "optimiser", to: key, label: rule, taken: ran > 0 ? true : live ? null : false });
   };
@@ -107,7 +109,7 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
     lastEval ? [loss(`held-back loss at step ${count(lastEval.step)}`, lastEval.val_loss)] : []);
   side("checkpoint", checkpoints.filter(step => step > 0), `every ${steps(num(config.checkpoint_interval))}, at the last and on Stop`);
   const snapshotEvery = num(config.snapshot_interval);
-  side("snapshot", snapshots, snapshotEvery > 0 ? `every ${steps(snapshotEvery)} without a checkpoint` : "off", snapshotEvery <= 0);
+  side("snapshot", snapshots, snapshotEvery > 0 ? `every ${steps(snapshotEvery)} without a checkpoint` : "never: the snapshot interval is 0", snapshotEvery <= 0);
 
   // The end: how the run left the loop.
   const ended = status === "finished" || status === "stopped" || status === "failed" || status === "interrupted";
@@ -125,10 +127,10 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
 
   const total: Figure[] = plan ? [{ label: "steps", value: planned, unit: "count", basis: "planned" }]
     : [{ label: `steps done, of ${count(planned)} planned`, value: done, unit: "count", basis: "measured" }];
-  if (timed && timedSteps > 0) total.push({ label: "measured time a step", value: elapsed * 1000 / timedSteps, unit: "ms", basis: "worked_out" });
+  if (timed && timedSteps > 0) total.push({ label: "measured time a step, evaluation and saves included", value: elapsed * 1000 / timedSteps, unit: "ms", basis: "worked_out" });
   const measures = config.measure_phases === true;
   const note = timed
-    ? `Phase times cover ${steps(timedSteps)}; other step work (reporting, clearing gradients, the timing itself) took ${Math.round(100 * seconds.other / (elapsed || 1))}% of the measured time`
+    ? `Phase times cover ${steps(timedSteps)}; other step work (reporting, clearing gradients, the timing itself) took ${figureValue({ label: "", value: elapsed > 0 ? seconds.other / elapsed : 0, unit: "share", basis: "worked_out" })} of the measured time`
     : !measures ? `Phase timing ${plan ? "is" : "was"} off for this run, so the boxes carry no share of the time`
     : ended ? "Phase timing was on, but no timed interval was written before the run ended"
     : "Phase timing is on; the shares appear once the first interval, of up to ten steps, is written";

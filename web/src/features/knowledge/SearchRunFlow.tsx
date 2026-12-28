@@ -20,7 +20,7 @@ const DOES: Record<Step, (minilm: boolean) => string> = {
   scoring_ms: () => "Compares each passage’s vector with the question’s (cosine, from −1 to 1) and ranks the passages by it.",
   projection_ms: () => "Fits the two-axis passage map to the passages’ vectors and places the question on it. The ranks do not use the map.",
 };
-const WORDS = "Counts the question’s words in each passage, weighs each word by how few passages hold it (from the counts saved with the snapshot) and ranks the passages by the sum.";
+const WORDS = "Counts the question’s words in each passage, weighs each word by how few passages hold it (from the counts saved with the snapshot), lets each repeat of a word add less than the one before and a longer passage count each word for less, and ranks the passages by the sum.";
 
 export function SearchRunFlow({ search }: { search: SearchForFlow }) {
   const flow = useMemo(() => searchFlow(search), [search]);
