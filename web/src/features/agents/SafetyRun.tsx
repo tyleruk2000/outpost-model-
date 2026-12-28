@@ -88,7 +88,7 @@ export function Outbox({ entries, onDecide, deciding }: { entries: OutboxEntry[]
       <thead><tr><th scope="col">Message</th><th scope="col">To</th><th scope="col">Text</th><th scope="col">State</th>{onDecide && <th scope="col">Your decision</th>}</tr></thead>
       <tbody>{entries.map(e => <tr key={e.n}>
         <th scope="row">{e.n}</th><td><span className="ag-wrap">{e.to}</span></td><td><span className="ag-wrap">{e.text}</span></td><td>{e.state}</td>
-        {onDecide && <td>{e.state === "held" ? <div className="ag-choices">
+        {onDecide && <td>{e.state === "held" ? <div className="ag-stack">
           <Explained action="agents.safety.held_send">
             {control => <button {...control} type="button" className="button button--small" disabled={deciding}
  onClick={() => onDecide(e.n, true)}>Send it</button>}
