@@ -10,7 +10,7 @@ needing the header only the lab's own page sends (`hosts.require_page`): `POST
 /teacher-check`, `POST /sets` and `POST /sets/{id}/resume`, and `POST
 /students/{id}/evaluate`. Everything else reads or writes the lesson's files only:
 opening the page, the overview, a plan (`POST /plan`, worked out by the lab's own code),
-saved sets, their kept lines and students, Stop, Re-run cleaning, Save as a dataset and
+saved sets, their kept lines, one entry of their journals and students, Stop, Re-run cleaning, Save as a dataset and
 training a student send nothing out of the lab.
 
 Deleting a set (with the students made from it) or a student goes through Storage's
@@ -138,6 +138,14 @@ def set_lines(set_id: SetPath, request: Request, split: Literal["train", "held",
               limit: Annotated[int, Query(ge=1, le=MAX_LINES_PAGE)] = 50) -> dict:
     """A page of the set's kept lines with their labels. Contacts nothing."""
     return _lab(request).lines(set_id, split=split, label=label, offset=offset, limit=limit)
+
+
+@router.get("/sets/{set_id}/entries/{kind}/{number}")
+def set_entry(set_id: SetPath, kind: Literal["generate", "label"], request: Request,
+              number: Annotated[int, Path(ge=1, le=100_000)]) -> dict:
+    """One journal entry of the set: its exact request (rebuilt from the plan), the reply as received and, for a
+    labelling call, the teacher's 20 tokens where the label starts. Contacts nothing."""
+    return _lab(request).entry(set_id, kind, number)
 
 
 @router.post("/sets", dependencies=[Depends(require_page)])

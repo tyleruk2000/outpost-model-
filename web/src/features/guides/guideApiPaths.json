@@ -47,6 +47,7 @@
   "/api/distil/overview",
   "/api/distil/sets",
   "/api/distil/sets/{set_id}",
+  "/api/distil/sets/{set_id}/entries/{kind}/{number}",
   "/api/distil/sets/{set_id}/lines",
   "/api/distil/students",
   "/api/distil/students/{student_id}",
