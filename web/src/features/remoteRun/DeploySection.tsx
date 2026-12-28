@@ -510,8 +510,8 @@ export function DeploySection({ data }: { data: RemoteRunAdapters }) {
     </p> : null}
     <p>
       This part sends your adapter to Cloudflare. It needs your own Cloudflare <GlossaryTerm term="Account ID">account ID</GlossaryTerm> and
-      {" "}<GlossaryTerm term="Cloudflare API token">API token</GlossaryTerm>. Nothing is sent until you press Deploy, and
-      {" "}first the lab shows the <GlossaryTerm term="Deploy plan">deploy plan</GlossaryTerm>: every request it would send.
+      {" "}<GlossaryTerm term="Cloudflare API token">API token</GlossaryTerm>. Nothing is sent until you press Deploy and then Send to
+      {" "}Cloudflare; before that the lab shows the <GlossaryTerm term="Deploy plan">deploy plan</GlossaryTerm>: every request it would send.
       A deploy makes a <GlossaryTerm term="Workers AI fine-tune">fine-tune</GlossaryTerm> on your account.
     </p>
     <p className="run-elsewhere__band">

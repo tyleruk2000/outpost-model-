@@ -73,6 +73,8 @@ it("with no account and no export, shows the test adapter's plan as the recorded
   mount();
   const section = await part();
   expect(within(section).getByText(/Nothing here says an adapter will work on Workers AI/)).toBeVisible();
+  // Deploy only asks; Send to Cloudflare sends (state review, 28 December 2026).
+  expect(section).toHaveTextContent("Nothing is sent until you press Deploy and then Send to Cloudflare; before that the lab shows the deploy plan: every request it would send.");
   expect(await within(section).findByText(evidence.recorded_why)).toBeVisible();
   expect(within(section).getByRole("heading", { name: "Example plan from the lab's test adapter, not a real model" })).toBeVisible();
   const list = within(section).getByRole("list", { name: "The example plan's requests" });

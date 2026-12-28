@@ -102,7 +102,8 @@ function lowerFirst(name: string): string {
 }
 
 function labBases(kinds: AdapterKind[]): string {
-  const bases = [...new Set(kinds.map(kind => kind.base))];
+  // "The lab's own GPT" is a phrase, not a name, so it reads in lower case inside the sentence.
+  const bases = [...new Set(kinds.map(kind => kind.base.replace(/^The /, "the ")))];
   return bases.length > 1 ? `${bases.slice(0, -1).join(", ")} or ${bases[bases.length - 1]}` : bases[0] ?? "";
 }
 
@@ -125,7 +126,9 @@ function Answer({ data }: { data: RemoteRunAdapters }) {
       <h3>The smallest real path</h3>
       <p>
         Train an adapter on {path.base}{mistral ? <>, which Workers AI serves as <code>{mistral.model_id}</code></> : null}.
-        Its name says 7B, the smallest of the {rules.accepted_bases.length}. You can make one here: download the base, then run the training command, both under Mistral 7B on this computer, below.
+        Its name says 7B, the smallest of the {rules.accepted_bases.length}. To make one, download the base and run the training command
+        in a terminal, both under Mistral 7B on this computer, below. When this part was written that training had never finished: on
+        the Mac the lesson was built on, it stopped while the model was loading.
       </p>
       <p><Verdict assessment={path.assessment} /> (worked out, not measured)</p>
       <Checks name={path.name} assessment={path.assessment} rules={rules} />

@@ -344,6 +344,11 @@ def test_without_a_stand_in_a_sending_route_makes_a_real_transport_and_only_insi
 def test_the_evidence_route_says_no_run_is_recorded_and_shows_the_test_adapter_s_plan(lab):
     body = lab.client.get("/api/remote-run/evidence").json()
     assert body["recorded"] is None and body["recorded_why"].startswith("No recorded run yet.")
+    # Deploy is on this screen now, so it is not "a later part"; the account is the learner's own
+    # (state review, 28 December 2026).
+    assert "When this part was written no real deploy to Cloudflare had been made" in body["recorded_why"]
+    assert "a Cloudflare account of your own" in body["recorded_why"]
+    assert "later part" not in body["recorded_why"] and "owner" not in body["recorded_why"]
     assert body["example"]["label"] == "Example plan from the lab's test adapter, not a real model"
     assert body["example"]["plan"]["account"] == "<account>"
     # The screen's fixture is of a lab without the stand-in; this lab has it (tested on its own).
