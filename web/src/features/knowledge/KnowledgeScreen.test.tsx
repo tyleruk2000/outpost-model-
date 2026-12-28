@@ -915,6 +915,26 @@ it("names the rows a found passage came from", async () => {
   expect((await screen.findAllByText(`${groupedLabel}, rows 2,001 to 2,016`))[0]).toBeVisible();
 });
 
+it("says a held-back record starts where the character count falls, so it can begin mid-word", async () => {
+  const user = userEvent.setup();
+  const held = { ...snapshot, records: [snapshot.records[0]!, { ...snapshot.records[0]!, id: "6".repeat(32), split: "val", document_start: 40 }] };
+  mount({ [saved("snapshots", ids.snapshot)]: { body: held } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  const note = /where the last tenth of its characters begins, so its first passage can begin in the middle of a word/;
+  expect(within(evidence).queryByText(note)).toBeNull();
+  await user.selectOptions(within(evidence).getByRole("combobox", { name: /Prepared record/ }), "6".repeat(32));
+  expect(within(evidence).getByText(note)).toBeVisible();
+});
+
+it("says nothing of a mid-word start for a held-back part made of whole Hub rows", async () => {
+  const user = userEvent.setup();
+  mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  await user.selectOptions(within(evidence).getByRole("combobox", { name: /Prepared record/ }), "7".repeat(32));
+  expect(within(evidence).getByText(/Row 2,017 of a Hugging Face Hub split/)).toBeVisible();
+  expect(within(evidence).queryByText(/in the middle of a word/)).toBeNull();
+});
+
 it("says rows are numbered among the rows the dataset kept, and that one row a record needed no grouping", async () => {
   const single = { ...grouped, row_groups: { rule: "consecutive_rows", rows_per_record: 1 },
     records: [{ ...grouped.records[0]!, rows: { first: 1, count: 1 } }, { ...grouped.records[1]!, rows: { first: 2, count: 1 } }] };

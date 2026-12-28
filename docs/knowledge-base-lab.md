@@ -70,6 +70,15 @@ It does not reconstruct the original document from independent splits. An
 archive member label is provenance, so the lab can show where the saved text
 came from without opening the original archive.
 
+The validation split holds the last tenth of each document's characters, cut by
+character count (`split_texts` in `server/modellab/datasets/store.py`). The cut
+does not look for a word, so a held-back part, and the first passage cut from it,
+can begin in the middle of a word, as in a passage that opens "rs walk the last
+stretch". Moving the cut would change every dataset's fingerprint,
+so the lab leaves it where it falls and says so beside the held-back record. A Hub
+split kept a row a document is held back in whole rows, so this does not apply to
+it.
+
 A **chunk** is a span of a record small enough to find and supply by itself.
 The default limit is 600 code points with 80 shared between neighbouring
 chunks. A cut can move back to an earlier paragraph or word boundary. A long
