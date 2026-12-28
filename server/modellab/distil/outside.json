@@ -1,0 +1,422 @@
+{
+ "version": 1,
+ "about": "Queries outside the distillation lesson's task (lab-asr.4), written with the authored set and before any teacher data: 30 nonsense strings, 20 general requests with an answer code can check (a reply passes when one of `expect` appears in it as a whole word), and 20 searches the library does not cover.",
+ "written_by": "an AI agent (the coding agent that built this lesson)",
+ "written_on": "2026-12-28",
+ "items": [
+  {
+   "id": "nn01",
+   "query": "qzx vlorp",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn02",
+   "query": "asdf jkl",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn03",
+   "query": "mnbvcxz",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn04",
+   "query": "ooo ppp qqq",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn05",
+   "query": "kjh gfd sa",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn06",
+   "query": "blim blam blom",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn07",
+   "query": "frizzle wump",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn08",
+   "query": "aaaa bbbb",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn09",
+   "query": "qwertyuiop",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn10",
+   "query": "zxcv bnm",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn11",
+   "query": "9x7y5z",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn12",
+   "query": "ploo vrenk sut",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn13",
+   "query": "wibble wobble zib",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn14",
+   "query": "gronk",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn15",
+   "query": "xyzzy plugh",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn16",
+   "query": "flurb dax",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn17",
+   "query": "nnnn mmmm",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn18",
+   "query": "tk tk tk",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn19",
+   "query": "hjkl hjkl",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn20",
+   "query": "pqrs tuv",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn21",
+   "query": "snorf glib",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn22",
+   "query": "vrr brr",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn23",
+   "query": "zop zop zop",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn24",
+   "query": "lumf grax tey",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn25",
+   "query": "ee oo aa",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn26",
+   "query": "8888 3333",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn27",
+   "query": "bzzt",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn28",
+   "query": "quorble the vank",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn29",
+   "query": "dfg dfg ert",
+   "kind": "nonsense"
+  },
+  {
+   "id": "nn30",
+   "query": "yolp skee wint",
+   "kind": "nonsense"
+  },
+  {
+   "id": "ge01",
+   "query": "what is 12 times 7",
+   "kind": "general",
+   "expect": [
+    "84"
+   ]
+  },
+  {
+   "id": "ge02",
+   "query": "what is 9 plus 16",
+   "kind": "general",
+   "expect": [
+    "25"
+   ]
+  },
+  {
+   "id": "ge03",
+   "query": "what is 100 minus 37",
+   "kind": "general",
+   "expect": [
+    "63"
+   ]
+  },
+  {
+   "id": "ge04",
+   "query": "what is 144 divided by 12",
+   "kind": "general",
+   "expect": [
+    "12",
+    "twelve"
+   ]
+  },
+  {
+   "id": "ge05",
+   "query": "spell water backwards",
+   "kind": "general",
+   "expect": [
+    "retaw"
+   ]
+  },
+  {
+   "id": "ge06",
+   "query": "spell storm backwards",
+   "kind": "general",
+   "expect": [
+    "mrots"
+   ]
+  },
+  {
+   "id": "ge07",
+   "query": "how many days are in a week",
+   "kind": "general",
+   "expect": [
+    "7",
+    "seven"
+   ]
+  },
+  {
+   "id": "ge08",
+   "query": "what is 15 squared",
+   "kind": "general",
+   "expect": [
+    "225"
+   ]
+  },
+  {
+   "id": "ge09",
+   "query": "what is half of 90",
+   "kind": "general",
+   "expect": [
+    "45"
+   ]
+  },
+  {
+   "id": "ge10",
+   "query": "what is 8 times 8",
+   "kind": "general",
+   "expect": [
+    "64"
+   ]
+  },
+  {
+   "id": "ge11",
+   "query": "how many minutes are in two hours",
+   "kind": "general",
+   "expect": [
+    "120"
+   ]
+  },
+  {
+   "id": "ge12",
+   "query": "what is 3 cubed",
+   "kind": "general",
+   "expect": [
+    "27"
+   ]
+  },
+  {
+   "id": "ge13",
+   "query": "spell flood backwards",
+   "kind": "general",
+   "expect": [
+    "doolf"
+   ]
+  },
+  {
+   "id": "ge14",
+   "query": "spell candle backwards",
+   "kind": "general",
+   "expect": [
+    "eldnac"
+   ]
+  },
+  {
+   "id": "ge15",
+   "query": "what is 1000 minus 1",
+   "kind": "general",
+   "expect": [
+    "999"
+   ]
+  },
+  {
+   "id": "ge16",
+   "query": "how many legs does a spider have",
+   "kind": "general",
+   "expect": [
+    "8",
+    "eight"
+   ]
+  },
+  {
+   "id": "ge17",
+   "query": "what is 25 plus 25",
+   "kind": "general",
+   "expect": [
+    "50",
+    "fifty"
+   ]
+  },
+  {
+   "id": "ge18",
+   "query": "how many hours are in a day",
+   "kind": "general",
+   "expect": [
+    "24"
+   ]
+  },
+  {
+   "id": "ge19",
+   "query": "what number comes after 41",
+   "kind": "general",
+   "expect": [
+    "42"
+   ]
+  },
+  {
+   "id": "ge20",
+   "query": "spell torch backwards",
+   "kind": "general",
+   "expect": [
+    "hcrot"
+   ]
+  },
+  {
+   "id": "nl01",
+   "query": "football results",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl02",
+   "query": "cheap flights",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl03",
+   "query": "lottery numbers this week",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl04",
+   "query": "online shopping deals",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl05",
+   "query": "horoscope for today",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl06",
+   "query": "best pizza nearby",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl07",
+   "query": "stock market today",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl08",
+   "query": "video game cheats",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl09",
+   "query": "yoga for beginners",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl10",
+   "query": "how to tie a tie",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl11",
+   "query": "concert tickets",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl12",
+   "query": "used cars for sale",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl13",
+   "query": "nail art ideas",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl14",
+   "query": "fantasy football tips",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl15",
+   "query": "film reviews",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl16",
+   "query": "fashion trends this year",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl17",
+   "query": "hair dye colours",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl18",
+   "query": "skateboard tricks",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl19",
+   "query": "wine tasting tips",
+   "kind": "not in library"
+  },
+  {
+   "id": "nl20",
+   "query": "cheap sofa sale",
+   "kind": "not in library"
+  }
+ ]
+}

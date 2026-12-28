@@ -12,7 +12,8 @@ import type { LogLine } from "./gatewayApi";
 import { bucketSteps, byId, differences, medianShown, money, notSpentByHits, parallelReading, priceReady, spentOver } from "./gatewayMeasures";
 
 const lines = fixture.requests.requests as unknown as LogLine[];
-const one = (id: string) => structuredClone(lines.find(l => l.id === id)!);
+/** A fixture line by its number of the day ("0009"): the ids carry the day the fixture was made. */
+const one = (n: string) => structuredClone(lines.find(l => l.id.endsWith(`-${n}`))!);
 
 describe("spentOver", () => {
   it("adds up what Ollama reported over every attempt that reached it, and counts those that reported nothing", () => {
@@ -29,7 +30,7 @@ describe("spentOver", () => {
   });
 
   it("does not count an attempt the lab refused itself as one that reached Ollama", () => {
-    const line = one("g-20261227-0009");
+    const line = one("0009");
     line.attempts[0]!.ended = "injected";
     const spent = spentOver([line]);
     expect(spent.attempts).toBe(1);
@@ -48,14 +49,14 @@ describe("notSpentByHits", () => {
   });
 
   it("leaves out a hit whose first miss is no longer in the log, and says how many", () => {
-    const hit = one("g-20261227-0003");
+    const hit = one("0003");
     expect(notSpentByHits([hit], [hit])).toEqual({ hits: 1, matched: 0, unmatched: 1, promptTokens: 0, outputTokens: 0, modelNs: 0 });
   });
 
   it("never takes a later line, or one that skipped the cache, as a hit's miss", () => {
-    const hit = one("g-20261227-0003");
-    const later = { ...one("g-20261227-0002"), id: "g-20261227-0099" };
-    const skipped = one("g-20261227-0008");  // same key, cache skip
+    const hit = one("0003");
+    const later = { ...one("0002"), id: `${one("0002").id.slice(0, 11)}0099` };
+    const skipped = one("0008");  // same key, cache skip
     expect(notSpentByHits([hit], [hit, later, skipped]).matched).toBe(0);
   });
 

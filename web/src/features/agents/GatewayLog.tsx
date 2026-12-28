@@ -13,7 +13,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatBytes, formatCount, formatNumber } from "../../components/format";
 import { gatewayKey, type GatewayOverview, type LogLine, useAttemptBytes, useGatewayLog, useGatewayRequest } from "./gatewayApi";
-import { AttemptsTable } from "./GatewaySend";
+import { AttemptsTable, GatewayRequestFlow } from "./GatewaySend";
 import { CACHE_WORDS, fromWords, OUTCOME_WORDS, senderWords } from "./gatewayWords";
 
 const ms = (value: number | null | undefined) => value == null ? "—" : `${formatNumber(value, { digits: 1 })} ms`;
@@ -46,6 +46,7 @@ function KeptBytes({ id, n, side }: { id: string; n: number; side: "request" | "
 function LineDetails({ line }: { line: LogLine }) {
   const one = useGatewayRequest(line.id, true);
   return <div className="ag-stack ag-gw-details">
+    <GatewayRequestFlow line={line} where="log" />
     <dl className="ag-defs ag-gw-facts">
       <div><dt>Cache key</dt><dd><code className="mcp-bytes">{line.key ?? "None: refused before it was worked out"}</code></dd></div>
       <div><dt>Model asked</dt><dd>{line.model_asked ?? "—"}</dd></div>
@@ -94,6 +95,7 @@ export function GatewayLog({ gateway, sentHere }: { gateway: GatewayOverview; se
   const callers = [...new Set(["page", ...gateway.buckets.map(b => b.caller), ...rows.map(r => r.caller).filter((c): c is string => !!c), ...(caller ? [caller] : [])])].sort();
   const filtered = !!caller || !!outcome;
   const damage = damageWords(gateway);
+  const openedLine = rows.find(r => r.id === opened) ?? null;
   const networkPage = rows.some(r => r.caller === "page" && r.from === "network" && !sentHere.has(r.id));
 
   return <div className="ag-stack">
@@ -138,16 +140,21 @@ export function GatewayLog({ gateway, sentHere }: { gateway: GatewayOverview; se
                 <th scope="col">In the gateway</th><th scope="col">Details</th></tr></thead>
               <tbody>{rows.map(r => {
                 const open = opened === r.id;
-                return [<tr key={r.id} aria-selected={open}>
+                return <tr key={r.id} aria-selected={open}>
                   <th scope="row">{r.id}</th><td>{when(r.at)}</td><td>{r.caller ?? "—"}</td><td>{fromWords(r.from)}</td>
                   <td>{senderWords(r, sentHere)}</td><td>{OUTCOME_WORDS[r.outcome]}</td><td className="data-table__num">{r.status}</td>
                   <td>{r.cache ? CACHE_WORDS[r.cache] : "—"}</td><td>{r.model_answered ?? "—"}</td><td className="data-table__num">{ms(r.gateway_ms)}</td>
                   <td><button type="button" className="button button--small" data-no-explain="disclosure" aria-expanded={open}
                     aria-controls={`ag-gw-line-${r.id}`} onClick={() => setOpened(open ? null : r.id)}>{open ? `Hide ${r.id}` : `Details of ${r.id}`}</button></td>
-                </tr>, open && <tr key={`${r.id}-details`} id={`ag-gw-line-${r.id}`}><td colSpan={11}><LineDetails line={r} /></td></tr>];
+                </tr>;
               })}</tbody>
             </table>
           </TableScroll>}
+    {/* Outside the table's sideways-scrolling box, so the flow is drawn at the page's width, not the table's. */}
+    {openedLine && <section className="ag-block" id={`ag-gw-line-${openedLine.id}`} aria-labelledby={`ag-gw-line-${openedLine.id}-title`}>
+      <h3 id={`ag-gw-line-${openedLine.id}-title`}>Details of request {openedLine.id}</h3>
+      <LineDetails line={openedLine} />
+    </section>}
     {log.hasNextPage && <button type="button" className="button" data-no-explain="paging" disabled={log.isFetchingNextPage}
       onClick={() => void log.fetchNextPage()}>Show older requests</button>}
     {log.isFetchingNextPage && <Loading label="Reading older requests" />}

@@ -23,6 +23,8 @@ const gw = "/api/gateway";
 const overview = { ...(evidence.overview as unknown as Overview), runs: [], runs_total: 0, active: null } as unknown as Overview;
 const routed = fixture.overview as unknown as GatewayOverview;
 const lines = fixture.requests.requests as unknown as LogLine[];
+/** "g-YYYYMMDD-": the fixture's ids carry the day it was made. */
+const day = lines[0]!.id.slice(0, 11);
 const records = fixture.experiments as unknown as Record<string, ExperimentRecord>;
 const list = fixture.experiments_list as unknown as { experiments: ExperimentRecord[]; running: null };
 const changed = <T,>(value: T, patch: (v: T) => void): T => { const copy = structuredClone(value); patch(copy); return copy; };
@@ -67,7 +69,9 @@ it("the cache: the miss beside every hit, no median of four, and what the hits d
   draw();
   const view = await show(records.cache!.id);
   expect(view.getByRole("table", { name: /^The cache experiment’s requests/ })).toBeVisible();
-  expect(view.getByText(/^0\.2 ms, 0\.2 ms, 0\.2 ms, 0\.2 ms \(no median of 4 values: the lab gives one only from 5\)$/)).toBeVisible();
+  // The times are those of the machine that made the fixture, so they are read from it.
+  const hits = records.cache!.summary!.hit_ms!.map(v => `${v.toFixed(1)} ms`).join(", ");
+  expect(view.getByText(`${hits} (no median of 4 values: the lab gives one only from 5)`)).toBeVisible();
   expect(view.getByText(/244 tokens read, 56 written/)).toHaveTextContent(/Estimated: it assumes each hit would have cost what the miss did\./);
   expect(view.getByText(/Its kept reply was removed first|No reply was kept for it/)).toBeVisible();
 });
@@ -112,7 +116,7 @@ it("the time limit: the measured end beside the limit, the 504, tokens not known
   draw();
   const view = within(await screen.findByRole("article", { name: new RegExp(records.time_limit!.id) }));
   expect(view.getByText("3 s", { selector: "dd" })).toBeVisible();
-  expect(view.getByText("1.9 ms", { selector: "dd" })).toBeVisible();
+  expect(view.getByText(`${records.time_limit!.summary!.ended_ms!.toFixed(1)} ms`, { selector: "dd" })).toBeVisible();
   expect(view.getByText(/Ended at its time limit; the gateway answered 504/)).toBeVisible();
   expect(view.getByText(/^Not known: Ollama sends no counts for a request it did not finish$/)).toBeVisible();
   expect(view.getByText(/This is an inference from two measured values, not a reading of Ollama’s state\./)).toBeVisible();
@@ -170,15 +174,15 @@ it("says why each experiment cannot start: an agents run going, no fallback, the
 it("what counts as the same: each send beside the one before, the gateway's keys, and the seed's repeatability from two misses", async () => {
   // The second and third answers are a second miss with the same key (as with the cache off): a line and a header changed from the fixture's miss.
   const miss = fixture.sends.miss as Answer;
-  const again = changed(miss, a => { a.headers["x-gateway-request"] = "g-20261227-0090"; a.headers["x-gateway-cache"] = "off"; });
+  const again = changed(miss, a => { a.headers["x-gateway-request"] = `${day}0090`; a.headers["x-gateway-cache"] = "off"; });
   const answers = [miss, again, fixture.sends.one_space as Answer];
   const line = (id: string, key: string) => ({ request: changed(fixture.request_miss.request, r => { r.id = id; r.key = key; }), kept: {} });
   let n = 0;
   fakeFetch(routes({
     [`POST ${gw}/chat`]: () => reply(answers[n++]!),
-    [`${gw}/requests/g-20261227-0002`]: { body: line("g-20261227-0002", "k1") },
-    [`${gw}/requests/g-20261227-0090`]: { body: line("g-20261227-0090", "k1") },
-    [`${gw}/requests/g-20261227-0004`]: { body: line("g-20261227-0004", "k2") },
+    [`${gw}/requests/${day}0002`]: { body: line(`${day}0002`, "k1") },
+    [`${gw}/requests/${day}0090`]: { body: line(`${day}0090`, "k1") },
+    [`${gw}/requests/${day}0004`]: { body: line(`${day}0004`, "k2") },
   }));
   draw();
   const send = await screen.findByRole("heading", { name: "4. Send one request" }).then(h => h.closest("section")!);
@@ -202,7 +206,7 @@ it("what counts as the same: each send beside the one before, the gateway's keys
 it("sends with no seed when ticked, so the body has none", async () => {
   const posted: string[] = [];
   fakeFetch(routes({ [`POST ${gw}/chat`]: init => { posted.push(String(init?.body)); return reply(fixture.sends.miss as Answer); },
-    [`${gw}/requests/g-20261227-0002`]: { body: fixture.request_miss } }));
+    [`${gw}/requests/${day}0002`]: { body: fixture.request_miss } }));
   draw();
   const send = await screen.findByRole("heading", { name: "4. Send one request" }).then(h => h.closest("section")!);
   await userEvent.click(within(send).getByRole("checkbox", { name: "Send with no seed" }));
@@ -215,7 +219,7 @@ it("sends with no seed when ticked, so the body has none", async () => {
 it("cost: measured, estimated and money only with both prices and the date, for the whole log or one experiment", async () => {
   // Two of the fixture's lines are marked as an experiment's, to draw the per-experiment choice.
   const id = records.cache!.id;
-  const marked = { ...fixture.requests, requests: lines.map(l => l.id === "g-20261227-0002" || l.id === "g-20261227-0003" ? { ...l, experiment: id } : l) };
+  const marked = { ...fixture.requests, requests: lines.map(l => l.id === `${day}0002` || l.id === `${day}0003` ? { ...l, experiment: id } : l) };
   const calls = fakeFetch(routes({ [`${gw}/requests?limit=200`]: { body: marked } }));
   draw();
   const cost = await screen.findByRole("heading", { name: "8. Cost" }).then(h => h.closest("section")!);
