@@ -33,10 +33,14 @@ def _unavailable():
                     "Use a supported local filesystem with exclusive rename and durable directory writes.", status=409)
 
 
-def storage_full():
-    """The storage said no space was left before the saved file moved."""
-    return LabError("retention_storage_full", "The run's storage is full, so the saved file was left in place.",
-                    "Free some space on that storage, then preview again.", status=507)
+def storage_full(where="The run's storage"):
+    """The storage said no space was left before the saved file moved.
+
+    `where` names what is full: the run's storage (its staging folder is made there)
+    or the lab's data folder (the removal's record is written there).
+    """
+    return LabError("retention_storage_full", f"{where} is full, so the saved file was left in place.",
+                    "Free some space there, then preview again.", status=507)
 
 
 def no_room(error):

@@ -229,6 +229,8 @@ def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_r
                 retention_retire.retire_snapshot(managed_root, authority(one))
             assert problem.value.code == "retention_storage_full"
             assert problem.value.__cause__.errno == errno.ENOSPC
+            # The record is written in the lab's data folder, which a named location's run does not share.
+            assert problem.value.message == "The lab's data folder is full, so the saved file was left in place."
 
         def broken(*args):
             raise OSError(errno.EIO, "injected input/output error")

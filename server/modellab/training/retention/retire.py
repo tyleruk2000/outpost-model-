@@ -568,7 +568,9 @@ def _retire(host, catalogue, approval: Approval, *, proof=None):
         # A link or other unexpected entry where a lab folder or file should be.
         if isinstance(error, UnsafeFile):
             raise _refused() from error
-        raise (storage_full() if no_room(error) else _storage_refused()) from error
+        # The staging folder maps its own full disk (on the run's storage); what is left
+        # here writes in the lab's data folder (the control folder and the record).
+        raise (storage_full("The lab's data folder") if no_room(error) else _storage_refused()) from error
 
 
 def _retire_held(host, catalogue, approval: Approval, *, proof=None):
