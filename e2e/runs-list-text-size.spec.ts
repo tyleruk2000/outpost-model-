@@ -5,19 +5,24 @@ import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 import { WIDER } from "./widen-text";
 
-// The runs list on a phone at twice the text size, alone and with the suite's wider text
-// (e2e/widen-text.ts), in both themes: each run's figures (its steps, last validation loss,
-// model, disk and start) stay within 390 px. With wider text at twice the size the terms'
+// The runs list on a phone with larger text (twice the size, alone and with the suite's wider
+// text, e2e/widen-text.ts; the wider text at 1.25 and 1.5 times the size), in both themes:
+// each run's figures (its steps, last validation loss, model, disk and start) stay within
+// 390 px. With wider text at twice the size the terms'
 // column took its longest term's full width ("Last validation loss"), leaving the values none,
 // and the step count and "none yet" reached 678 px; at twice the size alone the step count
 // reached 458 px (lab-8cd).
 
 const sizes = {
+  // Two columns too cramped for the step count: at a 16rem threshold the item kept them here
+  // and "12,345 / 100,000" reached 424 px.
+  "wider text at 1.25 times the size": `${WIDER}\nhtml { font-size: 125% !important; }`,
+  "wider text at 1.5 times the size": `${WIDER}\nhtml { font-size: 150% !important; }`,
   "twice the text size": "html { font-size: 200% !important; }",
   "wider text at twice the size": `${WIDER}\nhtml { font-size: 200% !important; }`,
 };
 
-test("the runs list's figures keep within 390 px at twice the text size, in both themes", async ({ page, request }) => {
+test("the runs list's figures keep within 390 px with larger text, in both themes", async ({ page, request }) => {
   test.setTimeout(90_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
