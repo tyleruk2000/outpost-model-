@@ -108,3 +108,43 @@ def test_a_constant_feature_does_not_divide_by_zero():
     labels = torch.arange(100) % 26
     found = probe_accuracy(points[:80], labels[:80], points[80:], labels[80:])
     assert 0 <= found["accuracy"] <= 1
+
+
+def test_the_probe_map_trains_on_one_split_and_scores_the_other(monkeypatch):
+    """The activations the probe is scored on are the test split's, never the training split's,
+    and its control is scored on the same test split (review of phase 4: a probe scored on its
+    own training pairs passed every other test)."""
+    ids = {c: i for i, c in enumerate(LETTERS + "|")}
+    read: list[list[list[int]]] = []
+    scored: list[tuple] = []
+
+    def fake_rows(model, rows, check_stop=None):
+        read.append([list(row) for row in rows])
+        generator = torch.Generator().manual_seed(len(read))
+        return torch.randn(2, len(rows), PROMPT_LENGTH, 4, generator=generator)
+
+    def fake_probe(train_x, train_y, test_x, test_y, *, shuffle=False, **options):
+        scored.append((train_x.shape[1], train_y.tolist(), test_x.shape[1], test_y.tolist(), shuffle))
+        return [{"right": 0, "tested": len(test_y), "accuracy": 0.0}] * train_x.shape[0]
+
+    monkeypatch.setattr(copying, "residual_rows", fake_rows)
+    monkeypatch.setattr(copying, "probe_accuracies", fake_probe)
+    copying.probe_map(None, ids)
+    train, test = probe_splits()
+    assert read == [[[ids[c] for c in pair.clean] for pair in group] for group in (train, test)]
+    letter = {c: i for i, c in enumerate(LETTERS)}
+    expected_train = [letter[pair.clean_answer] for pair in train]
+    expected_test = [letter[pair.clean_answer] for pair in test]
+    assert scored == [(1_500, expected_train, 400, expected_test, False), (1_500, expected_train, 400, expected_test, True)]
+
+
+def test_the_probes_accuracy_is_its_count_of_right_test_pairs_worked_by_hand():
+    """Two letters on one number: below the training mean is letter 0, above it letter 1. After
+    standardising on the training set, the test points -1 and 30 fall on either side of the
+    cut, and the third test point (11, just above the mean of 10) does too, but its label says 0:
+    2 of 3 right."""
+    train_x = torch.tensor([[8.0], [9.0], [11.0], [12.0]])
+    train_y = torch.tensor([0, 0, 1, 1])
+    test_x, test_y = torch.tensor([[-1.0], [30.0], [11.0]]), torch.tensor([0, 1, 0])
+    found = probe_accuracy(train_x, train_y, test_x, test_y, classes=2)
+    assert found == {"right": 2, "tested": 3, "accuracy": 2 / 3}
