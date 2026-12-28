@@ -170,6 +170,19 @@ def test_a_map_through_the_routes_reports_progress_is_saved_only_on_request_and_
     assert estimate["from_seconds"] == done["result"]["conditions"]["seconds"]
 
 
+def test_a_map_started_while_a_pair_check_runs_is_refused_naming_the_check(lab, trained):
+    jobs = lab.app.state.interventions
+    jobs._checking += 1  # a check holds the saved-state slot (as run_now does while it runs)
+    try:
+        refused = lab.client.post(f"{PREFIX}/start", json=body(lab, trained))
+    finally:
+        jobs._checking -= 1
+    error = refused.json()["error"]
+    assert refused.status_code == 409 and error["code"] == "intervention_busy"
+    assert error["message"] == "A pair check is running in this lab, and it holds the saved model until it ends."
+    assert error["hint"] == "Wait for the check to finish, then patch."
+
+
 def test_a_second_map_or_check_is_refused_while_one_runs_and_stop_keeps_nothing(lab, trained, models, monkeypatch):
     gate = Gate(monkeypatch)
     client = lab.client
