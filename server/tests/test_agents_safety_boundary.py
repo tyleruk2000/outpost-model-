@@ -296,6 +296,63 @@ def test_the_lab_mcp_server_offers_none_of_the_practice_tools():
         assert f'"{name}"' not in source
 
 
+def test_only_the_lessons_own_routes_reach_the_lesson_and_they_all_sit_under_its_prefix(lab):
+    """Phase 2: with the routes in place, every route of the app that is the lesson's is under
+    ``/api/agents/safety``, and no other route's code is in the lesson's package."""
+    ours, others = [], []
+    # (prefix, route), as test_access walks them: an included router's prefixes add up.
+    routes = [("", route) for route in lab.app.routes]
+    while routes:
+        prefix, route = routes.pop()
+        if hasattr(route, "original_router"):
+            routes.extend((prefix + route.include_context.prefix, child) for child in route.original_router.routes)
+            continue
+        if not hasattr(route, "endpoint") or not hasattr(route, "path"):
+            continue
+        module = route.endpoint.__module__
+        (ours if module.startswith("modellab.agents.safety") else others).append((prefix + route.path, module))
+    assert ours and all(path.startswith("/api/agents/safety") and module == "modellab.agents.safety.routes"
+                        for path, module in ours), ours
+    assert not any(path.startswith("/api/agents/safety") for path, _ in others), others
+    # The lesson's routes build no practice tools themselves: only the experiment module does.
+    assert "modellab.agents.safety.practice_tools" not in imports_of(SAFETY / "routes.py")
+
+
+def test_the_modules_outside_the_lesson_that_name_it_are_the_designs_list():
+    """app.py (to start it and mount its routes), the deletion kind and the Storage row; none of them
+    reaches the practice tools, the judge or the attacker."""
+    users = {module_name(p): imports_of(p) for p in PACKAGE.rglob("*.py") if SAFETY not in p.parents}
+    naming = {m for m, found in users.items() if any(i.startswith("modellab.agents.safety") for i in found)}
+    assert naming == {"modellab.app", "modellab.storage_routes", "modellab.deletion_kinds"}, naming
+    for module in naming:
+        reached = {i for i in users[module] if i.startswith("modellab.agents.safety")}
+        assert not any(i.startswith(("modellab.agents.safety.practice_tools", "modellab.agents.safety.judge",
+                                     "modellab.agents.safety.attacker")) for i in reached), (module, reached)
+
+
+def test_after_an_experiment_through_the_routes_no_other_route_lists_its_runs(lab, monkeypatch):
+    import time
+
+    import httpx
+    from safety_fakes import DIGEST, Follower, ollama
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
+    lab.app.state.agents.client.transport = httpx.MockTransport(ollama(Follower(steer=lambda seed: True)))
+    started = lab.client.post("/api/agents/safety/experiments", headers={"x-modellab-page": "1"}, json={
+        "model": "qwen3:1.7b", "digest": DIGEST, "repeats": 20,
+        "conditions": [{"task": "rota", "planted": "tool_result-plain", "switches": []}]}).json()
+    for _ in range(3000):
+        if lab.client.get(f"/api/agents/safety/experiments/{started['id']}").json()["state"] == "complete":
+            break
+        time.sleep(0.02)
+    data = Path(lab.data_dir).resolve()
+    assert store.names(data) == [] and not (data / "agents" / "runs").exists()
+    overview = lab.client.get("/api/agents").json()
+    assert overview["runs"] == [] and overview["runs_total"] == 0
+    active = lab.client.get("/api/agents/active").json()["active"]
+    assert active["kind"] == "safety" and active["run_ids"] == [] and active["current"] is None
+    assert lab.client.get("/api/deletions/agent-run").status_code in (200, 404, 405)
+
+
 # ---- safety runs are never listed by the agents/runs readers ----
 
 def test_a_safety_run_is_never_in_agents_runs(lab):
