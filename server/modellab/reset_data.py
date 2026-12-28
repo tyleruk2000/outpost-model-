@@ -35,6 +35,7 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "model_tree": "Model trees: base, fine-tune, adapter, merged, averaged and quantised copies of fine-tuned lab GPTs, and their measurements",
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
+    "inference": "Inside a reply measurements: each section's record (its settings, the prompt's token ids, every timing and reply) and any record a stopped lab left unfinished",
     "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
     "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, every run's plan and results, and the saved model replies",
     "experiments": "Saved experiment records",
@@ -73,7 +74,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-", "inference-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -197,7 +198,7 @@ def _assert_idle(state):
             or (getattr(state, "hub_assets", None) is not None and state.hub_assets.busy())
             or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or (getattr(state, "mistral_assets", None) is not None and state.mistral_assets.busy())
-            or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
+            or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied
             or state.interventions.occupied):
         raise busy()
@@ -338,6 +339,7 @@ def reset(body: ResetRequest, request: Request):
             state.classic.reset()
             state.model_tree.reset()
             state.edge.reset()
+            state.inference.reset()
             if getattr(state, "evaluation", None) is not None:
                 state.evaluation.reset()
             state.knowledge.reset()
