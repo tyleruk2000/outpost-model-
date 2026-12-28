@@ -108,7 +108,9 @@ def test_the_plan_shows_the_disk_now_and_after_and_sends_nothing(data):
     assert plan["needed_bytes"] == plan["total_bytes"] == mistral_assets.TOTAL_BYTES
     assert plan["free_after_bytes"] == 60 * 1024 ** 3 - mistral_assets.TOTAL_BYTES
     assert plan["room"] is True and plan["keep_free_bytes"] == 25 * 1024 ** 3
-    assert plan["host"] == "huggingface.co" and "no token" in plan["sends"]
+    assert plan["host"] == "huggingface.co" and "No token" in plan["sends"]
+    # The large files' addresses are passed on to Hugging Face's file storage: the person is told so.
+    assert "another address" in plan["sends"] and "at most 5 times" in plan["sends"]
     tight = mistral_assets.plan(data, free_bytes=lambda path: 30 * 1024 ** 3)
     assert tight["room"] is False
 

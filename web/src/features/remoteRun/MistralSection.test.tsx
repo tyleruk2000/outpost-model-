@@ -53,9 +53,12 @@ it("before the download, says what it fetches, from where, the disk it needs and
   expect(button).toBeEnabled();
   const text = button.closest("section")!;
   expect(text).toHaveTextContent("12 files of mistralai/Mistral-7B-Instruct-v0.2, 14.5 GB, from huggingface.co at revision f34bdf28, under the licence Apache-2.0.");
-  expect(text).toHaveTextContent("Each file is one plain request for its pinned address, with no token and no account.");
+  expect(text).toHaveTextContent("Each file is asked for at its pinned address, with no token and no account; huggingface.co may pass the request on to another address, its file storage for the large files, which the lab follows only to a public https address.");
   expect(text).toHaveTextContent("Disk: 60 GiB free now, 46.5 GiB after the download. It must leave at least 25 GiB free.");
   expect(section.getByText("Not downloaded")).toBeVisible();
+  // Nothing about Mistral training is stated as measured: the one probe stopped while loading.
+  expect(text).toHaveTextContent("was stopped by that check while the model was loading, with 14.5 GB of the GPU's memory in use");
+  expect(text).toHaveTextContent("So no Mistral update's time, loss or memory has been measured.");
   expect(section.getByText(mistral.commands.train)).toBeInTheDocument();
   expect(section.getByText("No Mistral runs yet")).toBeVisible();
   expectEveryControlExplained();

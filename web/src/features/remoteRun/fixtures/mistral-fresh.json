@@ -86,7 +86,7 @@
  "room": true,
  "folder": "/Users/you/model-lab/data/remote-run/mistral/Mistral-7B-Instruct-v0.2-f34bdf28",
  "not_downloaded": "The same weights again as pytorch_model-0000<n>-of-00003.bin with pytorch_model.bin.index.json, and .gitattributes: not needed.",
- "sends": "A plain request per file for its pinned address: no token, no account, the lab's own fixed headers only.",
+ "sends": "A request per file for its pinned address, which huggingface.co may pass on to another address (for the large files, its file storage): the lab follows that only to a public https address, at most 5 times. No token, no account, the lab's own fixed headers only.",
  "files_state": "absent",
  "progress": {
   "state": "idle",

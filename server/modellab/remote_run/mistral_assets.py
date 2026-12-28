@@ -39,6 +39,7 @@ import threading
 import uuid
 from typing import Any, Callable, Literal
 
+from modellab.datasets.fetch import MAX_REDIRECTS
 from modellab.downloads.safefs import CompletedFile, Folder
 from modellab.errors import LabError
 
@@ -60,6 +61,11 @@ POLL_SECONDS = 0.2
 KEEP_FREE_BYTES = 25 * 1024 ** 3
 TITLE = "Mistral 7B Instruct v0.2 model files"
 HOST = "huggingface.co"
+# What a press sends. huggingface.co answers a large file's address by passing it on to its file storage
+# at another address; Downloads follows that as it follows any (`datasets/fetch.py`: public https only, at most 5).
+SENDS = (f"A request per file for its pinned address, which huggingface.co may pass on to another address (for the "
+         f"large files, its file storage): the lab follows that only to a public https address, at most {MAX_REDIRECTS} "
+         "times. No token, no account, the lab's own fixed headers only.")
 
 State = Literal["absent", "ready", "changed"]
 
@@ -197,8 +203,7 @@ def plan(data_dir: Path, *, free_bytes: Callable[[Path], int] = _free_bytes) -> 
         host=HOST, files=[dict(name=p.name, bytes=p.bytes, sha256=p.sha256, url=p.url) for p in pinned()],
         total_bytes=total, needed_bytes=needed, free_bytes=free, free_after_bytes=free - needed,
         keep_free_bytes=KEEP_FREE_BYTES, room=free - needed >= KEEP_FREE_BYTES, folder=str(folder_path(data_dir)),
-        not_downloaded=MANIFEST["not_downloaded"], sends=("A plain request per file for its pinned address: "
-                                                          "no token, no account, the lab's own fixed headers only."))
+        not_downloaded=MANIFEST["not_downloaded"], sends=SENDS)
 
 
 def _no_room(needed: int, free: int) -> LabError:

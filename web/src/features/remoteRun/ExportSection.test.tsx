@@ -47,7 +47,7 @@ function withEligible(): RemoteRunAdapters {
 it("offers no export while nothing the lab trains can be exported, and says why", async () => {
   mount();
   const part = await section();
-  expect(part).toHaveTextContent("No saved adapter can be exported yet, so no Export button is offered: an export is offered only for a saved adapter that meets every stated rule, and of the kinds the lab trains only a Mistral adapter does.");
+  expect(part).toHaveTextContent("No saved adapter can be exported yet, so no Export button is offered: an export is offered only for a saved adapter that meets every stated rule, and of the kinds the lab trains only a Mistral adapter would.");
   // What an export holds, said before anyone could make one.
   expect(part).toHaveTextContent("An export holds the adapter's numbers, which were learnt from the text it was trained on (for an own chat examples adapter, your own examples): whoever has the files has what the adapter learnt from that text.");
   expect(screen.queryByRole("button", { name: "Export for Workers AI" })).not.toBeInTheDocument();

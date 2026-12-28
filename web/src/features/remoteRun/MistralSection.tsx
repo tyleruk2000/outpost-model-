@@ -118,7 +118,9 @@ export function MistralSection() {
         The smallest real path needs the base's own weights here: {data.files.length} files of <code>{data.model}</code>,
         {" "}{formatBytes(data.total_bytes)}, from {data.host} at <GlossaryTerm term="Revision">revision</GlossaryTerm> <code>{data.revision.slice(0, 8)}</code>, under the licence {data.licence}.
         {" "}The lab checks each file's size and <GlossaryTerm term="Checksum (SHA-256)">SHA-256</GlossaryTerm> before it uses it.
-        {" "}Each file is one plain request for its pinned address, with no <GlossaryTerm term="Hub token">token</GlossaryTerm> and no account.
+        {" "}Each file is asked for at its pinned address, with no <GlossaryTerm term="Hub token">token</GlossaryTerm> and no account;
+        {" "}huggingface.co may pass the request on to another address, its file storage for the large files, which the lab
+        {" "}follows only to a public https address.
       </p>
       <p>
         Disk: <span className="num">{gib(data.free_bytes)}</span> free now, <span className="num">{gib(data.free_after_bytes)}</span> after
@@ -132,9 +134,10 @@ export function MistralSection() {
         checked. The first loads the model and makes one update, and reports its time and the peak memory; the second
         makes {recipe.updates} updates on the lab's authored support-desk examples, a rank-{recipe.adapter.r} adapter on
         {" "}{recipe.adapter.target_modules.join(" and ")} with the weights frozen in {recipe.dtype} on the GPU (<GlossaryTerm term="MPS">MPS</GlossaryTerm>),
-        and saves it at steps {recipe.save_steps.join(", ")}. Each stops by itself if the computer runs short of memory. Loading the
-        model took 14.5 GB of the GPU's memory when it was measured, and on Apple silicon that is the computer's own
-        {" "}<GlossaryTerm term="Unified memory">memory</GlossaryTerm>.
+        and saves it at steps {recipe.save_steps.join(", ")}. Each stops by itself if the computer runs short of memory. The one probe
+        {" "}tried, on the owner's Mac on 28 December 2026 while it was busy with other work, was stopped by that check while the
+        {" "}model was loading, with 14.5 GB of the GPU's memory in use; on Apple silicon that is the computer's own
+        {" "}<GlossaryTerm term="Unified memory">memory</GlossaryTerm>. So no Mistral update's time, <GlossaryTerm term="Loss">loss</GlossaryTerm> or memory has been measured.
       </p>
       <pre className="run-elsewhere__command"><code>{data.commands.probe}</code></pre>
       <pre className="run-elsewhere__command"><code>{data.commands.train}</code></pre>

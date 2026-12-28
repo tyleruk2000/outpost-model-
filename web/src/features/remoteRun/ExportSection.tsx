@@ -183,7 +183,7 @@ export function ExportSection({ data }: { data: RemoteRunAdapters }) {
     {shown.length === 0
       ? <p className="run-elsewhere__band">
           No saved adapter can be exported yet, so no Export button is offered: an export is offered only for a saved adapter that
-          meets every stated rule, and of the kinds the lab trains only a Mistral adapter does. Train one with the commands in
+          meets every stated rule, and of the kinds the lab trains only a Mistral adapter would. Train one with the commands in
           Mistral 7B on this computer, above.
         </p>
       : <div className="run-elsewhere__offers">
