@@ -23,7 +23,7 @@ import * as workflows from "./workflows-fixture";
 import * as browser from "./browser-fixture";
 import { savedWordSearch, showAs } from "./knowledge-search-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
-import { overflow, widenText, WIDER } from "./widen-text";
+import { overflow, widenText, WIDER, WIDER_ADVANCE, WIDER_ZERO } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
 import { fineTune } from "./model-tree-fixture";
 import { ASSISTANT, CLAIM, courseRecords, courseTokeniser, LEARNS, withModelClaim } from "./courses-fixture";
@@ -44,6 +44,39 @@ async function train(request: APIRequestContext) {
   await waitForRun(request, run.id);
   return run;
 }
+
+// The wider text must be at least as wide as GitHub's Linux runner's DejaVu Sans in both of the
+// ways a layout reads a font: its letters, and its "0", which `ch` is. DejaVu Sans's "0" is 1,303
+// of its 2,048 units (0.636 em); its letters average 0.57 em on "Unique parameters" at 12 px.
+// Before 28 December this mode's "0" was 0.6 em, so a list sized in `ch` that was 399 px wide on
+// the runner passed here at 390 px.
+test("draws the wider text at least as wide as Linux's DejaVu Sans, in its letters and in ch", async ({ page }) => {
+  await page.goto("/guides");
+  await expect(page.getByRole("main")).toBeVisible();
+  await page.addStyleTag({ content: WIDER });
+  const measured = await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.style.cssText = "position: absolute; inset-block-start: 0; inset-inline-start: 0; font-size: 100px; white-space: nowrap";
+    const ch = Object.assign(document.createElement("div"), { style: "inline-size: 10ch" });
+    const zeros = Object.assign(document.createElement("span"), { textContent: "0000000000" });
+    const words = Object.assign(document.createElement("span"), { textContent: "Unique parameters" });
+    box.append(ch, zeros, document.createElement("br"), words);
+    document.body.append(box);
+    const result = {
+      ch: ch.getBoundingClientRect().width / 1000,
+      zero: zeros.getBoundingClientRect().width / 1000,
+      letters: words.getBoundingClientRect().width / (100 * "Unique parameters".length),
+    };
+    box.remove();
+    return result;
+  });
+  expect(measured.ch, "ch, in em").toBeGreaterThanOrEqual(0.636);
+  expect(measured.zero, "a \"0\" with its spacing, in em").toBeGreaterThanOrEqual(0.636);
+  expect(measured.letters, "a letter with its spacing, in em").toBeGreaterThanOrEqual(0.57);
+  // The mode's own figures (widen-text.ts), within a hundredth.
+  expect(measured.ch).toBeCloseTo(WIDER_ZERO, 2);
+  expect(measured.letters).toBeCloseTo(WIDER_ADVANCE, 2);
+});
 
 test("keeps the main screens within 390 px when text is wider than this machine's font", async ({ page, request }) => {
   test.setTimeout(90_000);

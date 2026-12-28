@@ -11,6 +11,9 @@ import { WIDER } from "./widen-text";
 //   window, queued, running and stopped (it reached 391, 406 and 420 px);
 // - in the shell's header at 1440 px, the active-run readout with the CPU and RAM meters
 //   stays within the window (they reached 1,821 to 1,903 px), every figure still in the page.
+//   At twice the size that window is 45rem wide in the page's text, so since lab-tmd the shell
+//   takes the phone's layout there (Layout.css; e2e/header-text-range.spec.ts checks every
+//   width and size), and the Device fold opens within the header, as on a phone.
 // The run is a real finished one, shown as the server would show a long run part-way.
 
 const sizes = {
@@ -154,8 +157,10 @@ test("the header's run readout and meters keep within 1440 px at twice the text 
         // The readout is still reached by keyboard.
         await readout.focus();
         await expect(readout).toBeFocused();
-        // The computer, the device and the meter are one key away behind the Device button, in
-        // one panel over the page below the header, inside the window; Escape shuts it.
+        // The phone's layout at this size: the menu folds behind its button too.
+        await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Menu/ })).toBeVisible();
+        // The computer, the device and the meter are one key away behind the Device button,
+        // opened within the header, inside the window, nothing overlapping; Escape shuts it.
         const toggle = header.getByRole("button", { name: "Computer and device" });
         await expect(toggle).toBeVisible();
         await toggle.focus();
@@ -168,13 +173,11 @@ test("the header's run readout and meters keep within 1440 px at twice the text 
           await expect(meter).toContainText("CPU100%");
           await expect(meter).toContainText("RAM12.3 GB");
         }
-        const frame = (await header.boundingBox())!;
-        const panel = (await header.locator(".shell__fold").boundingBox())!;
-        expect(panel.y, label).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
-        expect(panel.x + panel.width, label).toBeLessThanOrEqual(1440);
-        await expect.poll(() => pastTheEdge(page, ".shell__header", 1440), { message: `${label}: the open panel past the window` })
+        await expect.poll(() => pastTheEdge(page, ".shell__header", 1440), { message: `${label}: the open fold past the window` })
           .toEqual([]);
-        // Tab goes into the panel, to the device's link; Escape from there shuts it.
+        await expect.poll(() => headerClashes(page), { message: `${label}: the open fold's parts overlapping` }).toEqual([]);
+        await noPageOverflow(page, 1440, `${label}, the fold open`);
+        // Tab goes into the fold, to the device's link; Escape from there shuts it.
         await page.keyboard.press("Tab");
         await expect(header.locator(".shell__fold a").first()).toBeFocused();
         await page.keyboard.press("Escape");

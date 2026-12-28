@@ -1,6 +1,18 @@
 /* The app's frame: a header across the top, the navigation down the left, the screen. */
 
-@import "./breakpoints.css";
+/*
+ * Which layout the shell takes is chosen by the frame's width in the page's own text size,
+ * not by the window's: a container query's rem is the page's (unlike a media query's, which is
+ * the browser's default size), so it grows with the reader's text. At the usual size the widths
+ * are the window's, and the phone's layout starts at 48rem (768 px) as `--phone` does; with the
+ * text at twice the size a 1440 px window holds only 45rem of it and takes the phone's layout
+ * too. Before, the header kept its one row by the window's width alone, and at large text its
+ * parts were drawn over one another (lab-tmd). Between 48rem and 75rem the header folds what
+ * does not fit behind its Device button (below).
+ */
+.shell-frame {
+  container: shell / inline-size;
+}
 
 .shell {
   display: grid;
@@ -43,13 +55,9 @@
   padding-inline: var(--space-5);
   background: var(--surface-header);
   border-block-end: var(--line-width) solid var(--line-2);
-  /* Queried in rem below: unlike a media query's, a container query's rem is the page's own,
-     so it grows with the reader's text size. */
-  container: shell-header / inline-size;
 }
 
 .brand {
-  inline-size: calc(var(--nav-width) - var(--space-5));
   flex: none;
   color: var(--accent-ink);
   font-weight: var(--weight-bold);
@@ -424,11 +432,13 @@
  * wrapping in rows when open), then the screen. Nothing
  * may be wider than the window, so the page never scrolls sideways: the header's
  * figures wrap onto a line of their own and the links wrap too. The header scrolls
- * away with the page instead of sticking; `--header-height` is 0 there (tokens.css),
- * so whatever sticks below the header sticks to the top of the window instead.
+ * away with the page instead of sticking; `--header-height` is 0 there (here only, so it
+ * follows this layout and not the window's width), so whatever sticks below the header
+ * sticks to the top of the window instead.
  */
-@media (--phone) {
+@container shell (width <= 48rem) {
   .shell {
+    --header-height: 0rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
@@ -442,10 +452,6 @@
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-4);
     padding: var(--space-3) var(--space-4);
-  }
-
-  .brand {
-    inline-size: auto;
   }
 
   .theme-control {
@@ -536,7 +542,7 @@
 /* On a phone the menu sits above every page, so what it adds pushes each page's first
    actions down: the caption keeps to one line, and the theme's short line uses the
    full width (two lines, not three beside the switch). */
-@media (--phone) {
+@container shell (width <= 48rem) {
   .shell__nav-caption {
     margin-block-end: var(--space-1);
   }
@@ -564,7 +570,7 @@
   display: none;
 }
 
-@media (--phone) {
+@container shell (width <= 48rem) {
   .shell__menu-toggle {
     display: flex;
     align-items: baseline;
@@ -646,7 +652,7 @@
   color: var(--accent-ink);
 }
 
-@media (--phone) {
+@container shell (width <= 48rem) {
   .shell__header {
     padding-block: var(--space-2);
     row-gap: var(--space-2);
@@ -709,15 +715,34 @@
 
   /* The run's readout keeps its state, id and step on one line while they fit; with larger
      text (wider text at twice the size reached 433 px) the step goes onto a line of its own
-     instead of past the window, over the bar, which spans the readout (lab-97v). */
+     instead of past the window, over the bar, which spans the readout (lab-97v). The space
+     between them is each part's own margin, not the row's gap: a gap also counted before the
+     bar, which has no width, and made the readout 8 px wider than its parts (review of lab-97v). */
   .active-run {
     display: flex;
     flex-wrap: wrap;
+    column-gap: 0;
     max-inline-size: 100%;
+  }
+
+  .active-run__status,
+  .active-run__id {
+    margin-inline-end: var(--space-3);
   }
 
   .active-run__bar {
     flex: 1 0 100%;
+  }
+
+  /* The theme's three choices wrap onto a second line rather than past the window when even
+     they are wider than it (wider text at twice the size at 320 px reached 342 px). */
+  .theme-switch {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+
+  .theme-switch__option {
+    flex: 1 1 auto;
   }
 }
 
@@ -726,9 +751,16 @@
  * so nothing wraps under it or overlaps: the run's readout takes two short lines (its state
  * and id, then the step of the total, every figure in full) over its bar; the computer and
  * the device stand one above the other; and the theme's line is one "?" away, as on a phone.
- * Below 80rem there is not room for all of them beside the readout and the hardware
- * meter, so the computer and device fold behind the Device button and open over the page,
- * below the header. A warning (a server not answering) stays in the row.
+ * Every width below is the frame's in the page's own text size, measured with the suite's
+ * wider text (e2e/widen-text.ts) and the header at its fullest: a run training with the
+ * hardware meter, network mode and a computer name filling its 16rem
+ * (e2e/header-text-range.spec.ts), with 2.5rem to spare (the Mac's own typeface needs 6 to 7rem
+ * less than the wider text). All of it needs 72.5rem; up to 75rem (1200 px at the usual size,
+ * so a 1280 px window keeps the whole row, scroll bar and all) the computer and device fold
+ * behind the Device button and open over the page, below the header; so do they at any width
+ * when the computer's name is longer than its 16rem (`data-name-fits`, Layout.tsx), so the name
+ * is never cut short. A warning (a server not answering) stays in the row. The lab's name takes
+ * its own width: the rest of the row stands at its far end, so a wider box only took room.
  */
 .theme-control .control-help__short {
   position: absolute;
@@ -739,7 +771,7 @@
   white-space: nowrap;
 }
 
-@media not (--phone) {
+@container shell (width > 48rem) {
   .shell__machine {
     display: grid;
     justify-items: start;
@@ -769,9 +801,40 @@
   .theme-control {
     flex: none;
   }
+
+  /* Opened over the page, the computer's name is shown whole, wrapped, as on a phone. */
+  .shell__status[data-open="true"] .machine-name {
+    max-inline-size: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
-@media (not (--phone)) and (not (min-width: 80rem)) {
+/* The hidden copy of the computer's name that Layout.tsx measures: drawn in the header's own
+   typeface and size, on one line, inside a box of no size, and shrunk to a point (its laid-out
+   width, which is measured, is unchanged), so it takes no room and never widens the page
+   however long the name. */
+.machine-name__ruler {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.machine-name__ruler > span {
+  display: inline-block;
+  white-space: nowrap;
+  transform: scale(0);
+  transform-origin: 0 0;
+}
+
+.machine-name__ruler > span::before {
+  content: attr(data-name);
+}
+
+@container shell (48rem < width <= 75rem) {
   .shell__status-toggle {
     display: inline-flex;
   }
@@ -783,9 +846,35 @@
   .shell__status[data-open="true"] .shell__machine {
     position: absolute;
     inset-block-start: 100%;
-    inset-inline-start: calc(var(--nav-width) + var(--space-5));
+    inset-inline-start: var(--space-5);
     z-index: 1;
     row-gap: var(--space-2);
+    max-inline-size: calc(100% - 2 * var(--space-5));
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-raised);
+    border: var(--line-width) solid var(--line-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+/* A computer's name longer than its room, where the row would otherwise hold it: folded as above. */
+@container shell (width > 75rem) {
+  .shell__header[data-name-fits="false"] .shell__status-toggle {
+    display: inline-flex;
+  }
+
+  .shell__header[data-name-fits="false"] .shell__status[data-open="false"] .shell__machine:not(:has(.shell__warning)) {
+    display: none;
+  }
+
+  .shell__header[data-name-fits="false"] .shell__status[data-open="true"] .shell__machine {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: var(--space-5);
+    z-index: 1;
+    row-gap: var(--space-2);
+    max-inline-size: calc(100% - 2 * var(--space-5));
     padding: var(--space-3) var(--space-4);
     background: var(--surface-raised);
     border: var(--line-width) solid var(--line-2);
@@ -795,58 +884,50 @@
 }
 
 /*
- * Larger text on a wide window (twice the size at 1440 px): the window is wider than a
- * phone, so the media queries above keep the one-row header, but in the reader's text it is
- * narrower than one. The query is the header's content box: the window less the header's
- * padding (2rem) and any scroll bar. 45rem of the page's own rem is a window of at most 47rem
- * and a scroll bar, so at the usual text size it holds only below 752 px plus the bar, where
- * the phone's layout applies instead (review of lab-97v: 48rem also held from 769 to 800 px
- * at the usual size, and folded the meter there). The lab's name, the run's readout, the meter
- * and the theme switch were then wider than the row and were drawn over one another
- * (lab-97v). So, as on a phone, the computer, the device and the meter fold behind the
- * Device button, and open together in one panel over the page; the readout and the theme
- * switch keep the row, every figure in full.
+ * Up to 59rem the hardware meter does not fit beside the run's readout either (it needs 56.5rem
+ * with the computer folded; 2.5rem to spare, as above). So the computer, the device and the
+ * meter fold behind the Device button, and open together in one panel over the page; the lab's
+ * name, the readout, network mode and the theme switch keep the row, every figure in full, a
+ * little closer together. They need 47rem, so from 48rem up there is room, and below it the phone's layout takes over.
+ * Before lab-tmd this held only when the header was 45rem wide in the page's text, and between
+ * that and 80rem of the window the meter was drawn under the theme switch (lab-97v, lab-tmd).
  */
-@media not (--phone) {
-  @container shell-header (max-width: 45rem) {
-    .brand {
-      inline-size: auto;
-    }
+@container shell (48rem < width <= 59rem) {
+  .shell__header,
+  .shell__status {
+    gap: var(--space-4);
+  }
 
-    .shell__status-toggle {
-      display: inline-flex;
-    }
+  /* A server not answering (the device badge's warning) stays in the row, as on a phone. */
+  .shell__status[data-open="false"] .shell__fold:not(:has(.shell__warning)),
+  .shell__status[data-open="false"] .shell__fold .meter {
+    display: none;
+  }
 
-    /* A server not answering (the device badge's warning) stays in the row, as on a phone. */
-    .shell__status[data-open="false"] .shell__fold:not(:has(.shell__warning)),
-    .shell__status[data-open="false"] .shell__fold .meter {
-      display: none;
-    }
+  .shell__status[data-open="true"] .shell__fold {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: var(--space-5);
+    z-index: 1;
+    display: grid;
+    justify-items: start;
+    row-gap: var(--space-3);
+    max-inline-size: calc(100% - 2 * var(--space-5));
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-raised);
+    border: var(--line-width) solid var(--line-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-raised);
+  }
 
-    .shell__status[data-open="true"] .shell__fold {
-      position: absolute;
-      inset-block-start: 100%;
-      inset-inline-start: var(--space-5);
-      z-index: 1;
-      display: grid;
-      justify-items: start;
-      row-gap: var(--space-3);
-      max-inline-size: calc(100% - 2 * var(--space-5));
-      padding: var(--space-3) var(--space-4);
-      background: var(--surface-raised);
-      border: var(--line-width) solid var(--line-2);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-raised);
-    }
-
-    /* Inside the panel the computer and device are its first part, not a panel of their own. */
-    .shell__status[data-open="true"] .shell__fold .shell__machine {
-      position: static;
-      display: grid;
-      padding: 0;
-      background: none;
-      border: 0;
-      box-shadow: none;
-    }
+  /* Inside the panel the computer and device are its first part, not a panel of their own. */
+  .shell__status[data-open="true"] .shell__fold .shell__machine {
+    position: static;
+    display: grid;
+    max-inline-size: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
   }
 }

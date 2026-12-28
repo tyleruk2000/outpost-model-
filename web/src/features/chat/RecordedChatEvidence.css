@@ -1,5 +1,10 @@
+/* One column no wider than the page: an `auto` column grew to the widest table's least width
+   (the native measurements' table inside its fold), so in the suite's wider text at 390 px the
+   section's parts were 398 px wide and the page scrolled to 410 px; the tables scroll in their
+   own frames instead. */
 .recorded-chat {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-inline-size: 0;
 }

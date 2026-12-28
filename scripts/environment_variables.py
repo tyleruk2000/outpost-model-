@@ -220,6 +220,7 @@ TEST_ONLY = {
     "MODELLAB_E2E_EMBEDDING_STAGE": "A verified lab-owned stage for the pinned embedding corpus counts.",
     "MODELLAB_E2E_SPARK": "`1` runs the Spark browser test (needs Spark and Java 21).",
     "MODELLAB_E2E_SPARK_UNCONFIGURED": "`1` runs the browser test of Spark without a Java home.",
+    "MODELLAB_E2E_WIDER": "`1` checks every page the browser tests reach at 768 px or narrower a second time in the suite's wider text (`e2e/widen-text.ts`); off when unset.",
     "MODELLAB_QWEN_E2E": "`1` runs the chat tuning browser test (needs verified Qwen assets).",
     "MODELLAB_REAL_EXPORT": "A real chat export step folder (with `variants/` and `gguf/`) for the GGUF reader test.",
     "MODELLAB_RAG_PRACTICE_E2E": "`1` runs the Knowledge practice browser test (needs local MiniLM and Qwen).",

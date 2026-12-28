@@ -57,6 +57,9 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
   13 skipped; it needs `uv sync --locked --python 3.13` there first). The first three
   run on GitHub for every push (`.github/workflows/gates.yml`); the examples suite
   does not, so run it yourself when you touch `examples/` or a source lock.
+  The wide-text audit (`MODELLAB_E2E_WIDER=1` on the end-to-end suite, about 17 minutes more)
+  does not run on GitHub either, where `e2e/wide-text.spec.ts` checks the main screens in that
+  text; run it by hand once each wave that changes screens.
   GitHub runs the server suite under Python 3.13 and the Mac's `server/.venv` a newer
   one; `scripts/server-tests-py313.sh` (optional, not a gate) runs it under 3.13 in its
   own environment outside the repository, from the lock as it is, offline (run it once

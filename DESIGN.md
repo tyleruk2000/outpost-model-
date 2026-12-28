@@ -130,8 +130,14 @@ menu stack above the screen and nothing may be wider than the window
 (`e2e/wide-text.spec.ts` guards it with the widest system fonts). Wider than that the
 header keeps to its one row while a run trains (`e2e/header-layout.spec.ts`): the run's
 readout is two short lines over its bar, the computer and device stand one above the
-other (below 80rem they fold behind the Device button and open over the page), and the
-theme switch's line is one "?" away, as on a phone.
+other (up to 75rem, 1200 px at the usual size, or with a computer name longer than its
+16rem, they fold behind the Device button and open over the page, the name whole; up to
+59rem the hardware meter folds with them), and the theme switch's line is one "?" away,
+as on a phone. The shell's widths are its own width in the page's text size (container
+queries on `.shell-frame` in `web/src/app/Layout.css`), not the window's, so a wide
+window with large text takes the layout of the width it holds in that text: at twice
+the size a 1440 px window is 45rem wide and takes the phone's
+(`e2e/header-text-range.spec.ts`).
 
 Three shared breakpoints, named in `web/src/app/breakpoints.css` as custom media
 queries: `--small` (40rem or narrower: rows and table cells stack), `--phone` (48rem or

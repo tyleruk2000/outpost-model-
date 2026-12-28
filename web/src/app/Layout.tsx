@@ -191,6 +191,40 @@ function ThemeSwitch() {
   );
 }
 
+/** The widest a computer's name is drawn in the one-row header (`.machine-name`, AccessPage.css), in rem. */
+const NAME_MAX_REM = 16;
+
+/**
+ * Whether the computer's name fits its room in the one-row header whole. A longer name would be
+ * cut there, with the rest only in a tooltip, which neither the keyboard nor a finger reaches;
+ * so the header folds the computer behind its Device button instead, where the name wraps
+ * (Layout.css). The name is measured on a hidden copy that is always drawn, in the header's own
+ * typeface and text size, so it is measured again whenever either changes. The copy is drawn
+ * from an attribute, not written in the page, so the name is in the page's text only once.
+ */
+function useNameFits(name: string | undefined) {
+  const ruler = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const copy = ruler.current;
+    if (!copy) {
+      setFits(true);
+      return;
+    }
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      // Its laid-out width: the copy is drawn shrunk to a point (Layout.css), which this ignores.
+      setFits(copy.offsetWidth <= NAME_MAX_REM * rem + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(copy);
+    return () => observer.disconnect();
+  }, [name]);
+  return { ruler, fits };
+}
+
 export function Layout() {
   const required = useAccessRequired();
   const { pathname, search } = useLocation();
@@ -230,13 +264,18 @@ function LabLayout() {
     setStatusOpen(false);
     statusButton.current?.focus();
   };
+  const name = useNameFits(system.data?.machine);
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
+    // The frame is what the shell's layouts are chosen by (Layout.css): its width in the page's
+    // own text size, so a wide window with large text gets the layout of the width it holds in
+    // that text (lab-tmd).
+    <div className="shell-frame">
     <div className="shell" data-compact-header={lessonScreen ? "true" : undefined}>
       <a className="skip-link" href="#main">
         Skip to the screen
       </a>
-      <header className="shell__header">
+      <header className="shell__header" data-name-fits={name.fits ? undefined : "false"}>
         <Link className="brand" to="/">
           Model lab
         </Link>
@@ -247,12 +286,15 @@ function LabLayout() {
         <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"} onKeyDown={closeStatus}>
           {/* What the Device button folds: the computer and the device, and the hardware meter.
               It draws nothing of its own (Layout.css): its parts stand in the row as before, the
-              meter last. Only when the header is narrower than a phone in the reader's own text
-              size (twice the size at 1440 px, say) does it become one panel, opened over the page,
-              so the run's readout keeps its room (lab-97v). */}
+              meter last. Only when the shell is 48rem to 59rem wide in the reader's own text size
+              (769 to 944 px at the usual size, 1024 px at 125%, or 1440 px at 175%, say) does it
+              become one panel, opened over the page, so the run's readout keeps its room (lab-97v,
+              lab-tmd). */}
           <div className="shell__fold">
-            {/* The computer and the device, one above the other; below 80rem they fold behind the
-                Device button and open over the page (Layout.css), so the run's readout keeps its room. */}
+            {/* The computer and the device, one above the other; up to 75rem of the reader's text
+                (1200 px at the usual size), or with a name too long for its room, they fold behind
+                the Device button and open over the page (Layout.css), so the run's readout keeps
+                its room and the name is shown whole. */}
             <div className="shell__machine">
               {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
                 <span className="header-item__label">Computer</span>
@@ -267,6 +309,7 @@ function LabLayout() {
           <ActiveRun readOnly={readOnly} />
         </div>
         <ThemeSwitch />
+        {system.data?.machine && <span className="machine-name__ruler" aria-hidden="true"><span ref={name.ruler} data-name={system.data.machine} /></span>}
       </header>
       <nav className="shell__nav" aria-label="Main">
         {/* On a phone the menu would fill the first screen, so it folds behind this
@@ -332,6 +375,7 @@ function LabLayout() {
         {lesson && pathname !== "/learn/follow" && <p className="section__note"><Link to="/learn/follow">Return to your connected example</Link> · Its temporary lesson keeps the same saved model and inputs.</p>}
         <Outlet />
       </main>
+    </div>
     </div>
   );
 }

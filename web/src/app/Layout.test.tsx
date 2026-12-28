@@ -132,6 +132,24 @@ describe("Layout", () => {
     expectEveryControlExplained();
   });
 
+  it("chooses the shell's layouts by the frame's width in the page's own text size, not the window's", async () => {
+    fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });
+    renderLayout();
+    await screen.findByText("mps");
+    // The frame holds the shell; its container queries measure in the page's rem, which grows
+    // with the reader's text, where a media query's stays the browser's default (lab-tmd).
+    const frame = document.querySelector(".shell-frame");
+    expect(frame?.firstElementChild).toHaveClass("shell");
+    expect(frame).toContainElement(screen.getByRole("banner"));
+    const css = readFileSync("src/app/Layout.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.shell-frame \{\s*container: shell \/ inline-size;/);
+    expect(css).not.toMatch(/@media/);
+    expect([...css.matchAll(/@container ([^{]*)\{/g)].map(match => match[1]!.trim())).toEqual([
+      "shell (width <= 48rem)", "shell (width <= 48rem)", "shell (width <= 48rem)", "shell (width <= 48rem)",
+      "shell (width > 48rem)", "shell (48rem < width <= 75rem)", "shell (width > 75rem)", "shell (48rem < width <= 59rem)",
+    ]);
+  });
+
   it("carries each step's accent from its navigation link to the current screen", async () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });

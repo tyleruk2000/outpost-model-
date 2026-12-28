@@ -5,20 +5,33 @@
  * the local font by letter spacing alone was not enough: the runner, widened the same
  * way, still came out wider, and found an overflow the Mac had passed.
  *
- * So the checks draw every piece of text in one font that has the same widths on both
- * machines, Courier New (Liberation Mono on Linux is built to its exact metrics: every
- * character 0.6 em wide), with 0.1 em letter spacing: 0.7 em a character. Measured on
+ * So the checks draw every piece of text in one monospaced font, Courier New (Liberation
+ * Mono on Linux is built to its exact metrics), scaled with `font-size-adjust` so that
+ * its "0" is 0.66 em wide, with 0.04 em letter spacing: 0.7 em a character. Measured on
  * the label "Unique parameters" at 12 px, DejaVu Sans is 0.57 em a character, the old
  * widened runner 0.65 em and San Francisco 0.53 em, so this is about 1.23 times the
- * runner's font and 1.08 times what the runner measured before. A screen that fits
+ * runner's font and 1.08 times what the runner measured before.
+ *
+ * The scaling is for widths given in `ch`, which is the width of the font's "0" and leaves
+ * letter spacing out. DejaVu Sans's "0" is 0.636 em; Courier New's alone is 0.6 em, so
+ * with the font unscaled (0.6 em and 0.1 em spacing, until 28 December) a column sized in
+ * `ch` came out narrower here than on the runner, and a list 399 px wide there passed at
+ * 390 px here. Scaled, `ch` is 0.66 em, about 1.04 times DejaVu Sans's. The scaling needs
+ * no font file and no font of a given name: any monospaced font the machine falls back to
+ * is scaled to the same "0", and so to the same 0.7 em a character. A screen that fits
  * with it here fits on the runner, and both machines see the same widths.
  */
 
 import type { Page } from "@playwright/test";
 
+/** How wide this mode's text is, in em of its font size: a character, and the "0" that `ch` measures. */
+export const WIDER_ADVANCE = 0.7;
+export const WIDER_ZERO = 0.66;
+
 export const WIDER = `*, *::before, *::after {
   font-family: "Courier New", "Liberation Mono", "Cousine", monospace !important;
-  letter-spacing: 0.1em !important;
+  font-size-adjust: ch-width ${WIDER_ZERO} !important;
+  letter-spacing: ${(WIDER_ADVANCE - WIDER_ZERO).toFixed(2)}em !important;
 }`;
 
 /** Widens text on every page this tab opens from now on, including after `goto`. */
