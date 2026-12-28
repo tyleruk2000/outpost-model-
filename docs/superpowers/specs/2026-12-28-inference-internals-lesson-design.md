@@ -1278,7 +1278,7 @@ measured)**.
    - **Read from screenshots** of every fixture state (empty, planned, refused, running,
      timed out, complete, fewer than 3) at 1440 and 390 px, both themes, normal and twice
      the text size. Changed: one explanation for the five batch-size boxes (it was repeated
-     under each); a bar's name wraps, and at 480 px and below it takes its own line, so
+     under each); a bar's name wraps, and at the shared small width (640 px) and below it takes its own line, so
      section 7's compared bars and section 8's bars fit 390 px at twice the text size (they
      reached 516 and 429 px); the shared `LineChart`'s dots grew from radius 2.5 to 4 (a
      batch chart of three points was hard to read); "records card" became "cards".

@@ -40,9 +40,9 @@
 .inside-section .bar-list__label { white-space: normal; }
 .inside-section .bar-list[aria-label$="likeliest tokens"] .bar-list__label { white-space: pre; }
 
-/* On a narrow screen, or at twice the text size, a bar's name takes its own line so the bar
+/* On a small screen (--small), or at twice the text size, a bar's name takes its own line so the bar
    and its values still fit (as Storage does). */
-@media (max-width: 480px) {
+@media (--small) {
   .inside-section .bar-list { grid-template-columns: minmax(0, 1fr) auto; }
   .inside-section .bar-list--comparing { grid-template-columns: minmax(0, 1fr) auto auto; }
   .inside-section .bar-list .bar-list__label { grid-column: 1 / -1; white-space: normal; }
