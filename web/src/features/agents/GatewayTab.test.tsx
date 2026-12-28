@@ -171,6 +171,14 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   expect(within(card).getByText(/^miss: Miss: sent to a model$/)).toBeVisible();
   expect(within(card).getByText(/Code check, by the lab’s code/)).toHaveTextContent(/passed\.$/);
   expect(within(card).getByRole("table", { name: /^Attempts of request/ })).toBeVisible();
+  // The flow above the time bars says which way the request went: a miss, through one attempt to the answer.
+  const flow = within(card).getByRole("group", { name: /^The steps request g-\d{8}-0002 went through: one tab stop/ });
+  expect(within(flow).getByRole("button", { name: /^Check\. Look in the cache\. Done\. Miss\./ })).toBeVisible();
+  expect(within(flow).getByRole("button", { name: /^Model call\. Attempt 1, qwen3:1\.7b\. Done\./ })).toHaveAccessibleDescription(/^Went on to: Answer \(answered\)\.$/);
+  // It adds the branch, not the times "Where the time went" shows below it.
+  expect(within(flow).queryByText(/ ms$/)).toBeNull();
+  await userEvent.click(within(flow).getByRole("button", { name: /Look in the cache/ }));
+  expect(within(card).getByRole("region", { name: "Details of Look in the cache" })).toHaveTextContent("Its time is under Where the time went, below.");
   expect(within(card).getByText(/Time in this browser \(measured by this browser, not saved\)/)).toBeVisible();
   expect(JSON.parse(posted[0]!)).toEqual({ ...routed.example.body, model: "qwen3:1.7b" });
 
@@ -179,6 +187,10 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   expect(posted[1]).toBe(posted[0]);  // the exact bytes again
   expect(within(hit.closest("article")!).getByText(/A hit returns the first reply again, byte for byte\. No model was asked/)).toBeVisible();
   expect(within(hit.closest("article")!).getByText(/No attempt was made: the reply came from the cache/)).toBeVisible();
+  const hitFlow = within(hit.closest("article")!).getByRole("group", { name: /went through: one tab stop/ });
+  expect(within(hitFlow).getByRole("button", { name: /^Check\. Look in the cache\. Done\. Hit\./ })).toBeVisible();
+  expect(within(hitFlow).getByRole("button", { name: /^Model call\. Attempt 1, .*\. Not reached\./ })).toHaveAccessibleDescription("Not reached.");
+  expect(within(hitFlow).getByRole("button", { name: /^End\. Answer\. Done\. From the cache\./ })).toBeVisible();
 
   await userEvent.click(within(send).getByRole("button", { name: "Send with one space added" }));
   await waitFor(() => expect(within(send).getByRole("heading", { name: /^Send 3, / })).toHaveFocus());
@@ -224,6 +236,12 @@ it("the log: newest first, where each line came from, network page lines said pl
   details.focus();
   await userEvent.keyboard("{Enter}");
   expect(details).toHaveAttribute("aria-expanded", "true");
+  // The details sit under the table, outside its sideways-scrolling box, with the request's flow.
+  const opened = screen.getByRole("region", { name: `Details of request ${id}` });
+  expect(details).toHaveAttribute("aria-controls", opened.id);
+  expect(table.contains(opened)).toBe(false);
+  expect(opened.closest(".table-scroll")).toBeNull();
+  expect(within(opened).getByRole("button", { name: /^Check\. Look in the cache\. Done\. Miss\./ })).toBeVisible();
   const show = await screen.findByRole("button", { name: "Show the bytes attempt 1 sent to Ollama" });
   show.focus();
   await userEvent.keyboard("{Enter}");
