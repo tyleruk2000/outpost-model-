@@ -81,7 +81,7 @@ def run(lab: EvaluationLab, run_id: str) -> dict:
     stale = None
     if case_set is not None and record.get("kind") == "score":
         stale = reports.score_report(case_set, [(record, lines)], simulations=False)["runs"][0]["stale"]
-    return {**record, "summary": reports._run_summary(record, lines, stale), "lines": _redact(case_set, lines)}
+    return {**record, "summary": reports.run_summary(record, lines, stale), "lines": _redact(case_set, lines)}
 
 
 def _chosen(lab: EvaluationLab, set_id: str, run_ids) -> tuple[dict, list]:

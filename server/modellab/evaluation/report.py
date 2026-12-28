@@ -113,7 +113,9 @@ def _merge(runs, cases_by_id: dict, prompts: dict, held_out: bool = True) -> tup
     return list(calls.values()), stale
 
 
-def _run_summary(record: dict, lines: list[dict], stale: int | None = None) -> dict:
+def run_summary(record: dict, lines: list[dict], stale: int | None = None) -> dict:
+    """A run's state and counts for the page: calls held, scored, from the store, sent, the
+    calls that did not end `ok` (named, without outcomes), cut off, overlapped, and `stale`."""
     not_ok = [{k: line.get(k) for k in ("n", "case", "prompt", "model", "seed", "ended")}
               for line in lines if line.get("ended") != "ok"]
     return {"id": record.get("id"), "kind": record.get("kind"), "state": record.get("state"),
@@ -303,7 +305,7 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
         optimism.append(entry)
 
     report = {"scorer": scorer, "text_scorer": "exact-text",
-              "runs": [_run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
+              "runs": [run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
               "finished": {"cases": len(finished), "planned": len(planned_cases)},
               "settings": entries, "pairs": pairs, "optimism": optimism}
     if held_out:
@@ -480,7 +482,7 @@ def judge_report(record: dict, lines: list[dict], judge_prompts: list[dict]) -> 
             if shown["first_both"] == shown["second_both"] == 0:
                 statements.append({"id": "order-unchanged", "prompt": prompt_id, "m": shown["m"]})
 
-    return {"run": _run_summary(record, lines), "model": spec.get("model"), "seeds": seeds,
+    return {"run": run_summary(record, lines), "model": spec.get("model"), "seeds": seeds,
             "temperature": temperature, "chosen": spec.get("chosen"), "prompts": prompts, "wording": wording,
             "order": order, "statements": statements}
 
