@@ -8,12 +8,13 @@
  * own `wilson`, which gives the server's values (both are tested on the same known
  * values). The component computes nothing else.
  *
- * With `explain` (the default) the interval's name links to its glossary entry. The
- * design links it to the evaluation lesson's section 3 (`/evaluation/noise`), which does
- * not exist yet; the link moves there when that screen is built.
+ * With `explain` (the default) the interval's name links to the evaluation lesson's
+ * section 3 (`/evaluation/noise`, "One pass rate and the range it could move in"), which
+ * shows the interval built from a set's own results; that page and its glossary entry
+ * (Confidence interval) say what the interval does and does not cover.
  */
 
-import { GlossaryTerm } from "./GlossaryTerm";
+import { Link } from "react-router";
 import type { Unit } from "./passRateStats";
 import { afterCount, passRateWords, type SentInterval } from "./passRateWords";
 
@@ -29,9 +30,12 @@ export interface PassRateProps {
   explain?: boolean;
 }
 
+/** Where the interval's name leads: the lesson section that builds it from a set's own results. */
+const NOISE = "/evaluation/noise";
+
 export function PassRate({ right, total, unit, of, interval, explain = true }: PassRateProps) {
   const words = passRateWords(right, total, unit, of, interval);
   if (!words.interval) return <span className="pass-rate">{words.count}{afterCount(words)}</span>;
-  const name = explain ? <GlossaryTerm term="Confidence interval">{words.interval.name}</GlossaryTerm> : words.interval.name;
+  const name = explain ? <Link to={NOISE}>{words.interval.name}</Link> : words.interval.name;
   return <span className="pass-rate">{words.count} ({name} {words.interval.range})</span>;
 }

@@ -52,6 +52,7 @@ are made only for the settings in `focus` and the pair they make, and the optimi
 
 import random
 from dataclasses import asdict
+from decimal import Decimal
 from itertools import combinations
 
 from . import plan as plans
@@ -304,10 +305,16 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
             entry["draws"] = stats.DRAWS
         optimism.append(entry)
 
+    # Each prompt text scored on the tuning cases, edited ones counted again: the k the person
+    # has chosen among, beside the optimism simulation's k. A held-out run is no choice.
+    tried = {text for record, _ in runs if record.get("kind", "score") == "score"
+             and (record.get("spec") or {}).get("cases") != "held-out"
+             for text in (record.get("prompts") or {}).values()}
     report = {"scorer": scorer, "text_scorer": "exact-text",
               "runs": [run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
               "finished": {"cases": len(finished), "planned": len(planned_cases)},
-              "settings": entries, "pairs": pairs, "optimism": optimism}
+              "settings": entries, "pairs": pairs, "optimism": optimism, "prompts_tried": len(tried),
+              "leaks": leak_table(case_set)}
     if held_out:
         report["held_out"] = []
         for entry in entries:
@@ -316,6 +323,53 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
                 report["held_out"].append({"setting": entry["id"], "tuning": tuning, "held_out": held,
                                            "difference": _unpaired(tuning["k"], tuning["n"], held["k"], held["n"])})
     return report
+
+
+def leak_table(case_set: dict) -> list[dict]:
+    """For each prompt of the set, the cases it holds, by the plan's rules (phase 3, widened in
+    its review): `system`, the cases whose question is in its system text (`plan.question_text`
+    of each, so other capitals or spacing still match; a plan with that prompt and case is
+    refused); `examples`, the cases whose question is one of its worked examples (a held-out
+    one refused, a tuning one counted apart in each setting's `leak`); `answers`, the number
+    or text cases whose expected answer its system text gives after "Answer:" (refused).
+    Case ids and parts only, never an outcome, so the table may name held-out cases. What it
+    misses is what the plan's rules miss: a question reworded or with other numbers, a copy
+    inside a worked example's reply, an answer written in prose."""
+    cases = [c for c in case_set.get("cases") or [] if isinstance(c, dict)]
+    rows = []
+    for prompt in case_set.get("prompts") or []:
+        if not isinstance(prompt, dict):
+            continue
+        system = plans.question_text(prompt.get("system"))
+        inside = [{"case": c["id"], "part": c.get("part")} for c in cases
+                  if (text := plans.question_text(c.get("question"))) and system and text in system]
+        shown = []
+        for j, example in enumerate(prompt.get("examples") or []):
+            text = plans.question_text(example.get("question")) if isinstance(example, dict) else ""
+            shown.extend({"case": c["id"], "part": c.get("part"), "example": j + 1} for c in cases
+                         if text and plans.question_text(c.get("question")) == text)
+        answers = [{"case": r, "part": next((c.get("part") for c in cases if c.get("id") == r), None)}
+                   for r in _answer_cases(case_set, prompt.get("id"))]
+        rows.append({"prompt": prompt.get("id"), "system": inside, "examples": shown, "answers": answers})
+    return rows
+
+
+def _answer_cases(case_set: dict, prompt_id) -> list[str]:
+    """The cases whose expected answer the prompt's system text gives as an example answer
+    (`plan.leaks`' own rule, read from its refusal-free core)."""
+    numbers, texts = plans.example_answers(next((p.get("system") or "" for p in case_set.get("prompts") or []
+                                                 if isinstance(p, dict) and p.get("id") == prompt_id), ""))
+    found = []
+    for case in case_set.get("cases") or []:
+        if not isinstance(case, dict):
+            continue
+        expected = case.get("expected")
+        if case.get("kind") == "number" and isinstance(expected, (int, float)) and not isinstance(expected, bool):
+            if any(Decimal(str(expected)) == number for number in numbers):
+                found.append(case["id"])
+        elif case.get("kind") == "text" and isinstance(expected, str) and expected.strip().casefold() in texts:
+            found.append(case["id"])
+    return found
 
 
 def resample_step(case_set: dict, runs, setting: str, draw: int, *, scorer: str = "tolerant") -> dict | None:
@@ -415,7 +469,16 @@ def judge_report(record: dict, lines: list[dict], judge_prompts: list[dict]) -> 
             if different > 0:
                 statements.append({"id": "self-disagreement", "prompt": prompt_id, "k": different,
                                    "m": same + different, "temperature": temperature})
+        # The replies behind the table's off-diagonal cells, and those with no verdict, at the first seed.
+        disagreements = [{"judged": line["judged"], "case": line.get("case"), "code": line.get("code"),
+                          "verdict": line["verdict"], "seed": line["seed"], "key": line.get("key")}
+                         for line in at_first if line["verdict"] != "no-verdict"
+                         and (line["verdict"] == "right") != (line.get("code") == "right")]
+        no_verdicts = [{"judged": line["judged"], "case": line.get("case"), "code": line.get("code"),
+                        "seed": line["seed"], "key": line.get("key")}
+                       for line in at_first if line["verdict"] == "no-verdict"]
         prompts.append({"id": prompt_id, "inverted": bool(by_prompt.get(prompt_id, {}).get("inverted")),
+                        "disagreements": disagreements, "no_verdicts": no_verdicts,
                         "tables": {str(seed): _table([line for line in mine if line["seed"] == seed])
                                    for seed in seeds},
                         "agreement": {"a": a, "b": b, "c": c, "d": d, **agreement,

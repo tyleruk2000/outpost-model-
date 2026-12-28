@@ -37,7 +37,7 @@ COLLECTIONS = {
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
     "inference": "Inside a reply measurements: each section's record (its settings, the prompt's token ids, every timing and reply) and any record a stopped lab left unfinished",
     "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
-    "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, every run's plan and results, and the saved model replies",
+    "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, the lab-wide count of looks at each held-out case, every run's plan and results, and the saved model replies",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",

@@ -56,3 +56,15 @@
 .ev-reply { margin: 0; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ev-readings { font-size: var(--text-sm); }
 .ev-looked { border-color: var(--accent); }
+
+/* Phase 5: the Noise step's strip of cases by their share right over the seeds, the judge's
+   statements and its prompts shown whole. The strip's tone is said in each item's words too. */
+.ev ol.ev-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ev-strip li { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+.ev-strip li[data-tone="always"] { background: var(--status-ok-wash); color: var(--status-ok-ink); }
+.ev-strip li[data-tone="sometimes"] { background: var(--status-warn-wash); color: var(--status-warn-ink); }
+.ev-strip li[data-tone="never"] { background: var(--status-danger-wash); color: var(--status-danger-ink); }
+.ev-strip li .ev-caption { color: inherit; }
+.ev-statements { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.ev ul.ev-prompts { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
+.ev-prompts li { display: grid; gap: var(--space-2); min-inline-size: 0; }

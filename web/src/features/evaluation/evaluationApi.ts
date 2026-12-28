@@ -57,6 +57,7 @@ export interface SetSummary {
   prompts?: string[];
   own_judge_prompts?: boolean;
   held_out_looks?: number;
+  lab_looks?: LabLooks;
   /** A set whose file the lab cannot read. */
   error?: { code: string; message: string };
 }
@@ -166,7 +167,7 @@ export interface PlanCall {
 }
 
 export interface PlanSummary {
-  kind: "score";
+  kind: "score" | "judge";
   spec: Partial<Spec>;
   calls: number;
   saved: number;
@@ -255,15 +256,185 @@ export interface RunInReport extends Omit<RunSummary, "state"> {
   state: RunState;
 }
 
+/**
+ * How often a set's held-out cases have been looked at anywhere in this lab (`views.lab_looks`):
+ * the count follows each case's question and expected answer across every set, kept or deleted.
+ * `tuning_elsewhere` counts those cases that are tuning cases of another set kept now, or were in
+ * a tuning run's plan anywhere in the lab (remembered after that set is deleted). When the
+ * count cannot be read, `error` comes instead of the figures (never a 0).
+ */
+export type LabLooks = { cases: number; looked: number; least: number; most: number; tuning_elsewhere?: number; error?: undefined }
+  | { cases: number; error: { code: string; message: string; hint?: string | null } };
+
+export interface Variance {
+  seeds: number;
+  cases: number;
+  always: number;
+  sometimes: number;
+  never: number;
+  rate: number | null;
+  between: number | null;
+  within: number | null;
+  run_to_run: number | null;
+  case_to_case: number | null;
+  se_now: number | null;
+  se_unlimited_seeds: number | null;
+  se_twice_cases: number | null;
+  shown: boolean;
+  reason: string | null;
+}
+
+export interface Bootstrap {
+  shown: boolean;
+  reason: "too-few" | null;
+  low?: number;
+  high?: number;
+  draws?: number;
+  cases: number;
+  rates?: number[];
+}
+
+export interface LeakEntry {
+  copied: string[];
+  with: Rate;
+  without: Rate;
+  copied_right: number;
+  copied_scored: number;
+}
+
+export interface FullSetting extends SettingReport {
+  /** The tuning part's pass rate at the first seed over every case it scored (not only the finished ones). */
+  parts: { tuning: Rate };
+  variance: Variance;
+  repeats: { cases: number; identical: number };
+  width: { cases: number; width: number }[];
+  leak: LeakEntry | null;
+  bootstrap?: Bootstrap;
+}
+
+export interface Pair {
+  a: string;
+  b: string;
+  cases: number;
+  paired: Paired;
+  unpaired: Unpaired | null;
+  /** The share of 1,000 simulated fair-coin runs (seed 0) at least as lopsided; null when the two never disagree. */
+  coin?: number | null;
+  power?: { cases: number; share: number }[] | null;
+  shares?: { difference: number; low: number; high: number; cases: number } | { shown: false; reason: string; cases: number };
+}
+
+export interface Optimism {
+  model: string;
+  digest: string | null;
+  temperature: number;
+  num_predict: number;
+  settings: string[];
+  prompts: number;
+  cases: number;
+  mean_rate: number | null;
+  optimism: number | null;
+  shown: boolean;
+  draws?: number;
+}
+
+export interface LeakRow {
+  prompt: string;
+  system: { case: string; part: Part }[];
+  examples: { case: string; part: Part; example: number }[];
+  answers: { case: string; part: Part | null }[];
+}
+
 export interface Report {
   set_id: string;
   held_out_looks: number;
+  lab_looks: LabLooks;
   scorer: ScorerId;
   text_scorer: ScorerId;
   runs: RunInReport[];
   finished: { cases: number; planned: number };
-  settings: SettingReport[];
-  pairs: { a: string; b: string; cases: number; paired: Paired }[];
+  settings: FullSetting[];
+  pairs: Pair[];
+  optimism: Optimism[];
+  prompts_tried: number;
+  leaks: LeakRow[];
+}
+
+export interface ResampleStep {
+  setting: string;
+  draw: number;
+  draws: number;
+  seed: number;
+  cases: string[];
+  outcomes: Record<string, boolean[]>;
+  shown: boolean;
+  reason: "too-few" | null;
+  drawn: string[] | null;
+  right: number | null;
+  total: number | null;
+  rate: number | null;
+  repeats: number | null;
+}
+
+export interface CasesNeeded {
+  p1: number;
+  p2: number;
+  cases: number | null;
+  level: number;
+  power: number;
+  width: { cases: number; width: number }[];
+}
+
+export type Verdict = "right" | "wrong-answer" | "no-verdict";
+export interface JudgeTable { code_right: Record<Verdict, number>; code_not_right: Record<Verdict, number> }
+export interface JudgeListed { judged: string; case: string | null; code: Outcome | null; verdict?: Verdict; seed: number; key: string | null; judge_reply: string | null }
+
+export interface JudgePromptReport {
+  id: string;
+  inverted: boolean;
+  disagreements: JudgeListed[];
+  no_verdicts: JudgeListed[];
+  tables: Record<string, JudgeTable>;
+  agreement: { a: number; b: number; c: number; d: number; n: number; observed: number | null; expected: number | null; kappa: number | null;
+    observed_rate: Rate; no_verdict: number; sample: "balanced" };
+  lenient: { k: number; m: number; rate: Rate };
+  self_agreement: { seeds: number[]; temperature: number | null; shown: boolean; same?: number; different?: number; no_verdict?: number; rate?: Rate };
+}
+
+export interface JudgePromptText { id: string; kind: "single" | "pair"; inverted: boolean; text: string }
+
+export interface OrderCounts { consistent: number; first_both: number; second_both: number; wrong_both: number; no_choice: number; m: number; first_rate: Rate }
+
+export type JudgeStatement =
+  | { id: "lenient"; prompt: string; k: number; m: number }
+  | { id: "self-disagreement"; prompt: string; k: number; m: number; temperature: number | null }
+  | { id: "wording-not-turned"; plain: string; inverted: string; k: number; m: number }
+  | { id: "first-both" | "second-both"; prompt: string; k: number; m: number }
+  | { id: "order-unchanged"; prompt: string; m: number };
+
+export interface JudgeReport {
+  run: RunInReport;
+  model: string | null;
+  seeds: number[];
+  temperature: number | null;
+  chosen: { right: number; not_right: number; pairs: number; not_in_store: number; stale: number } | null;
+  prompts: JudgePromptReport[];
+  wording: { plain: string; inverted: string; seed: number; consistent: number; not_turned: number; m: number; rate: Rate }[];
+  order: { prompt: string; seed: number | null; seeds: Record<string, OrderCounts> }[];
+  statements: JudgeStatement[];
+  judge_prompts: JudgePromptText[];
+}
+
+export interface JudgeSpec {
+  kind: "judge";
+  source_run: string;
+  model: string;
+  prompts?: string[];
+  replies?: number;
+  pairs?: number;
+  seeds?: number[];
+  temperature?: number;
+  sample_seed?: number;
 }
 
 export interface CallView {
@@ -295,6 +466,10 @@ export interface HeldOutAnswer {
   cases: number;
   scored: number;
   seed?: number;
+  /** Every answer: how often the set's held-out cases have been looked at in this lab (after this look, when it was one). */
+  lab_looks?: LabLooks;
+  /** A look: the cases it covered, their counts after it. */
+  covered?: { cases: number; looked: number; least: number; most: number };
 }
 
 export const overviewQuery = {
@@ -315,6 +490,44 @@ export function reportQuery(setId: string, scorer: ScorerId) {
     queryKey: ["evaluation", "report", setId, scorer] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<Report>(`${BASE}/sets/${encodeURIComponent(setId)}/report?scorer=${scorer}&simulations=false`, { signal }),
+  };
+}
+
+/**
+ * The report with its resampling pictures and simulations for up to two settings in `focus`
+ * (the bootstrap's 2,000 values, the paired case bootstrap, the coin runs and the power
+ * curve), read for the Noise and Prompts steps.
+ */
+export function fullReportQuery(setId: string, focus: readonly string[] = [], scorer: ScorerId = "tolerant") {
+  const params = new URLSearchParams({ scorer });
+  for (const id of focus) params.append("focus", id);
+  return {
+    queryKey: ["evaluation", "report", setId, scorer, "full", ...focus] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<Report>(`${BASE}/sets/${encodeURIComponent(setId)}/report?${params.toString()}`, { signal }),
+  };
+}
+
+export function resampleQuery(setId: string, setting: string, draw: number) {
+  return {
+    queryKey: ["evaluation", "resample", setId, setting, draw] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<ResampleStep>(`${BASE}/sets/${encodeURIComponent(setId)}/resample?${new URLSearchParams({ setting, draw: String(draw) })}`, { signal }),
+  };
+}
+
+export function casesNeededQuery(p1: number, p2: number) {
+  return {
+    queryKey: ["evaluation", "cases-needed", p1, p2] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<CasesNeeded>(`${BASE}/cases-needed?${new URLSearchParams({ p1: String(p1), p2: String(p2) })}`, { signal }),
+  };
+}
+
+export function judgeReportQuery(runId: string) {
+  return {
+    queryKey: ["evaluation", "judge", runId] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<JudgeReport>(`${BASE}/runs/${encodeURIComponent(runId)}/judge`, { signal }),
   };
 }
 
@@ -343,8 +556,8 @@ export const changeSet = (set: CaseSet) => api.put<CaseSet>(`${BASE}/sets/${enco
 });
 export const generate = (setId: string, body: { template: string; seed: number; count: number; part: Part }) =>
   api.post<CaseSet>(`${BASE}/sets/${encodeURIComponent(setId)}/generate`, body);
-export const plan = (setId: string, spec: Spec, signal?: AbortSignal) => api.post<PlanSummary>(`${BASE}/plans`, { set_id: setId, spec }, { signal });
-export const start = (setId: string, spec: Spec) => api.post<RunRecord>(`${BASE}/runs`, { set_id: setId, spec });
+export const plan = (setId: string, spec: Spec | JudgeSpec, signal?: AbortSignal) => api.post<PlanSummary>(`${BASE}/plans`, { set_id: setId, spec }, { signal });
+export const start = (setId: string, spec: Spec | JudgeSpec) => api.post<RunRecord>(`${BASE}/runs`, { set_id: setId, spec });
 export const stop = (id: string) => api.post<RunRecord>(`${BASE}/runs/${encodeURIComponent(id)}/stop`);
 export const resume = (id: string) => api.post<RunRecord>(`${BASE}/runs/${encodeURIComponent(id)}/resume`);
 export const heldOut = (setId: string, setting: string, startRun: boolean) =>

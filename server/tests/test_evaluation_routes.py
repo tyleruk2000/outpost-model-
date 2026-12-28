@@ -543,7 +543,10 @@ def test_storage_names_the_lessons_folder_and_lists_its_records(lab):
     rows = lab.client.get("/api/deletions/evaluation").json()
     assert [row["id"] for row in rows] == ["set.garden", "replies.garden", "replies"]
     assert rows[0]["name"].startswith("Evaluation set Garden watering (garden)") and rows[0]["used_by"] == []
-    assert rows[0]["bytes"] == rest["evaluation"]["bytes"]  # the set, its one run and its replies are all of it
+    # The set, its one run and its replies are all of it but the lab-wide record of looks and
+    # tuning runs (`looks.json`), which no deletion removes and the folder's row still counts.
+    looks = (lab.data_dir / "evaluation" / "looks.json").stat().st_size
+    assert rows[0]["bytes"] + looks == rest["evaluation"]["bytes"]
 
 
 def test_shutdown_sends_no_call_afterwards_and_ends_the_thread(tmp_path):
@@ -564,3 +567,52 @@ def test_shutdown_sends_no_call_afterwards_and_ends_the_thread(tmp_path):
     assert not thread.is_alive() and evaluation._closed
     assert len(fake.chats) == 2  # the call in flight finished; nothing was sent after it
     assert EvaluationLab(tmp_path / "data").run(started["id"])["state"] == "stopped"
+
+
+def _stopped_judge_run(lab):
+    record = scored(lab)
+    lab.client.post("/api/evaluation/connect", headers=PAGE)
+    judge = {"kind": "judge", "source_run": record["id"], "model": "qwen3:1.7b", "replies": 6, "pairs": 0,
+             "seeds": [1]}
+    gate = Gate(2)
+    lab.fake.script = gate
+    started = lab.client.post("/api/evaluation/runs", json={"set_id": "garden", "spec": judge}, headers=PAGE)
+    assert started.status_code == 202, started.json()
+    run_id = started.json()["id"]
+    assert gate.entered.wait(30)
+    lab.client.post(f"/api/evaluation/runs/{run_id}/stop", headers=PAGE)
+    gate.release.set()
+    assert wait_for(lab, run_id)["state"] == "stopped"
+    return run_id
+
+
+def test_resuming_a_judge_run_keeps_its_judge_model(lab):
+    """Review of phase 5: a resumed judge run continues the same judge. With the judge model
+    pulled again under its name, its verdicts would be another model's: refused, as a
+    held-out run's resume is."""
+    run_id = _stopped_judge_run(lab)
+    lab.fake.models = [{"name": "qwen3:1.7b", "model": "qwen3:1.7b", "digest": "e" * 64, "size": 1},
+                       {"name": "qwen3:0.6b", "model": "qwen3:0.6b", "digest": DIGEST, "size": 1}]
+    refused = lab.client.post(f"/api/evaluation/runs/{run_id}/resume", headers=PAGE)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "evaluation_digest_changed"
+
+
+def test_resuming_a_judge_run_keeps_its_judge_prompts(lab):
+    """And with a judge prompt's text edited since, the resumed run would ask another question."""
+    run_id = _stopped_judge_run(lab)
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    from modellab.evaluation.cases import garden as shipped
+
+    judge_prompts = json.loads(json.dumps(shipped()["judge_prompts"]))
+    judge_prompts[0]["text"] = "Look closely. " + judge_prompts[0]["text"]
+    changed = lab.client.put("/api/evaluation/sets/garden", json={**garden, "judge_prompts": judge_prompts})
+    assert changed.status_code == 200, changed.json()
+    refused = lab.client.post(f"/api/evaluation/runs/{run_id}/resume", headers=PAGE)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "evaluation_judge_changed"
+    # Put back as it was, the run resumes.
+    lab.fake.script = answer
+    back = lab.client.put("/api/evaluation/sets/garden", json={**garden, "judge_prompts": shipped()["judge_prompts"]})
+    assert back.status_code == 200, back.json()
+    resumed = lab.client.post(f"/api/evaluation/runs/{run_id}/resume", headers=PAGE)
+    assert resumed.status_code == 202, resumed.json()
+    wait_for(lab, resumed.json()["id"])

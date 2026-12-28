@@ -7,13 +7,16 @@ when it must run calls), so every function but `held_out` only reads.
 line of a held-out case; a run's own record (`run`) leaves out the scores of its held-out
 lines; Ask again and the call view refuse a held-out case; the judge never samples one.
 So a held-out figure is made only by `held_out`, and each time it makes one the set's
-`held_out_looks` goes up by one (`SetStore.look`), which the page shows. The count can be
-removed only by deleting the set.
+`held_out_looks` goes up by one (`SetStore.look`), and so does the lab-wide count of each
+held-out case the figure covers (`looks.LookLedger`, by the case's question and expected
+answer, across every set). The set's own count goes with the set; the lab-wide count only
+with the data reset. Wherever the page shows held-out cases it is sent `lab_looks`.
 """
 
 from modellab.errors import LabError
 
 from . import cases as case_sets
+from . import looks
 from . import judge as judges
 from . import plan as plans
 from . import report as reports
@@ -41,12 +44,50 @@ def _set_or_none(lab: EvaluationLab, set_id) -> dict | None:
         return None
 
 
+def _readable_sets(lab: EvaluationLab) -> list[dict]:
+    found = []
+    for set_id in lab.sets.ids():
+        value = _set_or_none(lab, set_id)
+        if value is not None:
+            found.append(value)
+    return found
+
+
+def lab_looks(lab: EvaluationLab, case_set: dict, every: list[dict] | None = None) -> dict:
+    """How often the set's held-out cases have been looked at anywhere in this lab: how many
+    there are, how many have been looked at, the least and most looks at one of them
+    (`LookLedger.summary`), and `tuning_elsewhere`, how many of them are tuning cases of
+    another set kept now, or were scored by a tuning run anywhere in the lab (`LookLedger.tuned`,
+    kept after that set is deleted), whose outcomes may have been seen without a look. When the
+    count cannot be read, its error instead of the figures (never a 0)."""
+    held = [c for c in case_set.get("cases") or [] if isinstance(c, dict) and c.get("part") == "held-out"]
+    try:
+        summary = lab.looks.summary([looks.identity(c) for c in held])
+    except LabError as error:
+        return {"cases": len(held), "error": {"code": error.code, "message": error.message, "hint": error.hint}}
+    every = _readable_sets(lab) if every is None else every
+    tuning = {looks.identity(c) for other in every if other.get("id") != case_set.get("id")
+              for c in other.get("cases") or [] if isinstance(c, dict) and c.get("part") == "tuning"}
+    mine = {looks.identity(c) for c in held}
+    try:  # and every case a tuning run has scored, in a set kept now or deleted since
+        tuning |= lab.looks.tuned(list(mine))
+    except LabError as error:
+        return {"cases": len(held), "error": {"code": error.code, "message": error.message, "hint": error.hint}}
+    summary["tuning_elsewhere"] = len(mine & tuning)
+    return summary
+
+
 def overview(lab: EvaluationLab) -> dict:
-    """The sets, the runs (newest first, without their lines), the run going, the reply store's
-    size, the models last listed and the lesson's limits. Reads local files only."""
+    """The sets (each readable one with `lab_looks`), the runs (newest first, without their
+    lines), the run going, the reply store's size, the models last listed and the lesson's
+    limits. Reads local files only."""
     going = lab.running()
+    every = _readable_sets(lab)
+    by_id = {value["id"]: value for value in every}
+    sets = [{**entry, "lab_looks": lab_looks(lab, by_id[entry["id"]], every)} if entry["id"] in by_id else entry
+            for entry in lab.sets.summaries()]
     return {
-        "sets": lab.sets.summaries(),
+        "sets": sets,
         "runs": lab.runs(),
         "running": lab.run(going["id"]) if going else None,
         "store": lab.replies.sizes(),
@@ -111,7 +152,8 @@ def report(lab: EvaluationLab, set_id: str, *, runs=None, scorer: str = "toleran
                                      simulations=simulations, settings=settings or None, held_out=False)
     except ValueError as error:
         raise LabError("evaluation_scorer", str(error), status=422) from None
-    return {"set_id": set_id, "held_out_looks": case_set["held_out_looks"], **found}
+    return {"set_id": set_id, "held_out_looks": case_set["held_out_looks"], "lab_looks": lab_looks(lab, case_set),
+            **found}
 
 
 def resample(lab: EvaluationLab, set_id: str, setting: str, draw: int, *, runs=None,
@@ -142,7 +184,15 @@ def judge_report(lab: EvaluationLab, run_id: str) -> dict:
         raise LabError("evaluation_not_judge", "This run is not a judge run.", "Choose a judge run.", 409)
     case_set = _set_or_none(lab, record.get("set_id"))
     prompts = judges.prompts_of(case_set) if case_set is not None else case_sets.garden()["judge_prompts"]
-    return reports.judge_report(record, lab.results(run_id), prompts)
+    found = reports.judge_report(record, lab.results(run_id), prompts)
+    # What the judge wrote, beside each reply it disagreed on or gave no verdict for (a judge
+    # reply is at most `num_predict` 8 tokens), and each prompt's text, so the page shows both.
+    for prompt in found["prompts"]:
+        for entry in prompt["disagreements"] + prompt["no_verdicts"]:
+            saved = lab.replies.get(entry["key"]) if isinstance(entry.get("key"), str) else None
+            entry["judge_reply"] = saved["reply"] if saved else None
+    found["judge_prompts"] = prompts
+    return found
 
 
 def call(lab: EvaluationLab, set_id: str, key: str) -> dict:
@@ -201,12 +251,17 @@ def held_out(lab: EvaluationLab, set_id: str, setting: str, start: bool) -> tupl
                 "temperature": entry["temperature"], "num_predict": entry["num_predict"], "cases": "held-out"}
         started = lab.start(case_set, spec, required={entry["model"]: entry["digest"]})
         return 202, {"setting": setting, "run": started, "held_out": None, "looks": case_set["held_out_looks"],
-                     "cases": len(held), "scored": len(scored)}
+                     "cases": len(held), "scored": len(scored), "lab_looks": lab_looks(lab, case_set)}
     if not scored:
         raise LabError("evaluation_held_out_unscored", "Nothing is scored on the held-out cases for this setting "
                        "yet, so there is nothing to look at.", "Check the held-out cases with Start.", 409)
     full = reports.score_report(case_set, runs, settings=[setting], simulations=False, held_out=True)
     found = next((x for x in full["held_out"] if x["setting"] == setting), None)
-    looks = lab.sets.look(set_id)
-    return 200, {"setting": setting, "run": None, "held_out": found, "looks": looks, "cases": len(held),
-                 "scored": len(scored), "seed": seed}
+    # The lab-wide count first: a look it cannot count is refused, and no figure is answered.
+    cases_by_id = {c["id"]: c for c in case_set["cases"]}
+    covered = [looks.identity(cases_by_id[c]) for c in sorted(scored)]
+    lab.looks.record(covered)
+    count = lab.sets.look(set_id)
+    return 200, {"setting": setting, "run": None, "held_out": found, "looks": count, "cases": len(held),
+                 "scored": len(scored), "seed": seed, "covered": lab.looks.summary(covered),
+                 "lab_looks": lab_looks(lab, lab.sets.get(set_id))}

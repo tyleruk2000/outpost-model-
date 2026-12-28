@@ -490,3 +490,53 @@ def test_the_report_on_the_largest_set_is_quick_enough():
     # (28 December 2026). The design asks for under 1 s; the bound here is ten times that, so a
     # far busier machine does not fail the gate, while a report made quadratic would.
     assert took < 10
+
+
+# ---- phase 5: what the Judge and Prompts steps show ----
+
+
+def test_the_judge_lists_every_reply_it_disagrees_with_the_code_on_and_every_one_with_no_verdict():
+    found = report.judge_report(judge_record(), spike_lines(), JUDGE_PROMPTS)
+    prompt = next(p for p in found["prompts"] if p["id"] == "with-reference")
+    # At the first seed: 12 not-right replies called correct, none of the right ones called wrong.
+    assert [d["judged"] for d in prompt["disagreements"]] == [f"k{i}" for i in range(20, 32)]
+    assert {(d["code"], d["verdict"], d["seed"]) for d in prompt["disagreements"]} == {("wrong-answer", "right", 1)}
+    assert [d["judged"] for d in prompt["no_verdicts"]] == ["k38", "k39"]
+    assert len(prompt["disagreements"]) == prompt["agreement"]["b"] + prompt["agreement"]["c"]
+
+
+def leak_set():
+    tuning = [c for c in SET["cases"] if c["part"] == "tuning"]
+    held = [c for c in SET["cases"] if c["part"] == "held-out"]
+    prompts = [{"id": "plain", "system": "Solve it.", "examples": []},
+               {"id": "inside", "system": "Like this: " + tuning[4]["question"].upper(), "examples": []},
+               {"id": "shown", "system": "Solve it.", "examples": [{"question": tuning[0]["question"], "reply": "x"},
+                                                                    {"question": held[0]["question"], "reply": "y"}]},
+               {"id": "answer", "system": f"End with 'Answer: {tuning[1]['expected']}'.", "examples": []}]
+    return {**SET, "prompts": prompts}, tuning, held
+
+
+def test_the_leak_table_names_each_prompt_that_holds_a_cases_question_or_answer():
+    case_set, tuning, held = leak_set()
+    table = {row["prompt"]: row for row in report.leak_table(case_set)}
+    assert table["plain"] == {"prompt": "plain", "system": [], "examples": [], "answers": []}
+    assert table["inside"]["system"] == [{"case": tuning[4]["id"], "part": "tuning"}]
+    assert table["shown"]["examples"] == [{"case": tuning[0]["id"], "part": "tuning", "example": 1},
+                                          {"case": held[0]["id"], "part": "held-out", "example": 2}]
+    hit = [c["id"] for c in case_set["cases"] if c["expected"] == tuning[1]["expected"]]
+    assert [x["case"] for x in table["answer"]["answers"]] == hit
+    # Ids and parts only: no outcome of any case is in the table.
+    assert all(set(x) <= {"case", "part", "example"} for row in table.values()
+               for x in row["system"] + row["examples"] + row["answers"])
+
+
+def test_the_report_counts_the_prompt_texts_tried_on_the_tuning_cases():
+    lines = [line("m", p, case, 1, "right") for p in ("a", "b") for case in TUNING[:5]]
+    record, kept = run(lines)
+    record = {**record, "prompts": {"a": "1" * 64, "b": "2" * 64}, "spec": {**record["spec"], "cases": "tuning"}}
+    edited = {**record, "id": "r-20261228-000000002-abcdef", "prompts": {"a": "3" * 64}}
+    held = {**record, "id": "r-20261228-000000003-abcdef", "prompts": {"b": "4" * 64},
+            "spec": {**record["spec"], "cases": "held-out"}}
+    found = report.score_report(SET, [(record, kept), (edited, []), (held, [])], held_out=False)
+    assert found["prompts_tried"] == 3  # a, b and a's edited text; the held-out run's is no choice
+    assert "leaks" in found and len(found["leaks"]) == len(SET["prompts"])

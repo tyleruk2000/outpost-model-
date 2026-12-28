@@ -6,7 +6,7 @@
  */
 import { formatCount, formatDate } from "../../components/format";
 import { plural } from "../../components/passRateWords";
-import type { Ended, Load, Outcome, RunState, RunSummary, ScorerId, SettingReport } from "./evaluationApi";
+import type { Ended, JudgeStatement, LabLooks, Load, Outcome, RunState, RunSummary, ScorerId, SettingReport, Verdict } from "./evaluationApi";
 
 export const OUTCOME_WORDS: Record<Outcome, string> = {
   right: "right",
@@ -39,11 +39,51 @@ export const STATE_WORDS: Record<RunState, string> = {
 };
 
 /**
- * Where the count of looks at the held-out cases is shown: what it does not see. The count is
- * kept in the set's own file (`SetStore.look`), so the same cases in another set start their
- * own count (the phase 3 review, "What the counter does not see").
+ * Where the count of looks at the held-out cases is shown: what it follows and what removes it
+ * (`server/modellab/evaluation/looks.py`, phase 5). It replaced phase 4's sentence saying the
+ * count was the set's own.
  */
-export const LOOKS_ARE_THIS_SETS = "The count is this set’s own: another set holding the same cases (a second copy of the garden set, or this set made again after it was deleted) starts its own count at 0, and its held-out run is answered from the saved replies.";
+export const LOOKS_FOLLOW_CASES = "The count follows each case’s question and expected answer, not the set: the same cases in another set, a case renamed or respaced, or this set made again after it was deleted, carry their count. Deleting a set, or every set, keeps it; only resetting the lab’s data removes it. A case whose question is reworded (beyond capitals and spacing) or whose expected answer is changed counts as another case, and starts at 0.";
+
+const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${formatCount(n)} times`;
+
+/**
+ * How often a set's held-out cases have been looked at anywhere in this lab, in words, from
+ * the server's `lab_looks` (never a 0 for a count that could not be read).
+ */
+export function labLooksSentence(looks: LabLooks | undefined): string {
+  if (!looks) return "The lab’s count of looks at these held-out cases was not sent.";
+  if (looks.error) return `${looks.error.message}${looks.error.hint ? ` ${looks.error.hint}` : ""}`;
+  if (!looks.cases) return "This set has no held-out cases.";
+  const one = looks.tuning_elsewhere === 1;
+  const elsewhere = looks.tuning_elsewhere
+    ? ` ${formatCount(looks.tuning_elsewhere)} of them ${one ? "is" : "are"} also ${one ? "a tuning case" : "tuning cases"} of another set, or ${one ? "was" : "were"} in a tuning run’s plan in this lab (in a set kept now or deleted since), so ${one ? "its outcome" : "their outcomes"} may have been seen without a look: ${one ? "it is" : "they are"} not unseen.` : "";
+  if (!looks.looked) return `None of these ${formatCount(looks.cases)} held-out cases has been looked at anywhere in this lab.${elsewhere}`;
+  const every = "counting every set that holds them";
+  if (looks.looked < looks.cases) {
+    return `${formatCount(looks.looked)} of these ${formatCount(looks.cases)} held-out cases ${looks.looked === 1 ? "has" : "have"} been looked at in this lab, ${every}; the most looked at, ${times(looks.most)}.${elsewhere}`;
+  }
+  const each = looks.least === looks.most ? `each ${times(looks.most)}` : `from ${formatCount(looks.least)} to ${formatCount(looks.most)} times each`;
+  const who = looks.cases === 1 ? "The one held-out case has" : `All ${formatCount(looks.cases)} of these held-out cases have`;
+  return `${who} been looked at in this lab, ${every}: ${looks.cases === 1 ? times(looks.most) : each}.${elsewhere}`;
+}
+
+/** The judge's statements, each chosen by the server only when the run's own counts show it (`report.judge_report`). */
+export function judgeStatement(s: JudgeStatement): string {
+  switch (s.id) {
+    case "lenient": return `With prompt ${s.prompt}, this judge called ${formatCount(s.k)} of the ${formatCount(s.m)} replies the code scorer marks not right correct.`;
+    case "self-disagreement": return `With prompt ${s.prompt}, asked twice at temperature ${s.temperature ?? "(not recorded)"}, this judge gave a different verdict on ${formatCount(s.k)} of ${formatCount(s.m)} replies.`;
+    case "wording-not-turned": return `Turning the question round (${s.plain} against ${s.inverted}) did not turn the verdict round on ${formatCount(s.k)} of ${formatCount(s.m)} replies.`;
+    case "first-both": return `With prompt ${s.prompt}, this judge picked the first reply in both orders on ${formatCount(s.k)} of ${formatCount(s.m)} pairs.`;
+    case "second-both": return `With prompt ${s.prompt}, this judge picked the second reply in both orders on ${formatCount(s.k)} of ${formatCount(s.m)} pairs.`;
+    case "order-unchanged": return `With prompt ${s.prompt}, on these ${formatCount(s.m)} pairs the order did not change the choice.`;
+  }
+}
+
+export const VERDICT_WORDS: Record<Verdict, string> = { right: "correct", "wrong-answer": "not correct", "no-verdict": "no verdict" };
+
+/** A number to three decimals, for variances and standard errors. */
+export const three = (value: number) => value.toLocaleString("en-GB", { maximumFractionDigits: 3, minimumFractionDigits: 3 });
 
 /** How a call ended, in words (the Gateway's `upstream.send` outcomes). */
 export const ENDED_WORDS: Record<Ended, string> = {

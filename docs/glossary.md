@@ -907,7 +907,7 @@ Whole documents kept out of the training set for evaluation. The same document, 
 
 ### Held-out cases
 
-The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the set's count of looks, which is shown beside every held-out figure. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
+The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the lab's count of looks at every held-out case it covers. That count follows each case's question and expected answer (ignoring capitals, spacing and characters that print nothing) across every set, so a copied set, a renamed case or a set made again after deletion carries it; only resetting the lab's data removes it. It is shown wherever the held-out cases are, with how many of them a tuning run has also scored, in any set, kept or deleted. A question reworded, or an expected answer changed, makes another case. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Hexadecimal (hex)
 

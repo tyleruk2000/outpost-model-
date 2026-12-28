@@ -1436,6 +1436,95 @@ Each is one builder and one reviewer, shippable and testable alone.
    cases carries its count); `LOOKS_ARE_THIS_SETS` then changes with it.
 5. **The screen, second half** (web). Noise (sections 3 to 6), Judge, Prompts; every chart's
    table twin; the glossary entries; the end-to-end spec extended.
+
+   **As built (28 December 2026, not yet reviewed).** All three steps were built; nothing
+   of the phase was left for later except what is listed under "Not done" below.
+
+   *The lab-wide count of looks* (`server/modellab/evaluation/looks.py`, `LookLedger`, kept
+   in `<data>/evaluation/looks.json`, written whole and durably through `safefs` with a
+   temporary file and a rename, at most 4 MiB and 20,000 cases; a fuller count refuses the
+   look, `evaluation_looks_full`, rather than dropping any). A case's identity is the SHA-256
+   of its question as `plan.question_text` compares it (capitals and runs of spaces ignored)
+   and its expected answer (a number by its decimal value, so 30, 30.0 and "30" are one
+   answer; text the same way as a question). A held-out look records one more against every
+   case it covers before the set's own count, so a failure to write leaves no figure shown.
+   The bypasses planted in `server/tests/test_evaluation_looks.py` and
+   `test_evaluation_lab_looks.py`, and what was decided for each: a copied set shares the
+   count (same identities); a renamed case keeps it (the id is not in the identity); a
+   question respaced or recapitalised keeps it; a case moved to another set keeps it, and a
+   held-out case that is a tuning case of another kept set is counted and said
+   (`tuning_elsewhere`), because that set's report shows its outcome without a look. Not
+   caught, and said in `LOOKS_FOLLOW_CASES` and the glossary: a changed expected answer, or a
+   question reworded or with other numbers, is another case. Deleting a set, or every set,
+   or the saved replies keeps the count (the deletion preview says so); only resetting the
+   lab's data removes it, so deleting every set and making the garden set again shows its
+   cases as looked at. A count that cannot be read (damaged, a link, too large) is never
+   read as 0: the look is refused (`evaluation_looks_damaged`, 409) and every place that shows
+   the count shows the server's words instead. The count is in the overview's set summaries,
+   the report, and both held-out answers (`lab_looks`, and `covered` for the cases a look
+   covered); `LOOKS_ARE_THIS_SETS` became `LOOKS_FOLLOW_CASES`.
+
+   *Noise* (`Noise.tsx`): two settings chosen; one rate with Wilson and bootstrap rows in one
+   `IntervalChart` (bootstrap as `second`), the 2,000 rates binned on the page into a
+   `Histogram` with a table twin, one resample stepped through from
+   `GET /sets/{id}/resample` (focus moves to it), 5 of 5 against 3 of 5 from the shared
+   `wilson`; the paired table, `pairedCounts` and `pairedWords` with the unit named, the exact
+   p, the paired and the Newcombe unpaired rows, pairs dropped per setting (each setting's
+   scored tuning cases minus the cases every compared setting finished), the coin runs, and
+   the share bootstrap labelled a picture; cases needed from `GET /cases-needed`, the width
+   curve and the power curve, each with a table twin, not drawn under 10 finished cases;
+   always, sometimes and never, the two variances and three standard errors, the seed
+   sentence from the spike's measured repeat (0.6b same bytes 3 of 3, 1.7b once different of
+   3, busy machine) and the setting's own `repeats`, and the temperature 0 note.
+   *Judge* (`Judge.tsx`, `judgeFlow.ts` with its test): a scoring run on the tuning cases,
+   a listed model, replies and pairs, the judge prompts each shown whole; the plan's cost;
+   Start, Stop and Resume (the Score step's `RunStatus`); the run as a `ProcessFlow` (plan,
+   saved, send, read, compare); per prompt the 2×2 table, the agreement through `PassRate`,
+   kappa, leniency, self-agreement with the temperature, the server's statements, and every
+   disagreement and no-verdict with what the judge wrote (`judge_report` now names
+   `judge_reply`) and the reply judged on a press. *Prompts* (`Prompts.tsx`): each setting's
+   rate on the tuning cases; every other setting paired with the one with the highest pass
+   rate (the page does not say "best"), with the server's verdict; the leak table
+   (`report.leak_table`: question in system text, as a worked example, answer after
+   "Answer:"; ids and parts only); the copied-example rates with and without; the optimism
+   simulation beside `prompts_tried` (distinct prompt texts scored on the tuning cases);
+   a press that asks for a plan of every prompt on the held-out cases and shows the server's
+   refusal in its words; and the held-out check, moved here from the Score step, which now
+   points to it. `PassRate` links its interval's name to `/evaluation/noise`. The legend of
+   the shared line chart now wraps a long series name (it reached past 390 px at twice the
+   text size with wide text).
+
+   *Not done.* A scripted stand-in for Ollama in the end-to-end suite: the Ollama address is
+   `MODELLAB_OLLAMA_URL`, read from the environment of the one server the suite starts for
+   every spec (`e2e/playwright.config.ts`), and no route changes it; pointing it at a stub
+   would change what the agents, wide-text and MCP specs see (they assert the local Ollama
+   address is not answering), and a spec cannot change a running server's environment. The
+   phase's browser tests therefore fake `/api/evaluation` from the fixture, as phase 4's do.
+
+   *Review of phase 5 (28 December 2026, a second agent).* Changed: (1) a case's identity
+   drops Unicode format characters (zero-width space, soft hyphen, byte-order mark) and reads
+   compatibility forms as plain (NFKC), so a question that reads the same on the page is the
+   same case; -0 is 0; and answers are normalised at 200 digits, since the default 28 rounded
+   two different 40-digit answers into one. (2) `tuning_elsewhere` counted only tuning cases of
+   sets kept now, so held-out cases copied into another set as tuning cases, scored there and
+   that set deleted (or the tuning case edited) read as never seen. `looks.json` now also keeps
+   `tuned`, the identities (hashes only) of every case a tuning run is started on, written
+   before the run starts (a record that cannot be written refuses the start); only the data
+   reset forgets it, and the page's sentence says "or was in a tuning run's plan in this lab".
+   (3) A judge run resumes only with the judge model's digest and each judge prompt's text as
+   they were (`evaluation_digest_changed`, `evaluation_judge_changed`); before, a resume
+   silently judged with another model or question. (4) The Score step links to the held-out
+   check (`/evaluation/prompts#ev-held-out`), which takes the focus on arrival. (5) The count
+   of prompt texts tried is beside the comparison, with "choosing one of them on these same
+   cases is itself tuning"; the power curve says what it assumes (your pair shares taken as
+   the truth, independent cases) and the meta-phrase "labelled as one" is gone; the coin runs
+   no longer claim to match. (6) The looks sentence names a reworded question as another case.
+   Checked and left: the paired power simulation agrees with the exact multinomial sum to
+   within 0.007 at 10 to 100 cases; the reset gate refuses while a look request is in flight;
+   Storage's evaluation row counts `looks.json`. A scripted Ollama for the end-to-end suite
+   could run in a second lab on a spare port, as `fleet-processes.mjs` `startMachineLab`
+   starts one with its own environment, with a small Node stand-in for `/api/tags` and the
+   streamed `/api/chat`; it is not small, so it is left for phase 6.
 6. **Real runs, evidence and guide** (needs the owner's Mac quiet, Ollama with both models,
    a lab on its own port and data folder). The worked example's runs on both models, the
    judge run with both judges, the repeatability check (each model, 10 calls asked twice),
