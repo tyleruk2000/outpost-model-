@@ -1,0 +1,225 @@
+"""The lesson's calculation through the exact saved-state reader, on a real saved run."""
+
+import json
+from shutil import copytree
+
+import pytest
+import torch
+
+from conftest import running_lab
+from modellab.errors import LabError
+from modellab.inspect import checkpoint, model_prompt_forward
+from modellab.interventions import job
+from modellab.interventions.job import (
+    MAX_ARCHIVE_BYTES, InterventionCalculation, InterventionRequest, outlined_cells, patched_run_count,
+)
+from modellab.interventions.metric import restored_share
+from modellab.interventions.pairs import TOLD_APART
+from modellab.model.edits import Edits
+from modellab.training.runs import RunStore
+from test_model_prompt_forward import native_file, pin
+from test_model_targets import make_run
+
+CLEAN, CORRUPTED = "ab cab a", "ab cab c"  # after "a" comes "b"; after "c", "a"
+FINAL = 240
+
+
+@pytest.fixture(scope="module")
+def saved(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("interventions")
+    with running_lab(folder) as lab:
+        run, *_ = make_run(lab, config={
+            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
+            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
+        })
+    return folder, run
+
+
+def request(folder, run, step=FINAL, **fields):
+    exact = pin(folder, run, step)
+    return InterventionRequest(run_id=run, step=step, expected_revision=exact["expected_revision"],
+                               clean=CLEAN, corrupted=CORRUPTED, confirm_private=True, **fields)
+
+
+def no_hooks(model) -> bool:
+    return all(not module._forward_hooks and not module._forward_pre_hooks for module in model.modules())
+
+
+@pytest.fixture
+def models(monkeypatch):
+    """Every model the reader builds for a calculation, to check none keeps a hook."""
+    built = []
+
+    def keep(schema, weights):
+        model = model_prompt_forward.materialise_eval(schema, weights)
+        built.append(model)
+        return model
+
+    monkeypatch.setattr(job, "materialise_eval", keep)
+    return built
+
+
+def slot_free() -> bool:
+    if not checkpoint._slot.acquire(blocking=False):
+        return False
+    checkpoint._slot.release()
+    return True
+
+
+def calculate(folder, calculation, check_stop=lambda: None) -> dict:
+    return json.loads(job.run(folder, calculation, check_stop))
+
+
+def test_the_untrained_step_is_refused_not_mapped(saved, models):
+    # Probe 1: an untrained model drew "0.888 restored" from margins 0.002 apart. The
+    # same pair on this run's step 0 (its starting weights) must get a refusal, no map.
+    folder, run = saved
+    result = calculate(folder, InterventionCalculation(request(folder, run, step=0)))
+    assert result["usable"] is False and "maps" not in result
+    told = next(check for check in result["checks"] if check["name"] == "told_apart")
+    assert told["outcome"] == "failed" and told["numbers"]["gap"] < TOLD_APART
+    assert told["message"].endswith("Every share on the map would be a ratio of two tiny numbers.")
+    assert models and all(no_hooks(model) for model in models) and slot_free()
+
+
+def test_a_refused_pair_cannot_reach_the_maps(saved):
+    from modellab.interventions.pairs import JudgedPair
+
+    weak = JudgedPair((), (1, 2), (True, True), (0.026, 0.024))
+    with pytest.raises(ValueError, match="does not tell apart"):
+        job.require_told_apart(weak)
+    with pytest.raises(ValueError):
+        job.reverse_patch(None, [1, 2], None, [(0, 0)], weak, lambda: None)
+
+
+def test_the_trained_step_draws_every_map_and_each_share_comes_from_its_raw_margins(saved, models):
+    folder, run = saved
+    progress = []
+    result = calculate(folder, InterventionCalculation(request(folder, run),
+                                                       progress=lambda *item: progress.append(item)))
+    assert result["usable"] is True, result["checks"]
+    T, layers, heads = len(CLEAN), 2, 2
+    margins = result["margins"]
+    assert margins["gap"] >= TOLD_APART
+    good, bad = margins["clean"], margins["corrupted"]
+    maps = result["maps"]
+    assert len(maps["resid"]["restored"]) == layers + 1 and all(len(row) == T for row in maps["resid"]["restored"])
+    assert len(maps["outputs"]["rows"]) == 2 * layers
+    assert [len(row) for row in maps["heads"]["restored"]] == [heads] * layers
+    assert len(maps["head_by_position"]) == layers * heads
+    for name in ("resid", "outputs", "heads"):
+        for raw, shares in zip(maps[name]["margins"], maps[name]["restored"]):
+            assert shares == [restored_share(m, clean=good, corrupted=bad) for m in raw]
+    # Exactness on the real save: before the change nothing is restored; the embeddings
+    # at the changed position, and the last block at the last position, restore 1.
+    changed, = result["prompts"]["changed"]
+    assert changed == T - 1
+    assert maps["resid"]["restored"][0][changed] == pytest.approx(1.0, abs=1e-6)
+    assert maps["resid"]["restored"][layers][T - 1] == pytest.approx(1.0, abs=1e-6)
+    assert all(abs(share) <= 1e-6 for row in maps["resid"]["restored"] for share in row[:changed])
+
+    # Progress counts every patched run of the maps, in order.
+    total = patched_run_count(layers, heads, T)
+    assert progress[-1][:2] == (total, total)
+    assert [stage for *_, stage in progress][0] == "residual stream"
+
+    # The ablations are the lab's own Edits on the clean prompt.
+    saved_model = torch.load(native_file(folder, run, FINAL), map_location="cpu", weights_only=True)
+    model = models[-1]
+    a, b = result["answers"]["ids"]
+    for entry in result["ablations"]:
+        edits = Edits({"components": [{"kind": "head", "layer": entry["layer"], "head": entry["head"]}],
+                       "mode": "mean"}, model.config)
+        with torch.inference_mode():
+            logits, _ = model(torch.tensor([result["prompts"]["clean"]["ids"]]), edits=edits)
+        assert entry["mean"] == float(logits[0, -1, a] - logits[0, -1, b])
+    assert saved_model["model"].keys()
+    assert result["conditions"]["threads"] >= 1
+    assert all(no_hooks(model) for model in models) and slot_free()
+
+
+def test_the_reverse_patch_on_chosen_cells(saved):
+    folder, run = saved
+    T = len(CLEAN)
+    cells = ((1, 0), (0, T - 1))
+    result = calculate(folder, InterventionCalculation(request(folder, run, reverse_cells=cells)))
+    first, second = result["reverse"]
+    # Before the change the two runs are the same, so the corrupted vector moves nothing.
+    assert (first["layer"], first["position"], first["moved"]) == (1, 0, 0.0)
+    assert first["both_under"] is True
+    # The embeddings at the changed position make the clean run the corrupted run.
+    gap = result["margins"]["gap"]
+    assert second["moved"] == pytest.approx(-1.0, abs=1e-6)
+    assert second["margin"] == pytest.approx(result["margins"]["corrupted"], abs=1e-5 * gap)
+    assert second["both_under"] is False
+
+
+def test_outlined_cells_prefer_other_positions_and_ignore_cells_that_matter():
+    differences = [[0.0, 0.0, 0.3], [0.2, 0.06, 0.4], [None, 0.9, 0.9]]
+    shares = [[0.0, 0.0, 1.0], [0.01, -0.02, 0.0], [0.0, 0.7, 0.04]]
+    assert outlined_cells(differences, shares, changed=(2,)) == [(1, 0), (1, 1)]
+    assert outlined_cells(differences, shares, changed=(0, 1)) == [(2, 2), (1, 2)]
+    assert outlined_cells([[0.01]], [[0.0]], changed=()) == []
+
+
+def test_check_mode_runs_the_two_prompts_only(saved, models):
+    folder, run = saved
+    result = calculate(folder, InterventionCalculation(request(folder, run, mode="check")))
+    assert result["usable"] is True and "maps" not in result
+    assert set(result["margins"]) == {"clean", "corrupted", "gap"}
+
+
+class Stop(Exception):
+    pass
+
+
+def test_a_stop_or_a_failure_inside_the_maps_leaves_no_hook_and_frees_the_slot(saved, models, monkeypatch):
+    folder, run = saved
+    calls = []
+
+    def stop_late():
+        calls.append(1)
+        if len(calls) == 40:  # well inside the maps, inside a forward pass
+            raise Stop
+
+    with pytest.raises(Stop):
+        job.run(folder, InterventionCalculation(request(folder, run)), stop_late)
+    assert models and all(no_hooks(model) for model in models) and slot_free()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("a reading failed")
+
+    monkeypatch.setattr(job, "relative_difference", broken)
+    with pytest.raises(RuntimeError):
+        job.run(folder, InterventionCalculation(request(folder, run)), lambda: None)
+    assert all(no_hooks(model) for model in models) and slot_free()
+
+
+def test_the_map_size_matches_the_designs_count_for_medium():
+    assert patched_run_count(6, 6, 32) == 224 + 384 + 36 + 1_152 == 1_796
+
+
+def test_the_lesson_reads_files_up_to_96_mib_and_the_refusal_names_the_limit(saved, tmp_path):
+    root, run = saved
+    folder = tmp_path / "large"
+    copytree(root, folder)
+    calculation = InterventionCalculation(request(folder, run))
+    path = native_file(folder, run, FINAL)
+    size = path.stat().st_size
+    assert MAX_ARCHIVE_BYTES == 96 * 1024**2
+    with path.open("r+b") as out:
+        out.truncate(33 * 1024**2)  # over the microscope's 32 MiB, under the lesson's 96
+    with pytest.raises(LabError) as passed:
+        job.run(folder, calculation, lambda: None)
+    assert passed.value.code != "checkpoint_revision_unavailable"  # read, then found changed
+
+    with path.open("r+b") as out:
+        out.truncate(1024**2 + 1)
+    with checkpoint.evaluation_admission() as observe, pytest.raises(LabError) as refused:
+        observe(folder, calculation.sources, max_archive_bytes=1024**2, prepare=calculation.prepare,
+                materialise=model_prompt_forward.materialise_eval, evaluate=calculation.evaluate,
+                finish=calculation.finish, check_stop=lambda: None)
+    assert refused.value.code == "checkpoint_revision_unavailable"
+    assert refused.value.message == "A selected saved file exceeds the 1 MiB prompt limit."
+    assert size < 1024**2
+    assert RunStore(folder).root.exists()
