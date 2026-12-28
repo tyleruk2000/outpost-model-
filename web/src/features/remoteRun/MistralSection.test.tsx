@@ -54,7 +54,8 @@ it("before the download, says what it fetches, from where, the disk it needs and
   const text = button.closest("section")!;
   expect(text).toHaveTextContent("12 files of mistralai/Mistral-7B-Instruct-v0.2, 14.5 GB, from huggingface.co at revision f34bdf28, under the licence Apache-2.0.");
   expect(text).toHaveTextContent("Each file is asked for at its pinned address, with no token and no account; huggingface.co may pass the request on to another address, its file storage for the large files, which the lab follows only to a public https address.");
-  expect(text).toHaveTextContent("Disk: 60 GiB free now, 46.5 GiB after the download. It must leave at least 25 GiB free.");
+  // The download in GiB beside the disk's GiB, so the sum can be followed (state review, 28 December 2026).
+  expect(text).toHaveTextContent("Disk: 60 GiB free now. The download takes 13.5 GiB (14.5 GB) and would leave 46.5 GiB; it must leave at least 25 GiB free.");
   expect(section.getByText("Not downloaded")).toBeVisible();
   // Nothing about Mistral training is stated as measured: the one probe stopped while loading.
   expect(text).toHaveTextContent("was stopped by that check while the model was loading, with 14.5 GB of the GPU's memory in use");
@@ -125,6 +126,10 @@ it("says when the files are downloaded and checked, and when one changed after",
   expect(await section.findByText("Downloaded and checked")).toBeVisible();
   expect(section.getByText(mistral.folder)).toBeVisible();
   expect(section.queryByRole("button", { name: /Download Mistral/ })).not.toBeInTheDocument();
+  // Once downloaded there is no "after the download" to work out.
+  const text = section.getByText(/^Disk:/);
+  expect(text).toHaveTextContent("Disk: 60 GiB free now. The downloaded files take 13.5 GiB (14.5 GB).");
+  expect(text).not.toHaveTextContent("after the download");
 });
 
 it("says when a downloaded file changed, and where to delete them", async () => {
@@ -142,7 +147,7 @@ it("lists saved runs with their held-back loss before and after, and counts thos
   mount({ [MISTRAL]: { body: { ...mistral, files_state: "ready", runs: { runs: [run], total: 1, unreadable: 1 } } } });
   const section = await part();
   const item = await section.findByText(run.id);
-  expect(item.closest("li")).toHaveTextContent("saved steps 4, 8, 12 · held-back loss 2.345 before, 1.234 after · 900 s in all");
+  expect(item.closest("li")).toHaveTextContent(", started 28 December 2026 at 10:00 UTC · saved steps 4, 8, 12 · held-back loss 2.345 before, 1.234 after · 900 s in all");
   expect(section.getByText(/run folder is not listed: unfinished, or not of this recipe/)).toBeVisible();
   expect(section.getByRole("link", { name: "The guide to running an adapter elsewhere" })).toHaveAttribute("href", "/guides/run-an-adapter-elsewhere");
 });

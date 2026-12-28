@@ -94,9 +94,18 @@ function loss(value: number | null): string {
   return value === null ? "not measured" : formatNumber(value, { digits: 3 });
 }
 
+/** "28 December 2026 at 10:00 UTC" from the run's ISO time; the text as it came when it is not a time. */
+function started(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `${day} at ${time} UTC`;
+}
+
 function Run({ run }: { run: MistralRun }) {
   return <li>
-    <code>{run.id}</code>{run.started_at ? `, started ${run.started_at}` : ""} · saved steps {run.steps.join(", ")}
+    <code>{run.id}</code>{run.started_at ? `, started ${started(run.started_at)}` : ""} · saved steps {run.steps.join(", ")}
     {" "}· held-back loss {loss(run.held_back_loss_before)} before, {loss(run.held_back_loss_after)} after
     {run.seconds !== null ? <> · <span className="num">{formatNumber(run.seconds, { digits: 0 })}</span> s in all</> : null}
   </li>;
@@ -123,8 +132,11 @@ export function MistralSection() {
         {" "}follows only to a public https address.
       </p>
       <p>
-        Disk: <span className="num">{gib(data.free_bytes)}</span> free now, <span className="num">{gib(data.free_after_bytes)}</span> after
-        the download. It must leave at least {gib(data.keep_free_bytes)} free.
+        Disk: <span className="num">{gib(data.free_bytes)}</span> free now.
+        {data.files_state === "ready"
+          ? <> The downloaded files take <span className="num">{gib(data.total_bytes)}</span> ({formatBytes(data.total_bytes)}).</>
+          : <> The download takes <span className="num">{gib(data.total_bytes)}</span> ({formatBytes(data.total_bytes)}) and would
+            leave <span className="num">{gib(data.free_after_bytes)}</span>; it must leave at least {gib(data.keep_free_bytes)} free.</>}
       </p>
       <DownloadState data={data} />
       <Files data={data} />

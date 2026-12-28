@@ -68,10 +68,11 @@ it("says first that of what the lab trains only a Mistral adapter could run ther
     "Export (local)", "No exports yet", "Deploy and compare (connects out)", "No export to deploy", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;
   expect(section).toHaveTextContent("4 models, as recorded from Cloudflare's pages on 26 December 2026");
-  expect(section).toHaveTextContent("Of the bases the lab trains adapters for (Qwen3-0.6B, GPT-2, The lab's own GPT or Mistral 7B Instruct v0.2), only Mistral 7B Instruct v0.2 is on the list.");
+  expect(section).toHaveTextContent("Of the bases the lab trains adapters for (Qwen3-0.6B, GPT-2, the lab's own GPT or Mistral 7B Instruct v0.2), only Mistral 7B Instruct v0.2 is on the list.");
   const path = within(section).getByRole("heading", { name: "The smallest real path" }).parentElement!;
   expect(path).toHaveTextContent("Mistral 7B Instruct v0.2, which Workers AI serves as @cf/mistral/mistral-7b-instruct-v0.2-lora");
-  expect(path).toHaveTextContent("You can make one here: download the base, then run the training command, both under Mistral 7B on this computer, below.");
+  // Nothing suggests a Mistral adapter has been made (state review, 28 December 2026).
+  expect(path).toHaveTextContent("To make one, download the base and run the training command in a terminal, both under Mistral 7B on this computer, below. When this part was written that training had never finished: on the Mac the lesson was built on, it stopped while the model was loading.");
   expect(path).toHaveTextContent("Meets every stated rule (worked out, not measured)");
   const checks = within(path).getByRole("table", { name: "Checks for A Mistral adapter" });
   expect(within(checks).getByRole("rowheader", { name: "File size" }).closest("tr")).toHaveTextContent("6,815,744 bytes of numbers (worked out)");

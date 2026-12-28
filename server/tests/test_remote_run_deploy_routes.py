@@ -266,6 +266,22 @@ def test_run_here_uses_the_exported_files_on_the_tiny_model_and_sends_nothing(la
     # the stand-in's random weights give different numbers on another machine.
     assert len({run["text"] for run in body["runs"]}) == 1
     assert "not Mistral" in body["model"]
+    # Since phase 4 Mistral's files can be on this machine, so the reason is what Run here does,
+    # not what the disk holds (state review, 28 December 2026).
+    assert "Run here does not load Mistral 7B, even when its files are downloaded" in body["model"]
+    assert "not on this machine" not in body["model"]
+
+
+def test_run_here_refuses_an_adapter_larger_than_the_tiny_model_for_what_it_does_not_load():
+    import torch
+
+    from modellab.errors import LabError
+    from modellab.remote_run import run_here
+    # A real Mistral adapter's first layer: 4,096 wide, 1,024 value outputs.
+    with pytest.raises(LabError) as refused:
+        run_here._sizes({0: {("q_proj", "A"): torch.zeros(8, 4096), ("v_proj", "B"): torch.zeros(1024, 8)}})
+    assert "Run here does not load Mistral 7B" in refused.value.message
+    assert "not on this machine" not in refused.value.message
 
 
 def test_the_adapter_changes_what_the_tiny_model_says(lab):
@@ -344,6 +360,11 @@ def test_without_a_stand_in_a_sending_route_makes_a_real_transport_and_only_insi
 def test_the_evidence_route_says_no_run_is_recorded_and_shows_the_test_adapter_s_plan(lab):
     body = lab.client.get("/api/remote-run/evidence").json()
     assert body["recorded"] is None and body["recorded_why"].startswith("No recorded run yet.")
+    # Deploy is on this screen now, so it is not "a later part"; the account is the learner's own
+    # (state review, 28 December 2026).
+    assert "When this part was written no real deploy to Cloudflare had been made" in body["recorded_why"]
+    assert "a Cloudflare account of your own" in body["recorded_why"]
+    assert "later part" not in body["recorded_why"] and "owner" not in body["recorded_why"]
     assert body["example"]["label"] == "Example plan from the lab's test adapter, not a real model"
     assert body["example"]["plan"]["account"] == "<account>"
     # The screen's fixture is of a lab without the stand-in; this lab has it (tested on its own).

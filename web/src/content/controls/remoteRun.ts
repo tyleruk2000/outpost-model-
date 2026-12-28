@@ -175,7 +175,7 @@ export const remoteRunControls = {
     kind: "action",
     label: "Run here",
     does: "Runs the prompt three times on a tiny model on this computer with the export's own files applied, and measures each run. Sends nothing.",
-    technical: "Mistral 7B's weights are not on this machine, so the tiny model has Mistral's layout and random weights, sized from the adapter, with the prompt's bytes as its tokens: its reply means nothing. Greedy: the likeliest next byte each time.",
+    technical: "Run here does not load Mistral 7B, even when its files are downloaded, so the tiny model has Mistral's layout and random weights, sized from the adapter, with the prompt's bytes as its tokens: its reply means nothing. Greedy: the likeliest next byte each time.",
     undo: "Nothing to undo: nothing is saved.",
     connectsOut: false,
     source: "server/modellab/remote_run/routes.py compare; server/modellab/remote_run/run_here.py run_here",

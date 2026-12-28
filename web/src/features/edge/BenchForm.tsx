@@ -23,7 +23,7 @@ const STAGES: Record<string, string> = {
 
 /** The run as its picker names it, with its shape. */
 export function runChoiceLabel(row: EdgeRunRow, names: RecordNames): string {
-  const shape = row.n_layer && row.n_embd ? `${row.n_layer} layers × ${row.n_embd} wide, context ${row.block_size ?? "?"}` : "shape not recorded";
+  const shape = row.n_layer && row.n_embd ? `${row.n_layer} ${row.n_layer === 1 ? "layer" : "layers"} × ${row.n_embd} wide, context ${row.block_size ?? "?"}` : "shape not recorded";
   const run = { id: row.run_id, config: { dataset_id: row.dataset_id, tokeniser_id: row.tokeniser_id } } as unknown as Pick<RunInfo, "id" | "config">;
   return runOptionLabel(run, names, [shape]);
 }

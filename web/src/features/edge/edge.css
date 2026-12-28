@@ -20,7 +20,9 @@
 .edge-figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A stage is one short word; it stays whole when the table scrolls sideways at large text. */
 .edge-stage { white-space: nowrap; }
-.edge table td, .edge table th { overflow-wrap: anywhere; }
+/* Words stay whole in a cell ("anywhere" let a squeezed column break "PyTorch's" into "PyTor" and
+   "ch's" at 390 px); every table here scrolls sideways in its own frame instead. */
+.edge table td, .edge table th { overflow-wrap: break-word; }
 
 .edge-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); margin: 0; }
 .edge-facts > div { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); min-inline-size: 0; }

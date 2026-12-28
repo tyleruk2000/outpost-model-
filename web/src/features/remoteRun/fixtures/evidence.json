@@ -1,6 +1,6 @@
 {
  "recorded": null,
- "recorded_why": "No recorded run yet. A real deploy needs the owner's own Cloudflare account and is a later part of this lesson; until then this part shows the plan for the lab's test adapter, so the requests can still be read.",
+ "recorded_why": "No recorded run yet. When this part was written no real deploy to Cloudflare had been made: one needs a Cloudflare account of your own. Until then this part shows the plan for the lab's test adapter, so the requests can still be read.",
  "example": {
   "label": "Example plan from the lab's test adapter, not a real model",
   "plan": {

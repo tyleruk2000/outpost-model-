@@ -189,8 +189,9 @@ def make_export(body: ExportRequest, request: Request):
 # ---------------------------------------------------------------- deploy plan, deploy, compare, delete (phase 3)
 
 ACCOUNT_PATTERN = r"^[A-Za-z0-9]{1,64}$"
-NO_RECORDED_RUN = ("No recorded run yet. A real deploy needs the owner's own Cloudflare account and is a later part of this "
-                   "lesson; until then this part shows the plan for the lab's test adapter, so the requests can still be read.")
+NO_RECORDED_RUN = ("No recorded run yet. When this part was written no real deploy to Cloudflare had been made: one needs "
+                   "a Cloudflare account of your own. Until then this part shows the plan for the lab's test adapter, so the "
+                   "requests can still be read.")
 
 
 def _transport(request: Request):

@@ -73,6 +73,8 @@ it("with no account and no export, shows the test adapter's plan as the recorded
   mount();
   const section = await part();
   expect(within(section).getByText(/Nothing here says an adapter will work on Workers AI/)).toBeVisible();
+  // Deploy only asks; Send to Cloudflare sends (state review, 28 December 2026).
+  expect(section).toHaveTextContent("Nothing is sent until you press Deploy and then Send to Cloudflare; before that the lab shows the deploy plan: every request it would send.");
   expect(await within(section).findByText(evidence.recorded_why)).toBeVisible();
   expect(within(section).getByRole("heading", { name: "Example plan from the lab's test adapter, not a real model" })).toBeVisible();
   const list = within(section).getByRole("list", { name: "The example plan's requests" });
@@ -241,4 +243,88 @@ it("says the two sides of a comparison are different models", async () => {
   const section = await part();
   await user.click(await within(section).findByRole("button", { name: "Run here" }));
   expect(await within(section).findByText(/The two sides are different models/)).toBeVisible();
+  // The reason is what Run here does, since Mistral's files may be downloaded (state review, 28 December 2026).
+  expect(section).toHaveTextContent("because Run here does not load Mistral 7B, even when its files are downloaded;");
+  expect(section).not.toHaveTextContent("weights are not on this computer");
+});
+
+it("in the browser tests' lab, the comparison names the stand-in, not Cloudflare, as the other side (state review, 28 December 2026)", async () => {
+  const user = userEvent.setup();
+  const here: HereResult = {
+    side: "here", model: "A tiny model.", export_id: report.id, adapter: { layers: 2, width: 64, value_outputs: 32, scale: 2, rank: 8 },
+    prompt_sha256: "a".repeat(64), prompt_tokens: 5, tokens: "bytes", settings: { max_tokens: 32, decoding: "greedy: the likeliest next byte" },
+    load_milliseconds: 1, runs: [{ n: 1, milliseconds: 2, first_token_milliseconds: 1, text: "x", reply_tokens: 32 }],
+    median_milliseconds: 2, sent_anywhere: false, base_model: "tiny",
+  };
+  mount({ "/api/remote-run/exports": { body: withExport }, "POST /api/remote-run/compare": { body: here },
+    "/api/remote-run/deploys": { body: { ...noDeploys, stand_in: true } } });
+  const section = await part();
+  await user.click(await within(section).findByRole("button", { name: "Run here" }));
+  const table = await within(section).findByRole("table", { name: "Here and there, side by side" });
+  expect(within(table).getByRole("columnheader", { name: "There (the lab's stand-in for Workers AI, not Cloudflare)" })).toBeVisible();
+  expect(within(table).getByRole("rowheader", { name: "Prompt tokens" }).closest("tr")).toHaveTextContent("there as the stand-in reports it");
+  // A sentence starts with a capital.
+  expect(section).toHaveTextContent("Here: A tiny model. Greedy: the likeliest next byte.");
+});
+
+// State review, 28 December 2026: each answer to a question lands focus on something drawn, never
+// on the page's body, and a refusal is announced once.
+it("after Send to Cloudflare, focus lands on the deploy records; a refused send is said once, with focus on it", async () => {
+  const user = userEvent.setup();
+  let refuse = true;
+  mount({
+    "/api/remote-run/exports": { body: withExport },
+    [PLAN]: { body: plan },
+    [DEPLOY]: () => refuse
+      ? { status: 409, body: { error: { code: "remote_run_sending", message: "The lab is already sending something to Cloudflare.", hint: "Wait for it to end." } } }
+      : { body: record() },
+  });
+  const section = await part();
+  await user.type(await within(section).findByLabelText("Account ID"), ACCOUNT);
+  const send = async () => {
+    await user.type(within(section).getByLabelText("API token"), TOKEN);
+    await user.click(within(section).getByRole("button", { name: "Show what will be sent" }));
+    await within(section).findByRole("list", { name: "What Deploy will send" });
+    await user.click(within(section).getByRole("button", { name: "Deploy" }));
+    await user.click(await within(section).findByRole("button", { name: "Send to Cloudflare" }));
+  };
+  await send();
+  const refused = await within(section).findByText("The lab is already sending something to Cloudflare.");
+  expect(within(section).getAllByRole("alert")).toHaveLength(1);
+  await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  expect((document.activeElement as HTMLElement).contains(refused)).toBe(true);
+  refuse = false;
+  await send();
+  await waitFor(() => expect(within(section).getByRole("heading", { name: "Deploys" })).toHaveFocus());
+});
+
+it("after deleting on Cloudflare focus lands on the record's heading, and after forgetting it on the deploy records", async () => {
+  const user = userEvent.setup();
+  const id = "d".repeat(32);
+  let listed: DeployRecord[] = [record()];
+  mount({
+    "/api/remote-run/exports": { body: withExport },
+    "/api/remote-run/deploys": () => ({ body: { ...noDeploys, deploys: listed } }),
+    [`POST /api/remote-run/deploys/${id}/delete`]: () => {
+      listed = [record({ state: "deleted" })];
+      return { body: { record: listed[0], requests: [], outcome: "deleted" } };
+    },
+    [`POST /api/remote-run/deploys/${id}/forget`]: () => {
+      listed = [];
+      return { body: { forgotten: id, finetune_name: plan.finetune_name, still_on_account: false } };
+    },
+  });
+  const section = await part();
+  const card = (await within(section).findByRole("heading", { name: /Deployed: Cloudflare accepted/ })).closest("li")!;
+  await user.click(within(card).getByText("Delete it from your account"));
+  await user.type(within(section).getByLabelText("Account ID"), ACCOUNT);
+  await user.type(within(section).getByLabelText("API token"), TOKEN);
+  await user.click(within(card).getByRole("button", { name: "Delete on Workers AI" }));
+  await user.click(await within(card).findByRole("button", { name: "Delete it on Cloudflare" }));
+  const heading = await within(section).findByRole("heading", { name: `${plan.finetune_name}: Deleted on Workers AI` });
+  await waitFor(() => expect(heading).toHaveFocus());
+  await user.click(within(card).getByRole("button", { name: "Forget this record" }));
+  await user.click(await within(card).findByRole("button", { name: "Forget it" }));
+  expect(await within(section).findByText("No deploys yet")).toBeVisible();
+  await waitFor(() => expect(within(section).getByRole("heading", { name: "Deploys" })).toHaveFocus());
 });
