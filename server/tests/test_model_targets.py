@@ -21,7 +21,7 @@ READ = "/api/model-targets/read"
 AUTHORED = ("ab " * 50 + "🌙" * 8, "cab " * 50 + "燕" * 8)
 
 
-def make_run(lab, *, kind="char", private=False, config=None, texts=AUTHORED):
+def make_run(lab, *, kind="char", private=False, config=None, texts=AUTHORED, timeout=None):
     data = lab.client.post("/api/datasets", json={
         "name": "Authored stream",
         "private": private,
@@ -45,7 +45,7 @@ def make_run(lab, *, kind="char", private=False, config=None, texts=AUTHORED):
         "n_layer": 1, "n_embd": 16, "block_size": 32, "batch_size": 6, "steps": 3,
         "seed": 91, "checkpoint_interval": 3, "snapshot_interval": 2, "eval_interval": 3,
         "save_initial": True, **(config or {}),
-    })
+    }, timeout=timeout)
     return run_id, dataset["id"], tokeniser["id"]
 
 

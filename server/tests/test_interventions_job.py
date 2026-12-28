@@ -6,7 +6,7 @@ from shutil import copytree
 import pytest
 import torch
 
-from conftest import running_lab
+from conftest import INTERVENTION_UPDATES
 from modellab.errors import LabError
 from modellab.inspect import checkpoint, model_prompt_forward
 from modellab.interventions import job
@@ -18,21 +18,17 @@ from modellab.interventions.pairs import TOLD_APART
 from modellab.model.edits import Edits
 from modellab.training.runs import RunStore
 from test_model_prompt_forward import native_file, pin
-from test_model_targets import make_run
 
 CLEAN, CORRUPTED = "ab cab a", "ab cab c"  # after "a" comes "b"; after "c", "a"
-FINAL = 240
+FINAL = INTERVENTION_UPDATES
 
 
 @pytest.fixture(scope="module")
-def saved(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("interventions")
-    with running_lab(folder) as lab:
-        run, *_ = make_run(lab, config={
-            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
-            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
-        })
-    return folder, run
+def saved(intervention_files, tmp_path_factory):
+    """This module's own copy of the session's trained run (`conftest.intervention_files`)."""
+    folder = tmp_path_factory.mktemp("interventions") / "data"
+    copytree(intervention_files[0], folder)
+    return folder, intervention_files[1]
 
 
 def request(folder, run, step=FINAL, **fields):
@@ -145,7 +141,12 @@ def test_the_reverse_patch_on_chosen_cells(saved):
     result = calculate(folder, InterventionCalculation(request(folder, run, reverse_cells=cells)))
     first, second = result["reverse"]
     # Before the change the two runs are the same, so the corrupted vector moves nothing.
-    assert (first["layer"], first["position"], first["moved"]) == (1, 0, 0.0)
+    # Both cells run in one batch of two rows, and a batched product can differ from the
+    # one-row clean run in the last bits (the design's "Batching and exactness"; exactly 0
+    # is asserted on one-row runs in test_interventions_hooks.py): 1.0e-7 of the gap on the
+    # 40-update fixture, so the bound is the design's 1e-5.
+    assert (first["layer"], first["position"]) == (1, 0)
+    assert first["moved"] == pytest.approx(0.0, abs=1e-5)
     assert first["both_under"] is True
     # The embeddings at the changed position make the clean run the corrupted run.
     gap = result["margins"]["gap"]

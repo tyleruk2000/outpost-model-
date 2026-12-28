@@ -251,6 +251,7 @@ class InterventionCalculation:
         def run(rows, stage):
             nonlocal done
             check_stop()
+            self._progress(done, total, stage)  # the stage being worked on, before its first batch ends
             logits = patched_logits(model, ids, clean, rows, check_stop)
             _finite(logits)
             raw = margins(logits, a, b)

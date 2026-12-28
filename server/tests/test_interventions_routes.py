@@ -17,21 +17,14 @@ from modellab.interventions import job, jobs, records
 from modellab.reset_data import PHRASE
 from test_interventions_job import CLEAN, CORRUPTED, FINAL, no_hooks, slot_free
 from test_model_prompt_forward import pin
-from test_model_targets import make_run
 
 PREFIX = "/api/interventions"
 
 
 @pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("interventions-routes")
-    with running_lab(folder) as lab:
-        run, *_ = make_run(lab, config={
-            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
-            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
-        })
-        private_run, *_ = make_run(lab, private=True, config={"steps": 3})
-    return folder, run, private_run
+def trained(intervention_files):
+    """The session's trained run and private run (`conftest.intervention_files`); each test copies the folder."""
+    return intervention_files
 
 
 @pytest.fixture
@@ -182,6 +175,8 @@ def test_a_second_map_or_check_is_refused_while_one_runs_and_stop_keeps_nothing(
     client = lab.client
     ticket = client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
     assert gate.entered.wait(60)
+    held = client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+    assert held["stage"] == "residual stream" and held["done"] == 0  # the stage being worked on
     activity = client.get("/api/system").json()["activity"]
     assert lab.app.state.interventions.occupied and activity["busy"] is True
     assert activity["inspections"]["interventions"] == 1
@@ -212,17 +207,22 @@ def test_a_map_past_its_time_limit_stops_cleanly_and_frees_the_slot(lab, trained
     def late():
         now[0] += service.deadline + 1  # the injected slow step: the clock passes the limit
     gate = Gate(monkeypatch, then=late)
+    # The load is recorded when the limit stops the job, so the words can say the computer was busy.
+    monkeypatch.setattr(jobs.os, "getloadavg", lambda: (90.0, 80.0, 70.0))
+    monkeypatch.setattr(jobs.os, "cpu_count", lambda: 12)
     ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
     assert gate.entered.wait(60)
     gate.release.set()
     service.wait(60)
     timed_out = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
     assert timed_out["state"] == "timed_out" and "result" not in timed_out
+    assert (timed_out["load_at_end"], timed_out["cores"]) == (90.0, 12)
     assert timed_out["error"] == {
         "code": "intervention_timeout",
         "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. "
-                   "Nothing was kept.",
-        "hint": "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."}
+                   "Nothing was kept. When it stopped, the computer's load average was 90.0 on 12 cores. That is "
+                   "more work waiting to run than the computer has cores, so the map shared them with other work.",
+        "hint": "Patch again when the computer is less busy, or use a shorter pair or a smaller saved model."}
     assert models and all(no_hooks(model) for model in models) and slot_free()
     assert not service.occupied
     # The slot is free for the next reading.
@@ -390,3 +390,110 @@ def test_links_in_the_maps_folder_are_never_followed(lab, tmp_path):
     assert lab.client.get(f"{PREFIX}/records").json()["maps"] == []
     assert lab.client.get(f"{PREFIX}/records/{'7' * 32}").status_code in (404, 409)
     assert outside.read_text() == "{}"
+
+
+def test_a_quiet_computer_is_not_blamed_when_a_map_times_out(lab, trained, monkeypatch):
+    service = lab.app.state.interventions
+    now = [0.0]
+    monkeypatch.setattr(service, "clock", lambda: now[0])
+    monkeypatch.setattr(jobs.os, "getloadavg", lambda: (3.5, 3.0, 2.0))
+    monkeypatch.setattr(jobs.os, "cpu_count", lambda: 12)
+    gate = Gate(monkeypatch, then=lambda: now.__setitem__(0, service.deadline + 1))
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert gate.entered.wait(60)
+    gate.release.set()
+    service.wait(60)
+    error = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()["error"]
+    assert error["message"].endswith("Nothing was kept. When it stopped, the computer's load average was 3.5 on "
+                                     "12 cores.")
+    assert error["hint"].startswith("Use a shorter pair or a smaller saved model")
+
+
+def test_a_failure_reading_the_training_status_never_holds_the_slot(lab, trained, monkeypatch):
+    # Whether a run is training is only recorded beside the map. If it cannot be read, at
+    # the start (when the slot is about to be taken) or at the end, the map still runs,
+    # records "unknown" (null), and the job never leaves the slot or the lab busy.
+    service = lab.app.state.interventions
+
+    def broken():
+        raise RuntimeError("the training status could not be read")
+    monkeypatch.setattr(service, "training", broken)
+    started = lab.client.post(f"{PREFIX}/start", json=body(lab, trained))
+    assert started.status_code == 202, started.text
+    done = finished(lab.client, started.json()["ticket"])
+    assert done["state"] == "ready", done
+    assert done["result"]["conditions"]["training_running"] == {"at_start": None, "at_end": None}
+    assert not service.occupied and slot_free()
+
+
+def test_a_thread_that_cannot_start_releases_the_slot(lab, trained, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise RuntimeError("can't start new thread")
+    monkeypatch.setattr(jobs.catalogue_owner, "start_thread", refuse)
+    with pytest.raises(RuntimeError):
+        lab.client.post(f"{PREFIX}/start", json=body(lab, trained))
+    assert slot_free() and not lab.app.state.interventions.occupied
+
+
+def test_a_failure_after_the_reading_still_ends_the_job(lab, trained, monkeypatch):
+    # Anything that raises after the reader has let go must not leave the job running.
+    service = lab.app.state.interventions
+    monkeypatch.setattr(job, "run_admitted", lambda *args: b"not a reply")
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    service.wait(120)
+    failed = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+    assert failed["state"] == "failed" and failed["error"]["code"] == "intervention_failed"
+    assert not service.occupied and slot_free()
+
+
+def test_two_saves_at_once_write_one_record(lab, trained):
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert finished(lab.client, ticket)["state"] == "ready"
+    replies, start = [], threading.Barrier(2)
+
+    def press():
+        start.wait(10)
+        replies.append(lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).json())
+    pressing = [threading.Thread(target=press) for _ in range(2)]
+    for thread in pressing:
+        thread.start()
+    for thread in pressing:
+        thread.join(60)
+    assert len(replies) == 2 and replies[0] == replies[1]
+    assert len(lab.client.get(f"{PREFIX}/records").json()["maps"]) == 1
+
+
+def test_a_damaged_saved_map_is_refused_plainly_and_storage_can_still_delete_it(lab, trained):
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    finished(lab.client, ticket)
+    saved = lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).json()
+    path = lab.data_dir / records.FOLDER / f"{saved['id']}.json"
+    path.write_bytes(path.read_bytes().replace(b'"gap":', b'"gap": ', 1)[:-10])  # cut short
+    opened = lab.client.get(f"{PREFIX}/records/{saved['id']}")
+    assert opened.status_code == 409 and opened.json()["error"]["code"] == "intervention_map_damaged"
+    assert lab.client.get(f"{PREFIX}/records").json()["maps"] == []
+    listed = lab.client.get("/api/deletions/intervention-map").json()
+    assert [(row["id"], row["name"]) for row in listed] == [(saved["id"], "Patching map (it could not be verified)")]
+    from shared_deletion import delete_item
+    assert delete_item(lab.client, "intervention-map", saved["id"]).status_code == 200
+    assert not path.exists()
+
+
+def test_deleting_the_run_while_its_map_runs_fails_the_map_and_keeps_nothing(lab, trained, monkeypatch, models):
+    from shared_deletion import delete_item
+
+    gate = Gate(monkeypatch)
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert gate.entered.wait(60)
+    # The run's deletion is not refused (the map holds the weights in memory, as every
+    # microscope view does), but the reader checks the file again before the result is
+    # published, so the job fails, keeps nothing and says why.
+    assert delete_item(lab.client, "run", trained[1]).status_code == 200
+    gate.release.set()
+    failed = finished(lab.client, ticket)
+    assert failed["state"] == "failed" and "result" not in failed
+    assert failed["error"] == {"code": "checkpoint_changed",
+                               "message": "The saved step changed or was deleted while it was being read, so "
+                                          "nothing was kept.", "hint": "Choose a saved step again, then patch."}
+    assert all(no_hooks(model) for model in models) and slot_free() and not lab.app.state.interventions.occupied
+    assert not (lab.data_dir / records.FOLDER).exists()

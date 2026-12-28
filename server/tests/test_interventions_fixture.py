@@ -2,7 +2,7 @@
 
 Every reply in `web/src/features/interventions/interventionsFixture.json` is made here
 through the real routes, on a small GPT trained in the tests (two layers, two heads, 32
-wide, a character tokeniser, 240 updates on the tests' authored text): the overview, a
+wide, a character tokeniser, 40 updates on the tests' authored text): the overview, a
 usable pair's check and a refused one's, the corrupted-prompt search, the job while it
 runs (held inside its first batch by an injected slow step) and when its map is ready,
 the saved map, the list of saved maps, Storage's catalogue of them, a stopped job, and the
@@ -21,6 +21,7 @@ import json
 import os
 import socket
 from pathlib import Path
+from shutil import copytree
 
 import pytest
 
@@ -29,13 +30,12 @@ from test_edge_fixture import names
 from test_interventions_job import CLEAN, CORRUPTED, FINAL
 from test_interventions_routes import Gate, release_gates  # noqa: F401 (the autouse fixture)
 from test_model_prompt_forward import pin
-from test_model_targets import make_run
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "web" / "src" / "features" / "interventions" / "interventionsFixture.json"
 PREFIX = "/api/interventions"
 ABOUT = ("Made by the lab's own server code (server/tests/test_interventions_fixture.py) through its real routes, "
-         "on a GPT trained in the tests: 2 layers, 2 heads, 32 wide, a character tokeniser, 240 updates on the "
+         "on a GPT trained in the tests: 2 layers, 2 heads, 32 wide, a character tokeniser, 40 updates on the "
          "tests' authored text, CPU. The pair is “ab cab a” and “ab cab c”. Every margin, share and time is what "
          "the code computed on the machine that made this file, under whatever else it was doing; none is a figure "
          "about a real model. Remake it with MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1.")
@@ -126,15 +126,12 @@ def fields(made: dict) -> dict:
 
 
 @pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    """Trained before the test refuses connections: the training worker talks to the lab over a local socket."""
-    folder = tmp_path_factory.mktemp("interventions-fixture")
-    with running_lab(folder) as lab:
-        run, *_ = make_run(lab, config={
-            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
-            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
-        })
-    return folder, run
+def trained(intervention_files, tmp_path_factory):
+    """Trained before the test refuses connections (the training worker talks to the lab over
+    a local socket): this module's copy of the session's run (`conftest.intervention_files`)."""
+    folder = tmp_path_factory.mktemp("interventions-fixture") / "data"
+    copytree(intervention_files[0], folder)
+    return folder, intervention_files[1]
 
 
 def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained):

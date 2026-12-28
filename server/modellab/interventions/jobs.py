@@ -131,6 +131,11 @@ def explain(error: Exception, config) -> LabError:
             return calculation_module.too_large_for_archive(config, error.file_bytes, error.limit_bytes)
         if error.code == "checkpoint_too_large" and config is not None:
             return calculation_module.too_large_for_weights(config) or error
+        if error.code == "checkpoint_changed":
+            # The reader checks the file again after the calculation; its own words speak of
+            # "the comparison", which this lesson is not.
+            return LabError("checkpoint_changed", "The saved step changed or was deleted while it was being "
+                            "read, so nothing was kept.", "Choose a saved step again, then patch.", status=409)
         return error
     logger.error("A patching map failed", exc_info=error)
     return _failed()
@@ -154,7 +159,9 @@ class _Job:
     result: dict | None = None
     error: LabError | None = None
     record: dict | None = None
-    training_at_start: bool = False
+    training_at_start: bool | None = False
+    load_at_end: float | None = None  # the load average when the time limit stopped the job
+    cores: int | None = None
 
 
 class InterventionJobs:
@@ -176,6 +183,7 @@ class InterventionJobs:
         self._checking = 0
         self._closed = False
         self._last: dict | None = None  # the last finished map's timing, for the next estimate
+        self._saving = threading.Lock()  # one save at a time, so a double press writes one record
 
     @property
     def occupied(self) -> bool:
@@ -196,28 +204,38 @@ class InterventionJobs:
                 raise _closed()
             if self._checking or (self._job is not None and self._job.worker is not None):
                 raise _busy()
+            training = self._training()  # before the slot is taken: nothing between taking and the thread may raise
             with ExitStack() as entering:
                 observe = entering.enter_context(checkpoint.evaluation_admission())
                 lease = entering.pop_all()
-            now = self.clock()
-            job = _Job(request, token_urlsafe(24), private, config, now, now + self.deadline,
-                       training_at_start=bool(self.training()))
-            calculation = InterventionCalculation(request, progress=lambda done, total, stage:
-                                                  self._progress(job, done, total, stage))
-            worker = threading.Thread(target=self._run, args=(job, calculation, observe, lease),
-                                      name="interventions-map", daemon=True)
-            job.worker = worker
-            prior, self._job = self._job, job
+            prior = self._job
             try:
+                now = self.clock()
+                job = _Job(request, token_urlsafe(24), private, config, now, now + self.deadline,
+                           training_at_start=training)
+                calculation = InterventionCalculation(request, progress=lambda done, total, stage:
+                                                      self._progress(job, done, total, stage))
+                worker = threading.Thread(target=self._run, args=(job, calculation, observe, lease),
+                                          name="interventions-map", daemon=True)
+                job.worker = worker
+                self._job = job
                 catalogue_owner.start_thread(worker, host=self._host or catalogue_owner.current())
             except BaseException:
+                # The thread did not start, so the slot is released here, not by the thread.
                 self._job = prior
-                job.worker = None
                 lease.close()
                 raise
             if prior is not None:
                 prior.result = None  # a newer job replaces a finished map that was not saved
             return self._status(job)
+
+    def _training(self) -> bool | None:
+        """Whether a training run is working now; None when that cannot be read (it is only recorded)."""
+        try:
+            return bool(self.training())
+        except Exception:
+            logger.warning("A patching map could not read whether a run is training", exc_info=True)
+            return None
 
     def _check_stop(self, job: _Job) -> None:
         if job.stop.is_set():
@@ -230,34 +248,46 @@ class InterventionJobs:
             job.done, job.total, job.stage = done, total, stage
 
     def _run(self, job: _Job, calculation: InterventionCalculation, observe, lease: ExitStack) -> None:
-        raw = error = None
-        state = READY
+        raw = error = result = None
+        state = FAILED  # until the work below says otherwise, so no path leaves the job running
         try:
-            with lease:
-                self._check_stop(job)
-                raw = calculation_module.run_admitted(observe, self.data_dir, calculation,
-                                                      lambda: self._check_stop(job))
-        except _Stopped:
-            state = STOPPED
-        except _TimedOut:
-            state = TIMED_OUT
-        except Exception as failure:  # every failure is reported; the slot is already released
-            state, error = FAILED, explain(failure, job.config)
-        # The slot is free here: `with lease` has exited on every path.
-        result = json.loads(raw) if raw is not None else None
-        if result is not None and "conditions" in result:
-            result["conditions"]["training_running"] = {"at_start": job.training_at_start,
-                                                        "at_end": bool(self.training())}
-        with self._lock:
-            job.worker, job.ended = None, self.clock()
-            if job.stop.is_set() and state == READY:
-                state, result = STOPPED, None  # stopped after the last check: nothing is kept
-            # A refused pair is ready too: its checks are the result, and there is no map to save.
-            job.state, job.error, job.result = state, error, result
-            if state == READY and result is not None and "conditions" in result:
-                self._last = {"seconds": result["conditions"]["seconds"],
-                              "multiply_adds": result.get("plan", {}).get("multiply_adds"),
-                              "threads": result["conditions"]["threads"]}
+            try:
+                with lease:
+                    self._check_stop(job)
+                    raw = calculation_module.run_admitted(observe, self.data_dir, calculation,
+                                                          lambda: self._check_stop(job))
+                state = READY
+            except _Stopped:
+                state = STOPPED
+            except _TimedOut:
+                state = TIMED_OUT
+                job.load_at_end, job.cores = os.getloadavg()[0], os.cpu_count()
+            except Exception as failure:  # every failure is reported; the slot is already released
+                state, error = FAILED, explain(failure, job.config)
+            # The slot is free here: `with lease` has exited on every path.
+            if raw is not None:
+                try:
+                    result = json.loads(raw)
+                    if "conditions" in result:
+                        result["conditions"]["training_running"] = {"at_start": job.training_at_start,
+                                                                    "at_end": self._training()}
+                except Exception as failure:
+                    state, error, result = FAILED, explain(failure, job.config), None
+        finally:
+            # On every path, even one that raised past the handlers above: the job ends and
+            # no longer counts as holding the slot, so the lab is never left busy.
+            with self._lock:
+                job.worker, job.ended = None, self.clock()
+                if job.stop.is_set() and state == READY:
+                    state, result = STOPPED, None  # stopped after the last check: nothing is kept
+                if state == FAILED and error is None:
+                    error = _failed()
+                # A refused pair is ready too: its checks are the result, and there is no map to save.
+                job.state, job.error, job.result = state, error, result
+                if state == READY and result is not None and "conditions" in result:
+                    self._last = {"seconds": result["conditions"]["seconds"],
+                                  "multiply_adds": result.get("plan", {}).get("multiply_adds"),
+                                  "threads": result["conditions"]["threads"]}
 
     def _matching(self, ticket: str) -> _Job:
         job = self._job
@@ -277,11 +307,21 @@ class InterventionJobs:
         if job.ended is not None:
             status["kept_seconds"] = max(0.0, job.ended + self.ttl - self.clock())
         if job.state == TIMED_OUT:
-            status["error"] = {
-                "code": "intervention_timeout",
-                "message": (f"The map passed this lesson's time limit of {self.deadline:.0f} seconds after "
-                            f"{now - job.started:.1f} seconds, so it stopped. Nothing was kept."),
-                "hint": "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."}
+            message = (f"The map passed this lesson's time limit of {self.deadline:.0f} seconds after "
+                       f"{now - job.started:.1f} seconds, so it stopped. Nothing was kept.")
+            hint = "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."
+            if job.load_at_end is not None:
+                # The limit was set at four times the slowest map measured at a load of 36 to
+                # 48 on 12 cores, so a timed-out map says how busy the computer was.
+                status["load_at_end"], status["cores"] = job.load_at_end, job.cores
+                message += (f" When it stopped, the computer's load average was {job.load_at_end:.1f}"
+                            + (f" on {job.cores} cores." if job.cores else "."))
+                if job.cores and job.load_at_end > job.cores:
+                    message += (" That is more work waiting to run than the computer has cores, so the map "
+                                "shared them with other work.")
+                    hint = ("Patch again when the computer is less busy, or use a shorter pair or a smaller saved "
+                            "model.")
+            status["error"] = {"code": "intervention_timeout", "message": message, "hint": hint}
         elif job.error is not None:
             status["error"] = {"code": job.error.code, "message": job.error.message, "hint": job.error.hint}
         if job.state in (READY, SAVED) and job.result is not None:
@@ -309,6 +349,10 @@ class InterventionJobs:
 
     def save(self, ticket: str) -> dict:
         """Save the job's finished map as a record (once: saving again returns the same record)."""
+        with self._saving:
+            return self._save(ticket)
+
+    def _save(self, ticket: str) -> dict:
         with self._lock:
             job = self._matching(ticket)
             if job.state == SAVED and job.record is not None:
