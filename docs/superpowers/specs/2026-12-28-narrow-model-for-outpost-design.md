@@ -45,15 +45,17 @@ on the same lines on 61, 66 and 74 (three seeds): **below the rule on every seed
 `server/tests/fixtures/distil/students/final.json`). The same GPT scored 75 to 79 of 117 on
 the teacher's own held-back lines, and 28% of the words in the test queries never occur in its
 training lines against 4.6% for the held-back lines. The lab has also measured the opposite
-case: the Tiny GPT learnt three-digit sums from code-made worked steps and got 200 of 200
-held-back problems right in all three seeds
+case: the Tiny GPT learnt sums of two two-digit numbers ("24+72") from code-made worked steps
+and got 200 of 200 held-back problems right in all three seeds
 ([`docs/concepts/thinking-models.md`](../../concepts/thinking-models.md),
 `server/modellab/thinking/steps_recorded.json`).
 
 So a design that assumes a small neural model will serve Outpost has the lab's own evidence
 against it on the one search-box task measured. What the evidence does **not** settle is
-correction of one word, where the targets can be made exactly by code in any number (like
-the sums) and the model has to copy letters, not know words (unlike the topics). That is an
+correction of one word, where the training targets can be made exactly by code in any number
+(like the sums) and the model has to copy letters, not know words (unlike the topics). A test
+of people's own typing cannot be made that way; what this lesson's test does and does not show
+is said under "What this test shows, and what it does not". That is an
 open question the lab can answer cheaply on this Mac, and the answer is worth a lesson
 whichever way it goes. This draft therefore designs **a lesson about choosing the smallest
 thing that does a narrow job**, measured on Outpost's two search-box jobs, with the rule and a
@@ -112,14 +114,14 @@ rule cannot see.
 | Training on code-made lines with checks on held-back problems | `server/modellab/thinking/steps.py` (`train_arm`), `thinking/steps_runs.py`; `docs/concepts/thinking-models.md` | The contrast on the page (200 of 200), and the recorded time of Tiny training (66 to 81 s for 4,000 updates) |
 | The lab's GPT and presets | `server/modellab/model/gpt.py` | Called, not changed. Tiny with the distillation alphabet of 44 tokens: 107,008 parameters (counted by the lab's code, distillation design, 28 December) |
 | Character tokeniser | `server/modellab/tokenisers/char.py` | Reused with the distillation lesson's fixed alphabet (`a`–`z`, `0`–`9`, space, `'`, `-`, `?`, `,`, `.`, `>`, padding at id 0), so the parameter count above holds |
-| Counting models | `server/modellab/ngram/` (character and word n-grams, `evaluation.py`) | A character three-gram model is the **counted arm** for correction and completion |
+| Counting models | `server/modellab/ngram/` (character and word n-grams, `evaluation.py`) | A character three-gram model is the **counted arm** for completion. For correction the counted arm is a noisy-channel count in `narrow/counted.py` (below), which `ngram/` does not provide (design review, 28 December 2026) |
 | Intervals and paired tests | `server/modellab/evaluation/stats.py` (`wilson`, `paired`, `bonett_price`, `mcnemar_exact`, `bootstrap_rate`, `cases_needed`, `paired_power`), `web/src/components/PassRate.tsx`, `IntervalChart.tsx` | **Reused** for every figure with a denominator |
 | The lab-wide count of looks at held-out cases | `server/modellab/evaluation/looks.py` (`LookLedger`, `key`, `<data>/evaluation/looks.json`) | **Reused**: each read of this lesson's test records one look per case (identity below) |
-| Test-set protection | `distil/funnel.py` (exact and near-duplicate checks with a protected set) | Reused to prove no training slip equals or nearly equals an authored test slip |
-| Outpost's question reader | `server/modellab/outpost_chat/outpost_eval.py` `read_questions` (reads the checkout read-only, `MODELLAB_OUTPOST_CHECKOUT`) | **Not used** in the first release (decision 5). Outpost's search sets are another file in the same checkout |
-| A person's own Outpost library as a dataset | `server/modellab/datasets/outpost.py` (reads an Outpost data directory read-only), `datasets/outpost_mcp.py` | Optional word list, private, from a dataset the person already made (decision 11) |
+| Test-set protection | `distil/funnel.py` (exact and near-duplicate checks with a protected set) | Its record format (`Removals`, closest kept pairs) reused for the known-words split; its three-gram thresholds are not, since they were set on whole queries (see "The word list and the splits"; design review, 28 December 2026) |
+| Outpost's question reader | `server/modellab/outpost_chat/outpost_eval.py` `read_questions` (reads the checkout read-only, `MODELLAB_OUTPOST_CHECKOUT`) | **Not used** in the first release (decision 3). Outpost's search sets are another file in the same checkout |
+| A person's own Outpost library as a dataset | `server/modellab/datasets/outpost.py` (reads an Outpost data directory read-only), `datasets/outpost_mcp.py` | Optional word list, private, from a dataset the person already made (decision 12) |
 | Retrieval over Outpost's own route, measured | `docs/embedding-training.md` "Compare retrieval on fixed development questions" (the pinned Outpost route through `runtime/embeddings/hybrid-eval.mjs`) | Cited as the evidence for "retrieval, not a model" |
-| A tuned local chat model | Train → Fine-tune (chat tuning of Qwen3-0.6B, `tuning/`, `examples/standard_tools/chat_tuning/`, locked under `runtime/chat_tuning*`), own examples (`MODELLAB_QWEN_PREPARATION=1`, off by default), export to Ollama | Evidence for the costs of that arm; **not an arm** (decision 7) |
+| A tuned local chat model | Train → Fine-tune (chat tuning of Qwen3-0.6B, `tuning/`, `examples/standard_tools/chat_tuning/`, locked under `runtime/chat_tuning*`), own examples (`MODELLAB_QWEN_PREPARATION=1`, off by default), export to Ollama | Evidence for the costs of that arm; **not an arm** (decision 10) |
 | The built-in sample | `server/modellab/datasets/sample.txt` ("Being ready", 19,779 characters, 82 non-empty lines, MIT, written for this repository) | **The default word list**, on every machine including a fresh Linux clone |
 | Flow diagrams | `web/src/components/processFlow/` (`ProcessFlow`, `ProcessFlowTable`), used by `/distil` | Reused for the search-route and pipeline figures |
 | Tables, states, terms | `TableScroll`, `StateViews`, `GlossaryTerm`/`GlossedText`, `ControlHelp`, `ConfirmDeletion`, `LineChart`, `BarList` | Reused |
@@ -130,14 +132,17 @@ to a word list; a correction score with "offered nothing when it should"; one sc
 sets the cheapest arms beside a trained one on the same cases.
 
 **Words counted for this draft** (28 December 2026, a letters-only split, lower-cased, of
-`sample.txt`): 3,666 words, 1,078 distinct, 1,056 of 3 letters or more; of those, **430 are
+`sample.txt`; every figure here recounted in design review the same day and the same): 3,666 words, 1,078 distinct, 1,056 of 3 letters or more; of those, **430 are
 in at least 2 of the 82 non-empty lines and 626 in exactly one**. The rule offers only a word
 held by at least 2 passages, so with lines as passages it can offer at most 430 words. That
 small list sets the size of the test (below).
 
 ## What the lab has measured that bears on each approach
 
-Every figure here is recorded in this repository; none is new.
+Every figure here is recorded in this repository; none is new. Each was checked against the
+file named in design review, 28 December 2026; the three GPT-minus-rule differences are worked
+out from the counts (61, 66 and 74 against 93, of 210), since `final.json`'s
+`comparisons.gpt_hard_minus_rule` is empty and the guide states them.
 
 | Measurement | Figure | Source |
 | --- | --- | --- |
@@ -146,7 +151,7 @@ Every figure here is recorded in this repository; none is new.
 | Why the GPT fell short there (one measured difference) | 28% of test-query words unseen in training against 4.6% for the teacher's held-back lines | `docs/concepts/distillation.md` |
 | Tiny GPT on code-made targets | Worked steps: 200, 200, 200 of 200 sums; answer only: 146, 196, 194 | `thinking/steps_recorded.json` |
 | Retrieval on Outpost's pinned route | Tuned MiniLM against shipped: known-gain nDCG@5 0.879 → 0.912 over 129 eligible queries, 12 wins, 115 ties, 2 losses; development measurement on fixture texts | `docs/embedding-training.md` |
-| A prompted 2-billion model's time per short reply | `qwen3:1.7b` labelling one query: median 215 ms reported by Ollama on its GPU runner, 284 ms on the lab's clock (210 queries, busy machine) | `distil/students/final.json` `trade` |
+| A prompted `qwen3:1.7b`'s time per short reply (2,031,739,904 parameters by Ollama's count, `final.json` `teacher_before`) | `qwen3:1.7b` labelling one query: median 215 ms reported by Ollama on its GPU runner, 284 ms on the lab's clock (210 queries, busy machine) | `distil/students/final.json` `trade` |
 | A small student's time per query | GPT student (815,360 parameters): median 67.7 ms, range 8.9 to 452 ms, 4 threads, load average 64 to 69 on 12 cores; word counter: median 0.11 ms | same |
 
 What these say for Outpost's 140 ms wait: on this Mac, a prompted `qwen3:1.7b` took longer
@@ -173,10 +178,10 @@ before a model went anywhere near Outpost.
 | Approach | What it would be here | The lab's evidence | Expected (a judgement, not a measurement) | In the lesson |
 | --- | --- | --- | --- | --- |
 | **A rule** | Outpost's correction rule written again in Python (`narrow/rule.py`), and a prefix index sorted by passage count | The keyword rule beat the GPT student on topics by 0.090 to 0.152; Outpost's rule already ships | Hard to beat on non-word slips one or two edits from a library word | **Arm 1**, the baseline every other arm is scored against |
-| **A counted model** | A character three-gram model (the lab's `ngram/` code) on the same training words, used two ways: to rank the rule's candidates within 2 edits, and to complete a prefix | The word counter beat the rule on topics by +0.157 and beat the GPT student on every seed | Likely to tie the rule on correction and may win on ties between equally near words | **Arm 2** |
+| **A counted model** | For correction, the classic counted corrector (a "noisy channel"): each of the rule's candidates within 2 edits is scored by log P(word) + log P(slip given word), where P(word) is the word's passage count over all passages (add one), and P(slip given word) multiplies, for the fewest edits that turn the word into the slip, each edit's share counted from the training slips (dropped letter by letter, doubled letter, swapped pair, replaced letter by pair of letters; add one). For completion, a character three-gram model (`ngram/`) on the training words ranks the words a prefix starts. **(design review, 28 December 2026:** the draft ranked correction candidates by a three-gram's probability of the word alone, which never looks at the slip and is weaker than the rule's own "commoner first"; a counted arm that a reader could call a straw man would make any GPT win meaningless) | The word counter beat the rule on topics by +0.157 and beat the GPT student on every seed | Likely to tie the rule on correction and may win where two candidates are equally near; it learns the slip generator's habits, so its edge on code-made slips may not hold on authored ones | **Arm 2** |
 | **A small GPT from scratch** | Tiny, trained on code-made `slip>word.` lines, answered free (greedy) and held to the word list (a beam of 3) | Failed against a rule on topics (61 to 74 of 210, few word-level examples, many unseen words); succeeded on sums (200 of 200, code-made targets in any number) | Unknown. Free, it can spell a word no passage holds; held to the list, it is a ranker over the rule's own candidates | **Arm 3**, two answer modes, three seeds |
-| **A tuned local chat model (Tune lab)** | A LoRA adapter on Qwen3-0.6B from own examples, exported to Ollama | Chat recipe: 12 updates on 4 authored rows; own examples only in a practice lab switched on by `MODELLAB_QWEN_PREPARATION=1`; merge up to 5.3 GB of memory; F16 GGUF 1,198,182,240 bytes (`docs/CURRENT-STATE.md`, measured 6 December); Qwen3-0.6B files are a download not on every machine | Too large and slow for a keystroke job: the file alone is 52 times Outpost's MiniLM file (worked out from the two byte counts); a prompted 1.7-billion model already took 215 ms | **Not an arm** (decision 7); its costs are shown in section 7 as what this route would take |
-| **A prompted local chat model** | `qwen3:0.6b` or `qwen3:1.7b` in Ollama, asked to correct the query, scored by exact match | `qwen3:1.7b` was right on 175 of 210 topics, the best arm there, and took 215 ms median | Probably good at correction, and over the 140 ms wait on this Mac | **Optional reference** (phase 5, decision 8): a ceiling, not a candidate |
+| **A tuned local chat model (Tune lab)** | A LoRA adapter on Qwen3-0.6B from own examples, exported to Ollama | Chat recipe: 12 updates on 4 authored rows; own examples only in a practice lab switched on by `MODELLAB_QWEN_PREPARATION=1`; merge up to 5.3 GB of memory; F16 GGUF 1,198,182,240 bytes (`docs/CURRENT-STATE.md`, measured 6 December); Qwen3-0.6B files are a download not on every machine | Too large and slow for a keystroke job: the F16 file alone is 52 times Outpost's MiniLM file (worked out from the two byte counts, the MiniLM one as recorded on 25 December); even Ollama's 4-bit `qwen3:0.6b` model file, 522,640,096 bytes (its layer in the local manifest, read in design review, 28 December 2026), is 23 times; a prompted `qwen3:1.7b` already took 215 ms | **Not an arm** (decision 10); its costs are shown in section 7 as what this route would take |
+| **A prompted local chat model** | `qwen3:0.6b` or `qwen3:1.7b` in Ollama, asked to correct the query, scored by exact match | `qwen3:1.7b` was right on 175 of 210 topics, the best arm there, and took 215 ms median | Probably good at correction, and over the 140 ms wait on this Mac | **Optional reference** (phase 5, decision 9): a ceiling, not a candidate |
 | **Retrieval instead of a model** | For correction the rule **is** retrieval: a lookup of the nearest words in the library's list. For questions, Outpost's keyword search and optional MiniLM search | Tuned MiniLM on Outpost's pinned route: nDCG@5 0.879 → 0.912, 12 wins, 2 losses (a development measurement) | A narrow model does not replace retrieval for answering; for correction, "retrieval" and "the rule" are the same arm | Said in section 1; no separate arm |
 
 ## The tasks, the examples and the splits
@@ -189,6 +194,24 @@ rule's own trigger, as recorded on 25 December). For it each arm proposes one wo
 word list, or nothing. A query is right when the corrected query equals the intended one;
 a clean query is right when nothing is offered.
 
+**What every arm is given, and what "nothing" is** (design review, 28 December 2026):
+
+- **The library is known to every arm at answer time**, as in Outpost: the whole word list
+  with each word's passage count, test words included (the rule could not offer a test word
+  otherwise). What the test words are kept out of is the GPT's and the counted model's
+  *training lines* (slip and answer pairs), not the list.
+- **Words shorter than 3 letters never trigger** (the list holds words of 3 letters or more;
+  how Outpost treats them is not recorded here, so this is the lab's choice, said on the
+  page). Splitting is `narrow/words.py`'s, so "9x7y5z" is the words "x", "y", "z" and
+  triggers nothing.
+- **The offer is from the 430 offerable words** for every arm. The rule and the counted model
+  look only within its distance limit; the held GPT may offer any of the 430, further away
+  included, and the page counts how many of its right answers lay beyond the rule's limit.
+- **The GPT can offer nothing.** Its training lines include code-made strings with no
+  offerable word within 3 edits, answered with nothing (`zqxv>.`), as many as one kind of
+  slip has; held, the empty answer is one of the beam's choices; free, it writes `.` at once.
+  Without this the GPT would offer a word for every nonsense string by construction.
+
 **Format** (one line per example, the distillation alphabet): `vattery>battery.` The model
 is given `vattery>` and writes until `.`. The loss is counted on the answer characters and
 the `.` only (`narrow/train.py`, as `distil/train.py` counts only its answer position)
@@ -199,7 +222,10 @@ dropped; one doubled; two side by side swapped; one replaced by a neighbouring k
 QWERTY keyboard; the first letter replaced by a neighbouring key (Outpost's "vattery" case);
 one replaced by any letter; two slips of the above. For each training word, one slip of each
 kind. This is an assumption about how people slip, not a measurement, and the page says so in
-those words.
+those words. A slip that comes out as an offerable word (the trigger would not fire), or as
+the same string as another kind's slip of that word, is dropped and counted by kind
+(design review, 28 December 2026). Development cases are the same kinds of slip of the 65
+development words, made with a seed of their own.
 
 ### Task B, completion of the last word (second, smaller)
 
@@ -207,7 +233,11 @@ those words.
 every prefix of 2 letters up to one short of the word. Scored by correct at 1 and at 3, and
 letters saved (how many letters must be typed before the word is the first answer).
 Completion has no authored set: its cases are made by code from the test words, never from
-training words.
+training words. Settings are chosen on the development words' prefixes; the test words'
+prefixes are scored only in the same one read as the authored test (phase 3), each counted
+in the ledger as `"complete: " + prefix`, and phase 5 only shows that recorded result
+(design review, 28 December 2026: the draft scored completion in phase 5, after the one
+read, which would have been a second look at the test words).
 
 ### Task C, sort a query by topic (shown, not run)
 
@@ -216,41 +246,85 @@ The distillation lesson's recorded result, read from `distilRecorded.json`, with
 
 ### The word list and the splits
 
-Default: the sample's words (decision 11). Only the 430 words in at least 2 of the 82 lines
+Default: the sample's words (decision 12). Only the 430 words in at least 2 of the 82 lines
 can be answers, since the rule can offer nothing else; the other 626 are training words only.
 The 430 are split by word, fixed seed: **130 test words, 65 development words, 235 training
 words** **(call)**, so no test word is in any training line in any form; a test checks it.
 The split's word lists are committed in phase 1 with their SHA-256.
 
-**Two ways to split, both shown** (decision 6): **new words** (the headline): test words
+The 626 one-passage words include other forms of some test words ("batteries" is offerable,
+in 5 lines; a form of a test word may be a training word): that is not a leak of the test word
+itself, and the page counts the test words with another form in training.
+
+**Two ways to split, both shown** (decision 8): **new words** (the headline): test words
 never appear in training, as for a word a library gains after training. **Known words**: every
-word appears in training as `word>word.` and with code-made slips, but no training slip
-equals or nearly equals any authored test slip (the distillation protect step, its removals
-counted and shown). The rule and the counted model are the same in both; only the GPT's
-training changes. A model that wins only on known words has learnt the list, not the job,
-and the page says which happened.
+word appears in training as `word>word.` and with code-made slips (another seed), but no
+training slip equals or nearly equals any authored test slip or any development slip. "Nearly"
+is fixed here (design review, 28 December 2026): a training line is removed when its slip
+equals an authored or development slip, or is one Damerau–Levenshtein edit from one, except
+the line `word>word.` itself. The removals are counted and shown with the closest kept pairs,
+in the format of the distillation protect step (`distil/funnel.py` `Removals`), but not with
+its three-gram thresholds: those were measured on whole queries of three to eight words, and
+on one word they remove the correct spelling as "near" some slips and miss others (computed
+with `funnel.three_grams` and `jaccard` in review: "batery" against "battery" 0.625 and
+"batttery" 0.875, over the 0.6 threshold; "battrey" 0.273 and "purifiy" against "purify"
+0.444, under it). The rule is the same in both splits; the
+counted model's edit counts and the GPT's training change. A model that wins only on known
+words has learnt the list, not the job, and the page says which happened.
 
 ### The authored test (read once)
 
-Written for this repository by the builder of phase 1, **before any model is trained**, and
-committed with its SHA-256; a test fails if it changes after a recorded run names it (the
+Written for this repository **before any arm is run on it and before any model is trained**,
+and committed with its SHA-256; a test fails if it changes after a recorded run names it (the
 distillation precedent). Each item is a short household query with one slip in one test word,
-made by hand, tagged with its kind:
+made by hand, tagged with its kind. It belongs to the sample's word list and split only: a run
+on a word list of one's own has no authored test and scores development cases only, and the
+page says so (design review, 28 December 2026).
+
+**Who writes it** (decision 5): an agent that has **not** written `narrow/slips.py`, from a
+brief that gives the test words, the kinds as names with one example each, and the rules
+below, and nothing of the generator's code or seed; checked by a second agent. The builder of
+phase 1 commits it. This keeps the slips from being the generator's output copied by hand,
+which the risk below names.
 
 | Part | Count | Scored |
 | --- | --- | --- |
-| One non-word slip in a test word, two per test word, kinds spread evenly | 260 (130 words × 2) | Yes: the headline, by query, intervals by word |
-| Clean queries (every word in the list) | 40 | Yes: right when nothing is offered |
-| A real word typed for another ("navigate with a compose") | 20 | No: shown as what no arm here can see, by construction |
-| Nonsense strings | 30, the distillation lesson's own (`server/modellab/distil/outside.json`) | Yes: right when nothing is offered |
+| One non-word slip in a test word, two per test word of two different kinds: each of the generator's seven kinds about 30 times (210), and 50 of kinds the generator does not make, tagged "outside the generator" (an extra letter that is not a double, such as "bastery" for "battery", one edit, which the generator never makes; a spelling by sound three or more edits away, such as "sizzers" for "scissors", four, which the rule cannot reach) | 260 (130 words × 2) | Yes: the headline, by query, intervals by word |
+| Clean queries with one correctly spelt word held by only one line (the trigger fires on it; the rule may "correct" a right word) | 20 | Yes: right when nothing is offered |
+| Clean queries with every word offerable (the trigger never fires, so every arm is right by construction) | 20 | No: shown as the check that the trigger is shared |
+| A real word typed for another ("navigate with a compose") | 20 | No: shown as what no arm here can see, by construction (the trigger does not fire on an offerable word) |
+| Nonsense strings | 30, the distillation lesson's own (`server/modellab/distil/outside.json`, kind "nonsense"); those that trigger nothing (every word under 3 letters, or offerable) are counted apart as right by construction | Yes: right when nothing is offered |
 
-The page says: "These queries and slips were written by an AI agent (the coding agent that
-built this lesson) on {date}, and checked by a second agent. No person typed them into a
-search box." The five real slips this repository records from Outpost's own tests and the
-owner's typing ("purifiy", "vattery", "warfarn", "levothyroxin", "compose") are shown after
-training with each arm's offer, unscored, labelled with where they come from; "purify",
-"warfarn" and "levothyroxin" are not in the sample, so the page says each arm offers nothing
-or another word, as measured.
+**Rules each item is checked against by code before it is committed** (design review, 28
+December 2026): every other word of a slip query is offerable and spelt right, so exactly one
+word triggers; the slipped word triggers (it is held by fewer than 2 lines); its intended word
+is a test word; the slip's Damerau–Levenshtein distance from it is recorded, and the page
+shows how many slips lie beyond the rule's limit (2 edits, or 1 for a word of 4 letters or
+fewer) and how many have another offerable word as near as the intended one or nearer (a
+case no arm can be sure of). Those two counts are the ceiling every arm shares, computed
+before the read and committed with the test.
+
+The page says: "These queries and slips were written by an AI agent on {date}, and checked
+by a second agent. No person typed them into a search box." The five slips this repository
+records from Outpost ("purifiy", "vattery", "warfarn" and "levothyroxin" from Outpost's own
+tests, written by its developer; "compose" from the owner's typing) are shown after training
+with each arm's offer, unscored, labelled with where they come from; "purify", "warfarin",
+"levothyroxine" and "compass" are not in the sample (counted in review), so the page says each
+arm offers nothing or another word, as measured.
+
+### What this test shows, and what it does not
+
+"Code can make the exact answer" holds for every **training and development** example: the
+slip is made from a known word, so that word is the answer. It does not hold for a person's
+real typing, where the intended word is known only to the person. So the lesson measures one
+thing: **how well each arm recovers a word from slips of the kinds named, written by an agent,
+in words the sample holds.** It does not show how any arm would do on people's typing: which
+slips people make and how often was not measured (Outpost keeps no search log), the authored
+slips are an agent's idea of them, and the 50 "outside the generator" cases are the only part
+that tests anything the generator does not make. The page says this beside the headline, and
+shows that part's rate apart. Real-word errors and words the library does not hold are outside
+every arm here by construction; slips of three or more edits are outside the rule and the
+counted model, and a GPT that gets some of them right has done something neither can.
 
 **What 260 cases can show** (worked out with `evaluation/stats.py` on 28 December 2026): at a
 rate of 0.8 the 95% Wilson interval is about ±0.055 on 200 independent cases and ±0.045 on
@@ -263,42 +337,58 @@ verdict comes from `paired` (below). To tell 0.80 from 0.90 with two
 separate sets needs 199 cases each (`cases_needed`); a paired comparison on the same cases
 needs fewer, how many depending on how often the arms disagree (`paired_power`, not computed
 here). A gap of 0.05 near 0.85 to 0.90 needs 686 unpaired cases, more than this set has, so
-the page reads such a gap as "cannot tell". Per-kind figures (about 37 cases each) are shown
-with their intervals and read as "cannot tell" unless the interval says otherwise.
+the page reads such a gap as "cannot tell". Per-kind figures (about 30 cases each, 50 outside the generator) are
+shown with their intervals and read as "cannot tell" unless the interval says otherwise.
 
 ## The evaluation discipline
 
 Taken from the evaluation lesson and the distillation lesson's practice, so a result here
 means what the same words mean on `/evaluation` and `/distil`.
 
-1. **Development decides, test reports.** Every setting (updates, seed count, beam width,
-   loss on the answer only, the counted model's smoothing) is chosen on the development words
-   and their code-made slips. The settings are then frozen in a commit with the SHA-256 of the
+1. **Development decides, test reports.** Every setting (updates, beam width, loss on the
+   answer only, the counted model's smoothing) is chosen on the development words and their
+   code-made slips. As the distillation lesson did, **at most four candidate settings are
+   written down before any is run**, each trained at seeds 0, 1 and 2, and the one with the
+   highest median development rate (held answers, new-words split) at the last update is
+   chosen, a tie going to the earlier candidate; the seeds are not a setting (design review,
+   28 December 2026). The settings are then frozen in a commit with the SHA-256 of the
    configuration, and only after that is the authored test opened.
 2. **One read.** The recorded run reads the authored test once (`test_reads.json`, as
    `distil/students/test_reads.json`). A person's own run reads it through its own record
    once; a second read needs a written reason kept beside it.
-3. **The lab-wide count.** Each read records one look per scored case in the evaluation
-   lesson's `LookLedger`. A case's identity is `key({"question": "correct: " + query})`
+3. **The lab-wide count.** Each read records one look per case it reads, scored or not (all
+   350 authored items and every completion case), in the evaluation lesson's `LookLedger`,
+   before any figure is shown, as `views.held_out` does. A case's identity is
+   `key({"question": "correct: " + query})` (completion: `"complete: " + prefix`)
    **(call)**: the prefix keeps a correction case apart from the same words in another task,
-   and the ledger's own folding of capitals and spaces applies. The page shows "The authored
+   and the ledger's own folding of capitals and spaces applies. This departs on purpose from
+   the evaluation lesson's rule that a case is its question alone (`looks.py`): the same words
+   as a question in an evaluation set are another problem, and a person who copies these
+   queries into an evaluation set starts at 0 there, a limit the page says. The page shows "The authored
    test has been looked at {n} times in this lab". Deleting a run keeps the count; only the
    data reset clears it (`looks.py`).
 4. **Paired, with intervals.** Every arm is compared with the rule on the same cases:
    Bonett and Price's interval for the paired difference and McNemar's exact test
    (`evaluation/stats.py` `paired`), with `paired_bootstrap` over words beside it as a picture.
    Every rate is shown as "k of n" with its interval (`PassRate`).
-5. **What counts as a real improvement, written now, before any run** **(call)**: an arm is
-   "better than the rule" only if, on the one read over the 260 slip cases, `stats.paired`
-   gives the verdict that the arm is right more often (its interval excludes zero and its
-   exact p is below 0.05) **for every one of the three GPT seeds** (once for the counted
-   model, which has no seed), and the same arm was ahead of the rule on the development
-   cases. Anything else is "not shown to be better", including a higher rate whose interval
+5. **What counts as a real improvement, written now, before any run** **(call)**: there are
+   exactly **two primary comparisons**, fixed now (design review, 28 December 2026: the draft
+   left five GPT variants, each of which could have been "the arm", a forking path): **the
+   counted model against the rule**, and **the GPT held to the list, new-words split, against
+   the rule**. Free answers and the known-words split are reported beside them as secondary,
+   with the same verdicts, and never make the conclusion sentence or the export condition. A
+   primary arm is "better than the rule" only if, on the one read over the 260 slip cases,
+   `stats.paired` gives the verdict `a-more` (its interval excludes zero and its exact p is
+   below 0.05) **for each of seeds 0, 1 and 2** (once for the counted model, which has no
+   seed), and on the development cases it was right more often than the rule at each of those
+   seeds. The verdict is `paired`'s alone; `paired_bootstrap` over words is shown beside it
+   and never changes it (the lab's convention), and the page says the 260 cases are 130 words
+   twice, so the verdict is a little surer than the words allow. Anything else is "not shown to be better", including a higher rate whose interval
    crosses zero, and `paired`'s "edge" verdict. "Worse" is the mirror rule. The clean and
    nonsense parts are reported beside it: an arm that offers a change to more clean queries
    than the rule is said to, whatever its slip score. The page's conclusion is made from these
    verdicts by fixed sentences, never written by hand.
-6. **Seeds.** Three seeds of one setting; the page names the median seed and gives the range.
+6. **Seeds.** Seeds 0, 1 and 2 of one setting, fixed now; the page names the median seed and gives the range.
    A spread across seeds wider than the interval over cases is said in words: an interval
    over cases says nothing about another training run (the evaluation lesson's point).
 7. **What the page shows of a test read.** Counts by kind and by part, the paired table, and
@@ -343,7 +433,7 @@ carried through every section.
    every arm on the authored test; the look count before and after. *Sees:* the paired table
    (each arm against the rule, interval, verdict by the rule in "The evaluation discipline");
    counts by kind; clean and nonsense queries offered nothing; the real-word part as what no
-   arm sees; the five real slips with each arm's offer, unscored. *Idea:* one read of a set
+   arm sees; the five recorded slips with each arm's offer, unscored. *Idea:* one read of a set
    nothing was chosen on is the only number that says how it would do on new typing like this.
 7. **What it costs and what it would take.** *Measures:* parameters and bytes of each arm, time
    per answer (median and range, batch of 1, threads and load recorded). *Sees:* those beside
@@ -364,8 +454,8 @@ carried through every section.
 | Source | "battery" in `sample.txt`, in 2 of the 82 non-empty lines (counted 28 December) | One of the 430 offerable words; pinned to the test words by the example, so no model sees it | A test word | The authored test |
 | Slip | "change car vattery" (authored, tag "wrong first key") | Written by hand before training | One test case | Trigger |
 | Trigger | "vattery" | In no passage, so every arm is asked | A word to correct | Each arm |
-| Rule | "vattery" against the 430 words | Damerau–Levenshtein within 2; "battery" at 1 (on 25 December "matters" was the only other within 2 in the sample) | "battery" | Score |
-| Counted model | The rule's candidates | Ranked by the three-gram model's probability of the word | Its first word | Score |
+| Rule | "vattery" against the 430 words | Damerau–Levenshtein within 2; "battery" at 1 is the only offerable word within 2 ("matters", at 2, is in only one line, counted in review) | "battery" | Score |
+| Counted model | The rule's candidates | Each scored by its passage count and the counted share of a "b" typed as "v" in the training slips | Its first word | Score |
 | GPT, held | `vattery>` | One character at a time, only letters that keep a list word possible, 3 kept | Its first word and two more | Score |
 | GPT, free | `vattery>` | Greedy until `.` | Any string; "not a word" counted | Score |
 | Score | Each arm's corrected query | Equal to "change car battery"? | Right or wrong, by code | The counts; no per-case row on the page |
@@ -416,9 +506,9 @@ worker; any speed ratio between arms run on different processors.
 | --- | --- |
 | `words.py` | Word lists with passage counts from the sample or a ready dataset; `NFKD`, marks dropped |
 | `slips.py` | Slips by kind, fixed seed; the UK QWERTY neighbour table |
-| `examples.py` | The split by word, both split kinds, training lines for tasks A and B, the protect step through `distil/funnel.py` |
+| `examples.py` | The split by word, both split kinds, training lines for tasks A and B (and the "nothing" lines), the known-words protect step by edit distance, its record in `distil/funnel.py`'s format |
 | `rule.py` | Outpost's correction rule and the prefix index, written again; the docstring names the file, function and revision they follow (as recorded on 25 December) and says they were not re-read |
-| `counted.py` | The three-gram arm on `ngram/core.py` |
+| `counted.py` | The noisy-channel corrector (edit counts from the training slips, passage counts) and the three-gram completer on `ngram/core.py` |
 | `train.py`, `answer.py` | The GPT trainer (loss on answer characters) and free and held decoding |
 | `evaluate.py` | Every arm on development, the authored test (once), completion cases; scores through `evaluation/stats.py`; looks through `LookLedger` |
 | `authored_test.json` | The authored test, committed in phase 1 |
@@ -464,7 +554,7 @@ One screen and its eight sections; `narrowFixture.json` made by the server's cod
 `web/src/content/controls/registry/narrow.json`; a Map card; the guide
 `docs/concepts/narrow-models.md`. Glossary entries: **Narrow model**, **Edit distance
 (Damerau–Levenshtein)**, **Prefix index**, **Beam (beam search)**, **Real-word error**,
-**Correct at k**; linked, not added: Baseline, Constrained decoding, N-gram model, Word
+**Correct at k**, **Noisy channel (spelling correction)**; linked, not added: Baseline, Constrained decoding, N-gram model, Word
 counter (naive Bayes), Held-out cases.
 
 ### States
@@ -478,15 +568,17 @@ is refused); offline is the normal case (nothing connects out).
 
 | Item | Figure | Source |
 | --- | --- | --- |
-| Tiny GPT training | 66 to 81 s for 4,000 updates, 8 threads, other work running | `docs/concepts/thinking-models.md` |
+| Tiny GPT training, sums | 66 to 81 s for 4,000 updates, 8 threads, other work running (the same shape: block 64, batch 32) | `docs/concepts/thinking-models.md`, `thinking/steps_recorded.json` |
+| Tiny GPT training, distillation alphabet (this lesson's exact model) | 333 to 398 s for 2,000 updates and 77 to 89 s for 500, 4 threads, load average 54 to 57 on 12 cores, checks every 250 updates included | `distil/students/development.json` (candidates `tiny-2000`, `tiny-500`) |
 | Small GPT training (for comparison) | 859 to 878 s for 1,000 updates, 4 threads, load average 64 to 72 on 12 cores | `distil/students/final.json` |
-| Estimate for this lesson's default | 3 seeds × 2 splits of Tiny at 4,000 updates: about 7 to 8 minutes at the worked-steps rate (worked out from the line above; **not measured** for this task) | — |
+| Estimate for this lesson's default | 3 seeds × 2 splits of Tiny at 4,000 updates: **about 7 to 8 minutes** at the sums rate (6 × 66 to 81 s), **about 67 to 80 minutes** at the distillation rate (6 × 2 × 333 to 398 s), the busy machine's case; phase 2's choice among up to four candidates at three seeds adds up to twice that again. Worked out, **not measured** for this task (design review, 28 December 2026: the draft gave only the faster figure, from a run with twice the threads) | — |
+| Memory of a Tiny run | Not recorded in this repository. Estimate: weights, gradients and AdamW's two moments are 4 × 428,032 bytes, under 2 MB, and a batch's activations a few MB; the server process around it is far larger. Phase 2 records the process's peak resident memory before and after | estimate |
 | Tiny weights | 428,032 bytes per seed (107,008 parameters × 4) | distillation design |
 | Run record on disk | Under 2 MB per seed with weights; the sample's lines under 1 MB (estimates, to be measured in phase 2) | — |
 | Counted model | The word counter kept 1,389 numbers and answered in 0.11 ms median; the three-gram model's size is measured in phase 1 | `final.json` |
-| Optional prompted reference | `qwen3:1.7b`: 1,451,533,270 bytes in memory (`/api/ps` after the check), 215 ms median per short reply; `qwen3:0.6b`: 0.52 GB listed by Ollama | `final.json`; evaluation design |
+| Optional prompted reference | `qwen3:1.7b`: 1,451,533,270 bytes in memory (`/api/ps` after the check), 215 ms median per short reply; `qwen3:0.6b`: model file 522,640,096 bytes (local manifest, read in review; the evaluation design's "0.52 GB" from `/api/tags`), memory and time not recorded | `final.json`; evaluation design |
 | Tune lab route (not built here) | 42.6 s for 12 updates of own examples; merge up to 5.3 GB of memory, 23 to 32 s; two F16 GGUF files of 1,198,182,240 bytes each | `docs/CURRENT-STATE.md` |
-| Free disk on this Mac | 33 GiB free of 460 GiB (`df -h`, 28 December 2026) | measured for this draft |
+| Free disk on this Mac | 33 GiB free of 460 GiB (`df -h`, 28 December 2026, for this draft); 31 GiB at review the same evening | measured; other agents write to the same disk |
 
 Measurements on this Mac are taken with other agents working. Every time on the page has the
 load average and the thread count beside it, and the page says another computer, or this one
@@ -499,7 +591,7 @@ or done by the lab without the owner's explicit approval, and none is implied by
 the page:
 
 - **Anything that touches the Outpost repository**: reading its checkout for this lesson
-  (decision 5), writing to it, opening tickets or notes in its tracker.
+  (decision 3), writing to it, opening tickets or notes in its tracker.
 - **Exporting a model for Outpost**: an ONNX file, a manifest in Outpost's style, a check in
   `onnxruntime-web`. Described below as a later phase only.
 - **Adopting one in Outpost**: changing its search, adding a model slot, or saying Outpost
@@ -508,8 +600,10 @@ the page:
   28 December 2026: the local licence text is Apache 2.0 with no term on outputs; outside
   terms unread).
 
-**A later phase, owner-approved, only if earned.** If, and only if, the one read shows an arm
-better than the rule by the rule written above, the owner may approve an export phase: the
+**A later phase, owner-approved, only if earned.** If, and only if, the one read shows the held
+GPT better than the rule by the rule written above, the owner may approve an export phase (a
+counted model better than the rule would be a change to Outpost's rule, not a model to export,
+and is for the owner to raise in Outpost; design review, 28 December 2026): the
 trained Tiny GPT written to ONNX in the existing pinned export environment
 (`examples/embeddings/minilm/`, `onnx` 1.23.2, `onnxruntime` 1.31.1; whether it holds the
 PyTorch a GPT export needs was not checked), and a check beside
@@ -528,7 +622,7 @@ in the runtime Outpost uses. Outpost has no code that loads it." If no arm is be
   are shown as the blind spot, not trained for.
 - **The follow-up routing job**: no data in this repository and its rule only linked.
 - **Re-running the topic task** or reading its test again.
-- **A tuned Qwen3-0.6B arm** (decision 7) and **a teacher writing slips** (a code-made slip
+- **A tuned Qwen3-0.6B arm** (decision 10) and **a teacher writing slips** (a code-made slip
   has an exact target; a teacher's guess would make it worse: the distillation design's
   decision 16).
 - **Wikipedia and other ZIM text** as words (share-alike; the first draft's decision 6
@@ -538,20 +632,22 @@ in the runtime Outpost uses. Outpost has no code that loads it." If no arm is be
 ## Risks and what a reviewer should press on
 
 - **Made-up slips flatter the model.** It learns the slip generator. The authored test is
-  hand-made, but by an agent that knows the generator's kinds. Press on: are the authored
-  slips more varied than the generator's?
+  hand-made, by an agent that has not written the generator but knows its kinds' names, and
+  50 of its cases are kinds the generator never makes. Press on: are the authored slips more
+  varied than the generator's, and is the "outside the generator" rate shown apart?
 - **The test is small and clustered.** 130 words, two cases each, and `paired` treats the
   260 cases as independent, so its verdict can be a little surer than the words allow. Press
-  on: is the bootstrap over words shown beside every verdict, should the verdict instead
-  need both to exclude zero (the owner may overrule decision 4), and is every per-kind gap
-  inside its interval called "cannot tell"?
+  on: is the bootstrap over words shown beside every verdict, and is every per-kind gap
+  inside its interval called "cannot tell"? The verdict stays `paired`'s alone (decision 4);
+  requiring the bootstrap too would let a picture choose a sentence.
 - **The rewrite of Outpost's rule drifts or is wrong.** It is written from the 25 December
   record, not from Outpost's code now, and it cannot be checked against Outpost's own outputs
-  without reading the Outpost checkout (decision 5). Press on: every rule case this
+  without reading the Outpost checkout (decision 3). Press on: every rule case this
   repository records is a test; the page says "Outpost's rule as recorded on 25 December".
 - **Unfair candidate lists.** All arms must choose from the same 430 offerable words and the
-  same trigger. Press on: a test that the held GPT and the counted model never offer a word
-  the rule could not.
+  same trigger. Press on: a test that no arm offers a word outside the 430, and that the
+  counted model offers only words within the rule's limit (the held GPT may go further, and
+  the page counts when it did).
 - **The known-words split leaks.** Press on: the protect step's removals and the ten closest
   kept slips are on the page, as in `/distil`.
 - **Tuning on the test by the back door.** A person who reads the test, changes a setting and
@@ -566,35 +662,46 @@ in the runtime Outpost uses. Outpost has no code that loads it." If no arm is be
 
 1. **Server core, no model, no screen.** `words.py`, `slips.py`, `examples.py`, `rule.py`,
    `counted.py`, the prefix index; the split committed with its SHA-256; `authored_test.json`
-   written and committed, every item checked by the reviewer; scoring through
-   `evaluation/stats.py`, the bootstrap given one entry per word. Development
-   figures for the rule and the counted model recorded in the ledger. *Tests prove:* every
+   written by a second agent that has not written `slips.py` (from the brief in "The authored
+   test") and committed with its ceiling counts, every item checked by the reviewer; scoring
+   through `evaluation/stats.py`, the bootstrap given one entry per word. Development
+   figures for the rule and the counted model given in the phase's report. *Tests prove:* every
    rule case this repository records passes ("vattery" → "battery"; "water", "zzqx flurble",
    "filter water with sand" offer nothing; the 4-letter limit of 1 edit); slips by kind on
-   fixed words; no test word in any training line under the new-words split; the protect
-   step on planted copies; scores by hand on a 20-word authored list.
+   fixed words, and dropped slips counted; no test word in any training line under the
+   new-words split; the known-words protect step on planted copies (an equal slip and a slip
+   one edit away removed, `word>word.` kept); every authored item passes the code checks
+   above; **no code path scores `authored_test.json` while no frozen configuration exists**
+   (the test part is refused); scores by hand on a 20-word list written for the test, not the
+   authored test (design review, 28 December 2026).
 2. **The GPT arm, routes and records.** `train.py`, `answer.py`, `jobs.py`, `store.py`,
    routes, deletion, Storage, reset, limits; development scores for three seeds and both
-   splits. One measured run on the owner's Mac (real CPU time, no Ollama) that sets the time
-   limit and the update count on development only, then the settings frozen in a commit.
-   *Tests prove:* held decoding never returns a word outside the list; a 100-update run on
+   splits. The candidates (at most four) and the choosing rule written down first, then the
+   measured runs on the owner's Mac (real CPU time, no Ollama; up to 12 seed runs, between
+   about 15 minutes and 2.7 hours by the two recorded rates), which set the time limit and the
+   update count on development only, with load, threads and peak memory recorded, then the
+   settings frozen in a commit. *Tests prove:* held decoding never returns a word outside the
+   list and can return nothing; a 100-update run on
    the sample completes with a whole record (shapes and record, not scores); Stop between
    updates; restart marks a run ended; every route's states; refused limits.
 3. **The one read and the recorded run.** The authored test read once by the frozen settings
    on the owner's Mac, preferably quiet; the record committed under
    `server/tests/fixtures/narrow/` (no Outpost text in it); the looks recorded;
-   `narrowRecorded.json` reduced from it with a drift test. *Tests prove:* the record's
+   `narrowRecorded.json` reduced from it with a drift test. The same read scores completion
+   on the test words' prefixes and times each arm's answers. *Tests prove:* the record's
    figures recompute from its predictions; `test_reads.json` holds one read; the look count
-   rose by one per case.
+   rose by one per case read, completion cases included.
 4. **The screen.** Sections 1 to 8 with flows, charts and table twins; glossary entries;
    controls registry; Map card; an end-to-end spec on a temporary lab at 1440 and 390 px, both
    themes, `MODELLAB_E2E_PORT` set. *Tests prove:* every state of every section; keyboard
    order; no page scroll at 390 px; the conclusion sentences follow the paired verdicts.
-5. **Optional reference arms and completion.** The prompted `qwen3:0.6b` and `qwen3:1.7b`
-   correction arm (127.0.0.1 only, from a press, timed against 140 ms), and task B's scores on
-   the page. Needs the real local Ollama; tests use the scripted fake and skip the real one
-   with a reason. This arm's cases are the development cases plus one more read of the test,
-   counted by the ledger and said on the page **(call)**.
+5. **Optional reference arms and completion on the page.** The prompted `qwen3:0.6b` and
+   `qwen3:1.7b` correction arm (127.0.0.1 only, from a press, timed against 140 ms), and task
+   B's recorded scores from phase 3's read on the page. Needs the real local Ollama with the
+   model already installed: the lab never pulls one, and a missing model is a stated reason,
+   not a download; tests use the scripted fake and skip the real one with a reason. Its prompt
+   is fixed on the development cases; then one more read of the test, counted by the ledger and
+   said on the page **(call)**. It is a reference only and never enters the verdicts above.
 6. **Guide and learner-journey review.** `docs/concepts/narrow-models.md`, every figure
    checked against the record by a test (as `test_distil_guide.py`), a learner-journey review
    on the real run, README and `docs/CURRENT-STATE.md` updated.
@@ -605,49 +712,57 @@ checkout; the owner's own typing as a second test with its own read count.
 
 ## Decisions taken, for the owner to overrule
 
-Most consequential first. Each can be answered in a line.
+Most consequential first. Each can be answered in a line. (Design review, 28 December 2026:
+the draft's thirteen are twelve here. Writing in Outpost's tracker is merged into decision 2;
+"Tiny, 4,000 updates, beam 3" is dropped as a decision, since phase 2 chooses those on
+development by the rule written above; decision 7 is new.)
 
 1. **Build a lesson whose honest result may be "the rule wins", not a path to put a model in
    Outpost?** Recommended: **yes**, through phase 4 whatever phase 3 shows, because the
    distillation lesson's negative result is what made it worth reading, and the comparison is
    the lesson.
-2. **Export anything for Outpost?** Recommended: **no, not in this build**; a later phase
-   only with your approval, and only proposed if an arm beats the rule by the rule written
-   above.
-3. **Correction as the main task, completion second, topics shown not re-run?** Recommended:
-   **yes**: only correction and completion have exact targets by code, and the topic test must
-   stay read once.
-4. **What counts as better**: `paired`'s verdict on the one read, on every GPT seed, and
-   ahead on development. Recommended: **keep it**, written before any run so no result can
-   move it.
-5. **Read Outpost's checkout at run time** (its search sets, the owner's typing)?
-   Recommended: **no** in the first release; this repository's five recorded real slips are
+2. **Export anything for Outpost, or write anything in Outpost's repository or tracker?**
+   Recommended: **no, not in this build**; an export is a later phase only with your approval,
+   and only proposed if the held GPT beats the rule by the rule written above.
+3. **Read Outpost's checkout at run time** (its search sets, the owner's typing)?
+   Recommended: **no** in the first release; this repository's five recorded slips are
    shown unscored. It touches the Outpost repository, and `owner-29-nov.json` is never to be
    tuned against.
-6. **Both splits (new words as the headline, known words beside it)?** Recommended: **yes**,
+4. **What counts as better**: two primary comparisons (counted model, held GPT on new words,
+   each against the rule), `paired`'s verdict alone on the one read, at each of seeds 0, 1
+   and 2, and ahead on development at each. Recommended: **keep it**, written before any run
+   so no result can move it.
+5. **Who writes the authored test?** Recommended: **an agent that has not written the slip
+   generator, checked by a second agent, committed before any arm reads it, with 50 of its 260
+   slips of kinds the generator never makes**, said plainly on the page; your own typing
+   welcomed later as a second test.
+6. **Correction as the main task, completion second, topics shown not re-run?** Recommended:
+   **yes**: only correction and completion have exact targets by code, and the topic test must
+   stay read once.
+7. **The counted arm for correction: the noisy-channel count (passage counts and edit counts
+   from the training slips) rather than a three-gram ranking of the words?** Recommended:
+   **yes** (a review change): the three-gram ranking never looks at the slip, and a weak
+   counted arm would make a GPT win mean little.
+8. **Both splits (new words as the headline, known words beside it)?** Recommended: **yes**,
    so the model gets its fairest case and the page can say which it won, if either.
-7. **A tuned Qwen3-0.6B arm through the Tune lab?** Recommended: **no**: a locked lesson off
-   by default, a download, 1,198,182,240 bytes per F16 file, for a job with a 140 ms wait.
-8. **A prompted local Ollama model as a reference arm?** Recommended: **yes, optional, phase
-   5**, as a ceiling and a timing against 140 ms, with its one extra test read counted.
-9. **Who writes the authored test?** Recommended: **the phase 1 builder, checked by a second
-   agent, committed before training**, said plainly on the page; your own typing welcomed
-   later as a second test.
-10. **Look identity `"correct: " + query` in the lab-wide ledger?** Recommended: **yes**, so
-    the count is lab-wide but a correction case is not confused with another task's text.
-11. **Default word list: the sample (430 offerable words)?** Recommended: **yes**, with a
-    dataset of one's own library offered and kept private; the sample runs on every machine.
-12. **Tiny, 4,000 updates, three seeds, beam 3, loss on the answer only?** Recommended:
-    **yes, re-set on development in phase 2**.
-13. **Write anything in Outpost's tracker?** Recommended: **no**; that is your call in
-    Outpost's own repository.
+9. **A prompted local Ollama model as a reference arm?** Recommended: **yes, optional, phase
+   5**, models already installed only, as a ceiling and a timing against 140 ms, with its one
+   extra test read counted.
+10. **A tuned Qwen3-0.6B arm through the Tune lab?** Recommended: **no**: a locked lesson off
+    by default, a download, 1,198,182,240 bytes per F16 file, for a job with a 140 ms wait.
+11. **Look identity `"correct: " + query` (and `"complete: " + prefix`) in the lab-wide
+    ledger, rather than the question alone?** Recommended: **yes**, so the count is lab-wide
+    but a correction case is not confused with another task's text.
+12. **Default word list: the sample (430 offerable words)?** Recommended: **yes**, with a
+    dataset of one's own library offered and kept private (development cases only, no
+    authored test); the sample runs on every machine.
 
 ## What could not be established
 
 - Every Outpost fact: taken from this repository's 25 December record, not re-read.
 - Whether the GPT arm beats, ties or loses to the rule on correction: no run was made.
 - Any time on a Raspberry Pi, a phone or inside Outpost's worker.
-- The time of this lesson's own training and answers (estimated from the worked-steps record
-  only).
+- The time of this lesson's own training and answers (estimated from the sums record and
+  the distillation development record, a tenfold range), and its memory (not recorded).
 - Whether the pinned export environment holds the PyTorch a GPT export needs.
 - Terms of use of Qwen3's outputs published outside the local licence text.
