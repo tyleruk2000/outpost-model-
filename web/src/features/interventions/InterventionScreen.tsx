@@ -66,6 +66,9 @@ const STAGES: Record<string, string> = {
 };
 
 
+/** Seconds as the page prints them: two decimals under 1 s, one above, and "under 0.01" below a hundredth. */
+const shortSeconds = (seconds: number) => seconds < 0.01 ? "under 0.01" : seconds < 1 ? seconds.toFixed(2) : seconds.toFixed(1);
+
 function readLastPair(): PairInput | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PAIR);
@@ -177,7 +180,7 @@ function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNu
   if (!found.best) return <p role="status">{counts}{found.largest_gap === null ? "." : `; the largest gap was ${three(found.largest_gap)}, under the threshold of ${found.threshold}.`} No corrupted prompt is offered.</p>;
   const best = found.best;
   return <div className="intervene-part" role="status">
-    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {found.seconds < 0.01 ? "under 0.01" : found.seconds.toFixed(2)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
+    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {shortSeconds(found.seconds)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
     <div className="intervene-actions">
       <Explained action="interventions.pair.use_suggestion">{control => <button {...control} type="button" className="button" onClick={() => onUse(best)}>Use this corrupted prompt</button>}</Explained>
     </div>
@@ -198,7 +201,7 @@ function PatchJob({ job, check, checking, stale, overview, onStart }: {
   const reason = checking ? "Wait for the check to finish." : !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   return <div className="intervene-part">
     {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed){plan.probe ? "; then, because this run was trained on the copying text and this pair has the written pairs’ shape, a linear probe and its control are trained at every site for section 6, as Average over 50 pairs does" : ""}. It is stopped if it passes {deadline} seconds.{plan.estimate
-      ? ` Estimate, not a measurement: about ${plan.estimate.seconds < 1 ? plan.estimate.seconds.toFixed(2) : plan.estimate.seconds.toFixed(1)} s, scaled from the last map this lab drew (${plan.estimate.from_seconds.toFixed(2)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
+      ? ` Estimate, not a measurement: ${plan.estimate.seconds < 0.01 ? "under 0.01" : `about ${shortSeconds(plan.estimate.seconds)}`} s, scaled from the last map this lab drew (${shortSeconds(plan.estimate.from_seconds)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
       : " No map has been drawn in this lab since it started, so there is no estimate of the time yet."}</p>}
     <p>While a map runs it holds the lab’s one saved-model slot, so the Model microscope’s views wait and try again.</p>
     {overview?.busy && !job.running && <p role="status">A patching map or a pair check is running in this lab now, so a new map is refused until it ends.</p>}

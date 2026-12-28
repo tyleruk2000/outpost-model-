@@ -215,6 +215,15 @@ it("keeps Patch disabled while the pair is being checked again, since the check 
   expect(screen.getByText("Wait for the check to finish.")).toBeInTheDocument();
 });
 
+it("says a time estimate under a hundredth of a second as such, never as 0.00 s", async () => {
+  const user = userEvent.setup();
+  const estimate = { seconds: 0.0021, from_seconds: 0.004, from_multiply_adds: 202_000_000 };
+  mount({ "POST /api/interventions/check": { body: { ...fixture.check, plan: { ...fixture.check.plan, estimate } } } });
+  await writePair(user);
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText(/Estimate, not a measurement: under 0\.01 s, scaled from the last map this lab drew \(under 0\.01 s for 202 million multiply-adds\)\./)).toBeInTheDocument();
+});
+
 it("says a stopped map kept nothing, and a job a restart forgot in the server's words", async () => {
   const user = userEvent.setup();
   let reads = 0;
