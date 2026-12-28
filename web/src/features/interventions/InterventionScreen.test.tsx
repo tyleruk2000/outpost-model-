@@ -196,6 +196,21 @@ it.each([
   expect(screen.getByRole("button", { name: "Patch every place" })).toBeEnabled();
 });
 
+it("keeps Patch disabled while the pair is being checked again, since the check holds the saved-model slot", async () => {
+  const user = userEvent.setup();
+  let hold = false;
+  mount({ "POST /api/interventions/check": () => hold ? new Promise(() => undefined) : Promise.resolve(new Response(JSON.stringify(fixture.check), { headers: { "content-type": "application/json" } })) });
+  await writePair(user);
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText("The pair is usable: every check passed.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Patch every place" })).toBeEnabled();
+  hold = true;
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText("Running the clean and the corrupted prompt once each…")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Patch every place" })).toBeDisabled();
+  expect(screen.getByText("Wait for the check to finish.")).toBeInTheDocument();
+});
+
 it("says a stopped map kept nothing, and a job a restart forgot in the server's words", async () => {
   const user = userEvent.setup();
   let reads = 0;

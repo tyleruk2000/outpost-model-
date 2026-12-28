@@ -185,8 +185,8 @@ function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNu
 }
 
 /** Section 5's start, progress, Stop and the finished job's words. */
-function PatchJob({ job, check, stale, overview, onStart }: {
-  job: ReturnType<typeof useMapJob>; check: CheckReply | undefined; stale: boolean; overview: Overview | undefined; onStart: () => void;
+function PatchJob({ job, check, checking, stale, overview, onStart }: {
+  job: ReturnType<typeof useMapJob>; check: CheckReply | undefined; checking: boolean; stale: boolean; overview: Overview | undefined; onStart: () => void;
 }) {
   const stop = useExplained("interventions.map.stop", "action");
   const line = useRef<HTMLDivElement>(null);
@@ -194,7 +194,8 @@ function PatchJob({ job, check, stale, overview, onStart }: {
   const plan = check?.usable ? check.plan : undefined;
   // A map with the probe beside it (a written-shape pair on a copying-task run) takes the average's limit.
   const deadline = plan?.probe ? overview?.limits.average_deadline_seconds ?? 240 : overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
-  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
+  // A check holds the saved-model slot, so a map started during one would be refused.
+  const reason = checking ? "Wait for the check to finish." : !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   return <div className="intervene-part">
     {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed){plan.probe ? "; then, because this run was trained on the copying text and this pair has the written pairs’ shape, a linear probe and its control are trained at every site for section 6, as Average over 50 pairs does" : ""}. It is stopped if it passes {deadline} seconds.{plan.estimate
       ? ` Estimate, not a measurement: about ${plan.estimate.seconds < 1 ? plan.estimate.seconds.toFixed(2) : plan.estimate.seconds.toFixed(1)} s, scaled from the last map this lab drew (${plan.estimate.from_seconds.toFixed(2)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
@@ -415,7 +416,7 @@ export function InterventionScreen() {
       </Section>
 
       <Section id="intervene-patch" number={5} title="Patch every place">
-        <PatchJob job={job} check={checked?.reply} stale={stale || (job.running && jobKey !== checked?.key)} overview={overview.data} onStart={startMap} />
+        <PatchJob job={job} check={checked?.reply} checking={check.isPending} stale={stale || (job.running && jobKey !== checked?.key)} overview={overview.data} onStart={startMap} />
         {job.status && <Keeping status={job.status} saving={job.saving} onSave={save} />}
         {view === "saved" && savedSummary && shown === saved.record.data && <p role="status">Showing the saved map made {when(savedSummary.made_at)}.{mapResult ? " " : ""}{mapResult && <button type="button" className="button button--small" data-no-explain="view" onClick={() => setView("job")}>Show the map just drawn</button>}</p>}
         {shown ? <PatchMaps result={shown} site={site} onSelect={setSite} /> : <p>No map yet. The maps appear here when one finishes, or when you open a saved map below.</p>}
