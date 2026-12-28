@@ -29,6 +29,9 @@ export const MAP_TITLES: Record<MapKind, string> = {
   head_by_position: "One head by position",
 };
 
+/** What the scale's numbers mean, said under every map of shares. */
+export const SHARE_SCALE = "share of the gap restored: 0 means the patch changed nothing, 1 that the clean margin came back in full, below 0 that it moved the other way";
+
 /** The symbols every map uses, said in its legend and readout. */
 export const SYMBOLS = { above: "▲", below: "▼", flip: "✓" } as const;
 
@@ -57,16 +60,18 @@ function OutOfRange({ table, labels }: { table: PatchTable; labels: string[] }) 
 }
 
 function MapTable({ table, labels, caption }: { table: PatchTable; labels: string[]; caption: string }) {
+  const marks = mapMarks(table);
+  const symbols = (r: number, c: number) => marks.filter(mark => mark.row === r && mark.col === c).map(mark => ` ${mark.symbol}`).join("");
   return <details className="intervene-twin">
     <summary>The map as a table</summary>
     <TableScroll label={caption}>
       <table className="data-table teaching-table">
-        <caption>{caption}: each cell is the restored share, then the patched run’s margin. {SYMBOLS.flip} marks a run whose top token is the clean answer.</caption>
+        <caption>{caption}: each cell is the restored share, then the patched run’s margin. {SYMBOLS.above} marks a share above 1, {SYMBOLS.below} one below −1, {SYMBOLS.flip} a run whose top token is the clean answer.</caption>
         <thead><tr><th scope="col">Row</th>{labels.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{table.rows.map((row, r) => <tr key={row}>
           <th scope="row">{row}</th>
           {table.restored[r]!.map((value, c) => <td key={c} className="intervene-num">
-            {three(value)}{table.flips[r]![c] ? ` ${SYMBOLS.flip}` : ""}<br /><span className="intervene-caption">{signed(table.margins[r]![c]!)}</span>
+            {three(value)}{symbols(r, c)}<br /><span className="intervene-caption">{signed(table.margins[r]![c]!)}</span>
           </td>)}
         </tr>)}</tbody>
       </table>
@@ -93,7 +98,7 @@ function OneMap({ kind, table, labels, what, extra, site, onSelect }: OneMapProp
     <div className="intervene-frame">
       <Heatmap values={asPrinted(table.restored)} rowLabels={table.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
         label={`${MAP_TITLES[kind]}: the share of the clean answer restored`} formatValue={three} marks={mapMarks(table)}
-        legendCaption={`share of the gap restored; ${SYMBOLS.above} above 1, ${SYMBOLS.below} below −1, ${SYMBOLS.flip} top token is the clean answer`}
+        legendCaption={`${SHARE_SCALE}; ${SYMBOLS.above} above 1 (past the clean margin), ${SYMBOLS.below} below −1, ${SYMBOLS.flip} top token is the clean answer`}
         selected={chosen ? { row: chosen.row, col: chosen.col } : undefined}
         onSelect={cell => onSelect({ map: kind, row: cell.row, col: cell.col })} />
     </div>
@@ -111,7 +116,7 @@ export function PatchMaps({ result, site, onSelect }: { result: MapResult; site:
   const heads = headByPositionTable(maps.head_by_position, maps.resid.columns);
   const headName = ({ row, col }: Cell) => `${maps.heads.rows[row]}, ${maps.heads.columns[col]}`;
   return <div className="intervene-maps">
-    <p>Choose a cell with a click, or move through a map with the arrow keys and press Enter: the three runs above follow it. Every value is printed with three decimals in the readout and in each map’s table.</p>
+    <p>Choose a cell with a click, or move through a map with the arrow keys and press Enter: the three runs above follow it. Every value is printed with three decimals in the readout and in each map’s table. Every map is for this one pair of prompts on this one saved step: another pair can give another map.</p>
     <OneMap kind="resid" table={maps.resid} labels={positions} site={site} onSelect={onSelect} extra={movedSentence(maps.resid)}
       what="A cell is the corrupted run with the residual stream at that layer and position replaced by the clean run’s." />
     <OneMap kind="outputs" table={maps.outputs} labels={positions} site={site} onSelect={onSelect} extra={null}

@@ -93,8 +93,11 @@ it("checks a usable pair, draws the three runs, patches every place, follows a c
     "POST /api/interventions/start": { status: 202, body: fixture.job_running },
     "POST /api/interventions/status": () => ({ body: reads++ === 0 ? fixture.job_running : reads > 2 ? { ...fixture.job_saved, result: ready.result } : ready }),
     "POST /api/interventions/save": { body: fixture.saved },
+    // The overview says a map is running until the server's status says it has ended.
+    "/api/interventions/overview": () => ({ body: { ...fixture.overview_empty, busy: reads > 0 && reads < 2 } }),
   });
   await writePair(user);
+  expect(screen.getByRole("option", { name: /· 2 layers × 32 wide · 1 save$/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Patch every place" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Check the pair" }));
   expect(body(net, "/api/interventions/check")).toEqual({
@@ -122,6 +125,9 @@ it("checks a usable pair, draws the three runs, patches every place, follows a c
   expect(await screen.findByRole("heading", { name: "Residual stream" }, { timeout: 3000 })).toBeInTheDocument();
   expect(screen.getByText(/^This map is not saved\. The lab holds it in memory for 2 minutes from when it finished, until about/)).toBeInTheDocument();
   expect(screen.getByText(/Save then says the job is not kept, and you would patch again\.$/)).toBeInTheDocument();
+  expect(screen.getByText(/Leaving or reloading this page loses it too/)).toBeInTheDocument();
+  // The overview is read again once the map has ended, so it no longer says one is running.
+  await waitFor(() => expect(screen.queryByText(/^A patching map or a pair check is running in this lab now/)).toBeNull());
   expect(screen.getAllByText(DO_NOT_ADD)).toHaveLength(4);
   expect(await screen.findByText(/Patched at the residual stream after embeddings, position 7 \(“c”\): margin \+9\.822, restored share 1\.000, its top token is the clean answer\./)).toBeInTheDocument();
 
@@ -139,6 +145,8 @@ it("checks a usable pair, draws the three runs, patches every place, follows a c
   expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Save this map" }));
   expect(await screen.findByText(/^Saved: 8 positions, /)).toBeInTheDocument();
+  // The Save button has gone: the line saying where the map is takes the focus.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByText(/^Saved: 8 positions, /)));
   expect(sent(net)).toContain("POST /api/interventions/save");
   await expectGlossaryAtFirstUseSoon();
 }, 30_000);
@@ -199,6 +207,8 @@ it("says a stopped map kept nothing, and a job a restart forgot in the server's 
   await user.click(await screen.findByRole("button", { name: "Patch every place" }));
   await user.click(await screen.findByRole("button", { name: "Stop" }));
   expect(await screen.findByText(/^Stopping at the next check\. Nothing will be kept\./)).toBeInTheDocument();
+  // The Stop button is disabled and then gone: the progress line holds the focus.
+  expect(document.activeElement).toBe(screen.getByText(/^Stopping at the next check/).closest("[role='status']"));
   expect(await screen.findByText(fixture.job_not_found.error.message, {}, { timeout: 3000 })).toBeInTheDocument();
   expect(screen.getByText("Patch again.")).toBeInTheDocument();
 });

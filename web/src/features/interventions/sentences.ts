@@ -42,8 +42,11 @@ export function signed(value: number): string {
   return text === "0.000" ? text : `${value < 0 ? MINUS : "+"}${text}`;
 }
 
-/** The value as the page prints it, so a mark agrees with the printed number. */
-const printed = (value: number) => Math.round(value * 1000) / 1000;
+/**
+ * The value as `three` prints it, so a mark agrees with the printed number: `toFixed` rounds
+ * the size and keeps the sign (−0.0005 prints −0.001), which `Math.round` does not.
+ */
+const printed = (value: number) => Number(value.toFixed(3));
 
 export interface Cell {
   row: number;
@@ -184,8 +187,8 @@ export function headRows(result: Pick<MapResult, "maps" | "ablations" | "reading
  */
 export function neededSentence(row: HeadRow, clean: number): string | null {
   if (!(clean > 0) || !(clean - row.mean >= NEEDED * clean) || !(Math.abs(row.restored) < DOES_NOT_MATTER)) return null;
-  const name = `layer ${row.layer}, head ${row.head}`;
-  const start = `Switching off ${name} on the clean prompt (mean ablation) lowers the margin from ${signed(clean)} to ${signed(row.mean)}, so the answer needs it.`;
+  const name = `block ${row.layer}, head ${row.head}`;
+  const start = `Switching off ${name} on the clean prompt (mean ablation) lowers the margin from ${signed(clean)} to ${signed(row.mean)}, taking away at least half of it, so the answer needs it.`;
   const differs = row.difference === null ? null : row.difference;
   const middle = differs !== null && differs < DIFFERS
     ? ` Its output differs by only ${three(differs)} between the two prompts, so copying it from the clean run restores ${three(row.restored)}.`

@@ -31,7 +31,7 @@ import { savedChoices } from "../runs";
 import { AblationCompare } from "./AblationCompare";
 import { DiffersOrMatters } from "./DiffersOrMatters";
 import {
-  checkPair, hasMaps, overviewQuery, recordPath, recordQuery, recordsQuery, suggestCorrupted, useMapJob,
+  checkPair, hasMaps, isFinished, overviewQuery, recordPath, recordQuery, recordsQuery, suggestCorrupted, useMapJob,
   type CheckReply, type JobStatus, type MapResult, type Overview, type PairInput, type Pinned, type SavedSummary, type SuggestReply,
 } from "./interventionsApi";
 import { PairChecks } from "./PairChecks";
@@ -45,6 +45,8 @@ const TITLE = "Swap one activation";
 const LAST_PAIR = "modellab.interventions.last-pair";
 const BLANK: PairInput = { clean: "", corrupted: "", clean_answer: "", corrupted_answer: "" };
 const when = (iso: string) => iso.replace("T", " ").slice(0, 16);
+
+const saves = (count: number) => `${formatCount(count)} ${count === 1 ? "save" : "saves"}`;
 
 const isBusy = (error: unknown) => error instanceof ApiError && error.code === "model_state_busy";
 
@@ -90,7 +92,7 @@ function ChooseSave({ runs, run, step, onRun, onStep, notice }: {
   };
   return <div className="intervene-fields">
     <Explained id="interventions.choose.run">{control => <label>Saved GPT<select {...control} value={run.id} onChange={event => onRun(event.target.value)}>
-      {runs.map(entry => <option key={entry.id} value={entry.id}>{runOptionLabel(entry, names, [shape(entry), `${formatCount(savedChoices(entry).length)} saves`])}</option>)}
+      {runs.map(entry => <option key={entry.id} value={entry.id}>{runOptionLabel(entry, names, [shape(entry), saves(savedChoices(entry).length)])}</option>)}
     </select></label>}</Explained>
     <Explained id="interventions.choose.step">{control => <label>Saved step<select {...control} value={step ?? ""} onChange={event => onStep(Number(event.target.value))}>
       {[...choices].reverse().map(choice => <option key={choice.step} value={choice.step}>Step {formatCount(choice.step)} · {choice.format === "checkpoint" ? "full checkpoint" : "snapshot"}</option>)}
@@ -180,6 +182,7 @@ function PatchJob({ job, check, stale, overview, onStart }: {
   job: ReturnType<typeof useMapJob>; check: CheckReply | undefined; stale: boolean; overview: Overview | undefined; onStart: () => void;
 }) {
   const stop = useExplained("interventions.map.stop", "action");
+  const line = useRef<HTMLDivElement>(null);
   const s = job.status;
   const deadline = overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
   const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
@@ -192,10 +195,14 @@ function PatchJob({ job, check, stale, overview, onStart }: {
     {overview?.busy && !job.running && <p role="status">A patching map or a pair check is running in this lab now, so a new map is refused until it ends.</p>}
     <div className="intervene-actions">
       <Explained action="interventions.map.start">{control => <button {...control} type="button" className="button button--primary" disabled={!!reason || job.running} onClick={onStart}>Patch every place</button>}</Explained>
-      {job.running && s && <><button type="button" className="button" data-action="interventions.map.stop" aria-describedby={stop.help.describedId} disabled={s.state === "stopping"} onClick={job.stop}>Stop</button><ControlHelp {...stop.help} /></>}
+      {job.running && s && <><button type="button" className="button" data-action="interventions.map.stop" aria-describedby={stop.help.describedId} disabled={s.state === "stopping"} onClick={() => {
+        // The Stop button goes once the job ends: the line that says what happened keeps the focus.
+        job.stop();
+        line.current?.focus();
+      }}>Stop</button><ControlHelp {...stop.help} /></>}
       {reason && <span className="intervene-caption">{reason}</span>}
     </div>
-    <div role="status" aria-live="polite" className="intervene-status">
+    <div role="status" aria-live="polite" className="intervene-status" tabIndex={-1} ref={line}>
       {job.starting && !s && "Starting the map…"}
       {s && (s.state === "running" || s.state === "stopping") && <>
         {s.state === "stopping" ? "Stopping at the next check. Nothing will be kept. " : ""}
@@ -213,10 +220,14 @@ function PatchJob({ job, check, stale, overview, onStart }: {
 function Keeping({ status, saving, onSave }: { status: JobStatus; saving: boolean; onSave: () => void }) {
   const until = useMemo(() => status.kept_seconds === undefined ? null : new Date(Date.now() + status.kept_seconds * 1000), [status]);
   const time = until?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  if (status.state === "saved" && status.record) return <p role="status">Saved: {status.record.positions} positions, {formatBytes(status.record.disk_bytes)}. It is under Saved maps below and on <Link to="/storage">Storage</Link>, where it can be deleted.</p>;
+  const saved = useRef<HTMLParagraphElement>(null);
+  const isSaved = status.state === "saved" && !!status.record;
+  // The Save button goes once the map is saved: the line that says so takes the focus.
+  useEffect(() => { if (isSaved) saved.current?.focus(); }, [isSaved]);
+  if (isSaved && status.record) return <p role="status" tabIndex={-1} ref={saved}>Saved: {status.record.positions} positions, {formatBytes(status.record.disk_bytes)}. It is under Saved maps below and on <Link to="/storage">Storage</Link>, where it can be deleted.</p>;
   if (status.state !== "ready" || !hasMaps(status.result)) return null;
   return <div className="intervene-part">
-    <p>This map is not saved. The lab holds it in memory for {Math.round((status.kept_seconds ?? 0) / 60) || 2} minutes from when it finished{time ? `, until about ${time} by this computer’s clock` : ""}, or until another map starts, and no map survives a restart of the lab. After that the lab forgets it: Save then says the job is not kept, and you would patch again.</p>
+    <p>This map is not saved. The lab holds it in memory for {Math.round((status.kept_seconds ?? 0) / 60) || 2} minutes from when it finished{time ? `, until about ${time} by this computer’s clock` : ""}, or until another map starts. Leaving or reloading this page loses it too, and no map survives a restart of the lab. After that the lab forgets it: Save then says the job is not kept, and you would patch again.</p>
     <div className="intervene-actions">
       <Explained action="interventions.map.save">{control => <button {...control} type="button" className="button button--primary" disabled={saving} onClick={onSave}>Save this map</button>}</Explained>
     </div>
@@ -311,6 +322,9 @@ export function InterventionScreen() {
   const job = useMapJob();
   const [jobKey, setJobKey] = useState<string | null>(null);
   const mapResult = hasMaps(job.status?.result) ? job.status.result : null;
+  const ended = !!job.status && isFinished(job.status.state);
+  // The overview says whether a map is running; read it again once this one has ended.
+  useEffect(() => { if (ended) void client.invalidateQueries({ queryKey: overviewQuery.queryKey }); }, [ended, client]);
 
   const savedId = search.get("map");
   const savedSummary = records.data?.maps.find(map => map.id === savedId);

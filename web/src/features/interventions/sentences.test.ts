@@ -29,6 +29,15 @@ describe("numbers", () => {
     expect(belowZero([[1.0004, 1.0006, -1.2], [0.5, -0.0004, -0.3]]).map(cell => [cell.row, cell.col])).toEqual([[0, 2], [1, 2]]);
   });
 
+  it("marks exactly the cells whose printed number is beyond 1 or below 0, at the rounding ties too", () => {
+    // 1.0005 prints 1.000 (it is 1.000499… as a float) and −0.0005 prints −0.001.
+    const values = [[1.0005, -0.0005, -1.0005, 2.0005]];
+    expect(values[0]!.map(three)).toEqual(["1.000", "−0.001", "−1.000", "2.001"]);
+    expect(beyondDomain(values).above.map(cell => cell.col)).toEqual([3]);
+    expect(beyondDomain(values).below).toEqual([]);
+    expect(belowZero(values).map(cell => cell.col)).toEqual([1, 2]);
+  });
+
   it("names a position with its token piece", () => {
     expect(positionName(3, ["t", "i", "x", "l"])).toBe("position 3 (“l”)");
     expect(positionName(9, ["t"])).toBe("position 9");
@@ -103,7 +112,7 @@ describe("switching off against patching", () => {
     const base = { layer: 1, head: 0, restored: -0.006, zero: 1, mean: 2.852, change: 2.852 - 8.923, difference: 0.03 };
     // The design's worked example: 8.92 falls to 2.85 (probe 2).
     expect(neededSentence(base, 8.923)).toBe(
-      "Switching off layer 1, head 0 on the clean prompt (mean ablation) lowers the margin from +8.923 to +2.852, so the answer needs it. "
+      "Switching off block 1, head 0 on the clean prompt (mean ablation) lowers the margin from +8.923 to +2.852, taking away at least half of it, so the answer needs it. "
       + "Its output differs by only 0.030 between the two prompts, so copying it from the clean run restores −0.006. "
       + "Ablation asks whether a part is needed at all; patching asks whether it carries what differs between the two prompts.");
     expect(neededSentence({ ...base, difference: 0.41 }, 8.923)).toContain(
