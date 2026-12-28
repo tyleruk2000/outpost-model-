@@ -408,7 +408,9 @@ creates a dataset through `create_dataset` with a `text` source, **fits a charac
 tokeniser on it** (`tokenisers/store.create_tokeniser(..., type="char", ...)`), and links
 to Train with the dataset, that tokeniser, the Tiny preset, the seed and the steps filled
 in (call: 2,000 for the fixed form, 6,000 for the varying form, from probes 2, 4 and 5; at
-2,000 the varying form copied only 667 of 1,400 letters). (Design review, 28 December
+2,000 the varying form copied only 667 of 1,400 letters; **corrected in the review of phase 4**:
+Train's default learning rate taught the fixed form in 3 of 9 runs, so the link fills in a
+learning rate of 0.001 as well, and the varying form is not offered until it is measured). (Design review, 28 December
 2026: the draft made no tokeniser. Train's form offers only tokenisers that are ready on
 the chosen dataset (`TrainForm.tsx`), and a BPE tokeniser fitted on this text would merge
 letters into pieces, so pairs would no longer line up letter for letter; the form reads
@@ -1183,6 +1185,59 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    excerpt); sentences in `copyingWords.ts` (tested); controls `interventions.copying.*`;
    glossary entries Copying task and Linear probe. Not done in phase 4: section 6's third
    probe map (the probe is shown in section 8 only).
+
+   **Review of phase 4 (28 December 2026, a second agent): the worked example, measured.**
+   Every run below was trained through Train (`POST /api/runs` on a scratch data folder, the
+   lab's own training path), Tiny preset (2 layers, 2 heads, 64 wide, context 64), vocabulary 29
+   (the character tokeniser `POST /copying-dataset` fits), batch 32, warm-up 50, CPU, 6 threads,
+   one run at a time on this Mac (12 cores) while other agents used it; then `POST /average`
+   counted the usable written pairs. The criterion, written before the first run: a run has
+   learnt the task when at least 45 of the 50 averaged pairs pass the checks; a setting is
+   suggested only if seeds 0 to 4 all learn, each within 15 minutes of training. Training is
+   deterministic here: a setting run twice gave the same validation loss to every printed digit.
+   - **Train's defaults, 2,000 updates, learning rate 0.003** (what the link filled in): with the
+     text seed 0 and run seeds 0 to 4, seeds 0 and 1 learnt (validation loss 1.759, 1.758; 50 of
+     50 usable) and seeds 2, 3 and 4 did not (3.001, 2.935, 2.935; 0 of 50). As the link fills it
+     (text seed = run seed, Train's evaluation every 50 updates), seeds 0 and 3 learnt (1.759,
+     1.666) and seeds 1, 2 and 4 did not (2.936, 2.935, 2.938). So 3 of 9 different runs; a run
+     that does not learn never leaves its plateau near 2.94 (one 3.00), where a run that learns
+     leaves it by update 250. The builder's seeds 1 and 2 are reproduced exactly. Training
+     0.8 to 7.4 minutes, load averages 15 to 37.
+   - **Learning rate 0.001**, the one change: text seed 0, run seeds 0 to 4, all learnt (1.676,
+     1.714, 1.672, 1.741, 1.673; 50 of 50 each); as the link fills it, seeds 0, 1, 3 and 4 learnt
+     and **seed 2 reached 1.736 yet passed 0 of 50** (47 failed "gets the clean prompt right", all
+     50 "told apart", gaps under 0.05). The cause: every line of the text follows a newline and
+     the written prompts did not start with one. On that run, the clean answer was the top token
+     after 3 of 50 written prompts as written and after 50 of 50 with a newline in front. **Fixed
+     here**: a written pair is a newline, 8 letters, the bar and 3 letters (13 tokens; the changed
+     letter is at position 4; the first column is labelled "line start"). With the fixed pairs,
+     seeds 0 to 4 as the link fills them all learnt: 50 of 50 usable each, validation loss 1.676,
+     1.681, 1.736, 1.721, 1.673, training 1.2 to 6.2 minutes at load 17 to 33 (the same runs took
+     1.7 to 13.3 minutes at load 13 to 45 the first time), the average 6.5 to 70.5 s (inside its
+     240 s limit). That meets the criterion, so **the link now fills in 2,000 updates at a
+     learning rate of 0.001** (`copying.SUGGESTED`), and the page prints the lab's own counts
+     (`copying.TRIES`: 5 of 5 at 0.001; 3 of 9 at 0.003, whose failures copy nothing, newline or
+     not). The trained fixture and the slow test are remade with the suggestion: same pattern as
+     the worked example, now at position 4 (residual mean 1.000 at the changed letter after the
+     embeddings and at the last position after blocks 0 and 1; block 0 head 1 1.003; probe 1.000
+     at the changed letter, 0.89 at letter 5 after block 0 where copying restores 0.000; control
+     at most 0.058).
+   - **Not run**: more updates, a longer warm-up and a learning rate of 0.01 were queued as the
+     next single changes and stopped once 0.001 met the criterion (one 4,000-update run was
+     stopped part way and recorded nothing).
+   - **A run that has not learnt**: the average still refuses to draw a mean under 10 usable
+     pairs and lists each refused pair with the checks it failed (now in section 3's names, with
+     its gap); the page now also says the saved step has not learnt to copy, how it was trained
+     against the suggestion (from the run's own record: `trained_with`), that such runs kept a
+     validation loss near 2.94, that its maps show nothing about how the task is done, and why
+     the probe still names the letter at its own position.
+   - **The varying form is off the page** until it is measured the same way: the server still
+     writes it (and names a run trained on it), but the Form choice is gone. The builder's one
+     varying run (6,000 updates at 0.003, seed 0) passed 0 of 50 with the old pairs, which lacked
+     the newline, so it says nothing either way.
+   - Also fixed: a probe scored on its own training pairs passed every test (a test now checks
+     which rows each split reads, and a hand-worked accuracy); the seed's help said "no seed is
+     better than another", untrue of training outcomes here.
 5. **Real runs and the guide** (docs and evidence). The runs listed under "Real runs",
    `interventionsEvidence.json`, `docs/concepts/activation-patching.md`, the section in
    `attribution-and-ablation.md`, `docs/CURRENT-STATE.md`, Map card; the acceptance

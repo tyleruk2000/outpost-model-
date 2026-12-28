@@ -102,8 +102,8 @@ describe("the probe's sentences", () => {
 
 describe("triesSentence", () => {
   it("says the lab's own counts, and nothing when the lab has not tried the form", () => {
-    const tries = { suggested: { learnt: 15, runs: 15 }, default_learning_rate: { learning_rate: 0.003, learnt: 4, runs: 9 } };
-    expect(triesSentence(tries, 2.94)).toBe("In the lab’s own tries through Train, on the processor, these settings taught 15 of 15 runs to copy (at least 45 of the 50 written pairs passing). With Train’s default learning rate of 0.003 instead, 4 of 9 learnt; the others kept a validation loss near 2.94 and passed none of the written pairs.");
+    const tries = { suggested: { learnt: 5, runs: 5 }, default_learning_rate: { learning_rate: 0.003, learnt: 3, runs: 9 } };
+    expect(triesSentence(tries, 2.94)).toBe("In the lab’s own tries through Train, on the processor, these settings taught 5 of 5 runs to copy (at least 45 of the 50 written pairs passing). With Train’s default learning rate of 0.003 instead, 3 of 9 learnt; the others kept a validation loss near 2.94 and passed none of the written pairs.");
     expect(triesSentence({ suggested: { learnt: 0, runs: 0 }, default_learning_rate: null }, 2.94)).toBeNull();
   });
 });

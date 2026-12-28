@@ -46,17 +46,18 @@ VARYING_LETTERS = (4, 12)
 # What Train's link fills in besides the dataset, tokeniser and seed: the Tiny preset's other
 # defaults, with these updates and learning rate. Measured through Train on the CPU by the
 # phase 4 review (28 December 2026; the design's "Review of phase 4" has every run): with
-# Train's default learning rate of 0.003, 2,000 updates of the fixed form learnt to copy in 4
+# Train's default learning rate of 0.003, 2,000 updates of the fixed form learnt to copy in 3
 # of 9 different runs (the rest stayed at a validation loss of about 2.94, passing none of the 50
-# written pairs); at 0.001, in every run tried (`TRIES`).
+# written pairs); at 0.001, in 5 of 5 (seeds 0 to 4, 1.2 to 13.3 minutes each at load averages
+# of 13 to 45), once the written pairs began with a newline (`TRIES`).
 SUGGESTED = {"fixed": {"steps": 2_000, "learning_rate": 0.001},
              "varying": {"steps": 6_000, "learning_rate": 0.001}}
 SUGGESTED_STEPS = {form: settings["steps"] for form, settings in SUGGESTED.items()}
 # The lab's own tries of the suggested settings, and of Train's default learning rate, that the
 # page reports: runs that learnt to copy (at least 45 of the 50 written pairs usable) of runs tried.
 TRIES = {
-    "fixed": {"suggested": {"learnt": 0, "runs": 0},
-              "default_learning_rate": {"learning_rate": 0.003, "learnt": 4, "runs": 9}},
+    "fixed": {"suggested": {"learnt": 5, "runs": 5},
+              "default_learning_rate": {"learning_rate": 0.003, "learnt": 3, "runs": 9}},
     "varying": {"suggested": {"learnt": 0, "runs": 0}, "default_learning_rate": None},
 }
 STUCK_LOSS = 2.94  # the validation loss a fixed-form run that did not learn stayed at, in those tries

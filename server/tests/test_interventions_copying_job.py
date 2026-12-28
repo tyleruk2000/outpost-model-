@@ -272,7 +272,7 @@ def test_a_tiny_run_trained_through_train_learns_to_copy_and_the_average_shows_w
     """The Tiny preset with the Train form's defaults and the lesson's suggestion for the fixed
     form (2,000 updates at a learning rate of 0.001), seed 0, as Train's link fills it in; 1.2 to
     7.4 minutes through Train on the owner's Mac at load 13 to 36 (review of phase 4, 28 December
-    2026, which found Train's default learning rate of 0.003 taught 4 of 9 seeds)."""
+    2026, which found Train's default learning rate of 0.003 taught 3 of 9 runs)."""
     from modellab.kinds.gpt_kind import GPTKind
     from conftest import copying_run
 

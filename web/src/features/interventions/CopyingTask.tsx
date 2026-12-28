@@ -30,16 +30,21 @@ import { CHECK_NAMES } from "./PairChecks";
 import { SHARE_SCALE } from "./PatchMaps";
 import { asPrinted, DO_NOT_ADD, three } from "./sentences";
 
-const FORMS: Record<CopyingRun["form"], string> = { fixed: "Fixed length", varying: "Varying length" };
+/**
+ * Only the fixed form is offered: the varying form (4 to 12 letters a line) is written by the
+ * server, but the lab has not yet measured settings that teach it (review of phase 4; the
+ * design's "Review of phase 4" records the tries). A run trained on it through the route is
+ * still named.
+ */
+const FORM: CopyingRun["form"] = "fixed";
 const FORM_WORDS: Record<CopyingRun["form"], string> = {
   fixed: "the fixed form (8 letters on every line)",
   varying: "the varying form (4 to 12 letters a line)",
 };
 
 function MakeDataset() {
-  const [form, setForm] = useState<CopyingRun["form"]>("fixed");
   const [seed, setSeed] = useState("0");
-  const make = useMutation({ mutationFn: () => makeCopyingDataset(form, Number(seed)) });
+  const make = useMutation({ mutationFn: () => makeCopyingDataset(FORM, Number(seed)) });
   const line = useRef<HTMLDivElement>(null);
   useEffect(() => { if (make.data) line.current?.focus(); }, [make.data]);
   const seedValue = Number(seed);
@@ -47,9 +52,6 @@ function MakeDataset() {
   const made = make.data;
   return <div className="intervene-part">
     <div className="intervene-fields">
-      <Explained id="interventions.copying.form">{control => <label>Form<select {...control} value={form} onChange={event => setForm(event.target.value as CopyingRun["form"])}>
-        {Object.entries(FORMS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>}</Explained>
       <Explained id="interventions.copying.seed">{control => <label>Seed<input {...control} type="text" inputMode="numeric" value={seed} onChange={event => setSeed(event.target.value.trim())} aria-invalid={!seedOk} /></label>}</Explained>
     </div>
     <div className="intervene-actions">
@@ -60,7 +62,7 @@ function MakeDataset() {
     {make.isError && <ErrorState error={make.error} retry={() => make.mutate()} />}
     {made && <div role="status" tabIndex={-1} ref={line} className="intervene-part">
       <p>{made.made ? "Made" : "Found again, already made with the same text:"} the dataset “{made.title}”, {formatBytes(made.bytes)}, with a character tokeniser of {made.vocab_size} tokens fitted on it. The last 10% of the text is held back for validation.</p>
-      <p><Link className="button button--primary" to={trainAddress(made)}>Train on it</Link> <span className="intervene-caption">Opens Train with this dataset and tokeniser, seed {made.seed}, {formatCount(made.steps)} updates and a learning rate of {made.learning_rate} filled in; every other setting starts at Train’s default (the Tiny preset). The updates and learning rate are the lesson’s suggestion for this form.</span></p>
+      <p><Link className="button button--primary" to={trainAddress(made)}>Train on it</Link> <span className="intervene-caption">Opens Train with this dataset and tokeniser, seed {made.seed}, {formatCount(made.steps)} updates and a learning rate of {made.learning_rate} filled in; every other setting starts at Train’s default (the Tiny preset). The updates and learning rate are the lesson’s suggestion.</span></p>
       {triesSentence(made.tries, made.stuck_loss) && <p>{triesSentence(made.tries, made.stuck_loss)} Whether a run learnt shows in its validation loss on Train, and in how many written pairs pass below.</p>}
     </div>}
   </div>;
@@ -218,7 +220,7 @@ export function CopyingTask({ runId, pinned, overview, setPair, mapRunning }: {
   const shown = result && result.source.run_id === runId ? result : null;
   const deadline = overview?.limits.average_deadline_seconds ?? 240;
   return <div className="intervene-part">
-    <p>Each line of the <GlossaryTerm term="Copying task">copying task</GlossaryTerm>’s text is some different random letters, a bar, and the same letters again, so the second half can be predicted only from the first. In the fixed form every line has 8 letters; in the varying form 4 to 12, so the distance back to the letter to copy changes from line to line. The lab writes the text and the pairs, so a pair’s positions mean the same in every pair, and the checks still run on each one.</p>
+    <p>Each line of the <GlossaryTerm term="Copying task">copying task</GlossaryTerm>’s text is some different random letters, a bar, and the same letters again, so the second half can be predicted only from the first. Every line has 8 letters, so the letter to copy is always the same distance back. The lab writes the text and the pairs, so a pair’s positions mean the same in every pair, and the checks still run on each one.</p>
     <h3>Make the dataset</h3>
     <MakeDataset />
     <h3>On the saved model chosen above</h3>

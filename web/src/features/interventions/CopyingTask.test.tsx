@@ -60,6 +60,10 @@ it("makes the copying dataset, says what was made, focuses that line and links t
   expect(JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/copying-dataset"))![1]!.body))).toEqual({ form: "fixed", seed: 0 });
   expect(section().getByRole("link", { name: "Train on it" })).toHaveAttribute("href",
     `/train?dataset_id=${copying.dataset.dataset_id}&tokeniser_id=${copying.dataset.tokeniser_id}&steps=2000&learning_rate=0.001&seed=0`);
+  expect(section().getByText(/^In the lab’s own tries through Train, on the processor, these settings taught 5 of 5 runs to copy/)).toHaveTextContent(
+    /With Train’s default learning rate of 0\.003 instead, 3 of 9 learnt; the others kept a validation loss near 2\.94/);
+  // Only the fixed form is offered: the varying form has no measured settings yet.
+  expect(section().queryByRole("combobox", { name: "Form" })).toBeNull();
   expect(section().getByText(/a character tokeniser of 29 tokens/)).toBeInTheDocument();
   expectEveryControlExplained();
 });

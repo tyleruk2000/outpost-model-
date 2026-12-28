@@ -486,7 +486,7 @@ A reading that lines up with an answer, against an intervention that changes it.
 
 ### Copying task
 
-A text the lab writes for Swap one activation (`server/modellab/interventions/copying.py`): each of its 20,000 lines is some different random letters, a bar and the same letters again, so the second half can be predicted only from the first. The fixed form has 8 letters on every line; the varying form 4 to 12. Because the lab also writes the pairs of prompts, a position means the same in every pair and a map can be averaged over many pairs. The lab recognises a run trained on it from the run's own record of its dataset, and checks that text against the one it writes.
+A text the lab writes for Swap one activation (`server/modellab/interventions/copying.py`): each of its 20,000 lines is some different random letters, a bar and the same letters again, so the second half can be predicted only from the first. The page offers the fixed form, 8 letters on every line (the lab also writes a varying form of 4 to 12 letters, not yet offered because the lab has not yet measured settings that teach it). Because the lab also writes the pairs of prompts, each a newline and then the start of a line, a position means the same in every pair and a map can be averaged over many pairs. The lab recognises a run trained on it from the run's own record of its dataset, and checks that text against the one it writes.
 
 ### Linear probe
 
