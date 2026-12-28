@@ -28,9 +28,10 @@ const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", loca
  * log and its lines from the fixture. Returns every non-GET request the page sent, and
  * which of them reached the real server.
  */
-async function guard(page: Page, baseURL: string, { log = false, damaged = false } = {}) {
+async function guard(page: Page, baseURL: string, { log = false, damaged = false, experiments = false } = {}) {
   const origin = new URL(baseURL).origin;
-  const state = { sent: [] as string[], real: [] as string[], chats: [] as string[], elsewhere: [] as string[], anyPost: [] as string[] };
+  const state = { sent: [] as string[], real: [] as string[], chats: [] as string[], elsewhere: [] as string[], anyPost: [] as string[],
+    started: [] as unknown[], reads: 0 };
   const answers = [fixture.sends.miss, fixture.sends.hit, fixture.sends.one_space];
   // Every request the page makes, whatever its path: a POST anywhere is counted, not only under the routes faked below.
   page.on("request", req => { if (req.method() !== "GET") state.anyPost.push(`${req.method()} ${new URL(req.url()).pathname}`); });
@@ -58,6 +59,23 @@ async function guard(page: Page, baseURL: string, { log = false, damaged = false
     if (log && path === `${gw}/requests`) {
       const caller = url.searchParams.get("caller");
       return route.fulfill({ json: { ...fixture.requests, requests: lines.filter(l => !caller || l.caller === caller) } });
+    }
+    // With `experiments`, the kept records are the fixture's, and Start answers with a burst that is read once running, then the fixture's finished burst.
+    if (experiments && path === `${gw}/experiments` && method === "GET") return route.fulfill({ json: fixture.experiments_list });
+    if (experiments && path === `${gw}/experiments` && method === "POST") {
+      state.started.push(JSON.parse(req.postData() ?? "null"));
+      return route.fulfill({ status: 202, json: { ...fixture.experiments.burst, state: "running", summary: null, ended_at: null, steps: [] } });
+    }
+    const kept = experiments && Object.values(fixture.experiments as Record<string, { id: string }>).find(e => path === `${gw}/experiments/${e.id}`);
+    if (kept) {
+      const running = kept.id === fixture.experiments.burst.id && state.started.length > 0 && state.reads++ < 1;
+      return route.fulfill({ json: running ? { ...kept, state: "running", summary: null, ended_at: null, steps: [] } : kept });
+    }
+    if (experiments && path === gw) {
+      // The real overview with the fixture's route, so the Start buttons do not depend on what an earlier spec saved.
+      const response = await route.fetch();
+      const real = await response.json();
+      return route.fulfill({ response, json: { ...real, settings: fixture.overview.settings, experiment: null } });
     }
     if (damaged && path === gw) {
       const response = await route.fetch();
@@ -95,7 +113,7 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await page.goto("/agents/gateway");
   await expect(page.getByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "5. The request log" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "7. The request log" })).toBeVisible();
   await expect(page.getByText("Nothing sent from this tab yet")).toBeVisible();
   await expect(page.getByText("No requests yet: send one").or(page.getByRole("table", { name: /^The request log, newest first/ }))).toBeVisible();
   // Opening the tab sends nothing but GETs, and nothing polls: no request at all while it sits open.
@@ -142,6 +160,54 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await expect(page.getByLabel("The curl command", { exact: true })).toContainText(`${new URL(baseURL!).origin}/api/gateway/chat`);
   await expect(page.getByLabel("The curl command", { exact: true })).toContainText("-H 'content-type: application/json'");
   await fits(page);
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("experiments, what counts as the same and the cost: a burst started by keyboard, the bucket's level drawn and as a table, typed prices, and every kind's view fits", async ({ page, baseURL }) => {
+  const state = await guard(page, baseURL!, { log: true, experiments: true });
+  await page.goto("/agents/gateway");
+  await expect(page.getByRole("heading", { name: "5. Experiments" })).toBeVisible();
+  const newest = page.getByRole("article", { name: new RegExp(fixture.experiments.time_limit.id) });
+  await expect(newest).toContainText("This is an inference from two measured values, not a reading of Ollama’s state.");
+  await expect(page.getByRole("table", { name: /^What every request in the log cost/ })).toBeVisible();
+  // Nothing more is read while the tab sits open: the experiment shown is complete, so it is not read again.
+  let later = 0;
+  const count = () => { later += 1; };
+  page.on("request", count);
+  await page.waitForTimeout(2000);
+  page.off("request", count);
+  expect(later).toBe(0);
+  expect(state.anyPost).toEqual([]);
+
+  await page.getByRole("combobox", { name: "Questions in the burst", exact: true }).selectOption("4");
+  await press(page, "Start: a burst");
+  expect(state.started).toEqual([{ kind: "burst", size: 4 }]);
+  const burst = page.getByRole("article", { name: new RegExp(fixture.experiments.burst.id) });
+  await expect(burst).toContainText("3 let through, 5 refused", { timeout: 10_000 });
+  await expect(burst.getByRole("table", { name: "The bucket’s level, as a table", exact: true })).toBeVisible();
+  await expect(burst.getByText("Permits in caller burst’s bucket").first()).toBeAttached();
+  await fits(page);
+
+  for (const kind of ["cache", "fallback_time", "fallback_injected"] as const) {
+    const id: string = fixture.experiments[kind].id;
+    await press(page, `Show ${id}`);
+    await expect(page.getByRole("article", { name: new RegExp(id) })).toBeVisible();
+    await noPageOverflow(page, 390, `${kind} at 390 px`);
+  }
+  await expect(page.getByText(/^The lab refused this attempt itself, before sending it: no model was asked\. This is not a real failure/)).toBeVisible();
+
+  const cost = page.getByRole("table", { name: /^What every request in the log cost/ });
+  await page.getByRole("spinbutton", { name: "Price per million tokens read", exact: true }).fill("3");
+  await page.getByRole("spinbutton", { name: "Price per million tokens written", exact: true }).fill("15");
+  await expect(cost).toContainText("Type both prices and the date you read them to see this");
+  await page.getByLabel("The date you read the prices", { exact: true }).fill("2026-12-28");
+  await expect(cost.getByRole("columnheader", { name: /prices read 2026-12-28/ })).toBeVisible();
+  await expect(cost).not.toContainText("Type both prices");
+  await expect(page.getByText("No pair of sends yet", { exact: true })).toBeVisible();
+  await fits(page);
+  // The one POST was the Start; the prices went nowhere.
+  expect(state.anyPost).toEqual([`POST ${gw}/experiments`]);
+  expect(state.real).toEqual([]);
   expect(state.elsewhere).toEqual([]);
 });
 
