@@ -111,9 +111,9 @@ def read(call: plans.Call, text: str) -> dict:
 
 
 def _eligible(case_set: dict, source: list[dict], replies) -> tuple[list[dict], int]:
-    """The source run's scored replies that can be judged: one per key, still a result of the
-    set as it is now (`plan.current`: same case, prompt and expected answer), its text still
-    in the store. `source` lines carry their run's settings (`plan.with_run`)."""
+    """The source run's scored replies that can be judged: one per key, of a tuning case (never
+    a held-out one, phase 3), still a result of the set as it is now (`plan.current`: same
+    case, prompt and expected answer), its text still in the store. `source` lines carry their run's settings (`plan.with_run`)."""
     by_id = {c["id"]: c for c in case_set.get("cases") or [] if isinstance(c, dict) and "id" in c}
     prompts = {p["id"]: p for p in case_set.get("prompts") or [] if isinstance(p, dict) and "id" in p}
     found: dict[str, dict] = {}
@@ -129,6 +129,9 @@ def _eligible(case_set: dict, source: list[dict], replies) -> tuple[list[dict], 
             stale += 1
             continue
         case = by_id[line["case"]]
+        # A verdict on a held-out reply would be a look no counter sees.
+        if case.get("part") != "tuning" or plans.held_out_line(line, by_id):
+            continue
         entry = replies.get(line.get("key"))
         if entry is None:
             dropped += 1
@@ -153,6 +156,8 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies, 
     model = spec.get("model")
     if model not in digests:
         refusals.append(Refusal("model", f"{model} is not among the models Ollama listed; press Connect again"))
+    elif not digests[model]:
+        refusals.append(Refusal("model", plans.no_digest(model)))
     known = [p["id"] for p in judge_prompts if isinstance(p, dict)]
     chosen = spec.get("prompts", known)
     if not isinstance(chosen, list) or not chosen or len(set(map(str, chosen))) != len(chosen) \

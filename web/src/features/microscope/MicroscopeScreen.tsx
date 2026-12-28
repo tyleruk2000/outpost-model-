@@ -214,6 +214,7 @@ function ObservationError({ error, step, retry, reopen }: {
     <ErrorState error={error} retry={busy || needsReopen ? undefined : retry} />
     {busy && <div className="microscope-reopen">
       <p>The earlier read can finish after you leave its view. Try the same saved selection again in a moment.</p>
+      <p>A patching map on <Link to="/intervene">Swap one activation</Link> holds the same slot until it finishes, stops, or passes its time limit of 75 seconds.</p>
       <Explained action="microscope.saved.retry">
         {control => <button {...control} className="button button--small" type="button" onClick={retry}>Try selected save again</button>}
       </Explained>

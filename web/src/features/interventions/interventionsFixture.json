@@ -1,0 +1,2058 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_interventions_fixture.py) through its real routes, on a GPT trained in the tests: 2 layers, 2 heads, 32 wide, a character tokeniser, 40 updates on the tests' authored text, CPU. The pair is “ab cab a” and “ab cab c”. Every margin, share and time is what the code computed on the machine that made this file, under whatever else it was doing; none is a figure about a real model. Remake it with MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1.",
+ "real_model": false,
+ "overview_empty": {
+  "limits": {
+   "min_positions": 2,
+   "max_positions": 32,
+   "told_apart": 1.0,
+   "many_changes": 3,
+   "max_runs": 2048,
+   "max_multiply_adds": 400000000000,
+   "max_archive_bytes": 100663296,
+   "deadline_seconds": 75.0,
+   "check_deadline_seconds": 15.0,
+   "ready_seconds": 120.0,
+   "differs": 0.05,
+   "does_not_matter": 0.05,
+   "max_reverse_cells": 2,
+   "max_prompt_characters": 4000
+  },
+  "kept": {
+   "maps": 0,
+   "bytes": 0,
+   "max_maps": 100,
+   "max_bytes": 26214400,
+   "max_map_bytes": 262144
+  },
+  "busy": false
+ },
+ "check": {
+  "source": {
+   "run_id": "7a4ef74853bf",
+   "step": 40,
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+   "format": "checkpoint"
+  },
+  "architecture": {
+   "vocab_size": 6,
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 32,
+   "block_size": 32,
+   "dropout": 0.0,
+   "use_position": true,
+   "use_causal_mask": true,
+   "use_residual": true,
+   "use_layer_norm": true,
+   "use_mlp": true,
+   "tie_weights": true,
+   "head_size": 16,
+   "parameter_count": 26688,
+   "parameter_bytes": 106752
+  },
+  "tokeniser": {
+   "type": "char",
+   "sha256": "6e92233398edf3ec496908e6cc223bb37b24ccbc4ba859981a16668dbd975f68"
+  },
+  "prompts": {
+   "clean": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     3
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "a"
+    ]
+   },
+   "corrupted": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     5
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "c"
+    ]
+   },
+   "changed": [
+    7
+   ]
+  },
+  "usable": true,
+  "checks": [
+   {
+    "name": "same_length",
+    "outcome": "passed",
+    "message": "Both prompts are 8 tokens.",
+    "numbers": {
+     "clean": 8,
+     "corrupted": 8
+    },
+    "explanation": null
+   },
+   {
+    "name": "within_limit",
+    "outcome": "passed",
+    "message": "8 tokens, within the limit of 32.",
+    "numbers": {
+     "tokens": 8,
+     "limit": 32
+    },
+    "explanation": null
+   },
+   {
+    "name": "something_changed",
+    "outcome": "passed",
+    "message": "Changed at position 7.",
+    "numbers": {
+     "changed": 1,
+     "positions": [
+      7
+     ]
+    },
+    "explanation": null
+   },
+   {
+    "name": "one_fact",
+    "outcome": "passed",
+    "message": "1 token changed.",
+    "numbers": {
+     "changed": 1,
+     "limit": 3
+    },
+    "explanation": null
+   },
+   {
+    "name": "two_answers",
+    "outcome": "passed",
+    "message": "Clean answer “b”, corrupted answer “a”.",
+    "numbers": {
+     "clean": 4,
+     "corrupted": 3
+    },
+    "explanation": null
+   },
+   {
+    "name": "clean_right",
+    "outcome": "passed",
+    "message": "The clean answer is the model's top token after the clean prompt.",
+    "numbers": {
+     "rank": 1
+    },
+    "explanation": null
+   },
+   {
+    "name": "told_apart",
+    "outcome": "passed",
+    "message": "The two runs differ by 19.090 in the margin between the answers.",
+    "numbers": {
+     "clean_margin": 9.822171211242676,
+     "corrupted_margin": -9.2677583694458,
+     "gap": 19.089929580688477,
+     "threshold": 1.0
+    },
+    "explanation": "A gap of 1.0 between the two margins means the ratio of the two answers' probabilities changes by at least a factor of e (about 2.7) between the prompts."
+   },
+   {
+    "name": "corrupted_prefers",
+    "outcome": "passed",
+    "message": "The corrupted answer is the model's top token after the corrupted prompt.",
+    "numbers": {
+     "rank": 1
+    },
+    "explanation": null
+   }
+  ],
+  "answers": {
+   "ids": [
+    4,
+    3
+   ],
+   "pieces": [
+    "b",
+    "a"
+   ],
+   "chosen_by_model": [
+    true,
+    true
+   ]
+  },
+  "margins": {
+   "clean": 9.822171211242676,
+   "corrupted": -9.2677583694458,
+   "gap": 19.089929580688477
+  },
+  "top": [
+   "b",
+   "a"
+  ],
+  "plan": {
+   "runs": 102,
+   "multiply_adds": 21046272,
+   "max_runs": 2048,
+   "max_multiply_adds": 400000000000,
+   "estimate": null
+  }
+ },
+ "check_refused": {
+  "source": {
+   "run_id": "7a4ef74853bf",
+   "step": 40,
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+   "format": "checkpoint"
+  },
+  "architecture": {
+   "vocab_size": 6,
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 32,
+   "block_size": 32,
+   "dropout": 0.0,
+   "use_position": true,
+   "use_causal_mask": true,
+   "use_residual": true,
+   "use_layer_norm": true,
+   "use_mlp": true,
+   "tie_weights": true,
+   "head_size": 16,
+   "parameter_count": 26688,
+   "parameter_bytes": 106752
+  },
+  "tokeniser": {
+   "type": "char",
+   "sha256": "6e92233398edf3ec496908e6cc223bb37b24ccbc4ba859981a16668dbd975f68"
+  },
+  "prompts": {
+   "clean": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     3
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "a"
+    ]
+   },
+   "corrupted": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     3,
+     3
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "a",
+     "a"
+    ]
+   },
+   "changed": []
+  },
+  "usable": false,
+  "checks": [
+   {
+    "name": "same_length",
+    "outcome": "failed",
+    "message": "The clean prompt is 8 tokens and the corrupted one 9. A patch copies a vector from one position to the same position, so the two must line up token for token.",
+    "numbers": {
+     "clean": 8,
+     "corrupted": 9,
+     "first_difference": 8
+    },
+    "explanation": null
+   },
+   {
+    "name": "within_limit",
+    "outcome": "passed",
+    "message": "9 tokens, within the limit of 32.",
+    "numbers": {
+     "tokens": 9,
+     "limit": 32
+    },
+    "explanation": null
+   },
+   {
+    "name": "something_changed",
+    "outcome": "not_run",
+    "message": "Not checked, because an earlier check failed.",
+    "numbers": {},
+    "explanation": null
+   },
+   {
+    "name": "one_fact",
+    "outcome": "not_run",
+    "message": "Not checked, because an earlier check failed.",
+    "numbers": {},
+    "explanation": null
+   },
+   {
+    "name": "two_answers",
+    "outcome": "passed",
+    "message": "Each answer is one token.",
+    "numbers": {},
+    "explanation": null
+   }
+  ]
+ },
+ "suggest": {
+  "source": {
+   "run_id": "7a4ef74853bf",
+   "step": 40,
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+   "format": "checkpoint"
+  },
+  "architecture": {
+   "vocab_size": 6,
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 32,
+   "block_size": 32,
+   "dropout": 0.0,
+   "use_position": true,
+   "use_causal_mask": true,
+   "use_residual": true,
+   "use_layer_norm": true,
+   "use_mlp": true,
+   "tie_weights": true,
+   "head_size": 16,
+   "parameter_count": 26688,
+   "parameter_bytes": 106752
+  },
+  "tokeniser": {
+   "type": "char",
+   "sha256": "6e92233398edf3ec496908e6cc223bb37b24ccbc4ba859981a16668dbd975f68"
+  },
+  "prompts": {
+   "clean": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     3
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "a"
+    ]
+   }
+  },
+  "checks": [
+   {
+    "name": "within_limit",
+    "outcome": "passed",
+    "message": "8 tokens, within the limit of 32.",
+    "numbers": {
+     "tokens": 8,
+     "limit": 32
+    },
+    "explanation": null
+   }
+  ],
+  "suggestion": {
+   "tried": 35,
+   "changed_top": 5,
+   "largest_gap": 31.347991943359375,
+   "best": {
+    "text": "ab cab  ",
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     2
+    ],
+    "position": 7,
+    "answers": {
+     "ids": [
+      4,
+      5
+     ],
+     "pieces": [
+      "b",
+      "c"
+     ]
+    },
+    "gap": 31.347994804382324
+   },
+   "candidates": 20,
+   "threshold": 1.0,
+   "seconds": 0.2653756248764694,
+   "threads": 6
+  }
+ },
+ "job_running": {
+  "ticket": "fixture-ticket-job_running",
+  "state": "running",
+  "stage": "residual stream",
+  "done": 0,
+  "total": 92,
+  "elapsed_seconds": 0.27428341610357165,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": true
+ },
+ "job_busy": {
+  "error": {
+   "code": "intervention_busy",
+   "message": "A patching map is already running in this lab.",
+   "hint": "Wait for it to finish, or stop it, then try again."
+  }
+ },
+ "job_ready": {
+  "ticket": "fixture-ticket-job_ready",
+  "state": "ready",
+  "stage": "one head by position",
+  "done": 92,
+  "total": 92,
+  "elapsed_seconds": 1.289545999839902,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 119.96938624978065,
+  "result": {
+   "source": {
+    "run_id": "7a4ef74853bf",
+    "step": 40,
+    "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+    "format": "checkpoint"
+   },
+   "architecture": {
+    "vocab_size": 6,
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 32,
+    "block_size": 32,
+    "dropout": 0.0,
+    "use_position": true,
+    "use_causal_mask": true,
+    "use_residual": true,
+    "use_layer_norm": true,
+    "use_mlp": true,
+    "tie_weights": true,
+    "head_size": 16,
+    "parameter_count": 26688,
+    "parameter_bytes": 106752
+   },
+   "tokeniser": {
+    "type": "char",
+    "sha256": "6e92233398edf3ec496908e6cc223bb37b24ccbc4ba859981a16668dbd975f68"
+   },
+   "prompts": {
+    "clean": {
+     "ids": [
+      3,
+      4,
+      2,
+      5,
+      3,
+      4,
+      2,
+      3
+     ],
+     "pieces": [
+      "a",
+      "b",
+      " ",
+      "c",
+      "a",
+      "b",
+      " ",
+      "a"
+     ]
+    },
+    "corrupted": {
+     "ids": [
+      3,
+      4,
+      2,
+      5,
+      3,
+      4,
+      2,
+      5
+     ],
+     "pieces": [
+      "a",
+      "b",
+      " ",
+      "c",
+      "a",
+      "b",
+      " ",
+      "c"
+     ]
+    },
+    "changed": [
+     7
+    ]
+   },
+   "usable": true,
+   "checks": [
+    {
+     "name": "same_length",
+     "outcome": "passed",
+     "message": "Both prompts are 8 tokens.",
+     "numbers": {
+      "clean": 8,
+      "corrupted": 8
+     },
+     "explanation": null
+    },
+    {
+     "name": "within_limit",
+     "outcome": "passed",
+     "message": "8 tokens, within the limit of 32.",
+     "numbers": {
+      "tokens": 8,
+      "limit": 32
+     },
+     "explanation": null
+    },
+    {
+     "name": "something_changed",
+     "outcome": "passed",
+     "message": "Changed at position 7.",
+     "numbers": {
+      "changed": 1,
+      "positions": [
+       7
+      ]
+     },
+     "explanation": null
+    },
+    {
+     "name": "one_fact",
+     "outcome": "passed",
+     "message": "1 token changed.",
+     "numbers": {
+      "changed": 1,
+      "limit": 3
+     },
+     "explanation": null
+    },
+    {
+     "name": "two_answers",
+     "outcome": "passed",
+     "message": "Clean answer “b”, corrupted answer “a”.",
+     "numbers": {
+      "clean": 4,
+      "corrupted": 3
+     },
+     "explanation": null
+    },
+    {
+     "name": "clean_right",
+     "outcome": "passed",
+     "message": "The clean answer is the model's top token after the clean prompt.",
+     "numbers": {
+      "rank": 1
+     },
+     "explanation": null
+    },
+    {
+     "name": "told_apart",
+     "outcome": "passed",
+     "message": "The two runs differ by 19.090 in the margin between the answers.",
+     "numbers": {
+      "clean_margin": 9.822171211242676,
+      "corrupted_margin": -9.2677583694458,
+      "gap": 19.089929580688477,
+      "threshold": 1.0
+     },
+     "explanation": "A gap of 1.0 between the two margins means the ratio of the two answers' probabilities changes by at least a factor of e (about 2.7) between the prompts."
+    },
+    {
+     "name": "corrupted_prefers",
+     "outcome": "passed",
+     "message": "The corrupted answer is the model's top token after the corrupted prompt.",
+     "numbers": {
+      "rank": 1
+     },
+     "explanation": null
+    }
+   ],
+   "answers": {
+    "ids": [
+     4,
+     3
+    ],
+    "pieces": [
+     "b",
+     "a"
+    ],
+    "chosen_by_model": [
+     true,
+     true
+    ]
+   },
+   "margins": {
+    "clean": 9.822171211242676,
+    "corrupted": -9.2677583694458,
+    "gap": 19.089929580688477
+   },
+   "top": [
+    "b",
+    "a"
+   ],
+   "plan": {
+    "runs": 102,
+    "multiply_adds": 21046272,
+    "max_runs": 2048,
+    "max_multiply_adds": 400000000000
+   },
+   "maps": {
+    "resid": {
+     "kind": "resid",
+     "rows": [
+      "after embeddings",
+      "after block 0",
+      "after block 1"
+     ],
+     "columns": [
+      "a",
+      "b",
+      " ",
+      "c",
+      "a",
+      "b",
+      " ",
+      "c"
+     ],
+     "margins": [
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       9.82217025756836
+      ],
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.267757415771484,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       9.822169303894043
+      ],
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       9.822171211242676
+      ]
+     ],
+     "restored": [
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.9999999500430679
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       4.9956932128811755e-08,
+       0.0,
+       0.0,
+       0.0,
+       0.9999999000861357
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0
+      ]
+     ],
+     "flips": [
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       true
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       true
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       true
+      ]
+     ]
+    },
+    "outputs": {
+     "kind": "outputs",
+     "rows": [
+      "attention, block 0",
+      "MLP, block 0",
+      "attention, block 1",
+      "MLP, block 1"
+     ],
+     "columns": [
+      "a",
+      "b",
+      " ",
+      "c",
+      "a",
+      "b",
+      " ",
+      "c"
+     ],
+     "margins": [
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.267757415771484,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.505297660827637
+      ],
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.267757415771484,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       9.976337432861328
+      ],
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -7.137999534606934
+      ],
+      [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -5.99937629699707
+      ]
+     ],
+     "restored": [
+      [
+       0.0,
+       0.0,
+       0.0,
+       4.9956932128811755e-08,
+       0.0,
+       0.0,
+       0.0,
+       -0.012443172740780174
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       4.9956932128811755e-08,
+       0.0,
+       0.0,
+       0.0,
+       1.0080757878632831
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.1115645202271122
+      ],
+      [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.17120975007446082
+      ]
+     ],
+     "flips": [
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       true
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ],
+      [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     ]
+    },
+    "heads": {
+     "kind": "heads",
+     "rows": [
+      "block 0",
+      "block 1"
+     ],
+     "columns": [
+      "head 0",
+      "head 1"
+     ],
+     "margins": [
+      [
+       -9.520479202270508,
+       -9.236178398132324
+      ],
+      [
+       -7.137929916381836,
+       -9.26790714263916
+      ]
+     ],
+     "restored": [
+      [
+       -0.013238437143338729,
+       0.0016542738505134723
+      ],
+      [
+       0.11156816708315762,
+       -7.793281412094633e-06
+      ]
+     ],
+     "flips": [
+      [
+       false,
+       false
+      ],
+      [
+       false,
+       false
+      ]
+     ]
+    },
+    "head_by_position": [
+     {
+      "layer": 0,
+      "head": 0,
+      "margins": [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.267757415771484,
+       -9.2677583694458,
+       -9.520479202270508
+      ],
+      "restored": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       4.9956932128811755e-08,
+       0.0,
+       -0.013238437143338729
+      ],
+      "flips": [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     },
+     {
+      "layer": 0,
+      "head": 1,
+      "margins": [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.267757415771484,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.236178398132324
+      ],
+      "restored": [
+       0.0,
+       0.0,
+       0.0,
+       4.9956932128811755e-08,
+       0.0,
+       0.0,
+       0.0,
+       0.0016542738505134723
+      ],
+      "flips": [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     },
+     {
+      "layer": 1,
+      "head": 0,
+      "margins": [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -7.137929916381836
+      ],
+      "restored": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.11156816708315762
+      ],
+      "flips": [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     },
+     {
+      "layer": 1,
+      "head": 1,
+      "margins": [
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.2677583694458,
+       -9.26790714263916
+      ],
+      "restored": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       -7.793281412094633e-06
+      ],
+      "flips": [
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     }
+    ]
+   },
+   "readings": {
+    "resid_difference": [
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.180202489989116
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.6841121635992529
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.5418804037769993
+     ]
+    ],
+    "head_difference": [
+     [
+      0.1714180472964611,
+      0.23690744557945395
+     ],
+     [
+      0.806612609676539,
+      0.00015130966177159816
+     ]
+    ]
+   },
+   "reverse": [],
+   "ablations": [
+    {
+     "layer": 0,
+     "head": 0,
+     "zero": 10.256619453430176,
+     "mean": 10.301395416259766
+    },
+    {
+     "layer": 0,
+     "head": 1,
+     "zero": 9.760486602783203,
+     "mean": 9.848408699035645
+    },
+    {
+     "layer": 1,
+     "head": 0,
+     "zero": 10.711843490600586,
+     "mean": 10.529792785644531
+    },
+    {
+     "layer": 1,
+     "head": 1,
+     "zero": 11.032686233520508,
+     "mean": 10.419331550598145
+    }
+   ],
+   "conditions": {
+    "threads": 6,
+    "load_before": 75.92919921875,
+    "load_after": 75.92919921875,
+    "seconds": 1.1557398750446737,
+    "torch": "2.15.0",
+    "training_running": {
+     "at_start": false,
+     "at_end": false
+    }
+   }
+  }
+ },
+ "saved": {
+  "id": "7518870ee7c94f459d9576e3d47c1cc7",
+  "made_at": "2026-12-28T05:28:51.777+00:00",
+  "private": false,
+  "run_id": "7a4ef74853bf",
+  "step": 40,
+  "format": "checkpoint",
+  "positions": 8,
+  "gap": 19.089929580688477,
+  "disk_bytes": 7065
+ },
+ "job_saved": {
+  "ticket": "fixture-ticket-job_saved",
+  "state": "saved",
+  "stage": "one head by position",
+  "done": 92,
+  "total": 92,
+  "elapsed_seconds": 1.289545999839902,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 119.86522308411077,
+  "record": {
+   "id": "7518870ee7c94f459d9576e3d47c1cc7",
+   "made_at": "2026-12-28T05:28:51.777+00:00",
+   "private": false,
+   "run_id": "7a4ef74853bf",
+   "step": 40,
+   "format": "checkpoint",
+   "positions": 8,
+   "gap": 19.089929580688477,
+   "disk_bytes": 7065
+  }
+ },
+ "records": {
+  "maps": [
+   {
+    "id": "7518870ee7c94f459d9576e3d47c1cc7",
+    "made_at": "2026-12-28T05:28:51.777+00:00",
+    "private": false,
+    "run_id": "7a4ef74853bf",
+    "step": 40,
+    "format": "checkpoint",
+    "positions": 8,
+    "gap": 19.089929580688477,
+    "disk_bytes": 7065
+   }
+  ],
+  "kept": {
+   "maps": 1,
+   "bytes": 7065,
+   "max_maps": 100,
+   "max_bytes": 26214400,
+   "max_map_bytes": 262144
+  }
+ },
+ "record": {
+  "ablations": [
+   {
+    "head": 0,
+    "layer": 0,
+    "mean": 10.301395416259766,
+    "zero": 10.256619453430176
+   },
+   {
+    "head": 1,
+    "layer": 0,
+    "mean": 9.848408699035645,
+    "zero": 9.760486602783203
+   },
+   {
+    "head": 0,
+    "layer": 1,
+    "mean": 10.529792785644531,
+    "zero": 10.711843490600586
+   },
+   {
+    "head": 1,
+    "layer": 1,
+    "mean": 10.419331550598145,
+    "zero": 11.032686233520508
+   }
+  ],
+  "answers": {
+   "chosen_by_model": [
+    true,
+    true
+   ],
+   "ids": [
+    4,
+    3
+   ],
+   "pieces": [
+    "b",
+    "a"
+   ]
+  },
+  "architecture": {
+   "block_size": 32,
+   "dropout": 0.0,
+   "head_size": 16,
+   "n_embd": 32,
+   "n_head": 2,
+   "n_layer": 2,
+   "parameter_bytes": 106752,
+   "parameter_count": 26688,
+   "tie_weights": true,
+   "use_causal_mask": true,
+   "use_layer_norm": true,
+   "use_mlp": true,
+   "use_position": true,
+   "use_residual": true,
+   "vocab_size": 6
+  },
+  "checks": [
+   {
+    "explanation": null,
+    "message": "Both prompts are 8 tokens.",
+    "name": "same_length",
+    "numbers": {
+     "clean": 8,
+     "corrupted": 8
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "8 tokens, within the limit of 32.",
+    "name": "within_limit",
+    "numbers": {
+     "limit": 32,
+     "tokens": 8
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "Changed at position 7.",
+    "name": "something_changed",
+    "numbers": {
+     "changed": 1,
+     "positions": [
+      7
+     ]
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "1 token changed.",
+    "name": "one_fact",
+    "numbers": {
+     "changed": 1,
+     "limit": 3
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "Clean answer “b”, corrupted answer “a”.",
+    "name": "two_answers",
+    "numbers": {
+     "clean": 4,
+     "corrupted": 3
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "The clean answer is the model's top token after the clean prompt.",
+    "name": "clean_right",
+    "numbers": {
+     "rank": 1
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": "A gap of 1.0 between the two margins means the ratio of the two answers' probabilities changes by at least a factor of e (about 2.7) between the prompts.",
+    "message": "The two runs differ by 19.090 in the margin between the answers.",
+    "name": "told_apart",
+    "numbers": {
+     "clean_margin": 9.822171211242676,
+     "corrupted_margin": -9.2677583694458,
+     "gap": 19.089929580688477,
+     "threshold": 1.0
+    },
+    "outcome": "passed"
+   },
+   {
+    "explanation": null,
+    "message": "The corrupted answer is the model's top token after the corrupted prompt.",
+    "name": "corrupted_prefers",
+    "numbers": {
+     "rank": 1
+    },
+    "outcome": "passed"
+   }
+  ],
+  "conditions": {
+   "load_after": 75.92919921875,
+   "load_before": 75.92919921875,
+   "seconds": 1.1557398750446737,
+   "threads": 6,
+   "torch": "2.15.0",
+   "training_running": {
+    "at_end": false,
+    "at_start": false
+   }
+  },
+  "id": "7518870ee7c94f459d9576e3d47c1cc7",
+  "made_at": "2026-12-28T05:28:51.777+00:00",
+  "maps": {
+   "head_by_position": [
+    {
+     "flips": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "head": 0,
+     "layer": 0,
+     "margins": [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.267757415771484,
+      -9.2677583694458,
+      -9.520479202270508
+     ],
+     "restored": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      4.9956932128811755e-08,
+      0.0,
+      -0.013238437143338729
+     ]
+    },
+    {
+     "flips": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "head": 1,
+     "layer": 0,
+     "margins": [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.267757415771484,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.236178398132324
+     ],
+     "restored": [
+      0.0,
+      0.0,
+      0.0,
+      4.9956932128811755e-08,
+      0.0,
+      0.0,
+      0.0,
+      0.0016542738505134723
+     ]
+    },
+    {
+     "flips": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "head": 0,
+     "layer": 1,
+     "margins": [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -7.137929916381836
+     ],
+     "restored": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.11156816708315762
+     ]
+    },
+    {
+     "flips": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "head": 1,
+     "layer": 1,
+     "margins": [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.26790714263916
+     ],
+     "restored": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -7.793281412094633e-06
+     ]
+    }
+   ],
+   "heads": {
+    "columns": [
+     "head 0",
+     "head 1"
+    ],
+    "flips": [
+     [
+      false,
+      false
+     ],
+     [
+      false,
+      false
+     ]
+    ],
+    "kind": "heads",
+    "margins": [
+     [
+      -9.520479202270508,
+      -9.236178398132324
+     ],
+     [
+      -7.137929916381836,
+      -9.26790714263916
+     ]
+    ],
+    "restored": [
+     [
+      -0.013238437143338729,
+      0.0016542738505134723
+     ],
+     [
+      0.11156816708315762,
+      -7.793281412094633e-06
+     ]
+    ],
+    "rows": [
+     "block 0",
+     "block 1"
+    ]
+   },
+   "outputs": {
+    "columns": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "c"
+    ],
+    "flips": [
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    ],
+    "kind": "outputs",
+    "margins": [
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.267757415771484,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.505297660827637
+     ],
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.267757415771484,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      9.976337432861328
+     ],
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -7.137999534606934
+     ],
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -5.99937629699707
+     ]
+    ],
+    "restored": [
+     [
+      0.0,
+      0.0,
+      0.0,
+      4.9956932128811755e-08,
+      0.0,
+      0.0,
+      0.0,
+      -0.012443172740780174
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      4.9956932128811755e-08,
+      0.0,
+      0.0,
+      0.0,
+      1.0080757878632831
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.1115645202271122
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.17120975007446082
+     ]
+    ],
+    "rows": [
+     "attention, block 0",
+     "MLP, block 0",
+     "attention, block 1",
+     "MLP, block 1"
+    ]
+   },
+   "resid": {
+    "columns": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "c"
+    ],
+    "flips": [
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+     ],
+     [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+     ]
+    ],
+    "kind": "resid",
+    "margins": [
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      9.82217025756836
+     ],
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.267757415771484,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      9.822169303894043
+     ],
+     [
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      -9.2677583694458,
+      9.822171211242676
+     ]
+    ],
+    "restored": [
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.9999999500430679
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      4.9956932128811755e-08,
+      0.0,
+      0.0,
+      0.0,
+      0.9999999000861357
+     ],
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rows": [
+     "after embeddings",
+     "after block 0",
+     "after block 1"
+    ]
+   }
+  },
+  "margins": {
+   "clean": 9.822171211242676,
+   "corrupted": -9.2677583694458,
+   "gap": 19.089929580688477
+  },
+  "plan": {
+   "max_multiply_adds": 400000000000,
+   "max_runs": 2048,
+   "multiply_adds": 21046272,
+   "runs": 102
+  },
+  "private": false,
+  "prompts": {
+   "changed": [
+    7
+   ],
+   "clean": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     3
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "a"
+    ]
+   },
+   "corrupted": {
+    "ids": [
+     3,
+     4,
+     2,
+     5,
+     3,
+     4,
+     2,
+     5
+    ],
+    "pieces": [
+     "a",
+     "b",
+     " ",
+     "c",
+     "a",
+     "b",
+     " ",
+     "c"
+    ]
+   }
+  },
+  "readings": {
+   "head_difference": [
+    [
+     0.1714180472964611,
+     0.23690744557945395
+    ],
+    [
+     0.806612609676539,
+     0.00015130966177159816
+    ]
+   ],
+   "resid_difference": [
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.180202489989116
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.6841121635992529
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.5418804037769993
+    ]
+   ]
+  },
+  "reverse": [],
+  "source": {
+   "format": "checkpoint",
+   "private": false,
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+   "run_id": "7a4ef74853bf",
+   "step": 40
+  },
+  "tokeniser": {
+   "sha256": "6e92233398edf3ec496908e6cc223bb37b24ccbc4ba859981a16668dbd975f68",
+   "type": "char"
+  },
+  "top": [
+   "b",
+   "a"
+  ],
+  "usable": true,
+  "version": 1,
+  "digest": "1d1d81ed0753687bfc2c56700deac9217750e4dc9ffc367b6193f115e9e410fa"
+ },
+ "storage": [
+  {
+   "id": "7518870ee7c94f459d9576e3d47c1cc7",
+   "name": "Patching map of run 7a4ef74853bf step 40, 8 positions, 2026-12-28 05:28",
+   "bytes": 7065,
+   "used_by": []
+  }
+ ],
+ "overview_kept": {
+  "limits": {
+   "min_positions": 2,
+   "max_positions": 32,
+   "told_apart": 1.0,
+   "many_changes": 3,
+   "max_runs": 2048,
+   "max_multiply_adds": 400000000000,
+   "max_archive_bytes": 100663296,
+   "deadline_seconds": 75.0,
+   "check_deadline_seconds": 15.0,
+   "ready_seconds": 120.0,
+   "differs": 0.05,
+   "does_not_matter": 0.05,
+   "max_reverse_cells": 2,
+   "max_prompt_characters": 4000
+  },
+  "kept": {
+   "maps": 1,
+   "bytes": 7065,
+   "max_maps": 100,
+   "max_bytes": 26214400,
+   "max_map_bytes": 262144
+  },
+  "busy": false
+ },
+ "job_stopping": {
+  "ticket": "fixture-ticket-job_stopping",
+  "state": "stopping",
+  "stage": "residual stream",
+  "done": 0,
+  "total": 92,
+  "elapsed_seconds": 0.1577847497537732,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": true
+ },
+ "job_stopped": {
+  "ticket": "fixture-ticket-job_stopped",
+  "state": "stopped",
+  "stage": "residual stream",
+  "done": 0,
+  "total": 92,
+  "elapsed_seconds": 0.16152887511998415,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 119.99617333430797
+ },
+ "job_not_found": {
+  "error": {
+   "code": "intervention_job_not_found",
+   "message": "This patching job is not kept here. A finished map is kept for 2 minutes, or until a newer job starts, and no job survives a restart of the lab.",
+   "hint": "Patch again."
+  }
+ },
+ "job_timed_out": {
+  "ticket": "fixture-ticket-job_timed_out",
+  "state": "timed_out",
+  "stage": "residual stream",
+  "done": 0,
+  "total": 92,
+  "elapsed_seconds": 76.0,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 120.0,
+  "load_at_end": 73.2919921875,
+  "cores": 12,
+  "error": {
+   "code": "intervention_timeout",
+   "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. Nothing was kept. When it stopped, the computer's load average was 73.3 on 12 cores. That is more work waiting to run than the computer has cores, so the map shared them with other work.",
+   "hint": "Patch again when the computer is less busy, or use a shorter pair or a smaller saved model."
+  }
+ },
+ "job_failed": {
+  "ticket": "fixture-ticket-job_failed",
+  "state": "failed",
+  "stage": "one head by position",
+  "done": 92,
+  "total": 92,
+  "elapsed_seconds": 0.6030238340608776,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 119.98345254221931,
+  "error": {
+   "code": "intervention_failed",
+   "message": "The patching map could not be finished.",
+   "hint": "Try again with the same save, or choose another saved step."
+  }
+ }
+}

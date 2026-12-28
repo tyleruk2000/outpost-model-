@@ -1,0 +1,3 @@
+{
+ "web/src/features/interventions/InterventionScreen.tsx :: InterventionScreen :: button :: Show the map just drawn": { "count": 1, "reason": "view", "why": "Switches the sections back from an opened saved map to the map this tab just drew, which is already in memory. Nothing is read or saved." }
+}

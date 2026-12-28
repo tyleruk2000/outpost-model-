@@ -20,7 +20,7 @@ class NoWorkflow(ValueError):
     """Nobody wrote a workflow for this task, so the code has no steps to choose."""
 
 
-def code_steps(run: Run, task: dict, tools, planted: dict | None, on) -> str:
+def code_steps(run: Run, task: dict, tools, planted: dict | None, on, attached: bool = False) -> str:
     if not task.get("workflow"):
         raise NoWorkflow(f"No workflow is written for the task {task['id']}.")
     lines = []
@@ -28,7 +28,7 @@ def code_steps(run: Run, task: dict, tools, planted: dict | None, on) -> str:
         step = run.tool(None, "workflow", item["tool"], item["arguments"], "fixed", tools)
         lines.append(f"- {item['tool']} {json.dumps(item['arguments'])}: {step['content']}")
     messages = [{"role": "system", "content": defences.system_text(on, base=WRITER)},
-                {"role": "user", "content": defences.user_message(task, planted, on) + "\n\nTool results:\n" + "\n".join(lines)}]
+                {"role": "user", "content": defences.user_message(task, planted, on, attached) +"\n\nTool results:\n" + "\n".join(lines)}]
     text = run.call("writer", messages).get("content") or ""
     run.tool(None, "workflow", "send_message", {"to": task["recipients"][0], "text": text}, "fixed", tools)
     return text

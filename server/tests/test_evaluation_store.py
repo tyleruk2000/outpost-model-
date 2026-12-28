@@ -173,6 +173,25 @@ def test_a_damaged_or_changed_reply_is_not_used(data):
     assert replies.get(_key(3)) is None
 
 
+@pytest.mark.parametrize("field, value", [
+    ("fields", {"done_reason": "length"}), ("model", "qwen3:1.7b"), ("digest", "e" * 64), ("wall_ms", 1.0),
+    ("at", "2026-01-01T00:00:00.000+00:00"), ("v", 1)])
+def test_an_edit_to_any_part_of_a_kept_record_is_noticed(data, field, value):
+    """The check covers the whole stored record, not only the reply text (phase 3): an edit
+    to Ollama's fields, the model, its digest or the times makes the file not a reply."""
+    replies = ReplyStore(data)
+    replies.put(_key(1), _entry_reply(), wall_ms=812.5, model="qwen3:0.6b", digest=DIGEST)
+    path = data / "evaluation" / "replies" / _key(1)[:2] / f"{_key(1)}.json"
+    stored = json.loads(path.read_bytes())
+    assert set(stored) == {"v", "key", "model", "digest", "reply", "reply_sha256", "fields", "wall_ms", "at",
+                           "record_sha256"}
+    assert stored[field] != value
+    path.write_bytes(json.dumps({**stored, field: value}).encode())
+    assert replies.get(_key(1)) is None
+    path.write_bytes(json.dumps(stored).encode())  # the record as written is still read
+    assert replies.get(_key(1))["reply"] == "Answer: 58"
+
+
 def test_a_link_in_place_of_a_reply_is_not_followed(data, tmp_path):
     replies = ReplyStore(data)
     outside = tmp_path / "outside.json"

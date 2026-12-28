@@ -232,6 +232,37 @@ def value_position(positions: list, content: str) -> int | None:
     return None
 
 
+def read_reply(query: str, temperature: float, body: bytes, received: bytes, status: int, lab_ms: float) -> Call:
+    """A labelling call from the exact bytes sent and received: the hard label, its position and the reading there.
+
+    Used by `Teacher.label` as each reply arrives, and by the funnel on the replies a
+    generation job journalled, so a set is cleaned again from its record without a call."""
+    if status != 200:
+        raise _refused(received, status)
+    try:
+        data = whole_characters(json.loads(received))
+    except (ValueError, RecursionError, UnicodeDecodeError):
+        raise reply_error() from None
+    if not isinstance(data, dict) or not isinstance(data.get("message"), dict):
+        raise reply_error()
+    if data.get("error"):
+        raise _refused(received, status)
+    content = data["message"].get("content")
+    if not isinstance(content, str):
+        raise reply_error()
+    positions = data.get("logprobs")
+    first = positions[0] if isinstance(positions, list) and positions and isinstance(positions[0], dict) else None
+    label = hard_label(content)
+    position = value_position(positions, content) if label is not None and first is not None else None
+    answer = positions[position] if position is not None else None
+    if answer is not None and not isinstance(answer, dict):
+        raise reply_error()
+    return Call(query=query, temperature=temperature, request=body, request_sha256=sha256(body),
+                reply_bytes=received, content=content, first=first, label=label, position=position,
+                answer=answer, reading=read_labels(answer) if answer is not None else None,
+                metrics={key: _whole(data.get(key)) for key in METRICS}, lab_ms=lab_ms)
+
+
 class Teacher:
     """Labelling calls to the configured local Ollama; `transport` is a test's stand-in."""
 
@@ -251,28 +282,7 @@ class Teacher:
         except httpx.HTTPError:
             raise not_running(ollama.configured_endpoint()) from None
         lab_ms = round((perf_counter() - sent) * 1000, 3)
-        if status != 200:
-            raise _refused(received, status)
-        try:
-            data = whole_characters(json.loads(bytes(received)))
-        except (ValueError, RecursionError, UnicodeDecodeError):
-            raise reply_error() from None
-        if not isinstance(data, dict) or not isinstance(data.get("message"), dict):
-            raise reply_error()
-        if data.get("error"):
-            raise _refused(received, status)
-        content = data["message"].get("content")
-        if not isinstance(content, str):
-            raise reply_error()
-        positions = data.get("logprobs")
-        first = positions[0] if isinstance(positions, list) and positions and isinstance(positions[0], dict) else None
-        label = hard_label(content)
-        position = value_position(positions, content) if label is not None and first is not None else None
-        return Call(query=query, temperature=temperature, request=body, request_sha256=sha256(body),
-                    reply_bytes=bytes(received), content=content, first=first, label=label, position=position,
-                    answer=positions[position] if position is not None else None,
-                    reading=read_labels(positions[position]) if position is not None else None,
-                    metrics={key: _whole(data.get(key)) for key in METRICS}, lab_ms=lab_ms)
+        return read_reply(query, temperature, body, bytes(received), status, lab_ms)
 
     def describe(self, model: str) -> dict:
         """What Ollama reports about the teacher: version, details, digest, and what it holds in memory.

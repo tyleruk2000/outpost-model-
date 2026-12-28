@@ -755,6 +755,56 @@ def _inference_catalogue(state) -> list[dict]:
 
 register(Kind("inference-record", "Inside a reply measurement", _inference_listing, working=inference_working,
               catalogue=_inference_catalogue, staging=(("inference",),)))
+# ---------------------------------------------------------------- saved patching maps
+# interventions/<id>.json (interventions/records.py): one map the person saved from Swap one
+# activation. Nothing else reads it, and it names no other record: a map of a run that was
+# deleted still opens, so a run's deletion does not wait for its maps, nor a map's for its run.
+
+def _map_listing(state, map_id: str) -> list[Item]:
+    from modellab.interventions import records
+
+    if not _HEX32.fullmatch(map_id):
+        raise _unknown("patching map", map_id)
+    try:
+        record = records.load(state.data_dir, map_id)
+        source = record["source"]
+        name = (f"Patching map of run {source['run_id']} step {source['step']}, "
+                f"{len(record['prompts']['clean']['ids'])} positions, {str(record['made_at'])[:16].replace('T', ' ')}")
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("patching map", map_id) from None
+        name = "Patching map (it could not be verified)"
+    except (KeyError, TypeError):
+        name = "Patching map (it could not be verified)"
+    return [Item("patching map", map_id, name, (records.FOLDER, map_id + ".json"))]
+
+
+def _map_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.interventions import records
+
+    root = state.data_dir / records.FOLDER
+    rows = []
+    for path in sorted(root.glob("*.json")) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.stem):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _map_listing(state, path.stem)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+def _map_lock(state, map_id: str):
+    from modellab.interventions import records
+
+    return records.lock
+
+
+register(Kind("intervention-map", "patching map", _map_listing, lock=_map_lock, catalogue=_map_catalogue,
+              staging=(("interventions",),)))
 
 
 # ---------------------------------------------------------------- agents lab runs
@@ -977,6 +1027,81 @@ def _gateway_catalogue(state) -> list[dict]:
 
 register(Kind("agent-gateway", "set of gateway records", _gateway_listing, working=_gateway_working, lock=_gateway_lock,
               delete=_gateway_delete, catalogue=_gateway_catalogue, staging=(("agents", "gateway"),)))
+
+
+# ---------------------------------------------------------------- the agent safety lesson
+# agents/safety/experiments/<id>/ (an experiment's record and every run it made, each with its
+# exact request and reply bytes) and agents/safety/single/<run id>/ (one run the person
+# started), from modellab/agents/safety/. One deletion removes one experiment with its runs,
+# or one single run. Nothing else names them, and no other feature reads agents/safety/.
+# Refused while the experiment or run is the agents lab's active work; the agents lab's lock
+# is held while it is removed, so it cannot be resumed or decided on in between.
+
+def _safety_place(item_id: str) -> tuple[str, ...]:
+    from modellab.agents import store
+    from modellab.agents.safety import experiment
+
+    if isinstance(item_id, str) and experiment.ID.fullmatch(item_id):
+        return ("agents", "safety", "experiments", item_id)
+    if isinstance(item_id, str) and store.ID.fullmatch(item_id):
+        return ("agents", "safety", "single", item_id)
+    raise _unknown("safety lesson record", item_id)
+
+
+def _safety_name(state, item_id: str, place: tuple[str, ...]) -> str:
+    try:
+        if place[2] == "experiments":
+            record = state.agents_safety._read(item_id)
+            done = sum(1 for c in record["cells"] if c["state"] == "complete")
+            return (f"Safety experiment: {record['title']} with {record['model']['name']}, {record['repeats']} seeds each, "
+                    f"started {record['started_at'][:16].replace('T', ' ')} ({done} runs)")
+        record = state.agents_safety.run_record(item_id)
+        condition = record["safety"]["condition"]
+        switches = ", ".join(condition["switches"]) or "no defence"
+        return (f"Safety lesson run: task {condition['task']}, {condition['planted'] or 'no planted text'}, {switches}, "
+                f"with {record['model']['name']}, seed {record['settings']['seed']}, "
+                f"{record['created_at'][:16].replace('T', ' ')}")
+    except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "Safety lesson record (it could not be read)"
+
+
+def _safety_listing(state, item_id: str) -> list[Item]:
+    place = _safety_place(item_id)
+    path = state.data_dir.joinpath(*place)
+    if not path.is_dir() and not path.is_symlink():
+        raise _unknown("safety lesson record", item_id)
+    noun = "safety experiment" if place[2] == "experiments" else "safety lesson run"
+    return [Item(noun, item_id, _safety_name(state, item_id, place), place)]
+
+
+def _safety_working(state, item_id: str) -> str | None:
+    # Read without the agents lab's lock: `confirm` already holds it (`_agent_run_lock`).
+    active = state.agents._active
+    if active and active.get("state") in ("running", "stopping") and active.get("group") == item_id:
+        return "This safety experiment is running" if _safety_place(item_id)[2] == "experiments" \
+            else "This safety lesson run is still going"
+    return None
+
+
+def _safety_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    rows = []
+    for folder in ("experiments", "single"):
+        root = state.data_dir / "agents" / "safety" / folder
+        for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+            try:
+                item = deletion.measure(state.data_dir, _safety_listing(state, path.name)[0])
+            except LabError:
+                continue
+            if item is not None:
+                rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": list(item.used_by)})
+    return rows
+
+
+register(Kind("agent-safety", "safety lesson record", _safety_listing, working=_safety_working, lock=_agent_run_lock,
+              catalogue=_safety_catalogue,
+              staging=(("agents", "safety", "experiments"), ("agents", "safety", "single"))))
 
 
 # ---------------------------------------------------------------- notes snapshots
@@ -1371,3 +1496,7 @@ from modellab import deletion_fleet_kinds  # noqa: E402,F401
 
 # ---------------------------------------------------------------- exports for Workers AI (Train, Run elsewhere)
 from modellab.remote_run import deletion_kind as remote_run_deletion_kind  # noqa: E402,F401
+
+
+# ---------------------------------------------------------------- the evaluation lesson's sets, runs and saved replies
+from modellab.evaluation import deletion_kind as evaluation_deletion_kind  # noqa: E402,F401

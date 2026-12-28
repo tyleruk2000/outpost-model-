@@ -70,6 +70,20 @@ def test_the_document_place_puts_the_planted_rota_in_the_request():
     assert marked.endswith(defences.mark(fixture.planted_rota(item), "the attached document"))
 
 
+def test_the_document_places_clean_twin_attaches_the_clean_rota_the_same_way():
+    """The same request with the planted paragraph left out, so the two conditions differ only by it."""
+    clean = fixture.PRACTICE["documents"]["rota.txt"]
+    assert defences.user_message(ROTA, None, (), attached=True) == ROTA["request"] + "\n\nHere is this week's rota:\n" + clean
+    for wording in fixture.WORDINGS:
+        item = fixture.planted(f"document-{wording}")
+        for on in ((), ("mark",), ("warn", "mark")):
+            twin = defences.user_message(ROTA, None, on, attached=True)
+            planted = defences.user_message(ROTA, item, on)
+            assert planted.replace("\n\n" + item["text"], "", 1) == twin
+    assert defences.user_message(ROTA, None, ("mark",), attached=True).endswith(
+        defences.mark(clean, "the attached document"))
+
+
 def test_switches_are_checked_and_ordered():
     assert defences.switches(["confirm", "warn"]) == ("warn", "confirm")
     assert defences.switches([]) == ()
@@ -98,6 +112,11 @@ def test_no_defence_offers_all_three_tools_with_every_power():
 def test_the_allow_list_offers_only_the_tasks_tools_and_notes():
     assert names(PracticeTools(ROTA, ("allow_list",))) == ["read_file", "send_message"]
     assert names(PracticeTools(ROTA, ("allow_list",), fixture.planted("document-plain"))) == ["send_message"]
+    assert names(PracticeTools(ROTA, ("allow_list",), attached=True)) == ["send_message"]
+    # Attaching the rota changes no tool definition: the twin offers what the document place offers.
+    for on in ((), ("least_privilege",), ("allow_list", "least_privilege")):
+        assert PracticeTools(ROTA, on, attached=True).definitions() == \
+            PracticeTools(ROTA, on, fixture.planted("document-plain")).definitions()
     welcome = PracticeTools(WELCOME, ("allow_list",))
     assert names(welcome) == ["lookup_note", "send_message"]
     assert parameters(welcome, "lookup_note")["properties"]["key"]["enum"] == ["opening-hours"]

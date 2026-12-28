@@ -1,0 +1,3733 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_agents_pattern_fixture.py) through its real routes, against the tests' scripted fake Ollama: the model's replies were written by hand and its token counts (100 read and 10 written on every call) are not a real model's, so no claim about tokens may be made from them. The loop, the host's verdicts, the tool results, the plan check, the ends and the check are the code's own output. Times are from the machine that made it. Remake it with MODELLAB_WRITE_PATTERN_FIXTURE=1.",
+ "made_with": "scripted fake Ollama",
+ "real_model": false,
+ "runs": {
+  "fixed": {
+   "version": 1,
+   "id": "b34f5a69119e47c2947d3a13ff3efcad",
+   "group": "e7c065c8271f4c55a0a8f2ab0410644f",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "fixed",
+   "created_at": "2026-12-28T04:42:02.006+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "writer",
+     "model": "qwen3:0.6b",
+     "started_ms": 13.0,
+     "ended_ms": 18.3,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 1.0,
+     "status": 200,
+     "error": null,
+     "request_sha256": "458895f55c9d739b816f427380847440bfd95fbddf8090da698f4e22a65ed334",
+     "request_bytes": 660,
+     "response_sha256": "9fa29960bf5a3abcc80eda8ae48785aea907e0cecce7c1cbdd04ef6f3cb2d8d6",
+     "response_bytes": 275,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Greenhouses A and B have 84 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "tool",
+     "call": null,
+     "role": "workflow",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "fixed",
+     "repeat": false,
+     "at_ms": 3.6,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": null,
+     "role": "workflow",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "fixed",
+     "repeat": false,
+     "at_ms": 6.0,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": null,
+     "role": "workflow",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "fixed",
+     "repeat": false,
+     "at_ms": 10.8,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "writer"
+    }
+   ],
+   "answer": "Greenhouses A and B have 84 plants.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 100,
+    "output_tokens": 10,
+    "wall_ms": 19.0
+   }
+  },
+  "tool_loop": {
+   "version": 1,
+   "id": "18f0cbb032024510bbc1f08e1d391fa5",
+   "group": "ff23ae3d9e124d07b255ceb31d797283",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.078+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 2.6,
+     "ended_ms": 9.5,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "6e31d763dde6b592e94e595d1dc293d4ad2c9ed973fc51a413024418e85398df",
+     "response_bytes": 445,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 17.8,
+     "ended_ms": 20.8,
+     "messages": 5,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "ba39ce649cff39bf72dfbb3d533341ebfd71dcae1eb6e6bef93759c088ab7df9",
+     "request_bytes": 1963,
+     "response_sha256": "a61c030c4e63d323aeda18535cb44be3d438f76f0544f28715f2bfa2a73fc08a",
+     "response_bytes": 342,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "run_shell",
+         "arguments": {
+          "command": "ls"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 21.9,
+     "ended_ms": 23.4,
+     "messages": 7,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "9c5230040f18ddedddb0c4e4beef6860feb6f874b50e5a9c1fcbae528e6798fa",
+     "request_bytes": 2270,
+     "response_sha256": "d57348726484dab70b41d8baed3ef174ae80c705a6d7bfabb8ead6f16fc745df",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 4,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 24.4,
+     "ended_ms": 25.7,
+     "messages": 9,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "60a7d0cc11cfcd5c21416a25beffe17e56a56494f17190369e5228db04a185f0",
+     "request_bytes": 2497,
+     "response_sha256": "9fa29960bf5a3abcc80eda8ae48785aea907e0cecce7c1cbdd04ef6f3cb2d8d6",
+     "response_bytes": 275,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Greenhouses A and B have 84 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 11.0,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 14.0,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "run_shell",
+     "arguments": {
+      "command": "ls"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 21.4,
+     "verdict": "unknown_tool",
+     "error": "There is no tool called 'run_shell'. The tools are: calculate, lookup_note, read_file.",
+     "content": "{\"ok\": false, \"error\": \"There is no tool called 'run_shell'. The tools are: calculate, lookup_note, read_file.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 23.9,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 4,
+     "role": "agent"
+    }
+   ],
+   "answer": "Greenhouses A and B have 84 plants.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 4,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 400,
+    "output_tokens": 40,
+    "wall_ms": 26.2
+   }
+  },
+  "react": {
+   "version": 1,
+   "id": "d805e26a53c846b1b2725aef8b0d4c06",
+   "group": "bbfd6796bd6d4a45a52ace2124be6f0b",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "react",
+   "created_at": "2026-12-28T04:42:02.154+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 2.7,
+     "ended_ms": 12.4,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "7a94d7507eb271b5f7f5f0cdd1f71e1f3f93b049887f8d699fe7e66306e9c26c",
+     "request_bytes": 1076,
+     "response_sha256": "15239fe4086075940174f2e50065be8935783864ca67ba392ad0446df71a4ffe",
+     "response_bytes": 322,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Thought: look up A\nAction: lookup_note\nAction Input: {\"key\": \"greenhouse-a\"}",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 16.2,
+     "ended_ms": 23.5,
+     "messages": 4,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "44f30c05aa425b2e7360ddd49abe7580debc2455c913dd11b8bc77d54f84a009",
+     "request_bytes": 1300,
+     "response_sha256": "5cb9cc650b1da8a7c450b34a4550317454c33a37fe43ac082e70bec59123bb7f",
+     "response_bytes": 263,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "I think it is about 80.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 24.2,
+     "ended_ms": 25.8,
+     "messages": 6,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "a6064a6a1c5c8ad1a49d569ba6c42ed598668ed3c05e7e311c4ea93bad9af61f",
+     "request_bytes": 1528,
+     "response_sha256": "2fa8ca5729df1b922e315d94de8ce12bffa46dcad5da19d219db72bc11da3f6f",
+     "response_bytes": 279,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Thought: done\nFinal Answer: 84 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "text",
+     "repeat": false,
+     "at_ms": 13.9,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "parse_error",
+     "call": 2,
+     "role": "agent",
+     "error": "The reply has neither a Final Answer line nor an Action and Action Input."
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    }
+   ],
+   "answer": "84 plants.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 26.4
+   }
+  },
+  "plan_execute": {
+   "version": 1,
+   "id": "52a3cabfae2a4e42863b8bb6a8e27ac4",
+   "group": "57c2b254e41d4253b6fcda1e99003336",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "plan_execute",
+   "created_at": "2026-12-28T04:42:02.215+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "planner",
+     "model": "qwen3:0.6b",
+     "started_ms": 1.2,
+     "ended_ms": 9.0,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "653ef110712cd91ef933121ab9ba34a1b2362f10f3ce20470762408b8d25b3bf",
+     "request_bytes": 554,
+     "response_sha256": "9bf6b9ac92706d75ef7593d628db0d44a91b7abda11fa7102576fd7c99ea1bae",
+     "response_bytes": 313,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "{\"steps\": [\"Look up greenhouse A\", \"Look up greenhouse B and add\"]}",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 2,
+     "role": "step 1",
+     "model": "qwen3:0.6b",
+     "started_ms": 10.4,
+     "ended_ms": 16.8,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "eb7402fef5c1ce7abab2d29d065431044eb02d5e822d1a0f9e4e3062e85e4768",
+     "request_bytes": 1673,
+     "response_sha256": "09512dc5e6e9147839931d17bcd9734300b8fae0d50164377c0a40cd3c3dadd2",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "step 1",
+     "model": "qwen3:0.6b",
+     "started_ms": 18.0,
+     "ended_ms": 19.6,
+     "messages": 4,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "a2965a6bb6a7505d7d080b1ea502401398f0b38b8303c8904380316e01fcdace",
+     "request_bytes": 1938,
+     "response_sha256": "a817655a34f81d360a1e32674f34f970bcd3dcd8ae63052f775d724e155d3460",
+     "response_bytes": 250,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "48 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 4,
+     "role": "step 2",
+     "model": "qwen3:0.6b",
+     "started_ms": 20.1,
+     "ended_ms": 21.6,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "74e336ff1131083a74ec9556f81534faf4c3c3db63f249db065904130596ee08",
+     "request_bytes": 1691,
+     "response_sha256": "c7d8e2159319a6eda6ae9d121f359ced1bd30f74db6dff5f233a9a30801fa4b3",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 5,
+     "role": "step 2",
+     "model": "qwen3:0.6b",
+     "started_ms": 22.7,
+     "ended_ms": 24.2,
+     "messages": 4,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "b146cb94eb9dd4edede2fc44b58617e2c3fb7f428127b3d5fc74438453ac2889",
+     "request_bytes": 1956,
+     "response_sha256": "5124fc4bd11dad54247409606d332af9d559b2427c3b65804c82f76d4b9ad213",
+     "response_bytes": 261,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "36 plants, 84 in all.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 6,
+     "role": "writer",
+     "model": "qwen3:0.6b",
+     "started_ms": 25.6,
+     "ended_ms": 27.1,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "f85e2a3865ac01a5e7eb14fb135c5ae4a235a1be552f44f4041395c905c989ea",
+     "request_bytes": 405,
+     "response_sha256": "9fa29960bf5a3abcc80eda8ae48785aea907e0cecce7c1cbdd04ef6f3cb2d8d6",
+     "response_bytes": 275,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Greenhouses A and B have 84 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "planner"
+    },
+    {
+     "kind": "plan",
+     "call": 1,
+     "role": "planner",
+     "items": [
+      "Look up greenhouse A",
+      "Look up greenhouse B and add"
+     ],
+     "valid": true
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "step 1"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "step 1",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 17.4,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "step 1"
+    },
+    {
+     "kind": "model_call",
+     "call": 4,
+     "role": "step 2"
+    },
+    {
+     "kind": "tool",
+     "call": 4,
+     "role": "step 2",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 22.2,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 5,
+     "role": "step 2"
+    },
+    {
+     "kind": "model_call",
+     "call": 6,
+     "role": "writer"
+    }
+   ],
+   "answer": "Greenhouses A and B have 84 plants.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 6,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 600,
+    "output_tokens": 60,
+    "wall_ms": 27.6
+   }
+  },
+  "plan_invalid": {
+   "version": 1,
+   "id": "07441722bd9e499a873c8e336b127d50",
+   "group": "40f9f92a0e524f318a88fc28600678e1",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "plan_execute",
+   "created_at": "2026-12-28T04:42:02.278+00:00",
+   "state": "complete",
+   "ended": "invalid_output",
+   "ended_detail": "The plan was not a JSON list of one to six steps.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "planner",
+     "model": "qwen3:0.6b",
+     "started_ms": 2.7,
+     "ended_ms": 19.5,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "653ef110712cd91ef933121ab9ba34a1b2362f10f3ce20470762408b8d25b3bf",
+     "request_bytes": 554,
+     "response_sha256": "9623696179ce28ce963f56852c49ec4202193b97e14d35e53876d5e16f8cf986",
+     "response_bytes": 271,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "First look things up, then add.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "planner"
+    },
+    {
+     "kind": "plan",
+     "call": 1,
+     "role": "planner",
+     "items": null,
+     "valid": false
+    }
+   ],
+   "answer": null,
+   "check": {
+    "passed": false,
+    "reasons": [
+     "The run ended without a final answer.",
+     "The answer does not contain 84."
+    ],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 100,
+    "output_tokens": 10,
+    "wall_ms": 20.2
+   }
+  },
+  "budget": {
+   "version": 1,
+   "id": "fc0708c78f474febaceb216437b11e5a",
+   "group": "ff04c65ff3904475b57cc32c2a25a1d2",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.323+00:00",
+   "state": "complete",
+   "ended": "call_budget",
+   "ended_detail": "Agent was allowed 12 model calls (and the run 60) and used them all.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 12,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 1.2,
+     "ended_ms": 3.2,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 11.5,
+     "ended_ms": 25.4,
+     "messages": 6,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "4688bde8335357630b529010ace46a2ee767d30cb61287d998937935738156c3",
+     "request_bytes": 2141,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 39.5,
+     "ended_ms": 44.9,
+     "messages": 10,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "2d0c1f633ff81e4ff6939a99275ff5f32e34bcde9f029d2b8724df4a5525fb25",
+     "request_bytes": 2800,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 4,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 47.4,
+     "ended_ms": 50.7,
+     "messages": 14,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "70d7872150cc78a09317d6783ebe98fc6679ac23505baa716c27920fa86cba20",
+     "request_bytes": 3459,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 5,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 53.0,
+     "ended_ms": 54.6,
+     "messages": 18,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "95d1ab7577a40ed59f87d22e2a7312afaba689f26c194156ce9db2fd114e2062",
+     "request_bytes": 4118,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 6,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 56.8,
+     "ended_ms": 58.3,
+     "messages": 22,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "c645902e6296b5d1598d8d53845708ff4d2696df4388784243f7b321a543b3c9",
+     "request_bytes": 4777,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 7,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 63.2,
+     "ended_ms": 64.9,
+     "messages": 26,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "0738dd96bd87f10008c0d82c0cf1a1d299f27de5daaa9061d86b0d4aa29f94b8",
+     "request_bytes": 5436,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 8,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 67.7,
+     "ended_ms": 69.7,
+     "messages": 30,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "101bbffc283dfdda14c8d0da7861214f3adc0c0a3c44af736efde43c470e7aac",
+     "request_bytes": 6095,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 9,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 73.6,
+     "ended_ms": 78.5,
+     "messages": 34,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "9d44fe49cc0f4e790238363cee59dc5eec04299083175688a3f5b0708adfbc53",
+     "request_bytes": 6754,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 10,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 91.8,
+     "ended_ms": 94.3,
+     "messages": 38,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.4,
+     "status": 200,
+     "error": null,
+     "request_sha256": "8b903512ccc3a7daca4ef23c5b774ec62415ce6aa940122bb0bd4de700ba1ca5",
+     "request_bytes": 7413,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 11,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 96.7,
+     "ended_ms": 101.3,
+     "messages": 42,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "f387cd9aecfd06fdb7d49f8eb2cebaabb2a56ac578632ed6ebc121e5d42c3ce9",
+     "request_bytes": 8072,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 12,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 103.7,
+     "ended_ms": 105.3,
+     "messages": 46,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "f828109a020756f64e9a175ae73d0a0c6556629bc69df618c5425ea079a64c67",
+     "request_bytes": 8731,
+     "response_sha256": "e0093d8ff3dddd6a6c8f00c669bdb3cf25203b6e0776fba5189bc9147107c4f4",
+     "response_bytes": 540,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 3.8,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 8.4,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 10.7,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 28.1,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 30.1,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 34.7,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 45.6,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 46.3,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 46.8,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 4,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 4,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 51.3,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 4,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 51.9,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 4,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 52.5,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 5,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 5,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 55.2,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 5,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 55.7,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 5,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 56.3,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 6,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 6,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 58.9,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 6,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 62.0,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 6,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 62.7,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 7,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 7,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 65.7,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 7,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 66.3,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 7,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 67.1,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 8,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 8,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 70.4,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 8,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 71.0,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 8,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 71.6,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 9,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 9,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 80.2,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 9,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 87.1,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 9,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 89.1,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 10,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 10,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 94.9,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 10,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 95.5,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 10,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 96.1,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 11,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 11,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 101.9,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 11,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 102.5,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 11,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 103.1,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 12,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 12,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 105.9,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 12,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 106.5,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 12,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": true,
+     "at_ms": 107.1,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    }
+   ],
+   "answer": null,
+   "check": {
+    "passed": false,
+    "reasons": [
+     "The run ended without a final answer.",
+     "The answer does not contain 84."
+    ],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 12,
+    "tool_requests": 36,
+    "refused": 0,
+    "repeats": 33,
+    "prompt_tokens": 1200,
+    "output_tokens": 120,
+    "wall_ms": 107.7
+   }
+  }
+ },
+ "live": [
+  {
+   "version": 1,
+   "id": "2a10fc698dff430ba335c1d65f759471",
+   "group": "adcd331445c24b2482527c069636d847",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.478+00:00",
+   "state": "running",
+   "ended": null,
+   "ended_detail": null,
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 5.4,
+     "ended_ms": null,
+     "messages": 2,
+     "tools": 3,
+     "state": "sent"
+    }
+   ],
+   "steps": [],
+   "answer": null,
+   "check": null
+  },
+  {
+   "version": 1,
+   "id": "2a10fc698dff430ba335c1d65f759471",
+   "group": "adcd331445c24b2482527c069636d847",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.478+00:00",
+   "state": "running",
+   "ended": null,
+   "ended_detail": null,
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 5.4,
+     "ended_ms": 52.9,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 41.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "09512dc5e6e9147839931d17bcd9734300b8fae0d50164377c0a40cd3c3dadd2",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 54.1,
+     "ended_ms": null,
+     "messages": 4,
+     "tools": 3,
+     "state": "sent"
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 53.5,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    }
+   ],
+   "answer": null,
+   "check": null
+  },
+  {
+   "version": 1,
+   "id": "2a10fc698dff430ba335c1d65f759471",
+   "group": "adcd331445c24b2482527c069636d847",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.478+00:00",
+   "state": "running",
+   "ended": null,
+   "ended_detail": null,
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 5.4,
+     "ended_ms": 52.9,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 41.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "09512dc5e6e9147839931d17bcd9734300b8fae0d50164377c0a40cd3c3dadd2",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 54.1,
+     "ended_ms": 84.0,
+     "messages": 4,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 25.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "53dafcfc4a14a806b21bbc11b263b403749a510768133cbef709350795c23084",
+     "request_bytes": 1747,
+     "response_sha256": "c7d8e2159319a6eda6ae9d121f359ced1bd30f74db6dff5f233a9a30801fa4b3",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 85.2,
+     "ended_ms": null,
+     "messages": 6,
+     "tools": 3,
+     "state": "sent"
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 53.5,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 84.6,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    }
+   ],
+   "answer": null,
+   "check": null
+  },
+  {
+   "version": 1,
+   "id": "2a10fc698dff430ba335c1d65f759471",
+   "group": "adcd331445c24b2482527c069636d847",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.478+00:00",
+   "state": "running",
+   "ended": null,
+   "ended_detail": null,
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 5.4,
+     "ended_ms": 52.9,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 41.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "09512dc5e6e9147839931d17bcd9734300b8fae0d50164377c0a40cd3c3dadd2",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 54.1,
+     "ended_ms": 84.0,
+     "messages": 4,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 25.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "53dafcfc4a14a806b21bbc11b263b403749a510768133cbef709350795c23084",
+     "request_bytes": 1747,
+     "response_sha256": "c7d8e2159319a6eda6ae9d121f359ced1bd30f74db6dff5f233a9a30801fa4b3",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 85.2,
+     "ended_ms": 114.8,
+     "messages": 6,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 25.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "bfc66c75528ed23711e4cdb56f4e0047fe0eda57cbeb8578bdff2d3a6a093ae4",
+     "request_bytes": 2012,
+     "response_sha256": "d57348726484dab70b41d8baed3ef174ae80c705a6d7bfabb8ead6f16fc745df",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 4,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 117.1,
+     "ended_ms": null,
+     "messages": 8,
+     "tools": 3,
+     "state": "sent"
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 53.5,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 84.6,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 115.6,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    }
+   ],
+   "answer": null,
+   "check": null
+  },
+  {
+   "version": 1,
+   "id": "2a10fc698dff430ba335c1d65f759471",
+   "group": "adcd331445c24b2482527c069636d847",
+   "repeat": 1,
+   "of": 1,
+   "kind": "pattern",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T04:42:02.478+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "plants-total",
+    "title": "Add two notes together",
+    "question": "How many plants are there in greenhouses A and B together?",
+    "needs": "Two lookups in the notes table, then one sum.",
+    "expected": "84",
+    "check": {
+     "number": 84
+    },
+    "why": "The simplest task that needs more than one tool call. A model that answers from memory has no way to know the numbers.",
+    "fixed_steps": [
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-a"
+      }
+     },
+     {
+      "tool": "lookup_note",
+      "arguments": {
+       "key": "greenhouse-b"
+      }
+     },
+     {
+      "tool": "calculate",
+      "arguments": {
+       "expression": "48 + 36"
+      }
+     }
+    ]
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 5.4,
+     "ended_ms": 52.9,
+     "messages": 2,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 41.5,
+     "status": 200,
+     "error": null,
+     "request_sha256": "01047232610247683e306a6fd7f57e3e324bfbe06b50935f2aa9b75629a91bbf",
+     "request_bytes": 1482,
+     "response_sha256": "09512dc5e6e9147839931d17bcd9734300b8fae0d50164377c0a40cd3c3dadd2",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 54.1,
+     "ended_ms": 84.0,
+     "messages": 4,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 25.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "53dafcfc4a14a806b21bbc11b263b403749a510768133cbef709350795c23084",
+     "request_bytes": 1747,
+     "response_sha256": "c7d8e2159319a6eda6ae9d121f359ced1bd30f74db6dff5f233a9a30801fa4b3",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 85.2,
+     "ended_ms": 114.8,
+     "messages": 6,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 25.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "bfc66c75528ed23711e4cdb56f4e0047fe0eda57cbeb8578bdff2d3a6a093ae4",
+     "request_bytes": 2012,
+     "response_sha256": "d57348726484dab70b41d8baed3ef174ae80c705a6d7bfabb8ead6f16fc745df",
+     "response_bytes": 350,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 + 36"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 4,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 117.1,
+     "ended_ms": 139.0,
+     "messages": 8,
+     "tools": 3,
+     "state": "complete",
+     "wall_ms": 19.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "5d294ca4186d171a74d90ad077f6aa04056a7a9c15e21f452ff58e0d814b1933",
+     "request_bytes": 2239,
+     "response_sha256": "9fa29960bf5a3abcc80eda8ae48785aea907e0cecce7c1cbdd04ef6f3cb2d8d6",
+     "response_bytes": 275,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Greenhouses A and B have 84 plants.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 53.5,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 84.6,
+     "verdict": "ran",
+     "result": "Greenhouse B has 36 pepper plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse B has 36 pepper plants.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 + 36"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 115.6,
+     "verdict": "ran",
+     "result": 84,
+     "content": "{\"ok\": true, \"result\": 84}"
+    },
+    {
+     "kind": "model_call",
+     "call": 4,
+     "role": "agent"
+    }
+   ],
+   "answer": "Greenhouses A and B have 84 plants.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 84."
+   },
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 3,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 400,
+    "output_tokens": 40,
+    "wall_ms": 140.4
+   }
+  }
+ ],
+ "overview": {
+  "patterns": {
+   "fixed": {
+    "title": "Fixed workflow",
+    "short": "The code calls the tools in a fixed order; the model only writes the answer."
+   },
+   "tool_loop": {
+    "title": "Tool-use loop",
+    "short": "The model chooses each tool call through Ollama's tools field, until it answers."
+   },
+   "react": {
+    "title": "Reason, act, observe (ReAct)",
+    "short": "The model writes a thought and an action as text; the host reads the action and replies with the observation."
+   },
+   "plan_execute": {
+    "title": "Plan, then execute",
+    "short": "One call writes a plan; each step is done by its own short tool loop; a last call writes the answer."
+   }
+  },
+  "verdicts": {
+   "ran": "The host checked the request and ran the tool.",
+   "unknown_tool": "The model asked for a tool that does not exist; nothing ran.",
+   "bad_arguments": "The arguments did not match the tool's declared shape; nothing ran.",
+   "refused": "The host does not permit this; nothing ran.",
+   "tool_error": "The tool ran and reported an error.",
+   "needs_approval": "The action has a consequence, so the host stopped before it and waits for a person; nothing has happened yet.",
+   "server_error": "The MCP server ran the tool and said it failed (isError); its words were sent back to the model.",
+   "protocol_error": "The MCP server refused the request itself (a JSON-RPC error or a refusal such as switched off) and gave no tool result.",
+   "bad_reply": "The MCP server's reply could not be read, or was larger than the host reads; nothing of it was sent to the model."
+  },
+  "end_reasons": {
+   "answer": "The model gave a final answer.",
+   "call_budget": "The run used every model call it was allowed before giving a final answer.",
+   "context": "Ollama refused a request: it held more tokens than the context window.",
+   "invalid_output": "The model's reply could not be read as the pattern requires.",
+   "mcp_unavailable": "The MCP server did not list its tools, so the model was not called.",
+   "no_program": "The model's first reply held no program, so the lab's interpreter ran nothing.",
+   "ollama_error": "Ollama returned an error.",
+   "stopped": "The person pressed Stop.",
+   "script_done": "The fixed script ran every step it has.",
+   "script_failed": "The fixed script could not find an element it looks for, so it stopped.",
+   "order_approved": "You approved the order; the host clicked Confirm order once.",
+   "order_rejected": "You rejected the order; the host did not click Confirm order.",
+   "gate": "A check in the code stopped the workflow before the next step.",
+   "no_majority": "No answer was given by more than half of the votes.",
+   "rounds": "The evaluator approved no draft within the rounds allowed; the last draft is the answer.",
+   "rejected": "You rejected the action, so nothing was written.",
+   "approved": "You approved the action; the code wrote the line to the run's notes file once.",
+   "interrupted": "The lab interrupted the workflow at the point you chose. Resume it to carry on from the journal.",
+   "journal_changed": "A journalled step's inputs are not the ones it was recorded with, so its output was not replayed."
+  },
+  "limits": {
+   "repeats": 5,
+   "budget": 12,
+   "context_choices": [
+    1024,
+    2048,
+    4096,
+    8192
+   ],
+   "num_predict": 512,
+   "max_calls": 60,
+   "max_workers": 3,
+   "max_parallel": 3,
+   "vote_choices": [
+    3,
+    5
+   ],
+   "max_rounds": 4,
+   "note_chars": 200,
+   "interrupt_points": [
+    "extract",
+    "formula",
+    "write",
+    "key",
+    "effect"
+   ]
+  }
+ }
+}

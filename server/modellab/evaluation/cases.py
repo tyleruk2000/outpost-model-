@@ -163,12 +163,21 @@ def shipped_set(created: str) -> dict:
 
     The held-out cases never repeat a tuning question. The `leaky` prompt is `steps` with
     tuning cases 1 to 3 and their worked answers as examples, so those three cases pass."""
+    shipped = garden()["shipped"]
+    return drawn_set(shipped["id"], shipped["name"], created, shipped["template"],
+                     (shipped["tuning"]["seed"], shipped["tuning"]["count"]),
+                     (shipped["held_out"]["seed"], shipped["held_out"]["count"]))
+
+
+def drawn_set(set_id: str, name: str, created: str, template: str, tuning: tuple[int, int],
+              held_out: tuple[int, int] | None = None) -> dict:
+    """A set drawn from one template: `tuning` and `held_out` are (seed, count), with the
+    starter prompts; `leaky`'s worked examples are this set's tuning cases 1 to 3 (fewer
+    when the set has fewer). The held-out cases never repeat a tuning question."""
     material = garden()
-    shipped = material["shipped"]
-    template = shipped["template"]
-    tuning = _draw(template, shipped["tuning"]["seed"], shipped["tuning"]["count"], ())
-    held_out = _draw(template, shipped["held_out"]["seed"], shipped["held_out"]["count"],
-                     [question for question, _, _ in tuning])
+    drawn_tuning = _draw(template, tuning[0], tuning[1], ())
+    drawn_held = _draw(template, held_out[0], held_out[1], [question for question, _, _ in drawn_tuning]) \
+        if held_out is not None else []
 
     def case(case_id: str, part: str, question: str, answer: int) -> dict:
         return {"id": case_id, "question": question, "expected": answer, "kind": "number",
@@ -177,15 +186,15 @@ def shipped_set(created: str) -> dict:
     systems = {p["id"]: p["system"] for p in material["prompts"] if "system" in p}
     prompts = []
     for prompt in material["prompts"]:
-        examples = [{"question": tuning[i - 1][0],
-                     "reply": f"{WORKED[template](tuning[i - 1][2])}\nAnswer: {tuning[i - 1][1]}"}
-                    for i in prompt.get("examples_from_tuning", [])]
+        examples = [{"question": drawn_tuning[i - 1][0],
+                     "reply": f"{WORKED[template](drawn_tuning[i - 1][2])}\nAnswer: {drawn_tuning[i - 1][1]}"}
+                    for i in prompt.get("examples_from_tuning", []) if i <= len(drawn_tuning)]
         prompts.append({"id": prompt["id"], "system": systems[prompt.get("system_from", prompt["id"])],
                         "examples": examples})
     return {
-        "v": VERSION, "id": shipped["id"], "name": shipped["name"], "created": created,
-        "cases": [case(f"t{i:03d}", "tuning", q, a) for i, (q, a, _) in enumerate(tuning, 1)]
-        + [case(f"h{i:03d}", "held-out", q, a) for i, (q, a, _) in enumerate(held_out, 1)],
+        "v": VERSION, "id": set_id, "name": name, "created": created,
+        "cases": [case(f"t{i:03d}", "tuning", q, a) for i, (q, a, _) in enumerate(drawn_tuning, 1)]
+        + [case(f"h{i:03d}", "held-out", q, a) for i, (q, a, _) in enumerate(drawn_held, 1)],
         "prompts": prompts,
         "held_out_looks": 0,
     }

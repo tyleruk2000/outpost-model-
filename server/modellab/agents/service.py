@@ -188,6 +188,33 @@ class AgentsLab:
         with self._lock:
             return dict(self._active) if self._active else None
 
+    def claim(self, entry: dict, before=None) -> None:
+        """Take the lab's one active slot for other work that shares Ollama (the safety lesson).
+
+        ``entry`` names no run in ``agents/runs/`` (``run_ids`` empty, ``current`` None), so the
+        live view and the agents run deletion never look for its runs there, and every other
+        start (a batch, a resume, an actor's wake, a gateway experiment) is refused while it
+        runs. ``before()`` runs under the lock once the slot is free, so a caller can check
+        its own records there. Clears the Stop, which then stops this work too."""
+        with self._lock:
+            if self._active and self._active["state"] in ("running", "stopping"):
+                raise LabError("agents_busy", "An agent run is already going.", "Wait for it or stop it.", 409)
+            if before is not None:
+                before()
+            self._stop.clear()
+            self._active = {"run_ids": [], "current": None, "error": None, "done": 0, **entry, "state": "running"}
+
+    @staticmethod
+    def local_only() -> None:
+        """Refused unless the operator has said Ollama runs with cloud features off (the transport's rule)."""
+        local_only()
+
+    def update(self, group: str, **fields) -> None:
+        """Change the claimed slot's progress, if it is still this work's."""
+        with self._lock:
+            if self._active and self._active.get("group") == group:
+                self._active.update(fields)
+
     def start(self, *, kind: str, task_id: str, pattern: str | None, model: str | None, digest: str | None, repeats: int,
               num_ctx: int, budget: int, overflow: str, judge_model: str | None = None, votes: int = 3, rounds: int = 3,
               fault: bool = False, interrupt_at: str | None = None, keep: str = "all", warn: bool = True,
@@ -285,6 +312,7 @@ class AgentsLab:
                     self._active["run_ids"].append(record["id"])
                     self._active["current"] = record["id"]
                 run = Run(self.data_dir, self.client, record, self._stop)
+                run.save_sent = True
                 run.save()
                 try:
                     if kind == "team":

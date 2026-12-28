@@ -729,10 +729,125 @@ against a stand-in Ollama).
    `nodeState`'s tests and its state mapping; recorded labels; the plan's drift test;
    add figures. Existing `WorkflowsTab.test.tsx` and the agents end-to-end spec keep
    passing; one new spec step: votes at 5 and routing at 390 px with no page scroll.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/workflowFlow.ts` (`planFor`, `workflowPlan`, `workflowFlow`,
+     `CHECK`) and its test; `WorkflowDiagram.tsx` deleted with its styles (the `ag-node`
+     state, gate and focus rules, `ag-diagram__head`, `ag-flowrun`); the drawing styles the
+     tab's fixed idea drawings and the other tabs still use are kept.
+   - *A server-made fixture.* No fixture held a run of every workflow made by the server's
+     code (`workflowEvidence.json` is real runs, `durableEvidence.json` has no drift test),
+     so `server/tests/test_agents_workflow_fixture.py` writes `workflowFixture.json` through
+     the real routes against the fake Ollama: every workflow with every step reached, a chain
+     stopped at gate 1 on purpose, a misroute, no majority, the evaluator approving in round
+     2 and running out of rounds, an approval waiting, approved and rejected, a durable run,
+     and a chain read back while each of its calls was out (`live`). The drift test compares
+     each run's stages (id, label, kind, state, calls, source, altered), state, end and check.
+     No server code changed: stages already carry `started_ms` and `ended_ms`.
+   - *Plan and labels.* The plan uses the server's own stage labels, not `diagramFor`'s
+     (which had drifted: "Gate 1: numbers in the facts?" against the server's "Gate 1: are
+     the numbers in the facts?"), so a box has one name before and after a run; the test
+     checks every recorded stage's id and label against the plan and every planned step
+     against a recorded stage. The approval step is therefore "Waiting for your approval",
+     the server's label, even once decided (its state and note then say what you chose).
+   - *States and edges.* As this section's mapping, plus: a step a live or waiting run has
+     not reached is "Not started", not "Not reached"; a route the router did not choose is
+     skipped, "Not chosen", and the chosen edge says "chosen: a misroute" or "chosen: the
+     route the task was written for"; a run that ended before its last step gets one arrow
+     from the stage where it ended to the check, labelled with the tab's end word ("stopped
+     by a gate", "you rejected it"), since `execute` checks the answer after any end. A
+     stage's own `detail` is its note on the box (a gate's verdict, the route chosen, each
+     review's verdict, the tally), except a tool stage's (the durable write's idempotency
+     key). The component's "before a run" for an undecided edge reads "not yet" in a live
+     record (a change to `words.ts`).
+   - *Figures.* One a box: the stage's time, `ended_ms − started_ms`, basis measured (as the
+     gateway's attempts; this section said "worked out", but a duration read from one clock
+     twice is the clock's measurement); "not recorded" for a finished stage without times
+     (the approval's write); none while running or waiting. Tokens and each call's context
+     stay in the detail. The total: the run's time and model calls.
+   - *What `WorkflowDiagram` showed, and where it is now.* Each workflow's steps before a run
+     (section 3): now the plan, "Nothing has run yet". Ten states: mapped as above. A box
+     standing for every evaluator round with "· n rounds": now one box a round. "· injected":
+     the tag "injected". The loop arrow "not approved": the plan's loop; a run's rounds are
+     unrolled with "not approved" on each arrow. Taken edges thicker: still. Boxes with
+     stages as buttons with Enter and Space and every box a tab stop: one tab stop with
+     arrow keys (decision 4), every box selectable (a not-reached box's detail says so).
+     Opening on the stopped, waiting or running step, else the review: kept (the last
+     review). The detail beside the drawing, focused on choice: the component's detail
+     region, focus staying on the box (the design's rule); it keeps the stage's input,
+     output, calls, tokens and Inspect context. The list "The steps of this run in words":
+     replaced by the table twin. Sideways scroll for wide workflows: replaced by the narrow
+     groups. The unit and end-to-end tests that named boxes by the old names now use the
+     component's names.
+   - *Found by screenshots.* The plan's source line holds a file path, one long word that at
+     twice the text size widened the flow's grid past 390 px: `.pf__source` now wraps
+     anywhere and the flow's children may shrink (a change to `ProcessFlow.css`). Gates'
+     "passed" labels took the one label place under a failed gate, hiding "stopped by a
+     gate": removed. A running model stage said "No model call: code only" (its call is not
+     in the stage until the reply): it now says the call is out. A label ending "?" was
+     followed by "." in a box's description: fixed in `words.ts`.
+   - *Tests.* `workflowFlow.test.ts` (13); `WorkflowsTab.test.tsx` updated; the e2e spec gains
+     the plan at five votes and a votes and a routing run by keyboard with `flowFits` (390 px
+     both themes, wider text, twice the text size, 1440 px), moved to `e2e/helpers/flowFits.ts`
+     from the gateway spec; `wide-text.spec.ts` adds the two runs.
+   - *Not done.* Section 5 shows a live flow only for a running run opened from the list, as
+     before; following the batch's current run is phase 3's (agent patterns).
 3. **Agent patterns' rounds.** `patternFlow.ts`, unrolled, live during a run, folded past
    the limit; Vitest against recorded runs in the agents fixtures, including one grown
    round by round to check nothing moves; an end-to-end step on a fixed-workflow and a
    tool-loop run with the stand-in model.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/patternFlow.ts` and its test; `PatternRunFlow.tsx` (the flow
+     with each box's detail); the Patterns tab draws it in section 5 above `Trajectory`,
+     which stays the full list, and in section 3, under the batch's progress, for the run
+     going now ("The run going now, step by step").
+   - *Boxes.* One a step of `record.steps`, in its order: each model call ("Call n, role",
+     its note what the reply did), each tool request (its call with arguments as the label,
+     the host's verdict word as the note; refused or failed is failed, needing approval is
+     stopped), the plan's check ("The code checks the plan", with the steps planned), an
+     unreadable reply ("The host reads the reply", failed, the reason); then the end box
+     (the tab's end word, `ended_detail` as the note when it is not an answer) and the
+     code's check. Tools one reply asked for sit side by side under the call and all lead
+     to the next call ("results sent back"); the call says "All of these ran" only when the
+     host ran every one. The fixed workflow's tools (the code calls them) run one after
+     another.
+   - *Figures.* A call's time is its `wall_ms` (the time the list shows, measured by the
+     Ollama client); a tool's is the characters sent back to the model (the length of the
+     result the host added, counted); the plan's, its steps. A call still out has none.
+   - *Folding.* Past 40 boxes or 60 arrows: "Model calls" and "Tool requests", each with
+     how many times it ran, a loop back with its count, then the end and the check, and the
+     note "Folded: n rounds; each is a row in the list of steps below". The fixture's run
+     that asks for three tools a reply until 12 calls are spent is folded.
+   - *Live: a server change.* The section's "live from `Active.live.steps`" was not enough:
+     that holds the last six steps only, and a call's entry was saved only with its reply,
+     so a poll never showed a call out. `Run.save_sent` (runner.py) now also saves the record
+     when a call is sent; the agents lab's batches set it (service.py), a sleeping agent's
+     wake does not (its test requires no call saved before the reply). The live flow reads
+     the full record with `useRun(active.current)`, which polls while the record says
+     running and stops when it ends or the view unmounts, as the tab already did. A call
+     out is drawn last, running, "Sent; waiting for the reply". Boxes are keyed by the
+     call's number or the step's place, which only grow, so a poll appends and moves none;
+     the selection is kept. The workflows fixture was remade (its live reads now hold the
+     call out; the drift test passed with no other change).
+   - *Fixture.* `server/tests/test_agents_pattern_fixture.py` writes `patternFixture.json`
+     through the real routes against the fake Ollama: fixed, a tool loop with two tools in
+     one reply and a refused tool, ReAct with an unreadable reply, plan then execute, a plan
+     that is not JSON, the 12-call loop, and a tool loop read at each of its four calls.
+   - *Detail.* A call: its counts, reply text and Inspect context; a tool: its arguments and
+     what was sent back; the plan: its steps; the check: its rule and reasons; the end: the
+     answer. "Show this step in the list" moves focus to the step's row (rows now have ids
+     and the list is named "Every step, in order").
+   - *Found by screenshots.* A tool call as the label is one long word: at twice the text
+     size it widened the detail past 390 px (`.pf-detail` now wraps its title anywhere, a
+     change to `ProcessFlow.css`). "Model call / Model call 1" repeated itself: the label is
+     "Call 1, agent". "All of these ran" would have been wrong with a refused tool in the
+     group. The list link stretched across the detail: now a small button in a line.
+   - *Tests.* `patternFlow.test.ts` (9, including the live reads and a tool loop grown step
+     by step, no box moving); `AgentsLab.test.tsx` opens a box and follows its link to the
+     row; `e2e/agents.spec.ts` gains a fixed and a tool-loop run by keyboard with
+     `flowFits`, and a run going now served poll by poll (the first box keeps its place and
+     focus).
 4. **MCP pair, and lanes.** The two lanes for one task; Vitest; one end-to-end step.
 5. **Dataset build.** The live and recorded build flow; Vitest against a build report
    fixture; end-to-end on the built-in sample's build.

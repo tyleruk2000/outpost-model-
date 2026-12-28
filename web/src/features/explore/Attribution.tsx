@@ -19,6 +19,7 @@
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 import type { AblationMode, AblationRequest, ArchInfo, AttributedComponent, Contribution, SwitchedOff } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
@@ -244,6 +245,10 @@ export function Attribution({ inputs, position, result, arch, positions = true, 
       </p>
       <SwitchOffControls arch={arch} off={off} applied={applied} mode={mode} onChange={onChangeOff} onMode={onMode} />
       {ablation ? <ReproduceThis name="ablation" request={snippetPrompt(inputs, result.tokens, { position, ablation })} /> : null}
+      <p className="explore-panel__note">
+        Switching a part off asks whether the model needs it at all. To ask whether it carries what differs between two prompts, copy one activation from one into the other on{" "}
+        <Link to={`/intervene?${new URLSearchParams({ run: inputs.runId, step: String(inputs.step), ...(inputs.ids ? {} : { clean: inputs.text }) })}`}>Swap one activation</Link>.
+      </p>
     </Panel>
   );
 }

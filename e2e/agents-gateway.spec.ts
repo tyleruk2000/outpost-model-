@@ -12,6 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 import { WIDER } from "./widen-text";
 
@@ -162,23 +163,6 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await fits(page);
   expect(state.elsewhere).toEqual([]);
 });
-
-/** Every check of a flow's state that the design names: 390 px in both themes, wider text, and twice the text size. */
-async function flowFits(page: Page, label: string) {
-  for (const theme of ["light", "dark"] as const) {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await noPageOverflow(page, 390, `${label}, ${theme}`);
-  }
-  for (const [name, css] of [["wider text", WIDER], ["twice the text size", "html { font-size: 200% !important; }"],
-    ["wider text at twice the size", `${WIDER}\nhtml { font-size: 200% !important; }`]] as const) {
-    const tag = await page.addStyleTag({ content: css });
-    await noPageOverflow(page, 390, `${label}, ${name}`);
-    await tag.evaluate(node => node.remove());
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await noPageOverflow(page, 1440, `${label} at 1440 px`);
-}
 
 test("each request's steps as a flow: a miss then a hit under each sent request and in the log, by keyboard, within 390 px", async ({ page, baseURL }) => {
   const state = await guard(page, baseURL!, { log: true });

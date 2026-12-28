@@ -1,0 +1,118 @@
+import { expect, type Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
+import { WIDER } from "./widen-text";
+
+// Swap one activation (`/intervene`, lab-asr.5 phase 3) on a small GPT trained here the way
+// the server's tests train theirs (server/tests/conftest.py INTERVENTION_CONFIG on the
+// authored text of test_model_targets.py): 2 layers, 2 heads, 32 wide, a character
+// tokeniser, 40 updates. It tells "ab cab a" from "ab cab c" by a margin gap of about 19.
+// The pair is checked, a pair of another length is refused in the server's words, the map
+// is drawn, followed by keyboard and saved, and each state fits 390 px in both themes,
+// with wider text and at twice the text size. A timed-out map is the server's own reply
+// (web/src/features/interventions/interventionsFixture.json), since one cannot be made
+// to time out on purpose here.
+
+const fixture = JSON.parse(readFileSync(new URL("../web/src/features/interventions/interventionsFixture.json", import.meta.url), "utf8"));
+const AUTHORED = ["ab ".repeat(50) + "🌙".repeat(8), "cab ".repeat(50) + "燕".repeat(8)];
+const TWICE = "html { font-size: 200% !important; }";
+
+async function fits(page: Page, label: string, shots?: (name: string) => string) {
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole("button", { name: theme, exact: true }).press("Enter");
+    await noPageOverflow(page, width, `${label}, ${width} px, ${theme}`);
+    if (shots) await page.screenshot({ path: shots(`intervene-${label}-${width}-${theme}.png`), fullPage: true });
+  }
+  for (const [name, css] of [["wider text", WIDER], ["twice the text size", TWICE], ["wider text at twice the size", `${WIDER}\n${TWICE}`]] as const) {
+    const tag = await page.addStyleTag({ content: css });
+    await noPageOverflow(page, 390, `${label}, ${name}`);
+    if (shots && name === "twice the text size") await page.screenshot({ path: shots(`intervene-${label}-390-twice.png`), fullPage: true });
+    await tag.evaluate(node => node.remove());
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
+test("checks a pair, refuses one of another length, patches every place, follows a cell by keyboard and saves the map, within 390 px", async ({ page, request, baseURL }, info) => {
+  test.setTimeout(420_000);
+  const dataset = await createDataset(request, { name: "Authored stream", private: false,
+    sources: AUTHORED.map((text, index) => ({ type: "text", title: `Field note ${index}`, text })) });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
+    dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 32, block_size: 32,
+    batch_size: 8, dropout: 0, steps: 40, learning_rate: 3e-2, warmup_steps: 10, weight_decay: 0.1, grad_clip: 1,
+    seed: 91, sampling: "random", sample_prompt: "\n", eval_interval: 40, checkpoint_interval: 40, snapshot_interval: 0, save_initial: true,
+  });
+  await waitForRun(request, run.id, { timeout: 180_000 });
+
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const sent: string[] = [];
+  page.on("request", call => sent.push(`${call.method()} ${new URL(call.url()).pathname}`));
+  await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  const shots = info.outputPath.bind(info);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/intervene?run=${run.id}&step=40`);
+  await expect(page).toHaveTitle("Swap one activation · Model lab");
+  const main = page.getByRole("main");
+  await expect(main.getByText(/^Step 40, revision [0-9a-f]{12}: 2 layers, 2 heads, 32 wide/)).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText("No saved map yet")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Patch every place", exact: true })).toBeDisabled();
+  await fits(page, "empty", shots);
+  // Opening reads the step's identity and nothing else: no check, map or save until a button is pressed.
+  expect(sent.filter(call => call.startsWith("POST /api/interventions"))).toEqual([]);
+
+  // A pair of another length is refused, in the server's words; Patch stays disabled.
+  await main.getByRole("textbox", { name: "Clean", exact: true }).fill("ab cab a");
+  await main.getByRole("textbox", { name: "Corrupted", exact: true }).fill("ab cab ab");
+  await main.getByRole("button", { name: "Check the pair", exact: true }).press("Enter");
+  await expect(main.getByText(/^The clean prompt is 8 tokens and the corrupted one 9\./)).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("alert").filter({ hasText: "This check failed: Same length." })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Patch every place", exact: true })).toBeDisabled();
+  await fits(page, "refused", shots);
+
+  // The usable pair: every check passes, and the three runs are drawn from the plan.
+  await main.getByRole("textbox", { name: "Corrupted", exact: true }).fill("ab cab c");
+  await main.getByRole("button", { name: "Check the pair", exact: true }).press("Enter");
+  await expect(main.getByText("The pair is usable: every check passed.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText(/^Clean run: margin \+\d+\.\d{3}, top token “b”\. Corrupted run: margin −\d+\.\d{3}/)).toBeVisible();
+
+  // Patch every place; once it finishes the hold before Save is said in words.
+  await main.getByRole("button", { name: "Patch every place", exact: true }).press("Enter");
+  await expect(main.getByText(/^This map is not saved\. The lab holds it in memory for 2 minutes from when it finished/)).toBeVisible({ timeout: 120_000 });
+  await expect(main.getByRole("heading", { name: "Residual stream" })).toBeVisible();
+  await fits(page, "ready", shots);
+
+  // A cell of the heads map chosen by keyboard: the three runs follow it.
+  const heads = main.getByRole("group", { name: /^Heads: the share of the clean answer restored/ });
+  await heads.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(main.getByRole("combobox", { name: "Map", exact: true })).toHaveValue("heads");
+  await expect(main.locator(".intervene-summary")).toContainText("Patched at head 0 of block 1, at every position:");
+
+  await main.getByRole("button", { name: "Save this map", exact: true }).press("Enter");
+  await expect(main.getByText(/^Saved: 8 positions, /)).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("combobox", { name: "Saved map", exact: true })).toBeVisible();
+  await fits(page, "saved", shots);
+
+  // The saved map is listed on Storage, with its link back to this page.
+  await page.goto("/storage");
+  await expect(page.getByRole("heading", { name: "Saved patching maps" })).toBeVisible({ timeout: 30_000 });
+
+  // A map that passed its time limit, in the server's own words (the fixture's reply).
+  await page.route("**/api/interventions/status", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fixture.job_timed_out) }));
+  await page.goto(`/intervene?run=${run.id}&step=40`);
+  await expect(main.getByText(/^Step 40, revision [0-9a-f]{12}:/)).toBeVisible({ timeout: 30_000 });
+  await main.getByRole("textbox", { name: "Clean", exact: true }).fill("ab cab a");
+  await main.getByRole("textbox", { name: "Corrupted", exact: true }).fill("ab cab c");
+  await main.getByRole("button", { name: "Check the pair", exact: true }).press("Enter");
+  await expect(main.getByText("The pair is usable: every check passed.")).toBeVisible({ timeout: 30_000 });
+  await main.getByRole("button", { name: "Patch every place", exact: true }).press("Enter");
+  await expect(main.getByText(/^The map passed this lesson's time limit of 75 seconds/)).toBeVisible({ timeout: 30_000 });
+  await fits(page, "timed-out", shots);
+
+  expect(errors).toEqual([]);
+});

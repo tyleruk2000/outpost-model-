@@ -51,6 +51,24 @@
   pointer-events: none;
 }
 
+.heatmap__symbols {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A cell's symbol, centred on the cell on a plate of the page's colour, so it reads on any step of the scale. */
+.heatmap__symbol {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--ink-1);
+  text-shadow: 0 0 var(--space-1) var(--surface-panel), 0 0 var(--space-1) var(--surface-panel);
+}
+
 .heatmap__mark--row {
   inset-inline: 0;
   outline: var(--focus-width) solid var(--ink-1);

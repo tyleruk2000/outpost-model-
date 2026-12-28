@@ -28,7 +28,7 @@ COLLECTIONS = {
     "captures": "Recorder sessions, questions, supplied passages and raw model replies",
     "recorder": "Recorder ownership and image preparation records",
     "outpost_chat": "Frozen Outpost case sets, model comparisons and their exact requests and replies",
-    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes), and the gateway's settings, request log, kept request and reply bytes, cache and experiments",
+    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes), the gateway's settings, request log, kept request and reply bytes, cache and experiments, and the safety lesson's experiments and single runs with their practice outboxes",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
     "ngram": "Saved N-gram lab models and frozen tokenisers",
@@ -36,6 +36,8 @@ COLLECTIONS = {
     "model_tree": "Model trees: base, fine-tune, adapter, merged, averaged and quantised copies of fine-tuned lab GPTs, and their measurements",
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
     "inference": "Inside a reply measurements: each section's record (its settings, the prompt's token ids, every timing and reply) and any record a stopped lab left unfinished",
+    "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
+    "evaluation": "Evaluation lesson: test sets with their cases, prompts and held-out look counts, every run's plan and results, and the saved model replies",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
@@ -72,7 +74,7 @@ COLLECTIONS = {
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "inference-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-", "edge-", "evaluation-", "inference-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -197,7 +199,8 @@ def _assert_idle(state):
             or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or (getattr(state, "mistral_assets", None) is not None and state.mistral_assets.busy())
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
-            or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
+            or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied
+            or state.interventions.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
     if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
@@ -208,6 +211,10 @@ def _assert_idle(state):
     # writing its log line or its cache entry. And an experiment, which sends requests itself.
     gateway = getattr(state, "gateway", None)
     if gateway is not None and (gateway.busy() or state.gateway_experiments.running() is not None):
+        raise busy()
+    # An evaluation run, or one call being asked again, writes under evaluation/.
+    evaluation = getattr(state, "evaluation", None)
+    if evaluation is not None and evaluation.busy() is not None:
         raise busy()
     service = state.downloads
     if service is not None:
@@ -294,7 +301,7 @@ def reset(body: ResetRequest, request: Request):
                 scheduler_stopped = True
             _assert_idle(state)
             if not (state.debugger_jobs.revoke_all() and state.projection_jobs.revoke_all()
-                    and state.token_frequency_jobs.revoke_all()):
+                    and state.token_frequency_jobs.revoke_all() and state.interventions.revoke_all()):
                 raise busy()
             run_root = root / "runs"
             if run_root.is_dir():
@@ -333,6 +340,8 @@ def reset(body: ResetRequest, request: Request):
             state.model_tree.reset()
             state.edge.reset()
             state.inference.reset()
+            if getattr(state, "evaluation", None) is not None:
+                state.evaluation.reset()
             state.knowledge.reset()
             state.recorder.reset()
             if getattr(state, "gateway", None) is not None:
