@@ -942,7 +942,10 @@ session the owner allows and quotes it with the date; any that cannot be sourced
      tokens the model scores highest *for* that position (the clean run's scores at the
      position before), skipping the token already there, so at most 31 × 20 = 620 runs at
      32 positions (position 0 has no score and is not tried). It offers the largest gap
-     only if it reaches 1.0 and its text tokenises back to the same ids. Time on Small,
+     only if it reaches 1.0 and its text tokenises back to the same ids. (Review: the
+     offer is confirmed by running the changed prompt alone, so its gap and answers are
+     exactly what the checks then measure; a batched gap differed from them by up to
+     4.8e-6 on the width-16 fixture. A prompt over 32 positions is not searched.) Time on Small,
      32 positions, random weights, 1 thread, load 58: 613 runs in 0.35 to 0.55 s
      (vocabulary 65), 619 runs in 0.35 to 0.49 s (vocabulary 2,048).
    - **Answers outside the vocabulary** (a character tokeniser's unknown id) are refused
