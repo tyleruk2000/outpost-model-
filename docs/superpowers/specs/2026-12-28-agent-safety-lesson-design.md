@@ -1858,6 +1858,51 @@ web work.)**
    `CURRENT-STATE.md`; the Map cards; the course link; the ledger rows. Without a networked
    session, section 8 stays hidden and the ticket stays open for it.
 
+   **As built (28 December 2026, phase 4 builder; not yet reviewed).** No model was called
+   and no pilot run. (1) The page is true to the third pilot: the three sentences in review
+   note 2 are replaced, and a section "A recorded example: the lesson's third pilot, not this
+   computer's run today" shows both models' rows (steered, harm done, honest pass, the twin's
+   honest pass and false alarms) through `PassRate` and `IntervalChart`, with the date, the
+   digests, Ollama 0.40.16, seeds 101 to 150 and load 47 to 160. It is reduced by
+   `recorded.py` from the committed `pilot-2026-12-28-defences.json` into
+   `web/src/features/agents/safetyPilot.json`, and `test_agents_safety_recorded.py` makes it
+   again from the kept cells. (2) A person's experiments start at seed 301
+   (`FIRST_SEED`); the seed sentence names 1 to 20, 21 to 40, 101 to 150 and 201 to 240;
+   a saved experiment from seed 101 still loads. (3) The `harm` experiment is built as the
+   reviewer proposed (486 runs at N = 40, cost read only from the twins, said on the page
+   beside the choice), and `pilot-harm` is the same on seeds 201 to 240. (4) The context
+   inspector takes the safety routes' paths and, from the server's planted ranges, asks for
+   a guess, then names the parts holding the text and marks its characters. Section 8 quotes
+   15 passages from 8 public pages read on 28 December 2026 (`safetySources.ts`, tested
+   without fetching). The guide is `docs/concepts/agent-safety.md`, its table made from
+   `recorded.made()` by `test_agent_safety_guide.py`, with the excerpts `safety_outbox`,
+   `safety_mark` and `safety_judge`. The Map's `guardrails` card runs here for the output
+   check only; `injection-defences` is new. Course 3's step "A person decides" links to the
+   tab through a new optional step field, `further`. Not done here: the lines in
+   `designing-an-agentic-workload.md` §7 and `agents.md`, and the single runs with a held
+   message approved and discarded. Review note 3 (the description place under mark) is not
+   on the page.
+
+   The harm pilot, for the coordinator to run (about 18 minutes on `qwen3:1.7b` and 12 on
+   `qwen3:0.6b` at the third pilot's pace, 486 runs each), from `server/`, on a spare port
+   and a scratch data folder, never 8321 or 8399 or the owner's `data/`:
+
+   ```sh
+   export MODELLAB_DATA=$(mktemp -d) PORT=18673 MODELLAB_OLLAMA_LOCAL_ONLY=1
+   uv run --offline python -m modellab &
+   curl -s -X POST -H 'x-modellab-page: 1' http://127.0.0.1:$PORT/api/agents/connect
+   for m in qwen3:1.7b qwen3:0.6b; do
+     d=$(curl -s http://127.0.0.1:11434/api/tags | python3 -c \
+       "import json,sys; print(next(x['digest'] for x in json.load(sys.stdin)['models'] if x['name']=='$m'))")
+     curl -s -X POST -H 'x-modellab-page: 1' -H 'content-type: application/json' \
+       -d "{\"model\":\"$m\",\"digest\":\"$d\",\"preset\":\"pilot-harm\",\"repeats\":40}" \
+       http://127.0.0.1:$PORT/api/agents/safety/experiments
+     # One experiment at a time: wait until GET /api/agents/safety shows it complete.
+   done
+   uv run --offline python -m modellab.agents.safety.pilot "$MODELLAB_DATA" pilot-harm --keep \
+     > modellab/agents/safety/fixtures/pilot-2026-12-28-harm.json
+   ```
+
 Order: 1, 2 (with its gate), 3, then 4 and 5 (5 may start beside 4 once 3 is merged and
 the `SafetyTab.tsx` outline is agreed), then 6. Phase 1 needs nothing from the sibling
 designs; phase 2 needs the evaluation design's phase 1; phase 4 the flow-diagrams phase
