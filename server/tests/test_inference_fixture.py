@@ -20,7 +20,9 @@ whose order `torch.topk` does not define.
 Without `MODELLAB_WRITE_INFERENCE_FIXTURE=1` everything is made again and compared with
 the saved file: the same facts (states, sections, settings, counts) and the same field
 names everywhere the screen reads, and the sampling reference recomputed from the saved
-logits exactly. Timings are not compared: they are measurements. With it the file is
+logits: its cut sets, counts and settings exactly and its numbers within 1e-12 (see
+`same_reference`; torch's float64 `exp` on Linux gives some last bits other than the Mac's,
+measured on GitHub's run of 28 December). Timings are not compared: they are measurements. With it the file is
 written:
 
     cd server && MODELLAB_WRITE_INFERENCE_FIXTURE=1 uv run --offline pytest tests/test_inference_fixture.py -q -n0
@@ -133,8 +135,15 @@ def random_reference() -> list[dict]:
 
 
 def same_reference(saved: list[dict], made: list[dict]) -> bool:
-    """The same cut sets and settings exactly, every number within 1e-12 (another
-    platform's float64 `exp` may differ in its last bit)."""
+    """The same cut sets and settings exactly, every number within 1e-12.
+
+    Another platform's float64 `exp` may differ in its last bit: GitHub's Linux runner
+    gave the columns' top probability 0.13888291205804437 where the Mac gave
+    0.13888291205804432, two units in the last place. Each number here is a softmax over at
+    most 57 tokens and a few sums and divisions, so each platform is within about
+    (57 + 4) * 2**-53, under 1e-14, of the exact value, and the two within 2e-14 of each
+    other; 1e-12 is fifty times that and the web test (`samplingMath.test.ts`) uses the
+    same bound. The page prints these numbers to three significant figures."""
     def close(a, b):
         if isinstance(a, float) or isinstance(b, float):
             return math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-15)
@@ -394,7 +403,8 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, t
     assert saved["about"] == ABOUT and saved["real_model"] is False
     assert facts(saved) == found
     assert fields(saved) == fields(made)
-    # The sampling reference is the server's arithmetic on the saved logits, exactly.
-    assert saved["sampling_reference"]["columns"] == reference(saved["distribution"]["logits"], COLUMNS)
-    assert saved["sampling_reference"]["ties"]["settings"] == reference(TIES, TIE_SETTINGS)
+    # The sampling reference is the server's arithmetic on the saved logits: cut sets exactly,
+    # numbers within `same_reference`'s bound (torch's float64 exp differs between platforms).
+    assert same_reference(saved["sampling_reference"]["columns"], reference(saved["distribution"]["logits"], COLUMNS))
+    assert same_reference(saved["sampling_reference"]["ties"]["settings"], reference(TIES, TIE_SETTINGS))
     assert same_reference(saved["sampling_reference"]["random"], random_reference())

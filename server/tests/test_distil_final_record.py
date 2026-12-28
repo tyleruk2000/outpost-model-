@@ -14,6 +14,7 @@ answers exactly, the teacher's answers from its replies, and every score from th
 
 import gzip
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -111,6 +112,39 @@ def test_every_score_is_recomputed_from_the_answers(final):
         assert result == evaluate.paired(test, answers[f"gpt-hard-seed-{seed}"], answers["word-counts-hard"])
 
 
+def same_call(made, kept) -> bool:
+    """Every field exactly, except the reading's floats, which agree within 1e-12 relative or 1e-14 absolute.
+
+    The reading is made with Python's `math.exp` and `math.log`, which call the platform's C
+    library: the Mac's and Linux's agree to within one unit in the last place, not always to
+    it. Of the 31,860 `exp` calls on these replies, 54 on the Mac are one unit off the
+    correctly rounded value (checked against 60-digit decimals), so GitHub's Linux run gave
+    "other" 6.864018027123883e-09 for "barbecue for hot meals during an outage" where the
+    Mac gave ...884. A reading sums at most 20 alternatives, divides once and sums seven
+    `p log p` terms, so each platform is within about 30 units of 2**-53 (3.3e-15) of the
+    exact value relative, and the two within 7e-15 of each other. `unmatched` and `unlisted`
+    are one minus a sum near 1, so only their absolute error is that small (a correctly
+    rounded `exp` and `log` move "nnnn mmmm"'s `unmatched` by 1.1e-16, a relative 1.3e-9).
+    So 1e-12 relative, over a hundred times the bound, or 1e-14 absolute."""
+    if isinstance(made, float) or isinstance(kept, float):
+        return (isinstance(made, (int, float)) and isinstance(kept, (int, float))
+                and math.isclose(made, kept, rel_tol=1e-12, abs_tol=1e-14))
+    if isinstance(made, dict):
+        return isinstance(kept, dict) and made.keys() == kept.keys() and all(same_call(made[k], kept[k]) for k in made)
+    if isinstance(made, list):
+        return isinstance(kept, list) and len(made) == len(kept) and all(same_call(a, b) for a, b in zip(made, kept))
+    return made == kept
+
+
+def test_same_call_holds_everything_but_the_readings_last_bits():
+    kept = {"label": "power", "lab_ms": 333.807, "reading": {"top": "power", "other": 6.864018027123883e-09}}
+    assert same_call({**kept, "reading": {"top": "power", "other": 6.864018027123884e-09}}, kept)
+    assert not same_call({**kept, "reading": {"top": "power", "other": 6.9e-09}}, kept)
+    assert not same_call({**kept, "reading": {"top": "food", "other": 6.864018027123883e-09}}, kept)
+    assert not same_call({**kept, "lab_ms": 333.808}, kept)
+    assert not same_call({**kept, "label": "food"}, kept)
+
+
 def test_the_teachers_calls_are_recomputed_from_its_raw_replies():
     """The test read cannot be repeated, so the teacher's raw replies are kept: each compacted call is remade from one."""
     frozen = load("frozen.json")
@@ -121,7 +155,7 @@ def test_the_teachers_calls_are_recomputed_from_its_raw_replies():
     for entry, kept in zip(raw, compacted):
         body = teacher.encode(task.labelling_request(frozen["teacher"]["model"], entry["text"]))
         call = teacher.read_reply(entry["text"], 0, body, entry["reply"].encode("utf-8"), 200, kept["lab_ms"])
-        assert experiment.compact(call) == kept, entry["text"]
+        assert same_call(experiment.compact(call), kept), (entry["text"], experiment.compact(call), kept)
 
 
 def test_the_headline_figures_and_every_comparison_are_recomputed(final):
