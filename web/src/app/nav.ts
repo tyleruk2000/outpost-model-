@@ -57,6 +57,7 @@ export const navItems: NavItem[] = [
   { path: "/classic", label: "Classic models", group: "closer", utility: true, relatedPaths: ["/classic/:view"] },
   { path: "/model-tree", label: "Model tree", group: "closer", utility: true },
   { path: "/evaluation", label: "Evaluation lab", group: "build", utility: true, relatedPaths: ["/evaluation/*"] },
+  { path: "/distil", label: "Teach a small model", group: "build", utility: true },
   { path: "/hub-model", label: "Use a model from the Hub", group: "build", utility: true, relatedPaths: ["/hub-model/*"] },
   { path: "/embeddings", label: "Embeddings", group: "build", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
   { path: "/knowledge", label: "Knowledge-base lab", group: "build", utility: true, relatedPaths: ["/knowledge/*"] },

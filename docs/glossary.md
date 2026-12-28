@@ -3916,3 +3916,55 @@ address on the other one. `ssh -N -L 127.0.0.1:8322:127.0.0.1:8321 name@lab-mach
 `http://127.0.0.1:8322` on your computer lead to port 8321 on the lab machine. See [using
 an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel) and [encrypting fleet
 traffic](concepts/a-fleet-of-machines.md#encrypt-the-traffic-with-an-ssh-tunnel).
+
+### Distillation (knowledge distillation)
+
+Training a small model, the student, on what a larger model, the teacher, writes or labels, so the small one does a narrow job the large one can do. In the distillation lesson (Build with models → Teach a small model) the teacher in this computer's Ollama writes and labels search queries for an offline emergency library, and the lab's own GPT is trained on them from nothing. Recorded on 28 December 2026 with qwen3:1.7b, the student did not keep the teacher's skill on queries the teacher had not written: right on 61, 66 and 74 of 210 over three seeds, against 175 for the teacher and 93 for a keyword rule.
+
+### Teacher model
+
+In distillation, the model whose labels or probabilities the student is trained on. In the distillation lesson it is a model in this computer's Ollama (qwen3:1.7b by default); it writes the synthetic queries and labels each one again.
+
+### Student model
+
+In distillation, the smaller model trained on the teacher's labels or probabilities. In the distillation lesson it is the lab's own GPT, trained from nothing on the teacher's labelled lines, beside a word counter trained on the same lines.
+
+### Synthetic data
+
+Training data written by a model rather than collected. In the distillation lesson the teacher writes search queries for each label in several styles (`server/modellab/distil/topics.py`); code then cleans them and the teacher labels each kept line again.
+
+### Label guide
+
+The short description of each label sent with every labelling call in the distillation lesson, so the teacher, the keyword rule and the authored queries use the labels in the same sense (`server/modellab/distil/task.py`).
+
+### Keyword rule
+
+A classifier with no training: each label has a list of words taken from its line of the label guide, and a query takes the label whose words it contains most often, or other when none match or two tie (`server/modellab/distil/rule.py`). In the distillation lesson it is the baseline the teacher must beat before distilling it is worth anything.
+
+### Word counter (naive Bayes)
+
+A classifier that counts how often each word occurs under each label in the training lines and gives a new query the label whose counts make its words likeliest, as if the words were independent (`server/modellab/distil/counts.py`). In the distillation lesson it is trained on the same teacher-labelled lines as the GPT student.
+
+### Hard labels (hard targets)
+
+Training targets that are one label each: the teacher's single answer for a line. The student's loss compares its scores with that one label.
+
+### Soft targets (teacher probabilities)
+
+Training targets that are the teacher's probabilities over all the labels for a line, read from the log-probabilities Ollama reports for its answer, rather than its one answer (`server/modellab/distil/teacher.py`). In the distillation lesson soft against hard was measured on one seed, and the two could not be told apart.
+
+### Teacher-written test (held-back teacher lines)
+
+The tenth of a synthetic set held back from training in the distillation lesson and graded against the teacher's own labels. Its lines come from the same writer as the training lines. In the lesson's recorded run the GPT student did much better on it (75 to 79 of 117) than on the authored test queries (61 to 74 of 210), and 28 per cent of the test queries' words never occur in the training lines, against 4.6 per cent of the held-back lines' words.
+
+### Test-set protection (protect step)
+
+The cleaning step in the distillation lesson that removes any teacher-written line close to a held-back query (development, test or outside the task), by shared three-letter pieces or shared words, before the teacher labels it again (`server/modellab/distil/funnel.py`). It compares letters and words, not meanings, so a line that says the same thing in other words gets through. See [leak](#leak-test-set-contamination).
+
+### Data coverage
+
+How much of the language a task needs appears in its training data: in the distillation lesson, the lengths of the kept lines, their commonest words for each label, and how many of the test queries' words occur anywhere in them.
+
+### Copied mistakes
+
+The cases a teacher got wrong where the student gives the same wrong label. In the distillation lesson they are counted against what an even spread of wrong answers would give, which is worked out, not measured.
