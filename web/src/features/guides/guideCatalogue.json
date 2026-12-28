@@ -162,6 +162,7 @@
       "runtime/chat_tuning_device/README.md",
       "runtime/chat_notes/README.md",
       "runtime/hub_models/README.md",
+      "runtime/mistral_lora/README.md",
       "CONTRIBUTING.md",
       "THIRD-PARTY.md"
     ]
