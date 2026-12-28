@@ -7,7 +7,9 @@ of the `CANDIDATES` tokens the model scores highest for that position on the cle
 kept when the changed prompt's top token at the last position differs from the clean
 prompt's; those two top tokens become the answers. The one with the largest margin gap
 is offered, if its gap reaches the "told apart" threshold and its text tokenises back to
-the same ids.
+the same ids. The search ranks by batched runs, which can differ from a one-row run in
+the last bits, so the offer is confirmed by running the changed prompt alone: its gap
+and answers are then exactly those the pair checks measure.
 
 The search looks only at the two answers' margins, never at a patching map, so it
 cannot pick a pair for the map that pair draws.
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 
 import torch
 
-from modellab.interventions.pairs import TOLD_APART
+from modellab.interventions.pairs import MAX_POSITIONS, TOLD_APART
 from modellab.model.gpt import GPT
 from modellab.tokenisers.base import Tokeniser
 
@@ -33,14 +35,14 @@ class Suggested:
     ids: tuple[int, ...]
     position: int  # the one position changed
     answers: tuple[int, int]  # (the clean prompt's top token, the changed prompt's)
-    gap: float  # margin(clean) - margin(corrupted) on those answers
+    gap: float  # margin(clean) - margin(corrupted) on those answers, from one-row runs
 
 
 @dataclass(frozen=True)
 class Suggestion:
     tried: int  # changed prompts run
     changed_top: int  # how many of them changed the top token
-    largest_gap: float | None  # the largest gap among those, or None if none did
+    largest_gap: float | None  # the largest gap among those (batched runs), or None if none did
     best: Suggested | None  # offered only when its gap reaches TOLD_APART
     seconds: float
 
@@ -51,6 +53,8 @@ def suggest_corrupted(model: GPT, tokeniser: Tokeniser, clean_ids: Sequence[int]
     stop = check_stop or (lambda: None)
     started = time.perf_counter()
     ids = list(clean_ids)
+    if len(ids) > MAX_POSITIONS:
+        raise ValueError(f"The search reads at most {MAX_POSITIONS} positions.")
     with torch.inference_mode():
         stop()
         clean_logits, _ = model(torch.tensor([ids]))
@@ -84,8 +88,16 @@ def suggest_corrupted(model: GPT, tokeniser: Tokeniser, clean_ids: Sequence[int]
         changed = list(ids)
         changed[position] = token
         text = tokeniser.decode(changed)
-        if tokeniser.encode(text) == changed:  # the person will send the text, not the ids
-            best = Suggested(text, tuple(changed), position, (top, other), gap)
+        if tokeniser.encode(text) != changed:  # the person will send the text, not the ids
+            continue
+        stop()
+        with torch.inference_mode():
+            alone = model(torch.tensor([changed]))[0][0, -1]  # one row, as the checks run it
+        if int(alone.argmax()) != other:
+            continue
+        exact = float(last[top] - last[other]) - float(alone[top] - alone[other])
+        if exact >= TOLD_APART:
+            best = Suggested(text, tuple(changed), position, (top, other), exact)
             break
     return Suggestion(len(tries), len(found), found[0][0] if found else None, best,
                       time.perf_counter() - started)
