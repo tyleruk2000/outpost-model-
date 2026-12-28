@@ -1,0 +1,292 @@
+{
+ "controls": {
+  "interventions.choose.run": {
+   "kind": "setting",
+   "label": "Saved GPT",
+   "short": "Chooses the trained GPT whose saved weights every check and map on this page runs, on this computer's processor.",
+   "choices": [
+    [
+     "A saved GPT run",
+     "Its chosen step is read exactly, with its revision checked, before anything is run."
+    ]
+   ],
+   "defaultValue": "The newest run with a saved step, or the run the address names",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the runs list is newest first, and a link from the Model microscope or Explore names its run.",
+   "range": "Lab GPT runs with at least one saved step. A run whose weights the reader cannot hold is refused with how large a vocabulary would fit.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own runs has no wider name.",
+   "notMeasured": "A choice of run, not an amount.",
+   "source": "web/src/features/interventions/InterventionScreen.tsx ChooseSave; server/modellab/interventions/jobs.py _admissible"
+  },
+  "interventions.choose.step": {
+   "kind": "setting",
+   "label": "Saved step",
+   "short": "Chooses which saved step of the run is read: its weights are copied into a model built for this page's request alone.",
+   "choices": [
+    [
+     "A saved step",
+     "That step's full checkpoint or snapshot is read whole; the run's own files are only read."
+    ]
+   ],
+   "defaultValue": "The run's last save",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the last save is usually the trained model a person wants to look into.",
+   "range": "Only the steps the run has saved. A file over 96 MiB is refused by the reader, with its size and the limit.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of step, not an amount.",
+   "source": "web/src/features/interventions/InterventionScreen.tsx ChooseSave; server/modellab/interventions/job.py MAX_ARCHIVE_BYTES"
+  },
+  "interventions.pair.start_from": {
+   "kind": "setting",
+   "label": "Start from",
+   "short": "Fills the two prompts and answers from a blank pair or from the last pair you checked in this browser tab.",
+   "choices": [
+    [
+     "Keep what is written",
+     "Nothing changes."
+    ],
+    [
+     "Blank",
+     "Empties both prompts and both answers."
+    ],
+    [
+     "The last pair you checked in this tab",
+     "Fills in the pair this tab last sent to Check the pair; offered only once one was checked."
+    ]
+   ],
+   "defaultValue": "Keep what is written",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The last pair is kept in this tab's session storage only; closing the tab forgets it, and nothing is sent until Check the pair is pressed.",
+   "term": null,
+   "noTermReason": "A convenience of this page, with no wider name.",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "web/src/features/interventions/InterventionScreen.tsx PairForm, readLastPair, keepLastPair"
+  },
+  "interventions.pair.clean": {
+   "kind": "setting",
+   "label": "Clean",
+   "short": "The prompt whose answer is being studied: its activations are kept once and copied into the corrupted run, one site at a time.",
+   "up": "More tokens give more positions to patch, so more patched runs and a longer map; the lesson reads at most 32.",
+   "down": "Fewer tokens give fewer positions; the lesson needs at least 2.",
+   "defaultValue": "Empty, or the prompt a link from the Model microscope or Explore carries",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At most 4,000 characters, and 2 to 32 tokens as the run's tokeniser cuts it; outside that the check fails Within the limit and no map is drawn.",
+   "term": "Clean and corrupted prompts",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/interventions/routes.py MAX_PROMPT_CHARACTERS, Pair; server/modellab/interventions/pairs.py MAX_POSITIONS, MIN_POSITIONS"
+  },
+  "interventions.pair.corrupted": {
+   "kind": "setting",
+   "label": "Corrupted",
+   "short": "The prompt that differs from the clean one in one fact: each patched run is this prompt with one clean vector copied in.",
+   "up": "More changed tokens mix their effects in one map; more than 3 gives a caution, not a refusal.",
+   "down": "No changed token leaves nothing to restore, and the check fails Something changed.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "At most 4,000 characters, and the same number of tokens as the clean prompt; a different count fails Same length, since a vector is copied from one position to the same position.",
+   "term": "Clean and corrupted prompts",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/interventions/pairs.py tokenise_pair, MANY_CHANGES"
+  },
+  "interventions.pair.clean_answer": {
+   "kind": "setting",
+   "label": "Clean answer",
+   "short": "The one token whose score, minus the corrupted answer's, is the margin every run is measured by; empty takes the model's top token after the clean prompt.",
+   "choices": [
+    [
+     "Empty",
+     "The model's top token after the clean prompt, labelled chosen by the model."
+    ],
+    [
+     "One token",
+     "The text must encode to exactly one token of the run's tokeniser."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "An empty answer takes the top token of that run (server/modellab/interventions/pairs.py judge_pair); the design's decision 9 gives the reason: a guessed single token is often several tokens under byte-pair encoding.",
+   "range": "At most 256 characters, encoding to exactly one token in the model's vocabulary; several tokens, or the same token as the corrupted answer, fail Two answers.",
+   "term": "Logit difference",
+   "notMeasured": "A token, not an amount.",
+   "source": "server/modellab/interventions/pairs.py judge_pair; server/modellab/interventions/routes.py MAX_ANSWER_CHARACTERS"
+  },
+  "interventions.pair.corrupted_answer": {
+   "kind": "setting",
+   "label": "Corrupted answer",
+   "short": "The token the corrupted prompt is expected to lead to; the margin is the clean answer's score minus this one's. Empty takes the corrupted run's top token.",
+   "choices": [
+    [
+     "Empty",
+     "The model's top token after the corrupted prompt, labelled chosen by the model."
+    ],
+    [
+     "One token",
+     "The text must encode to exactly one token of the run's tokeniser."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "An empty answer takes the top token of that run (server/modellab/interventions/pairs.py judge_pair); the design's decision 9 gives the reason: a guessed single token is often several tokens.",
+   "range": "At most 256 characters and exactly one token. If the corrupted run's top token is another, the check gives a caution: the patch can restore the margin without the top token changing back.",
+   "term": "Logit difference",
+   "notMeasured": "A token, not an amount.",
+   "source": "server/modellab/interventions/pairs.py judge_pair; server/modellab/interventions/routes.py MAX_ANSWER_CHARACTERS"
+  },
+  "interventions.pair.check": {
+   "kind": "action",
+   "label": "Check the pair",
+   "does": "Runs the clean and the corrupted prompt once each on the saved step and shows every check with its numbers, and what a map of this pair would run. It reads the saved step through the microscope's one saved-state slot, so it is refused while a patching map, another check or a Model microscope view holds it.",
+   "technical": "Both prompts are tokenised by the run's own tokeniser; the margins are read from the logits at the last position. The check stops at 15 seconds.",
+   "undo": "Nothing is saved; the pair is kept in this tab so Start from can fill it in again.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py check; server/modellab/interventions/jobs.py InterventionJobs.run_now; server/modellab/interventions/pairs.py judge_pair"
+  },
+  "interventions.pair.suggest": {
+   "kind": "action",
+   "label": "Suggest a corrupted prompt",
+   "does": "Tries one-token changes of the clean prompt as written, at each position the 20 tokens the model scores highest there, and offers the change with the largest gap between the margins, with how many it tried. It reads the saved step through the microscope's one saved-state slot, so it is refused while a patching map, another check or a Model microscope view holds it.",
+   "technical": "At most 31 × 20 = 620 runs at 32 positions, batched; the offer is run again on its own so its gap is what the check then measures. It looks only at the two answers' margins, never at a map.",
+   "undo": "Nothing is saved or changed until you press Use this corrupted prompt.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py suggest; server/modellab/interventions/suggest.py suggest_corrupted"
+  },
+  "interventions.pair.use_suggestion": {
+   "kind": "action",
+   "label": "Use this corrupted prompt",
+   "does": "Writes the suggested corrupted prompt and its two answers into the form, so you can check the pair again.",
+   "undo": "Edit the fields, or choose Start from to put back the last pair you checked.",
+   "connectsOut": false,
+   "source": "web/src/features/interventions/InterventionScreen.tsx Suggestion"
+  },
+  "interventions.map.start": {
+   "kind": "action",
+   "label": "Patch every place",
+   "does": "Starts one background map of the checked pair: the corrupted prompt run once per site with that one clean vector copied in, for the residual stream, the attention and MLP outputs, every head and every head at each position, then each head switched off.",
+   "technical": "It holds the saved-state slot for the whole map, so the Model microscope's views wait meanwhile; one map runs at a time in the lab. It stops at 75 seconds. A finished map is held for 2 minutes and saved only on request.",
+   "undo": "Stop ends it and keeps nothing; a finished map that is not saved is forgotten after 2 minutes.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py start; server/modellab/interventions/jobs.py InterventionJobs.start, DEADLINE_SECONDS, READY_TTL"
+  },
+  "interventions.map.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Asks the running map to stop at its next check, before its next batch or inside the next block: nothing it made is kept.",
+   "undo": "Press Patch every place to start the map again from the start.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py cancel; server/modellab/interventions/jobs.py InterventionJobs.cancel"
+  },
+  "interventions.map.save": {
+   "kind": "action",
+   "label": "Save this map",
+   "does": "Writes the finished map, its checks, margins and every raw margin, to the lab's data folder as one record, listed under Saved maps and on Storage.",
+   "technical": "At most 100 saved maps and 25 MiB; one map at most 256 KiB. Saving again returns the same record.",
+   "undo": "Delete it under Saved maps here or on Storage.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py save; server/modellab/interventions/records.py save"
+  },
+  "interventions.follow.map": {
+   "kind": "setting",
+   "label": "Map",
+   "short": "Chooses which map's cell the three runs follow: the patched lane is drawn with that cell's own patched run.",
+   "choices": [
+    [
+     "Residual stream",
+     "The stream after the embeddings or after a block, at one position."
+    ],
+    [
+     "Attention and MLP outputs",
+     "What a block's attention or MLP added, at one position."
+    ],
+    [
+     "Heads",
+     "One head's output, at every position at once."
+    ],
+    [
+     "One head by position",
+     "One head's output, at one position."
+    ]
+   ],
+   "defaultValue": "Residual stream, after the embeddings, at the first changed position",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only the maps of the map shown; choosing a cell in a map sets this too.",
+   "term": "Site (in a model)",
+   "notMeasured": "A choice of what to draw; nothing is run again.",
+   "source": "web/src/features/interventions/RunsFlow.tsx SiteControls; web/src/features/interventions/threeRunsFlow.ts placeOf"
+  },
+  "interventions.follow.row": {
+   "kind": "setting",
+   "label": "Row",
+   "short": "Chooses the row of the chosen map the three runs follow: a layer of the stream, a block's attention or MLP, a block of heads, or one head.",
+   "choices": [
+    [
+     "A row of the map",
+     "Its cell at the chosen column is drawn as the patched run."
+    ]
+   ],
+   "defaultValue": "The first row",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The rows the map has; a model without MLPs has no MLP rows.",
+   "term": "Site (in a model)",
+   "notMeasured": "A choice of what to draw; nothing is run again.",
+   "source": "web/src/features/interventions/RunsFlow.tsx SiteControls"
+  },
+  "interventions.follow.column": {
+   "kind": "setting",
+   "label": "Column",
+   "short": "Chooses the column of the chosen map the three runs follow: a token position, or a head in the heads map.",
+   "choices": [
+    [
+     "A position or head",
+     "Its cell in the chosen row is drawn as the patched run."
+    ]
+   ],
+   "defaultValue": "The first changed position",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: at the only changed position, the embeddings' patch makes the corrupted run the clean run.",
+   "range": "The map's columns: the token positions, or the heads in the heads map.",
+   "term": "Token position",
+   "notMeasured": "A choice of what to draw; nothing is run again.",
+   "source": "web/src/features/interventions/RunsFlow.tsx SiteControls"
+  },
+  "interventions.saved.map": {
+   "kind": "setting",
+   "label": "Saved map",
+   "short": "Opens a saved map into the sections above, read from its record, without running the model again.",
+   "choices": [
+    [
+     "None open",
+     "The sections show the map just drawn, if any."
+    ],
+    [
+     "A saved map",
+     "Its checks, runs and maps are drawn from the record."
+    ]
+   ],
+   "defaultValue": "None open, or the map the address names",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The maps this lab has saved, newest first; a map whose run was deleted still opens.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own records has no wider name.",
+   "notMeasured": "A choice of record, not an amount.",
+   "source": "web/src/features/interventions/InterventionScreen.tsx SavedMaps; server/modellab/interventions/records.py list_maps, read"
+  },
+  "interventions.saved.confirm_private": {
+   "kind": "setting",
+   "label": "Open this private map",
+   "short": "Confirms that you want to open a map made from a run trained on private data: its prompts and token pieces are that model's.",
+   "choices": [
+    [
+     "Off",
+     "The map is not read."
+    ],
+    [
+     "On",
+     "The map is read with confirm_private, as the server requires for a private record."
+    ]
+   ],
+   "defaultValue": "Off",
+   "defaultWhy": "A private map opens only with the person's confirmation (server/modellab/interventions/records.py read).",
+   "range": "Asked again for each private map opened.",
+   "term": null,
+   "noTermReason": "A confirmation of this lab's own, with no wider name.",
+   "notMeasured": "A yes or no, not an amount.",
+   "source": "server/modellab/interventions/records.py read; web/src/features/interventions/InterventionScreen.tsx useSavedMap"
+  }
+ }
+}

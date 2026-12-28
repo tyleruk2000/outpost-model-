@@ -1,0 +1,36 @@
+@import "../../app/breakpoints.css";
+
+/* Swap one activation (/intervene): colour, type and spacing tokens only (app/tokens.css). */
+.intervene, .intervene-section, .intervene-part, .intervene-maps, .intervene-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.intervene, .intervene-section, .intervene-part, .intervene-maps, .intervene-map) > * { min-inline-size: 0; }
+.intervene-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.intervene :is(h2, h3, p, ul) { margin: 0; }
+.intervene :where(p, li) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.intervene ul { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.intervene-number { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.intervene-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.intervene-fields legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.intervene label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.intervene label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.intervene label.intervene-check { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-1); }
+.intervene-wide { grid-column: 1 / -1; }
+.intervene-picker { max-inline-size: 40rem; }
+.intervene-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.intervene-status, .intervene-caption { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.intervene-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-block-size: var(--space-5); }
+.intervene-status progress { inline-size: min(100%, 16rem); }
+.intervene-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.intervene-quote { font-family: var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.intervene-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.intervene-outcome { white-space: nowrap; }
+.intervene tr[data-outcome="failed"] .intervene-outcome { font-weight: var(--weight-medium); }
+
+.intervene-strip { display: grid; gap: var(--space-2); min-inline-size: 0; }
+
+/* A map, the flow and a wide table scroll sideways inside their own frame, never the page. */
+.intervene-frame { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+.intervene-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); min-inline-size: 0; }
+.intervene-pair > * { min-inline-size: 0; }
+.intervene-twin > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); }
+.intervene-twin[open] > summary { margin-block-end: var(--space-3); }

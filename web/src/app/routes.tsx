@@ -115,6 +115,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the model tree" />,
           },
           {
+            path: "intervene",
+            lazy: async () => ({ Component: (await import("../features/interventions/InterventionScreen")).InterventionScreen }),
+            HydrateFallback: () => <Loading label="Loading Swap one activation" />,
+          },
+          {
             path: "edge",
             lazy: async () => ({ Component: (await import("../features/edge/EdgeScreen")).EdgeScreen }),
             HydrateFallback: () => <Loading label="Loading Speed, size and quality" />,
