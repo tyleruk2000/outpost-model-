@@ -107,6 +107,10 @@ it("scores the baselines only from a press, and moves focus to the result", asyn
   const result = await screen.findByLabelText("The baselines’ result");
   await waitFor(() => expect(result).toHaveFocus());
   expect(within(result).getByRole("table", { name: "Right by kind of slip, development cases" })).toBeInTheDocument();
+  // The rates count cases in plain English (state review: it read "developments case", the shared
+  // plural making the first word plural); the section's own words say they are development cases.
+  expect(result.textContent).toMatch(/The rule: right on \d+ of \d+ cases \(/);
+  expect(result.textContent).not.toMatch(/developments case/);
   expect(sent(net).filter(call => call === `GET ${B}/baselines`)).toHaveLength(1);
   expectEveryControlExplained();
 });

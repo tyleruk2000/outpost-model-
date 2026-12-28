@@ -47,10 +47,10 @@ export function BaselineResult({ baselines }: { baselines: Baselines }) {
   const arms = Object.keys(baselines.arms);
   const rows = arms.map(arm => {
     const rate = baselines.arms[arm]!;
-    return rateRow({ id: arm, label: armName(arm), right: rate.k, total: rate.n, unit: "cases", of: "development case", interval: sent(rate) });
+    return rateRow({ id: arm, label: armName(arm), right: rate.k, total: rate.n, unit: "cases", of: "case", interval: sent(rate) });
   }).filter((row): row is IntervalRow => row !== null);
   return <>
-    <ul>{arms.map(arm => { const rate = baselines.arms[arm]!; return <li key={arm}>{armName(arm)}: right on <PassRate right={rate.k} total={rate.n} unit="cases" of="development case" interval={sent(rate)} />.</li>; })}</ul>
+    <ul>{arms.map(arm => { const rate = baselines.arms[arm]!; return <li key={arm}>{armName(arm)}: right on <PassRate right={rate.k} total={rate.n} unit="cases" of="case" interval={sent(rate)} />.</li>; })}</ul>
     <IntervalChart rows={rows} domain="rate" caption="Right on the development cases, with no training" valueLabel="Share right"
       source="GET /api/narrow/baselines: server/modellab/narrow/jobs.py NarrowLab.baselines" />
     <TableScroll label="Right by kind of slip, development cases">
