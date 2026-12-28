@@ -4,7 +4,7 @@
     {
       "id": "download",
       "label": "Download Mistral 7B",
-      "kind": "tool",
+      "kind": "code",
       "where": "this_computer",
       "does": "Fetches the 12 pinned files of the base model, 14.5 GB, from huggingface.co, only when you press Download, and checks each against its recorded size and SHA-256.",
       "record": "not_done",
@@ -13,7 +13,7 @@
     {
       "id": "train",
       "label": "Train the adapter",
-      "kind": "model",
+      "kind": "code",
       "where": "this_computer",
       "does": "Runs the Mistral training command you start in a terminal: 12 updates of a rank-8 adapter on q_proj and v_proj, saved at steps 4, 8 and 12. The base's weights do not change.",
       "record": "not_done",
@@ -45,7 +45,7 @@
     {
       "id": "upload",
       "label": "Send to Cloudflare",
-      "kind": "tool",
+      "kind": "code",
       "where": "cloudflare",
       "does": "Sends the deploy plan you were shown, and nothing else, to your Cloudflare account: three requests that create a fine-tune and upload the two files. Only when you press Send to Cloudflare.",
       "record": "not_done",

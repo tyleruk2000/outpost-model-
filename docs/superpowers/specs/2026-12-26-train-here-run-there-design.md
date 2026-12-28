@@ -676,6 +676,48 @@ The owner approved the download on 26 December. Built, and measured only where i
   holds the lesson's one comparison). The 120 s per-request limit is unchanged: the only
   exportable adapter is about 6.8 MB. float16 stays the export's number type (decision 5).
 
+### Phase 5 as built (28 December 2026)
+
+Built without the real training (phase 4's probe was stopped; nothing has been retried) and
+without contacting Cloudflare or Hugging Face. No Cloudflare page was read again: every
+Cloudflare statement in the guide is quoted from `workers_ai_rules.json` (read 26 December
+2026), with its page address.
+
+- **Where this sits** is the screen's first part. Its text says who does this, what stays
+  fixed (the base) and what moves (the two files, about 6.8 MB worked out), and what has
+  not been run on the Mac the lesson was built on. The design's hand-drawn SVG was replaced
+  by the shared `ProcessFlow` (lab-e5i) in `plan` mode, fed by the server's own list of
+  steps: `GET /api/remote-run/journey` (`remote_run/journey.py`) returns download, train,
+  export, check, send to Cloudflare and run on Workers AI, with arrows, where each step
+  runs, and a `record` per step from this lab's data folder: `done`, `not_done`,
+  `changed` (Mistral's files), `test_adapter_only` (exports of `fixture.py`'s adapter are
+  counted apart from exports of a Mistral run), `stand_in_only` (deploys the stand-in
+  answered) and `not_recorded` (run there, after a real deploy, since comparisons are not
+  saved). Only a deploy record whose `created_on_account` is true counts; "unknown" does
+  not. The web adapter (`journeyFlow.ts`) shows the record as a mark in words and the step's
+  note in the detail. **Tension:** plan mode always says "Nothing has run yet" and draws
+  every box as not started, while a mark may say "done in this lab". The marks are the
+  record; the plan sentence describes the drawing. If the owner finds this confusing, the
+  other way is `recorded` mode with states taken from the records.
+- **The guide** `docs/run-an-adapter-elsewhere.md`: what has and has not been run (the probe's
+  measured figures from phase 4), why only one base can go, the path in eight steps as the
+  code does them, Cloudflare's quoted rules, what could not be checked, and where the code
+  is. It is listed under "Screens and experiments". It is linked from the serving chapter
+  (`docs/real-world/serving.md`, a "Try in this lab" paragraph), from each saved Qwen step's
+  export (`ChatTuningExport.tsx`, which serves the chat lesson and own chat examples; it says
+  Workers AI cannot apply a Qwen3-0.6B adapter) and from the saved Mistral runs.
+  `/train/run-elsewhere` was added to the guides' screen paths. README, CURRENT-STATE and
+  the Accepted base glossary entry still said that no adapter the lab trains could go; they
+  now name the Mistral path. Five entries link to the guide.
+- **Not built:** the `curl` and Wrangler commands beside an export (part 3) are still not on
+  the page; the guide quotes Cloudflare's own examples only through the screen's record.
+- **The fault:** a damaged export could not be deleted in Storage. A missing or unparseable
+  report was already handled. What failed was a report that parses, with the right version
+  and id, but whose `source` was not an object, whose `created_at` was missing, or whose
+  `files` was not a list: the exports list and Storage's list returned a 500. `export._report`
+  now rejects these as damaged, so Storage lists them as "its report cannot be read" and
+  deletes only that folder.
+
 Order: 1, 2, 3 (any agent, any time), 4 when the owner approves the download, 5, then 6.
 If the owner declines the download, phases 1 to 3 and 5 still ship as a complete lesson
 on why the lab's adapters cannot go and what an export and a deploy would send, with the

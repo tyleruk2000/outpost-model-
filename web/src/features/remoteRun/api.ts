@@ -231,7 +231,7 @@ export const startMistralDownload = () => api.post<{ downloads: string[] }>("/ap
 export type JourneyRecord = "done" | "not_done" | "changed" | "test_adapter_only" | "stand_in_only" | "not_recorded";
 export interface JourneyStep {
   id: "download" | "train" | "export" | "check" | "upload" | "run";
-  label: string; kind: "tool" | "model" | "code" | "check"; where: "this_computer" | "cloudflare";
+  label: string; kind: "model" | "code" | "check"; where: "this_computer" | "cloudflare";
   does: string; record: JourneyRecord; note: string;
   /** Mistral runs, exports of a Mistral run, or deploys to Cloudflare, where the step counts something. */
   count?: number;

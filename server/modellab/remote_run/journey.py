@@ -28,10 +28,10 @@ SOURCE = "server/modellab/remote_run/journey.py"
 
 # The steps, in the order the lesson takes them. `where` is the machine the step runs on.
 STEPS = (
-    dict(id="download", label="Download Mistral 7B", kind="tool", where="this_computer",
+    dict(id="download", label="Download Mistral 7B", kind="code", where="this_computer",
          does="Fetches the 12 pinned files of the base model, 14.5 GB, from huggingface.co, only when you press "
               "Download, and checks each against its recorded size and SHA-256."),
-    dict(id="train", label="Train the adapter", kind="model", where="this_computer",
+    dict(id="train", label="Train the adapter", kind="code", where="this_computer",
          does="Runs the Mistral training command you start in a terminal: 12 updates of a rank-8 adapter on "
               "q_proj and v_proj, saved at steps 4, 8 and 12. The base's weights do not change."),
     dict(id="export", label="Write the two files", kind="code", where="this_computer",
@@ -40,7 +40,7 @@ STEPS = (
     dict(id="check", label="Read them back and check", kind="check", where="this_computer",
          does="Reads the written files back: the two names, the tensor names and shapes, float16, the size "
               "limit, the config, and the round trip. An export is kept only if every check passes."),
-    dict(id="upload", label="Send to Cloudflare", kind="tool", where="cloudflare",
+    dict(id="upload", label="Send to Cloudflare", kind="code", where="cloudflare",
          does="Sends the deploy plan you were shown, and nothing else, to your Cloudflare account: three "
               "requests that create a fine-tune and upload the two files. Only when you press Send to Cloudflare."),
     dict(id="run", label="Run on Workers AI", kind="model", where="cloudflare",
