@@ -1,9 +1,11 @@
 /**
- * The held-out check (the design's section 8, its one button, built here so the held-out
- * cases are honest from the first screen): one setting chosen on the tuning cases, checked
- * on the held-out cases. The page shows a held-out figure only from the server's answer to
- * this press, and that answer counts one look (`views.held_out`, `SetStore.look`); the count
- * is shown with every held-out figure, and a second look is said to be no longer unseen.
+ * The held-out check (the design's section 8, its one button, at the foot of the Prompts
+ * step since phase 5): one setting chosen on the tuning cases, checked on the held-out
+ * cases. The page shows a held-out figure only from the server's answer to this press, and
+ * that answer counts one look against every held-out case it covers, in the lab-wide count
+ * that follows each case's question and expected answer across sets (`views.held_out`,
+ * `looks.LookLedger`); that count is shown wherever the held-out cases are, and a look at
+ * cases looked at before is said to be no longer at unseen cases.
  *
  * When held-out calls of the setting are still to be made, the press starts that run (one
  * setting, its first tuning seed; only unsaved calls are sent) and counts no look; pressing
@@ -12,8 +14,8 @@
  * from the saved replies), and nothing of it is shown until a counted look. After a held-out run
  * whose calls did not all end ok, a counted look at the scored cases only is offered, and it
  * says how many of the held-out cases it covers. The figures are not kept on the page: seeing
- * them again is another look. The comparison of prompts and the leak table that come before the choice are
- * the Prompts step's (the design's phase 5).
+ * them again is another look. The comparison of prompts and the leak table that come before
+ * the choice are above it on the same step (`Prompts.tsx`).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -25,18 +27,22 @@ import { formatDifference, formatRate } from "../../components/passRateWords";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { heldOut, reportQuery, resume, type CaseSet, type HeldOutAnswer, type RunRecord, type SettingReport } from "./evaluationApi";
 import { sentInterval } from "./ScorerTable";
-import { LOOKS_ARE_THIS_SETS, runLabel, settingLabel } from "./evaluationWords";
+import { labLooksSentence, LOOKS_FOLLOW_CASES, runLabel, settingLabel } from "./evaluationWords";
 
 function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [answer]);
   const found = answer.held_out!;
   const d = found.difference;
+  // The lab-wide count of the cases this look covered, after it; the set's own count when the server sent no other.
+  const most = answer.covered?.most ?? answer.looks;
+  const first = answer.covered ? answer.covered.least === 1 && answer.covered.most === 1 : answer.looks === 1;
   return <section className="ev-detail ev-looked" aria-labelledby="ev-looked">
-    <h3 id="ev-looked" tabIndex={-1} ref={heading}>Look {formatCount(answer.looks)} at the held-out cases: {label}</h3>
-    <p className="ev-summary">{answer.looks === 1
-      ? "This was the first look at this set’s held-out cases, and it is counted: the count is now 1."
-      : `This was look ${formatCount(answer.looks)} at this set’s held-out cases, and it is counted. They have been looked at before, so they are no longer unseen: anything chosen after an earlier look was chosen with them in view, which makes them tuning cases for that choice.`}</p>
+    <h3 id="ev-looked" tabIndex={-1} ref={heading}>Look {formatCount(most)} at these held-out cases: {label}</h3>
+    <p className="ev-summary">{first
+      ? "This was the first look at these held-out cases anywhere in this lab, and it is counted against each of them."
+      : `This look is counted against each of these cases. Some or all of them had been looked at before in this lab (the most looked at, now ${most === 2 ? "twice" : `${formatCount(most)} times`}, counting every set that holds them), so they are no longer unseen: anything chosen after an earlier look was chosen with them in view, which makes them tuning cases for that choice.`}</p>
+    <p>{labLooksSentence(answer.lab_looks)}</p>
     <ul className="ev-readings">
       <li>Tuning cases: <PassRate right={found.tuning.k} total={found.tuning.n} unit="cases" of="case" interval={sentInterval(found.tuning)} /></li>
       <li>Held-out cases: <PassRate right={found.held_out.k} total={found.held_out.n} unit="cases" of="case" interval={sentInterval(found.held_out)} /></li>
@@ -101,11 +107,12 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
   const toResume = latest && ENDED_EARLY.has(latest.state) ? latest : undefined;
   const notOk = latest?.state === "complete" ? latest.progress?.not_ok ?? 0 : 0;
   const answer = look;
+  const looks = look?.lab_looks ?? started?.lab_looks ?? report.data?.lab_looks;
   return <section className="ev-section" aria-labelledby="ev-held-out">
     <h2 id="ev-held-out">Check once on the held-out cases</h2>
-    <p>The <GlossaryTerm term="Held-out cases">held-out cases</GlossaryTerm> are kept for one look at the end, with one setting only: the one you chose on the tuning cases. Their outcomes are never in the grid, the scorer table or a reply. Each time the page shows them, the set’s count of looks goes up by one; only deleting the set removes it.</p>
-    <p className="ev-summary">Looks at the held-out cases of {set.name} so far: {formatCount(set.held_out_looks)}.{set.held_out_looks > 0 ? " They have been seen, so they are no longer unseen cases." : ""}</p>
-    <p className="ev-caption">{LOOKS_ARE_THIS_SETS}</p>
+    <p>The <GlossaryTerm term="Held-out cases">held-out cases</GlossaryTerm> are kept for one look at the end, with one setting only: the one you chose on the tuning cases. Their outcomes are never in the grid, the scorer table, a reply, the Noise step or the judge’s sample. Each time the page shows them, every held-out case the figure covers gets one more look in the lab’s count.</p>
+    <p className="ev-summary">{looks ? labLooksSentence(looks) : report.isPending ? "Reading how often these held-out cases have been looked at…" : labLooksSentence(undefined)}{set.held_out_looks > 0 ? ` Looks through this set itself: ${formatCount(set.held_out_looks)}.` : ""}</p>
+    <p className="ev-caption">{LOOKS_FOLLOW_CASES}</p>
     {!heldCount ? <p>This set has no held-out cases. Move some cases there, or generate some, on the Cases step.</p>
       : report.isPending ? <Loading label="Reading the settings scored on the tuning cases" />
         : report.isError ? <ErrorState error={report.error} retry={() => void report.refetch()} />
@@ -140,8 +147,8 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
     {check.isError && <ErrorState error={check.error} />}
     {partial.isError && <ErrorState error={partial.error} />}
     {carryOn.isError && <ErrorState error={carryOn.error} />}
-    {resumed && !started && !answer && <p role="status" tabIndex={-1} ref={line}>Resumed the held-out run of {chosen ? settingLabel(chosen) : "the setting"}: {formatCount(resumed.calls)} calls, {formatCount(resumed.saved_at_start)} of them already in the saved replies. No look is counted, and nothing held-out is shown. It is the run shown above; press Check once it has ended to look.</p>}
-    {started && !answer && <p role="status" tabIndex={-1} ref={line}>Started a run of {chosen ? settingLabel(chosen) : "the setting"} on the held-out cases: {formatCount(started.run?.calls ?? 0)} calls, {formatCount(started.scored)} of {formatCount(started.cases)} cases scored already. No look is counted. It is the run shown above; press Check again once it has ended to look.</p>}
+    {resumed && !started && !answer && <p role="status" tabIndex={-1} ref={line}>Resumed the held-out run of {chosen ? settingLabel(chosen) : "the setting"}: {formatCount(resumed.calls)} calls, {formatCount(resumed.saved_at_start)} of them already in the saved replies. No look is counted, and nothing held-out is shown. Its progress is shown below; press Check once it has ended to look.</p>}
+    {started && !answer && <p role="status" tabIndex={-1} ref={line}>Started a run of {chosen ? settingLabel(chosen) : "the setting"} on the held-out cases: {formatCount(started.run?.calls ?? 0)} calls, {formatCount(started.scored)} of {formatCount(started.cases)} cases scored already. No look is counted. Its progress is shown below; press Check again once it has ended to look.</p>}
     {answer && <Looked answer={answer} label={chosen ? settingLabel(chosen) : answer.setting} />}
   </section>;
 }

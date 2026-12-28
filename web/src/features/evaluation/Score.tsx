@@ -23,7 +23,6 @@ import {
   connect, isGoing, overviewQuery, plan as makePlan, resume, start, stop, useRunPoll,
   type CaseSet, type Connection, type Overview, type RunState, type SetSummary, type Spec,
 } from "./evaluationApi";
-import { HeldOutCheck } from "./HeldOutCheck";
 import { ResultsGrid } from "./ResultsGrid";
 import { planFlow, runFlow } from "./runFlow";
 import { ScorerTable } from "./ScorerTable";
@@ -190,8 +189,8 @@ function RunStatus({ view, error, retry, stopping, onStop, onResume, resuming, a
   </div>;
 }
 
-export function ScoreTab({ overview, chosen, set, cases }: {
-  overview: Overview; chosen: SetSummary | undefined; set: UseQueryResult<CaseSet>; cases: string;
+export function ScoreTab({ overview, chosen, set, cases, next }: {
+  overview: Overview; chosen: SetSummary | undefined; set: UseQueryResult<CaseSet>; cases: string; next: string;
 }) {
   const client = useQueryClient();
   const [search, setSearch] = useSearchParams();
@@ -310,6 +309,10 @@ export function ScoreTab({ overview, chosen, set, cases }: {
       <ScorerTable set={value} hasRuns={runs.length > 0} going={!!view && isGoing(view.state)} heldOutRuns={runs.filter(r => r.spec.cases === "held-out").map(r => r.id)} />
     </section>
 
-    <HeldOutCheck set={value} onRun={showRun} going={!!going} runs={runs} />
+    <section className="ev-section" aria-labelledby="ev-held-out-later">
+      <h2 id="ev-held-out-later">The held-out cases</h2>
+      <p>The held-out cases are not scored on this step. They are checked once, with the one setting chosen on the tuning cases, at the foot of the Prompts step, where each look is counted against every held-out case it covers.</p>
+    </section>
+    <p><Link className="button" to={next}>Next: is it noise?</Link></p>
   </div>;
 }

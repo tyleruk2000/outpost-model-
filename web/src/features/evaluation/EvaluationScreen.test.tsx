@@ -19,12 +19,15 @@ const SET = fixture.set;
 const COMPLETE = fixture.run_complete;
 const report = (scorer: string) => `${B}/sets/garden/report?scorer=${scorer}&simulations=false`;
 /** The finished lab, every run listed; the set as it was before its look at the held-out cases. */
-const overview = { ...fixture.overview, sets: fixture.overview.sets.map(s => ({ ...s, held_out_looks: 0 })) };
+const UNLOOKED = { ...fixture.held_out_started.lab_looks };
+const overview = { ...fixture.overview, sets: fixture.overview.sets.map(s => ({ ...s, held_out_looks: 0, lab_looks: UNLOOKED })) };
+const REPORT = { ...fixture.report, lab_looks: UNLOOKED };
 const base: Replies = {
   [B]: { body: overview },
   [`${B}/sets/garden`]: { body: SET },
-  [report("tolerant")]: { body: fixture.report },
-  [report("strict")]: { body: fixture.report },
+  [report("tolerant")]: { body: REPORT },
+  [`${B}/sets/garden/report?scorer=tolerant`]: { body: { ...fixture.report_focus, lab_looks: UNLOOKED } },
+  [report("strict")]: { body: REPORT },
   ...Object.fromEntries([fixture.run_complete, fixture.run_stopped, fixture.run_resumed, fixture.run_failed, fixture.held_out_run, fixture.judge_run]
     .map(run => [`${B}/runs/${run.id}`, { body: run }])),
   [`POST ${B}/plans`]: { body: fixture.plan },
@@ -76,7 +79,7 @@ it("lists the cases, keeps an edit with the server's check and shows its refusal
   const net = mount({ [`PUT ${B}/sets/garden`]: fixture.part_scored }, "/evaluation/cases");
   const table = await screen.findByRole("table", { name: /The cases of Garden watering/ });
   expect(within(table).getAllByRole("row")).toHaveLength(SET.cases.length + 1);
-  expect(screen.getByText(/Looks at the held-out cases so far: 0/)).toBeInTheDocument();
+  expect(screen.getByText(/None of these 100 held-out cases has been looked at anywhere in this lab/)).toBeInTheDocument();
   await expectGlossaryAtFirstUseSoon();
   await user.click(screen.getByRole("button", { name: "Edit case t001" }));
   expect(screen.getByRole("heading", { name: "Case t001" })).toHaveFocus();
@@ -220,13 +223,40 @@ it("never shows a held-out outcome in the grid: a held-out run's cells say only 
   expect(texts.every(text => text?.startsWith("held out"))).toBe(true);
 });
 
-it("says nothing of a held-out reply cut off, and says where the count of looks is the set's own", async () => {
+it("says nothing of a held-out reply cut off, and sends the held-out check to the Prompts step", async () => {
   const held = fixture.held_out_run;
   const cut = { ...held, lines: held.lines.map(line => ({ ...line, cut_off: true })) };
   mount({ [`${B}/runs/${held.id}`]: { body: cut } }, `/evaluation/score?run=${held.id}`);
   const grid = await screen.findByRole("table", { name: /Each call’s outcome/ });
   expect(within(grid).queryByText(/cut off/)).toBeNull();
-  expect(screen.getByText(/The count is this set’s own: another set holding the same cases/)).toBeInTheDocument();
+  expect(screen.getByText(/checked once, with the one setting chosen on the tuning cases, at the foot of the Prompts step/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check on the held-out cases" })).toBeNull();
+});
+
+it("says the count of looks follows each case across sets, and what deleting every set does", async () => {
+  mount({}, "/evaluation/prompts");
+  expect(await screen.findByText(/The count follows each case’s question and expected answer, not the set/)).toBeInTheDocument();
+  expect(screen.getByText(/Deleting a set, or every set, keeps it; only resetting the lab’s data removes it/)).toBeInTheDocument();
+});
+
+it("shows how often the cases were looked at in another set, and refuses a held-out figure when the count is damaged", async () => {
+  const copy = fixture.overview_copy.sets.find(s => s.id === "garden-2")!;
+  mount({ [B]: { body: { ...overview, sets: [copy, ...overview.sets] } }, [`${B}/sets/garden-2`]: { body: { ...SET, id: "garden-2" } },
+    [`${B}/sets/garden-2/report?scorer=tolerant`]: { body: { ...fixture.report_focus, set_id: "garden-2", lab_looks: copy.lab_looks } },
+    [`${B}/sets/garden-2/report?scorer=tolerant&simulations=false`]: { body: { ...fixture.report, set_id: "garden-2", lab_looks: copy.lab_looks } } },
+  "/evaluation/prompts?set=garden-2");
+  expect((await screen.findAllByText(/All 100 of these held-out cases have been looked at in this lab, counting every set that holds them: each once\./)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/1 of them is a tuning case of another set/).length).toBeGreaterThan(0);
+});
+
+it("says the lab's count cannot be read, in the server's words, and shows no held-out figure", async () => {
+  const damaged = fixture.overview_looks_damaged.sets.find(s => s.id === "garden")!;
+  mount({ [B]: { body: { ...overview, sets: [damaged] } },
+    [`${B}/sets/garden/report?scorer=tolerant`]: { body: { ...fixture.report_focus, lab_looks: damaged.lab_looks } },
+    [report("tolerant")]: { body: { ...fixture.report, lab_looks: damaged.lab_looks } },
+    [`POST ${B}/sets/garden/held-out`]: fixture.looks_damaged }, "/evaluation/prompts");
+  expect((await screen.findAllByText(/cannot be read as the lab wrote it, so no held-out figure is shown/)).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Held-out cases:/)).toBeNull();
 });
 
 it("starts the held-out run without counting a look, then looks once, counts it and moves the focus there", async () => {
@@ -234,18 +264,18 @@ it("starts the held-out run without counting a look, then looks once, counts it 
   let pressed = 0;
   const net = mount({
     [`POST ${B}/sets/garden/held-out`]: () => { pressed += 1; return { body: pressed === 1 ? fixture.held_out_started : fixture.held_out_look }; },
-  }, `/evaluation/score?run=${COMPLETE.id}`);
+  }, "/evaluation/prompts");
   const check = await screen.findByRole("button", { name: "Check on the held-out cases" });
-  expect(screen.getByText(/Looks at the held-out cases of Garden watering so far: 0\./)).toBeInTheDocument();
+  expect(screen.getByText(/None of these 100 held-out cases has been looked at anywhere in this lab\./)).toBeInTheDocument();
   expect(screen.queryByText(/Held-out cases:/)).toBeNull();
   await user.click(check);
   const started = await screen.findByText(/^Started a run of .* No look is counted\./);
   await waitFor(() => expect(started).toHaveFocus());
   expect(screen.queryByText(/100 of 100 cases/)).toBeNull();
   await user.click(screen.getByRole("button", { name: "Check on the held-out cases" }));
-  const heading = await screen.findByRole("heading", { name: /^Look 1 at the held-out cases/ });
+  const heading = await screen.findByRole("heading", { name: /^Look 1 at these held-out cases/ });
   expect(heading).toHaveFocus();
-  expect(screen.getByText(/This was the first look at this set’s held-out cases, and it is counted/)).toBeInTheDocument();
+  expect(screen.getByText(/This was the first look at these held-out cases anywhere in this lab, and it is counted/)).toBeInTheDocument();
   expect(screen.getByText(/100 of 100 cases/)).toBeInTheDocument();
   const body = JSON.parse(String(net.mock.calls.filter(([input]) => String(input).endsWith("/held-out"))[0]![1]!.body));
   expect(body).toEqual({ setting: fixture.report.settings[0]!.id, start: true });
@@ -262,7 +292,7 @@ it("resumes a stopped held-out run instead of starting another, counts no look a
     [B]: { body: withHeldRun({ state: "stopped", progress: stopped.progress }) },
     [`${B}/runs/${held.id}`]: { body: { ...stopped, summary: { ...held.summary, state: "stopped", held: 37, scored: 37, sent: 37 } } },
     [`POST ${B}/runs/${held.id}/resume`]: { body: { ...fixture.held_out_started.run, resumed_from: held.id } },
-  }, `/evaluation/score?run=${COMPLETE.id}`);
+  }, "/evaluation/prompts");
   expect(await screen.findByText(/The held-out run of this setting stopped after 37 of its 100 calls/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Check on the held-out cases" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Resume the held-out run" }));
@@ -280,9 +310,9 @@ it("after a held-out run whose calls did not all end ok, offers a counted look a
   const net = mount({
     [B]: { body: withHeldRun({ progress: { ...held.progress!, ok: 97, not_ok: 3 } }) },
     [`POST ${B}/sets/garden/held-out`]: { body: partial },
-  }, `/evaluation/score?run=${COMPLETE.id}`);
+  }, "/evaluation/prompts");
   await user.click(await screen.findByRole("button", { name: "Look at the scored held-out cases only" }));
-  const heading = await screen.findByRole("heading", { name: /^Look 1 at the held-out cases/ });
+  const heading = await screen.findByRole("heading", { name: /^Look 1 at these held-out cases/ });
   expect(heading).toHaveFocus();
   expect(screen.getByText(/covers only the 97 of the 100 held-out cases scored/)).toBeInTheDocument();
   const body = JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/held-out"))![1]!.body));
@@ -291,9 +321,11 @@ it("after a held-out run whose calls did not all end ok, offers a counted look a
 
 it("says a second look is no longer at unseen cases", async () => {
   const user = userEvent.setup();
-  mount({ [`POST ${B}/sets/garden/held-out`]: { body: { ...fixture.held_out_look, looks: 2 } } }, `/evaluation/score?run=${COMPLETE.id}`);
+  const twice = { cases: 100, looked: 100, least: 2, most: 2 };
+  mount({ [`POST ${B}/sets/garden/held-out`]: { body: { ...fixture.held_out_look, looks: 2, covered: twice, lab_looks: { ...twice, tuning_elsewhere: 0 } } } }, "/evaluation/prompts");
   await user.click(await screen.findByRole("button", { name: "Check on the held-out cases" }));
-  expect(await screen.findByRole("heading", { name: /^Look 2 at the held-out cases/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /^Look 2 at these held-out cases/ })).toBeInTheDocument();
+  expect(screen.getAllByText(/All 100 of these held-out cases have been looked at in this lab, counting every set that holds them: each twice\./).length).toBeGreaterThan(0);
   expect(screen.getByText(/they are no longer unseen/)).toBeInTheDocument();
 });
 
@@ -307,4 +339,111 @@ it("connects only from a press and says when the local-only setting is missing",
   expect(sent(net)).not.toContain(`POST ${B}/connect`);
   await user.click(screen.getByRole("button", { name: "Connect to local Ollama" }));
   expect(await screen.findByText(/need one setting first/)).toBeInTheDocument();
+});
+
+// The Noise, Judge and Prompts steps (phase 5). Each reads the report with its resampling for
+// the two settings chosen, every figure the server's own; none of them shows a held-out outcome.
+const [SA, SB] = fixture.report.settings.map(s => s.id);
+const focusUrl = (...ids: string[]) => {
+  const params = new URLSearchParams({ scorer: "tolerant" });
+  for (const id of ids) params.append("focus", id);
+  return `${B}/sets/garden/report?${params.toString()}`;
+};
+const resampleUrl = (setting: string, draw: number) => `${B}/sets/garden/resample?${new URLSearchParams({ setting, draw: String(draw) })}`;
+const noise: Replies = {
+  [focusUrl(SA!, SB!)]: { body: { ...fixture.report_focus, lab_looks: UNLOOKED } },
+  [resampleUrl(SA!, 1)]: { body: fixture.resample },
+  [`${B}/cases-needed?p1=0.5&p2=0.6`]: { body: fixture.cases_needed },
+};
+/** No held-out case id, and so no held-out outcome, anywhere in the page's text or its hidden markup. */
+const noHeldOutCase = () => expect(document.body.innerHTML).not.toMatch(/\bh\d{3}\b/);
+
+it("the Noise step shows the server's words with a retry when the report cannot be read", async () => {
+  mount({ [focusUrl(SA!, SB!)]: { status: 500, body: { error: { code: "broken", message: "The report could not be made.", hint: null } } } }, "/evaluation/noise");
+  expect(await screen.findByText("The report could not be made.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+it("the Noise step says when nothing is scored on the tuning cases yet", async () => {
+  mount({ [report("tolerant")]: { body: { ...REPORT, settings: [] } } }, "/evaluation/noise");
+  expect(await screen.findByText("Nothing scored on the tuning cases yet")).toBeInTheDocument();
+});
+
+it("the Noise step pairs two settings on the same cases with the server's verdict, the pairs dropped and the unit named", async () => {
+  const net = mount(noise, "/evaluation/noise");
+  expect(await screen.findByRole("heading", { name: "Two settings on the same cases" })).toBeInTheDocument();
+  expect(screen.getAllByText(/this comparison cannot tell .* apart\. That does not show they are the same\./).length).toBeGreaterThan(0);
+  expect(screen.getByText(/The unit is one tuning case, at each setting’s smallest seed\./)).toBeInTheDocument();
+  expect(screen.getByText(/^Pairs dropped:/)).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: /12 tuning cases, each scored by both settings/ })).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/significant|better/i);
+  noHeldOutCase();
+  expect(sent(net).filter(call => call.startsWith("POST"))).toEqual([]);
+  expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
+});
+
+it("the Noise step draws one resample from a press, moves the focus to it and says what it drew", async () => {
+  const user = userEvent.setup();
+  mount(noise, "/evaluation/noise");
+  await user.click(await screen.findByRole("button", { name: "Draw one resample" }));
+  const line = await screen.findByText(/^Draw 1 of 2,000 \(seed 0\): 12 cases drawn from 12, 5 of them repeats; 15 of 24 outcomes right, a pass rate of 0\.63\./);
+  await waitFor(() => expect(line).toHaveFocus());
+});
+
+it("the Noise step says how many cases two pass rates need, from the server", async () => {
+  mount(noise, "/evaluation/noise");
+  expect(await screen.findByText(/To tell 0\.50 from 0\.60 with two separate sets of cases, at 95% and with a power of 80%: 388 cases per setting\./)).toBeInTheDocument();
+});
+
+it("the Noise step's run-to-run section names the seed and says what was measured of it", async () => {
+  mount(noise, "/evaluation/noise");
+  expect(await screen.findByRole("heading", { name: "Run to run, or case to case?" })).toBeInTheDocument();
+  expect(screen.getByText(/the same bytes all three times on qwen3:0\.6b, and the same bytes twice and different bytes once on qwen3:1\.7b/)).toBeInTheDocument();
+});
+
+const judgeRoutes: Replies = {
+  [`POST ${B}/plans`]: { body: fixture.judge_plan },
+  [`${B}/runs/${fixture.judge_run.id}/judge`]: { body: fixture.judge_report },
+};
+
+it("the Judge step shows each judge prompt whole, plans without sending and draws the judge run as a flow", async () => {
+  const net = mount(judgeRoutes, "/evaluation/judge");
+  expect(await screen.findByRole("heading", { name: "A model as the scorer" })).toBeInTheDocument();
+  for (const prompt of fixture.overview.judge_prompts) expect(screen.getAllByText(prompt.id).length).toBeGreaterThan(0);
+  expect(await screen.findByText(/72 judge calls planned/)).toBeInTheDocument();
+  const plan = net.mock.calls.find(([input, init]) => String(input).endsWith("/plans") && init?.method === "POST")!;
+  expect(JSON.parse(String(plan[1]!.body))).toMatchObject({ spec: { kind: "judge", model: "qwen3:0.6b", source_run: overview.runs.find(r => r.kind === "score" && r.state === "complete")!.id } });
+  expect(sent(net).some(call => call.includes("/runs") && call.startsWith("POST"))).toBe(false);
+  expect(screen.getByText(/never run on the held-out cases here/)).toBeInTheDocument();
+  expectEveryControlExplained();
+});
+
+it("the Judge step reads the agreement with the code scorer and lists every disagreement with what the judge wrote", async () => {
+  mount(judgeRoutes, "/evaluation/judge");
+  expect(await screen.findByRole("heading", { name: "Prompt with-reference" })).toBeInTheDocument();
+  expect(screen.getAllByText(/Agreed with the code scorer:/).length).toBe(3);
+  expect(screen.getAllByText(/The 5 replies where the judge and the code scorer disagree/).length).toBe(3);
+  expect(screen.getByText(/With prompt with-reference, this judge called 5 of the 5 replies the code scorer marks not right correct\./)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/accurate/i);
+  noHeldOutCase();
+});
+
+it("the Judge step shows the server's error when the judge report cannot be read", async () => {
+  mount({ ...judgeRoutes, [`${B}/runs/${fixture.judge_run.id}/judge`]: { status: 500, body: { error: { code: "broken", message: "The judge run's record cannot be read.", hint: null } } } }, "/evaluation/judge");
+  expect(await screen.findByText("The judge run's record cannot be read.")).toBeInTheDocument();
+});
+
+it("the Prompts step shows the leak table, the prompts tried, and the server's refusal of several prompts on the held-out cases in its words", async () => {
+  const user = userEvent.setup();
+  const net = mount({ [`POST ${B}/plans`]: { body: fixture.plan_held_out_settings } }, "/evaluation/prompts");
+  const leaks = await screen.findByRole("table", { name: /Each prompt of this set and the cases it holds/ });
+  expect(within(leaks).getByText(/t001 \(tuning, worked example 1\)/)).toBeInTheDocument();
+  expect(screen.getByText(/Prompt texts tried on this set’s tuning cases so far, an edited prompt counted again: 2\./)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Plan every prompt on the held-out cases" }));
+  expect(await screen.findByText(/the held-out cases are checked with one prompt and one model only/)).toBeInTheDocument();
+  expect(sent(net).some(call => call.startsWith("POST") && call.includes("/runs"))).toBe(false);
+  expect(screen.queryByText(/Held-out cases:/)).toBeNull();
+  expect(document.body.textContent).not.toMatch(/significant|better/i);
+  expectEveryControlExplained();
 });
