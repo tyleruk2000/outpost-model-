@@ -837,6 +837,100 @@ measured)**.
    batch measures;
    `sampling_lab.py` (`top_p` edge cases: `p` = 1 keeps all, a tie at the cut, greedy; the
    sweep's measures on hand-made token lists); the distribution's arithmetic.
+
+   **As built (28 December 2026).** `server/modellab/inference/batched.py` and
+   `sampling_lab.py`, tests in `server/tests/test_inference_batched.py` and
+   `test_inference_sampling_lab.py`. `gpt.py` and `sampling.py` are unchanged, and so is
+   `inference/__init__.py` (left alone so phase 3's branch merges cleanly). What phase 4
+   builds on:
+   - `batched_forward(model, idx, positions, key_mask, cache=None)`: no `edits` or
+     `capture` parameter (a test reads the signature). It calls the model's own
+     `tok_emb`, `pos_emb`, `dropout`, each block's `ln_1`, `attn.qkv`, `attn.attn_dropout`,
+     `attn.proj`, `dropout`, `ln_2` and `mlp`, `gpt.attention_scores`, `gpt.causal_mask`
+     and `GPT.unembed`; it writes again the head split, the key mask (`key_mask` or the
+     query's own column, so no row of scores is all minus infinity), softmax, the mix,
+     the residual `if` and the cache update. `HANDLED_CONFIG` names every `GPTConfig`
+     field and how it is handled; a model without the causal mask is refused with a
+     message naming `use_causal_mask`. `left_pad(prompts, pad_id=0, width=None)` gives
+     `idx`, `positions` (`c − pad_i`, pad columns 0), `key_mask` and `pads`.
+   - Drift guards, each a test: `torch.equal` with `GPT.forward` (logits and caches, the
+     prefill and three decode steps, and once without the cache) at `B` = 1 and 3 on
+     Tiny, Small and Medium, by default and with each of `use_position`, `use_residual`,
+     `use_layer_norm`, `use_mlp`, `tie_weights` off and with `dropout` 0.1 in eval mode
+     (42 cases); ragged rows (lengths 5, 12, 20, six greedy steps, Tiny and Small)
+     within 1e-5 of each prompt alone at every step, with no NaN and the same tokens; a
+     batch padded to a fully padded first column, with no NaN in any layer's keys or
+     values; the `GPTConfig` field test; and a test that `GPT.forward` itself gets the
+     left-padded short row wrong (above 1e-3), which is why the file exists. Mutations
+     tried by hand (no self-attention in the mask, wrong positions, the residual `if`
+     dropped, the causal mask dropped) each failed 5 to 47 tests.
+   - `write_together(model, prompts, reply_lengths=...)`: greedy (decision 8), static
+     batching (a finished row is still computed and fed its own picks), per step
+     `forward_ms` (the batched call to the last column's logits on the CPU, MPS
+     synchronised, rows copied after the clock), `pick_ms` (every row through
+     `sampling.adjust` and `sampling.sample`), `computed_positions`, `key_slots`,
+     `masked_key_slots`, `rows_finished`. `batching(model, prompts, batch_sizes=...,
+     prompt_length=..., reply_length=..., uneven_prompts, uneven_replies, repetitions=3)`
+     is section 6: per batch size one warm-up and `R` repetitions, each together first
+     and then each reply alone through `cache_lab.run_reply` fed the batch's tokens (so
+     the gap is per position), load before, between and after; summary per batch size:
+     tokens a second and total, time to first token per reply, the decode-step wait,
+     `overlap_verdict` of the totals, the padding shares and `same` (tokens equal, first
+     parting, worst gap overall and per reply). The alone runs' step times are kept as
+     two columns per reply: as rows of dicts the Tiny record was 840,033 bytes. Pure
+     functions tested by hand: `padding_shares`, `spread_lengths` (a quarter to all of
+     it, rounded half to even, at least 1), `summarise_alone`, `summarise_together`.
+     "Tokens a second" counts the tokens the replies keep (`Σ N_i`), not the row-steps
+     computed, over the measured time (`forward_ms + pick_ms` summed), not the wall time
+     with the Python between calls.
+   - `sampling_lab.py`: `likeliest_first` (probability, then logit, then id),
+     `top_p_keep`, `top_p` (`p` = 1 returns the probabilities untouched; `p` must be in
+     (0, 1]), `apply` (`sampling.adjust` then top-p; with `p` = 1 `torch.equal` to
+     `adjust`), `kept_by_cuts` and `distribution` (`kept` in that order, `tokens_left`,
+     `top_probability`, `entropy` in nats, `mass_cut`: the probability after temperature
+     alone, no cut, of every token top-k and top-p removed; 0 for greedy), all in the
+     logits' own dtype so phase 4's fixture can use float64. The sweep: `write_reply`
+     (with the cache; with `top_p` = 1 the same tokens as `sampling.generate` for greedy,
+     0.9, and 1.3 with top-k 5, seed 4; a top-p of 1e-9 at temperature 1.5 writes the
+     greedy reply for every seed), which keeps each token's `ln p` under the model's own
+     temperature-1 softmax (a float32 probability can round to 0 when its log is
+     finite); `distinct_replies`, `distinct_2`, `repeated_4gram_share`,
+     `mean_surprise_bits`, `first_difference`, `summarise_setting` (the design's "too
+     few" rules: fewer than 2 replies, replies under 8 tokens) and `seed_sweep`.
+   - **Worst gaps measured, together against alone, random weights with the tests'
+     token table (standard deviation 0.05), vocabulary 100, CPU:** 1.4e-6 Tiny, 4.8e-6
+     Small, 6.2e-6 Medium (`P` = `N` = half the context, `B` up to 16, equal and uneven),
+     the same at one and four threads; tokens equal throughout. Larger than the
+     review's 4.5e-7, which was ragged rows against alone at `B` = 3 with a smaller
+     token table: the gap is there even for equal lengths, because a batch of 16 and a
+     batch of 1 run matrix products of different shapes, which sum in a different
+     order. The test's 1e-5 bound holds with room on Tiny and Small at `B` = 3; Medium
+     at `B` = 16 is within a factor of two of it, and a trained run's larger logits may
+     pass it, so the page shows the gap as measured and the tests assert only the
+     cases above.
+   - **Measured worst cases, in process, random weights, vocabulary 100, on the owner's
+     Mac (12 hardware threads, PyTorch 2.15.0), 28 December 2026, 1-minute load average
+     32 to 48 at one thread and 45 to 71 at four (other agents' work).** Wall time of the
+     whole call, one thread / four threads:
+
+     | Section | Tiny | Small | Medium |
+     | --- | --- | --- | --- |
+     | 6, `B` 1, 2, 4, 8, 16, `P` = `N` = half the context, equal lengths, `R` = 3 and a warm-up | 2.05 s / 16.7 s | 8.86 s / 49.5 s | 67.2 s / 491 s |
+     | 6, the same with uneven prompt and reply lengths | 1.37 s / 11.0 s | 5.93 s / 55.8 s | 59.2 s / 320 s |
+     | 8, 4 settings × 32 seeds, `P` = 16, `N` = 48 | 2.39 s / 16.4 s | 4.16 s / 28.9 s | 17.3 s / 85.8 s |
+     | 8, the same with `N` = context − 16 (48 Tiny, the row above; 112 Small, 240 Medium) | — | 11.1 s / 104 s | 70.0 s / 987 s |
+     | 7, one forward at full context and three settings | 0.00 s / 0.02 s | 0.00 s / 0.06 s | 0.03 s / 0.32 s |
+
+     Four threads were again far slower than one on this loaded machine, and the
+     together-against-alone tokens a second were noisy at both (on Medium at four threads
+     29 to 211 together and 31 to 96 alone; at one thread together was not always ahead),
+     so no claim is made from them here. **Record size** as JSON: section 6 at most
+     756,005 bytes (Medium, equal lengths, four threads), section 8 at most 801,199
+     (Medium, `N` = 240), section 7 1,145: sections 6 and 8 are larger than phase 1's
+     largest (572,625), so twice the largest record of all sections is about 1.6 MB on
+     these figures, until phase 3's are in; phase 4 sets the store's limit. **No time
+     limit is fixed**: phase 4 measures again in the child and sets each at three times
+     the worst, with the load beside it.
 3. **Forced JSON (server core).** `json_grammar.py` (every prefix of 500 valid documents
    accepted, made by `json.dumps` from a seeded generator; mutations rejected; the shortest
    completion always reaches a document `json.loads` accepts); `constrained.py` (on
