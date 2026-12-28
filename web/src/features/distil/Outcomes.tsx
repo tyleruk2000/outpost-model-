@@ -10,6 +10,7 @@ import { Fragment, type ReactNode } from "react";
 import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { PassRate } from "../../components/PassRate";
+import { partNumber } from "../../components/partNumbers";
 import { TableScroll } from "../../components/TableScroll";
 import type { Confusion, Rate, TokenView } from "./distilApi";
 import { confusionColumns, confusionWords, type KeptCopiedLost, OF, tokenWords } from "./distilWords";
@@ -152,7 +153,9 @@ const shown = (text: string) => JSON.stringify(text);
 export function TwentyTokens({ view, text, source }: { view: TokenView; text: string; source: string }) {
   const labels = Object.entries(view.distribution ?? {}).sort((a, b) => b[1] - a[1]);
   return <div className="dl-stack">
-    <p><span className="dl-recorded-tag">{source}</span> The line: <q>{text}</q>. The teacher wrote <code>{view.content}</code>; its label {view.label ?? "could not be read"} starts at token {view.position === null ? "none" : view.position + 1} of its reply.</p>
+    <p><span className="dl-recorded-tag">{source}</span> The line: <q>{text}</q>. The teacher wrote <code>{view.content}</code>;{view.position === null
+      ? <> no label could be found in its reply.</>
+      : <> its label {view.label ?? "could not be read"} starts at token {partNumber(view.position)} of its reply, counted from 0.</>}</p>
     <TableScroll label={`The teacher's ${view.tokens.length} likeliest tokens at the label's position`}>
       <table className="data-table teaching-table">
         <caption>The teacher’s {view.tokens.length} likeliest tokens where the label starts, as Ollama reported them, and the label each was counted for</caption>
