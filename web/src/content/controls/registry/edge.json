@@ -1,0 +1,325 @@
+{
+ "controls": {
+  "edge.bench.run": {
+   "kind": "setting",
+   "label": "Run to bench",
+   "short": "Chooses the saved GPT whose step is made in every number format, measured for quality and timed in new processes.",
+   "choices": [
+    [
+     "A saved GPT run",
+     "Its chosen step is opened with the lab's checks, and every variant is made from its 32-bit weights."
+    ]
+   ],
+   "defaultValue": "The first run in the list, or the run the address names",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the overview lists the runs by ID and carries no date, so the first is chosen; a link from Chat or the Model tree names its run.",
+   "range": "Lab GPT runs with at least one saved step. A run whose 32-bit weights pass 32 MiB is refused when the bench opens it.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own runs has no wider name.",
+   "notMeasured": "A choice of run, not an amount.",
+   "source": "web/src/features/edge/BenchForm.tsx BenchForm; server/modellab/edge/bench.py _open; server/modellab/edge/routes.py overview"
+  },
+  "edge.bench.step": {
+   "kind": "setting",
+   "label": "Saved step",
+   "short": "Chooses which saved step of the run is benched: its weights are what every variant is made from.",
+   "choices": [
+    [
+     "A saved step",
+     "That step's checkpoint or snapshot is opened; the run's own files are only read."
+    ]
+   ],
+   "defaultValue": "The last save",
+   "defaultWhy": "The server takes the run's last saved step when none is given (server/modellab/edge/bench.py _open).",
+   "range": "Only the steps the run has saved. A step that is not saved is refused before anything is made.",
+   "term": "Checkpoint",
+   "notMeasured": "A choice of step, not an amount.",
+   "source": "server/modellab/edge/bench.py _open; web/src/features/edge/BenchForm.tsx BenchForm"
+  },
+  "edge.bench.compare_second": {
+   "kind": "setting",
+   "label": "Second run to compare sizes",
+   "short": "Adds another run on the same dataset and tokeniser, made at 32 bits only, so its size and loss on shared windows sit beside the chosen run's.",
+   "choices": [
+    [
+     "None",
+     "The bench measures one run, and the size comparison is not made."
+    ],
+    [
+     "A comparable run",
+     "Its last saved step is written at 32 bits and measured on its own held-back windows and on the shared ones."
+    ]
+   ],
+   "defaultValue": "None",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Runs on another dataset or tokeniser are listed but cannot be chosen; the server refuses them too (edge_runs_differ). At most three runs in all.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own runs has no wider name.",
+   "notMeasured": "A choice of run, not an amount.",
+   "source": "server/modellab/edge/bench.py make_bench, _size_comparison; web/src/features/edge/BenchForm.tsx cannotCompare"
+  },
+  "edge.bench.compare_third": {
+   "kind": "setting",
+   "label": "Third run to compare sizes",
+   "short": "Adds a third run on the same dataset and tokeniser to the size comparison, at 32 bits only; the same run chosen twice counts once.",
+   "choices": [
+    [
+     "None",
+     "Only the runs chosen above are compared."
+    ],
+    [
+     "A comparable run",
+     "Its last saved step is written at 32 bits and measured on the shared windows too."
+    ]
+   ],
+   "defaultValue": "None",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "As for the second run: the same dataset and tokeniser only, at most three runs in all (server/modellab/edge/bench.py MAX_RUNS).",
+   "term": null,
+   "noTermReason": "A choice among the lab's own runs has no wider name.",
+   "notMeasured": "A choice of run, not an amount.",
+   "source": "server/modellab/edge/bench.py check_body, MAX_RUNS; web/src/features/edge/BenchForm.tsx cannotCompare"
+  },
+  "edge.bench.device": {
+   "kind": "setting",
+   "label": "Device to time on",
+   "short": "Chooses the processor the cold-start ladder and the warm replies run on; quality is always measured on the CPU.",
+   "choices": [
+    [
+     "CPU",
+     "Every variant is timed on the processor."
+    ],
+    [
+     "MPS",
+     "Every variant but 8-bit compute is timed on the Mac's graphics processor; PyTorch's dynamic 8-bit layers run on the CPU only, so that row says it was not timed."
+    ]
+   ],
+   "defaultValue": "CPU",
+   "defaultWhy": "The overview's default_device is the CPU (server/modellab/edge/routes.py overview); the design's probe found MPS slower than the CPU for models this small, so it is offered, not assumed better.",
+   "range": "MPS is offered only where PyTorch has it; the server refuses it elsewhere (edge_device_unavailable).",
+   "term": "Device",
+   "notMeasured": "A choice of processor; the bench measures what it does.",
+   "source": "server/modellab/edge/bench.py devices, check_body, _ladder; web/src/features/edge/BenchForm.tsx BenchForm"
+  },
+  "edge.bench.threads": {
+   "kind": "setting",
+   "label": "Threads",
+   "short": "Sets how many threads PyTorch may use in each measuring process, for timing and for quality.",
+   "choices": [
+    [
+     "1",
+     "One thread: the figures vary least on a busy machine."
+    ],
+    [
+     "4",
+     "Four threads: matrix products can be split, which may be faster or slower here; measure it."
+    ]
+   ],
+   "defaultValue": "1",
+   "defaultWhy": "The design's probe on the owner's Mac found more threads slower under load, so threads default to 1 and the load average is recorded (docs/superpowers/specs/2026-12-26-edge-inference-lesson-design.md).",
+   "range": "1 or 4 only; anything else is refused before the bench starts (server/modellab/edge/bench.py THREADS).",
+   "term": "Hardware threads",
+   "notMeasured": "The bench records the thread count each process used; the effect is in its own figures.",
+   "source": "server/modellab/edge/bench.py THREADS, check_body; server/modellab/edge/host.py environment"
+  },
+  "edge.bench.prompt": {
+   "kind": "setting",
+   "label": "Prompt",
+   "short": "The text each timed reply and each greedy reply continues, encoded with the run's own tokeniser; empty uses the start of the run's held-back text.",
+   "up": "A longer prompt makes each first token read more positions, up to the model's context; later tokens are unchanged.",
+   "down": "Empty: the first 32 tokens of the run's held-back text, or fewer if the context is shorter.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The server takes the start of the held-back text when no prompt is typed (server/modellab/edge/quality.py PROMPT_TOKENS).",
+   "range": "At most 2,000 characters; a prompt that gives no token the run's tokeniser knows is refused. Only the last context's worth of tokens is kept.",
+   "term": "Prompt",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/edge/bench.py make_bench, MAX_PROMPT_CHARACTERS; server/modellab/edge/quality.py PROMPT_TOKENS"
+  },
+  "edge.bench.confirm_private": {
+   "kind": "setting",
+   "label": "Use this private data for the bench",
+   "short": "Allows runs trained on private data to be opened for this bench; their greedy replies can repeat that data.",
+   "choices": [
+    [
+     "Ticked",
+     "Start the bench becomes available."
+    ],
+    [
+     "Clear",
+     "Start the bench stays unavailable while a private run is chosen."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The server refuses a private run without this confirmation (server/modellab/edge/bench.py _open).",
+   "range": "Ticked or clear. Shown only when a chosen run is private; it clears when the runs change.",
+   "term": null,
+   "noTermReason": "A confirmation the lab asks for, not a term used outside it.",
+   "notMeasured": "A confirmation; nothing is measured.",
+   "source": "server/modellab/edge/bench.py _open, is_private; web/src/features/edge/BenchForm.tsx BenchForm"
+  },
+  "edge.bench.start": {
+   "kind": "action",
+   "label": "Start the bench",
+   "does": "Makes every variant of the chosen step as a file, measures each one's quality and its cold start in new processes, and saves the bench. One bench runs at a time; it is refused while a tree grows on the Model tree or an Ollama reference reply is being timed.",
+   "technical": "The files and bench.json are written in a hidden folder that is renamed into place only when the bench is complete; a bench that would pass 20 benches, 1 GiB of them, or leave under 256 MiB of disk free is refused before anything is made.",
+   "undo": "Delete the bench here or in Storage; the runs it measured are never changed.",
+   "connectsOut": false,
+   "source": "server/modellab/edge/service.py EdgeBenchService.start; server/modellab/edge/bench.py make_bench; server/modellab/edge/store.py publish"
+  },
+  "edge.bench.stop": {
+   "kind": "action",
+   "label": "Stop the bench",
+   "does": "Asks the running bench to stop: its current process is killed and nothing it made is kept.",
+   "undo": "Start the bench again to begin from the start.",
+   "connectsOut": false,
+   "source": "server/modellab/edge/service.py EdgeBenchService.status; server/modellab/edge/store.py staging"
+  },
+  "edge.benches.bench": {
+   "kind": "setting",
+   "label": "Saved bench",
+   "short": "Chooses which saved bench the ladder, speed, quality and comparison sections read; each figure comes from its bench.json.",
+   "choices": [
+    [
+     "A saved bench",
+     "Its bench.json is read and every median worked out on this page from its raw rows."
+    ]
+   ],
+   "defaultValue": "The newest bench",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list is newest first and the first is chosen.",
+   "range": "Only complete benches; an unfinished one is listed in Storage only.",
+   "term": null,
+   "noTermReason": "A choice among the lab's own saved benches has no wider name.",
+   "notMeasured": "A choice of bench, not an amount.",
+   "source": "server/modellab/edge/store.py list_benches, read_bench; web/src/features/edge/EdgeScreen.tsx EdgeScreen"
+  },
+  "edge.benches.confirm_private": {
+   "kind": "setting",
+   "label": "Open this private bench",
+   "short": "Allows a bench made from private data to be read and drawn; its greedy replies come from that data.",
+   "choices": [
+    [
+     "Ticked",
+     "The bench is read and drawn."
+    ],
+    [
+     "Clear",
+     "The bench stays closed."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The server refuses a private bench without this confirmation (server/modellab/edge/store.py read_bench).",
+   "range": "Ticked or clear. Shown only for a private bench.",
+   "term": null,
+   "noTermReason": "A confirmation the lab asks for, not a term used outside it.",
+   "notMeasured": "A confirmation; nothing is measured.",
+   "source": "server/modellab/edge/store.py read_bench; web/src/features/edge/EdgeScreen.tsx SavedBench"
+  },
+  "edge.ladder.variant": {
+   "kind": "setting",
+   "label": "Variant to draw",
+   "short": "Chooses which variant's cold-start ladder is drawn to scale and listed in the table below it; nothing is measured again.",
+   "choices": [
+    [
+     "A timed variant",
+     "Its repetitions' rungs are drawn as medians, with their ranges in the table."
+    ]
+   ],
+   "defaultValue": "The first timed variant, 32-bit",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the variants are listed in the order the bench made them.",
+   "range": "Only the variants the bench timed; the others are listed below with the reason.",
+   "term": "Cold start",
+   "notMeasured": "A choice of what is drawn; the figures are the bench's own.",
+   "source": "web/src/features/edge/ColdStartLadder.tsx ColdStartLadder; web/src/features/edge/edgeMath.ts ladder"
+  },
+  "edge.near.round_trip": {
+   "kind": "setting",
+   "label": "Your round trip in milliseconds",
+   "short": "Your own figure for the network between a person and the machine; the page adds it to the bench's measured first token. It is never sent to the lab.",
+   "up": "A longer round trip adds the same milliseconds to every wait worked out from it.",
+   "down": "Empty: the row that adds it is not shown.",
+   "defaultValue": "Empty",
+   "defaultWhy": "The design keeps the distance honestly the person's: the field starts empty and is kept in this browser tab only (docs/superpowers/specs/2026-12-26-edge-inference-lesson-design.md).",
+   "range": "A number of zero or more milliseconds; anything else is named as not a number and nothing is added.",
+   "term": "Round-trip time",
+   "notMeasured": "Your own figure: the lab does not measure a network.",
+   "source": "web/src/features/edge/NearOrFar.tsx NearOrFar; web/src/features/edge/edgeMath.ts withRoundTrip, parseRoundTrip"
+  },
+  "edge.near.how": {
+   "kind": "setting",
+   "label": "How you measured it",
+   "short": "Your note of where the round trip came from, shown beside it so the figure keeps its source. It is never sent to the lab.",
+   "choices": [
+    [
+     "Any text",
+     "Shown in brackets after your round trip."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Up to 200 characters, kept in this browser tab only.",
+   "term": null,
+   "noTermReason": "A note for your own figure, not a setting.",
+   "notMeasured": "A note, not an amount.",
+   "source": "web/src/features/edge/NearOrFar.tsx NearOrFar"
+  },
+  "edge.near.loopback": {
+   "kind": "action",
+   "label": "Time one Chat reply through the lab",
+   "does": "Sends one greedy Chat reply of at most 64 tokens to the bench's run, with inference measurements on, and times it on this browser's clock beside the server's own.",
+   "technical": "The prompt is the bench's prompt written out from the run's tokens. Chat ends a reply at a new line, so it can be shorter than 64 tokens. Both clocks are on this computer, so the difference is the lab's HTTP, the server's work before its clock starts and the browser reading the stream.",
+   "undo": "Nothing is saved: the reply is shown here only.",
+   "connectsOut": false,
+   "source": "web/src/features/edge/edgeApi.ts timeChatReplyThroughLab, loopbackRequest; server/modellab/chat/routes.py"
+  },
+  "edge.ollama.look": {
+   "kind": "action",
+   "label": "List Ollama’s models",
+   "does": "Asks the Ollama on this computer for its installed models, through the Agents lab's Connect. Sends no prompt.",
+   "undo": "Nothing to undo: it only reads Ollama's list.",
+   "connectsOut": "Only to the Ollama on this computer (127.0.0.1), when pressed.",
+   "source": "server/modellab/agents/routes.py connect; web/src/features/edge/edgeApi.ts listOllamaModels"
+  },
+  "edge.ollama.model": {
+   "kind": "setting",
+   "label": "Ollama model",
+   "short": "Chooses which of Ollama's installed models answers the reference reply; the lab never downloads or unloads one.",
+   "choices": [
+    [
+     "An installed model",
+     "Its details, whether it is loaded, and one reply are read from Ollama when you press Time one reply in Ollama."
+    ]
+   ],
+   "defaultValue": "The first model Ollama lists",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only local models Ollama lists; a model with a cloud or remote field is refused before any reply.",
+   "term": "Model tag",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "server/modellab/edge/ollama_reference.py; web/src/features/edge/OllamaReference.tsx OllamaReference"
+  },
+  "edge.ollama.prompt": {
+   "kind": "setting",
+   "label": "Prompt for Ollama",
+   "short": "The message sent to the Ollama model, greedy and at most 64 tokens, with thinking off for a model that thinks.",
+   "choices": [
+    [
+     "Any text",
+     "Sent once as the user's message when you press Time one reply in Ollama."
+    ]
+   ],
+   "defaultValue": "Being ready means",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the built-in sample is called Being ready.",
+   "range": "1 to 2,000 characters; an empty prompt cannot be sent.",
+   "term": "Prompt",
+   "notMeasured": "Text, not an amount.",
+   "source": "server/modellab/edge/routes.py Reference; server/modellab/edge/ollama_reference.py"
+  },
+  "edge.ollama.time": {
+   "kind": "action",
+   "label": "Time one reply in Ollama",
+   "does": "Asks the local Ollama for the model's details and whether it is loaded, sends one greedy reply of at most 64 tokens, then reads what it holds now. Shows what Ollama reported beside the lab's own clock.",
+   "technical": "Four calls and nothing else: /api/show, /api/ps, one streamed /api/chat and /api/ps again. It cannot be stopped from the page; it ends at its limit, 4 minutes for the reply and a minute for each other call. A bench is refused meanwhile.",
+   "undo": "Nothing is saved: the reply is shown on this page only, and the saved bench is unchanged.",
+   "connectsOut": "Only to the Ollama on this computer (127.0.0.1), when pressed.",
+   "source": "server/modellab/edge/ollama_reference.py; server/modellab/edge/routes.py ollama_reference; web/src/features/edge/edgeApi.ts timeOllamaReply"
+  }
+ }
+}

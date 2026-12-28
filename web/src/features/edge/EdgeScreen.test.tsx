@@ -1,0 +1,164 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeFetch, type Routes as Replies } from "../../test/fakes";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
+import { renderWithApp } from "../../test/render";
+import { EdgeScreen } from "./EdgeScreen";
+import fixture from "./edgeFixture.json";
+import type { Bench, BenchSummary, EdgeOverview, EdgePlan } from "./edgeApi";
+import { ladder, median, ms } from "./edgeMath";
+
+afterEach(() => vi.unstubAllGlobals());
+
+// Made by the server's own code through its routes (server/tests/test_edge_fixture.py).
+const overview = fixture.overview as unknown as EdgeOverview;
+const plan = fixture.plan as unknown as EdgePlan;
+const bench = fixture.bench as unknown as Bench;
+const benches = fixture.benches as unknown as BenchSummary[];
+const [first, second] = bench.runs;
+const vocab = Array.from({ length: 57 }, (_, id) => ({ id, text: String.fromCharCode(97 + (id % 26)) }));
+const sources = Object.fromEntries(["edge_variants", "edge_ladder", "quantise_affine"]
+  .map(name => ["/api/source/" + name, { body: { name, title: name, file: "server/modellab/edge/variants.py", start_line: 1, code: "x = 1" } }]));
+const planPath = `/api/edge/plan?run_ids=${overview.runs[0]!.run_id}`;
+
+function mount(routes: Replies = {}, path = "/edge") {
+  const net = fakeFetch({
+    ...sources, "/api/edge/overview": { body: overview }, "/api/edge/benches": { body: benches },
+    [`/api/edge/benches/${bench.id}`]: { body: bench }, [planPath]: { body: { ...plan, runs: plan.runs.slice(0, 1) } },
+    [`/api/runs/${first!.run_id}/vocab?step=${first!.step}`]: { body: vocab }, ...routes,
+  });
+  renderWithApp(<Routes><Route path="/edge" element={<EdgeScreen />} /></Routes>, { path });
+  return net;
+}
+
+const sent = (net: ReturnType<typeof fakeFetch>) => net.mock.calls.map(([input, init]) =>
+  `${(init?.method ?? "GET").toUpperCase()} ${String(input).replace(/^https?:\/\/[^/]+/, "")}`);
+
+it("shows loading states while the runs and the benches are read", async () => {
+  mount({ "/api/edge/overview": () => new Promise(() => undefined), "/api/edge/benches": () => new Promise(() => undefined) });
+  expect(await screen.findByText("Reading your saved GPT runs…")).toBeInTheDocument();
+  expect(screen.getByText("Reading the saved benches…")).toBeInTheDocument();
+});
+
+it("says what to do with no saved GPT and no bench", async () => {
+  mount({ "/api/edge/overview": { body: { ...overview, runs: [] } }, "/api/edge/benches": { body: [] } });
+  expect(await screen.findByText("No saved GPT yet")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Train a GPT" })).toHaveAttribute("href", "/train/lesson");
+  expect(await screen.findByText("No bench saved yet")).toBeInTheDocument();
+});
+
+it("shows errors with a retry when the overview or the benches cannot be read", async () => {
+  const broken = { status: 500, body: { error: { code: "broken", message: "The edge folder is unreadable.", hint: "Try again." } } };
+  mount({ "/api/edge/overview": broken, "/api/edge/benches": broken });
+  expect((await screen.findAllByText("The edge folder is unreadable.")).length).toBe(2);
+  expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(1);
+});
+
+it("opens without contacting Ollama or starting anything, and draws the saved bench from its raw rows", async () => {
+  const net = mount();
+  const table = await screen.findByRole("table", { name: /^The ladder of 32-bit \(as trained\)/ });
+  const rungs = ladder(bench.variants[0]!.timing!.repetitions!);
+  const newProcess = rungs.find(rung => rung.id === "new_process")!;
+  expect(within(table).getByRole("rowheader", { name: "New process" }).closest("tr")).toHaveTextContent(ms(newProcess.spread.median));
+  // The plan is worked out before Start: the 32-bit file's numbers from the shapes.
+  expect(await screen.findByRole("region", { name: "What the bench will write, worked out before it runs" })).toHaveTextContent(
+    `${plan.runs[0]!.files[0]!.available ? (plan.runs[0]!.files[0] as { worked_out_bytes: number }).worked_out_bytes.toLocaleString("en-GB") : ""} bytes`);
+  const quality = screen.getByRole("region", { name: "Quality by variant, table" });
+  const q = bench.quality[first!.run_id] as { variants: Record<string, { held_back_loss: number }> };
+  expect(within(quality).getByRole("rowheader", { name: "4-bit storage" }).closest("tr")).toHaveTextContent(
+    Number(q.variants["int4-storage"]!.held_back_loss.toPrecision(6)).toString());
+  const size = within(screen.getByRole("region", { name: "Size against quality, by run" })).getByRole("table");
+  expect(within(size).getAllByRole("row")).toHaveLength(3);
+  expect(size).toHaveTextContent(second!.run_id);
+  await waitFor(() => expect(sent(net)).toContain(`GET /api/edge/benches/${bench.id}`));
+  expect(sent(net).filter(call => !call.startsWith("GET "))).toEqual([]);
+  expect(sent(net).some(call => call.includes("ollama") || call.includes("/api/agents"))).toBe(false);
+  expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon();
+});
+
+it("adds the person's round trip to the measured first token, labelled, and never sends it", async () => {
+  const user = userEvent.setup();
+  const net = mount();
+  const field = await screen.findByRole("spinbutton", { name: "Your round trip in milliseconds" });
+  await user.type(field, "40");
+  await user.type(screen.getByRole("textbox", { name: "How you measured it" }), "ping to a nearby city");
+  const warm = median(bench.variants[0]!.timing!.repetitions!.flatMap(r => r.warm.map(w => w.first_token_ms)))!;
+  const row = screen.getByRole("rowheader", { name: "The wait for the first token if the machine were that far away" }).closest("tr")!;
+  expect(row).toHaveTextContent(`${ms(40 + warm)} warm`);
+  expect(row).toHaveTextContent("Worked out from your figure and the bench’s measurement (a sum)");
+  expect(screen.getByRole("rowheader", { name: "The network between the person and the machine" }).closest("tr")).toHaveTextContent("40 ms (ping to a nearby city)");
+  expect(net.mock.calls.some(([, init]) => typeof init?.body === "string" && init.body.includes("nearby city"))).toBe(false);
+});
+
+it("outlines the first token that differs and names it in words, not by colour alone", async () => {
+  const changed = structuredClone(bench);
+  const own = changed.quality[first!.run_id] as { variants: Record<string, { greedy_ids: number[]; first_difference: number | null }> };
+  own.variants["int4-storage"]!.greedy_ids[3] = (own.variants["int4-storage"]!.greedy_ids[3]! + 1) % 57;
+  own.variants["int4-storage"]!.first_difference = 3;
+  mount({ [`/api/edge/benches/${bench.id}`]: { body: changed } });
+  const reply = await screen.findByRole("list", { name: "4-bit storage’s greedy reply" });
+  const marked = within(reply).getAllByRole("listitem")[3]!;
+  expect(marked).toHaveClass("edge-tokens__first-difference");
+  expect(marked).toHaveTextContent(/^First difference: /);
+  expect(within(screen.getByRole("region", { name: "Quality by variant, table" })).getByRole("rowheader", { name: "4-bit storage" }).closest("tr")).toHaveTextContent("First differs at token position 3 (from 0)");
+});
+
+it("says quality is not available when the run's held-back text is gone, and keeps the speed", async () => {
+  mount({ [`/api/edge/benches/${bench.id}`]: { body: { ...bench, quality: { [first!.run_id]: { unavailable: "Not available: the held-back text this run trained against is no longer in the lab." } } } } });
+  expect(await screen.findByText(/^Not available: the held-back text this run trained against is no longer in the lab\./)).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Speed and memory by variant, table" })).toBeInTheDocument();
+});
+
+it("asks before opening a private bench", async () => {
+  const user = userEvent.setup();
+  const privateBenches = benches.map(summary => ({ ...summary, runs: summary.runs.map(run => ({ ...run, private: true })) }));
+  const net = mount({ "/api/edge/benches": { body: privateBenches }, [`/api/edge/benches/${bench.id}?confirm_private=true`]: { body: bench } });
+  await user.click(await screen.findByRole("checkbox", { name: "Open this private bench" }));
+  expect(await screen.findByRole("table", { name: /^The ladder of/ })).toBeInTheDocument();
+  expect(sent(net)).not.toContain(`GET /api/edge/benches/${bench.id}`);
+});
+
+it("hides MPS with a sentence when this computer has none", async () => {
+  mount({ "/api/edge/overview": { body: { ...overview, devices: ["cpu"] } } });
+  expect(await screen.findByText(/MPS, the Mac’s graphics processor, is not available on this computer/)).toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Device to time on" })).toBeNull();
+});
+
+it("starts a bench, follows it, opens it, and can stop one", async () => {
+  const user = userEvent.setup();
+  let polls = 0;
+  const net = mount({
+    "/api/edge/benches": { body: [] },
+    "POST /api/edge/benches": { body: { job_id: "job1" } },
+    "/api/edge/jobs/job1": () => ({ body: polls++ === 0 ? fixture.job_running : fixture.job_completed }),
+  });
+  await user.click(await screen.findByRole("button", { name: "Start the bench" }));
+  const call = net.mock.calls.find(([input, init]) => String(input).endsWith("/api/edge/benches") && init?.method === "POST")!;
+  expect(JSON.parse(String(call[1]!.body))).toEqual({ run_ids: [overview.runs[0]!.run_id], step: overview.runs[0]!.last_step, device: "cpu",
+    threads: 1, prompt: null, confirm_private: false });
+  expect(await screen.findByText(/^Opening the saved steps/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Stop the bench" }));
+  await waitFor(() => expect(sent(net)).toContain("POST /api/edge/jobs/job1/cancel"));
+});
+
+it("lists Ollama's models and times one reply only when asked, labelled as Ollama reported it", async () => {
+  const user = userEvent.setup();
+  const net = mount({ "POST /api/agents/connect": { body: fixture.connect }, "POST /api/edge/ollama-reference": { body: fixture.ollama_reference } });
+  await user.click(await screen.findByText("Time one reply in a model Ollama runs"));
+  expect(sent(net).some(call => call.includes("/api/agents"))).toBe(false);
+  await user.click(screen.getByRole("button", { name: "List Ollama’s models" }));
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Ollama model" }), "qwen3:1.7b");
+  await user.click(screen.getByRole("button", { name: "Time one reply in Ollama" }));
+  const table = await screen.findByRole("table", { name: /^One reply from qwen3:0\.6b/ });
+  const load = within(table).getByRole("rowheader", { name: "Load time (load_duration)" }).closest("tr")!;
+  expect(load).toHaveTextContent("600 ms. Ollama did not list the model as loaded before the reply");
+  expect(load).toHaveTextContent("Reported by Ollama");
+  const call = net.mock.calls.find(([input]) => String(input).endsWith("/api/edge/ollama-reference"))!;
+  expect(JSON.parse(String(call[1]!.body))).toEqual({ model: "qwen3:1.7b", prompt: "Being ready means" });
+  expect(screen.getByText(/^Not saved: this reply is kept on this page only, and the saved bench is unchanged\./)).toBeInTheDocument();
+  expectEveryControlExplained();
+});

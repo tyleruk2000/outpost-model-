@@ -1,0 +1,63 @@
+@import "../../app/breakpoints.css";
+
+/* Speed, size and quality (/edge): colour, type and spacing tokens only (app/tokens.css). */
+.edge, .edge-section, .edge-form, .edge-bench, .edge-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.edge, .edge-section, .edge-form, .edge-bench, .edge-part) > * { min-inline-size: 0; }
+.edge-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.edge-section :is(h2, h3, h4, p) { margin: 0; }
+.edge-section :where(p, li, dd) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.edge-section ul { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+
+.edge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.edge-fields legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.edge label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.edge label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.edge label.edge-check { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-1); }
+.edge-wide { grid-column: 1 / -1; }
+.edge-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.edge-status, .edge-caption, .edge-label { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.edge-label { font-weight: var(--weight-medium); }
+.edge-figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.edge table td, .edge table th { overflow-wrap: anywhere; }
+
+.edge-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); margin: 0; }
+.edge-facts > div { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); min-inline-size: 0; }
+.edge-facts dt { font-size: var(--text-sm); color: var(--ink-2); }
+.edge-facts dd { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* The three places, drawn as an illustration. */
+.edge-places { margin: 0; display: grid; gap: var(--space-2); }
+.edge-places svg { inline-size: 100%; block-size: auto; max-inline-size: 48rem; }
+.edge-places text { fill: var(--ink-1); font-family: var(--font-sans); font-size: var(--text-sm); }
+.edge-places .edge-places__note { fill: var(--ink-2); font-size: var(--text-xs); }
+.edge-places .edge-places__box { fill: var(--surface-panel); stroke: var(--line-2); stroke-width: 1.5; }
+.edge-places .edge-places__measured { fill: var(--status-ok-wash); stroke: var(--status-ok); stroke-width: 1.5; }
+.edge-places .edge-places__line { stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 6 5; fill: none; }
+
+/* The ladder, to scale: one bar per rung, its value printed beside it. */
+.edge-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.edge-bars li { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+.edge-bars__track { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.edge-bars__bar { display: block; block-size: var(--space-4); min-inline-size: 2px; background: var(--series-1); border-radius: var(--radius-sm); }
+.edge-bars__bar--sum { background: var(--surface-panel); border: var(--line-width) dashed var(--series-1); }
+.edge-bars__value { font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (--small) {
+  .edge-bars li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+}
+
+/* A greedy reply, token by token: the first token that differs is outlined and named in words. */
+.edge-tokens { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: var(--text-sm); }
+.edge-tokens li { padding: 0 var(--space-1); background: var(--surface-sunken); border: var(--line-width) solid transparent; border-radius: var(--radius-sm); white-space: pre; }
+.edge-tokens li.edge-tokens__first-difference { border: var(--focus-width) solid var(--status-warn); background: var(--status-warn-wash); }
+.edge-tokens li.edge-tokens__after { color: var(--ink-2); }
+
+.edge-scatter { margin: 0; display: grid; gap: var(--space-2); }
+.edge-scatter svg { inline-size: 100%; block-size: auto; max-inline-size: 36rem; }
+.edge-scatter text { fill: var(--ink-1); font-family: var(--font-sans); font-size: var(--text-xs); }
+.edge-scatter .edge-scatter__axis { stroke: var(--chart-axis); stroke-width: 1; }
+.edge-scatter .edge-scatter__point { fill: var(--series-1); }
+
+.edge pre { margin: 0; max-block-size: 24rem; overflow: auto; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.edge details > summary { cursor: pointer; font-weight: var(--weight-medium); }
+.edge details[open] > summary { margin-block-end: var(--space-3); }
+.edge details > div { display: grid; gap: var(--space-3); min-inline-size: 0; }
