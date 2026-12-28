@@ -1,6 +1,7 @@
 """Apply a confirmed preview once, one exact file at a time, under the real guards."""
 import errno
 import hashlib
+import os
 from contextlib import contextmanager
 
 import pytest
@@ -282,8 +283,11 @@ def test_settling_through_a_link_swapped_in_keeps_the_record_and_says_why(manage
             disk.setattr(retention_staging.Stage, "record", full)
             assert retention_apply.apply(worker, run_id, token).stopped.code == "retention_write_failed"
         assert retention_retire.pending(managed_root, run_id)
-        outside = tmp_path / "outside-snapshots"
-        shutil.move(owner / "snapshots", outside)
+        # Beside the lab's root, on its filesystem, and moved by rename: the folder that comes
+        # back must be the very same folder, or recovery rightly refuses it. On GitHub's Linux
+        # the root is on /dev/shm and `tmp_path` on another filesystem, where a move is a copy.
+        outside = managed_root.parent / "outside-snapshots"
+        os.rename(owner / "snapshots", outside)
         (owner / "snapshots").symlink_to(outside, target_is_directory=True)
         kept = {path.name: digest(path) for path in outside.iterdir()}
         settled = lab.client.post(f"/api/runs/{run_id}/retention/settle", json={})
@@ -292,7 +296,7 @@ def test_settling_through_a_link_swapped_in_keeps_the_record_and_says_why(manage
         assert retention_retire.pending(managed_root, run_id)
         assert {path.name: digest(path) for path in outside.iterdir()} == kept
         (owner / "snapshots").unlink()
-        shutil.move(outside, owner / "snapshots")
+        os.rename(outside, owner / "snapshots")
         assert retention_retire.recover(managed_root) in {"restored", "settled"}
         assert not retention_retire.pending(managed_root, run_id)
 
