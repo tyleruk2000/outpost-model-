@@ -7,7 +7,7 @@
  * are the window's, and the phone's layout starts at 48rem (768 px) as `--phone` does; with the
  * text at twice the size a 1440 px window holds only 45rem of it and takes the phone's layout
  * too. Before, the header kept its one row by the window's width alone, and at large text its
- * parts were drawn over one another (lab-tmd). Between 48rem and 84rem the header folds what
+ * parts were drawn over one another (lab-tmd). Between 48rem and 75rem the header folds what
  * does not fit behind its Device button (below).
  */
 .shell-frame {
@@ -58,7 +58,6 @@
 }
 
 .brand {
-  inline-size: calc(var(--nav-width) - var(--space-5));
   flex: none;
   color: var(--accent-ink);
   font-weight: var(--weight-bold);
@@ -433,9 +432,9 @@
  * wrapping in rows when open), then the screen. Nothing
  * may be wider than the window, so the page never scrolls sideways: the header's
  * figures wrap onto a line of their own and the links wrap too. The header scrolls
- * away with the page instead of sticking; `--header-height` is 0 there (here for the
- * shell's frame, and in tokens.css for a phone's window), so whatever sticks below the
- * header sticks to the top of the window instead.
+ * away with the page instead of sticking; `--header-height` is 0 there (here only, so it
+ * follows this layout and not the window's width), so whatever sticks below the header
+ * sticks to the top of the window instead.
  */
 @container shell (width <= 48rem) {
   .shell {
@@ -453,10 +452,6 @@
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-4);
     padding: var(--space-3) var(--space-4);
-  }
-
-  .brand {
-    inline-size: auto;
   }
 
   .theme-control {
@@ -758,10 +753,14 @@
  * the device stand one above the other; and the theme's line is one "?" away, as on a phone.
  * Every width below is the frame's in the page's own text size, measured with the suite's
  * wider text (e2e/widen-text.ts) and the header at its fullest: a run training with the
- * hardware meter, network mode and a long computer name (e2e/header-text-range.spec.ts),
- * with about 2rem to spare (the Mac's own typeface needs 5 to 7rem less than the wider text).
- * All of it needs 82rem; below 84rem the computer and device fold behind the Device button
- * and open over the page, below the header. A warning (a server not answering) stays in the row.
+ * hardware meter, network mode and a computer name filling its 16rem
+ * (e2e/header-text-range.spec.ts), with 2.5rem to spare (the Mac's own typeface needs 6 to 7rem
+ * less than the wider text). All of it needs 72.5rem; up to 75rem (1200 px at the usual size,
+ * so a 1280 px window keeps the whole row, scroll bar and all) the computer and device fold
+ * behind the Device button and open over the page, below the header; so do they at any width
+ * when the computer's name is longer than its 16rem (`data-name-fits`, Layout.tsx), so the name
+ * is never cut short. A warning (a server not answering) stays in the row. The lab's name takes
+ * its own width: the rest of the row stands at its far end, so a wider box only took room.
  */
 .theme-control .control-help__short {
   position: absolute;
@@ -811,13 +810,31 @@
   }
 }
 
-/* The lab's name keeps the menu's width only with everything in the row; below that it takes
-   its own, so the Device button and the meter keep their room (the meter fits to 62rem). */
-@container shell (48rem < width <= 84rem) {
-  .brand {
-    inline-size: auto;
-  }
+/* The hidden copy of the computer's name that Layout.tsx measures: drawn in the header's own
+   typeface and size, on one line, inside a box of no size, and shrunk to a point (its laid-out
+   width, which is measured, is unchanged), so it takes no room and never widens the page
+   however long the name. */
+.machine-name__ruler {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
 
+.machine-name__ruler > span {
+  display: inline-block;
+  white-space: nowrap;
+  transform: scale(0);
+  transform-origin: 0 0;
+}
+
+.machine-name__ruler > span::before {
+  content: attr(data-name);
+}
+
+@container shell (48rem < width <= 75rem) {
   .shell__status-toggle {
     display: inline-flex;
   }
@@ -841,16 +858,41 @@
   }
 }
 
+/* A computer's name longer than its room, where the row would otherwise hold it: folded as above. */
+@container shell (width > 75rem) {
+  .shell__header[data-name-fits="false"] .shell__status-toggle {
+    display: inline-flex;
+  }
+
+  .shell__header[data-name-fits="false"] .shell__status[data-open="false"] .shell__machine:not(:has(.shell__warning)) {
+    display: none;
+  }
+
+  .shell__header[data-name-fits="false"] .shell__status[data-open="true"] .shell__machine {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: var(--space-5);
+    z-index: 1;
+    row-gap: var(--space-2);
+    max-inline-size: calc(100% - 2 * var(--space-5));
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-raised);
+    border: var(--line-width) solid var(--line-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
 /*
- * Below 62rem the hardware meter does not fit beside the run's readout either (it needs 60rem
- * with the computer folded). So the computer, the device and the meter fold behind the Device
- * button, and open together in one panel over the page; the lab's name, the readout, network
- * mode and the theme switch keep the row, every figure in full, a little closer together. They
- * need 47rem, so from 48rem up there is room, and below it the phone's layout takes over.
+ * Up to 59rem the hardware meter does not fit beside the run's readout either (it needs 56.5rem
+ * with the computer folded; 2.5rem to spare, as above). So the computer, the device and the
+ * meter fold behind the Device button, and open together in one panel over the page; the lab's
+ * name, the readout, network mode and the theme switch keep the row, every figure in full, a
+ * little closer together. They need 47rem, so from 48rem up there is room, and below it the phone's layout takes over.
  * Before lab-tmd this held only when the header was 45rem wide in the page's text, and between
  * that and 80rem of the window the meter was drawn under the theme switch (lab-97v, lab-tmd).
  */
-@container shell (48rem < width <= 62rem) {
+@container shell (48rem < width <= 59rem) {
   .shell__header,
   .shell__status {
     gap: var(--space-4);

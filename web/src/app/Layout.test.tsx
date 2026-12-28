@@ -146,7 +146,7 @@ describe("Layout", () => {
     expect(css).not.toMatch(/@media/);
     expect([...css.matchAll(/@container ([^{]*)\{/g)].map(match => match[1]!.trim())).toEqual([
       "shell (width <= 48rem)", "shell (width <= 48rem)", "shell (width <= 48rem)", "shell (width <= 48rem)",
-      "shell (width > 48rem)", "shell (48rem < width <= 84rem)", "shell (48rem < width <= 62rem)",
+      "shell (width > 48rem)", "shell (48rem < width <= 75rem)", "shell (width > 75rem)", "shell (48rem < width <= 59rem)",
     ]);
   });
 

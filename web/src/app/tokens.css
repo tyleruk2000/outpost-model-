@@ -492,13 +492,13 @@
 }
 
 /*
- * On a phone the header scrolls away with the page (app/Layout.css): it has no sticky
- * height, so what sticks below it sticks to the top of the window. Here, not in
- * Layout.css, because this file loads after the layout's and would override it.
+ * On a phone controls grow to a finger's size. The header's sticky height is not set here:
+ * the shell sets it to 0 in its phone layout (app/Layout.css), which follows the shell's own
+ * width in the page's text, so a 760 px window with smaller text, which keeps the wider layout,
+ * keeps its header row too.
  */
 @media (--phone) {
   :root {
-    --header-height: 0rem;
     --control-height: 2.75rem; /* 44px */
     --target-min: 2.75rem;
   }

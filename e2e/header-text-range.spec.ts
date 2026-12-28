@@ -16,16 +16,20 @@ import { WIDER } from "./widen-text";
 // (the readout under it), at 790 px at every size (at 100% the meter under the switch), at
 // 1440 px from 125%, and at 320 px with wider text at twice the size the theme switch reached
 // 342 px. Its layouts now follow the frame's width in the page's own text (Layout.css): the
-// phone's to 48rem, the computer and the meter folded to 62rem, the computer folded to 84rem.
+// phone's to 48rem, the computer and the meter folded to 59rem, the computer folded to 75rem (and
+// wider whenever its name is longer than its 16rem: a cut name's tooltip is out of the keyboard's
+// and a finger's reach).
 
 const widths = [320, 360, 390, 480, 600, 700, 768, 769, 790, 850, 960, 1024, 1180, 1280, 1440, 1600, 1920];
 /** The first whole pixel past each of the shell's widths (Layout.css) at `scale`: the tightest fit of each layout. */
-const justPast = (scale: number) => [48, 62, 84].map(rem => Math.floor(rem * 16 * scale / 100) + 1).filter(width => width <= 1920);
+const justPast = (scale: number) => [48, 59, 75].map(rem => Math.floor(rem * 16 * scale / 100) + 1).filter(width => width <= 1920);
 const scales = [100, 125, 150, 175, 200];
 const fonts = { "the system's typeface": "", "the wider text": WIDER };
 const STEP = 98_765;
 const TOTAL = 100_000;
 const MACHINE = "The long computer in the back room by the window";
+/** A name that fills most of its 16rem in the wider text (22 characters of 0.7 em) and so stays in the row. */
+const FILLS = "The back room computer";
 
 async function finishedRun(page: Page): Promise<string> {
   const request = page.request;
@@ -46,7 +50,7 @@ async function finishedRun(page: Page): Promise<string> {
 }
 
 /** The header at its fullest: `runId` training at step 98,765 of 100,000, the widest meter figures, a long name, network mode. */
-async function fullest(page: Page, runId: string) {
+async function fullest(page: Page, runId: string, machine = MACHINE) {
   const mark = (item: RunInfo) => item.id === runId ? { ...item, status: "running", step: STEP, total_steps: TOTAL } : item;
   await page.route(/\/api\/runs(\?.*)?$/, async route => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -61,7 +65,7 @@ async function fullest(page: Page, runId: string) {
   });
   await page.route(/\/api\/system$/, async route => {
     const answer = await route.fetch();
-    await route.fulfill({ response: answer, json: { ...await answer.json(), machine: MACHINE, network: true } });
+    await route.fulfill({ response: answer, json: { ...await answer.json(), machine, network: true } });
   });
 }
 
@@ -111,11 +115,8 @@ async function faults(page: Page, width: number): Promise<string[]> {
       const box = element.getBoundingClientRect();
       if (box.width > 0 && (box.left < -0.5 || box.right > edge + 0.5)) found.push(`${element.tagName.toLowerCase()}.${String(element.className).trim().split(/\s+/).join(".")} past the window ${span(box)}`);
       // Cut short: text hidden by its own box's overflow (a visually hidden line is 1 px wide on
-      // purpose). One exception, as before lab-tmd: in the one-row header with everything in it,
-      // a computer's name longer than its 16rem is cut with an ellipsis and whole in its title;
-      // opened over the page or on a phone it is shown whole (checked below).
-      const inlineName = !fold && element.classList.contains("machine-name") && element.getAttribute("title") === element.textContent;
-      if (!inlineName && box.width > 1 && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== "visible") {
+      // purpose). A computer's name too long for its 16rem in the row is folded, not cut.
+      if (box.width > 1 && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== "visible") {
         found.push(`${element.tagName.toLowerCase()}.${String(element.className).trim().split(/\s+/).join(".")} cut short (${element.scrollWidth} of ${element.clientWidth} px)`);
       }
     }
@@ -128,9 +129,11 @@ async function faults(page: Page, width: number): Promise<string[]> {
 test("the header keeps its parts apart and within the window from 320 to 1920 px at 100 to 200% text", async ({ page }) => {
   test.setTimeout(600_000);
   const runId = await finishedRun(page);
-  await fullest(page, runId);
   const failures: string[] = [];
-  for (const theme of ["light", "dark"] as const) {
+  // The long name folds the computer at every width; the one that fits keeps it in the row from 75rem.
+  for (const machine of [MACHINE, FILLS]) for (const theme of ["light", "dark"] as const) {
+    await page.unrouteAll();
+    await fullest(page, runId, machine);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/guides");
     await page.evaluate(choice => localStorage.setItem("modellab.theme", choice), theme);
@@ -148,12 +151,68 @@ test("the header keeps its parts apart and within the window from 320 to 1920 px
           // Laid out again at once; one more frame lets the container queries settle.
           await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
           const found = await faults(page, width);
-          if (found.length) failures.push(`${width} px, ${scale}%, ${fontName}, ${theme}: ${found.join("; ")}`);
+          // Which layout it took: past 75rem the computer stands in the row unless its name is too long.
+          const rowWidth = 75 * 16 * scale / 100;
+          const folded = await page.locator(".shell__status-toggle").isVisible();
+          if (width > rowWidth && folded !== (machine === MACHINE)) found.push(`the Device button ${folded ? "shown" : "hidden"}`);
+          if (found.length) failures.push(`${width} px, ${scale}%, ${fontName}, ${theme}, "${machine}": ${found.join("; ")}`);
         }
       }
     }
   }
   expect(failures, failures.join("\n")).toEqual([]);
+});
+
+test("at the usual text size a computer name that fits keeps the whole row from 1201 px, and a longer one folds", async ({ page }) => {
+  const runId = await finishedRun(page);
+  await fullest(page, runId);
+  await page.route(/\/api\/system$/, async route => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...await answer.json(), machine: FILLS, network: true } });
+  });
+  const header = page.getByRole("banner");
+  const toggle = header.getByRole("button", { name: "Computer and device" });
+  // 1201 px is the first width past 75rem; a 1280 px window with a 17 px scroll bar holds 1263.
+  for (const width of [1201, 1263, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/guides");
+    await expect(header.locator(".active-run__step")).toHaveText("step 98,765 / 100,000");
+    await expect(header.locator(".machine-name"), `${width} px`).toHaveText(FILLS);
+    await expect(header.locator(".machine-name"), `${width} px: the computer in the row`).toBeVisible();
+    await expect(header.getByRole("link", { name: /^Fastest device/ }), `${width} px`).toBeVisible();
+    await expect(toggle, `${width} px: no Device button`).toBeHidden();
+    expect(await faults(page, width), `${width} px`).toEqual([]);
+  }
+  // A name longer than its room folds behind the Device button even at 1920 px, shown whole when opened.
+  await page.unroute(/\/api\/system$/);
+  await page.route(/\/api\/system$/, async route => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...await answer.json(), machine: MACHINE, network: true } });
+  });
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/guides");
+  await expect(toggle).toBeVisible();
+  await expect(header.locator(".machine-name")).toBeHidden();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(header.locator(".machine-name")).toHaveText(MACHINE);
+  await expect.poll(() => header.locator(".machine-name").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await faults(page, 1920)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+});
+
+test("with smaller text a 760 px window keeps the wider layout and its header row", async ({ page }) => {
+  // 760 px is a phone's width to a media query, but at 87.5% it is 54rem of the page's text, so
+  // the shell takes the wider layout; its header row must not take the phone's height of 0.
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.goto("/guides");
+  await textAt(page, 87.5, "");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Menu/ })).toBeHidden();
+  // The header keeps its row (it had none: 1 px tall, its parts drawn over the menu). Controls
+  // keep a phone's 2.75rem height at this width (tokens.css), which reaches 1 px past the row.
+  await expect.poll(() => page.locator(".shell__header").evaluate(header => header.getBoundingClientRect().height)).toBeGreaterThan(30);
+  await expect.poll(async () => (await faults(page, 760)).filter(fault => !/^\.theme-switch 0 outside the header/.test(fault))).toEqual([]);
 });
 
 /** The header's controls in the page's order, as drawn, each named by its label or its text. */
