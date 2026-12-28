@@ -159,11 +159,37 @@ def environment_matches(environment: dict | None, threads: int) -> bool:
     return environment.get("threads") == threads or here == THREADS_MEASURED_ON
 
 
-def tolerance_for(device: str | None, chunked: bool, recorded: float, *, environment_matches: bool = True
-                  ) -> tuple[float, str]:
-    """The bound for the 32-bit loss against the run's record, and in words what it rests on."""
+# The thread counts at which a run's own evaluation and the child at one thread were
+# measured to give the same number exactly (26 December 2026, the owner's Mac). Another
+# count is not exact: a Small GPT the lab trained at 6 threads (its default on that 12-core
+# Mac), checked at 1, differed from its record by 1.2e-8 of a loss of 1.98 (phase 6, 28
+# December 2026), inside the measured bound of four float32 rounding steps.
+THREADS_MEASURED = (1, 4, 8)
+OTHER_THREADS = ("measured: four float32 rounding steps of the loss; the run evaluated at another thread count, "
+                 "which adds in another order (a Small run trained at 6 threads differed by 1.2e-8 of a loss of 1.98)")
+
+
+def exact_threads(environment: dict | None, threads: int) -> bool:
+    """Whether the run evaluated at a thread count measured to add in the same order as the child at `threads`."""
+    if not isinstance(environment, dict):
+        return False
+    recorded = environment.get("threads")
+    if recorded == threads:
+        return True
+    return (platform.system(), platform.machine()) == THREADS_MEASURED_ON and recorded in THREADS_MEASURED
+
+
+def tolerance_for(device: str | None, chunked: bool, recorded: float, *, environment_matches: bool = True,
+                  exact: bool = True) -> tuple[float, str]:
+    """The bound for the 32-bit loss against the run's record, and in words what it rests on.
+
+    `exact`: the run evaluated at a thread count measured to give the child's sums exactly
+    (`exact_threads`); without it a CPU run that is otherwise exact gets the measured bound.
+    """
     if device in ("cpu", "mps") and not environment_matches:
         return UNMEASURED_TOLERANCE, OTHER_BUILD
+    if device == "cpu" and not chunked and not exact:
+        return RELATIVE_TOLERANCE * abs(recorded), OTHER_THREADS
     if device == "cpu" and not chunked:
         return CPU_TOLERANCE, "exact: the same device adds the same numbers in the same order"
     if device == "cpu":
@@ -189,8 +215,10 @@ def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float, *,
                           f"{run.config.get('eval_interval')} steps and at its last."}
     from modellab.training.environment import read_environment
 
-    matches = environment_matches(read_environment(store.root.parent, run.id), threads)
-    tolerance, basis = tolerance_for(device, chunked, recorded, environment_matches=matches)
+    environment = read_environment(store.root.parent, run.id)
+    matches = environment_matches(environment, threads)
+    tolerance, basis = tolerance_for(device, chunked, recorded, environment_matches=matches,
+                                     exact=exact_threads(environment, threads))
     difference = abs(measured - recorded)
     return {"recorded_validation_loss": recorded, "evaluated_on": device, "difference": difference,
             "tolerance": tolerance, "tolerance_basis": basis, "environment_matches": matches,

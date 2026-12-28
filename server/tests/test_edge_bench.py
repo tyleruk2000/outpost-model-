@@ -554,6 +554,23 @@ def test_exact_is_required_only_where_the_run_was_evaluated_with_this_build():
     assert tolerance == quality.UNMEASURED_TOLERANCE and basis.startswith("not measured")
 
 
+def test_exact_is_required_only_at_a_thread_count_measured_to_add_in_the_same_order():
+    """Phase 6's real bench: a Small run the lab trained at 6 threads (the lab's default on a
+    12-core Mac), checked by the bench's child at 1, differed from its record by 1.2e-8 of a
+    loss of 1.98, so exact holds only at the counts measured (1, 4 and 8) or the child's own."""
+    import platform
+
+    on_measured_mac = (platform.system(), platform.machine()) == quality.THREADS_MEASURED_ON
+    assert quality.exact_threads(_environment(threads=1), 1)
+    assert not quality.exact_threads(_environment(threads=6), 1)
+    for measured in quality.THREADS_MEASURED:
+        assert quality.exact_threads(_environment(threads=measured), 1) is (measured == 1 or on_measured_mac)
+    tolerance, basis = quality.tolerance_for("cpu", False, 1.98, exact=False)
+    assert tolerance == pytest.approx(4 * 2.0**-23 * 1.98) and 1.2e-8 < tolerance
+    assert basis.startswith("measured") and "6 threads" in basis
+    assert quality.tolerance_for("cpu", False, 1.98, exact=True)[0] == 0.0
+
+
 def test_every_repetition_records_what_else_was_working_around_it(made):
     saved, _ = made
     for row in saved["variants"]:
