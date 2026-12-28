@@ -165,6 +165,9 @@ class _Job:
     training_at_start: bool | None = False
     load_at_end: float | None = None  # the load average when the time limit stopped the job
     cores: int | None = None
+    # The time limit as given. `deadline - started` is not it: adding a limit to a clock
+    # reading and taking the reading away again can lose the last digit (74.99999999999994).
+    limit: float = 0.0
 
 
 class InterventionJobs:
@@ -233,7 +236,7 @@ class InterventionJobs:
                 probed = request.copying is not None and copying.written_shape(request.clean, request.corrupted)
                 limit = self.average_deadline if request.mode == "average" or probed else self.deadline
                 job = _Job(request, token_urlsafe(24), private, config, now, now + limit,
-                           training_at_start=training)
+                           training_at_start=training, limit=limit)
                 calculation = InterventionCalculation(request, progress=lambda done, total, stage:
                                                       self._progress(job, done, total, stage))
                 worker = threading.Thread(target=self._run, args=(job, calculation, observe, lease),
@@ -335,13 +338,13 @@ class InterventionJobs:
     def _status(self, job: _Job) -> dict:
         now = job.ended if job.ended is not None else self.clock()
         status = {"ticket": job.ticket, "state": job.state, "stage": job.stage, "done": job.done,
-                  "total": job.total, "elapsed_seconds": now - job.started, "deadline_seconds": job.deadline - job.started,
+                  "total": job.total, "elapsed_seconds": now - job.started, "deadline_seconds": job.limit,
                   "holds_saved_state_slot": job.worker is not None}
         if job.ended is not None:
             status["kept_seconds"] = max(0.0, job.ended + self.ttl - self.clock())
         if job.state == TIMED_OUT:
             what = "average" if job.request.mode == "average" else "map"
-            message = (f"The {what} passed this lesson's time limit of {job.deadline - job.started:.0f} seconds after "
+            message = (f"The {what} passed this lesson's time limit of {job.limit:.0f} seconds after "
                        f"{now - job.started:.1f} seconds, so it stopped. Nothing was kept.")
             average = job.request.mode == "average"
             hint = ("Average again when the computer is less busy, or average a smaller saved model, such as the "
