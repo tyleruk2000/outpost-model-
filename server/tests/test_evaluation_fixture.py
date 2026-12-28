@@ -192,6 +192,17 @@ def _make(lab, fake) -> dict:
         patch.setattr(reply_store, "MAX_REPLIES", lab.app.state.evaluation.replies.sizes()["replies"])
         out["plan_store_full"] = client.post("/api/evaluation/plans", json={"set_id": sixty["id"],
                                                                              "spec": FIRST_LOOK}).json()
+    # Phase 5: the lab-wide count of looks follows the cases into a copy of the garden set,
+    # which has never been looked at itself; then a count the lab cannot read refuses a look.
+    client.post("/api/evaluation/sets", json={"from": "garden"})
+    out["overview_copy"] = get("/api/evaluation")
+    looks_file = lab.app.state.data_dir / "evaluation" / "looks.json"
+    kept_looks = looks_file.read_bytes()
+    looks_file.write_text("not the lab's count")
+    out["looks_damaged"] = _error(client.post("/api/evaluation/sets/garden/held-out",
+                                              json={"setting": steps, "start": False}, headers=PAGE))
+    out["overview_looks_damaged"] = get("/api/evaluation")
+    looks_file.write_bytes(kept_looks)
     return out
 
 
@@ -259,6 +270,15 @@ def facts(made: dict) -> dict:
         "stale": [r["stale"] for r in made["report_stale"]["runs"]],
         "too_few": [(s["rate"]["n"], s["rate"]["reason"]) for s in made["report_too_few"]["settings"]],
         "interrupted": made["run_interrupted"]["state"],
+        "lab_looks": (made["held_out_started"]["lab_looks"], made["held_out_look"]["lab_looks"],
+                      made["held_out_look"]["covered"],
+                      [(s["id"], s.get("lab_looks")) for s in made["overview_copy"]["sets"] if s["id"].startswith("garden")]),
+        "looks_damaged": (made["looks_damaged"]["body"]["error"]["code"],
+                          [s["lab_looks"].get("error", {}).get("code") for s in made["overview_looks_damaged"]["sets"]]),
+        "leaks": made["report"]["leaks"], "prompts_tried": made["report"]["prompts_tried"],
+        "optimism": [(o["prompts"], o["cases"], o["optimism"]) for o in made["report"]["optimism"]],
+        "judge_disagreements": [(p["id"], len(p["disagreements"]), len(p["no_verdicts"]))
+                                for p in made["judge_report"]["prompts"]],
     }
 
 
@@ -277,6 +297,11 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(tmp_path):
     assert found["over_limit"] == 2400
     assert found["part_scored"] == "evaluation_part_scored" and found["interrupted"] == "interrupted"
     assert found["stale"] == [4] and all(reason == "too-few" for _, reason in found["too_few"])
+    started_looks, looked, covered, copies = found["lab_looks"]
+    assert started_looks["most"] == 0 and looked["least"] == looked["most"] == 1 == covered["most"]
+    copy = dict(copies)["garden-2"]
+    assert copy["most"] == 1 and copy["looked"] == 100 and copy["tuning_elsewhere"] == 1  # h001 is tuning case t900 in garden now
+    assert found["looks_damaged"][0] == "evaluation_looks_damaged"
     if os.environ.get("MODELLAB_WRITE_EVALUATION_FIXTURE") == "1":
         FIXTURE.parent.mkdir(parents=True, exist_ok=True)
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

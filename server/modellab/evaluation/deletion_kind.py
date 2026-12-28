@@ -3,12 +3,15 @@
 
 Three kinds of item, by id:
 
-- `set.<set id>`: the set (`evaluation/sets/<id>.json`, with its held-out look count, which
-  nothing else can lower), every run made on it (`evaluation/runs/<run id>/`, scoring and
+- `set.<set id>`: the set (`evaluation/sets/<id>.json`, with its own held-out look count), every run made on it (`evaluation/runs/<run id>/`, scoring and
   judge runs alike) and the saved replies those runs name that no other set's run names;
 - `replies.<set id>`: only those saved replies; the set and its runs stay, with every
   outcome they recorded, and a resumed run or a judge run sends those calls again;
 - `replies`: every saved reply (`evaluation/replies/`).
+
+The lab-wide count of looks at each held-out case (`evaluation/looks.json`, `looks.py`) is
+no item of this kind: deleting a set, every set or the replies leaves it, so no deletion can
+lower a count (the same cases made again carry it). Only the data reset removes it.
 
 (A set's id has no full stop, so the three forms cannot be confused.) The replies are
 removed through the lab's one reply store (`EvaluationLab.replies`), never a second one, so
@@ -83,8 +86,10 @@ def _listing(state, item_id: str) -> list[Item]:
     mine = [run_id for run_id, _ in runs.get(set_id, [])]
     return [*replies, *(Item("evaluation run", run_id, f"Evaluation run {run_id} of set {set_id}",
                              (ROOT, "runs", run_id)) for run_id in mine),
-            Item("evaluation set", set_id, f"Evaluation set {name} ({set_id}), with its count of looks at the held-out cases "
-                 "(a set made again from the same cases starts that count at 0)",
+            Item("evaluation set", set_id, f"Evaluation set {name} ({set_id}), with its own count of looks at its "
+                 "held-out cases. The lab-wide count of looks at each held-out case is kept: the same cases in "
+                 "another set, or made again after every set is deleted, carry their count; only a data reset "
+                 "removes it",
                  (ROOT, "sets", f"{set_id}.json"))]
 
 

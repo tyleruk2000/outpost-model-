@@ -61,6 +61,7 @@ from modellab.knowledge import ollama_transport as ollama
 from . import judge as judges
 from . import plan as plans
 from . import request, scorers
+from .looks import LookLedger
 from .sets import SetStore
 from .store import ReplyStore, folder, reply_fields, reply_text
 
@@ -184,6 +185,7 @@ class EvaluationLab:
         self._holding = 0  # deletions holding the lesson's records (`holding`)
         self.listed: dict[str, str | None] | None = None  # the models Ollama last listed, with digests
         self.sets = SetStore(data_dir, scored=self.scored_cases)
+        self.looks = LookLedger(data_dir)  # the lab-wide count of looks at each held-out case
         self.recover()
 
     # ---- files ----
