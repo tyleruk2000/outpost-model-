@@ -147,7 +147,10 @@ These are the owner's decisions of 6 December 2026:
   record. If the lab stops between the two, that folder is left empty. When the lab
   next starts in an enrolled data folder, it removes such a folder only if it is
   empty, is the lab's own private folder directly inside a run's folder, and no record
-  names it. Anything else stays where it is.
+  names it. Anything else stays where it is. Once a removal's record is cleared the
+  file is gone and is listed as removed; if the storage then refuses to let the lab
+  tidy the folder away, the folder stays with only the removal's small receipt in it,
+  the lab's log says so, and start-up leaves it, because it is not empty.
 - The training lesson's run, Tiny laboratory runs, other kinds of model, archived runs and runs
   whose storage is moving cannot have a limit.
 
