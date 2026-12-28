@@ -1,6 +1,10 @@
 {
  "finetune_name": "modellab-ffffffffffff-step-12-aaaaaaaa",
  "model_id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+ "facts": [
+  "lora_beta_free",
+  "lora_adapter_count"
+ ],
  "groups": [
   {
    "tool": "cf",
@@ -73,7 +77,8 @@
    "title": "curl, through the REST API",
    "facts": [
     "rest_upload_each",
-    "rest_token_edit"
+    "rest_token_edit",
+    "rest_account_id"
    ],
    "commands": [
     {

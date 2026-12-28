@@ -173,6 +173,11 @@ it("shows Cloudflare's own commands for an upload by hand, filled in for this ex
   }
   // Cloudflare's advice on which tool to use, quoted, and where every command came from.
   expect(card).toHaveTextContent("Use `cf` for new projects.");
+  // What it costs and needs, in Cloudflare's words, before the commands.
+  expect(card).toHaveTextContent("What it costs and needs, as Cloudflare's pages said:");
+  expect(card).toHaveTextContent("This feature is in open beta and free during this period.");
+  expect(card).toHaveTextContent("You can test up to 100 LoRA adapters per account");
+  expect(card).toHaveTextContent("For **Get Account ID**, copy the value for **Account ID**.");
   expect(card).toHaveTextContent("From Using LoRA adapters, https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/");
   expect(card).toHaveTextContent("read 26 December 2026.");
   // Nothing is sent to show them: the only requests are to the lab's own routes.

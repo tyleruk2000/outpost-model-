@@ -90,6 +90,8 @@ export interface RemoteRunExports {
 /** Cloudflare's own example commands with this export's model, fine-tune name and files put in; the lab runs none. */
 export interface ByHand {
   finetune_name: string; model_id: string; notes: string[];
+  /** What the upload costs and needs: ids of the record's quotations. */
+  facts: string[];
   groups: { tool: "cf" | "wrangler" | "curl"; title: string; facts: string[]; commands: { does: string; text: string; facts: string[] }[] }[];
 }
 

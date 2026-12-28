@@ -71,7 +71,7 @@ function ReadBack({ id }: { id: string }) {
 /** The commands a person could run by hand instead of Deploy: Cloudflare's own examples, filled in. */
 function UploadByHand({ shown, rules, title }: { shown: ByHand; rules: Rules; title: string }) {
   const quote = (id: string) => rules.facts.find(fact => fact.id === id)?.quote ?? "";
-  const cited = shown.groups.flatMap(group => [...group.facts, ...group.commands.flatMap(command => command.facts)]);
+  const cited = [...shown.facts, ...shown.groups.flatMap(group => [...group.facts, ...group.commands.flatMap(command => command.facts)])];
   const pages = [...new Set(cited.map(id => rules.facts.find(fact => fact.id === id)?.page))]
     .flatMap(id => id && rules.pages[id] ? [rules.pages[id]] : []);
   return <details className="run-elsewhere__by-hand">
@@ -81,6 +81,8 @@ function UploadByHand({ shown, rules, title }: { shown: ByHand; rules: Rules; ti
       <code>{shown.model_id}</code> and fine-tune name <code>{shown.finetune_name}</code> put in.
     </p>
     <ul className="run-elsewhere__notes">{shown.notes.map(note => <li key={note}>{note}</li>)}</ul>
+    <p>What it costs and needs, as Cloudflare's pages said:</p>
+    {shown.facts.map(id => <blockquote key={id} className="run-elsewhere__quote">{quote(id)}</blockquote>)}
     {shown.groups.map(group => <div key={group.tool} className="run-elsewhere__tool">
       <h4>{group.title}</h4>
       {group.facts.map(id => <blockquote key={id} className="run-elsewhere__quote">{quote(id)}</blockquote>)}

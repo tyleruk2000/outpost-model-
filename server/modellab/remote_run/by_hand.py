@@ -51,8 +51,12 @@ COMMANDS = (
 TOOLS = {
     "cf": dict(title="Cloudflare's command-line tool, cf", facts=["cli_choice"]),
     "wrangler": dict(title="Wrangler", facts=[]),
-    "curl": dict(title="curl, through the REST API", facts=["rest_upload_each", "rest_token_edit"]),
+    "curl": dict(title="curl, through the REST API", facts=["rest_upload_each", "rest_token_edit", "rest_account_id"]),
 }
+
+# What an upload by hand costs and needs, quoted before the commands (the token and account ID
+# the curl group's own quotations name).
+COST = ("lora_beta_free", "lora_adapter_count")
 
 NOTES = (
     "Run them in the export's folder: each names the two files as ./adapter_config.json and "
@@ -81,6 +85,8 @@ def commands(report: dict, rules: Rules) -> dict:
     values = dict(model=model, name=name, folder=".", config="adapter_config.json", weights="adapter_model.safetensors",
                   config_path="./adapter_config.json", weights_path="./adapter_model.safetensors",
                   body=json.dumps({"model": model, "name": name}))
+    for fact in COST:
+        rules.fact(fact)
     groups = []
     for tool, about in TOOLS.items():
         for fact in about["facts"]:
@@ -93,4 +99,4 @@ def commands(report: dict, rules: Rules) -> dict:
                 rules.fact(fact)
             listed.append(dict(does=does, text=_fill(template, values), facts=list(facts)))
         groups.append(dict(tool=tool, title=about["title"], facts=list(about["facts"]), commands=listed))
-    return dict(finetune_name=name, model_id=model, groups=groups, notes=list(NOTES))
+    return dict(finetune_name=name, model_id=model, facts=list(COST), groups=groups, notes=list(NOTES))

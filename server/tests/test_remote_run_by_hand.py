@@ -67,3 +67,15 @@ def test_the_exports_route_shows_each_export_s_commands_and_connects_nowhere(lab
     assert len(listed) == 1
     assert listed[0]["by_hand"] == by_hand.commands(report, rules.load())
     assert listed[0]["by_hand"]["finetune_name"] == plan.finetune_name(report)
+
+
+def test_the_commands_say_what_they_cost_and_need_in_cloudflare_s_words():
+    """What an upload by hand costs and needs is quoted beside the commands: free while the feature
+    is in beta, a limit on adapters per account, a token with Workers AI: Edit and the account's ID."""
+    loaded = rules.load()
+    shown = by_hand.commands(REPORT, loaded)
+    assert shown["facts"] == ["lora_beta_free", "lora_adapter_count"]
+    curl = next(group for group in shown["groups"] if group["tool"] == "curl")
+    assert {"rest_token_edit", "rest_account_id"} <= set(curl["facts"])
+    for fact in [*shown["facts"], *curl["facts"]]:
+        assert loaded.fact(fact)["quote"]
