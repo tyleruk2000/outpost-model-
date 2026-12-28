@@ -9,3 +9,8 @@
 .ag-sf-progress { inline-size: 100%; max-inline-size: var(--measure); accent-color: var(--accent); }
 .ag-sf-wide { min-inline-size: 40rem; }
 .ag-sf-wider { min-inline-size: 56rem; }
+/* The planted text marked in a part of what the model was sent: a wash and an underline, never colour alone. */
+.ag-sf-mark {
+  background: var(--status-warn-wash); color: var(--status-warn-ink);
+  text-decoration: underline; text-decoration-color: var(--status-warn); text-decoration-thickness: var(--line-width); text-underline-offset: var(--space-1);
+}

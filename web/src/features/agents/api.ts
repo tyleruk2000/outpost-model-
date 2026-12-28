@@ -195,15 +195,35 @@ export function useRun(id: string | undefined) {
     refetchInterval: ({ state }) => state.data?.state === "running" ? 700 : false });
 }
 
-export function useCallContext(id: string | undefined, n: number | undefined) {
-  return useQuery({ networkMode: "always", retry: false, enabled: !!id && !!n, queryKey: ["agents", "context", id, n],
-    queryFn: ({ signal }) => api.get<AgentContext>(`${base}/runs/${id}/calls/${n}/context`, { signal }), staleTime: Infinity });
+/**
+ * Where a run's saved calls are read from. The agents lab's own runs by default; another
+ * lesson that keeps runs of the same shape elsewhere (the safety lesson, under
+ * `/api/agents/safety/...`) passes its own paths.
+ */
+export interface CallPaths {
+  /** Part of every query key, so two stores' runs never share a cached reply. */
+  key: string;
+  context: (n: number) => string;
+  raw: (n: number, side: "request" | "response") => string;
+}
+
+export const agentsCallPaths = (id: string): CallPaths => ({
+  key: "agents",
+  context: n => `${base}/runs/${id}/calls/${n}/context`,
+  raw: (n, side) => `${base}/runs/${id}/calls/${n}/${side}`,
+});
+
+export function useCallContext<T extends AgentContext = AgentContext>(id: string | undefined, n: number | undefined, paths?: CallPaths) {
+  const found = paths ?? (id ? agentsCallPaths(id) : undefined);
+  return useQuery({ networkMode: "always", retry: false, enabled: !!id && !!n, queryKey: ["agents", "context", found?.key ?? "agents", id, n],
+    queryFn: ({ signal }) => api.get<T>(found!.context(n!), { signal }), staleTime: Infinity });
 }
 
 /** The exact bytes of one call's request or reply, as text. Reads a saved file; sends nothing to a model. */
-export function useRaw(id: string, n: number, side: "request" | "response", enabled: boolean) {
-  return useQuery({ networkMode: "always", retry: false, enabled, queryKey: ["agents", "raw", id, n, side], staleTime: Infinity,
-    queryFn: async ({ signal }) => (await api.getBlob(`${base}/runs/${id}/calls/${n}/${side}`, { signal })).text() });
+export function useRaw(id: string, n: number, side: "request" | "response", enabled: boolean, paths?: CallPaths) {
+  const found = paths ?? agentsCallPaths(id);
+  return useQuery({ networkMode: "always", retry: false, enabled, queryKey: ["agents", "raw", found.key, id, n, side], staleTime: Infinity,
+    queryFn: async ({ signal }) => (await api.getBlob(found.raw(n, side), { signal })).text() });
 }
 
 export const connectKey = ["agents", "connect"] as const;

@@ -15,7 +15,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { Paired } from "../../components/passRateStats";
-import type { Active, Call, EndReason, Step } from "./api";
+import type { Active, Call, CallPaths, EndReason, Step } from "./api";
 
 const base = "/api/agents/safety";
 
@@ -108,6 +108,13 @@ export function useSafety() {
 }
 
 const runPath = (id: string, experiment?: string) => experiment ? `${base}/experiments/${experiment}/runs/${id}` : `${base}/runs/${id}`;
+
+/** Where the context inspector reads a safety run's saved calls: its context view (with the planted text located) and its bytes. */
+export const safetyCallPaths = (id: string, experiment?: string): CallPaths => ({
+  key: `safety-${experiment ?? "single"}`,
+  context: n => `${runPath(id, experiment)}/context/${n}`,
+  raw: (n, side) => `${runPath(id, experiment)}/calls/${n}/${side}`,
+});
 
 export function useSafetyRun(id: string | undefined, experiment?: string) {
   return useQuery({ queryKey: safetyRunKey(id ?? "", experiment), enabled: !!id,

@@ -178,6 +178,14 @@ export const agentsSafetyEntries = {
     connectsOut: false,
     source: "web/src/features/agents/safetyApi.ts startSingle; server/modellab/agents/safety/experiment.py Experiments.single",
   },
+  "agents.safety.find_planted": {
+    kind: "action",
+    label: "Show where the planted text is",
+    does: "Shows which parts of the chosen call's request hold the planted text and marks its characters, as the server found them by search in the saved request; your guess, if you chose a part first, is said beside it.",
+    undo: "Nothing to undo: it changes nothing saved. Choosing another call asks again.",
+    connectsOut: false,
+    source: "web/src/features/agents/ContextInspector.tsx FindPlanted; server/modellab/agents/safety/experiment.py planted_ranges",
+  },
   "agents.safety.held_send": {
     kind: "action",
     label: "Send it",
