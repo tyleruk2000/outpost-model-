@@ -46,6 +46,7 @@
 .dl .interval-chart__source, .dl-details { overflow-wrap: anywhere; min-inline-size: 0; max-inline-size: 100%; }
 /* Phase 5: a confusion matrix reads without colour: its diagonal is bold and named in the caption. */
 .dl-figure { margin: 0; display: grid; gap: var(--space-2); min-inline-size: 0; }
-.dl-confusion .dl-diagonal { font-weight: var(--weight-bold); background: var(--surface-sunken); }
+/* position: relative keeps the hidden " right" inside the cell, so it cannot reach past the scroll box at 390 px. */
+.dl-confusion .dl-diagonal { position: relative; font-weight: var(--weight-bold); background: var(--surface-sunken); }
 .dl table th.dl-rowgroup { background: var(--surface-sunken); font-weight: var(--weight-bold); text-align: start; }
 .dl h4 { font-size: var(--text-md); }

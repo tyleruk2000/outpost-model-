@@ -72,7 +72,7 @@ export function ConfusionMatrix({ matrix, name, caption }: { matrix: Confusion; 
   return <figure className="dl-figure">
     <TableScroll label={caption}>
       <table className="data-table teaching-table dl-confusion">
-        <caption>{caption}. Rows: the label the query was written with. Columns: the label {name.toLowerCase()} gave. Bold: its own label (right).</caption>
+        <caption>{caption}. Rows: the label the query was written with. Columns: the label it gave. Bold: its own label (right).</caption>
         <thead><tr><th scope="col">Written as</th>{columns.map(label => <th key={label} scope="col">{label === "none" ? "no answer" : label}</th>)}<th scope="col">Of</th></tr></thead>
         <tbody>{rows.map(gold => {
           const row = matrix[gold]!;
@@ -160,7 +160,7 @@ export function TwentyTokens({ view, text, source }: { view: TokenView; text: st
         <tbody>{view.tokens.map((token, index) => <tr key={index}>
           <td><code>{shown(token.text)}</code></td>
           <td className="dl-num">{token.p < 0.0001 ? "under 0.0001" : token.p.toFixed(4)}</td>
-          <td className="dl-num">{token.logprob.toFixed(2)}</td>
+          <td className="dl-num">{(token.logprob.toFixed(2) === "-0.00" ? "0.00" : token.logprob.toFixed(2))}</td>
           <td>{token.label ?? <span>no label (<GlossaryTerm term="Unmatched mass">unmatched</GlossaryTerm>)</span>}</td>
         </tr>)}</tbody>
       </table>
