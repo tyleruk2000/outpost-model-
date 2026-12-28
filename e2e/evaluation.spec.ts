@@ -322,9 +322,11 @@ test("against a lab of its own with the scripted stand-in for Ollama: the first 
     await press(page, "Start");
     const status = page.locator(".ev-status");
     await expect(status).toContainText("Running.");
+    await expect(status).toBeFocused();
     await expect.poll(async () => (await ollama.chats()).length, { timeout: 60_000 }).toBeGreaterThan(0);
     await press(page, "Stop");
     await expect(status).toContainText("Stopped.", { timeout: 60_000 });
+    await expect(status).toBeFocused();
     const sent = (await ollama.chats()).length;
     expect(sent).toBeGreaterThan(0);
     expect(sent).toBeLessThan(10);
@@ -335,6 +337,8 @@ test("against a lab of its own with the scripted stand-in for Ollama: the first 
     await ollama.delay(0);
     await press(page, "Resume");
     await expect(status).toContainText("Complete.", { timeout: 120_000 });
+    // The focus went to the status line on Resume and stays there while the run ends.
+    await expect(status).toBeFocused();
     await expect(status).toContainText(`10 of 10 calls; ${sent} from the saved replies, ${10 - sent} sent.`);
     expect((await ollama.chats()).length).toBe(10);
 
@@ -344,6 +348,7 @@ test("against a lab of its own with the scripted stand-in for Ollama: the first 
     await grid.getByRole("button").first().focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText(/The plants need water\./)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Case .*, prompt/ })).toBeFocused();
     const scorers = page.getByRole("table", { name: /Each setting’s calls on the tuning cases by each scorer/ });
     await expect(scorers).toContainText("qwen3:0.6b, prompt template, temperature 0.7");
     await expect(scorers).toContainText("10 replies");
@@ -355,11 +360,13 @@ test("against a lab of its own with the scripted stand-in for Ollama: the first 
     await expect(page.getByText(/None of these 100 held-out cases has been looked at anywhere in this lab\./)).toBeVisible();
     await press(page, "Check on the held-out cases");
     await expect(page.getByText(/No look is counted\./)).toBeVisible();
+    await expect(page.getByText(/^Started a run of .* No look is counted\./)).toBeFocused();
     await expect.poll(async () => (await ollama.chats()).length, { timeout: 180_000 }).toBe(110);
     await expect.poll(async () => (await overview()).running?.state ?? "ended", { timeout: 60_000 }).toBe("ended");
     // The second press, once all are scored, shows them and counts one look against every held-out case.
     await press(page, "Check on the held-out cases");
     await expect(page.getByRole("heading", { name: /^Look 1 at these held-out cases/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Look 1 at these held-out cases/ })).toBeFocused();
     await expect(page.getByText(/100 of 100 cases/).first()).toBeVisible();
     await expect(page.getByText(/All 100 of these held-out cases have been looked at in this lab, counting every set that holds them: each once\./).first()).toBeVisible();
     await fits(page, "a real look at the held-out cases");
