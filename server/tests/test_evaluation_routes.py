@@ -363,20 +363,39 @@ def test_deletion_refuses_while_a_run_is_going_and_removes_a_set_with_its_runs_a
     assert lab.client.get("/api/deletions/evaluation/other.garden-2").status_code == 404
 
 
-def test_a_data_reset_waits_for_a_run_and_forgets_the_store_afterwards(lab):
+def test_a_data_reset_waits_for_a_run_and_the_store_counts_afresh_afterwards(lab):
+    from test_reset_data import PHRASE
+
     scored(lab)
+    assert lab.app.state.evaluation.replies.sizes()["replies"] == 48
     gate = Gate(1)
     lab.fake.script = gate
     started = lab.client.post("/api/evaluation/runs", json={"set_id": "garden", "spec": {**SMALL, "seeds": [4]}},
                               headers=PAGE).json()
     assert gate.entered.wait(10)
-    with pytest.raises(Exception) as raised:
-        reset_data._assert_idle(lab.app.state)
-    assert getattr(raised.value, "code", None) == "reset_busy"
+    plan = lab.client.get("/api/settings/reset-preview").json()
+    assert "evaluation" in {entry["path"] for entry in plan["entries"]}
+    busy = lab.client.post("/api/settings/reset", json={"confirmation": PHRASE, "token": plan["token"]})
+    assert busy.status_code == 409 and busy.json()["error"]["code"] == "reset_busy"
     gate.release.set()
     wait_for(lab, started["id"])
-    lab.app.state.evaluation.reset()
-    assert lab.app.state.evaluation.listed is None
+    plan = lab.client.get("/api/settings/reset-preview").json()
+    done = lab.client.post("/api/settings/reset", json={"confirmation": PHRASE, "token": plan["token"]})
+    assert done.status_code == 200, done.text
+    assert not (lab.data_dir / "evaluation").exists()
+    overview = lab.client.get("/api/evaluation").json()
+    assert overview["store"]["replies"] == 0 and overview["sets"] == [] and overview["runs"] == []
+    assert overview["listed"] is None
+
+
+def test_storage_names_the_lessons_folder_and_lists_its_records(lab):
+    scored(lab)
+    rest = {row["id"]: row for row in lab.client.get("/api/storage").json()["rest"]}
+    assert rest["evaluation"]["name"] == reset_data.COLLECTIONS["evaluation"] and rest["evaluation"]["bytes"] > 0
+    rows = lab.client.get("/api/deletions/evaluation").json()
+    assert [row["id"] for row in rows] == ["set.garden", "replies.garden", "replies"]
+    assert rows[0]["name"].startswith("Evaluation set Garden watering (garden)") and rows[0]["used_by"] == []
+    assert rows[0]["bytes"] == rest["evaluation"]["bytes"]  # the set, its one run and its replies are all of it
 
 
 def test_shutdown_sends_no_call_afterwards_and_ends_the_thread(tmp_path):
