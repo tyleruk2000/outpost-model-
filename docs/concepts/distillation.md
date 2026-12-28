@@ -9,6 +9,13 @@ trains a small model on the result, and checks the small model on queries the la
 model never saw. The large model is the **teacher**, the small one the **student**, and
 the whole process is **distillation**.
 
+In the one run this lesson recorded, on 28 December 2026, the small student fell far short
+of its teacher. On 210 test queries the teacher never wrote, the teacher was right on 175,
+a word counter trained on the teacher's 1,067 labelled lines on 126, a keyword rule with no
+training on 93, and the lab's small GPT trained on the same lines on 61, 66 and 74 (three
+seeds): below the rule. The rest of this guide says how that was measured and what it rests
+on.
+
 This guide goes with **Build with models → Teach a small model** (`/distil`). Everything
 it says about the lab is what the code in `server/modellab/distil/` does. The results are
 one recorded run on the owner's Mac on 28 December 2026, copied from the file the page
@@ -80,7 +87,7 @@ Each comparison was paired on the same 210 queries (Bonett and Price's interval 
 McNemar's exact test, from `server/modellab/evaluation/stats.py`). The teacher was right
 more often than the keyword rule (difference +0.390), and so was the word counter (+0.157).
 The keyword rule was right more often than the GPT student on each of the three seeds
-(−0.152, −0.129 and −0.090), and the word counter more often than the GPT student on each.
+(the GPT student minus the rule: −0.152, −0.129 and −0.090), and the word counter more often than the GPT student on each.
 Soft targets against hard labels, seed 0 against seed 0, could not be told apart
 (+0.038, interval −0.016 to 0.091).
 

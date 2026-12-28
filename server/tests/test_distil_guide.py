@@ -165,3 +165,61 @@ def test_no_sentence_promises_a_student_keeps_its_teachers_skill():
         assert not re.search(promise, body), promise
     # The unmeasured synonym share the phase 4 review removed stays out.
     assert not re.search(r"24 (in|times in|per cent|%)", text)
+
+
+def test_the_guides_figures_in_prose_are_rebuilt_from_the_record():
+    """A figure changed in a sentence fails here even when the new number happens to be elsewhere in the record."""
+    text = _flat()
+    record, summary, dev = _recorded(), _summary(), _dev_check()
+    right = {model["id"]: model["test"]["k"] for model in record["models"]}
+    seeds = [right[f"gpt-hard-seed-{seed}"] for seed in record["seeds"]]
+    comparisons = record["comparisons"]
+    by_id = {model["id"]: model for model in record["models"]}
+
+    def signed(value: float) -> str:
+        return f"{value:+.3f}".replace("-", "−")
+
+    sentences = [
+        # The lead, before the idea.
+        (f"On {record['test_n']} test queries the teacher never wrote, the teacher was right on {right['teacher']}, a "
+         f"word counter trained on the teacher's {record['training_rows']:,} labelled lines on {right['word-counts-hard']}, "
+         f"a keyword rule with no training on {right['rule']}, and the lab's small GPT trained on the same lines on "
+         f"{seeds[0]}, {seeds[1]} and {seeds[2]} (three seeds): below the rule."),
+        f"rule (difference {signed(comparisons['teacher_minus_rule']['difference'])})",
+        f"so was the word counter ({signed(comparisons['word_counts_hard_minus_rule']['difference'])})",
+        "on each of the three seeds (the GPT student minus the rule: " + ", ".join(
+            signed(comparisons["gpt_hard_minus_rule"][str(seed)]["difference"]) for seed in record["seeds"][:-1])
+        + " and " + signed(comparisons["gpt_hard_minus_rule"][str(record["seeds"][-1])]["difference"]) + ")",
+        f"could not be told apart ({signed(comparisons['soft_minus_hard']['by_seed']['0']['difference'])}, interval "
+        f"{signed(comparisons['soft_minus_hard']['by_seed']['0']['low'])} to "
+        f"{comparisons['soft_minus_hard']['by_seed']['0']['high']:.3f})",
+        f"took a word counter from the rule's {right['rule']} to {right['word-counts-hard']}",
+        f"the load average was {record['conditions']['load_start']['load_1m']:.2f} when scoring started and "
+        f"{record['conditions']['load_end']['load_1m']:.2f} when it ended",
+        f"took {summary['timing']['generation_seconds'] / 60:.1f} minutes and its "
+        f"{summary['timing']['labelling_lab_ms']['n']:,} labelling calls {summary['timing']['labelling_seconds'] / 60:.1f} minutes",
+        f"passed {record['general_requests']['k']} of the {record['general_requests']['n']} general requests",
+        f"of its {dev['n']} replies on the development queries, {dev['readout']['uncertain']} had a top probability "
+        f"below {dev['readout']['uncertain_below']}",
+        f"matched the teacher's wrong label on {record['copied_by_model']['rule']['same_wrong_label']} of its "
+        f"{record['copied_by_model']['rule']['teacher_errors']} mistakes",
+        f"right on {min(seeds)} to {max(seeds)} of {record['test_n']} against the teacher's {right['teacher']}",
+        f"The teacher was right on {right['teacher']} and wrong on {record['test_n'] - right['teacher']}.",
+    ]
+    for sentence in sentences:
+        assert sentence in text, sentence
+
+    balance = next(stage for stage in record["set"]["stages"] if stage["id"] == "balance")["removed"]
+    assert ("over the cap: " + ", ".join(f"{label} {balance[f'over the cap for {label}']}"
+                                         for label in ("hazard", "medical", "water", "power", "contact"))) in text
+    trade = record["trade"]
+    assert (f"{trade['gpt']['parameters']:,} parameters, {trade['gpt']['bytes_as_32_bit']:,} bytes as 32-bit numbers, "
+            f"and took a median of {trade['gpt']['ms']['median']:.1f} ms") in text
+    assert f"keeps {trade['word_counts']['numbers']:,} numbers and took a median of {trade['word_counts']['ms']['median']:.2f} ms" in text
+    teacher_ms = trade["teacher"]
+    assert f"reported a median of {round(teacher_ms['ollama_prompt_and_generation_ms']['median'])} ms" in text
+    # The 20 tokens of the line the guide names, divided over the labels.
+    line = next(entry for entry in record["twenty_tokens"]["lines"] if entry["text"].startswith("what are the signs"))
+    shares = sorted(((value, label) for label, value in line["distribution"].items() if value >= 0.005), reverse=True)
+    assert ("they put " + ", ".join(f"{value:.2f} on {label}" for value, label in shares[:-1])
+            + f" and {shares[-1][0]:.2f} on {shares[-1][1]}") in text
