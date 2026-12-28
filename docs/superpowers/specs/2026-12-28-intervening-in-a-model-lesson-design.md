@@ -619,7 +619,15 @@ measured (the page prints three decimals and never rounds it to 1).
   passes `checkpoint_decode.MAX_FILE_BYTES` (96 MiB) instead: one read of up to 96 MB,
   freed before the passes. Phase 1 makes `_observe_eval`'s refusal name the limit it was
   given rather than "32 MiB" (a one-line change in `inspect/checkpoint.py`, which no lock
-  names), with a test. Weights stay under `MAX_MODEL_BYTES` (32 MiB) for every preset.
+  names), with a test. ~~Weights stay under `MAX_MODEL_BYTES` (32 MiB) for every preset.~~
+  (Corrected in phase 2, 28 December 2026: not for large vocabularies. Measured with
+  Medium full checkpoints written by a one-update run through Train: a tied vocabulary of
+  2,048 makes a 76.3 MiB file, 8,000 a 96.02 MiB file (over 96 MiB, though its weights,
+  31.94 MiB, fit), 8,192 a 96.66 MiB file with 32.15 MiB of weights; untied 4,000 makes
+  95.97 MiB and 4,096 96.60 MiB. So a Medium full checkpoint passes 96 MiB at about 7,990
+  tied or 3,990 untied vocabulary entries, and Medium's weights pass 32 MiB above 8,055
+  tied or 4,027 untied. Both limits stay; such a step is refused with why and what would
+  fit. See phase 2's "as built".)
 - **A model built without residual connections, layer norm, positions or MLPs** ("break
   it" switches): the hooks still apply; the diagram drops the missing parts; without the
   causal mask the "same before the change" sentence is not shown and the exactness test
@@ -644,7 +652,7 @@ measured (the page prints three decimals and never rounds it to 1).
 | Positions | 2 to 32 tokens (call) | 32 keeps the heatmap columns readable at 390 px with horizontal scrolling inside the map, and Medium's map near 3 s (probe 6) |
 | Patched runs per map | (n_layer + 1)·T + 2·n_layer·T + n_layer·n_head + n_layer·n_head·T; at most 2,048 | Medium at 32 positions: 224 + 384 + 36 + 1,152 = 1,796 |
 | Work | `forward_macs` (the lab's one estimate) × runs; at most 400,000 million multiply-adds (call) | Medium at 32 tokens is about 195 million per run (worked out from `forward_macs`: 6 × (12·32·288² + 2·32·32·288) + 32·288·65 = 195.2 M with vocabulary 65), so 1,796 runs ≈ 350,000 million |
-| Deadline | 60 s (call) | Phase 1 measures a Medium map at load 30+ and sets it to 4× the slowest of 5 |
+| Deadline | 60 s (call); **75 s as built** | Phase 2 measured the longest map the limits allow (Medium, 32 positions) five times at load 36 to 48: slowest 18.3 s with the server's 6 threads, so 4 × 18.3 = 73 s, rounded to 75 |
 | Clean activations | Kept in memory for the job only: residual (n_layer + 1)·T·C, attention, MLP and the heads' input to the projection 3·n_layer·T·C floats; Medium at 32: 7·32·288 + 18·32·288 = 230,400 floats, 0.9 MB | Cached once per job, so each patched run copies from memory |
 | Reply | 1 MiB (as the microscope's observation) | A Medium map is about 1,796 numbers plus the readings, tens of kilobytes (worked out) |
 | Saved map record | 256 KiB each, at most 100 records (call) | Same order as `thinking_steps` (2 MiB) |
@@ -958,6 +966,97 @@ session the owner allows and quotes it with the date; any that cannot be sourced
 2. **The job, routes and records** (server). `jobs.py`, `routes.py`, `records.py`, the
    deletion kind, reset, `app.py`; the deadline measured on Medium at load 30 or more
    (needs a real if busy machine, not a quiet one); the web fixture and its drift test.
+
+   **As built (28 December 2026, not yet reviewed).** `server/modellab/interventions/`:
+   `jobs.py` (`InterventionJobs`, `app.state.interventions`), `records.py`, `routes.py`
+   (`/api/interventions`: `GET /overview`, `POST /check`, `POST /suggest`, `POST /start`
+   (202), `POST /status`, `POST /cancel`, `POST /save`, `GET /records`, `GET
+   /records/{map_id}`); the deletion kind `intervention-map` in `deletion_kinds.py`; the
+   `interventions` folder in `reset_data.COLLECTIONS`, the reset's busy check and
+   `revoke_all`; `interventions` in `/api/system`'s inspections; shutdown in `app.py`.
+   Tests: `test_interventions_routes.py`, `test_interventions_fixture.py` (writes
+   `web/src/features/interventions/interventionsFixture.json` with
+   `MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1`), and additions to the phase 1 tests. Calls the
+   builder made:
+   - **The job.** `start` takes the saved-state slot before it returns (so a second map, a
+     check, or another microscope reading is refused at once: `intervention_busy` or
+     `model_state_busy`, 409) and hands the lease to one worker thread, which releases it on
+     leaving the reader on every path. Its ticket is 32 unguessable characters. States:
+     `running`, `stopping` (Stop pressed, the thread not yet out), `ready`, `saved`,
+     `stopped`, `failed`, `timed_out`. Stop and the time limit act at the next `check_stop`
+     (before each batch and in each block, phase 1's hooks); a stopped, failed or timed-out
+     job keeps no result and writes nothing. A finished map is held for 120 s from its end,
+     or until a newer job starts; `save` writes it once (saving again returns the same
+     record). A refused pair finishes `ready` with its checks and nothing to save.
+   - **The time limit, measured.** The longest map the limits allow: Medium, vocabulary
+     2,048, 32 positions, 1,870 runs and 399,275 million of the 400,000 million
+     multiply-adds, from its 76.3 MiB full checkpoint (a one-update run, its pair let
+     through the checks for the timing), the whole job five times on this Mac (12 cores,
+     CPU, load average 36 to 48 from another project): with the server's default 6 threads
+     18.3, 11.5, 13.4, 11.1 and 10.6 s; with 1 thread 5.1 to 5.8 s. `DEADLINE_SECONDS` = 4 ×
+     18.3, rounded up to 75 s. Tested with an injected slow step and a replaced clock: the
+     job ends `timed_out` with the limit and the elapsed time, no hook, the slot free.
+   - **Medium and large vocabularies** (the phase 1 review). Measured sizes are under "Which
+     models". The limits are not raised: both are the shared reader's (`MAX_MODEL_BYTES` in
+     `inspect/checkpoint.py`, `MAX_FILE_BYTES` in `checkpoint_decode.py`), and raising them
+     would let every microscope view read larger files and models than it was measured
+     for; a 96 MiB read is already one whole file in memory. `start`, `check` and `suggest`
+     work out the weights from the run's shape before taking the slot and refuse with
+     `intervention_model_too_large` ("… a vocabulary of up to 8,055 tokens fits; this one
+     has 8,192"); a file over 96 MiB is refused by the reader, whose refusal now carries the
+     file's size and the limit, and the job words it as `intervention_file_too_large` (a
+     full checkpoint holds the optimiser's two running averages; about how large a
+     vocabulary would fit; a snapshot step holds the weights only).
+   - **The reader's refusal** (`inspect/checkpoint.py`) now says "A selected saved file is
+     N bytes; this reading takes files of at most L" (the limit is the caller's; it said
+     "prompt limit").
+   - **Unknown tokens where the prompts differ** (the phase 1 review): a caution, not a
+     refusal, `unknown_token`, naming the prompt and positions: the map shows the effect of
+     the unknown token there, not of the text typed. (Both prompts unknown at the same
+     place was already refused by `something_changed`.)
+   - **A bad `reverse_cells`**, a bad mode, or more than two cells are `LabError`s (422,
+     `intervention_bad_cell`, `intervention_bad_request`) with the map's layer and position
+     ranges in the words; a cell is checked in `prepare`, so through `/start` it ends the
+     job as `failed` with that error.
+   - **Check and suggest are synchronous** (`POST /check`, `POST /suggest`), not through
+     `run_prompt_observation`: `InterventionJobs.run_now` runs the calculation in the
+     request's worker thread through the same slot with the microscope's 15 s limit. Mode
+     `suggest` is new in the calculation: phase 1's `suggest_corrupted` on the clean prompt
+     through the reader. The check's reply adds `plan` (the runs and multiply-adds a map
+     would take, and an `estimate` scaled from the last map this lab drew, or null).
+   - **Saved maps**: `<data>/interventions/<32 hex>.json`, version 1, the job's reply with
+     `id`, `made_at`, `private` (the run's recorded privacy, read when the job starts) and
+     a content digest, written whole through `safefs` as `thinking/steps_runs.py` writes. At
+     most 100 maps and 25 MiB; one map at most 256 KiB (the largest map the limits allow
+     replied 88,233 bytes). A private map opens only with `confirm_private`. A link in the
+     folder is never followed. The reply also names `architecture` and `tokeniser` (type,
+     sha256) for the record.
+   - **A restart** loses the job (it is in memory only): the status poll gets 404
+     `intervention_job_not_found`, whose words say no job survives a restart; a saved map
+     survives. The lab's shutdown stops a running map and waits for its thread.
+   - **Not done here:** the Storage page's row (`web/src/features/storage/SavedRecords.tsx`)
+     waits for phase 3: its "Made on" link would lead to `/intervene`, which does not exist
+     until the screen does; the deletion kind's catalogue it reads is built and tested.
+     No `/copying-dataset` or `/average` (phase 4).
+
+   **Review of phase 2 (28 December 2026, a second agent).** Fixed in the branch: `start`
+   read whether a run was training after taking the saved-state slot, outside any `try`, so
+   a raise there held the slot for the life of the lab (it is read before the slot now,
+   null when unreadable, and every step between the slot and the thread releases it); the
+   worker ends its job in a `finally`; two saves at once wrote two records (one at a time
+   now); a timed-out map records the load average and cores in its status and words
+   (`load_at_end`, `cores`; above one task per core the hint says to patch again when the
+   computer is less busy first); a run deleted while its map runs is not refused (the
+   map holds the weights in memory, as every microscope view does) but the reader's
+   recheck fails the job, keeping nothing, worded "The saved step changed or was deleted
+   while it was being read"; the status names the stage being worked on before its first
+   batch ends. The tests trained 240 updates in each of three modules (34 s at load 60 to
+   65, past the runs tests' 30 s wait); one 40-update run at a learning rate of 0.03
+   (`conftest.intervention_files`, gap about 19, 8 to 11 s) is trained once per test
+   process with a 120 s wait. The reverse-patch test's exact 0 on a batch of two rows is
+   now the 1e-5 bound above (1.0e-7 measured on those weights). The job does not change
+   PyTorch's thread count: it uses the process's (`MODELLAB_THREADS`, half the cores),
+   which `torch.set_num_threads` would change for the whole server.
 3. **The screen** (web). Sections 1 to 7 and 9 against the fixture: the pair form and
    checks, the flow diagram (the `threeRunsFlow.ts` adapter on `processFlow`), the
    four maps (with `Heatmap`'s new `marks` prop), the readings, the ablation comparison,

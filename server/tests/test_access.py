@@ -80,7 +80,7 @@ def test_remote_shell_cookie_bearer_and_system(network, tmp_path):
         assert system["activity"] == {
             "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": False,
             "unsettled_chat_jobs": False,
-            "inspections": {"debugger": 0, "projections": 0, "token_frequencies": 0, "prompt": 0, "minilm": 0},
+            "inspections": {"debugger": 0, "projections": 0, "token_frequencies": 0, "interventions": 0, "prompt": 0, "minilm": 0},
         }
         assert system["version"] and str(root) in system["roots"]
         assert token not in api.get("/api/settings").text

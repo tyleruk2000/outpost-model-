@@ -6,7 +6,7 @@ from shutil import copytree
 import pytest
 import torch
 
-from conftest import running_lab
+from conftest import INTERVENTION_UPDATES
 from modellab.errors import LabError
 from modellab.inspect import checkpoint, model_prompt_forward
 from modellab.interventions import job
@@ -18,21 +18,17 @@ from modellab.interventions.pairs import TOLD_APART
 from modellab.model.edits import Edits
 from modellab.training.runs import RunStore
 from test_model_prompt_forward import native_file, pin
-from test_model_targets import make_run
 
 CLEAN, CORRUPTED = "ab cab a", "ab cab c"  # after "a" comes "b"; after "c", "a"
-FINAL = 240
+FINAL = INTERVENTION_UPDATES
 
 
 @pytest.fixture(scope="module")
-def saved(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("interventions")
-    with running_lab(folder) as lab:
-        run, *_ = make_run(lab, config={
-            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
-            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
-        })
-    return folder, run
+def saved(intervention_files, tmp_path_factory):
+    """This module's own copy of the session's trained run (`conftest.intervention_files`)."""
+    folder = tmp_path_factory.mktemp("interventions") / "data"
+    copytree(intervention_files[0], folder)
+    return folder, intervention_files[1]
 
 
 def request(folder, run, step=FINAL, **fields):
@@ -145,7 +141,12 @@ def test_the_reverse_patch_on_chosen_cells(saved):
     result = calculate(folder, InterventionCalculation(request(folder, run, reverse_cells=cells)))
     first, second = result["reverse"]
     # Before the change the two runs are the same, so the corrupted vector moves nothing.
-    assert (first["layer"], first["position"], first["moved"]) == (1, 0, 0.0)
+    # Both cells run in one batch of two rows, and a batched product can differ from the
+    # one-row clean run in the last bits (the design's "Batching and exactness"; exactly 0
+    # is asserted on one-row runs in test_interventions_hooks.py): 1.0e-7 of the gap on the
+    # 40-update fixture, so the bound is the design's 1e-5.
+    assert (first["layer"], first["position"]) == (1, 0)
+    assert first["moved"] == pytest.approx(0.0, abs=1e-5)
     assert first["both_under"] is True
     # The embeddings at the changed position make the clean run the corrupted run.
     gap = result["margins"]["gap"]
@@ -220,6 +221,84 @@ def test_the_lesson_reads_files_up_to_96_mib_and_the_refusal_names_the_limit(sav
                 materialise=model_prompt_forward.materialise_eval, evaluate=calculation.evaluate,
                 finish=calculation.finish, check_stop=lambda: None)
     assert refused.value.code == "checkpoint_revision_unavailable"
-    assert refused.value.message == "A selected saved file exceeds the 1 MiB prompt limit."
+    # The limit is the caller's (the microscope's prompt view passes 32 MiB, this lesson
+    # 96 MiB), so the words name the file's size and the limit, not a "prompt limit".
+    assert refused.value.message == ("A selected saved file is 1,048,577 bytes; this reading takes files of at "
+                                     "most 1 MiB (1,048,576 bytes).")
+    assert (refused.value.file_bytes, refused.value.limit_bytes) == (1024**2 + 1, 1024**2)
     assert size < 1024**2
     assert RunStore(folder).root.exists()
+
+
+def test_bad_reverse_cells_and_a_bad_mode_are_lab_errors_with_plain_messages(saved):
+    folder, run = saved
+    T = len(CLEAN)
+    with pytest.raises(LabError) as outside:
+        job.run(folder, InterventionCalculation(request(folder, run, reverse_cells=((3, 0),))), lambda: None)
+    assert (outside.value.code, outside.value.status) == ("intervention_bad_cell", 422)
+    assert outside.value.message == (
+        "The reverse-patch cell at layer 3, position 0 is not on this map: its layers run from 0 (after the "
+        f"embeddings) to 2 and its positions from 0 to {T - 1}.")
+    with pytest.raises(LabError) as late:
+        job.run(folder, InterventionCalculation(request(folder, run, reverse_cells=((0, T),))), lambda: None)
+    assert late.value.code == "intervention_bad_cell" and f"position {T} is not" in late.value.message
+    with pytest.raises(LabError) as many:
+        InterventionCalculation(request(folder, run, reverse_cells=((0, 0), (0, 1), (0, 2))))
+    assert many.value.message == "At most 2 cells take the reverse patch; this request names 3."
+    with pytest.raises(LabError) as mode:
+        InterventionCalculation(request(folder, run, mode="draw"))
+    assert mode.value.code == "intervention_bad_request" and mode.value.status == 422
+    assert slot_free()
+
+
+def test_the_reply_names_the_architecture_and_the_tokeniser(saved):
+    folder, run = saved
+    result = calculate(folder, InterventionCalculation(request(folder, run, mode="check")))
+    assert result["architecture"]["n_layer"] == 2 and result["architecture"]["n_embd"] == 32
+    assert result["tokeniser"]["type"] == "char" and len(result["tokeniser"]["sha256"]) == 64
+
+
+def test_suggest_mode_searches_the_clean_prompt_through_the_reader(saved, models):
+    folder, run = saved
+    result = calculate(folder, InterventionCalculation(request(folder, run, mode="suggest")))
+    found = result["suggestion"]
+    assert found["candidates"] == 20 and found["threshold"] == TOLD_APART
+    assert 0 < found["tried"] <= (len(CLEAN) - 1) * 20
+    assert "maps" not in result and "corrupted" not in result["prompts"]
+    if found["best"] is not None:
+        assert found["best"]["gap"] >= TOLD_APART and len(found["best"]["ids"]) == len(CLEAN)
+    assert all(no_hooks(model) for model in models) and slot_free()
+
+
+def medium(vocab: int, tied: bool = True):
+    from modellab.model.gpt import PRESETS, GPTConfig
+    return GPTConfig(vocab_size=vocab, tie_weights=tied, **PRESETS["medium"])
+
+
+def test_medium_with_a_large_vocabulary_is_refused_with_what_would_fit():
+    # Worked out from the shape and the reader's 32 MiB of weights: 8,055 tied or 4,027
+    # untied vocabulary entries fit (the phase 1 review's figures).
+    assert job.too_large_for_weights(medium(8_055)) is None
+    assert job.too_large_for_weights(medium(4_027, tied=False)) is None
+    refused = job.too_large_for_weights(medium(8_192))
+    assert (refused.code, refused.status) == ("intervention_model_too_large", 413)
+    assert refused.message == (
+        "This model has 8,428,032 weights, 32.2 MiB as 32-bit numbers. The lab's saved-model reader takes at most "
+        "32 MiB of weights, so no step of this run can be read here. With 6 layers 288 wide with tied embeddings, "
+        "a vocabulary of up to 8,055 tokens fits; this one has 8,192.")
+    assert "up to 4,027 tokens fits; this one has 4,096." in job.too_large_for_weights(medium(4_096, False)).message
+
+
+def test_a_full_checkpoint_over_96_mib_is_explained_with_the_measured_sizes():
+    # Measured 28 December 2026: a Medium full checkpoint with a tied vocabulary of 8,000
+    # (a whole-word tokeniser) was 100,684,381 bytes, over 96 MiB, though its weights
+    # (31.94 MiB) fit the reader.
+    refused = job.too_large_for_archive(medium(8_000), 100_684_381)
+    assert (refused.code, refused.status) == ("intervention_file_too_large", 413)
+    assert refused.message == (
+        "This saved step's file is 96.02 MiB; this lesson reads files of at most 96 MiB. A full checkpoint holds "
+        "the optimiser's two running averages of every weight beside the weights, so it is about three times "
+        "their size. This model's weights are 31.9 MiB; with 6 layers 288 wide with tied embeddings, a full "
+        "checkpoint fits with a vocabulary of about 7,993 tokens or fewer (this one has 8,000).")
+    assert refused.hint.startswith("Choose a snapshot step of this run if it has one")
+    assert job.too_large_for_archive(None, 100_684_381).message.endswith("about three times their size.")
