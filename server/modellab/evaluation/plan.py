@@ -11,6 +11,10 @@ every setting (model, then prompt) one after another. So at any moment every cas
 at a seed has every setting at that seed, and paired comparisons on the finished cases are
 valid. The order does not depend on what the store holds.
 
+**The held-out cases** are planned for one setting only (one model, one prompt): the one
+chosen on the tuning cases (`held_out_rule`). Seeds run smallest first, so a stopped run
+holds its smallest seed (the report's one outcome per case) before any other.
+
 **Saved calls.** A call whose key is in the reply store is marked `saved`: the runner reads
 it from the store and does not send it. The plan counts them.
 
@@ -126,6 +130,18 @@ def leaks(case_set: dict, prompt_ids=None, case_ids=None) -> list[Refusal]:
                                      "system text, so a model that copies the prompt's example line would be scored "
                                      "right; change the case's numbers or the prompt"))
     return found
+
+
+def held_out_rule(selected: list[dict], models: list, prompts: list) -> list[Refusal]:
+    """The held-out cases are for one look at one setting: the prompt (and model) chosen on
+    the tuning cases. A plan that would score more than one setting on any held-out case is
+    refused, so no choice between settings can be made on them; seeds are not a choice and
+    are allowed."""
+    if len(models) * len(prompts) <= 1 or not any(c.get("part") == "held-out" for c in selected):
+        return []
+    return [Refusal("cases", "the held-out cases are checked with one prompt and one model only, the ones "
+                             "chosen on the tuning cases; scoring several settings on them would let a "
+                             "choice be made on them, and they would then be tuning cases")]
 
 
 def _check_spec(case_set: dict, spec: object, digests: dict, refuse) -> dict | None:
@@ -262,13 +278,14 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies,
         return refused("score", spec, refusals, size)
     selected = fields["selected"]
     refusals.extend(leaks(case_set, set(fields["prompts"]), {c["id"] for c in selected}))
+    refusals.extend(held_out_rule(selected, fields["models"], fields["prompts"]))
     order = [c["id"] for c in selected]
     random.Random(0).shuffle(order)
     by_id = {c["id"]: c for c in selected}
     prompts = {p["id"]: p for p in case_set["prompts"]}
     held = replies.keys()
     calls: list[Call] = []
-    for seed in fields["seeds"]:
+    for seed in sorted(fields["seeds"]):
         for case_id in order:
             for model in fields["models"]:
                 for prompt_id in fields["prompts"]:

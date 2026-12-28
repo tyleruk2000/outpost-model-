@@ -188,3 +188,23 @@ def test_planning_contacts_nothing(data, monkeypatch):
 
     monkeypatch.setattr(httpx.Client, "send", refuse)
     assert len(_plan(data).calls) == 320
+
+
+def test_the_held_out_cases_are_planned_for_one_setting_only(data):
+    """The design: only the one prompt chosen on the tuning cases is ever run on the held-out
+    cases, so a plan that would score several settings there (and so let a choice be made
+    on them) is refused, however the held-out cases were chosen (review, 28 December 2026)."""
+    for cases in ("held-out", "both", ["t001", "h001"], ["h001", "h002"]):
+        plan = _plan(data, cases=cases, seeds=[1])  # four prompts
+        assert "cases" in _fields(plan) and plan.calls == (), cases
+        two_models = _plan(data, cases=cases, seeds=[1], prompts=["steps"], models=["qwen3:0.6b", "qwen3:1.7b"])
+        assert "cases" in _fields(two_models), cases
+        assert _plan(data, cases=cases, seeds=[1, 2], prompts=["steps"]).refusals == (), cases
+    assert _plan(data, cases="tuning").refusals == ()  # the tuning cases take every setting
+
+
+def test_seeds_are_run_smallest_first_whatever_order_they_were_chosen_in(data):
+    """The report takes each setting's smallest seed as its one outcome per case, and the run
+    finishes a seed before it starts the next, so a stopped run's figures need that seed first."""
+    plan = _plan(data, seeds=[2, 1], prompts=["steps"])
+    assert [c.seed for c in plan.calls] == [1] * 40 + [2] * 40
