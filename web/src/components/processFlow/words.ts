@@ -105,7 +105,12 @@ export function wentOnWords(node: FlowNode, record: FlowRecord, labelOf: (id: st
     const times = edge.times == null ? "" : `, ${formatCount(edge.times)} ${edge.times === 1 ? "time" : "times"}`;
     parts.push(sentence(`${edge.taken === null ? "Goes back to" : edge.taken ? "Went back to" : "Did not go back to"}: ${labelOf(edge.to)}${times}${edgeNote(edge)}`));
   }
-  if (!out.length && !back.length) parts.push(record.mode === "plan" ? "The last step." : "The run ended here.");
+  // The run ended at a last box only if it got there and is not still there: a step still running in a live
+  // record has nothing after it yet, and one not started (a run waiting for a person) is the last step.
+  if (!out.length && !back.length) {
+    parts.push(record.mode === "live" && (node.state === "running" || node.state === "waiting") ? "Nothing after it yet."
+      : record.mode === "plan" || node.state === "not_started" ? "The last step." : "The run ended here.");
+  }
   return parts.join(" ");
 }
 
