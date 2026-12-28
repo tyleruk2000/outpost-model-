@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
@@ -202,5 +203,49 @@ test("measures sections 6, 8 and 9 of a small GPT, reads one distribution for se
   await nine.getByRole("button", { name: "Next", exact: true }).press("Enter");
   await expect(step).toHaveValue("1");
   await fits(page, "sections 6, 8 and 9 measured");
+  expect(errors).toEqual([]);
+});
+
+// Section 9's Ollama row (phase 7) by keyboard, with the lab's own Ollama routes answered by the
+// server's replies in the screen's fixture (made through the routes against the tests' scripted
+// stand-in for Ollama, server/tests/test_inference_fixture.py): no Ollama is needed or reached.
+const fixture = JSON.parse(readFileSync(new URL("../web/src/features/inference/inferenceFixture.json", import.meta.url), "utf-8"));
+
+test("looks for Ollama, asks the row by keyboard, follows it to its counts and fits 390 px, with Ollama scripted", async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const origin = new URL(baseURL!).origin;
+  const asked: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
+  let reads = 0;
+  const row = fixture.ollama.completed;
+  await page.route(url => url.pathname.startsWith("/api/inference/ollama/"), route => {
+    const path = new URL(route.request().url()).pathname;
+    asked.push(`${route.request().method()} ${path}`);
+    if (path.endsWith("/look")) return route.fulfill({ json: fixture.ollama.look });
+    if (path.endsWith("/ollama/jobs")) return route.fulfill({ json: { job_id: row.id } });
+    reads += 1;
+    return route.fulfill({ json: reads < 3 ? { ...row, state: "running", stage: "asking", done: reads, total: 10, result: undefined } : row });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/inference");
+  const nine = page.getByRole("region", { name: /^9\. / });
+  const look = nine.getByRole("button", { name: "Look for Ollama", exact: true });
+  await expect(look).toBeVisible({ timeout: 30_000 });
+  expect(asked).toEqual([]);
+  await fits(page, "the Ollama row before looking");
+  await look.focus();
+  await page.keyboard.press("Enter");
+  await expect(nine.getByText(/has qwen3:0\.6b and qwen3:1\.7b\./)).toBeVisible();
+  await fits(page, "the Ollama row's settings");
+  await nine.getByRole("button", { name: "Ask Ollama", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const done = nine.getByText(/^The row was asked; it is kept until the lab stops, not saved\./);
+  await expect(done).toBeFocused({ timeout: 30_000 });
+  await expect(nine.getByText(/measured from the outside, on one model at one version of Ollama/)).toBeVisible();
+  await expect(nine.getByRole("table", { name: /Each card’s reply without and with the schema/ })).toBeVisible();
+  await fits(page, "the Ollama row's counts");
+  expect(asked.slice(0, 2)).toEqual(["POST /api/inference/ollama/look", "POST /api/inference/ollama/jobs"]);
   expect(errors).toEqual([]);
 });
