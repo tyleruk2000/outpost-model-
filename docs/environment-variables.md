@@ -102,6 +102,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_E2E_RUNNER_PID` | Set by the browser tests themselves: the process that made that folder. | `e2e/disposable-data.mjs` |
 | `MODELLAB_E2E_SPARK` | `1` runs the Spark browser test (needs Spark and Java 21). | `e2e/dataset-spark.spec.ts` |
 | `MODELLAB_E2E_SPARK_UNCONFIGURED` | `1` runs the browser test of Spark without a Java home. | `e2e/dataset-spark.spec.ts` |
+| `MODELLAB_E2E_WIDER` | `1` checks every page the browser tests reach at 768 px or narrower a second time in the suite's wider text (`e2e/widen-text.ts`); off when unset. | `e2e/helpers/layout.ts` |
 | `MODELLAB_LEARNING_SCREENSHOTS` | Saves the learning-path browser tests' screenshots when set. | `e2e/dataset-build-report.spec.ts`, `e2e/dataset-token-journey.spec.ts`, `e2e/dataset-zip.spec.ts`, `e2e/embedding-corpus.spec.ts` and 15 more |
 | `MODELLAB_MINILM_TEST_ASSETS` | The complete pinned MiniLM base for the real-weight tests. | `examples/embeddings/minilm/tests/test_adapt.py`, `examples/embeddings/minilm/tests/test_adaptation_acceptance.py`, `examples/embeddings/minilm/tests/test_adaptation_saved.py`, `examples/embeddings/minilm/tests/test_reader.py` and 1 more |
 | `MODELLAB_MINILM_TEST_AUTHORED` | The three-question authored bundle for the MiniLM tests. | `examples/embeddings/minilm/tests/test_adaptation_acceptance.py` |
