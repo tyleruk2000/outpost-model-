@@ -1260,6 +1260,94 @@ Each is one builder and one reviewer, shippable and testable alone.
      cases needed for typed rates (both straight from `stats.py` in a route).
 3. **Routes, deletion, storage, fixture** (server). `routes.py`, `app.py`, deletion kind,
    reset, Storage row, `evaluationFixture.json` and its drift test, the 3.13 suite run.
+
+   **As built (28 December 2026, not yet reviewed).** New: `sets.py` (`SetStore`),
+   `views.py` (what each route answers), `routes.py`, `deletion_kind.py`; changed:
+   `runner.py`, `store.py`, `plan.py`, `judge.py`, `report.py`, `cases.py`, `app.py`,
+   `reset_data.py`, `deletion_kinds.py`. Tests: `test_evaluation_sets.py`,
+   `test_evaluation_routes.py`, `test_evaluation_fixture.py` and additions to the phase 2
+   files.
+
+   *Routes* (all under `/api/evaluation`; the routes take ids only, never a set or a run's
+   lines; "page" means `Depends(hosts.require_page)`, the header only the lab's page sends):
+
+   | Route | Answers | Sends to Ollama |
+   | --- | --- | --- |
+   | `GET ""` | sets, runs, the run going, reply store size, models last listed, limits | No |
+   | `POST /connect` (page) | the models with their digests, kept for planning | Lists models |
+   | `POST /sets` (201), `GET`/`PUT /sets/{id}`, `POST /sets/{id}/generate` | a set, whole | No |
+   | `POST /plans` `{set_id, spec}` | calls, saved, to send, estimate, refusals | No |
+   | `POST /runs` `{set_id, spec}` (page, 202) | the run started | Lists models, then the calls |
+   | `POST /runs/{id}/stop`; `POST /runs/{id}/resume` (page, 202) | the run | Resume: unsaved calls |
+   | `GET /runs/{id}` | record, progress, summary (with `stale`), lines | No |
+   | `GET /runs/{id}/judge` | every figure of the judge tab | No |
+   | `GET /sets/{id}/report?runs&settings&focus&scorer&simulations` | sections 2 to 6 and 8, tuning cases only, with `finished`, each run's `stale` and `not_ok`, and `held_out_looks` | No |
+   | `GET /sets/{id}/resample?setting&draw` | one of the bootstrap's own 2,000 draws | No |
+   | `GET /cases-needed?p1&p2` | cases per setting, and the interval's width at set sizes | No |
+   | `GET /sets/{id}/calls/{key}` | one call's line and saved reply (refused, 409, for a held-out case) | No |
+   | `POST /sets/{id}/held-out` `{setting, start}` (page) | 202 with a started held-out run and no figure, or 200 with the held-out figures and the new look count | Only when it starts a run |
+   | `POST /calls/{key}/again` `{set_id}` (page) | the saved and new reply, `same`, `kept: false` | One call |
+
+   Deleting goes through `/api/deletions/evaluation/{item}`, never a route here.
+
+   *Decisions.* (1) Held-out outcomes reach the page only through `POST …/held-out`, and
+   every answer with a figure adds one to `held_out_looks` (`SetStore.look`); the report,
+   the run view (held-out lines lose `scores`, `verdict`, `choice`, `picked`), the call view,
+   Ask again and the judge sample all leave held-out cases out. The count is written only by
+   the lab: a `PUT` keeps the stored value, and only deleting the set removes it. Starting
+   the held-out run counts no look. The held-out run is the chosen setting at its first
+   tuning seed and refuses (`evaluation_digest_changed`) if the model's digest is no longer
+   the one it was scored with. (2) Ask again sends through the Gateway's `upstream.send`
+   with the saved request, never writes the store or any run's results, and refuses a
+   held-out case, a stale call, a run going and other Ollama work. (3) A plan is made with
+   the models last listed by Connect; nothing listed, or a model listed without a digest,
+   is a refusal naming `models[i]`; a start lists again. (4) One `EvaluationLab` is made at
+   start-up (`recover()` marks a run left going `interrupted`); its `others` is
+   `ollama_work(...)` over the Agents lab, agents that sleep, the Gateway, gateway
+   experiments, the knowledge-base lab and Outpost chat, each read through its own
+   accessor; a gateway experiment also waits for an evaluation run (`_shares_ollama`).
+   `stop_services` calls `shutdown()` after the routes stop taking requests: the call in
+   flight ends, the run reads `stopped`, the thread is waited for and nothing more is sent
+   (tested). (5) The deletion kind `evaluation` has three items: `set.<id>` (the set, every
+   run on it, and the saved replies its runs name that no other set's run names),
+   `replies.<id>` (only those replies) and `replies` (the whole store); replies are removed
+   through the lab's one `ReplyStore`; nothing is deleted while a run or Ask again is going,
+   and a deletion holds the set lock so no run starts meanwhile. The data reset names
+   `evaluation`, waits for a run, knows the `evaluation-` writer thread and makes the lab
+   forget its store count and listed models. Storage's other-folders row names
+   `evaluation`; the web's saved-records group is left to phase 4, when `/evaluation`
+   exists to link to. (6) Phase 2 fixes made here: a model listed without a digest is
+   refused at planning (plan and judge); `timings()` reads each ended run's results once;
+   a kept reply's `record_sha256` covers the whole record (store version 2).
+
+   *The leak rule is narrower than this design asked* (for the owner to confirm). A prompt
+   is refused only when its system text holds an example answer the scorers would read as
+   a case's expected answer: the text after "Answer:", read as the tolerant scorer reads a
+   number, or casefolded as the exact-text scorer reads text. The refusal names the prompt
+   and each case with its answer. It misses an answer written another way ("the answer is
+   42", "forty-two"), a worked example that copies a case's question without its answer
+   line, and any leak through a judge prompt.
+
+   *Who can start a run.* Every `/api` route is behind the host and origin checks (no page
+   on another site can send to it), the access token when the lab asks for one (this
+   computer is let in without it) and the data reset's gate; the routes that send to Ollama
+   also need the page's header. The owner's lab runs networked with no access token, so any
+   program on the network that reaches its address with an allowed host name and sends
+   `x-modellab-page: 1` can start a run, as it can start an Agents lab batch; a browser
+   page on another site cannot.
+
+   *Fixture* (`web/src/features/evaluation/evaluationFixture.json`, about 550 KB), made by
+   `test_evaluation_fixture.py` through the routes against the scripted stand-in for Ollama
+   (no reply, count or time is a real model's; `real_model: false`). Keys: `about`,
+   `made_with`, `real_model`, `overview_empty`, `set`, `plan_not_listed`, `connect`,
+   `plan_first_look`, `plan`, `plan_too_large`, `no_page_header`, `run_started`,
+   `run_going`, `overview_going`, `busy`, `run_complete`, `report`, `report_focus`,
+   `resample`, `cases_needed`, `call`, `again`, `held_out_unscored`, `held_out_started`,
+   `held_out_run`, `held_out_look`, `judge_plan`, `judge_run`, `judge_report`, `stop`,
+   `run_stopped`, `run_resumed`, `run_failed`, `overview`, `set_after`, `storage`,
+   `deletion_preview`. Each is a route's reply; an error entry is `{status, body}`. The
+   drift test compares facts (states, counts, refusals, intervals) and every field name;
+   `MODELLAB_WRITE_EVALUATION_FIXTURE=1` writes it again.
 4. **The screen, first half** (web). Shell, nav, flow diagram (on `lab-e5i`'s component if
    merged), Cases, Score with the first look, the results grid and scorer table, using
    phase 1b's shared display; states, keyboard, 390 px; Vitest and an end-to-end spec on a
