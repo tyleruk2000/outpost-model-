@@ -43,6 +43,8 @@ it("says why there is no probe on a run not trained on the copying text, and on 
   expect(screen.queryByRole("region", { name: "How well a probe reads the changed letter" })).toBeNull();
   expect(screen.getByText(/This run was not trained on that text, so no probe is drawn\.$/)).toBeInTheDocument();
   expect(screen.getByText(/Outlined on both maps:/)).toBeInTheDocument();
+  // Each kind of outline marks at most two cells (the server's and the page's rules), and the text says so.
+  expect(screen.getByText(/Outlined on both maps: up to two cells of each kind,/)).toBeInTheDocument();
   unmount();
   const { probe: _probe, probe_reason: _reason, ...older } = other.readings;
   render(<DiffersOrMatters result={{ ...other, readings: older }} />);

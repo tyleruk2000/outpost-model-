@@ -66,6 +66,9 @@ const STAGES: Record<string, string> = {
 };
 
 
+/** Seconds as the page prints them: two decimals under 1 s, one above, and "under 0.01" below a hundredth. */
+const shortSeconds = (seconds: number) => seconds < 0.01 ? "under 0.01" : seconds < 1 ? seconds.toFixed(2) : seconds.toFixed(1);
+
 function readLastPair(): PairInput | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PAIR);
@@ -173,11 +176,11 @@ function PairResult({ pinned, pair, setPair, check, checkError, checking, onChec
 function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNullable<NonNullable<SuggestReply["suggestion"]>["best"]>) => void }) {
   const found = reply.suggestion;
   if (!found) return null;
-  const counts = `The lab tried ${formatCount(found.tried)} one-token changes (the ${found.candidates} highest-scoring tokens at each position); ${formatCount(found.changed_top)} changed the top token`;
+  const counts = `The lab tried ${formatCount(found.tried)} one-token changes (up to the ${found.candidates} highest-scoring tokens at each position); ${formatCount(found.changed_top)} changed the top token`;
   if (!found.best) return <p role="status">{counts}{found.largest_gap === null ? "." : `; the largest gap was ${three(found.largest_gap)}, under the threshold of ${found.threshold}.`} No corrupted prompt is offered.</p>;
   const best = found.best;
   return <div className="intervene-part" role="status">
-    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {found.seconds.toFixed(2)} s with {found.threads} threads.</p>
+    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {shortSeconds(found.seconds)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
     <div className="intervene-actions">
       <Explained action="interventions.pair.use_suggestion">{control => <button {...control} type="button" className="button" onClick={() => onUse(best)}>Use this corrupted prompt</button>}</Explained>
     </div>
@@ -185,8 +188,8 @@ function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNu
 }
 
 /** Section 5's start, progress, Stop and the finished job's words. */
-function PatchJob({ job, check, stale, overview, onStart }: {
-  job: ReturnType<typeof useMapJob>; check: CheckReply | undefined; stale: boolean; overview: Overview | undefined; onStart: () => void;
+function PatchJob({ job, check, checking, stale, overview, onStart }: {
+  job: ReturnType<typeof useMapJob>; check: CheckReply | undefined; checking: boolean; stale: boolean; overview: Overview | undefined; onStart: () => void;
 }) {
   const stop = useExplained("interventions.map.stop", "action");
   const line = useRef<HTMLDivElement>(null);
@@ -194,10 +197,11 @@ function PatchJob({ job, check, stale, overview, onStart }: {
   const plan = check?.usable ? check.plan : undefined;
   // A map with the probe beside it (a written-shape pair on a copying-task run) takes the average's limit.
   const deadline = plan?.probe ? overview?.limits.average_deadline_seconds ?? 240 : overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
-  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
+  // A check holds the saved-model slot, so a map started during one would be refused.
+  const reason = checking ? "Wait for the check to finish." : !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   return <div className="intervene-part">
     {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed){plan.probe ? "; then, because this run was trained on the copying text and this pair has the written pairs’ shape, a linear probe and its control are trained at every site for section 6, as Average over 50 pairs does" : ""}. It is stopped if it passes {deadline} seconds.{plan.estimate
-      ? ` Estimate, not a measurement: about ${plan.estimate.seconds < 1 ? plan.estimate.seconds.toFixed(2) : plan.estimate.seconds.toFixed(1)} s, scaled from the last map this lab drew (${plan.estimate.from_seconds.toFixed(2)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
+      ? ` Estimate, not a measurement: ${plan.estimate.seconds < 0.01 ? "under 0.01" : `about ${shortSeconds(plan.estimate.seconds)}`} s, scaled from the last map this lab drew (${shortSeconds(plan.estimate.from_seconds)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
       : " No map has been drawn in this lab since it started, so there is no estimate of the time yet."}</p>}
     <p>While a map runs it holds the lab’s one saved-model slot, so the Model microscope’s views wait and try again.</p>
     {overview?.busy && !job.running && <p role="status">A patching map or a pair check is running in this lab now, so a new map is refused until it ends.</p>}
@@ -383,7 +387,7 @@ export function InterventionScreen() {
       <p>This is <GlossaryTerm term="Activation patching">activation patching</GlossaryTerm>. Each place a <GlossaryTerm term="Vector">vector</GlossaryTerm> can be read or replaced is a <GlossaryTerm term="Site (in a model)">site</GlossaryTerm>; each map below shows, for every site, the <GlossaryTerm term="Restored share (fraction of the logit difference restored)">restored share</GlossaryTerm>: how much of the clean answer’s margin came back when only that one vector was copied.</p>
 
       <Section id="intervene-choose" number={1} title="Choose a saved model">
-        <p>Every number on this page comes from runs of this saved step on this computer’s processor.</p>
+        <p>Every number in sections 2 to 8 comes from runs of this saved step on this computer’s processor; section 9 also shows the lab’s own recorded runs.</p>
         {runsQuery.isError ? <ErrorState error={runsQuery.error} retry={() => void runsQuery.refetch()} />
           : runsQuery.isPending ? <Loading label="Reading your saved GPT runs" />
           : !run ? <Empty title="No saved GPT yet" hint="Train one on Train: once it has saved a step, it can be patched here." action={<Link className="button" to="/train/lesson">Train a GPT</Link>} />
@@ -415,7 +419,7 @@ export function InterventionScreen() {
       </Section>
 
       <Section id="intervene-patch" number={5} title="Patch every place">
-        <PatchJob job={job} check={checked?.reply} stale={stale || (job.running && jobKey !== checked?.key)} overview={overview.data} onStart={startMap} />
+        <PatchJob job={job} check={checked?.reply} checking={check.isPending} stale={stale || (job.running && jobKey !== checked?.key)} overview={overview.data} onStart={startMap} />
         {job.status && <Keeping status={job.status} saving={job.saving} onSave={save} />}
         {view === "saved" && savedSummary && shown === saved.record.data && <p role="status">Showing the saved map made {when(savedSummary.made_at)}.{mapResult ? " " : ""}{mapResult && <button type="button" className="button button--small" data-no-explain="view" onClick={() => setView("job")}>Show the map just drawn</button>}</p>}
         {shown ? <PatchMaps result={shown} site={site} onSelect={setSite} /> : <p>No map yet. The maps appear here when one finishes, or when you open a saved map below.</p>}

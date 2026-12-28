@@ -78,6 +78,11 @@ def _busy() -> LabError:
                     "Wait for it to finish, or stop it, then try again.", status=409)
 
 
+def _check_running() -> LabError:
+    return LabError("intervention_busy", "A pair check is running in this lab, and it holds the saved model until it ends.",
+                    "Wait for the check to finish, then patch.", status=409)
+
+
 def _not_found() -> LabError:
     return LabError("intervention_job_not_found",
                     "This patching job is not kept here. A finished map is kept for "
@@ -222,8 +227,10 @@ class InterventionJobs:
         with self._lock:
             if self._closed:
                 raise _closed()
-            if self._checking or (self._job is not None and self._job.worker is not None):
+            if self._job is not None and self._job.worker is not None:
                 raise _busy()
+            if self._checking:
+                raise _check_running()
             training = self._training()  # before the slot is taken: nothing between taking and the thread may raise
             with ExitStack() as entering:
                 observe = entering.enter_context(checkpoint.evaluation_admission())

@@ -84,6 +84,8 @@ it("opens without running the model: only the step's identity is read until a bu
   // The first full drawing of the screen in a test process loads its chunks: wait longer than the default.
   await screen.findByText(new RegExp(`^Step 40, revision ${source.revision.slice(0, 12)}: 2 layers, 2 heads, 32 wide`), {}, { timeout: 5000 });
   expect(sent(net).filter(call => call.startsWith("POST "))).toEqual([`POST /api/runs/${RUN}/model-state`]);
+  // Section 9 also shows the lab's own recorded runs, so section 1 does not claim every number on the page.
+  expect(screen.getByText("Every number in sections 2 to 8 comes from runs of this saved step on this computer’s processor; section 9 also shows the lab’s own recorded runs.")).toBeInTheDocument();
   expectEveryControlExplained();
   await expectGlossaryAtFirstUseSoon();
 });
@@ -172,7 +174,9 @@ it("refuses a pair of different lengths in the server's words, keeps Patch disab
 
   await user.click(screen.getByRole("button", { name: "Suggest a corrupted prompt" }));
   expect(body(net, "/api/interventions/suggest")).toEqual({ run_id: RUN, step: 40, expected_revision: source.revision, confirm_private: false, clean: "ab cab a" });
-  expect(await screen.findByText(/^The lab tried 35 one-token changes \(the 20 highest-scoring tokens at each position\); 5 changed the top token; the largest gap was 31\.348, found by changing position 7\./)).toBeInTheDocument();
+  expect(await screen.findByText(/^The lab tried 35 one-token changes \(up to the 20 highest-scoring tokens at each position\); 5 changed the top token; the largest gap was 31\.348, found by changing position 7\./)).toBeInTheDocument();
+  // A search under a hundredth of a second is not "0.00 s"; one thread is not "1 threads".
+  expect(screen.getByText(/Took under 0\.01 s with 6 threads\.$/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Use this corrupted prompt" }));
   expect(screen.getByRole("textbox", { name: "Corrupted" })).toHaveValue("ab cab  ");
   expect(screen.getByRole("textbox", { name: "Clean answer" })).toHaveValue("b");
@@ -194,6 +198,30 @@ it.each([
   expect(screen.getByText(finished.error.hint)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save this map" })).toBeNull();
   expect(screen.getByRole("button", { name: "Patch every place" })).toBeEnabled();
+});
+
+it("keeps Patch disabled while the pair is being checked again, since the check holds the saved-model slot", async () => {
+  const user = userEvent.setup();
+  let hold = false;
+  mount({ "POST /api/interventions/check": () => hold ? new Promise(() => undefined) : Promise.resolve(new Response(JSON.stringify(fixture.check), { headers: { "content-type": "application/json" } })) });
+  await writePair(user);
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText("The pair is usable: every check passed.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Patch every place" })).toBeEnabled();
+  hold = true;
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText("Running the clean and the corrupted prompt once each…")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Patch every place" })).toBeDisabled();
+  expect(screen.getByText("Wait for the check to finish.")).toBeInTheDocument();
+});
+
+it("says a time estimate under a hundredth of a second as such, never as 0.00 s", async () => {
+  const user = userEvent.setup();
+  const estimate = { seconds: 0.0021, from_seconds: 0.004, from_multiply_adds: 202_000_000 };
+  mount({ "POST /api/interventions/check": { body: { ...fixture.check, plan: { ...fixture.check.plan, estimate } } } });
+  await writePair(user);
+  await user.click(screen.getByRole("button", { name: "Check the pair" }));
+  expect(await screen.findByText(/Estimate, not a measurement: under 0\.01 s, scaled from the last map this lab drew \(under 0\.01 s for 202 million multiply-adds\)\./)).toBeInTheDocument();
 });
 
 it("says a stopped map kept nothing, and a job a restart forgot in the server's words", async () => {

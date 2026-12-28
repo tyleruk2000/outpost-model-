@@ -53,6 +53,8 @@ it("says what to do with no saved GPT, and every Measure waits for one", async (
   expect(screen.getByRole("link", { name: "Train a GPT" })).toHaveAttribute("href", "/train/lesson");
   expect(screen.getByRole("button", { name: "Measure section 2" })).toBeDisabled();
   expect(screen.getAllByText("Choose a saved GPT first.").length).toBe(7);
+  // With no run there are no measurements to read: no section says it is reading them.
+  expect(screen.queryByText("Reading this run’s saved measurements…")).not.toBeInTheDocument();
 });
 
 it("shows the server's words with a retry when the setup cannot be read", async () => {
@@ -612,6 +614,9 @@ it("asks the row, follows it, and counts both ways through PassRate with the req
   expect(within(region).getByLabelText("The schema sent in format")).toHaveTextContent('"additionalProperties": false');
   expect(within(region).getByRole("table", { name: /Each card’s reply without and with the schema/ })).toBeInTheDocument();
   expect(region.textContent!.toLowerCase()).not.toContain("identical");
+  // The server rounds the time to tenths: a row that took less is not said to have taken 0 s.
+  expect(ROW.result!.seconds).toBe(0);
+  expect(within(region).getByText(/; it took under 0\.1 s\./)).toBeInTheDocument();
 });
 
 it("names a row that failed in the server's words, and one refused before it started", async () => {

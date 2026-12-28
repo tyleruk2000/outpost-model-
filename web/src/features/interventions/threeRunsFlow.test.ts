@@ -26,6 +26,12 @@ describe("the boxes of the forward pass", () => {
 });
 
 describe("the three lanes", () => {
+  it("ends each lane's source with a full stop, so the plan's words that follow it read as their own sentence", () => {
+    const flow = threeRunsFlow(check, null, SOURCE)!;
+    expect(flow.lanes.map(lane => lane.record.source)).toEqual([`${SOURCE}.`, `${SOURCE}.`, `${SOURCE}.`]);
+    expect(threeRunsFlow(check, null, `${SOURCE}.`)!.lanes[0]!.record.source).toBe(`${SOURCE}.`);
+  });
+
   it("before a map: the clean and corrupted runs as recorded, the patched one as the plan", () => {
     const flow = threeRunsFlow(check, null, SOURCE)!;
     expect(flow.lanes.map(lane => [lane.title, lane.record.mode])).toEqual([["Clean", "recorded"], ["Corrupted", "recorded"], ["Corrupted with one patch", "plan"]]);
