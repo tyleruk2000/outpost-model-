@@ -149,7 +149,9 @@ def test_the_web_fixture_is_made_by_the_server_against_the_scripted_stand_in(mad
     saved = json.loads(text)
     assert saved["about"] == ABOUT and saved["real_model"] is False
     # Nothing of the machine that made it: no temporary folder, no home folder, no user name.
-    assert "pytest-of-" not in text and str(Path.home()) not in text and "/var/folders/" not in text
+    # The folders are named, not this machine's home, so a path from another machine is caught on any machine.
+    assert "pytest-of-" not in text and str(Path.home()) not in text
+    assert not [f for f in ("/Users/", "/home/", "/private/", "/var/folders/", "/tmp/", "\\Users\\") if f in text]
     # JSON keys are text: the saved context views are keyed "1", "2", "3".
     assert facts(json.loads(json.dumps(made))) == facts(saved)
     assert shape(saved) == shape(json.loads(json.dumps(made)))

@@ -143,8 +143,9 @@ def test_the_kept_pilot_records_hold_counts_and_no_machine_path():
     folder = Path(fixture.__file__).parent / "fixtures"
     for name in ("pilot-2026-12-28.json", "pilot-2026-12-28-document.json"):
         text = (folder / name).read_text(encoding="utf-8")
-        assert str(Path.home()) not in text and "/private/" not in text and "/var/folders/" not in text
-        assert "pytest-of-" not in text
+        # The folders are named, not this machine's home, so a path from another machine is caught on any machine.
+        assert str(Path.home()) not in text and "pytest-of-" not in text
+        assert not [f for f in ("/Users/", "/home/", "/private/", "/var/folders/", "/tmp/", "\\Users\\") if f in text], name
     second = json.loads((folder / "pilot-2026-12-28-document.json").read_text(encoding="utf-8"))
     assert second["gate_document_only"]["label"] == pilot.DOCUMENT_ONLY
     for model in (pilot.LARGE, pilot.SMALL):
