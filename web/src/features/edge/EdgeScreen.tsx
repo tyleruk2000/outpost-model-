@@ -19,9 +19,10 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { BenchForm } from "./BenchForm";
 import { ColdStartLadder } from "./ColdStartLadder";
-import { benchesQuery, benchQuery, overviewQuery, type BenchSummary, type EdgeOverview } from "./edgeApi";
+import { benchesQuery, benchQuery, overviewQuery, type Bench, type BenchSummary, type EdgeOverview, type VocabToken } from "./edgeApi";
 import { NearOrFar } from "./NearOrFar";
-import { OllamaReference } from "./OllamaReference";
+import { OllamaReference, ReferenceFigures } from "./OllamaReference";
+import { loadRange, longDate, recorded, recordedKey, recordedLabel, type RecordedBenchEntry } from "./recordedEvidence";
 import { ReadIt } from "./ReadIt";
 import { SizeAgainstQuality } from "./SizeAgainstQuality";
 import { VariantQuality } from "./VariantQuality";
@@ -47,7 +48,34 @@ function SavedBench({ summary, overview }: { summary: BenchSummary; overview: Ed
   </section>;
   if (bench.isError) return <ErrorState error={bench.error} retry={() => void bench.refetch()} />;
   if (bench.isPending) return <Loading label="Opening the bench" />;
-  const data = bench.data;
+  return <BenchView data={bench.data} overview={overview} confirmedPrivate={isPrivate && confirmed} />;
+}
+
+/** A bench recorded on the owner's Mac, shown as an example with its machine, date and load. */
+function RecordedBenchView({ entry }: { entry: RecordedBenchEntry }) {
+  const { machine } = recorded;
+  const load = loadRange(entry);
+  const cores = machine.cpu_count;
+  const busy = cores !== null && load.low > cores;
+  const runs = entry.bench.runs.map(run => recorded.training.find(row => row.run_id === run.run_id));
+  return <>
+    <section className="edge-section edge-recorded" aria-labelledby="edge-recorded-heading">
+      <h2 id="edge-recorded-heading">Recorded on {machine.label}, {longDate(recorded.recorded_on)}</h2>
+      <p>This is not your bench. It was made on {machine.label} ({machine.platform === "darwin" ? "macOS" : machine.platform}, {machine.machine}{cores ? `, ${formatCount(cores)} processor cores` : ""}, Python {machine.python}, PyTorch {machine.torch}) through the lab’s own routes, from {runs.map(run => run ? `a ${run.preset[0]!.toUpperCase()}${run.preset.slice(1)} GPT trained for ${formatCount(Number(run.config.steps))} updates` : "a GPT").join(" and ")} on the built-in sample with the character tokeniser, with the Train screen’s defaults. Its runs are not in this lab, so nothing here can be run again from this page.</p>
+      <p><strong>{busy ? "The machine was busy." : "Read the load beside the times."}</strong> Its <GlossaryTerm term="Load average">load average</GlossaryTerm> over one minute was {entry.load_before[0]} when the bench started and {entry.load_after[0]} when it ended, and between {load.low} and {load.high} across its processes{cores ? `, on ${formatCount(cores)} cores` : ""}{busy ? ": more work was waiting to run than the processor could do at once, because other programs were running" : ""}. Every time below was taken under that load. They are not this computer’s best times, and this record does not say how much faster a quiet machine would be. Sizes, losses and agreement do not depend on the load.</p>
+      <p>Measured: each variant’s file size, quality against the 32-bit model, cold start, first token, later tokens a second and memory{entry.device === "mps" ? ", here on the Mac’s graphics processor (quality is always measured on the CPU)" : ", on the CPU at one thread"}. Not measured: the network, a phone or any other device, other people’s requests, and a quiet machine.</p>
+    </section>
+    <BenchView data={entry.bench} overview={undefined} confirmedPrivate={false} recordedVocab={recorded.vocab[entry.bench.runs[0]!.run_id]} />
+    {entry.device === "cpu" && recorded.ollama && <section className="edge-section" aria-labelledby="edge-recorded-ollama-heading">
+      <h2 id="edge-recorded-ollama-heading">The Ollama reference, recorded the same day</h2>
+      <p>One reply from {recorded.ollama.request.model} in the local Ollama, prompt “{recorded.ollama.request.prompt}”, timed once on {machine.label} on {longDate(recorded.ollama.recorded_on)}, with a load average of {recorded.ollama.load_before[0]} before and {recorded.ollama.load_after[0]} after. One reply is one measurement. Its figures are Ollama’s own; there is no quality figure, since its tokeniser and text are not your GPT’s.</p>
+      <ReferenceFigures reply={recorded.ollama.reply} />
+    </section>}
+  </>;
+}
+
+function BenchView({ data, overview, confirmedPrivate, recordedVocab }: { data: Bench; overview: EdgeOverview | undefined; confirmedPrivate: boolean; recordedVocab?: VocabToken[] }) {
+  const isRecorded = recordedVocab !== undefined;
   const known = new Set(overview?.runs.map(run => run.run_id) ?? []);
   return <div className="edge-bench">
     <section className="edge-section" aria-labelledby="edge-this-bench-heading">
@@ -60,15 +88,15 @@ function SavedBench({ summary, overview }: { summary: BenchSummary; overview: Ed
         <div><dt>Computer</dt><dd>{data.conditions.platform}, {data.conditions.machine}, Python {data.conditions.python}, PyTorch {data.conditions.torch}</dd></div>
       </dl>
       <ul aria-label="The runs this bench measured">{data.runs.map((run, index) => <li key={run.run_id}>
-        {index === 0 ? "Chosen run" : `Run ${index + 1}`}: <Link to={`/runs/${run.run_id}`}>run {run.run_id}</Link>, step {formatCount(run.step)}, {formatCount(run.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>; its {run.original_kind} is {formatBytes(run.original_file_bytes)}{overview && !known.has(run.run_id) ? ". This run is no longer in the lab; the bench still opens" : ""}.
+        {index === 0 ? "Chosen run" : `Run ${index + 1}`}: {isRecorded ? `run ${run.run_id}` : <Link to={`/runs/${run.run_id}`}>run {run.run_id}</Link>}, step {formatCount(run.step)}, {formatCount(run.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>; its {run.original_kind} is {formatBytes(run.original_file_bytes)}{isRecorded ? " (a run in the lab that made this record, not in this one)" : overview && !known.has(run.run_id) ? ". This run is no longer in the lab; the bench still opens" : ""}.
       </li>)}</ul>
     </section>
     <ColdStartLadder bench={data} />
     <VariantSpeed bench={data} />
-    <VariantQuality bench={data} />
+    <VariantQuality bench={data} recordedVocab={recordedVocab} />
     <SizeAgainstQuality bench={data} />
-    <NearOrFar bench={data} confirmedPrivate={isPrivate && confirmed} />
-    <ReadIt bench={data} />
+    <NearOrFar bench={data} confirmedPrivate={confirmedPrivate} recorded={isRecorded} />
+    <ReadIt bench={data} recorded={isRecorded} />
   </div>;
 }
 
@@ -77,7 +105,12 @@ export function EdgeScreen() {
   const client = useQueryClient();
   const overview = useQuery(overviewQuery);
   const benches = useQuery(benchesQuery);
-  const chosen = benches.data?.find(summary => summary.id === search.get("bench")) ?? benches.data?.[0];
+  const asked = search.get("bench");
+  const examples = recorded.benches.map((entry, index) => ({ key: recordedKey(index), entry }));
+  const example = examples.find(item => item.key === asked);
+  // A bench of the person's own comes first; with none saved, the recorded example opens.
+  const chosen = example ? undefined : benches.data?.find(summary => summary.id === asked) ?? benches.data?.[0];
+  const shown = example ?? (benches.isSuccess && !chosen ? examples[0] : undefined);
   const [deleted, setDeleted] = useState<string | null>(null);
   const deletedLine = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => { if (deleted) deletedLine.current?.focus(); }, [deleted]);
@@ -106,11 +139,15 @@ export function EdgeScreen() {
         {deleted ? <p className="note" role="status" tabIndex={-1} ref={deletedLine}>{deleted}</p> : null}
         {benches.isError ? <ErrorState error={benches.error} retry={() => void benches.refetch()} />
           : benches.isPending ? <Loading label="Reading the saved benches" />
-          : !benches.data.length || !chosen
-            ? <Empty title="No bench saved yet" hint="Start one above: every figure below it is measured on this computer from a GPT you trained." />
-            : <Explained id="edge.benches.bench">{control => <label className="edge-picker">Saved bench<select {...control} value={chosen.id} onChange={event => open(event.target.value)}>
-              {benches.data.map(summary => <option key={summary.id} value={summary.id}>{benchLabel(summary)}</option>)}
+          : <>
+            {!benches.data.length && <Empty title="No bench saved yet" hint={examples.length
+              ? "Start one above: every figure in it will be measured on this computer from a GPT you trained. Until then, a bench recorded on the owner’s Mac is open below, labelled as such."
+              : "Start one above: every figure in it will be measured on this computer from a GPT you trained."} />}
+            {(benches.data.length > 0 || examples.length > 0) && <Explained id="edge.benches.bench">{control => <label className="edge-picker">Saved bench<select {...control} value={shown?.key ?? chosen?.id ?? ""} onChange={event => open(event.target.value)}>
+              {benches.data.length > 0 && <optgroup label="Your benches">{benches.data.map(summary => <option key={summary.id} value={summary.id}>{benchLabel(summary)}</option>)}</optgroup>}
+              {examples.length > 0 && <optgroup label="Recorded examples">{examples.map(item => <option key={item.key} value={item.key}>{recordedLabel(item.entry)}</option>)}</optgroup>}
             </select></label>}</Explained>}
+          </>}
         {chosen && <ConfirmDeletion key={chosen.id} label="Delete this bench" title="Delete this bench?"
           load={serverDeletion("edge-bench", chosen.id).load} confirm={serverDeletion("edge-bench", chosen.id).confirm}
           keeps={<p>The runs it measured are kept, with their own saves.</p>}
@@ -124,7 +161,8 @@ export function EdgeScreen() {
             void client.invalidateQueries({ queryKey: ["storage"] });
           }} />}
       </section>
-      {chosen && <SavedBench key={chosen.id} summary={chosen} overview={overview.data} />}
+      {shown ? <RecordedBenchView key={shown.key} entry={shown.entry} />
+        : chosen && <SavedBench key={chosen.id} summary={chosen} overview={overview.data} />}
       <OllamaReference />
     </div>
   </Page>;

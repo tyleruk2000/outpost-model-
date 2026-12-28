@@ -60,6 +60,7 @@ def overview(request: Request):
     """What can be benched here: devices, engines, cores, limits, what is kept, and the saved GPT runs."""
     state = request.app.state
     data_dir = state.data_dir
+    # Newest first, as the run store lists them: the screen benches the first by default.
     runs = [_run_row(data_dir, run) for run in RunStore(data_dir).list(read_only=True)
             if run.kind == "gpt" and run.steps_available]
     return {
@@ -78,7 +79,7 @@ def overview(request: Request):
                    "timing_max_seconds": bench.TIMING_MAX_SECONDS},
         "kept": store.kept(data_dir),
         "busy": {"bench": state.edge.busy(), "excluded": state.edge.excluded()},
-        "runs": sorted(runs, key=lambda row: row["run_id"]),
+        "runs": runs,
     }
 
 

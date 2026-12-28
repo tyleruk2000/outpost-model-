@@ -1,0 +1,66 @@
+{
+ "version": 1,
+ "read": "2026-12-28",
+ "how_read": "Each page was read once on 28 December 2026 with a plain GET under a generic client name, sending nothing about this lab, its owner or the machine; Cloudflare's pages as the Markdown it serves at the page address followed by index.md, Ollama's as the Markdown it serves at the address followed by .md, the safetensors README as its raw file on the main branch, PyTorch's as HTML. Each quotation is copied word for word and was checked against the saved copy (for HTML, its text with the tags removed and runs of spaces made one) before this file was written. Nothing reads these pages again: the guide quotes them and server/tests/test_edge_sources.py checks the guide against this file.",
+ "saved_copies": "The saved pages are not in the repository. Each page names the copy its quotations were checked against: what was fetched, its SHA-256 and its length in bytes.",
+ "pages": {
+  "how_workers_works": {
+   "address": "https://developers.cloudflare.com/workers/reference/how-workers-works/",
+   "publisher": "Cloudflare",
+   "title": "How Workers works",
+   "date_modified": "2026-09-18",
+   "saved_copy": {"fetched": "https://developers.cloudflare.com/workers/reference/how-workers-works/index.md", "sha256": "15f503d2ff1927e19d242bdb9039d3065a4590e923f8f3c30569059762d26307", "bytes": 8541}
+  },
+  "workers_ai": {
+   "address": "https://developers.cloudflare.com/workers-ai/",
+   "publisher": "Cloudflare",
+   "title": "Cloudflare Workers AI",
+   "date_modified": "2026-11-30",
+   "saved_copy": {"fetched": "https://developers.cloudflare.com/workers-ai/index.md", "sha256": "bca152bdd540fa42b1888341dcf9163431fac53431492cd81b41c456ee938bb4", "bytes": 6845}
+  },
+  "executorch": {
+   "address": "https://docs.pytorch.org/executorch/stable/intro-overview.html",
+   "publisher": "PyTorch",
+   "title": "ExecuTorch overview",
+   "date_modified": null,
+   "saved_copy": {"fetched": "https://docs.pytorch.org/executorch/stable/intro-overview.html", "sha256": "1ef514762ab65926234007fa02373b35371609fe8811dc6e05959f6a86b27a1d", "bytes": 85705}
+  },
+  "pytorch_quantization": {
+   "address": "https://docs.pytorch.org/docs/2.16/quantization.html",
+   "publisher": "PyTorch",
+   "title": "Quantization",
+   "date_modified": "2026-10-28",
+   "note": "https://docs.pytorch.org/docs/stable/quantization.html redirected to this page for version 2.16 on 28 December 2026. The lab's locked environment has PyTorch 2.15.0.",
+   "saved_copy": {"fetched": "https://docs.pytorch.org/docs/2.16/quantization.html", "sha256": "2da931890f76f398821baab9ef5d096b5f28bb0d35b13223008c8ef848eecfc4", "bytes": 651905}
+  },
+  "safetensors": {
+   "address": "https://github.com/huggingface/safetensors",
+   "publisher": "Hugging Face",
+   "title": "safetensors README",
+   "date_modified": null,
+   "saved_copy": {"fetched": "https://raw.githubusercontent.com/huggingface/safetensors/main/README.md", "sha256": "3804622a6a1be3e96d0307cd0aadcbb7fff30f4463fb5beffe378e39931a2cf5", "bytes": 10726}
+  },
+  "ollama_faq": {
+   "address": "https://docs.ollama.com/faq",
+   "publisher": "Ollama",
+   "title": "FAQ",
+   "date_modified": null,
+   "saved_copy": {"fetched": "https://docs.ollama.com/faq.md", "sha256": "8a220c955f1cd32c4358ecc64ae92301193001b9adc47b163c800719660fe1eb", "bytes": 21766}
+  }
+ },
+ "facts": [
+  {"id": "workers_network", "page": "how_workers_works", "quote": "a growing global network of thousands of machines distributed across hundreds of locations"},
+  {"id": "workers_isolates", "page": "how_workers_works", "quote": "Instead of creating a virtual machine for each function, an isolate is created within an existing environment. This model eliminates the cold starts of the virtual machine model."},
+  {"id": "workers_ai_gpus", "page": "workers_ai", "quote": "Run machine learning models, powered by serverless GPUs, on Cloudflare's global network."},
+  {"id": "executorch_on_device", "page": "executorch", "quote": "an end-to-end solution for enabling on-device inference capabilities across mobile and edge devices including wearables, embedded devices and microcontrollers"},
+  {"id": "torch_ao_migrate", "page": "pytorch_quantization", "quote": "please migrate to use torchao eager mode quantize_ API instead"},
+  {"id": "torch_ao_delete", "page": "pytorch_quantization", "quote": "We plan to delete torch.ao.quantization in 2.10 if there are no blockers, or in the earliest PyTorch version until all the blockers are cleared."},
+  {"id": "safetensors_header", "page": "safetensors", "quote": "a dict like `{\"TENSOR_NAME\": {\"dtype\": \"F16\", \"shape\": [1, 16, 256], \"data_offsets\": [BEGIN, END]}, \"NEXT_TENSOR_NAME\": {...}, ...}`"},
+  {"id": "ollama_five_minutes", "page": "ollama_faq", "quote": "By default models are kept in memory for 5 minutes before being unloaded."},
+  {"id": "ollama_keep_alive_zero", "page": "ollama_faq", "quote": "'0' which will unload the model immediately after generating a response"}
+ ],
+ "not_checked": [
+  {"what": "How far light travels in fibre in a millisecond, and so what a given distance adds to a round trip.", "why": "No page was read for it on 28 December 2026, so the guide and the screen give no distance or round-trip figure; the person may type their own."},
+  {"what": "Any platform's cold-start time, any phone's or browser's speed, and any vendor's figure for a quantised model.", "why": "Not read and not measured; the lesson measures only this computer."}
+ ]
+}

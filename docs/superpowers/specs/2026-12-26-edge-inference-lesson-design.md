@@ -791,9 +791,87 @@ networked session the owner allows; any that cannot be sourced is dropped.
 5. **The guide and the sources** (docs). `docs/real-world/edge-inference.md` in the Guides
    group "Real-world AI systems" (the industry track's place for it), any further glossary entries the guide needs,
    `docs/CURRENT-STATE.md`, the guide catalogue; outside claims read and quoted with dates
-   in a networked session the owner allows, or left off the page.
+   in a networked session the owner allows, or left off the page. As built (28 December
+   2026), not yet reviewed by a second agent:
+   - **The guide** `docs/real-world/edge-inference.md`, chapter 12 of Real-world AI
+     systems (catalogue, the group's README table), linked from `/edge`'s first section,
+     from the Map card `edge-inference` (which until now pointed at the serving guide) and
+     from `docs/CURRENT-STATE.md`. It follows the screen's sections in words, with the
+     Small sizes worked out by `variants.worked_out_bytes` (817,152 parameters at
+     vocabulary 58; the figures in "Worked out before measuring" above, recomputed).
+   - **Sources**, read on 28 December 2026 with a plain request under a generic client
+     name: Cloudflare's How Workers works and Workers AI, PyTorch's ExecuTorch overview and
+     Quantization page (2.16; the stable address redirected there), the safetensors
+     README, Ollama's FAQ. They are recorded as the remote-run lesson records Cloudflare's
+     (`workers_ai_rules.json`): `web/src/features/edge/edgeSources.json` gives each page's
+     address, its own date where it states one, and the SHA-256 and length of the copy each
+     quotation was checked against; `server/tests/test_edge_sources.py` checks that every
+     quotation is in the guide word for word and that the guide links outside the lab only
+     to listed pages. The screen itself quotes no outside page.
+   - **Claims of the "Outside claims" list, settled.** Cloudflare's network and Workers AI:
+     quoted (its own words, nothing measured). Ollama's keep-alive: quoted (5 minutes by
+     default; `keep_alive` 0 unloads), and the lab still never sends it. torch.ao's
+     deprecation: now quoted from PyTorch's own page as well as the installed warning.
+     safetensors' `F16`: quoted from the README's header example. **Left off:** light in
+     fibre (no page read; no distance figure anywhere), the macOS cache command, any
+     platform's cold-start time, any phone's or browser's speed, any vendor figure; the
+     file's `not_checked` says so.
+   - Glossary: **Keep-alive (Ollama keep_alive)** new; **Edge inference** now quotes one
+     provider with its date.
 6. **Real runs and acceptance**. The runs listed above on the owner's Mac, `edgeEvidence.json`,
-   the ledger rows, the second agent's learner-journey review.
+   the ledger rows, the second agent's learner-journey review. As built (28 December 2026),
+   not yet reviewed by a second agent; the ledger rows are the coordinator's:
+   - **The writer.** `scripts/record_edge_evidence.py` drives a running lab on a spare
+     port with scratch data through its own routes only: it makes the Sample dataset and a
+     character tokeniser, trains a Tiny and a Small GPT for 500 updates with the Train
+     screen's defaults (`POST /api/runs`), benches Small with Tiny beside it on the CPU at
+     one thread and then Small alone on MPS, and with `--ollama-only` adds one reply from a
+     model Ollama already holds (the screen's own reference route; nothing pulled, with
+     `MODELLAB_OLLAMA_LOCAL_ONLY=1`). Every bench and every repetition carries the load
+     average before and after; the file names no machine path (the writer refuses one, and
+     `server/tests/test_edge_evidence.py` checks the file and the lab's settings in it).
+     Remake it after any change to the bench, the variants or PyTorch.
+   - **A fault the real run found.** The first recording reported the 32-bit loss as
+     outside its bound: 1.19e-8 from the run's recorded validation loss where an exact match
+     was required. The run trained at 6 threads (the lab's default on this 12-core Mac) and
+     the bench evaluates at 1; the rule treated every thread count on the Mac as adding in
+     the same order, but only 1, 4 and 8 had been measured. `quality.exact_threads` now
+     requires an exact match only at a measured count and otherwise allows four float32
+     rounding steps of the loss, with that basis stated (aefba754). The record was remade
+     on the fixed code. **Review of phase 6 (28 December 2026):** four steps (9.5e-7 at
+     1.98) were about 80 times the one difference measured and let planted export faults
+     through (one MLP weight or one layer-norm bias set to 0 moved a Small GPT's loss by
+     4.5e-7 to 9.5e-7). Measured at 2 to 12 threads against 1 on a Tiny, a byte-pair Tiny
+     and a Small GPT: 31 of 33 exact, two differing by 1.19e-8 (one batch loss of 20 one
+     float32 step off). The bound at another thread count is now `THREAD_TOLERANCE`, 2^-23
+     of the loss (every batch one or two steps off in the same direction; 2.4e-7 at 1.98),
+     and `test_planted_export_faults_are_found_at_another_thread_count` plants faults the
+     check must find; what it still misses is in `quality.py`. The recorded example keeps
+     the bound its bench stated that day (9.5e-7), as the guide says.
+   - **The recorded examples.** `web/src/features/edge/edgeEvidence.json` is built into the
+     screen. With no bench of the person's own the first recorded example opens, labelled
+     with the machine, the date, Python and PyTorch, and the load ("The machine was busy"
+     when the lowest load exceeds the cores), what was and was not measured, and that its
+     runs are not in this lab; the picker lists them after the person's benches; they have
+     no delete button, no loopback timing and no curl; the greedy replies are written out
+     from the vocabulary the record holds. The CPU example shows the Ollama reply beside it.
+   - **The bench path** as a `ProcessFlow` in recorded mode under the ladder, one figure
+     per box from the saved bench (file size, quality agreement, the median of each rung,
+     the median later-token time); a step the record says did not run is "skipped" with the
+     record's reason.
+   - **Learner-journey review** (screenshots at 1440 and 390 px, both themes, twice the
+     text size, built app): no page scroll at any of them. Fixed: the plan table's "Run"
+     column broke "Chosen run" mid-word at twice the size and is now shown only with two
+     runs or more; the loopback row of a recorded bench no longer claims a loopback label;
+     the flow's heading appeared twice. Figures and load are in the guide's "Recorded on
+     the owner's Mac" section; `test_edge_evidence.py` works every one of them out again
+     from the record (review of phase 6). The guide's worked-out sizes are now the recorded
+     Small GPT's (vocabulary 57, 817,024 parameters: the character tokeniser made 57 tokens
+     of the sample on 28 December, not the 58 above), and the screen shows PyTorch's own
+     deprecation warning for the 8-bit compute variant beside the speed table.
+   - **Not recorded:** a Medium GPT (the acceptance list above names Tiny, Small and
+     Medium for the size comparison; the record has Tiny and Small only), and the
+     worked example followed on a person's own Small run.
 
 Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
 6. Phase 5 can be written without the network, with every outside claim kept off the page.

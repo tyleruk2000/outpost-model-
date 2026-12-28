@@ -10,8 +10,8 @@
      "Its chosen step is opened with the lab's checks, and every variant is made from its 32-bit weights."
     ]
    ],
-   "defaultValue": "The first run in the list, or the run the address names",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the overview lists the runs by ID and carries no date, so the first is chosen; a link from Chat or the Model tree names its run.",
+   "defaultValue": "The newest run, or the run the address names",
+   "defaultWhy": "server/modellab/edge/routes.py overview lists the runs newest first, as the lab's run store does, so a run just trained is the one benched; a link from Chat or the Model tree names its run.",
    "range": "Lab GPT runs with at least one saved step. A run whose 32-bit weights pass 32 MiB is refused when the bench opens it.",
    "term": null,
    "noTermReason": "A choice among the lab's own runs has no wider name.",
@@ -181,11 +181,15 @@
     [
      "A saved bench",
      "Its bench.json is read and every median worked out on this page from its raw rows."
+    ],
+    [
+     "A recorded example",
+     "A bench recorded on the owner's Mac (edgeEvidence.json), labelled with its machine, date and load average; its runs are not in this lab, so nothing in it can be run again here."
     ]
    ],
-   "defaultValue": "The newest bench",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list is newest first and the first is chosen.",
-   "range": "Only complete benches; an unfinished one is listed in Storage only.",
+   "defaultValue": "The newest bench of your own, or the first recorded example when none is saved",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the list is newest first and the first is chosen; with none saved, web/src/features/edge/EdgeScreen.tsx opens the recorded example so the sections are not empty.",
+   "range": "Only complete benches; an unfinished one is listed in Storage only. The recorded examples are part of the lab's code, not saved data, so neither this screen nor Storage deletes them.",
    "term": null,
    "noTermReason": "A choice among the lab's own saved benches has no wider name.",
    "notMeasured": "A choice of bench, not an amount.",

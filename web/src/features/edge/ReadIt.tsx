@@ -18,7 +18,8 @@ export function curlCommand(bench: Bench, origin: string): string {
   return `curl -X POST ${origin}/api/edge/benches -H 'content-type: application/json' -d '${JSON.stringify(startBody(bench))}'`;
 }
 
-export function ReadIt({ bench }: { bench: Bench }) {
+/** `recorded`: a bench recorded elsewhere; its runs are not in this lab, so the command to make it again is left out. */
+export function ReadIt({ bench, recorded = false }: { bench: Bench; recorded?: boolean }) {
   const run = bench.runs[0]!;
   const quality = bench.quality[run.run_id];
   const requests = bench.variants.map(variant => ({
@@ -51,12 +52,12 @@ export function ReadIt({ bench }: { bench: Bench }) {
         <CodeExcerpt name="edge_ladder" disclosureTitle="Timing a cold start in a new process, rung by rung" />
       </div>
     </details>
-    <details>
+    {!recorded && <details>
       <summary>Start the same bench from a terminal</summary>
       <div>
         <p>This asks the lab on this computer to make the same bench again, with the same runs, step, device and threads. It runs the same new processes and writes a new bench.{bench.settings.prompt_source === "typed" ? " This bench’s prompt was typed, and the bench keeps its tokens, not the text: add it to the command as \"prompt\"." : " Without a prompt it uses the run’s held-back text, as this bench did."}</p>
         <pre tabIndex={0} aria-label="curl command">{curlCommand(bench, window.location.origin)}</pre>
       </div>
-    </details>
+    </details>}
   </section>;
 }

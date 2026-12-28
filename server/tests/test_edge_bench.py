@@ -554,6 +554,79 @@ def test_exact_is_required_only_where_the_run_was_evaluated_with_this_build():
     assert tolerance == quality.UNMEASURED_TOLERANCE and basis.startswith("not measured")
 
 
+def test_exact_is_required_only_at_a_thread_count_measured_to_add_in_the_same_order():
+    """Phase 6's real bench: a Small run the lab trained at 6 threads (the lab's default on a
+    12-core Mac), checked by the bench's child at 1, differed from its record by 1.2e-8 of a
+    loss of 1.98, so exact holds only at the counts measured (1, 4 and 8) or the child's own."""
+    import platform
+
+    on_measured_mac = (platform.system(), platform.machine()) == quality.THREADS_MEASURED_ON
+    assert quality.exact_threads(_environment(threads=1), 1)
+    assert not quality.exact_threads(_environment(threads=6), 1)
+    for measured in quality.THREADS_MEASURED:
+        assert quality.exact_threads(_environment(threads=measured), 1) is (measured == 1 or on_measured_mac)
+    tolerance, basis = quality.tolerance_for("cpu", False, 1.98, exact=False)
+    # Every batch's loss one or two float32 steps off: about 20 times the 1.19e-8 measured,
+    # and a quarter of the bound for chunks and MPS (review of phase 6).
+    assert tolerance == pytest.approx(2.0**-23 * 1.98) and 1.19e-8 * 10 < tolerance < 3e-7
+    assert tolerance == pytest.approx(quality.tolerance_for("cpu", True, 1.98)[0] / 4)
+    assert basis.startswith("measured") and "another thread count" in basis and "1.2e-8" in basis
+    assert quality.tolerance_for("cpu", False, 1.98, exact=True)[0] == 0.0
+
+
+def test_planted_export_faults_are_found_at_another_thread_count(trained_run, trained_lab):
+    """The bound at another thread count still finds a fault in the 32-bit model that moves its
+    loss by more than summation order does (review of phase 6). Each fault is planted in the
+    trained run's model and measured as the bench's child measures it, at one thread; the
+    faults chosen move the loss by tens of times the bound or more on the owner's Mac, so they
+    are found wherever the run was trained."""
+    import copy
+
+    from modellab.edge import worker
+
+    runs = RunStore(trained_lab.data_dir)
+    run, _, adapter, _ = bench._open(runs, trained_run["id"], None, False)
+    held, _, _ = quality.open_held_back(trained_lab.data_dir, run)
+    windows = torch.from_numpy(held.windows.astype("int64"))
+    model = adapter.model.eval()
+    threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        def loss(of):
+            return worker._measure(of, of, windows, of.config.vocab_size)["held_back_loss"]
+
+        recorded = loss(model)
+        tolerance, _ = quality.tolerance_for("cpu", False, recorded, exact=False)
+
+        def planted(change):
+            faulty = copy.deepcopy(model)
+            with torch.no_grad():
+                change(faulty)
+            return abs(loss(faulty) - recorded)
+
+        def zero_largest(name):
+            def change(faulty):
+                weight = dict(faulty.named_parameters())[name]
+                weight.view(-1)[weight.abs().argmax()] = 0.0
+            return change
+
+        def epsilon(value):
+            def change(faulty):
+                for module in faulty.modules():
+                    if isinstance(module, torch.nn.LayerNorm):
+                        module.eps = value
+            return change
+
+        faults = {"the largest weight of the first attention output set to 0": zero_largest("blocks.0.attn.proj.weight"),
+                  "the largest weight of the first MLP output set to 0": zero_largest("blocks.0.mlp.proj.weight"),
+                  "every layer norm's epsilon 1e-6 instead of 1e-5": epsilon(1e-6),
+                  "every layer norm's epsilon 1e-4 instead of 1e-5": epsilon(1e-4)}
+        for fault, change in faults.items():
+            assert planted(change) > tolerance, fault
+    finally:
+        torch.set_num_threads(threads)
+
+
 def test_every_repetition_records_what_else_was_working_around_it(made):
     saved, _ = made
     for row in saved["variants"]:
@@ -568,7 +641,11 @@ def test_what_the_model_added_leaves_out_the_file_bytes_the_child_holds(made):
     for row in saved["variants"]:
         for rep in row.get("timing", {}).get("repetitions", []):
             memory = rep["memory"]
-            assert memory["rss_after_receiving_bytes"] >= memory["rss_after_imports_bytes"] > 0
+            # Resident memory is what the system keeps in memory, not what the process asked for:
+            # under memory pressure it can fall between two readings (review of phase 6, a
+            # Python 3.13 run at a load average of 87: 220,610,560 bytes after the imports, then
+            # 213,958,656 after receiving the file), so only that each reading was taken is checked.
+            assert memory["rss_after_imports_bytes"] > 0 and memory["rss_after_receiving_bytes"] > 0
             assert memory["model_added_bytes"] == memory["rss_after_build_bytes"] - memory["rss_after_receiving_bytes"]
 
 

@@ -77,6 +77,8 @@ const LEFT: Record<string, readonly string[]> = {
   // The guides' source viewer shows a file's text (a "?raw" glob), not its code.
   rawText: [
     "features/guides/guideAssets.ts -> features/chat/portableReply.ts",
+    "features/guides/guideAssets.ts -> features/edge/edgeSources.json",
+    "features/guides/guideAssets.ts -> features/edge/edgeEvidence.json",
   ],
   // A lazy import names the module, so it stays its own chunk.
   dynamic: [

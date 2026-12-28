@@ -38,10 +38,12 @@ export function Reply({ ids, first, vocab, label }: { ids: number[]; first: numb
   </ol>;
 }
 
-export function VariantQuality({ bench }: { bench: Bench }) {
+/** `recordedVocab`: a recorded bench carries its run's vocabulary, since the run is not in this lab. */
+export function VariantQuality({ bench, recordedVocab }: { bench: Bench; recordedVocab?: VocabToken[] }) {
   const run = bench.runs[0]!;
   const quality = bench.quality[run.run_id];
-  const vocab = useQuery(vocabQuery(run.run_id, run.step));
+  const read = useQuery({ ...vocabQuery(run.run_id, run.step), enabled: !recordedVocab });
+  const vocab = recordedVocab ? { data: recordedVocab, isError: false } : read;
   return <section className="edge-section" aria-labelledby="edge-quality-heading">
     <h2 id="edge-quality-heading">Quality by variant</h2>
     {!quality || "unavailable" in quality ? <p role="status">{quality && "unavailable" in quality ? quality.unavailable : UNAVAILABLE} The speed sections still stand.</p>

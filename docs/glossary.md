@@ -3650,8 +3650,21 @@ data centre in a nearby city, rather than in one central place. What it changes 
 network's share of the wait and how often each copy of the model sits idle; it does not
 change the machine's own work. The lab cannot measure a network or another place: Speed,
 size and quality measures the machine's own work on this computer and says which parts of
-the wait it leaves out. Stated here as the general idea; no provider's description is
-quoted.
+the wait it leaves out. Stated here as the general idea. One provider's description, read
+on 28 December 2026: Cloudflare runs its Workers on "a growing global network of
+thousands of machines distributed across hundreds of locations"
+(<https://developers.cloudflare.com/workers/reference/how-workers-works/>). See
+[running a model close to the person](real-world/edge-inference.md).
+
+### Keep-alive (Ollama keep_alive)
+
+How long Ollama keeps a model in memory after a request, so the next request does not
+load it again. Ollama's FAQ, read on 28 December 2026, says "By default models are kept in
+memory for 5 minutes before being unloaded." and that the `keep_alive` field can be set to
+"'0' which will unload the model immediately after generating a response"
+(<https://docs.ollama.com/faq>). The lab never sends `keep_alive`: Speed, size and quality
+reports whether Ollama listed the model as loaded before its reference reply, beside
+Ollama's own `load_duration`.
 
 ### Variant (number-format variant)
 

@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { TableScroll } from "../../components/TableScroll";
+import { benchFlow } from "./benchFlow";
 import type { Bench } from "./edgeApi";
 import { dominantRung, ladder, ms, msSpread, RUNGS } from "./edgeMath";
 
@@ -17,7 +19,7 @@ export function ColdStartLadder({ bench }: { bench: Bench }) {
   const untimed = bench.variants.filter(row => !timed.includes(row));
   return <section className="edge-section" aria-labelledby="edge-ladder-heading">
     <h2 id="edge-ladder-heading">The cold-start ladder</h2>
-    <p>A model that is not in memory must be started before it answers. The bench measured three rungs of that <GlossaryTerm term="Cold start">cold start</GlossaryTerm> for each variant, in {bench.settings.repetitions} new processes on the {bench.settings.device === "cpu" ? "CPU" : "MPS device"}: a new process (Python, PyTorch and the lab’s code importing), a loaded process (a running process building the model and making a first token), and warm (the model already built and used). This is this lab’s Python and PyTorch on this computer, not how any other platform starts.</p>
+    <p>A model that is not in memory must be started before it answers. The bench measured three rungs of that <GlossaryTerm term="Cold start">cold start</GlossaryTerm> for each variant, in {bench.settings.repetitions} new processes on the {bench.settings.device === "cpu" ? "CPU" : "MPS device"}: a new process (Python, PyTorch and the lab’s code importing), a loaded process (a running process building the model and making a first token), and warm (the model already built and used). This is this lab’s Python and PyTorch on the computer that made the bench, not how any other platform starts.</p>
     {!variant ? <p role="status">No variant of this bench was timed.{untimed.map(row => ` ${row.label}: ${row.timing?.unavailable ?? row.reason ?? "not timed"}`).join("")}</p> : <>
       <Explained id="edge.ladder.variant">{control => <label className="edge-picker">Variant to draw<select {...control} value={variant.id} onChange={event => setChosen(event.target.value)}>
         {timed.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
@@ -47,7 +49,7 @@ function LadderOf({ bench, variantId }: { bench: Bench; variantId: string }) {
     {top && <p>For {variant.label}, the largest part of a start from nothing was <strong>{top.label.toLowerCase()}</strong>, with a median of {ms(top.spread.median)}.</p>}
     <TableScroll label={`The ladder of ${variant.label}, as a table`}>
       <table className="data-table teaching-table">
-        <caption>The ladder of {variant.label}: medians and ranges, measured on this computer</caption>
+        <caption>The ladder of {variant.label}: medians and ranges, measured on the computer that made the bench</caption>
         <thead><tr><th scope="col">Rung</th><th scope="col">Median (range, values)</th><th scope="col">Whose clock</th><th scope="col">What it covers</th></tr></thead>
         <tbody>{rungs.map(rung => <tr key={rung.id}>
           <th scope="row">{rung.label}</th>
@@ -57,5 +59,7 @@ function LadderOf({ bench, variantId }: { bench: Bench; variantId: string }) {
         </tr>)}</tbody>
       </table>
     </TableScroll>
+    <p>Each box is one thing the bench did with this variant, in the order it did them: it wrote the file, measured quality in a process of its own, then in each timing process read the file, started, received the bytes, built the model, made a first token and made the warm replies. Each box shows one figure from the saved bench.</p>
+    <ProcessFlow label={`The path ${variant.label} took through the bench`} record={benchFlow(bench, variant)} />
   </div>;
 }
