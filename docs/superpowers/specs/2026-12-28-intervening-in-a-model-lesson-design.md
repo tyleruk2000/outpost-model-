@@ -1063,6 +1063,44 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    save;
    nav, controls registry, glossary entries, links from the microscope and Explore,
    `e2e/interventions.spec.ts`.
+
+   **As built (28 December 2026, not yet reviewed).** `web/src/features/interventions/`:
+   `interventionsApi.ts` (the requests, `useMapJob`: start, poll every 400 ms, stop, save;
+   a 404 `intervention_job_not_found` clears the job and shows the server's words),
+   `sentences.ts` (every rule that turns numbers into a sentence, tested on the fixture),
+   `threeRunsFlow.ts` (the three lanes on `processFlow`; heads only in the attention box's
+   detail and the patched box's tags), `PairChecks.tsx`, `RunsFlow.tsx`, `PatchMaps.tsx`,
+   `DiffersOrMatters.tsx`, `AblationCompare.tsx`, `InterventionScreen.tsx` at
+   `/intervene` ("Swap one activation", under Look closer). Shared: `Heatmap`'s `marks`
+   prop (a symbol per cell, drawn and said in the readout); `TokenStrip`'s `changed` mark
+   (a double outline and the word). The fixture gained a failed and a timed-out job, made
+   through the server's routes. Calls the builder made:
+   - **Sections are numbered 1 to 8**: Read it is 8 for now; phase 4 inserts the copying
+     task before it and renumbers.
+   - **Colour and marks follow the printed value.** A map is coloured by its shares rounded
+     to three decimals, so a share that prints 0.000 (a float's rounding error at positions
+     before the change) is neutral, not the faintest red; ▲ and ▼ mark a printed share above
+     1 or below −1; ✓ marks a patched run whose top token is the clean answer.
+   - **"Needed"** in section 7 means the mean ablation takes away at least half of a
+     positive clean margin. "Half the gap" was tried first and refused the design's own
+     example (8.92 to 2.85).
+   - **The cell the runs follow** defaults to the residual stream after the embeddings at
+     the first changed position; choosing a cell in any map, by click or Enter, moves it.
+   - **The 120 s hold** is said in words with the clock time it ends; Save after it gets the
+     server's not-kept words. A busy slot (`model_state_busy`) is explained as another
+     reading, naming a patching map, here and in the Model microscope's busy note.
+   - **Storage** lists saved maps (`intervention-map`) with the link to `/intervene`.
+     Links lead here from the microscope's prompt readout and from Explore's Switch parts
+     off, carrying the run, step and text.
+   - **Tests**: `InterventionScreen.test.tsx` (12, on the fixture: loading, empty, error,
+     refused, running, ready, saved, stopped, restart, failed, timed out, busy, saved and
+     private maps, keyboard choice of a cell); `e2e/interventions.spec.ts` on a run trained
+     in the test as `conftest.INTERVENTION_CONFIG` is (about 30 s), at 1440 and 390 px in
+     both themes, with wider text and at twice the text size; the timed-out state there is
+     the fixture's reply.
+   - **Not done here:** "Reproduce this" for a patch (it needs a new server snippet); the
+     probe's maps (phase 4); `/intervene` is not yet in the content-security-policy
+     spec's list of screens.
 4. **The copying task** (server and web). `copying.py`, `/copying-dataset`, `/average`,
    the probe and its time, section 8; the character tokeniser and the Train link with
    seed; pairs with distinct first-half letters; the rules for any sentence naming a
