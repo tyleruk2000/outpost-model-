@@ -885,6 +885,16 @@ export const excerptContexts = {
     next: "The shares are drawn as the maps; the raw margins are kept beside them so each share can be worked out again.",
     example: "Margins of +9.822 clean and −9.268 corrupted give a gap of 19.090; a patched margin of +9.822 restores 1.000.",
   },
+  linear_probe: {
+    title: "Train a linear probe to read a letter from activations",
+    trigger: "Average over 50 pairs has run every written pair and moves on to the probe.",
+    location: "The lab's Python server",
+    input: "The residual stream at every layer and position for the clean prompts of 1,500 training pairs and 400 test pairs the lab writes, and each pair's changed letter.",
+    operation: "PyTorch standardises the vectors on the training pairs, then fits one weight matrix and bias per site for 300 Adam steps to name the letter, all sites at once; the same is done with the training letters shuffled.",
+    output: "At every site, the share of the 400 test pairs whose letter the probe names, and the same share for the shuffled-label control.",
+    next: "The two maps are drawn beside the averaged patching map.",
+    example: "After the embeddings, at the changed position, the letter's own embedding is in the stream, so the probe names it in all 400 test pairs; at the positions before it, about 1 in 26.",
+  },
   lora_layer: {
     title: "Train an adapter on a frozen layer",
     trigger: "You press Grow the tree on the Model tree screen.",

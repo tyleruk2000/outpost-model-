@@ -27,6 +27,7 @@ from modellab.inspect import checkpoint
 from modellab.inspect.checkpoint import Manifest, Source, StateRequest
 from modellab.inspect.checkpoint_decode import MAX_FILE_BYTES
 from modellab.inspect.model_prompt_forward import forward_macs, materialise_eval
+from modellab.interventions import copying
 from modellab.interventions.hooks import Activations, Patch, capture, patched_logits
 from modellab.interventions.metric import flips, margin, margins, relative_difference, restored_share
 from modellab.interventions.pairs import TOLD_APART, JudgedPair, TokenisedPair, judge_pair, tokenise_pair
@@ -52,7 +53,13 @@ DIFFERS = 0.05  # "differs": relative difference at least this...
 DOES_NOT_MATTER = 0.05  # ...and a restored share under this in size
 MAX_REVERSE_CELLS = 2
 
-MODES = ("check", "suggest", "patch")
+MODES = ("check", "suggest", "patch", "average")
+# "Average over 50 pairs" on a copying-task run: each written pair's residual and heads
+# maps, then the probe at every residual site. Tiny at 13 positions is 50 × 43 runs plus
+# 100 one-row runs and 1,900 rows for the probe's activations; the limit leaves room for a
+# Small copying run (50 × 81 runs) and refuses larger ones by their multiply-adds.
+MAX_AVERAGE_RUNS = 8_192
+MIN_USABLE_PAIRS = 10  # fewer usable pairs than this: no averages are drawn, the count is shown
 MIB = 1024**2
 
 Progress = Callable[[int, int, str], None]
@@ -79,13 +86,29 @@ class InterventionRequest:
     confirm_private: bool = False
     mode: str = "patch"
     reverse_cells: tuple[tuple[int, int], ...] | None = None
+    copying: dict | None = None  # mode "average": the run's copying form and seed (`copying.provenance`)
 
 
 @dataclass(frozen=True)
 class Plan:
     manifest: Manifest
     tokeniser: ReadyTokeniser
-    pair: TokenisedPair
+    pair: TokenisedPair | None
+    letters: dict[str, int] | None = None  # mode "average": each letter's and the bar's token id
+
+
+def average_run_count(n_layer: int, n_head: int) -> int:
+    """Patched runs over the written pairs: each pair's residual and heads maps."""
+    return copying.AVERAGE_PAIRS * ((n_layer + 1) * copying.PROMPT_LENGTH + n_layer * n_head)
+
+
+def average_work(manifest: Manifest) -> int:
+    """Multiply-adds of "Average over 50 pairs": the patched runs, each pair's clean and
+    corrupted run, and the probe's training and test prompts."""
+    a = manifest.architecture
+    rows = (average_run_count(a.n_layer, a.n_head) + 2 * copying.AVERAGE_PAIRS
+            + copying.PROBE_TRAIN + copying.PROBE_TEST)
+    return rows * forward_macs(a, copying.PROMPT_LENGTH)
 
 
 def patched_run_count(n_layer: int, n_head: int, length: int, use_mlp: bool = True) -> int:
@@ -132,7 +155,7 @@ class InterventionCalculation:
     def __init__(self, request: InterventionRequest, progress: Progress | None = None):
         if request.mode not in MODES:
             raise _problem("intervention_bad_request", f"There is no mode {request.mode!r}: the modes are "
-                           "check, suggest and patch.", "Send one of those modes.", status=422)
+                           "check, suggest, patch and average.", "Send one of those modes.", status=422)
         if request.reverse_cells is not None and len(request.reverse_cells) > MAX_REVERSE_CELLS:
             raise _problem("intervention_bad_cell", f"At most {MAX_REVERSE_CELLS} cells take the reverse patch; "
                            f"this request names {len(request.reverse_cells)}.",
@@ -145,6 +168,8 @@ class InterventionCalculation:
     def prepare(self, manifest: Manifest, tokeniser: ReadyTokeniser) -> Plan:
         a = manifest.architecture
         r = self.request
+        if r.mode == "average":
+            return self._prepare_average(manifest, tokeniser)
         pair = tokenise_pair(tokeniser.tokeniser, context=a.block_size, clean=r.clean, corrupted=r.corrupted,
                              clean_answer=r.clean_answer, corrupted_answer=r.corrupted_answer)
         if pair.usable and r.mode == "patch":
@@ -179,6 +204,12 @@ class InterventionCalculation:
         }
         if self.request.mode == "suggest":
             return {**identity, **self._suggest(model, plan, check_stop)}
+        if self.request.mode == "average":
+            reply = {**identity, "copying": self.request.copying, **self._average(model, plan, check_stop)}
+            reply["conditions"] = {"threads": torch.get_num_threads(), "load_before": load[0],
+                                   "load_after": os.getloadavg()[0], "seconds": time.perf_counter() - started,
+                                   "torch": torch.__version__}
+            return reply
         reply: dict = {
             **identity,
             "prompts": {"clean": {"ids": list(pair.clean_ids), "pieces": _labels(tokeniser, pair.clean_ids)},
@@ -305,6 +336,110 @@ class InterventionCalculation:
                 "readings": {"resid_difference": differences, "head_difference": head_differences},
                 "reverse": reverse,
                 "ablations": ablations(model, plan.pair.clean_ids, judged.answers, check_stop)}
+
+    def _prepare_average(self, manifest: Manifest, tokeniser: ReadyTokeniser) -> Plan:
+        a = manifest.architecture
+        letters = copying.letter_ids(tokeniser.tokeniser)
+        if letters is None:
+            raise _problem("intervention_not_copying", "This run's tokeniser does not read every letter and the bar "
+                           "as one token each, so the lab's written pairs would not line up letter for letter.",
+                           "Make the copying dataset in section 8 and train on it with its character tokeniser.",
+                           status=409)
+        if a.block_size < copying.PROMPT_LENGTH:
+            raise _problem("intervention_not_copying", f"This model reads at most {a.block_size} positions; a "
+                           f"written pair is {copying.PROMPT_LENGTH}.", "Train with a longer context.", status=409)
+        runs = average_run_count(a.n_layer, a.n_head)
+        if runs > MAX_AVERAGE_RUNS:
+            raise _problem("intervention_budget", f"Averaging over {copying.AVERAGE_PAIRS} pairs needs {runs:,} "
+                           f"patched runs. The lesson's limit is {MAX_AVERAGE_RUNS:,}.",
+                           "Average over a smaller saved model, such as the Tiny preset.")
+        work = average_work(manifest)
+        if work > MAX_MACS:
+            raise _problem("intervention_budget", f"Averaging over {copying.AVERAGE_PAIRS} pairs needs about "
+                           f"{work:,} multiply-adds. The lesson's limit is {MAX_MACS:,}.",
+                           "Average over a smaller saved model, such as the Tiny preset.")
+        return Plan(manifest, tokeniser, None, letters)
+
+    def _average(self, model: GPT, plan: Plan, check_stop: Callable[[], None]) -> dict:
+        """Each written pair's residual and heads maps, their mean and spread, then the probe."""
+        tokeniser = plan.tokeniser.tokeniser
+        c = model.config
+        T = copying.PROMPT_LENGTH
+        everywhere = tuple(range(T))
+        per_pair = (c.n_layer + 1) * T + c.n_layer * c.n_head
+        total = copying.AVERAGE_PAIRS * per_pair
+        done = 0
+        resid: list[list[list[float]]] = []
+        heads: list[list[list[float]]] = []
+        pairs = []
+        for written in copying.written_pairs(copying.AVERAGE_SEED, copying.AVERAGE_PAIRS):
+            check_stop()
+            self._progress(done, total, "written pairs")
+            entry = {"clean": written.clean, "corrupted": written.corrupted,
+                     "answers": [written.clean_answer, written.corrupted_answer]}
+            pair = tokenise_pair(tokeniser, context=c.block_size, clean=written.clean, corrupted=written.corrupted,
+                                 clean_answer=written.clean_answer, corrupted_answer=written.corrupted_answer)
+            judged = None
+            if pair.usable:
+                clean = capture(model, pair.clean_ids, check_stop)
+                corrupted = capture(model, pair.corrupted_ids, check_stop)
+                _finite(clean.logits, corrupted.logits)
+                judged = judge_pair(pair, clean.logits, corrupted.logits, tokeniser)
+            checks = judged.checks if judged is not None else pair.checks
+            entry["failed"] = [check.name for check in checks if check.outcome == "failed"]
+            if judged is None or not judged.usable:
+                pairs.append({**entry, "usable": False, "gap": None if judged is None else judged.gap})
+                done += per_pair  # a refused pair's runs are not run
+                continue
+            a, b = judged.answers
+            good, bad = judged.margins
+
+            def shares(rows):
+                logits = patched_logits(model, pair.corrupted_ids, clean, rows, check_stop)
+                _finite(logits)
+                return [restored_share(m, clean=good, corrupted=bad) for m in margins(logits, a, b)]
+
+            resid_rows = []
+            for layer in range(c.n_layer + 1):
+                check_stop()
+                resid_rows.append(shares([[Patch("resid", layer, (p,))] for p in everywhere]))
+                done += T
+                self._progress(done, total, "written pairs")
+            head_rows = []
+            for layer in range(c.n_layer):
+                check_stop()
+                head_rows.append(shares([[Patch("head", layer, everywhere, h)] for h in range(c.n_head)]))
+                done += c.n_head
+                self._progress(done, total, "written pairs")
+            resid.append(resid_rows)
+            heads.append(head_rows)
+            pairs.append({**entry, "usable": True, "gap": judged.gap})
+
+        def spread(values, rows, columns, kind):
+            found = {"kind": kind, "rows": rows, "columns": columns}
+            if len(values) < MIN_USABLE_PAIRS:
+                return {**found, "mean": None, "p10": None, "p90": None}
+            stacked = torch.tensor(values, dtype=torch.float64)  # (pairs, rows, columns)
+            return {**found, "mean": stacked.mean(0).tolist(), "p10": torch.quantile(stacked, 0.1, dim=0).tolist(),
+                    "p90": torch.quantile(stacked, 0.9, dim=0).tolist()}
+
+        labels = (["line start"] * len(copying.LEAD)
+                  + [f"letter {i + 1}" + (" (changed)" if i == copying.CHANGED_LETTER else "")
+                     for i in range(copying.PAIR_LETTERS)] + ["bar"]
+                  + [f"copy {i + 1}" for i in range(copying.COPIED)])
+        blocks = [f"block {layer}" for layer in range(c.n_layer)]
+        usable = sum(pair["usable"] for pair in pairs)
+        steps = 2 * copying.PROBE_STEPS  # the probe at every site, then its control, trained together
+        self._progress(0, steps, "probe")
+        probe = copying.probe_map(model, plan.letters, check_stop,
+                                  progress=lambda finished: self._progress(finished, steps, "probe"))
+        return {"average": {"seed": copying.AVERAGE_SEED, "pairs": len(pairs), "usable": usable,
+                            "min_usable": MIN_USABLE_PAIRS, "written": pairs, "position_labels": labels,
+                            "resid": spread(resid, ["after embeddings"] + [f"after {name}" for name in blocks],
+                                            labels, "resid"),
+                            "heads": spread(heads, blocks, [f"head {h}" for h in range(c.n_head)], "heads")},
+                "probe": {**probe, "position_labels": labels,
+                          "rows": ["after embeddings"] + [f"after {name}" for name in blocks]}}
 
     def finish(self, arms: tuple[dict, ...]) -> bytes:
         arm, = arms

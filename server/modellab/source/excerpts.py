@@ -136,6 +136,7 @@ TITLES: dict[str, str] = {
     "distil_funnel": "Cleaning a synthetic set, up to the step that protects the test queries",
     "distil_read_labels": "Reading the teacher's 20 tokens as a distribution over the labels",
     "distil_soft_loss": "Hard and soft targets, and the one loss both use",
+    "linear_probe": "Training a linear probe to read a letter from activations",
 }
 
 REQUIRED: list[str] = list(TITLES)

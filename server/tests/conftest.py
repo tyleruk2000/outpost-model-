@@ -381,6 +381,37 @@ def intervention_files(tmp_path_factory):
     return folder, run, private_run
 
 
+# The copying task's test run ("Swap one activation", phase 4): the fixed form's dataset made
+# through the lesson's own route, its character tokeniser, and a few updates through Train.
+# Measured on 28 December 2026 through Train on a busy Mac (load 30 to 45), with 32 wide
+# models: no model had learned to copy after 200, 400, 700 or 1,200 updates (at most 5 of
+# 100 written pairs' clean answers right, none usable), so the default tests use a barely
+# trained run for the paths, refusals and the probe's shape, and the run that learns
+# (2,000 updates of the Tiny preset, about 2.5 to 5 minutes) is in a slow test.
+COPYING_CONFIG = {"n_layer": 2, "n_head": 2, "n_embd": 32, "block_size": 32, "batch_size": 8, "steps": 20,
+                  "warmup_steps": 2, "checkpoint_interval": 20, "eval_interval": 20, "snapshot_interval": 0}
+
+
+def copying_run(lab, config: dict | None = None, form: str = "fixed", timeout: float = 120) -> tuple[str, dict]:
+    """A run trained on the copying text made by `POST /api/interventions/copying-dataset`."""
+    made = lab.client.post("/api/interventions/copying-dataset", json={"form": form, "seed": 0})
+    assert made.status_code == 200, made.text
+    made = made.json()
+    wait_for_tokeniser(lab, made["tokeniser_id"])
+    run_id = train_to_completion(lab, {**TINY_RUN_CONFIG, **(config or COPYING_CONFIG), "dataset_id": made["dataset_id"],
+                                       "tokeniser_id": made["tokeniser_id"]}, timeout=timeout)
+    return run_id, made
+
+
+@pytest.fixture(scope="session")
+def copying_files(tmp_path_factory):
+    """A data folder with a barely trained run on the copying text (`COPYING_CONFIG`)."""
+    folder = tmp_path_factory.mktemp("copying-run")
+    with running_lab(folder) as lab:
+        run_id, made = copying_run(lab)
+    return folder, run_id, made
+
+
 def copy_trained_run(files, lab):
     """Copy the real checkpoint, tokeniser and sample, including encoded splits.
 

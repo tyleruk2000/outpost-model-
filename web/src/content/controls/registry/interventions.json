@@ -244,6 +244,74 @@
    "notMeasured": "A choice of what to draw; nothing is run again.",
    "source": "web/src/features/interventions/RunsFlow.tsx SiteControls"
   },
+  "interventions.copying.form": {
+   "kind": "setting",
+   "label": "Form",
+   "short": "Chooses which copying text Make the copying dataset writes: every line is some different letters, a bar, and the same letters again.",
+   "choices": [
+    [
+     "Fixed length",
+     "Every line has 8 letters, so the letter to copy is always the same distance back."
+    ],
+    [
+     "Varying length",
+     "4 to 12 letters, so the distance back changes from line to line."
+    ]
+   ],
+   "defaultValue": "Fixed length",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The two forms the lab writes. The written pairs are the same for both: a newline, 8 letters, the bar and the first 3 letters again.",
+   "term": "Copying task",
+   "notMeasured": "A choice of text, not an amount.",
+   "source": "server/modellab/interventions/copying.py copying_text, FORMS"
+  },
+  "interventions.copying.seed": {
+   "kind": "setting",
+   "label": "Seed",
+   "short": "Chooses which random letters the copying text holds: the same form and seed always write the same 20,000 lines, and Train's link carries the same seed.",
+   "up": "A larger number is simply another seed: other letters, and Train's run starts from other random weights. No number is better in general, but whether one run learns to copy can depend on its seed: with Train's default learning rate some seeds' runs learnt and others did not, which section 8 counts.",
+   "down": "A smaller number is simply another seed, as for a larger one: other letters and other starting weights, and so possibly another outcome of training.",
+   "defaultValue": "0",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Whole numbers from 0 to 999,999,999.",
+   "term": "Seed",
+   "notMeasured": "A label for a random draw, not an amount.",
+   "source": "server/modellab/interventions/routes.py CopyingDataset; server/modellab/interventions/copying.py copying_text"
+  },
+  "interventions.copying.make": {
+   "kind": "action",
+   "label": "Make the copying dataset",
+   "does": "Writes 20,000 lines of the chosen form and seed, makes a dataset of them and fits a character tokeniser on it, then offers Train with that dataset, tokeniser, seed and the suggested updates and learning rate filled in. A dataset already made with the same text is used again.",
+   "technical": "Made through the lab's own dataset and tokeniser stores, as Datasets makes one from pasted text; the last 10% of the text is held back for validation. Nothing is trained until you start the run on Train.",
+   "undo": "Delete the dataset and its tokeniser on Datasets or Storage.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py copying_dataset; server/modellab/interventions/copying.py make_dataset"
+  },
+  "interventions.copying.check_pair": {
+   "kind": "action",
+   "label": "Check a pair the lab writes",
+   "does": "Fills section 2 with a pair the lab writes: a newline (every line of the copying text follows one), 8 different letters, the bar and the first 3 again, and the same with the fourth letter changed; the answers are the two fourth letters. Press Check the pair to run it.",
+   "undo": "Change the prompts in section 2, or choose Blank under Start from.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/copying.py check_pair, written_pairs; web/src/features/interventions/CopyingTask.tsx"
+  },
+  "interventions.copying.average": {
+   "kind": "action",
+   "label": "Average over 50 pairs",
+   "does": "Runs the residual stream and heads maps on 50 pairs the lab writes, keeps the pairs that pass the checks, and shows each cell's mean and spread; then trains a linear probe at every site of the residual stream, with a control trained on shuffled labels. It reads the saved step through the microscope's one saved-state slot, so it is refused while a patching map, another check or a Model microscope view holds it.",
+   "technical": "Offered only for a run trained on the lab's copying text, read from the run's own record of what it trained on. The probe is trained on 1,500 written pairs and tested on 400 others; no prompt is in both. It stops at its own time limit, and once it starts, a map that was not saved can no longer be saved.",
+   "undo": "Nothing is saved; the result is held for 2 minutes.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py average; server/modellab/interventions/job.py InterventionCalculation._average; server/modellab/interventions/copying.py probe_map"
+  },
+  "interventions.copying.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Asks the running average to stop at its next check: nothing it made is kept.",
+   "undo": "Press Average over 50 pairs to start again from the start.",
+   "connectsOut": false,
+   "source": "server/modellab/interventions/routes.py cancel; server/modellab/interventions/jobs.py InterventionJobs.cancel"
+  },
   "interventions.saved.map": {
    "kind": "setting",
    "label": "Saved map",

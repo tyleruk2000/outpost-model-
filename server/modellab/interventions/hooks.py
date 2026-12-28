@@ -191,3 +191,27 @@ def patched_logits(model: GPT, ids: Sequence[int], source: Activations, rows: Se
 
 
 # [/excerpt]
+
+
+def residual_rows(model: GPT, rows: Sequence[Sequence[int]], check_stop: StopCheck | None = None,
+                  batch: int = 256) -> Tensor:
+    """The residual stream at every layer for many prompts of one length: (n_layer + 1, N, T, C).
+
+    The same hook places as `capture` (the output of `model.dropout`, then each block's
+    first output), run in batches; the copying task's probe reads it.
+    """
+    _require_disposable(model)
+    n = model.config.n_layer
+    chunks: list[list[Tensor]] = []
+    for start in range(0, len(rows), batch):
+        seen: dict[int, Tensor] = {}
+        with ExitStack() as stack, torch.inference_mode():
+            for layer, module in enumerate([model.dropout, *model.blocks]):
+                def keep(_module, _inputs, output, layer=layer):
+                    seen[layer] = (output[0] if isinstance(output, tuple) else output).detach().clone()
+                handle = module.register_forward_hook(keep)
+                stack.callback(handle.remove)
+            _stop_hooks(model, stack, check_stop)
+            model(torch.tensor([list(row) for row in rows[start:start + batch]], dtype=torch.long))
+        chunks.append([seen[layer] for layer in range(n + 1)])
+    return torch.stack([torch.cat([chunk[layer] for chunk in chunks]) for layer in range(n + 1)])

@@ -119,7 +119,8 @@ export type ExcerptName =
   | "pair_checks"
   | "distil_funnel"
   | "distil_read_labels"
-  | "distil_soft_loss";
+  | "distil_soft_loss"
+  | "linear_probe";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

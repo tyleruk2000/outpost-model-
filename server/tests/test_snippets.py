@@ -227,6 +227,29 @@ def check_ablation(printed, lab, run, body):
     close(printed["whole model"], pairs(shown["odds"]["baseline"]))
 
 
+def check_patch(printed, lab, run, body):
+    """Against the lesson's own hooks (`interventions/hooks.py`) on a copy of the model.
+    `test_interventions_reproduce.py` compares the program with a saved map's numbers."""
+    import copy
+
+    from modellab.interventions.hooks import Patch, capture, patched_logits
+    from modellab.interventions.metric import margin, restored_share
+    from modellab.lab import open_lab
+
+    model = copy.deepcopy(open_lab(lab.data_dir).load(run["id"], step=body["step"]).model).eval()
+    site = body["patch"]
+    a, b = site["answers"]
+    clean, corrupted = capture(model, body["ids"]), capture(model, site["corrupted_ids"])
+    head = body.get("head") if site["kind"] == "head" else None
+    patched = patched_logits(model, site["corrupted_ids"], clean,
+                             [[Patch(site["kind"], body["layer"], tuple(site["positions"]), head)]])[0]
+    good, bad, moved = margin(clean.logits, a, b), margin(corrupted.logits, a, b), margin(patched, a, b)
+    close(printed["clean margin"], good)
+    close(printed["corrupted margin"], bad)
+    close(printed["patched margin"], moved)
+    close(printed["restored share"], restored_share(moved, clean=good, corrupted=bad))
+
+
 def check_attribution(printed, lab, run, body):
     shown = post(lab, "/api/inspect/attribution", {**prompt_of(body), "candidate": body.get("candidate")})
     for contribution in shown["contributions"]:
@@ -444,6 +467,10 @@ CASES = [
     ("odds", "bare", {"ids": IDS, "temperature": 1.5}, check_odds),
     ("ablation", "full", {"text": PROMPT, "ablation": ZERO_PARTS, "temperature": 0.4, "top_k": 2}, check_ablation),
     ("ablation", "bare", {"ids": IDS, "ablation": {"components": [{"kind": "block", "layer": 1}], "mode": "zero"}}, check_ablation),
+    ("patch", "full", {"step": 30, "ids": IDS, "layer": 1, "patch": {
+        "corrupted_ids": [3, 18, 5, 40, 2, 7, 11], "answers": [2, 7], "kind": "resid", "positions": [2]}}, check_patch),
+    ("patch", "bare", {"step": 20, "ids": IDS, "layer": 1, "head": 1, "patch": {
+        "corrupted_ids": [3, 18, 5, 40, 2, 7, 11], "answers": [2, 7], "kind": "head", "positions": [2, 6]}}, check_patch),
     ("attribution", "full", {"text": PROMPT}, check_attribution),
     ("attribution", "full", {"text": PROMPT, "position": 4, "candidate": 2}, check_attribution),
     ("attribution", "bare", {"ids": IDS, "step": 15}, check_attribution),

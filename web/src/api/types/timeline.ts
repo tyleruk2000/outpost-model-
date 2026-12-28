@@ -126,7 +126,8 @@ export type SnippetName =
   | "loss_curve"
   | "timeline"
   | "timeline_map"
-  | "saved_sample";
+  | "saved_sample"
+  | "patch";
 
 /**
  * `POST /api/snippets/{name}` body: `snippets/routes.py` `SnippetRequest`, a panel's
@@ -152,6 +153,8 @@ export interface SnippetRequest {
   run2?: string;
   step2?: number | null;
   ablation?: AblationRequest;
+  /** "Swap one activation": one cell of a patching map (`PatchSite`); `layer` and `head` say where. */
+  patch?: { corrupted_ids: number[]; answers: number[]; kind: "resid" | "attn" | "mlp" | "head"; positions: number[] };
   seed?: number | null;
   /** The Walkthrough's step. */
   operation?: TraceStepId;
