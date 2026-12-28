@@ -184,7 +184,8 @@ class EvaluationLab:
         self._asking = False  # a call being asked again (`again`)
         self._holding = 0  # deletions holding the lesson's records (`holding`)
         self.listed: dict[str, str | None] | None = None  # the models Ollama last listed, with digests
-        self.sets = SetStore(data_dir, scored=self.scored_cases)
+        self.sets = SetStore(data_dir, scored=self.scored_cases,
+                             carry=lambda cases: self.looks.carry([key(c) for c in cases if isinstance(c, dict)]))
         self.looks = LookLedger(data_dir)  # the lab-wide count of looks at each held-out case
         self.recover()
 

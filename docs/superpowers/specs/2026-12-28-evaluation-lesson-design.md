@@ -1538,10 +1538,14 @@ Each is one builder and one reviewer, shippable and testable alone.
    hash, unchanged). A version 1 file is read with all its entries as earlier ones. Each case is
    given to the ledger as `looks.key(case)` (both identities); its count is the larger of its
    entry and its earlier one, so no count goes down. A look writes one more than that and drops
-   the earlier entry, which can then never be the larger, since an entry only grows; the earlier
-   tuning record is kept as it is. A case whose answer was corrected before the change reads
-   what it read before (the earlier entry for the answer it has now), not the older count,
-   whose hash cannot be found again. Earlier entries count towards the 20,000-case bound; a
+   the earlier entry, which can then never be the larger, since an entry only grows. The earlier
+   entry is found only through the answer the case has now, so (review of this change) a set's
+   change or deletion first moves its cases' earlier entries and tuning marks to their
+   questions' (`LookLedger.carry`): an answer corrected after the change keeps its count and its
+   mark; a tuning run moves an earlier mark the same way rather than adding one beside it. A
+   case whose answer was corrected before the change, or whose set was deleted before it, reads
+   what it read before (the earlier entry for the question and answer it has now), not the older
+   count, whose hash cannot be found again. Earlier entries count towards the 20,000-case bound; a
    damaged file of either version still refuses every look. Two held-out cases with the same
    question are now one case in the counts. The page's sentence (`LOOKS_FOLLOW_CASES`), the
    glossary's held-out cases entry, Storage's description and the held-out check's control

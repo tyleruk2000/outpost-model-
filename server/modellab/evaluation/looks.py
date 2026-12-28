@@ -21,10 +21,14 @@ expected answer together (`earlier_identity`, kept unchanged so its hashes are f
 version 1 file is read with its counts and tuning record as `earlier` and `tuned_earlier`.
 A case's count is the larger of its entry and its earlier one (`key` gives both), so no count
 goes down. The first look that counts the case writes its entry and drops the earlier one,
-which can then never be the larger, since a case's entry only grows. The earlier tuning
-record is kept as it is, since reading it changes nothing. A case whose answer was corrected
-before this change reads what it read before (its earlier entry for the answer it has now),
-and from its next look on, the larger of that and the question's count.
+which can then never be the larger, since a case's entry only grows. An earlier entry is
+found only through the answer a case has, so before a set is changed or deleted its cases'
+earlier entries and tuning marks are moved to their questions' (`carry`, review of this
+change): an answer corrected afterwards keeps them, and nothing any case reads goes down.
+A tuning run of a case the earlier record marks moves its mark the same way. A case whose
+answer was corrected before this change, or whose set was deleted before it, reads what it
+read before (its earlier entry for the question and answer it has now), and from its next
+look on, the larger of that and the question's count.
 
 **What adds to it.** Every held-out figure the lab makes for the person (the routes'
 held-out check, `views.held_out`, the only place one is made) adds one to each held-out
@@ -258,6 +262,34 @@ class LookLedger:
             self._write(kept)
             return [kept.cases[name] for name in named]
 
+    def carry(self, keys: list[str | Key]) -> None:
+        """Move the version 1 entries of the cases named to their question's entries, before a
+        case's question or expected answer can change or its set goes (`SetStore.change`, the
+        set's deletion): an earlier entry is found only through the answer the case has, so an
+        answer corrected first would orphan it. Each count becomes the larger of the two and the
+        tuning record the union, so nothing any case reads goes down, and the file never grows.
+        Nothing to move writes nothing. A count that cannot be read carries nothing: it refuses
+        every look until the person removes it or resets the data."""
+        named = _grouped(keys)
+        with self.lock:
+            try:
+                kept = self._read()
+            except LabError:
+                return
+            changed = False
+            for name, earlier in named.items():
+                if moved := earlier & set(kept.earlier):
+                    kept.cases[name] = kept.count(name, earlier)
+                    for e in moved:
+                        del kept.earlier[e]
+                    changed = True
+                if marked := earlier & kept.tuned_earlier:
+                    kept.tuned.add(name)
+                    kept.tuned_earlier -= marked
+                    changed = True
+            if changed:
+                self._write(kept)
+
     def tuned(self, keys: list[str | Key]) -> set[str]:
         """Of the cases named, the identities of those a tuning run anywhere in this lab has
         scored (`scored_as_tuning`, or the version 1 record of it)."""
@@ -274,10 +306,19 @@ class LookLedger:
         unseen even after this set is deleted or the case edited; only the data reset forgets
         it. A record that cannot be written refuses the run (`evaluation_looks_damaged` or
         `evaluation_looks_full`), since forgetting it would let a seen case read as unseen."""
-        named = set(_grouped(keys))
+        grouped = _grouped(keys)
+        named = set(grouped)
         with self.lock:
             kept = self._read()
-            if named <= kept.tuned:
+            # A case the version 1 record holds is moved to its question's mark, not added beside it
+            # (review: a run of cases that record held would otherwise be refused at the bound).
+            moved = False
+            for name, earlier in grouped.items():
+                if marked := earlier & kept.tuned_earlier:
+                    kept.tuned.add(name)
+                    kept.tuned_earlier -= marked
+                    moved = True
+            if named <= kept.tuned and not moved:
                 return
             if len(kept.tuned | named) + len(kept.tuned_earlier) > MAX_CASES:
                 raise LabError("evaluation_looks_full", f"The lab's record of the cases tuning runs have scored "

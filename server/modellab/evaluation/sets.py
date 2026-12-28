@@ -70,9 +70,11 @@ def _whole(value: object) -> bool:
 class SetStore:
     """The kept sets, read from and written to disk each time; one lock for every change."""
 
-    def __init__(self, data_dir, scored: Callable[[str], set[str]] = lambda set_id: set()):
+    def __init__(self, data_dir, scored: Callable[[str], set[str]] = lambda set_id: set(),
+                 carry: Callable[[list[dict]], None] = lambda cases: None):
         self.data_dir = data_dir
         self.scored = scored  # the set's cases a scoring run has scored (or is scoring)
+        self.carry = carry  # the lab-wide count's version 1 entries of these cases moved on (`LookLedger.carry`)
         self.lock = threading.RLock()
 
     # ---- reading ----
@@ -241,6 +243,7 @@ class SetStore:
             if body.get("judge_prompts") is not None:
                 value["judge_prompts"] = body["judge_prompts"]
             self._parts_kept(kept, value["cases"])
+            self.carry(kept["cases"])  # before an answer can change, so no earlier count is orphaned
             return self._write(value)
 
     def _parts_kept(self, kept: dict, sent: object) -> None:

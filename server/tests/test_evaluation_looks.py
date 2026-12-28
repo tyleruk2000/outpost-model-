@@ -233,3 +233,38 @@ def test_a_damaged_earlier_file_still_refuses_the_look(tmp_path):
     with pytest.raises(LabError) as refused:
         LookLedger(tmp_path).record([key(CASE)])
     assert refused.value.code == "evaluation_looks_damaged"
+
+
+def test_carrying_moves_earlier_entries_to_the_question_and_never_lowers_a_count(tmp_path):
+    """Review: what an edit or a deletion does first, so an answer corrected afterwards keeps
+    the count and the tuning mark (`LookLedger.carry`)."""
+    a, other = CASE, {**CASE, "question": "Another question?"}
+    _write_version_1(tmp_path, {earlier_identity(a): 5, earlier_identity(other): 2}, tuned=[earlier_identity(a)])
+    ledger = LookLedger(tmp_path)
+    ledger.carry([key(a)])
+    kept = json.loads((tmp_path / "evaluation" / "looks.json").read_text())
+    assert kept["cases"] == {identity(a): 5} and kept["earlier"] == {earlier_identity(other): 2}
+    assert kept["tuned"] == [identity(a)] and kept["tuned_earlier"] == []
+    corrected = {**a, "expected": 31}
+    assert ledger.counts([key(corrected), key(other)]) == [5, 2]
+    assert ledger.tuned([key(corrected)]) == {identity(a)}
+    before = (tmp_path / "evaluation" / "looks.json").read_bytes()
+    ledger.carry([key(a), key({**CASE, "question": "Never asked?"})])  # nothing to move writes nothing
+    assert (tmp_path / "evaluation" / "looks.json").read_bytes() == before
+
+
+def test_carrying_over_a_damaged_count_moves_nothing_and_is_not_refused(tmp_path):
+    (tmp_path / "evaluation").mkdir()
+    (tmp_path / "evaluation" / "looks.json").write_bytes(b"not json")
+    LookLedger(tmp_path).carry([key(CASE)])
+    assert (tmp_path / "evaluation" / "looks.json").read_bytes() == b"not json"
+
+
+def test_a_tuning_run_of_cases_the_earlier_record_holds_starts_at_the_bound(tmp_path, monkeypatch):
+    """Review: a version 1 record at the bound named every case of the run, so the run started
+    before; it must still start (the earlier mark is moved, not added beside)."""
+    monkeypatch.setattr(looks, "MAX_CASES", 1)
+    _write_version_1(tmp_path, {}, tuned=[earlier_identity(CASE)])
+    ledger = LookLedger(tmp_path)
+    ledger.scored_as_tuning([key(CASE)])
+    assert ledger.tuned([key({**CASE, "expected": 31})]) == {identity(CASE)}
