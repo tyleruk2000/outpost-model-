@@ -6,6 +6,8 @@ random model sent as bytes, as the job does, and needs no model files.
 
 import ast
 import json
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -191,3 +193,78 @@ def test_only_the_child_sets_a_thread_count():
             if isinstance(node, ast.Attribute) and node.attr in ("set_num_threads", "set_num_interop_threads"):
                 calls.append(path.name)
     assert sorted(set(calls)) == ["worker.py"]
+
+
+# Stand-in children for the endings a real child should never reach: each writes the
+# ready byte, then misbehaves. They read their whole input first, as the real one does.
+_READ = "import os, sys\nsys.stdout.buffer.write(b'I'); sys.stdout.buffer.flush(); sys.stdin.buffer.read()\n"
+MISBEHAVING = {
+    "killed": (_READ + "os.kill(os.getpid(), 9)\n", "inference_failed"),
+    "garbage": (_READ + "sys.stdout.buffer.write(b'not json at all')\n", "inference_failed"),
+    "a list": (_READ + "sys.stdout.buffer.write(b'[1, 2]')\n", "inference_failed"),
+    "another section": (_READ + "sys.stdout.buffer.write(b'{\"section\": 6, \"result\": {}}')\n", "inference_failed"),
+    "an unknown code": (_READ + "sys.stdout.buffer.write(b'{\"error\": \"rm -rf\"}')\n", "inference_failed"),
+    "a failed exit": (_READ + "sys.stdout.buffer.write(b'{\"section\": 5, \"result\": {}}'); sys.exit(3)\n",
+                      "inference_failed"),
+    "too much": (_READ + f"sys.stdout.buffer.write(b'x' * {protocol.MAX_REPLY_BYTES + 1})\n", "inference_budget"),
+    "ended before ready": ("import sys; sys.exit(0)\n", "inference_not_started"),
+}
+
+
+@pytest.fixture
+def children(monkeypatch):
+    """Every child started in the test, by process (and group) ID."""
+    started = []
+    spawn = host.subprocess.Popen
+
+    def counted(*args, **kwargs):
+        process = spawn(*args, **kwargs)
+        started.append(process.pid)
+        return process
+
+    monkeypatch.setattr(host.subprocess, "Popen", counted)
+    return started
+
+
+def _all_gone(pids: list[int]) -> bool:
+    for pid in pids:
+        try:
+            os.killpg(pid, 0)
+        except ProcessLookupError:
+            continue
+        return False
+    return True
+
+
+@pytest.mark.parametrize("ending", sorted(MISBEHAVING))
+def test_a_child_that_misbehaves_is_a_fixed_error_and_leaves_no_process(ending, children):
+    script, code = MISBEHAVING[ending]
+    model = model_for(40)
+    sent = request(model, 5, {"prompt": ids(10, 40), "position": 2, "replacement": 1})
+    with pytest.raises(LabError) as ended:
+        host.run_section(sent, weights(model), check_stop=lambda: None, timeout=60,
+                         program=[sys.executable, "-c", script])
+    assert ended.value.code == code, ended.value.code
+    assert ended.value.message == protocol.ERRORS[code][0]  # never the child's own words
+    assert len(children) == 1 and _all_gone(children)
+
+
+@pytest.mark.parametrize("ending", ["finished", "limit", "stop"])
+def test_the_real_child_leaves_no_process_however_it_ends(ending, children):
+    model = model_for(40, "small")
+    if ending == "finished":
+        run(model, 5, {"prompt": ids(10, 40), "position": 2, "replacement": 1})
+    elif ending == "limit":
+        with pytest.raises(LabError):
+            host.run_section(_slow_section(model), weights(model), check_stop=lambda: None, timeout=0.05)
+    else:
+        calls = {"count": 0}
+
+        def check_stop():
+            calls["count"] += 1
+            if calls["count"] > 40:
+                raise FitCancelled
+
+        with pytest.raises(FitCancelled):
+            host.run_section(_slow_section(model), weights(model), check_stop=check_stop, timeout=600)
+    assert len(children) == 1 and _all_gone(children)
