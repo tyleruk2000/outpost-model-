@@ -11,7 +11,7 @@ An experiment that changes or removes a model component and measures what change
 
 ### Accepted base (for a provider)
 
-A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>), and none of them is a model the lab trains. Shown on Train → Run elsewhere.
+A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>). Of the bases the lab trains adapters for, only Mistral 7B Instruct v0.2 is among them, as `@cf/mistral/mistral-7b-instruct-v0.2-lora`; Qwen3-0.6B, GPT-2 and the lab's own GPT are not. Shown on Train → Run elsewhere. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Account ID (Cloudflare account ID)
 
@@ -723,7 +723,7 @@ A mark the operating system keeps on an open file so that only one process at a 
 
 ### Fine-tune on Workers AI (Workers AI fine-tune)
 
-Cloudflare's name for an uploaded adapter: a named record on an account that holds the two adapter files and can be named in a request to apply them. Its files cannot be changed after upload. Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "you will need to create a new fine tune and upload files again if you would like to use a new LoRA." The lab names each one `modellab-<run>-step-<n>-<export>` so it can find it again by name to delete it.
+Cloudflare's name for an uploaded adapter: a named record on an account that holds the two adapter files and can be named in a request to apply them. Its files cannot be changed after upload. Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "you will need to create a new fine tune and upload files again if you would like to use a new LoRA." The lab names each one `modellab-<run>-step-<n>-<export>` so it can find it again by name to delete it. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Fine-tuning
 
@@ -1787,7 +1787,7 @@ Reading or writing the bytes of a file in order. Storage reports sequential tran
 
 ### Serverless inference
 
-Running a model on a provider's machines per request, paying per use, without renting or managing a machine. Cloudflare's pricing page describes its own: "Our serverless model allows you to pay only for what you use without having to worry about renting, managing, or scaling GPUs" (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026). An adapter trained elsewhere can be used this way only on one of the provider's [accepted bases](#accepted-base-for-a-provider).
+Running a model on a provider's machines per request, paying per use, without renting or managing a machine. Cloudflare's pricing page describes its own: "Our serverless model allows you to pay only for what you use without having to worry about renting, managing, or scaling GPUs" (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026). An adapter trained elsewhere can be used this way only on one of the provider's [accepted bases](#accepted-base-for-a-provider). See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Sharding
 
@@ -2356,7 +2356,7 @@ A method that splits a word from left to right by taking the longest matching vo
 
 ### Workers AI (Cloudflare Workers AI)
 
-Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab connects to it only when the person presses Send to Cloudflare, Run on Workers AI or Delete it on Cloudflare, with their own account ID and token.
+Cloudflare's service that runs models on its own machines for each request sent to it, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab connects to it only when the person presses Send to Cloudflare, Run on Workers AI or Delete it on Cloudflare, with their own account ID and token. See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Workers AI neuron (neurons on Workers AI)
 
@@ -2489,7 +2489,7 @@ See [the data workflow](real-world/data-workflow.md).
 
 ### Deploy plan
 
-The list of requests a program would send to deploy something, made and shown before anything is sent: for each, the method, the address, the headers (a secret shown only as a placeholder), what the body holds and its exact size. On Train → Run elsewhere, Deploy is offered only while the plan is on screen, and the lab sends exactly that plan: its SHA-256 is checked before anything leaves. Each part of it names the quotation from Cloudflare's pages it rests on, or says it is not verified. Defined here from this repository's code (`server/modellab/remote_run/plan.py`).
+The list of requests a program would send to deploy something, made and shown before anything is sent: for each, the method, the address, the headers (a secret shown only as a placeholder), what the body holds and its exact size. On Train → Run elsewhere, Deploy is offered only while the plan is on screen, and the lab sends exactly that plan: its SHA-256 is checked before anything leaves. Each part of it names the quotation from Cloudflare's pages it rests on, or says it is not verified. Defined here from this repository's code (`server/modellab/remote_run/plan.py`). See [run an adapter elsewhere](run-an-adapter-elsewhere.md).
 
 ### Dense search
 

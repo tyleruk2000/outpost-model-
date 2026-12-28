@@ -42,6 +42,9 @@ it('draws the three steps with the measured sizes and checks, and runs nothing',
  for (const [name, anchor] of [['GGUF','gguf'],['adapters','lora-low-rank-adaptation'],['merged adapter','merged-adapter-folded-adapter'],['FP32','fp32-float32'],['F16','f16-float16-half-precision'],['Modelfile','modelfile']])
   expect(screen.getByRole('link', {name})).toHaveAttribute('href', '/guides/glossary#'+anchor);
  expect(screen.getByRole('link', {name:'Storage'})).toHaveAttribute('href', '/storage');
+ expect(screen.getByRole('link', {name:'Train, Run elsewhere'})).toHaveAttribute('href', '/train/run-elsewhere');
+ expect(screen.getByText(/Workers AI does not offer Qwen3-0.6B, so it cannot apply an adapter trained on it/)).toBeVisible();
+ expect(screen.getByRole('link', {name:'Read the guide to running an adapter elsewhere'})).toHaveAttribute('href', '/guides/run-an-adapter-elsewhere');
  expect(writes()).toEqual([]);
 });
 

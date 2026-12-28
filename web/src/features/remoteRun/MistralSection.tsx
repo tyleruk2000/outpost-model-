@@ -14,7 +14,7 @@ import { formatBytes, formatCount, formatNumber } from "../../components/format"
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { type MistralRun, type RemoteRunMistral, remoteRunMistralQuery, startMistralDownload } from "./api";
+import { GUIDE, type MistralRun, type RemoteRunMistral, remoteRunMistralQuery, startMistralDownload } from "./api";
 
 const GIB = 1024 ** 3;
 
@@ -144,7 +144,11 @@ export function MistralSection() {
       <h3>Saved Mistral runs</h3>
       {data.runs.runs.length === 0
         ? <Empty title="No Mistral runs yet" hint="A run appears here, and under Your saved adapters, once the training command has finished." />
-        : <ul className="run-elsewhere__saved">{data.runs.runs.map(run => <Run key={run.id} run={run} />)}</ul>}
+        : <>
+          <ul className="run-elsewhere__saved">{data.runs.runs.map(run => <Run key={run.id} run={run} />)}</ul>
+          <p>Each saved step can be exported under Export (local), below. <Link to={GUIDE}>The guide to running an adapter elsewhere</Link> follows
+            {" "}one step from here to Workers AI.</p>
+        </>}
       {data.runs.unreadable ? <p className="section__note">
         <span className="num">{formatCount(data.runs.unreadable)}</span> run {data.runs.unreadable === 1 ? "folder is" : "folders are"} not
         listed: unfinished, or not of this recipe.

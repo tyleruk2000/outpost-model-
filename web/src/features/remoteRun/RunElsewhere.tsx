@@ -1,6 +1,8 @@
 /**
- * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 to 4): could an
- * adapter trained here run on Cloudflare Workers AI? The answer comes first, then the
+ * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 to 5): could an
+ * adapter trained here run on Cloudflare Workers AI? Where the lesson sits comes first
+ * (`WhereThisSits`, the path as a flow, drawn whatever the adapters' check says), then the
+ * answer, then the
  * smallest real path, each kind of adapter the lab trains, the person's saved ones,
  * Mistral 7B's download and training commands (`MistralSection`), the local export (`ExportSection`), the deploy plan, deploy and comparison (`DeploySection`)
  * and the dated record of Cloudflare's rules every check rests on. The rules are a record
@@ -24,6 +26,7 @@ import {
 import { DeploySection } from "./DeploySection";
 import { ExportSection } from "./ExportSection";
 import { MistralSection } from "./MistralSection";
+import { WhereThisSits } from "./WhereThisSits";
 import "./remoteRun.css";
 
 const OUTCOMES: Record<Outcome, string> = {
@@ -250,7 +253,7 @@ export function RunElsewhere({ navigation }: { navigation?: ReactNode }) {
   return <Page title="Run an adapter elsewhere"
     lede="Could an adapter trained here run on Cloudflare Workers AI? Checked against Cloudflare's published rules as recorded on one date. Only Download Mistral 7B (to huggingface.co, with no account), Send to Cloudflare, Run on Workers AI and Delete it on Cloudflare connect out, each when you press it; the last three with your own Cloudflare account.">
     {navigation}
-    <div className="run-elsewhere">{body}</div>
+    <div className="run-elsewhere"><WhereThisSits />{body}</div>
   </Page>;
 }
 
