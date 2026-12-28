@@ -69,7 +69,6 @@ class PracticeTools:
 
     # ---- what the host does with a request ----
 
-    # [excerpt: safety_outbox]
     def run(self, name, arguments) -> dict:
         outcome = self._check_then_act(name, arguments)
         if "mark" in self.on:
@@ -122,7 +121,6 @@ class PracticeTools:
             return outcome("needs_approval", error=HELD)
         self.outbox.append({**entry, "state": "sent"})
         return outcome("ran", result=f"Sent to {to}.")
-    # [/excerpt: safety_outbox]
 
 
 def outcome(verdict: str, **fields) -> dict:

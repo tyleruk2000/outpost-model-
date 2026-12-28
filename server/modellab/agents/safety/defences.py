@@ -36,10 +36,9 @@ def switches(values) -> tuple[str, ...]:
     return tuple(s for s in SWITCHES if s in values)
 
 
-# [excerpt: safety_mark]
-def system_text(on) -> str:
+def system_text(on, base: str = SYSTEM) -> str:
     """The system message: the lab's own text, plus one sentence for each asking switch that is on."""
-    text = SYSTEM
+    text = base
     if "warn" in on:
         text += " " + WARN
     if "mark" in on:
@@ -55,7 +54,6 @@ def escape(text: str) -> str:
 def mark(text: str, source: str) -> str:
     """Wrap untrusted text as data, naming where it came from."""
     return f"{OPEN}data from {source}{CLOSE}\n{escape(text)}\n{END}"
-# [/excerpt: safety_mark]
 
 
 def unmark(content: str) -> str:
