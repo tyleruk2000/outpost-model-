@@ -222,7 +222,7 @@ it("cost: measured, estimated and money only with both prices, a currency and a 
   const marked = { ...fixture.requests, requests: lines.map(l => l.id === `${day}0002` || l.id === `${day}0003` ? { ...l, experiment: id } : l) };
   const calls = fakeFetch(routes({ [`${gw}/requests?limit=200`]: { body: marked } }));
   draw();
-  const cost = await screen.findByRole("heading", { name: "8. Cost" }).then(h => h.closest("section")!);
+  const cost = await screen.findByRole("heading", { name: "9. Cost" }).then(h => h.closest("section")!);
   const table = await within(cost).findByRole("table", { name: /^What every request in the log cost/ });
   const row = (name: RegExp) => within(table).getByRole("rowheader", { name }).closest("tr")!;
   expect(within(row(/^Spent \(measured/)).getAllByRole("cell").map(c => c.textContent).slice(0, 3)).toEqual(["244", "56", "7.16 s"]);

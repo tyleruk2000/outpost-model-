@@ -114,7 +114,7 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   await page.goto("/agents/gateway");
   await expect(page.getByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "7. The request log" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "8. The request log" })).toBeVisible();
   await expect(page.getByText("Nothing sent from this tab yet")).toBeVisible();
   await expect(page.getByText("No requests yet: send one").or(page.getByRole("table", { name: /^The request log, newest first/ }))).toBeVisible();
   // Opening the tab sends nothing but GETs, and nothing polls: no request at all while it sits open.

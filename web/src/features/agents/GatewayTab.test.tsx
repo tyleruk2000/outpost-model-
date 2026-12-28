@@ -72,8 +72,8 @@ it("opens with GET requests only, no chat sent, every empty state, the drawing's
   expect(await screen.findByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
   expect(screen.getByRole("link", { name: "A gateway" })).toHaveAttribute("aria-current", "page");
   expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent).filter(t => /^\d+\. /.test(t ?? ""))).toEqual([
-    "1. Connect to the local model", "2. What a gateway is for", "3. The gateway’s settings", "4. Send one request", "5. Experiments", "6. What counts as the same", "7. The request log", "8. Cost",
-    "9. Try it from a terminal"]);
+    "1. Connect to the local model", "2. What a gateway is for", "3. The gateway’s settings", "4. Send one request", "5. Experiments", "6. Measured on a busy computer", "7. What counts as the same", "8. The request log", "9. Cost",
+    "10. The same idea elsewhere", "11. Try it from a terminal"]);
   expect(await screen.findByText("No requests yet: send one")).toBeVisible();
   expect(screen.getByText("Nothing sent from this tab yet")).toBeVisible();
   expect(screen.getByText(/Press Connect to choose the models/)).toBeVisible();
@@ -306,7 +306,7 @@ it("names damaged records, keeps showing the rest, and offers Delete the gateway
 it("gives a curl command with the JSON content type, its own caller, curl's time, and says who can reach the door", async () => {
   fakeFetch(routes());
   draw();
-  const terminal = await screen.findByRole("heading", { name: "9. Try it from a terminal" }).then(h => h.closest("section")!);
+  const terminal = await screen.findByRole("heading", { name: "11. Try it from a terminal" }).then(h => h.closest("section")!);
   const command = curlCommand("http://127.0.0.1:8321", routed);
   expect(command).toContain("-H 'content-type: application/json'");
   expect(command).toContain("-H 'x-gateway-caller: my-script'");
