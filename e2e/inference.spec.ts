@@ -112,3 +112,75 @@ test("measures sections 3, 2 and 5 of a small GPT, steps through one token's jou
   await expect(saved.getByRole("link", { name: "Inside a reply", exact: true })).toHaveAttribute("href", "/inference");
   expect(errors).toEqual([]);
 });
+
+// Sections 6 to 9 (lab-asr.3 phase 6) on a second small GPT, context 64, trained on record
+// cards and their replies so its character vocabulary can write the lesson's record shape.
+// Each section is measured with small settings so the run stays within minutes.
+const NAMES = ["Ada", "Bo", "Cy", "Dee", "Eve", "Finn", "Gus", "Hal", "Ida", "Jo", "Kit", "Lin", "Max", "Ned", "Oona",
+  "Pat", "Quin", "Rosa", "Sam", "Tia", "Uma", "Vic", "Wen", "Xan", "Yuri", "Zoe"];
+const CARDS = NAMES.flatMap((name, index) => [index, index * 37 + 5].map(count =>
+  `Name: ${name}. Count: ${count}.\nJSON: {"name":"${name}","count":${count}}\n`)).join("");
+
+test("measures sections 6, 8 and 9 of a small GPT, reads one distribution for section 7, and fits 390 px", async ({ page, request, baseURL }) => {
+  test.setTimeout(2_400_000);
+  const dataset = await createDataset(request, { name: "Record cards", private: false,
+    sources: [{ type: "text", title: "Cards", text: CARDS.repeat(2) }, { type: "text", title: "More cards", text: CARDS }] });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
+    dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 32, block_size: 64,
+    batch_size: 8, dropout: 0, steps: 40, learning_rate: 3e-2, warmup_steps: 10, weight_decay: 0.1, grad_clip: 1,
+    seed: 92, sampling: "random", sample_prompt: "\n", eval_interval: 40, checkpoint_interval: 40, snapshot_interval: 0, save_initial: false,
+  });
+  await waitForRun(request, run.id, { timeout: 180_000 });
+
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", route => new URL(route.request().url()).origin === new URL(baseURL!).origin ? route.continue() : route.abort());
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/inference?run=${run.id}&step=40`);
+  const main = page.getByRole("main");
+  await expect(main.getByText(/^2 layers, 2 heads, 32 wide, context 64/)).toBeVisible({ timeout: 30_000 });
+
+  // Section 7: nothing is read until asked; then the three settings and their steps.
+  const seven = main.getByRole("region", { name: /^7\. / });
+  await expect(seven.getByText(/^Nothing read yet/)).toBeVisible();
+  await seven.getByRole("button", { name: "Read the next-token scores", exact: true }).press("Enter");
+  await expect(seven.getByRole("table", { name: /^The same scores under three settings/ })).toBeVisible({ timeout: 60_000 });
+  await seven.getByRole("button", { name: "Setting B", exact: true }).press("Enter");
+  await expect(seven.getByRole("region", { name: "Setting B, step by step", exact: true })).toBeVisible();
+
+  // Section 6, small: batches of 1, 2 and 4, short prompts and replies, uneven prompts.
+  const sixRegion = main.getByRole("region", { name: /^6\. / });
+  for (const size of ["8", "16"]) await sixRegion.getByRole("checkbox", { name: size, exact: true }).uncheck();
+  await sixRegion.getByRole("spinbutton", { name: "Prompt length", exact: true }).fill("8");
+  await sixRegion.getByRole("spinbutton", { name: "Reply length", exact: true }).fill("8");
+  await sixRegion.getByRole("checkbox", { name: "Uneven prompt lengths", exact: true }).check();
+  const six = await measure(page, 6);
+  await expect(six.getByText(/^Batch of 4: /).first()).toBeVisible();
+  await expect(six.getByText(/^Batch of 1: one prompt is the same work both ways/)).toBeVisible();
+  await expect(six.getByRole("list", { name: "Work no reply reads, batch of 4", exact: true })).toBeVisible();
+  expect((await main.textContent())!.toLowerCase()).not.toContain("identical");
+  await fits(page, "sections 6 and 7");
+
+  // Section 8, small: four seeds, short replies.
+  const eightRegion = main.getByRole("region", { name: /^8\. / });
+  await eightRegion.getByRole("spinbutton", { name: "Seeds", exact: true }).fill("4");
+  await eightRegion.getByRole("spinbutton", { name: "Reply length", exact: true }).fill("12");
+  const eight = await measure(page, 8);
+  await expect(eight.getByRole("table", { name: /^Each setting’s measures/ })).toBeVisible();
+  await expect(eight.getByText(/^Distinct-2/).first()).toBeVisible();
+
+  // Section 9, small: four record cards each way.
+  const nineRegion = main.getByRole("region", { name: /^9\. / });
+  await nineRegion.getByRole("spinbutton", { name: "Replies each way", exact: true }).fill("4");
+  const nine = await measure(page, 9);
+  await expect(nine.getByRole("heading", { name: "Forced", exact: true })).toBeVisible();
+  // A forced reply always fits the grammar; whether its values are right is the model's.
+  await expect(nine.getByRole("heading", { name: "Forced", exact: true }).locator("..")).toContainText("Valid for this lesson’s grammar: 4 of 4");
+  expect(await main.textContent()).not.toMatch(/valid JSON/i);
+  const step = nine.getByRole("spinbutton", { name: "Step of the reply", exact: true });
+  await nine.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  await expect(step).toHaveValue("1");
+  await fits(page, "sections 6, 8 and 9 measured");
+  expect(errors).toEqual([]);
+});
