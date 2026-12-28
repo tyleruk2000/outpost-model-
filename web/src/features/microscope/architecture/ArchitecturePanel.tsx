@@ -141,6 +141,9 @@ function Component({ node, pair, base, build, actions }: {
           }
         }}>Inspect this component with a prompt</Link></p>}
       {example && examplePath && <p><Link to={examplePath}>{exploreLabels[example]}</Link>. Explore reads the currently available file for step {step} independently.</p>}
+      {!address.has("reply") && /^block-\d+$/.test(node.id) && node.state === "active" &&
+        <p>To test whether an answer depends on what this layer writes, copy its vectors from one prompt’s run into another’s on{" "}
+          <Link to={`/intervene?${new URLSearchParams({ run: runId, step: String(step) })}`}>Swap one activation</Link>.</p>}
       {node.children.length > 0 && <div className="architecture-components architecture-components--nested">
         {node.children.map(child => <Component key={child.id} base={base} node={child} pair={pair} build={build} actions={actions} />)}
       </div>}
