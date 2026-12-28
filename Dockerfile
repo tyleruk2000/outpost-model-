@@ -21,7 +21,7 @@ COPY server/modellab ./server/modellab
 COPY server/tests/test_kinds.py server/tests/test_examples.py server/tests/test_recorder_proxy.py \
      server/tests/test_knowledge_example.py server/tests/test_changed_note_experiment.py ./server/tests/
 # `pnpm build` type-checks the web's tests too, and one reads this fixture.
-COPY server/tests/fixtures/course_run_choice.json ./server/tests/fixtures/
+COPY server/tests/fixtures/course_run_choice.json server/tests/fixtures/evaluation_spike_endings.json ./server/tests/fixtures/
 COPY web ./web
 RUN pnpm --dir web build
 
