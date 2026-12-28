@@ -547,7 +547,10 @@ review (records in the ledger):
   device") on every screen, while network mode and "Server not answering" stay in view;
   the desktop header is unchanged. The Tiny laboratory keeps its reading mode
   (`?mode=explore` or `inspect`) and `?position=N` in the address, with no request on
-  switching and no new history entry. `docs/adding-a-model-kind.md`'s excerpts are
+  switching and no new history entry. The Model microscope keeps its reading mode
+  (`?mode=learn`, `explore` or `inspect`, left out when it is the default: Learn for the
+  stages, Inspect for a view) beside the stage (`?panel=`) in the same way, and Learn
+  has **Previous stage** and **Next stage** through the nine stages in order. `docs/adding-a-model-kind.md`'s excerpts are
   compared with the source by a test, practice scripts are saved in `$practice` outside
   the checkout, and the chat tuning guide exports `MODELLAB_QWEN3_SOURCE`. Left as
   notes: at Follow stages 11 and 12 the prediction readout's empty text still says "or

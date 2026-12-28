@@ -22,8 +22,11 @@ import { RUN_STATUS_LABELS, shortId } from "../../api/runQueries";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";
-import { microscopeSearch, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";
+import { defaultMode, microscopeSearch, readMicroscopeRoute, type AddressMode, type MicroscopeRoute, type StageId } from "./paths";
 import { ReadingModes, type ReadingMode } from "../learning";
+
+const modeNames: Record<AddressMode, ReadingMode> = { learn: "Learn", explore: "Explore", inspect: "Inspect" };
+const addressModes: Record<ReadingMode, AddressMode> = { Learn: "learn", Explore: "explore", Inspect: "inspect" };
 import { MicroscopeViewIndex } from "./ViewIndex";
 import { SavedModelLesson } from "./SavedModelLesson";
 import { ProcessDiagram, StageConnections } from "./ProcessDiagram";
@@ -52,7 +55,7 @@ const TITLE = "Model microscope";
 // view below): Learn and Explore explain; Inspect also opens the view chosen above.
 const MODES_INTRO = "Three ways to read the same save. Switching changes only what is explained and shown; nothing is run again.";
 const MODE_WORDS = {
-  Learn: "The idea first: what the chosen stage does and why, drawn with this save's own sizes, with a link to a real training example.",
+  Learn: "The idea first: what the chosen stage does and why, drawn with this save's own sizes, then on to the next stage in order, with a link to a real training example.",
   Explore: <>How the parts connect: what goes into the chosen stage and what comes out, through this model's layers and <GlossaryTerm term="Attention heads">heads</GlossaryTerm>.</>,
   Inspect: "The exact saved numbers: the save's identity and settings, and the detailed view chosen above. Anything not recorded says so.",
 } as const;
@@ -246,6 +249,9 @@ interface SelectedProps {
   comparisonUnavailable: boolean;
   stage: StageId;
   view: MicroscopeRoute["view"];
+  /** The reading mode the address names, if any, and how to change it (absent for a recorded Chat point). */
+  mode?: AddressMode;
+  onMode?: (mode: AddressMode) => void;
   requestedTensor?: string;
   requestedTensorRow?: TensorRowLink;
   onClearTensorRow: () => void;
@@ -274,7 +280,7 @@ function PanelReady() {
   return null;
 }
 
-function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
+function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice, comparisonUnavailable, stage, view, mode, onMode, requestedTensor,
   requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal, entry, frameNavigation,
   move, manualStep, moveCompare, manualCompare, reopenSelection, comparisonMatches, recorded, authorise, saveTools }: SelectedProps & {
   confirmed: boolean;
@@ -282,11 +288,22 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   recorded?: ChatHandoff;
   authorise?: () => boolean;
 }) {
-  const [readingChoice, setReadingChoice] = useState<{view:typeof view;mode:ReadingMode}>();
   const saveToolsId = useId();
   const saveToolsOpen = saveTools?.open ?? true;
   const setSaveToolsOpen = saveTools?.setOpen ?? (() => undefined);
-  const readingMode = readingChoice && readingChoice.view === view ? readingChoice.mode : view ? "Inspect" : "Learn";
+  // The mode is in the address (?mode=), beside the stage (?panel=) that is the reading's
+  // position, so a reload or a shared link reopens the same reading. With none named, the
+  // stages open in Learn and a view in Inspect, as before the mode was kept there.
+  const readingMode = modeNames[mode ?? defaultMode(view)];
+  // "Show the saved architecture map" goes away once Inspect shows the map, so focus moves
+  // to what it revealed rather than being lost with the button. A mode button keeps focus.
+  const revealView = useRef(false);
+  const shownView = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!revealView.current || readingMode !== "Inspect") return;
+    revealView.current = false;
+    shownView.current?.focus();
+  }, [readingMode]);
   const [panelState, setPanelState] = useState<{ id: string; status: PlaybackReadiness }>();
   const [projectionFrames, setProjectionFrames] = useState<readonly PlaybackFrame[]>();
   const managedProtection = useQuery(systemQuery).data?.saved_source_protection === true;
@@ -607,18 +624,18 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       <ObservationError error={comparisonResult.error} step={compare} retry={verifyAgain} reopen={reopen} />
     </>}
     {!recorded && canInspectSave && <>
-      <ReadingModes mode={readingMode} change={mode=>{playback.pause();setReadingChoice({view,mode});}}
+      <ReadingModes mode={readingMode} change={next=>{playback.pause();onMode?.(addressModes[next]);}}
         intro={MODES_INTRO} purposes={MODE_WORDS} />
-      <SavedModelLesson manifest={primary.manifest} comparison={comparison?.manifest} mode={readingMode} stage={stage}
+      <SavedModelLesson manifest={primary.manifest} comparison={comparison?.manifest} mode={readingMode} stage={stage} onStage={onStage}
         prompt={promptDraft.current && promptDraft.current.expires > Date.now() &&
           promptDraft.current.observation?.source === JSON.stringify([selection?.primary,selection?.comparison])
           ? promptDraft.current.observation.value : undefined}/>
       {view === "architecture" && readingMode !== "Inspect" && <p><button className="button" type="button" data-no-explain="view"
-        onClick={() => setReadingChoice({ view, mode: "Inspect" })}>Show the saved architecture map</button></p>}
+        onClick={() => { revealView.current = true; onMode?.("inspect"); }}>Show the saved architecture map</button></p>}
     </>}
     {!recorded && view && canInspectSave && <StageConnections stage={stage} manifest={primary.manifest}
       positions={retainedPositions} />}
-    <div hidden={!recorded && !!view && readingMode !== "Inspect"}>
+    <div hidden={!recorded && !!view && readingMode !== "Inspect"} ref={shownView} tabIndex={-1} data-shown-view={view}>
     {view === undefined
       ? <>
         <ProcessDiagram stage={stage} onChange={onStage} manifest={primary?.manifest} run={run}
@@ -828,6 +845,10 @@ function SavedMicroscope() {
   // read while an earlier one (say from a quick key press) is still running.
   const onStage = (panel: StageId) => setSearch(microscopeSearch({ ...selection, panel }),
     { state: { ...location.state, savedFrame: frameNavigation ?? { entry } } });
+  // A mode is another way to read the same verified save: it keeps this entry's frame, as a
+  // stage does, and replaces the entry rather than adding one, as the Tiny laboratory's does.
+  const onMode = (mode: AddressMode) => setSearch(microscopeSearch({ ...selection, mode }),
+    { replace: true, state: { ...location.state, savedFrame: frameNavigation ?? { entry } } });
   const moveStep = (next: number, options?: NavigationOptions) =>
     change({ ...selection, step: next, format: next === step ? selection.format : undefined }, options);
   function openTensorRow(source: EmbeddingSource, row: number) {
@@ -858,7 +879,8 @@ function SavedMicroscope() {
             if (manualCompare.current) manualCompare.current(next);
             else change({ ...selection, compare: next });
           }} />}
-        <MicroscopeViewIndex view={view} searchFor={target => microscopeSearch({ ...selection, view: target }).toString()} />
+        {/* A view opens in its own mode (Inspect for a view, Learn for the stages), as it did before the mode was kept. */}
+        <MicroscopeViewIndex view={view} searchFor={target => microscopeSearch({ ...selection, view: target, mode: undefined }).toString()} />
         <p className="microscope-here" aria-live="polite">
           You are in <strong>{view ? viewLabels[view] : "Model stages"}</strong>
           {run && typeof step === "number" && steps.includes(step) ? <> for run <code>{shortId(run.id)}</code> at saved step {step}</> : null}.
@@ -868,7 +890,8 @@ function SavedMicroscope() {
           {comparisonUnavailable && <Empty title="Requested comparison unavailable"
             hint="Clear this comparison, or choose another saved step when one is available." />}
           {pins ? <SelectedWorkspace key={run.id} run={run} step={step} pinnedFormat={pinnedFormat} compare={canCompare ? compare : undefined} comparisonChoice={compare}
-            comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
+            comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} mode={requested.mode} onMode={onMode}
+            requestedTensor={requested.tensor}
             onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
             openTensorRow={openTensorRow} entry={entry} frameNavigation={frameNavigation} comparisonMatches={comparisonMatches}
             manualStep={manualStep} move={moveStep} manualCompare={manualCompare}

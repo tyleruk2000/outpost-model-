@@ -4,6 +4,11 @@ export const stageIds = ["text", "tokeniser", "ids", "embeddings", "layers", "pr
 export type StageId = typeof stageIds[number];
 export const microscopeViews = ["architecture", "tensors", "targets", "token-frequencies", "embeddings", "debugger", "prompt", "metrics"] as const;
 type MicroscopeView = typeof microscopeViews[number];
+/** The three ways to read a save (`ReadingModes`), as the address spells them. */
+export const readingModes = ["learn", "explore", "inspect"] as const;
+export type AddressMode = typeof readingModes[number];
+/** The mode a reading opens in when the address names none: the stages in Learn, a view in Inspect. */
+export const defaultMode = (view: MicroscopeView | undefined): AddressMode => view ? "inspect" : "learn";
 const tensorName = /^[a-z][a-z0-9_.]{0,79}$/;
 
 type RequestedStep = number | "invalid";
@@ -15,6 +20,8 @@ export interface MicroscopeRoute {
   panel?: StageId;
   view?: MicroscopeView;
   tensor?: string;
+  /** How the save is read. The address leaves out the view's own default (`defaultMode`). */
+  mode?: AddressMode;
 }
 
 function readStep(search: URLSearchParams, field: "step" | "compare"): RequestedStep | undefined {
@@ -40,11 +47,14 @@ export function readMicroscopeRoute(search: URLSearchParams): MicroscopeRoute {
   const view = views.length === 1 ? microscopeViews.find(value => value === views[0]) : undefined;
   const tensors = search.getAll("tensor");
   const tensor = view === "tensors" && tensors.length === 1 && tensorName.test(tensors[0] ?? "") ? tensors[0] : undefined;
-  return { runId, step: readStep(search, "step"), format: readSavedModelFormat(search), compare: readStep(search, "compare"), panel, view, tensor };
+  const modes = search.getAll("mode");
+  const mode = modes.length === 1 ? readingModes.find(value => value === modes[0]) : undefined;
+  return { runId, step: readStep(search, "step"), format: readSavedModelFormat(search), compare: readStep(search, "compare"), panel, view, tensor,
+    mode: mode === defaultMode(view) ? undefined : mode };
 }
 
 /** A recorded reply uses an opaque key for A. Ordinary selection uses saved-step choices. */
-export function microscopeSearch({ runId, step, format, compare, panel, view, tensor, reply }: MicroscopeRoute & {
+export function microscopeSearch({ runId, step, format, compare, panel, view, tensor, mode, reply }: MicroscopeRoute & {
   reply?: string | null;
 }): URLSearchParams {
   const search = new URLSearchParams();
@@ -57,11 +67,12 @@ export function microscopeSearch({ runId, step, format, compare, panel, view, te
   if (panel) search.set("panel", panel);
   if (view) search.set("view", view);
   if (view === "tensors" && tensor && tensorName.test(tensor)) search.set("tensor", tensor);
+  if (!reply && mode && readingModes.includes(mode) && mode !== defaultMode(view)) search.set("mode", mode);
   return search;
 }
 
 /** Every parameter a microscope address may hold; `microscopeSearch` writes no others. */
-const addressKeys = new Set(["reply", "run", "step", "compare", "format", "panel", "view", "tensor"]);
+const addressKeys = new Set(["reply", "run", "step", "compare", "format", "panel", "view", "tensor", "mode"]);
 
 /**
  * The address without anything else (an old link's prompt, token IDs or consent), or

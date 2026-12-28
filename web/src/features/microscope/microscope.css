@@ -517,3 +517,28 @@
 .microscope-save-tools__body {
   display: contents;
 }
+
+/* Learn's previous and next stage: wraps to two rows on a phone or in large text. */
+.microscope-stage-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.microscope-stage-order p {
+  margin: 0;
+}
+
+.microscope-stage-order__moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.microscope-stage-order__moves .button {
+  max-width: 100%;
+  white-space: normal;
+}

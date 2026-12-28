@@ -1201,6 +1201,128 @@ it("presents the same verified save in all reading modes without another model-s
   expect(screen.getByRole("link",{name:/open a verified training example/i})).toHaveAttribute("href",`/learn/follow?run=${id}&step=3&format=snapshot`);
 });
 
+describe("the reading mode in the address", () => {
+  const modeOf = (router: ReturnType<typeof setup>["router"]) => new URLSearchParams(router.state.location.search).get("mode");
+  const pressed = (name: string) => screen.getByRole("button", { name, pressed: true });
+
+  it("writes the mode beside the stage, sends no request on switching, and keeps the stage and focus", async () => {
+    const user = userEvent.setup();
+    const { router, fetch } = setup(`${route}&step=3&panel=embeddings`, [run()]);
+    await screen.findByRole("heading", { name: /saved step 3/i });
+    const reads = fetch.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Explore" }));
+    await waitFor(() => expect(modeOf(router)).toBe("explore"));
+    expect(new URLSearchParams(router.state.location.search).get("panel")).toBe("embeddings");
+    expect(screen.getByRole("heading", { name: "Embeddings in this model" })).toBeVisible();
+    expect(pressed("Explore")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Inspect" }));
+    await waitFor(() => expect(modeOf(router)).toBe("inspect"));
+    expect(pressed("Inspect")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Learn" }));
+    // Learn is what a stage opens in, so the address leaves it out, as an older link does.
+    await waitFor(() => expect(modeOf(router)).toBeNull());
+    expect(pressed("Learn")).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Embeddings" })).toHaveAttribute("aria-selected", "true");
+    expect(fetch.mock.calls.length).toBe(reads);
+    // A mode switch replaces this history entry rather than adding one, as the Tiny laboratory's does.
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("reopens the mode the address names, and an unknown one as the view's own", async () => {
+    const { router, fetch } = setup(`${route}&step=3&panel=loss&mode=explore`, [run()]);
+    expect(await screen.findByRole("heading", { name: "Loss in this model" })).toBeVisible();
+    expect(pressed("Explore")).toBeVisible();
+    expect(fetch.mock.calls.filter(([url]) => String(url).endsWith("/model-state"))).toHaveLength(1);
+    expect(modeOf(router)).toBe("explore");
+    const second = setup(`${route}&step=3&mode=sideways`, [run()]);
+    await waitFor(() => expect(modeOf(second.router)).toBeNull());
+    expect(screen.getAllByRole("button", { name: "Learn", pressed: true }).at(-1)).toBeVisible();
+  });
+
+  it("opens a view in Inspect, as before, whatever mode the stages were read in", async () => {
+    const user = userEvent.setup();
+    const { router } = setup(`${route}&step=3&mode=explore`, [run()]);
+    await screen.findByRole("heading", { name: /in this model/ });
+    await user.click(within(screen.getByRole("navigation", { name: "Microscope views" })).getByRole("link", { name: "Training measurements" }));
+    await waitFor(() => expect(new URLSearchParams(router.state.location.search).get("view")).toBe("metrics"));
+    expect(modeOf(router)).toBeNull();
+    expect(await screen.findByRole("button", { name: "Inspect", pressed: true })).toBeVisible();
+  });
+
+  it("keeps a view's chosen mode in the address and leaves the view's panel in place", async () => {
+    const user = userEvent.setup();
+    const { router, fetch } = setup(`${route}&step=3&view=metrics`, [run()]);
+    expect(await screen.findByRole("button", { name: "Inspect", pressed: true })).toBeVisible();
+    const reads = fetch.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Learn" }));
+    await waitFor(() => expect(modeOf(router)).toBe("learn"));
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBe("metrics");
+    await user.click(screen.getByRole("button", { name: "Inspect" }));
+    await waitFor(() => expect(modeOf(router)).toBeNull());
+    expect(fetch.mock.calls.length).toBe(reads);
+  });
+
+  it("moves focus to the architecture map that Show the saved architecture map reveals, and keeps Inspect in the address", async () => {
+    const user = userEvent.setup();
+    const { router } = setup(`${route}&step=3&view=architecture&mode=explore`, [run()], undefined,
+      { [`POST /api/runs/${id}/model-state/catalogue`]: { body: catalogueFixture() } });
+    const show = await screen.findByRole("button", { name: "Show the saved architecture map" });
+    await user.click(show);
+    await waitFor(() => expect(modeOf(router)).toBeNull());
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-shown-view", "architecture"));
+    expect(document.activeElement).toBeVisible();
+  });
+
+  it("shows loading, error and empty states whatever mode the address names", async () => {
+    const reply = pending();
+    setup(`${route}&step=3&mode=inspect`, [run()], () => reply.reply);
+    expect(await screen.findByText(/Checking selected saved step/)).toBeVisible();
+    expect(screen.queryByRole("group", { name: "How to read this model" })).toBeNull();
+    await act(() => reply.resolve(refusal("checkpoint_changed", "Saved revision replaced")));
+    expect(await screen.findByText(/Saved revision replaced/)).toBeVisible();
+    expect(screen.queryByRole("group", { name: "How to read this model" })).toBeNull();
+  });
+
+  it("shows the empty state with a mode in the address and no runs", async () => {
+    setup("/microscope?mode=explore", []);
+    expect(await screen.findByRole("heading", { name: "No saved model yet" })).toBeVisible();
+  });
+});
+
+describe("Learn leads through the stages in order", () => {
+  it("moves to the next and previous stage, keeps it in the address, keeps focus and sends no request", async () => {
+    const user = userEvent.setup();
+    const { router, fetch } = setup(`${route}&step=3`, [run()]);
+    await screen.findByRole("heading", { name: /saved step 3/i });
+    const reads = fetch.mock.calls.length;
+    const reading = screen.getByRole("navigation", { name: "Stages in order" });
+    expect(reading).toHaveTextContent("Stage 1 of 9: Saved text");
+    const back = within(reading).getByRole("button", { name: "Previous stage" });
+    expect(back).toHaveAttribute("aria-disabled", "true");
+    await user.click(back);
+    expect(new URLSearchParams(router.state.location.search).get("panel")).toBeNull();
+    const next = within(reading).getByRole("button", { name: "Next stage: Tokeniser" });
+    await user.click(next);
+    await waitFor(() => expect(new URLSearchParams(router.state.location.search).get("panel")).toBe("tokeniser"));
+    expect(reading).toHaveTextContent("Stage 2 of 9: Tokeniser");
+    expect(within(reading).getByRole("button", { name: "Next stage: Token IDs" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(new URLSearchParams(router.state.location.search).get("panel")).toBe("ids"));
+    await user.click(within(reading).getByRole("button", { name: "Previous stage: Tokeniser" }));
+    await waitFor(() => expect(new URLSearchParams(router.state.location.search).get("panel")).toBe("tokeniser"));
+    expect(within(reading).getByRole("button", { name: "Previous stage: Saved text" })).toHaveFocus();
+    expect(fetch.mock.calls.length).toBe(reads);
+  });
+
+  it("is in Learn only", async () => {
+    const user = userEvent.setup();
+    setup(`${route}&step=3`, [run()]);
+    await screen.findByRole("navigation", { name: "Stages in order" });
+    await user.click(screen.getByRole("button", { name: "Explore" }));
+    expect(screen.queryByRole("navigation", { name: "Stages in order" })).toBeNull();
+  });
+});
+
 it("keeps playing an explicitly pinned snapshot when a full save also occupies that step", async () => {
   const user = userEvent.setup();
   const requests: Array<ReturnType<typeof body> & { format?: string }> = [];
