@@ -35,7 +35,7 @@ export const agentsSafetyEntries = {
   "agents.safety.seed": {
     kind: "setting",
     label: "Seed",
-    short: "The seed sent to Ollama in every call of the run; the same seed with the same request bytes gave the same reply in the pilots.",
+    short: "The seed sent to Ollama in every call of the run; in the pilots (28 December 2026, qwen3:1.7b and qwen3:0.6b) the same seed with the same first request bytes gave the same first reply in 119 of 120 groups.",
     up: "A different seed: another draw from the model's own sampling.",
     down: "Another draw too: a seed is a name for a draw, not an amount.",
     defaultValue: "1",
