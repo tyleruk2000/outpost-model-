@@ -65,7 +65,7 @@ function AttemptRows({ rows, label }: { rows: SummaryRow[]; label: string }) {
     return left < 0 ? "Not worked out: Ollama reported more time than the attempt took" : ms(left);
   };
   return <TableScroll label={label}>
-    <table className="data-table teaching-table ag-table">
+    <table className="data-table teaching-table ag-table ag-gw-wider">
       <caption>{label}: times measured by the gateway, counts and durations reported by Ollama</caption>
       <thead><tr><th scope="col">Request</th><th scope="col">What it sent</th><th scope="col">Attempt</th><th scope="col">Model</th><th scope="col">Limit</th>
         <th scope="col">Ended at</th><th scope="col">How it ended</th><th scope="col">Tokens read</th><th scope="col">Tokens written</th>
@@ -92,7 +92,7 @@ function CacheView({ record }: { record: ExperimentRecord }) {
     <p>The worked example was sent five times, one after another, as caller experiment (which takes no permit, so the limit cannot hide what this
       measures). {record.removed_first ? "Its kept reply was removed first, so the first was a miss." : "No reply was kept for it, so the first was a miss."}</p>
     <TableScroll label="The cache experiment’s requests">
-      <table className="data-table teaching-table ag-table">
+      <table className="data-table teaching-table ag-table ag-gw-wide">
         <caption>The cache experiment’s requests, in the order sent: times measured in the lab’s server</caption>
         <thead><tr><th scope="col">Request</th><th scope="col">What it sent</th><th scope="col">Cache</th><th scope="col">Outcome</th>
           <th scope="col">In the gateway</th><th scope="col">Cache lookup</th><th scope="col">Code check</th></tr></thead>
@@ -152,7 +152,7 @@ function BurstView({ record }: { record: ExperimentRecord }) {
       <strong>{formatCount(s.admitted ?? 0)} let through, {formatCount(s.limited ?? 0)} refused</strong> with 429 and a Retry-After time (counted from
       the log).</p>
     <TableScroll label="The burst’s requests">
-      <table className="data-table teaching-table ag-table">
+      <table className="data-table teaching-table ag-table ag-gw-wide">
         <caption>The burst’s requests, in the order they arrived: times measured in the lab’s server</caption>
         <thead><tr><th scope="col">Question</th><th scope="col">Request</th><th scope="col">Arrived at</th><th scope="col">Permits before, after</th>
           <th scope="col">Outcome</th><th scope="col">Retry-After</th><th scope="col">In the gateway</th><th scope="col">The attempt</th><th scope="col">Code check</th></tr></thead>
@@ -356,7 +356,7 @@ export function GatewayExperiments({ gateway, connection, agents }: { gateway: G
             : <ExperimentView key={shown.data.id} record={shown.data} />}
     </div>
     {list.data && list.data.experiments.length > 0 && <TableScroll label="The kept experiments">
-      <table className="data-table teaching-table ag-table">
+      <table className="data-table teaching-table ag-table ag-gw-wide">
         <caption>The kept experiments, newest first (at most {formatCount(gateway.limits.experiments_kept)})</caption>
         <thead><tr><th scope="col">Experiment</th><th scope="col">Started</th><th scope="col">Chosen</th><th scope="col">State</th><th scope="col">Requests</th><th scope="col">Show</th></tr></thead>
         <tbody>{list.data.experiments.map(e => <tr key={e.id} aria-selected={e.id === shownId}>

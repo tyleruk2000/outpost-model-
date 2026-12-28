@@ -70,7 +70,7 @@ export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
         : !all.length ? <Empty title="No requests yet: nothing has been spent" hint="Send one request or start an experiment above; its tokens and model time are added up here." />
           : <>
             <TableScroll label="What the requests cost">
-              <table className="data-table teaching-table ag-table">
+              <table className="data-table teaching-table ag-table ag-gw-wide">
                 <caption>What {chosen === ALL ? "every request in the log" : chosen === OUTSIDE ? "the requests not sent by an experiment" : `experiment ${chosen}’s requests`} cost
                   ({formatCount(spent.requests)} {spent.requests === 1 ? "request" : "requests"})</caption>
                 <thead><tr><th scope="col">Figure</th><th scope="col">Tokens read</th><th scope="col">Tokens written</th><th scope="col">Model time (Ollama’s total)</th>

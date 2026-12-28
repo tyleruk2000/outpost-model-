@@ -34,6 +34,9 @@
 .ag-gw-bars__bar--whole { background: var(--status-idle); }
 
 .ag-gw-log { min-inline-size: 72rem; }
+/* Tables of many columns keep readable cells and scroll inside their own box (TableScroll) on a phone, never the page. */
+.ag-gw-wide { min-inline-size: 48rem; }
+.ag-gw-wider { min-inline-size: 64rem; }
 .ag-gw-log td, .ag-gw-log th { vertical-align: top; }
 
 /* "What counts as the same": the fields that differed, one per line so a long path wraps inside its cell. */

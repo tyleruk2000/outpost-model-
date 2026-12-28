@@ -82,7 +82,7 @@ export function GatewaySame({ sends, version }: { sends: readonly Sent[]; versio
     {pairs.length === 0 ? <Empty title={sends.length ? "One send so far: a pair needs two" : "No pair of sends yet"}
       hint="Send one request above, then Send the same again or Send with one space added. Each send is compared with the one before it here." />
       : <TableScroll label="Each send beside the one before it">
-        <table className="data-table teaching-table ag-table">
+        <table className="data-table teaching-table ag-table ag-gw-wide">
           <caption>Each send beside the one before it: what differed was worked out by this tab from the two bodies it sent; the keys are the gateway’s, from their log lines</caption>
           <thead><tr><th scope="col">Sends</th><th scope="col">What the second was</th><th scope="col">What differed</th><th scope="col">Cache key</th>
             <th scope="col">What the second got</th><th scope="col">The replies</th></tr></thead>
