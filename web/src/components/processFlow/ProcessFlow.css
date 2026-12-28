@@ -1,0 +1,161 @@
+/*
+ * The process flow (ProcessFlow.tsx). Wide (its own box at least 48rem): the layered grid
+ * with arrows between the rows and the selected step's detail beside it. Narrow: one column,
+ * each layer with more than one box a group headed in words, the detail under the drawing.
+ * The choice is a container query, so it follows the reader's text size and nothing is
+ * measured in the browser. A state is a word and a mark on the box; colour only adds to it.
+ */
+
+.pf { container: process-flow / inline-size; display: grid; gap: var(--space-3); margin: 0; min-inline-size: 0; }
+.pf__caption { color: var(--ink-1); }
+.pf__source, .pf__total, .pf__hint { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
+.pf__body { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.pf__drawing { min-inline-size: 0; overflow-x: auto; padding: var(--space-1); }
+.pf__detail { min-inline-size: 0; padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); background: var(--surface-panel); }
+.pf__twin > summary { cursor: pointer; }
+
+/* The grid: rows alternate a layer of boxes and a channel of arrows; the gutter holds loops. */
+.pf-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--pf-cols), minmax(8rem, 1fr));
+  column-gap: var(--space-3);
+  align-items: stretch;
+}
+.pf-lane, .pf-layer { display: contents; }
+.pf-lane__title { margin: 0 0 var(--space-2); font-weight: var(--weight-bold); color: var(--ink-1); }
+.pf-layer__head { display: none; }
+
+.pf-node {
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-inline-start-width: calc(var(--line-width) * 4);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pf-node:hover { background: var(--surface-hover); }
+.pf-node__kind { color: var(--ink-2); font-size: var(--text-xs); letter-spacing: var(--tracking-label); }
+.pf-node__label { font-weight: var(--weight-bold); }
+.pf-node__state { font-weight: var(--weight-medium); }
+.pf-node__note, .pf-node__figure, .pf-node__fan { color: var(--ink-2); }
+.pf-node__words { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.pf-node__word { padding: 0 var(--space-1); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); font-size: var(--text-xs); }
+.pf-node__highlight { font-weight: var(--weight-bold); }
+
+/* The arrowhead is a mark on top of the receiving box, so it is never stretched. */
+.pf-node[data-in]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--line-width) * -1);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  border-inline: var(--space-1) solid transparent;
+  border-block-start: var(--space-2) solid var(--ink-2);
+}
+/* A highlighted box: a thick double outline and its word, apart from the selection. */
+.pf-node[data-highlight]::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-1) * -1);
+  border: calc(var(--line-width) * 4) double var(--ink-1);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+/* Each state: its edge's colour and pattern add to the word and the mark. */
+.pf-node.pf-node--done { border-inline-start-color: var(--status-ok); }
+.pf-node.pf-node--failed { border-inline-start-color: var(--status-danger); }
+.pf-node.pf-node--running { border-inline-start-color: var(--status-info); }
+.pf-node.pf-node--waiting { border-inline-start-color: var(--status-warn); }
+.pf-node.pf-node--stopped { border-inline-start-color: var(--status-danger); }
+.pf-node.pf-node--skipped { border-style: dashed; border-inline-start-color: var(--status-idle); }
+.pf-node.pf-node--not_reached, .pf-node.pf-node--not_started { border-style: dotted; border-inline-start-color: var(--status-idle); color: var(--ink-2); }
+.pf-node--failed .pf-node__state { color: var(--status-danger-ink); }
+.pf-node--done .pf-node__state { color: var(--status-ok-ink); }
+.pf-node--running .pf-node__state { color: var(--status-info-ink); }
+.pf-node--waiting .pf-node__state { color: var(--status-warn-ink); }
+
+/* A channel between two layers: one SVG in column units, and the labels at the receiving columns. */
+.pf-channel {
+  display: grid;
+  grid-template-columns: subgrid;
+  min-block-size: var(--space-6);
+  align-items: center;
+}
+.pf-channel__lines { grid-row: 1; grid-column: 1 / -1; inline-size: 100%; block-size: 100%; min-block-size: var(--space-6); overflow: visible; }
+.pf-channel__label {
+  grid-row: 1; z-index: 1; justify-self: center;
+  max-inline-size: 100%;
+  padding: 0 var(--space-1);
+  background: var(--surface-page);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pf-channel__arrow { display: none; }
+.pf-edge { stroke: var(--ink-2); stroke-width: var(--line-width); }
+.pf-edge--taken { stroke: var(--ink-1); stroke-width: calc(var(--line-width) * 3); }
+.pf-edge--untaken { stroke: var(--line-2); stroke-dasharray: 4 4; }
+.pf-edge--plan { stroke: var(--ink-2); stroke-dasharray: 1 3; }
+
+/* A long edge's pass-through cell: a line down the middle of its column. */
+.pf-pass { justify-self: center; inline-size: 0; border-inline-start: var(--line-width) solid var(--ink-2); }
+.pf-pass--taken { border-inline-start-width: calc(var(--line-width) * 3); border-inline-start-color: var(--ink-1); }
+.pf-pass--untaken { border-inline-start-style: dashed; border-inline-start-color: var(--line-2); }
+.pf-pass--plan { border-inline-start-style: dotted; }
+
+/* A loop: a bracket in the gutter from the later step back to the earlier, with its words. */
+.pf-loop {
+  margin: var(--space-3) 0;
+  padding-inline-start: var(--space-2);
+  border: var(--line-width) solid var(--ink-2);
+  border-inline-start: 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  display: flex; align-items: center;
+  max-inline-size: 10rem;
+}
+.pf-loop--taken { border-width: calc(var(--line-width) * 3); border-inline-start: 0; border-color: var(--ink-1); }
+.pf-loop--untaken { border-style: dashed; }
+.pf-loop__words { padding: var(--space-1); }
+
+.pf-detail { display: grid; gap: var(--space-2); }
+.pf-detail__title { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.pf-detail__facts { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
+.pf-detail__facts > div { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: var(--space-2); }
+.pf-detail__facts dt { color: var(--ink-2); }
+.pf-detail__facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.pf-table__lane th, .pf-table__total th { font-weight: var(--weight-bold); }
+
+/* Wide: the drawing on the left, the selected step's detail on the right. */
+@container process-flow (min-width: 48rem) {
+  .pf__body { grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); align-items: start; }
+}
+
+/* Narrow: one column; a layer of several boxes is one group headed in words; loops are words. */
+@container process-flow (max-width: 47.99rem) {
+  .pf__drawing { overflow-x: visible; }
+  .pf-grid { display: flex; flex-direction: column; gap: var(--space-1); }
+  .pf-lane { display: flex; flex-direction: column; gap: var(--space-1); }
+  .pf-lane + .pf-lane { margin-block-start: var(--space-4); }
+  .pf-layer { display: flex; flex-direction: column; gap: var(--space-2); }
+  .pf-layer[data-grouped] { padding: var(--space-2); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-sunken); }
+  .pf-layer__head { display: block; margin: 0; font-weight: var(--weight-bold); font-size: var(--text-sm); }
+  .pf-pass, .pf-channel__lines { display: none; }
+  .pf-node[data-in]::before { display: none; }
+  .pf-channel { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); min-block-size: 0; }
+  .pf-channel__arrow { display: block; color: var(--ink-2); }
+  .pf-loop { max-inline-size: none; margin: 0; padding: var(--space-1) var(--space-2); border: var(--line-width) dashed var(--ink-2); border-radius: var(--radius-md); }
+}
