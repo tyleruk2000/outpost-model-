@@ -62,6 +62,7 @@ const STAGES: Record<string, string> = {
   "one head by position": "now one head by position",
 };
 
+
 function readLastPair(): PairInput | null {
   try {
     const raw = window.sessionStorage.getItem(LAST_PAIR);
@@ -187,11 +188,12 @@ function PatchJob({ job, check, stale, overview, onStart }: {
   const stop = useExplained("interventions.map.stop", "action");
   const line = useRef<HTMLDivElement>(null);
   const s = job.status;
-  const deadline = overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
-  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   const plan = check?.usable ? check.plan : undefined;
+  // A map with the probe beside it (a written-shape pair on a copying-task run) takes the average's limit.
+  const deadline = plan?.probe ? overview?.limits.average_deadline_seconds ?? 240 : overview?.limits.deadline_seconds ?? s?.deadline_seconds ?? 75;
+  const reason = !check ? "Check a pair first." : !check.usable ? "The pair did not pass its checks." : stale ? "Check the pair again: it changed after the check." : null;
   return <div className="intervene-part">
-    {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed), stopped if it passes {deadline} seconds.{plan.estimate
+    {plan && <p>A map of this pair is {formatCount(plan.runs)} patched runs, about {formatCount(Math.round(plan.multiply_adds / 1e6))} million multiply-adds (at most {formatCount(plan.max_runs)} runs and {formatCount(Math.round(plan.max_multiply_adds / 1e6))} million are allowed){plan.probe ? "; then, because this run was trained on the copying text and this pair has the written pairs’ shape, a linear probe and its control are trained at every site for section 6, as Average over 50 pairs does" : ""}. It is stopped if it passes {deadline} seconds.{plan.estimate
       ? ` Estimate, not a measurement: about ${plan.estimate.seconds < 1 ? plan.estimate.seconds.toFixed(2) : plan.estimate.seconds.toFixed(1)} s, scaled from the last map this lab drew (${plan.estimate.from_seconds.toFixed(2)} s for ${formatCount(Math.round(plan.estimate.from_multiply_adds / 1e6))} million multiply-adds).`
       : " No map has been drawn in this lab since it started, so there is no estimate of the time yet."}</p>}
     <p>While a map runs it holds the lab’s one saved-model slot, so the Model microscope’s views wait and try again.</p>
@@ -209,8 +211,10 @@ function PatchJob({ job, check, stale, overview, onStart }: {
       {job.starting && !s && "Starting the map…"}
       {s && (s.state === "running" || s.state === "stopping") && <>
         {s.state === "stopping" ? "Stopping at the next check. Nothing will be kept. " : ""}
-        {s.total ? `${formatCount(s.done)} of ${formatCount(s.total)} patched runs; ${STAGES[s.stage] ?? s.stage}` : STAGES[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s of at most {s.deadline_seconds.toFixed(0)} s.
-        {s.total ? <progress value={s.done} max={s.total} aria-label="Patched runs done" /> : null}
+        {s.stage === "probe"
+          ? `Patched runs done; training the probe and its control: ${formatCount(s.done)} of ${formatCount(s.total ?? 0)} steps`
+          : s.total ? `${formatCount(s.done)} of ${formatCount(s.total)} patched runs; ${STAGES[s.stage] ?? s.stage}` : STAGES[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(1)} s of at most {s.deadline_seconds.toFixed(0)} s.
+        {s.total ? <progress value={s.done} max={s.total} aria-label={s.stage === "probe" ? "Probe steps done" : "Patched runs done"} /> : null}
       </>}
       {s?.state === "stopped" && "Stopped. Nothing was kept."}
     </div>

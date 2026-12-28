@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AverageResult, ProbeResult } from "./interventionsApi";
 import {
   averageMovedSentence, averageWhereSentence, controlSentence, countSentence, placeName, readsButNotNeeded, readsSentence,
-  readsWhereSentence, triesSentence,
+  probeAbsentSentence, readsWhereSentence, triesSentence,
 } from "./copyingWords";
 
 const LABELS = ["letter 1", "letter 2", "letter 3", "letter 4 (changed)", "letter 5", "bar", "copy 1"];
@@ -105,5 +105,25 @@ describe("triesSentence", () => {
     const tries = { suggested: { learnt: 5, runs: 5 }, default_learning_rate: { learning_rate: 0.003, learnt: 3, runs: 9 } };
     expect(triesSentence(tries, 2.94)).toBe("In the lab’s own tries through Train, on the processor, these settings taught 5 of 5 runs to copy (at least 45 of the 50 written pairs passing). With Train’s default learning rate of 0.003 instead, 3 of 9 learnt; the others kept a validation loss near 2.94 and passed none of the written pairs.");
     expect(triesSentence({ suggested: { learnt: 0, runs: 0 }, default_learning_rate: null }, 2.94)).toBeNull();
+  });
+});
+
+describe("the probe beside one pair's maps (section 6)", () => {
+  it("says the share is this pair's, not an average", () => {
+    const found = probe([[0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0.95, 0, 0], [0, 0, 0, 0, 0, 0, 1]]);
+    const [cell] = readsButNotNeeded(found, COPIED);
+    expect(cell).toEqual({ row: 1, col: 4, accuracy: 0.95, share: 0 });
+    expect(readsSentence(cell!, found, true, false)).toBe("After block 0, at letter 5 (position 4), the probe names the changed letter in 380 of 400 test pairs (0.950), yet copying that vector into the corrupted run restores 0.000 for this pair: copying it alone brings almost none of the answer back.");
+    expect(readsSentence(cell!, found, true)).toContain("restores 0.000 on average:");
+  });
+
+  it("says why no probe is drawn, for each reason the server gives", () => {
+    expect(probeAbsentSentence("not_copying")).toMatch(/This run was not trained on that text, so no probe is drawn\.$/);
+    expect(probeAbsentSentence("tokeniser")).toMatch(/does not read each letter as one token, so no probe is drawn\.$/);
+    expect(probeAbsentSentence("other_shape")).toContain("This pair is not of that shape (a newline, 8 different letters, the bar and the first 3 again, with the fourth letter changed to one not in the line)");
+    expect(probeAbsentSentence(undefined)).toMatch(/This map was saved before the lab drew one\.$/);
+    for (const reason of ["not_copying", "tokeniser", "other_shape", null] as const) {
+      expect(probeAbsentSentence(reason)).not.toMatch(/uses|circuit|induction/);
+    }
   });
 });

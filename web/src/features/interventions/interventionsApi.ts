@@ -76,6 +76,8 @@ export interface Plan {
   multiply_adds: number;
   max_runs: number;
   max_multiply_adds: number;
+  /** Whether a linear probe is trained beside this map (a written-shape pair on a copying-task run); absent before the lab drew one. */
+  probe?: boolean;
   /** Scaled from the last map this lab drew; null before any. */
   estimate?: { seconds: number; from_seconds: number; from_multiply_adds: number; threads: number; load_now: number } | null;
 }
@@ -147,7 +149,14 @@ export interface Ablation {
 
 export interface MapResult extends CheckReply {
   maps: { resid: PatchTable; outputs: PatchTable; heads: PatchTable; head_by_position: HeadByPosition[] };
-  readings: { resid_difference: (number | null)[][]; head_difference: (number | null)[][] };
+  readings: {
+    resid_difference: (number | null)[][];
+    head_difference: (number | null)[][];
+    /** Section 6's third map: the probe at every residual site, for a written-shape pair on a copying-task run; absent in maps saved before it was drawn. */
+    probe?: ProbeResult | null;
+    /** Why there is no probe: the run was not trained on the copying text, its tokeniser does not read one letter a token, or the pair is of another shape. */
+    probe_reason?: ProbeReason | null;
+  };
   reverse: ReverseCell[];
   ablations: Ablation[];
   conditions: {
@@ -155,6 +164,8 @@ export interface MapResult extends CheckReply {
     load_before: number | null;
     load_after: number | null;
     seconds: number;
+    /** The probe's share of `seconds`, when one was trained beside the map. */
+    probe_seconds?: number;
     torch: string;
     training_running?: { at_start: boolean | null; at_end: boolean | null };
   };
@@ -232,6 +243,8 @@ export interface WrittenPairResult {
   failed: string[];
   gap: number | null;
 }
+
+export type ProbeReason = "not_copying" | "tokeniser" | "other_shape";
 
 export interface ProbeResult {
   accuracy: number[][];

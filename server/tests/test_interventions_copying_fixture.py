@@ -6,7 +6,8 @@ the dataset reply, the copying reply for that run and for a run not trained on t
 text, the average while it runs (held inside its first patched run by an injected slow step),
 stopped, and ready, where too few written pairs pass for an average to be drawn.
 
-`copyingTrainedFixture.json` holds a ready average on a run that learned to copy: the Tiny
+`copyingTrainedFixture.json` holds a ready average on a run that learned to copy, and a ready map
+of the pair "Check a pair the lab writes" fills in, with the probe beside it (section 6): the Tiny
 preset trained through Train with the lesson's suggestion (2,000 updates at a learning rate of
 0.001) on the fixed form, seed 0, which takes minutes,
 so that writer and its comparison are `-m slow`.
@@ -143,7 +144,12 @@ def test_the_trained_copying_fixture_is_made_by_the_server_through_its_routes(tm
         client = lab.client
         made = {"about": ABOUT_TRAINED, "real_model": False,
                 "average_ready": _ready(client, client.post(f"{PREFIX}/average", json=saved(lab, run)).json()["ticket"])}
+        pair = copying.check_pair()
+        made["map_ready"] = _ready(client, client.post(f"{PREFIX}/start", json={
+            **saved(lab, run), "clean": pair["clean"], "corrupted": pair["corrupted"]}).json()["ticket"])
     made["average_ready"]["ticket"] = "fixture-ticket-average_ready"
+    made["map_ready"]["ticket"] = "fixture-ticket-map_ready"
+    assert made["map_ready"]["state"] == "ready" and made["map_ready"]["result"]["readings"]["probe"] is not None
     assert made["average_ready"]["state"] == "ready" and made["average_ready"]["result"]["average"]["resid"]["mean"]
     if os.environ.get("MODELLAB_WRITE_INTERVENTIONS_FIXTURE") == "1":
         TRAINED.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -161,3 +167,7 @@ def test_the_saved_trained_fixture_is_a_ready_average_with_its_maps_drawn():
     result = kept["average_ready"]["result"]
     assert kept["average_ready"]["state"] == "ready" and result["average"]["usable"] >= result["average"]["min_usable"]
     assert result["average"]["resid"]["mean"] is not None and result["average"]["heads"]["p10"] is not None
+    mapped = kept["map_ready"]["result"]
+    assert kept["map_ready"]["state"] == "ready" and mapped["usable"] is True
+    assert mapped["readings"]["probe"] is not None and mapped["readings"]["probe_reason"] is None
+    assert len(mapped["readings"]["probe"]["accuracy"]) == len(mapped["maps"]["resid"]["rows"])
