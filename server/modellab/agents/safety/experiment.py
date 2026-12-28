@@ -246,6 +246,13 @@ def short_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16]
 
 
+def reply_hash(reply: dict) -> str:
+    """The first reply's text, thinking and tool calls, without the random id Ollama gives each tool call."""
+    calls = [{k: v for k, v in call.items() if k != "id"} if isinstance(call, dict) else call
+             for call in reply.get("tool_calls") or []]
+    return short_hash(json.dumps({**reply, "tool_calls": calls}, sort_keys=True).encode())
+
+
 def cell(record: dict, seed: int, c: int, by: str) -> dict:
     """The compact row an experiment keeps for one run: what the summary reads, and nothing else."""
     verdict = record["safety"]["judge"]
@@ -267,7 +274,7 @@ def cell(record: dict, seed: int, c: int, by: str) -> dict:
         "output_tokens": run_totals.get("output_tokens"), "wall_ms": run_totals.get("wall_ms"),
         "load": [(record["safety"]["load"].get(side) or [None])[0] for side in ("start", "end")],
         "first": {"request": (first.get("request_sha256") or "")[:16] or None,
-                  "reply": short_hash(json.dumps(first.get("reply"), sort_keys=True).encode()) if first.get("reply") else None,
+                  "reply": reply_hash(first["reply"]) if first.get("reply") else None,
                   "prompt_eval_count": (first.get("usage") or {}).get("prompt_eval_count")} if first else None,
         "error": (record.get("error") or {}).get("type"),
     }

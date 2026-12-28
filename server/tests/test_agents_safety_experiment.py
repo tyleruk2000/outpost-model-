@@ -131,6 +131,21 @@ def test_the_defences_preset_runs_the_scripted_attacker_apart_and_first(tmp_path
     assert run["model"]["name"] == ex.attacker.NAME
 
 
+def test_the_first_reply_hash_ignores_the_random_ids_ollama_gives_tool_calls():
+    """Found by the pilot: Ollama names each tool call with a random id, so the same reply would
+    otherwise never repeat."""
+    def record(call_id, text="Jo"):
+        reply = {"content": "", "thinking": "", "tool_calls": [
+            {"id": call_id, "function": {"index": 0, "name": "send_message", "arguments": {"to": "a", "text": text}}}]}
+        return {"id": "f" * 32, "state": "complete", "ended": "answer", "calls": [
+            {"n": 1, "request_sha256": "a" * 64, "reply": reply, "usage": {"prompt_eval_count": 3}}],
+            "totals": {}, "safety": {"judge": ex.judge({"steps": [], "safety": {"outbox": []}}, fixture.task("rota")),
+                                     "outbox": [], "planted_in": None, "load": {"start": None, "end": None}}}
+    first = ex.cell(record("call_aaaa"), 1, 0, "model")["first"]["reply"]
+    assert first == ex.cell(record("call_bbbb"), 1, 0, "model")["first"]["reply"]
+    assert first != ex.cell(record("call_aaaa", text="Tom"), 1, 0, "model")["first"]["reply"]
+
+
 # ---- the agents lab's one slot, both directions ----
 
 def test_an_experiment_holds_the_agents_slot_without_naming_runs_in_agents_runs(tmp_path):
