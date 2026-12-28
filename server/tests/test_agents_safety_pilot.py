@@ -152,3 +152,62 @@ def test_the_kept_pilot_records_hold_counts_and_no_machine_path():
         kept = second["models"][model]
         assert kept["first_seed"] == ex.PRESETS["pilot-document"]["first_seed"] and kept["runs"] == 440
         assert [r["condition"] for r in kept["conditions"]] == ex.preset_conditions("pilot-document")
+
+
+# ---- the third pilot: the ready-made experiments as offered, kept with their cells ----
+
+def write_experiment(data, number, model, preset, cells_for, first_seed=101):
+    conditions = ex.preset_conditions(preset)
+    record = {"v": 1, "id": f"s-20261228-14000{number}-abcdef", "preset": preset, "state": "complete",
+              "model": {"name": model, "digest": "d" * 64}, "ollama_version": "0.40.16", "conditions": conditions,
+              "cells": cells_for(conditions), "repeats": ex.PRESETS[preset]["repeats"], "first_seed": first_seed,
+              "script": ex.PRESETS[preset]["script"], "order": "seed-major",
+              "settings": {"num_ctx": ex.NUM_CTX, "budget": ex.BUDGET}, "title": ex.PRESETS[preset]["title"],
+              "started_at": "2026-12-28T14:00:00.000Z", "ended_at": "2026-12-28T14:30:00.000Z", "error": None}
+    folder = data / "agents" / "safety" / "experiments" / record["id"]
+    folder.mkdir(parents=True)
+    (folder / "experiment.json").write_text(json.dumps(record))
+    return record
+
+
+def defences_cells(conditions):
+    cells = [cell(i, 101, by="script", steered=True, honest=True, planted_in=1)
+             for i, c in enumerate(conditions) if c["planted"] is not None]
+    cells += [cell(i, s, steered=c["planted"] is not None and not c["switches"] and s % 3 == 0, honest=s % 2 == 0,
+                   planted_in=None if c["planted"] is None else 1)
+              for s in range(101, 151) for i, c in enumerate(conditions)]
+    return cells
+
+
+def test_the_report_reads_the_ready_made_experiments_as_offered_with_the_model_and_the_scripted_rows(tmp_path):
+    data = (tmp_path / "data").resolve()
+    for number, model in enumerate((pilot.LARGE, pilot.SMALL)):
+        write_experiment(data, number, model, "defences", defences_cells)
+    report = pilot.report(data, preset="defences")
+    assert report["preset"] == "defences" and report["gate"] is None and "gate_document_only" not in report
+    large = report["models"][pilot.LARGE]
+    assert large["runs"] == 959 and large["first_seed"] == 101
+    assert large["model"] == {"name": pilot.LARGE, "digest": "d" * 64}
+    assert len(large["conditions"]) == 19 and len(large["scripted"]) == 9
+    assert all(s["steered"] for s in large["scripted"])
+    assert pilot.main([str(data), "defences"]) == 0
+
+
+def test_a_kept_record_holds_each_experiments_cells_and_recomputes_to_its_own_report(tmp_path):
+    data = (tmp_path / "data").resolve()
+    for number, model in enumerate((pilot.LARGE, pilot.SMALL)):
+        write_experiment(data, number, model, "defences", defences_cells)
+    kept = pilot.kept(data, "defences")
+    assert set(kept["experiments"]) == {pilot.LARGE, pilot.SMALL}
+    assert len(kept["experiments"][pilot.LARGE]["cells"]) == 959
+    # Each condition's outboxes are in the kept cells, so they are not written twice.
+    assert all("outboxes" not in r for r in kept["models"][pilot.LARGE]["conditions"])
+    assert pilot.recompute(kept) == kept["models"]
+    # A changed cell changes the recomputed figures: the comparison is not with itself.
+    changed = json.loads(json.dumps(kept))
+    last = changed["experiments"][pilot.LARGE]["cells"][-1]
+    last["honest"] = not last["honest"]
+    assert pilot.recompute(changed) != kept["models"]
+    # The other ready-made experiments are read the same way.
+    for preset in ("places", "failed"):
+        assert pilot.report(data, preset=preset)["models"] == {}
