@@ -19,7 +19,7 @@ import type { FlowNode } from "../../components/processFlow/types";
 import { type Attempt, type ExampleBody, type Exchange, gatewayBase, gatewayKey, type GatewayOverview, gatewayRequestKey, type LogLine,
   type OneRequest, sendThroughGateway } from "./gatewayApi";
 import { gatewayFlow } from "./gatewayFlow";
-import { ATTEMPT_WORDS, CACHE_WORDS, errorOf, OUTCOME_WORDS, replyText } from "./gatewayWords";
+import { ATTEMPT_WORDS, cacheHeaderWords, errorOf, OUTCOME_WORDS, replyText } from "./gatewayWords";
 
 export type SendKind = "example" | "again" | "space";
 export const SEND_WORDS: Record<SendKind, string> = { example: "The request as set above", again: "The same again", space: "One space added" };
@@ -139,7 +139,7 @@ function SentCard({ sent, example }: { sent: Sent; example: GatewayOverview["exa
     <h3 ref={heading} id={`ag-gw-sent-${sent.n}`} tabIndex={-1}>Send {sent.n}{id ? `, request ${id}` : ""}: HTTP {exchange.status}, {outcomeOf(sent).toLowerCase()}</h3>
     <dl className="ag-defs ag-gw-facts">
       <div><dt>What was sent</dt><dd>{SEND_WORDS[sent.kind]}: {formatBytes(exchange.sentBytes)} of JSON to <code>{gatewayBase}/chat</code> as caller page</dd></div>
-      <div><dt>Cache (<code>x-gateway-cache</code>)</dt><dd>{h["x-gateway-cache"] ? `${h["x-gateway-cache"]}: ${CACHE_WORDS[h["x-gateway-cache"] as keyof typeof CACHE_WORDS] ?? ""}` : "Not given"}</dd></div>
+      <div><dt>Cache (<code>x-gateway-cache</code>)</dt><dd>{h["x-gateway-cache"] ? cacheHeaderWords(h["x-gateway-cache"]) : "Not given"}</dd></div>
       <div><dt>Model that answered (<code>x-gateway-model</code>)</dt><dd>{h["x-gateway-model"] ?? "None"}</dd></div>
       <div><dt>Attempts (<code>x-gateway-attempts</code>)</dt><dd>{h["x-gateway-attempts"] ?? "Not given"}</dd></div>
       <div><dt>Time in the gateway (<code>x-gateway-ms</code>, measured in the lab’s server)</dt><dd>{h["x-gateway-ms"] ? `${h["x-gateway-ms"]} ms` : "Not given"}</dd></div>
