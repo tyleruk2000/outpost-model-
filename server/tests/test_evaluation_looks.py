@@ -41,7 +41,26 @@ def test_spaces_line_breaks_and_capitals_do_not_make_another_case(question):
     assert identity({**CASE, "question": question}) == identity(CASE)
 
 
-@pytest.mark.parametrize("expected", [30.0, "30", " 30 ", 30])
+@pytest.mark.parametrize("question", [
+    "A gar\u200bden has 5 beds with 6 plants in each bed. How many plants?",  # a zero-width space
+    "A gar\u00adden has 5 beds with 6 plants in each bed. How many plants?",  # a soft hyphen
+    "\ufeffA garden has 5 beds with 6 plants in each bed. How many plants?",  # a byte-order mark
+    "A garden has \uff15 beds with \uff16 plants in each bed. How many plants?",  # full-width digits
+    "A garden has 5 beds with 6 plants in each bed. How many plants\uff1f",  # a full-width question mark
+])
+def test_characters_that_do_not_show_or_show_the_same_do_not_make_another_case(question):
+    """A question that reads the same on the page is the same case (review of phase 5):
+    characters that print nothing, and compatibility forms such as full-width letters, are
+    compared as their plain forms (NFKC, format characters dropped)."""
+    assert identity({**CASE, "question": question}) == identity(CASE)
+
+
+def test_two_honestly_different_questions_stay_two_cases():
+    assert identity(CASE) != identity({**CASE, "question": CASE["question"].replace("plants?", "beds?")})
+    assert identity({**CASE, "question": "a b", "expected": "c"}) != identity({**CASE, "question": "a", "expected": "b c"})
+
+
+@pytest.mark.parametrize("expected", [30.0, "30", " 30 ", 30, "\uff13\uff10"])
 def test_one_answer_written_several_ways_is_one_answer(expected):
     assert identity({**CASE, "expected": expected}) == identity(CASE)
 
@@ -50,6 +69,10 @@ def test_text_answers_are_compared_as_the_exact_text_scorer_compares_them():
     text = {**CASE, "expected": "Greenhouse B", "kind": "text"}
     assert identity(text) == identity({**text, "expected": "greenhouse b "})
     assert identity(text) != identity({**text, "expected": "Greenhouse C"})
+    assert identity(text) == identity({**text, "expected": "Green\u200bhouse \uff22"})
+    assert identity({**CASE, "expected": 0}) == identity({**CASE, "expected": -0.0})
+    long = "1234567890123456789012345678901234567890"
+    assert identity({**CASE, "expected": long}) != identity({**CASE, "expected": long[:-1] + "1"})
 
 
 def test_nothing_looked_at_reads_zero_and_writes_nothing(tmp_path):

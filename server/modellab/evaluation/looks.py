@@ -8,7 +8,10 @@ count follows the case instead, across every set the lab keeps or has kept.
 else (not its id, its set, its part or its source). The question is compared as the copy
 check compares it (`plan.question_text`: capitals folded, every run of spaces and line
 breaks one space), since a question respaced or recapitalised is the same problem, whose
-outcome the person has already seen. The answer is compared as the scorers compare it: a
+outcome the person has already seen. Before that, characters that print nothing (Unicode
+format characters such as a zero-width space, a soft hyphen or a byte-order mark) are
+dropped and compatibility forms (full-width letters and digits) read as their plain forms
+(NFKC), so a question that reads the same on the page is the same case (review of phase 5). The answer is compared as the scorers compare it: a
 number as a `Decimal` (30, 30.0 and the text "30" are one answer), a text folded for case
 and trimmed (the exact-text scorer). So a changed expected answer is another case and
 starts at 0: a limit, written in the design, since that case is scored differently.
@@ -36,7 +39,8 @@ import hashlib
 import json
 import re
 import threading
-from decimal import Decimal, InvalidOperation
+import unicodedata
+from decimal import Context, Decimal, InvalidOperation
 
 from modellab.downloads.safefs import UnsafeFile
 from modellab.errors import LabError
@@ -48,7 +52,15 @@ FILE = "looks.json"
 VERSION = 1
 MAX_CASES = 20_000
 MAX_BYTES = 4 * 1024 * 1024  # about 2 MB at MAX_CASES; room to spare
+EXACT = Context(prec=200)  # for `normalize`: the default 28 digits would round a long answer
 HASH = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def _plain(text: str) -> str:
+    """Text as it reads on the page: compatibility forms as their plain forms (NFKC) and
+    format characters (Unicode category Cf: zero-width spaces, soft hyphens, marks of
+    direction, the byte-order mark), which print nothing, left out."""
+    return "".join(ch for ch in unicodedata.normalize("NFKC", text) if unicodedata.category(ch) != "Cf")
 
 
 def answer_text(expected: object) -> str:
@@ -56,20 +68,27 @@ def answer_text(expected: object) -> str:
     plain decimal form without trailing zeros, any other text folded for case and trimmed."""
     if isinstance(expected, bool):
         return str(expected).casefold()
+    if isinstance(expected, str):
+        expected = _plain(expected)
     if isinstance(expected, (int, float, str)):
         try:
             number = Decimal(str(expected).strip())
         except InvalidOperation:
             number = None
         if number is not None and number.is_finite():
-            return format(number.normalize(), "f")
+            # -0 is 0, as the scorers compare; a precision past any answer's 64 characters, so
+            # two long numbers are never rounded into one.
+            number = abs(number) if number.is_zero() else number
+            return format(number.normalize(EXACT), "f")
     return " ".join(str(expected).casefold().split())
 
 
 def identity(case: dict) -> str:
     """A case's identity for the count: the SHA-256 of its question and expected answer, each
-    as the lab compares them (`question_text`, `answer_text`)."""
-    raw = json.dumps([question_text(case.get("question")), answer_text(case.get("expected"))],
+    as the lab compares them (`question_text` after `_plain`, `answer_text`)."""
+    question = case.get("question")
+    raw = json.dumps([question_text(_plain(question) if isinstance(question, str) else question),
+                      answer_text(case.get("expected"))],
                      ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
