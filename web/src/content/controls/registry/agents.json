@@ -407,7 +407,7 @@
    "down": "A smaller one; empty shows no money at all.",
    "defaultValue": "Empty",
    "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so a price is the person's own figure, with the date they read it.",
-   "range": "Any number of zero or more, in your own currency. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "range": "Any number of zero or more, in the currency you name. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
    "term": "Token pricing",
    "notMeasured": "Your figure, not a measurement.",
    "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts money"
@@ -420,10 +420,31 @@
    "down": "A smaller one; empty shows no money at all.",
    "defaultValue": "Empty",
    "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so a price is the person's own figure, with the date they read it.",
-   "range": "Any number of zero or more, in your own currency. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "range": "Any number of zero or more, in the currency you name. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
    "term": "Token pricing",
    "notMeasured": "Your figure, not a measurement.",
    "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts money"
+  },
+  "agents.gateway.price_currency": {
+   "kind": "setting",
+   "label": "Currency of the prices",
+   "short": "The currency your two prices are in, as the price list writes it; the money column is labelled with it.",
+   "choices": [
+    [
+     "Empty",
+     "No money figure is shown."
+    ],
+    [
+     "A currency",
+     "Money is shown, labelled with this currency."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so it has no currency either.",
+   "range": "1 to 24 characters (gatewayMeasures.ts MAX_CURRENCY). The lab converts nothing. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "term": "Token pricing",
+   "notMeasured": "A name you give, not a measurement.",
+   "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts priceProblem"
   },
   "agents.gateway.price_date": {
    "kind": "setting",
@@ -441,7 +462,7 @@
    ],
    "defaultValue": "Empty",
    "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so it has no date either.",
-   "range": "Any date. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "range": "Any real date up to today on this computer; a later one is refused with the reason. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
    "term": "Token pricing",
    "notMeasured": "A date you give, not a measurement.",
    "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts priceReady"

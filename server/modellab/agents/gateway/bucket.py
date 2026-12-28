@@ -40,6 +40,7 @@ class Buckets:
         self._lock = threading.Lock()
         self._kept: dict[str, list[float]] = {}  # caller -> [level, at]
 
+    # [excerpt: gateway_bucket]
     def _level(self, state, now, capacity, refill_seconds) -> float:
         level, at = state
         return min(float(capacity), level + max(0.0, now - at) / refill_seconds)
@@ -65,6 +66,7 @@ class Buckets:
                 return Taken(True, before, after, None)
             state[0], state[1] = before, now
             return Taken(False, before, before, max(1, math.ceil((1 - before) * refill_seconds - EPSILON)), "empty")
+    # [/excerpt]
 
     def _others(self) -> int:
         return sum(1 for name in self._kept if name not in self.reserved)

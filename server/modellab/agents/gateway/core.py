@@ -408,6 +408,7 @@ class Gateway:
             return finish(error.status, b"", "refused_request", error)
         line["check_ms"] = _ms(self.clock() - started)
 
+        # [excerpt: gateway_handle]
         # 3. limit (an experiment other than the burst takes no permit: options["limit"] False)
         if options["limit"]:
             limit = settings["limit"]
@@ -445,6 +446,7 @@ class Gateway:
                 line["model_answered"] = chain[0]["name"]
                 self._check(line, check_rule, kept)
                 return finish(200, kept, "cached")
+        # [/excerpt]
 
         # 5. in flight
         with self._lock:

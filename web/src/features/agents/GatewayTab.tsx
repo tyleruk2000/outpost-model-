@@ -11,8 +11,9 @@
  * Ollama.
  *
  * The sections are one list, numbered in order after Connect, so a later phase adds its
- * sections by adding entries where the design puts them (marked below) without renumbering
- * anything by hand: the same idea elsewhere (phase 5) before the terminal.
+ * sections by adding entries where the design puts them without renumbering anything by
+ * hand. Phase 5 added the real runs (after the experiments) and the same idea elsewhere
+ * (before the terminal); both are fixed content and read nothing from the lab.
  */
 import { useState, type ReactNode } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -22,8 +23,10 @@ import type { Connection, Overview } from "./api";
 import { type GatewayOverview, useGateway } from "./gatewayApi";
 import { GatewayDiagram } from "./GatewayDiagram";
 import { GatewayCost } from "./GatewayCost";
+import { GatewayElsewhere } from "./GatewayElsewhere";
 import { GatewayExperiments } from "./GatewayExperiments";
 import { damageWords, GatewayLog } from "./GatewayLog";
+import { GatewayRecorded } from "./GatewayRecorded";
 import { GatewaySame } from "./GatewaySame";
 import { GatewaySend, type Sent } from "./GatewaySend";
 import { GatewaySettingsForm } from "./GatewaySettings";
@@ -84,10 +87,11 @@ export function GatewayTab({ overview, connection }: { overview: Overview; conne
       <GatewaySend gateway={g} sends={sends} onSent={sent => setSends(old => [...old, sent])} />
     </> },
     { id: "ag-gw-experiments", title: "Experiments", body: <GatewayExperiments gateway={g} connection={connection} agents={overview.active} /> },
+    { id: "ag-gw-measured", title: "Measured on a busy computer", body: <GatewayRecorded /> },
     { id: "ag-gw-same", title: "What counts as the same", body: <GatewaySame sends={sends} version={connection?.version ?? null} /> },
     { id: "ag-gw-log", title: "The request log", body: <GatewayLog gateway={g} sentHere={sentHere} /> },
     { id: "ag-gw-cost", title: "Cost", body: <GatewayCost gateway={g} /> },
-    // Phase 5: "The same idea elsewhere" goes here, once its sources are read.
+    { id: "ag-gw-elsewhere", title: "The same idea elsewhere", body: <GatewayElsewhere /> },
     { id: "ag-gw-terminal", title: "Try it from a terminal", body: <GatewayTerminal gateway={g} origin={origin} /> },
   ];
 
