@@ -8,6 +8,7 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useDebounced } from "../../components/useDebounced";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -17,6 +18,9 @@ import { distilKey, type Overview, type PlanBody, planSet, resumeSet, type SetRe
 import { funnelFlow, planFlow, writingFlow } from "./distilFlow";
 import { aboutTime, SET_STATE_WORDS } from "./distilWords";
 import { loadWords, RecordError, Refusal, Status, useFocusOn, when } from "./parts";
+
+/** How long typing must pause before the plan is asked for again. */
+export const PLAN_WAIT_MS = 400;
 
 type Field = "repeats" | "count" | "seed" | "temperature" | "top_p" | "num_predict";
 const FIELDS: Field[] = ["repeats", "count", "seed", "temperature", "top_p", "num_predict"];
@@ -39,7 +43,12 @@ export function WriteSetSection({ overview, set, onChoose }: { overview: Overvie
   const [typed, setTyped] = useState<Partial<Record<Field, string>>>({});
   const [template, setTemplate] = useState<string | null>(null);
   const body = planBody(typed, template);
-  const plan = useQuery({ queryKey: [...distilKey, "plan", body], queryFn: () => planSet(body), placeholderData: keepPreviousData });
+  // The plan is asked for once typing stops (PLAN_WAIT_MS), not on every key: typing "12" asks for 12, never for 1.
+  const typedKey = JSON.stringify(body);
+  const settledKey = useDebounced(typedKey, PLAN_WAIT_MS);
+  const settled = JSON.parse(settledKey) as PlanBody;
+  const plan = useQuery({ queryKey: [...distilKey, "plan", settled], queryFn: () => planSet(settled), placeholderData: keepPreviousData });
+  const typing = settledKey !== typedKey;
   const refresh = () => void client.invalidateQueries({ queryKey: distilKey });
   const start = useMutation({ mutationFn: () => startSet(body), onSuccess: record => { onChoose(record.id); refresh(); } });
   const stop = useMutation({ mutationFn: (id: string) => stopSet(id), onSuccess: refresh });
@@ -50,7 +59,7 @@ export function WriteSetSection({ overview, set, onChoose }: { overview: Overvie
   const defaults = overview.plan_defaults;
   const shown = plan.data;
   // Start waits for the plan of the choices on screen: not the previous choices' plan kept while this one is worked out.
-  const accepted = !!shown && !plan.isPlaceholderData && !plan.isFetching && !plan.isError && shown.refusals.length === 0;
+  const accepted = !typing && !!shown && !plan.isPlaceholderData && !plan.isFetching && !plan.isError && shown.refusals.length === 0;
 
   return <div className="dl-stack">
     <p>
@@ -127,7 +136,7 @@ export function WriteSetSection({ overview, set, onChoose }: { overview: Overvie
           onClick={() => start.mutate()}>{start.isPending ? "Starting…" : "Start"}</button>}
       </Explained>
       {going && <span className="dl-caption">A set is being written now; one at a time.</span>}
-      {!going && shown && !accepted && !plan.isError && shown.refusals.length === 0 && <span className="dl-caption" role="status">Working out the plan for these settings…</span>}
+      {!going && shown && !accepted && !plan.isError && (typing || shown.refusals.length === 0) && <span className="dl-caption" role="status">Working out the plan for these settings…</span>}
     </div>
     {start.error ? <Refusal ref={startFocus} error={start.error} what="Writing a set" /> : null}
     {set ? <SetProgressView set={set} steps={shown?.steps ?? []} focusRef={setFocus} error={stop.error ?? resume.error}

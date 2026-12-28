@@ -383,6 +383,7 @@ def _latest_ok(entries: list[dict]) -> dict[int, dict]:
     return found
 
 
+# [excerpt: distil_funnel]
 def _through_protect(settings: dict, planned: list[PlannedCall], entries: list[dict], cleaning: dict):
     ok = _latest_ok(entries)
     tried = {entry.get("call") for entry in entries}
@@ -408,6 +409,7 @@ def _through_protect(settings: dict, planned: list[PlannedCall], entries: list[d
     kept, protect_step, closest = funnel.protect(near_kept, protected(), three_gram_threshold=funnel.PROTECT_THRESHOLD,
                                                  word_threshold=funnel.WORD_THRESHOLD, stop_words=rule.STOP_WORDS)
     return kept, [plan_step, generate_step, parsed.step, exact_step, near_step, protect_step], closest
+# [/excerpt: distil_funnel]
 
 
 def _cleaning(cleaning: dict) -> dict:

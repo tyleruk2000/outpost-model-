@@ -130,6 +130,9 @@ TITLES: dict[str, str] = {
     "patch_hooks": "Copying one activation from one run into another",
     "restored_share": "How much of the clean answer a patch brings back",
     "pair_checks": "Checking that a pair of prompts can be patched",
+    "distil_funnel": "Cleaning a synthetic set, up to the step that protects the test queries",
+    "distil_read_labels": "Reading the teacher's 20 tokens as a distribution over the labels",
+    "distil_soft_loss": "Hard and soft targets, and the one loss both use",
 }
 
 REQUIRED: list[str] = list(TITLES)

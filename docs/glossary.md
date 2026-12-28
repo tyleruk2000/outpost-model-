@@ -3968,3 +3968,11 @@ How much of the language a task needs appears in its training data: in the disti
 ### Copied mistakes
 
 The cases a teacher got wrong where the student gives the same wrong label. In the distillation lesson they are counted against what an even spread of wrong answers would give, which is worked out, not measured.
+
+### Log-probability (logprobs)
+
+The natural logarithm of the probability a model gave a token: 0 is certain, and the more negative, the less likely. When a request asks for them, Ollama reports each generated token's log-probability and its likeliest alternatives (`top_logprobs`); the distillation lesson asks for 20 and reads them where the label starts (`server/modellab/distil/teacher.py`).
+
+### Unmatched mass
+
+In the distillation lesson's read-out of the teacher's 20 likeliest tokens, the probability that counts for no label: tokens that start no label's name (a word such as "health", or "The"), and whatever lies beyond the 20 listed. A reply with more than half its probability unmatched is unreadable and counts as wrong.

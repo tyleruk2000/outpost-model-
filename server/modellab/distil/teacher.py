@@ -98,6 +98,7 @@ def _piece(text: str) -> str:
     return text[start:].lower()
 
 
+# [excerpt: distil_read_labels]
 def label_of(text: str, labels: tuple[str, ...] = LABELS) -> tuple[str | None, bool]:
     """The one label `text` is a start of, and whether it started more than one."""
     piece = _piece(text)
@@ -140,6 +141,7 @@ def read_labels(first: dict, labels: tuple[str, ...] = LABELS) -> Reading:
                    top=top, top_p=top_p, entropy=entropy,
                    readable=distribution is not None and unmatched <= UNREADABLE_ABOVE,
                    ambiguous=ambiguous, tokens=tokens)
+# [/excerpt: distil_read_labels]
 
 
 # ---- the calls ----

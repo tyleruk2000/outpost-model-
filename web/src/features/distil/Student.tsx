@@ -21,10 +21,11 @@ import { PassRate } from "../../components/PassRate";
 import { pairedWords } from "../../components/passRateWords";
 import { Empty } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { type Candidate, distilKey, type Overview, type Rate, resumeStudent, scoreStudent, type SetRecord, startStudent, stopStudent,
+import { type Candidate, distilKey, type Overview, type Rate, type Result, resumeStudent, scoreStudent, type SetRecord, startStudent, stopStudent,
   type StudentRecord, studentGoing } from "./distilApi";
 import { RECORDED } from "./Recorded";
-import { ARM_WORDS, listWords, OF, overSeeds, planWords, readsWords, STUDENT_STATE_WORDS, timeRange, trainingEstimate } from "./distilWords";
+import { ARM_WORDS, keptCopiedLost, listWords, OF, overSeeds, planWords, readsWords, STUDENT_STATE_WORDS, timeRange, trainingEstimate } from "./distilWords";
+import { ConfusionMatrix, CopiedLimit, KeptCopiedLostTable, OutsideTable, outsideOf } from "./Outcomes";
 import { loadWords, RecordError, Refusal, Status, useFocusOn, when } from "./parts";
 
 const minutes = (seconds: number) => `${formatCount(Math.round(seconds / 60))} minutes`;
@@ -277,7 +278,58 @@ function OwnResult({ student }: { student: StudentRecord }) {
         So the two are not one measurement repeated; a difference between them is not a finding about distillation.
       </p>
     </div>
+    <OwnOutcomes result={result} />
     <p className="dl-caption">{result.about}</p>
+  </div>;
+}
+
+/** This computer's result against the teacher: kept, lost and copied, beside the recorded run's same counts. */
+export function ownOutcomeRows(result: Result) {
+  const own = (id: string) => {
+    const entry = result.models[id];
+    return entry?.minus_teacher && entry.copied ? keptCopiedLost(entry.minus_teacher, entry.copied) : null;
+  };
+  const recorded = (id: string) => {
+    const entry = RECORDED.models.find(model => model.id === id);
+    const copied = RECORDED.copied_by_model[id];
+    return entry?.minus_teacher && copied ? keptCopiedLost(entry.minus_teacher, copied) : null;
+  };
+  const median = result.gpt_hard_seeds.median_seed;
+  return [
+    { name: `The GPT student, hard labels (the median seed: ${median} here, ${RECORDED.median_hard_seed} recorded)`,
+      here: own(`gpt-hard-seed-${median}`), recorded: recorded(`gpt-hard-seed-${RECORDED.median_hard_seed}`) },
+    { name: "The word counter, hard labels", here: own("word-counts-hard"), recorded: recorded("word-counts-hard") },
+    { name: "The keyword rule, which learnt nothing from the teacher", here: own("rule"), recorded: recorded("rule") },
+  ];
+}
+
+function OwnOutcomes({ result }: { result: Result }) {
+  const rows = ownOutcomeRows(result);
+  const median = `gpt-hard-seed-${result.gpt_hard_seeds.median_seed}`;
+  const teacher = result.models.teacher?.test.confusion;
+  const student = result.models[median]?.test.confusion;
+  const outside = [
+    { name: `Teacher ${result.teacher.model}, this computer`, kinds: outsideOf(result.lost, "teacher") },
+    { name: "The GPT student (median seed), this computer", kinds: outsideOf(result.lost, median) },
+    { name: "The word counter, this computer", kinds: outsideOf(result.lost, "word-counts-hard") },
+    { name: `Teacher ${RECORDED.teacher.model}, recorded`, kinds: RECORDED.lost.teacher ?? null },
+    { name: "The GPT student (median seed), recorded", kinds: RECORDED.lost[`gpt-hard-seed-${RECORDED.median_hard_seed}`] ?? null },
+    { name: "The word counter, recorded", kinds: RECORDED.lost["word-counts-hard"] ?? null },
+  ];
+  return <div className="dl-stack">
+    <h4>What it kept, lost and copied of the teacher</h4>
+    <p>Counted on the {formatCount(result.test_n)} test queries, overall only: which query a model got right is not shown, so nothing here can be used to choose a setting on the test queries.</p>
+    <KeptCopiedLostTable rows={rows} hereLabel="This computer’s run" recordedLabel="Recorded, 28 December 2026"
+      caption="Against the teacher, on the same test queries: this computer’s run beside the recorded one" />
+    <CopiedLimit rule={rows[2]!.here} />
+    {teacher && student ? <>
+      <h4>Where each label went</h4>
+      <ConfusionMatrix matrix={teacher} name={`Teacher ${result.teacher.model}`} caption={`Teacher ${result.teacher.model}, this computer’s run`} />
+      <ConfusionMatrix matrix={student} name="The GPT student" caption={`The GPT student, hard labels, seed ${result.gpt_hard_seeds.median_seed} (the median), this computer’s run`} />
+    </> : <p className="dl-caption">This result keeps no confusion matrix.</p>}
+    <h4>What it lost outside the task</h4>
+    <p>Strings that are not searches of the library: the right answer to each is other. A student can only give a label, by design, so it cannot say it does not know.</p>
+    <OutsideTable rows={outside} caption="Labelled other outside the task, and how sure each model was: this computer’s run and the recorded one" />
   </div>;
 }
 

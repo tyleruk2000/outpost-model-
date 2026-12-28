@@ -15,10 +15,11 @@ import { PassRate } from "../../components/PassRate";
 import type { Paired } from "../../components/passRateStats";
 import { pairedWords } from "../../components/passRateWords";
 import { TableScroll } from "../../components/TableScroll";
-import type { Rate } from "./distilApi";
+import type { Confusion, Copied, Rate, TokenView } from "./distilApi";
 import { pipelineFlow, type RecordedPipeline } from "./distilFlow";
 import recordedJson from "./distilRecorded.json";
-import { kOfN, listWords, OF, overSeeds, percentOf } from "./distilWords";
+import { keptCopiedLost, kOfN, listWords, OF, overSeeds, percentOf } from "./distilWords";
+import { ConfusionMatrix, CopiedLimit, KeptCopiedLostTable, OutsideTable } from "./Outcomes";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 
 interface RecordedModel { id: string; label: string; test: Rate; minus_teacher: Paired | null; teacher_written: Rate | null; agreement_with_teacher: Rate | null }
@@ -38,6 +39,9 @@ export interface RecordedResult extends RecordedPipeline {
   per_label: Record<string, Record<string, Rate>>;
   per_tag: Record<string, Record<string, Rate>>;
   copied: { model: string; teacher_errors: number; same_wrong_label: number; other_wrong_label: number; right: number; both_wrong: number; expected_same_if_even: number };
+  copied_by_model: Record<string, Copied>;
+  confusion: Record<string, Confusion>;
+  twenty_tokens: { model: string; recorded_on: string; set_id: string; about: string; lines: (TokenView & { text: string; request_sha256: string })[] };
   lost: Record<string, Record<string, { other: Rate; mean_top_probability: number }>>;
   trade: {
     gpt: { parameters: number; bytes_as_32_bit: number; processor: string; ms: { median: number; min: number; max: number }; threads: number;
@@ -137,10 +141,29 @@ export function RecordedSection() {
     </div>
 
     <details className="dl-details">
-      <summary>By label, what it copied, what it lost and what it costs</summary>
+      <summary>By label, what each model kept, lost and copied, where each label went, what was lost outside the task and what it costs</summary>
       <RecordedDetail />
     </details>
   </div>;
+}
+
+/** Kept, lost and copied of the teacher for the recorded models, from their paired counts and copied records. */
+export function recordedOutcomeRows() {
+  const of = (id: string) => {
+    const entry = model(id);
+    const copied = RECORDED.copied_by_model[id];
+    return { id, name: id === `gpt-hard-seed-${RECORDED.median_hard_seed}` ? `${entry.label} (the median seed)` : entry.label,
+      here: null, recorded: entry.minus_teacher && copied ? keptCopiedLost(entry.minus_teacher, copied) : null };
+  };
+  return [of(`gpt-hard-seed-${RECORDED.median_hard_seed}`), of("word-counts-hard"), of("rule")];
+}
+
+/** The other hard seeds' copied counts, in words: "Seeds 0 and 2 gave the teacher's same wrong label on 11 and 12, against 5.3 and 5.2 if spread evenly." */
+export function otherSeedsCopied(): string {
+  const others = RECORDED.seeds.filter(seed => seed !== RECORDED.median_hard_seed);
+  const copied = others.map(seed => RECORDED.copied_by_model[`gpt-hard-seed-${seed}`]!);
+  if (others.length === 0) return "";
+  return `${others.length === 1 ? "Seed" : "Seeds"} ${listWords(others)} gave the teacher’s same wrong label on ${listWords(copied.map(entry => entry.same_wrong_label))} of its ${copied[0]!.teacher_errors} wrong, against ${listWords(copied.map(entry => entry.expected_same_if_even === null ? "no figure" : entry.expected_same_if_even.toFixed(1)))} if spread evenly.`;
 }
 
 function RecordedDetail() {
@@ -163,8 +186,20 @@ function RecordedDetail() {
     <p>
       <GlossaryTerm term="Copied mistakes">What it copied</GlossaryTerm>: the teacher got {copied.teacher_errors} of the queries wrong. On those, the median GPT student gave the teacher’s same wrong label on {copied.same_wrong_label}, another wrong label on {copied.other_wrong_label} and the right one on {copied.right}.
       If its {copied.both_wrong} wrong answers there were spread evenly over the six wrong labels, {copied.expected_same_if_even.toFixed(1)} would match the teacher’s (worked out, not measured).
-      The keyword rule, which learnt nothing from the teacher, also “copies” it: both say other when they do not know.
+      {" "}{otherSeedsCopied()}
     </p>
+    <KeptCopiedLostTable rows={recordedOutcomeRows()} hereLabel={null} recordedLabel="Recorded, 28 December 2026"
+      caption="What each model kept, lost and copied of the teacher, on the same test queries (recorded)" />
+    <CopiedLimit rule={recordedOutcomeRows().find(row => row.id === "rule")!.recorded} />
+    <ConfusionMatrix matrix={RECORDED.confusion.teacher!} name="The teacher" caption={`The teacher ${RECORDED.teacher.model}, recorded`} />
+    <ConfusionMatrix matrix={RECORDED.confusion[`gpt-hard-seed-${RECORDED.median_hard_seed}`]!} name="The GPT student"
+      caption={`The GPT student, hard labels, seed ${RECORDED.median_hard_seed} (the median), recorded`} />
+    <OutsideTable caption="Labelled other outside the task, and how sure each model was (recorded)" rows={[
+      { name: `Teacher ${RECORDED.teacher.model}`, kinds: RECORDED.lost.teacher ?? null },
+      { name: "The word counter, hard labels", kinds: RECORDED.lost["word-counts-hard"] ?? null },
+      ...RECORDED.seeds.map(seed => ({ name: `The GPT student, hard labels, seed ${seed}`, kinds: RECORDED.lost[`gpt-hard-seed-${seed}`] ?? null })),
+      { name: "The GPT student, soft targets, seed 0", kinds: RECORDED.lost["gpt-soft-seed-0"] ?? null },
+    ]} />
     <p>
       What it lost outside the task: the teacher labelled {kOfN(RECORDED.lost.teacher!.nonsense!.other)} nonsense strings as other; the GPT students {listWords(hardSeeds.map(entry => RECORDED.lost[entry.id]!.nonsense!.other.k))} of {RECORDED.lost.teacher!.nonsense!.other.n}, with a mean top probability of {listWords(hardSeeds.map(entry => RECORDED.lost[entry.id]!.nonsense!.mean_top_probability.toFixed(2)))}: they give a confident library label to strings they cannot read.
       The teacher passed <RecordedRate rate={RECORDED.general_requests} /> general requests by the code’s check; the students give a label only, by design.

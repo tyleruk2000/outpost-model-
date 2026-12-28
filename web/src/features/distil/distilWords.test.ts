@@ -3,7 +3,7 @@ import { setGoing, studentGoing } from "./distilApi";
 import { funnelFlow, loopFlow, pipelineFlow, writingFlow } from "./distilFlow";
 import fixture from "./distilFixture.json";
 import { RECORDED, recordedLead } from "./Recorded";
-import { aboutTime, listWords, overSeeds, percentOf, planWords, readsWords, timeRange, trainingEstimate } from "./distilWords";
+import { aboutTime, confusionColumns, confusionWords, keptCopiedLost, listWords, overSeeds, percentOf, planWords, readsWords, timeRange, tokenWords, trainingEstimate } from "./distilWords";
 import type { Candidate, Funnel, Overview, Plan, SetRecord } from "./distilApi";
 
 it("recomputes the recorded lead from the record", () => {
@@ -114,4 +114,36 @@ it("draws the recorded pipeline and a training loop from their records", () => {
   const student = fixture.student_evaluated as unknown as { arms: Record<string, Parameters<typeof loopFlow>[0]> };
   const arm = Object.values(student.arms)[0]!;
   expect(loopFlow(arm, overview.candidates[0]!, 32).mode).toBe("recorded");
+});
+
+it("counts what a student kept, lost and copied of the teacher from its paired counts and copied record", () => {
+  const median = RECORDED.models.find(entry => entry.id === "gpt-hard-seed-1")!;
+  const found = keptCopiedLost(median.minus_teacher!, RECORDED.copied_by_model["gpt-hard-seed-1"]!);
+  // The design's phase 3 figures: of the teacher's 175 right the median student kept some and lost the rest; of its
+  // 35 wrong it copied 8, gave another wrong label on 20 and the right one on 7.
+  expect(found.teacherRight).toBe(175);
+  expect(found.kept + found.lost).toBe(175);
+  expect(found.kept).toBe(median.test.k - 7);
+  expect([found.teacherWrong, found.copied, found.otherWrong, found.rightWhereWrong]).toEqual([35, 8, 20, 7]);
+  expect(found.expected).toBeCloseTo(28 / 6, 6);
+  const rule = keptCopiedLost(RECORDED.models.find(entry => entry.id === "rule")!.minus_teacher!, RECORDED.copied_by_model.rule!);
+  expect([rule.copied, rule.expected]).toEqual([15, 5]);
+});
+
+it("writes a confusion matrix's diagonal and commonest mistakes in words, from the counts", () => {
+  const matrix = RECORDED.confusion["gpt-hard-seed-1"]!;
+  const columns = confusionColumns(matrix);
+  expect(columns).toEqual(["water", "food", "power", "medical", "hazard", "contact", "other"]);
+  const words = confusionWords(matrix, "The GPT student");
+  expect(words).toMatch(/^The GPT student gave 66 of the 210 queries their own label\. /);
+  const off = Object.entries(matrix).flatMap(([gold, row]) => Object.entries(row).filter(([said]) => said !== gold).map(([said, n]) => ({ gold, said, n })))
+    .sort((a, b) => b.n - a.n);
+  expect(words).toContain(`${off[0]!.gold} given as ${off[0]!.said} (${off[0]!.n})`);
+  expect(confusionColumns({ water: { water: 1, none: 1 } })).toEqual(["water", "none"]);
+});
+
+it("says what the teacher's 20 tokens put on each label in words", () => {
+  const line = RECORDED.twenty_tokens.lines[1]!;
+  expect(tokenWords(line)).toBe("Of the 20 tokens, 9 count for a label (hazard 2, medical 4, water 2, other 1) and 11 start no label, so their probability is unmatched. Divided over the labels: hazard 0.42, medical 0.36, water 0.22. Unmatched: 0.015.");
+  expect(tokenWords(RECORDED.twenty_tokens.lines[0]!)).toMatch(/Divided over the labels: water 1\.00\. Unmatched: under 0\.001\.$/);
 });
