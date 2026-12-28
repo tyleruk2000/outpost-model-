@@ -292,7 +292,7 @@ def _run_rerun(session, command) -> bytes:
                            "Nothing from this attempt was kept, so the next rerun starts from the beginning. "
                            "A comparison saved before is unchanged. Try again when the Mac is less busy.",
                            status=503) from None
-        if error.code == "minilm_worker":
+        if error.code in ("minilm_worker", "minilm_protocol"):  # a failed exit; an oversized or replaced reply
             raise LabError("development_failed",
                            "The rerun stopped with an error before it finished, so no comparison was saved.",
                            "Nothing from this attempt was kept. To see the error, run examples/embeddings/evaluate.py "

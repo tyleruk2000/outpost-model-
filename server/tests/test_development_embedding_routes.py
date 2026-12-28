@@ -225,8 +225,9 @@ def test_a_rerun_at_its_time_limit_names_the_limit_and_says_nothing_was_kept(lab
     assert lab.client.get(_ROUTE).json()["revision"] is None
 
 
-def test_a_rerun_that_fails_says_so_without_naming_a_checkpoint(lab, monkeypatch, tmp_path):
-    reply, seen = _configured_rerun(lab, monkeypatch, tmp_path, _raise("worker"))
+@pytest.mark.parametrize("code", ["worker", "protocol"])  # a failed exit; an oversized or replaced reply
+def test_a_rerun_that_fails_says_so_without_naming_a_checkpoint(lab, monkeypatch, tmp_path, code):
+    reply, seen = _configured_rerun(lab, monkeypatch, tmp_path, _raise(code))
     assert reply.status_code == 503
     error = reply.json()["error"]
     assert error["code"] == "development_failed"

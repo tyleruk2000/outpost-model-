@@ -2137,7 +2137,7 @@ Notes:
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
 | Compare saved ranks | `features/embeddings/EncoderRanks.tsx:99` | POST `evaluate`, `modellab/embeddings/scratch_routes.py:66` → `evaluate_saved` `scratch_inspect.py:229`; reads two checkpoints | Y (`EncoderRanks.tsx:60`, `:98`) | – | No / N | |
-| Rerun the frozen comparison | `features/embeddings/DevelopmentEvaluation.tsx:97` | POST `rerun`, `modellab/embeddings/development_routes.py:223`: runs a local child (`session.run_command`, 360 s timeout), then replaces `latest.json` with the new report | Y (`DevelopmentEvaluation.tsx:98-99`) | N | No network call in the route; the child is local tools, and its isolation was not checked / N | |
+| Rerun the frozen comparison | `features/embeddings/DevelopmentEvaluation.tsx:97` | POST `rerun`, `modellab/embeddings/development_routes.py:223`: runs a local child (`session.run_command`, 600 s timeout, `_RERUN_SECONDS`), then replaces `latest.json` with the new report | Y (`DevelopmentEvaluation.tsx:98-99`) | N | No network call in the route; the child is local tools, and its isolation was not checked / N | |
 
 ### Excluded
 Navigation, tabs, disclosures, paging: 3 rows: `features/embeddings/DevelopmentEvaluation.tsx:84` (open the recorded example: a read-only view switch), `features/embeddings/DevelopmentEvaluation.tsx:88` (back to the saved comparison: view switch), `features/embeddings/EncoderRanks.tsx:188` (read a passage: view selection).

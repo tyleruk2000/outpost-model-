@@ -1012,7 +1012,7 @@
   "embeddings.development.rerun": {
    "kind": "action",
    "label": "Rerun the frozen comparison",
-   "does": "Runs the pinned local evaluation tools on this computer (up to 6 minutes), measures every arm on the same fixed questions again, and makes the new report the one this page opens.",
+   "does": "Runs the pinned local evaluation tools on this computer (up to 10 minutes), measures every arm on the same fixed questions again, and makes the new report the one this page opens.",
    "undo": "The earlier report's files stay under minilm-exports/retrieval-development in the lab data folder, but the page opens only the newest.",
    "connectsOut": false,
    "source": "server/modellab/embeddings/development_routes.py rerun; examples/embeddings/evaluate.py"
