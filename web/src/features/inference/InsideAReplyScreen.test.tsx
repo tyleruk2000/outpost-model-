@@ -614,6 +614,9 @@ it("asks the row, follows it, and counts both ways through PassRate with the req
   expect(within(region).getByLabelText("The schema sent in format")).toHaveTextContent('"additionalProperties": false');
   expect(within(region).getByRole("table", { name: /Each card’s reply without and with the schema/ })).toBeInTheDocument();
   expect(region.textContent!.toLowerCase()).not.toContain("identical");
+  // The server rounds the time to tenths: a row that took less is not said to have taken 0 s.
+  expect(ROW.result!.seconds).toBe(0);
+  expect(within(region).getByText(/; it took under 0\.1 s\./)).toBeInTheDocument();
 });
 
 it("names a row that failed in the server's words, and one refused before it started", async () => {

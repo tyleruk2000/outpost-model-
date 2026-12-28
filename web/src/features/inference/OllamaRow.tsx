@@ -46,7 +46,7 @@ const load = (values: number[] | null) => values?.length ? values[0]!.toFixed(1)
 export function OllamaResult({ result }: { result: OllamaRowResult }) {
   const s = result.settings;
   return <div className="inside-part">
-    <p>{result.model} (digest {result.digest.slice(0, 12)}) in Ollama {result.ollama_version ?? "of an unreported version"} at {result.address}: {formatCount(s.cards)} record cards, each asked twice with the card’s number as the seed, at temperature {s.temperature}, with at most {formatCount(s.num_predict)} tokens a reply. Asked at {result.made_at.replace("T", " ").replace("+00:00", " UTC")}; it took {result.seconds} s. The 1-minute load average was {load(result.conditions.load_before)} before and {load(result.conditions.load_after)} after.</p>
+    <p>{result.model} (digest {result.digest.slice(0, 12)}) in Ollama {result.ollama_version ?? "of an unreported version"} at {result.address}: {formatCount(s.cards)} record cards, each asked twice with the card’s number as the seed, at temperature {s.temperature}, with at most {formatCount(s.num_predict)} tokens a reply. Asked at {result.made_at.replace("T", " ").replace("+00:00", " UTC")}; it took {result.seconds > 0 ? `${result.seconds} s` : "under 0.1 s"}. The 1-minute load average was {load(result.conditions.load_before)} before and {load(result.conditions.load_after)} after.</p>
     <p role="note">This is measured from the outside, on one model at one version of Ollama: the lab sends each request and reads the text back. It says nothing about how Ollama makes a reply fit the schema.</p>
     <div className="inside-charts">
       {WAYS.map(([way, title]) => <Counted key={way} counts={result.tally[way]} way={title} />)}
