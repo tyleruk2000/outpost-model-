@@ -328,7 +328,7 @@ def test_the_black_box_check_finds_each_forbidden_name():
     assert sorted({entry.split(":")[0] for entry in _black_boxes(source)}) == ["2", "3", "4", "5", "6", "7"]
 
 
-TEACHING_CODE = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation"]
+TEACHING_CODE = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation", "distil"]
 
 
 def test_the_teaching_code_uses_no_black_boxes():

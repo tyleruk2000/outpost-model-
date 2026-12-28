@@ -93,6 +93,8 @@ from modellab.model_tree.service import ModelTreeService
 from modellab.edge import routes as edge_routes
 from modellab.interventions import routes as interventions_routes
 from modellab.interventions.jobs import InterventionJobs
+from modellab.distil import routes as distil_routes
+from modellab.distil.lab import DistilLab
 from modellab.evaluation import routes as evaluation_routes
 from modellab.evaluation.runner import EvaluationLab, ollama_work
 from modellab.edge.ollama_reference import OllamaReference
@@ -156,7 +158,8 @@ def system(request: Request, response: Response) -> dict:
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
-                or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None)
+                or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None
+                or state.distil.busy() is not None)
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -348,6 +351,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.model_tree.shutdown)
         await stop_owned(app.state.edge.shutdown)
         await stop_owned(app.state.inference.shutdown)
+        # A student training stops between updates (the arm in flight is discarded) and a set
+        # after its call in flight, before the knowledge-base lab whose lease a student holds.
+        await stop_owned(app.state.distil.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
@@ -448,7 +454,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         data_dir, admission=heavy_gpt_work,
         excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
                           else "Ollama is timing a reference reply" if app.state.edge_ollama.busy()
-                          else measuring if app.state.inference.busy() else None),
+                          else measuring if app.state.inference.busy()
+                          else app.state.distil.teacher_busy()),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy()})
     app.state.inference = InferenceService(
@@ -464,7 +471,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.edge_ollama = OllamaReference(
         admission=heavy_gpt_work,
         excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
-                          else measuring if app.state.inference.busy() else None),
+                          else measuring if app.state.inference.busy()
+                          else app.state.distil.teacher_busy()),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy(), "tree": app.state.model_tree.busy()})
     app.state.knowledge = KnowledgeService(data_dir)
@@ -506,6 +514,18 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
         experiments=app.state.gateway_experiments, knowledge=app.state.knowledge,
         outpost_chat=app.state.outpost_chat))
+    # The distillation lesson: its teacher jobs (a set, the teacher check, a student being
+    # scored) and an edge bench or Ollama reference refuse each other through the lock the
+    # edge lesson shares (each would change the other's timings), and refuse while other
+    # Ollama work is going; a student trains inside the knowledge-base lab's lease. Opening
+    # it sends nothing; a job a stopped lab left going reads as left running.
+    app.state.distil = DistilLab(
+        data_dir, knowledge=app.state.knowledge, admission=heavy_gpt_work, bus=app.state.bus,
+        excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
+                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy() else None),
+        others=lambda: ollama_work(agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
+                                   experiments=app.state.gateway_experiments, outpost_chat=app.state.outpost_chat)
+        + ([app.state.evaluation.busy()] if app.state.evaluation.busy() else []))
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -634,6 +654,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         inference_routes.router,
         interventions_routes.router,
         evaluation_routes.router,
+        distil_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,

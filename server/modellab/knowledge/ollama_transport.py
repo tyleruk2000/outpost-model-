@@ -159,6 +159,24 @@ DISTIL_GENERATE = Limits(
                                "generation call.", "Check the model in Ollama; a reply of ten queries is about two "
                                "kilobytes.", 502),
     too_slow=_too_slow("writing these queries", 2, "Check that Ollama is still answering, then resume the set."))
+# The same lesson's general requests ("what is 12 times 7") are sent as they are, with
+# ``stream: false``, thinking off and at most 64 tokens (``distil/experiment.py``
+# GENERAL_TOKENS), and no log-probabilities, so the reply is one small JSON object and its
+# first byte comes when it is written. Their times were not recorded on 28 December 2026
+# (phase 3 sent them under DISTIL_LABEL, sized for a 16-token label), so this is worked out
+# from phase 2's generation pass on the same teacher, not measured: 64 tokens at the 38
+# tokens a second it measured is 1.7 s, and with the longest load seen (3.5 s in the
+# design-time probes) 5.2 s; four times that is 21 s, so 30 s for the first bytes and a
+# minute in all. The longest of the 20 replies' text was under 300 characters; a reply
+# holds that once, escaped, with Ollama's counts around it, so 16 KiB.
+DISTIL_GENERAL = Limits(
+    read_seconds=30, max_reply_bytes=16 * 1024, overall_seconds=60,
+    too_large=lambda: LabError("distil_teacher_large", "The teacher's reply to a general request is larger than the "
+                               "lab keeps for one.", "Check the model in Ollama; a reply of 64 tokens is under a "
+                               "kilobyte.", 502),
+    too_slow=lambda: LabError("ollama_timeout", "Ollama did not finish answering this request within a minute, the "
+                              "lab's limit.", "Check that Ollama is still answering, then score the student again.",
+                              504))
 
 # The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
 monotonic = time.monotonic

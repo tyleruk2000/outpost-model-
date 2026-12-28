@@ -390,9 +390,11 @@ def _cleaning(cleaning: dict) -> dict:
     chosen = {**CLEANING, **{k: v for k, v in (cleaning or {}).items() if k in CLEANING}}
     threshold = chosen["near_threshold"]
     if not _number(threshold) or not 0 < threshold <= 1:
-        raise LabError("distil_cleaning", "The near-duplicate threshold must be above 0 and at most 1.", status=422)
+        raise LabError("distil_cleaning", "The near-duplicate threshold must be above 0 and at most 1.",
+                       "Choose a threshold such as 0.7, the one the lesson starts with.", status=422)
     if not isinstance(chosen["relabel_filter"], bool):
-        raise LabError("distil_cleaning", "The relabel filter is on or off.", status=422)
+        raise LabError("distil_cleaning", "The relabel filter is on or off.",
+                       "Send true or false for relabel_filter.", status=422)
     return chosen
 
 

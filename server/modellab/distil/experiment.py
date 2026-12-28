@@ -31,7 +31,7 @@ from types import SimpleNamespace
 import torch
 
 from modellab.evaluation import stats
-from modellab.knowledge.ollama_transport import DISTIL_LABEL, local_only_required
+from modellab.knowledge.ollama_transport import DISTIL_GENERAL, local_only_required
 
 from . import counts, evaluate, generate, rule, task, teacher, train
 
@@ -77,12 +77,14 @@ def candidate_settings(candidate: dict) -> dict:
     return train.settings(candidate["preset"], **extra)
 
 
-def _right(model, items) -> int:
+def right(model, items) -> int:
+    """How many of the authored `items` the student labels right (held to the labels)."""
     answers = train.predict(model, [item.query for item in items])
     return sum(answer.label == item.label for answer, item in zip(answers, items))
 
 
-def _right_rows(model, rows) -> int:
+def right_rows(model, rows) -> int:
+    """How many of the set's `rows` the student gives the teacher's label."""
     answers = train.predict(model, [row["text"] for row in rows])
     return sum(answer.label == row["label"] for answer, row in zip(answers, rows))
 
@@ -96,8 +98,8 @@ def development(rows: list[dict], dev_items, candidate: dict, seeds=SEEDS) -> di
     runs = []
     for seed in seeds:
         trained = train.train(training, "hard", seed, chosen,
-                              check=lambda model: {"dev_right": _right(model, dev_items),
-                                                   "held_right": _right_rows(model, held)})
+                              check=lambda model: {"dev_right": right(model, dev_items),
+                                                   "held_right": right_rows(model, held)})
         runs.append(trained.record())
     return {"candidate": candidate, "settings": chosen, "dev_n": len(dev_items), "held_n": len(held),
             "runs": runs, "final_dev_right": [run["curve"][-1]["dev_right"] for run in runs],
@@ -222,7 +224,10 @@ def general_request(model: str, query: str) -> dict:
 
 
 class GeneralTeacher:
-    """The teacher's free reply to a general request, through the lab's guarded local transport."""
+    """The teacher's free reply to a general request, through the lab's guarded local transport.
+
+    Sent under `DISTIL_GENERAL` (a 64-token reply); phase 3's one read sent them under
+    `DISTIL_LABEL`, and all 20 fitted."""
 
     def __init__(self, transport=None):
         self.transport = transport
@@ -230,7 +235,7 @@ class GeneralTeacher:
     def reply(self, model: str, query: str) -> dict:
         local_only_required()
         body = generate.encode(general_request(model, query))
-        sent = generate.send(body, DISTIL_LABEL, self.transport)
+        sent = generate.send(body, DISTIL_GENERAL, self.transport)
         content = generate.reply_content({"ended": sent.ended, "reply": sent.reply.decode("utf-8", "replace")})
         return {"text": query, "ended": sent.ended, "content": content, "request_sha256": generate.sha256(body),
                 "reply_sha256": generate.sha256(sent.reply), "reply_bytes": len(sent.reply),

@@ -215,13 +215,18 @@ class SetJobs:
     and plan, the request bodies, which lines need a label, and the funnel. `describe(model)`
     reads Ollama's version and the model's digest (`teacher.Teacher.describe`); `transport`
     is a test's `httpx.MockTransport`; `others()` names other Ollama work going now; `clock`
-    is the monotonic clock the time limit is read on."""
+    is the monotonic clock the time limit is read on; `admission` is a lock shared with
+    other work that refuses a set (held while the check is made again and the job marked
+    running)."""
 
     def __init__(self, data_dir, pipeline, *, describe: Callable[[str], dict], transport=None,
                  others: Callable[[], list[str]] = lambda: [], load: Callable[[], dict] = machine_load,
                  clock: Callable[[], float] = time.monotonic, max_seconds: float = MAX_JOB_SECONDS,
-                 store: SetStore | None = None):
+                 store: SetStore | None = None, admission=None):
         self.store = store or SetStore(data_dir)
+        # Held while `others()` is asked again and the job is marked running, so work that
+        # shares the same lock (the edge bench, the Ollama reference) cannot start between.
+        self.admission = admission or threading.Lock()
         self.pipeline = pipeline
         self.describe = describe
         self.transport = transport
@@ -345,6 +350,14 @@ class SetJobs:
         return self._launch(record)
 
     def _launch(self, record: dict) -> dict:
+        with self.admission:
+            other = self.others()
+            if other:
+                raise _refused("distil_shared", f"Other Ollama work is going ({'; '.join(other)}), and its calls would "
+                               "share Ollama with this set's.", "Wait for it to finish, then start the set.")
+            return self._mark_running(record)
+
+    def _mark_running(self, record: dict) -> dict:
         with self._lock:
             if self._closed:
                 raise _closed()
