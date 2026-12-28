@@ -439,3 +439,18 @@ def test_storage_deletes_a_saved_run(lab):
     preview = lab.client.get(f"/api/deletions/remote-run-mistral-run/{'a' * 32}").json()
     assert lab.client.post(f"/api/deletions/remote-run-mistral-run/{'a' * 32}", json={"token": preview["token"]}).status_code == 200
     assert not folder.exists()
+
+
+def test_storage_deletes_a_probe_s_folder_too(lab):
+    """The probe command writes `<id>-probe` beside the runs: never listed as a run, but deletable."""
+    folder = lab.data_dir.resolve() / "remote-run" / "mistral-runs" / ("e" * 32 + "-probe")
+    folder.mkdir(parents=True)
+    (folder / "report.json").write_text(json.dumps(dict(mode="probe", finished=True)))
+    assert mistral_runs.list_runs(lab.data_dir)["runs"] == []
+    rows = lab.client.get("/api/deletions/remote-run-mistral-run").json()
+    assert [(row["id"], row["name"]) for row in rows] == [("e" * 32 + "-probe", "Mistral probe " + "e" * 32)]
+    preview = lab.client.get(f"/api/deletions/remote-run-mistral-run/{'e' * 32}-probe").json()
+    assert lab.client.post(f"/api/deletions/remote-run-mistral-run/{'e' * 32}-probe", json={"token": preview["token"]}).status_code == 200
+    assert not folder.exists()
+    for bad in ("../x-probe", "e" * 31 + "-probe", "e" * 32 + "-probes"):
+        assert lab.client.get(f"/api/deletions/remote-run-mistral-run/{bad}").status_code == 404

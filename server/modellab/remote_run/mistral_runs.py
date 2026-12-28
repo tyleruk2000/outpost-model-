@@ -32,6 +32,9 @@ log = logging.getLogger(__name__)
 
 ROOT = ("remote-run", "mistral-runs")
 ID = re.compile(r"[0-9a-f]{32}")
+# The probe command's folder is the run id with this suffix: never listed as a run, but
+# Storage deletes it as one.
+PROBE_SUFFIX = "-probe"
 REPORT = "report.json"
 MAX_REPORT_BYTES = 1024 * 1024
 # A step file holds the adapter's 3,407,872 float32 numbers (13,631,488 bytes) and a header;
@@ -175,7 +178,7 @@ def commands(data_dir) -> dict:
     out = Path(data_dir).resolve().joinpath(*ROOT, secrets.token_hex(16))
     start = f"cd {shlex.quote(str(REPO_ROOT / 'examples' / 'standard_tools'))} && PYTORCH_ENABLE_MPS_FALLBACK=0 .venv/bin/python -I"
     return dict(
-        probe=f"{start} mistral_lora/run.py probe --model {shlex.quote(str(model))} --out {shlex.quote(str(out) + '-probe')}",
+        probe=f"{start} mistral_lora/run.py probe --model {shlex.quote(str(model))} --out {shlex.quote(str(out) + PROBE_SUFFIX)}",
         train=f"{start} mistral_lora/run.py train --model {shlex.quote(str(model))} --out {shlex.quote(str(out))}",
         runner=str(RUNNER), recipe=dict(version=RECIPE["version"], updates=RECIPE["updates"], save_steps=RECIPE["save_steps"],
                                         dtype=RECIPE["dtype"], device=RECIPE["device"], adapter=RECIPE["adapter"]))

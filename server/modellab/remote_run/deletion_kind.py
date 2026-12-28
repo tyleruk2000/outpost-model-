@@ -124,10 +124,13 @@ def _run_listing(state, item_id: str) -> list[Item]:
     from . import mistral_runs
 
     folder = state.data_dir.joinpath(*mistral_runs.ROOT, item_id)
-    if not mistral_runs.ID.fullmatch(item_id) or not folder.is_dir() or folder.is_symlink():
+    probe = item_id.endswith(mistral_runs.PROBE_SUFFIX)
+    if (not mistral_runs.ID.fullmatch(item_id.removesuffix(mistral_runs.PROBE_SUFFIX)) or not folder.is_dir()
+            or folder.is_symlink()):
         raise LabError("deletion_not_found", f"There is no {RUN_NOUN} {item_id!r} to delete.",
                        "Refresh the page to see what is saved now.", status=404)
-    return [Item(RUN_NOUN, item_id, f"Mistral adapter run {item_id}", (*mistral_runs.ROOT, item_id))]
+    name = f"Mistral probe {item_id.removesuffix(mistral_runs.PROBE_SUFFIX)}" if probe else f"Mistral adapter run {item_id}"
+    return [Item(RUN_NOUN, item_id, name, (*mistral_runs.ROOT, item_id))]
 
 
 def _run_catalogue(state) -> list[dict]:
