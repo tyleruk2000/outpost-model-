@@ -332,6 +332,11 @@ Teacher labels again ─► Protect the test set ─► Balance ─► Split ─
  −unreadable              test or dev query        cap         written test         × seeds         test, outside, Outpost's 23
 ```
 
+**As built (phase 2 and its review):** the protect step runs **before** the teacher labels
+again, not after as drawn above, and its three-gram threshold is 0.6, not the
+near-duplicate step's 0.7; phase 2's notes below say why. The page draws the order as
+built: near duplicates, protect, the teacher labels again, balance, split.
+
 | Step | What the code does | What is removed, and the reason shown |
 | --- | --- | --- |
 | **Plan** | Labels × styles × repeats calls, each asking for 10 queries; default 7 × 6 × 8 = 336 calls, 3,360 lines asked for **(call, decision 7)** | Nothing; the plan, the time estimate and the disk are shown before Start |
@@ -971,6 +976,199 @@ None reaches the page until a phase with the owner's permission to connect reads
 2. **Generation and the funnel** (server). `journal.py`, `generate.py`, `funnel.py`, the
    `Limits`, `store.py` for sets, the near-duplicate threshold measured on dev pairs; one
    real default set made and timed; the bounds re-set from the timing.
+
+   **As built, 28 December 2026 (not yet reviewed).** Code in `server/modellab/distil/`:
+   `journal.py`, `funnel.py`, `generate.py` and `store.py` are task-free (a test reads their
+   imports and source: none imports `task`, `topics`, `rule`, `teacher` or `check`, none
+   names a label, and a two-prompt plan with no labels runs through them); `topics.py`
+   holds the plan and the steps that need the labels; `task.py` gained the generation
+   prompt, the six styles and the `other` description. New limit `DISTIL_GENERATE`. No
+   route, trainer or screen; no new `MODELLAB_*` variable. Tests:
+   `test_distil_funnel.py`, `test_distil_journal.py`, `test_distil_topics.py`,
+   `test_distil_generate.py` (the job on the scripted fake), `test_distil_recorded.py` (the
+   real set below), with `tests/fakes/distil_teacher.py` answering labelling calls with
+   phase 1's real replies (the label token swapped where a test needs another label).
+
+   - **Changed from the design, and why.**
+     1. **Protect runs before the teacher labels again**, not after. The labelling pass
+        sends every line it labels to the teacher, and phase 1 settled that no query of the
+        test split goes to any model; a generated line that copies one is such a query. So
+        the labelling pass sees only lines the protect step kept, and
+        `topics.labelling_body` refuses an exact test query whatever the funnel did. Tests:
+        a full job on the fake with an exact and a one-letter copy of two test queries
+        planted in a reply removes both, counts them (`leakage`), and no request the fake
+        received holds a test query.
+     2. **The protect thresholds are fixed** (as built: three-grams 0.7, words less the
+        stop list 0.8, the design review's; phase 2's review lowered the three-grams to
+        0.6, below); Re-run cleaning changes only the near-duplicate threshold and the
+        relabel filter.
+     3. **A set is not written in a `.making-<id>` folder**: its journals grow for many
+        minutes and a stopped job must be resumable, so the folder is the set's from its
+        first call and its state is in `plan.json`. `funnel.json` and `set.jsonl` are
+        written whole.
+     4. **Calls go repeat by repeat** (every label in every style, then the next repeat),
+        so a set stopped early covers every label and style; call 1 is water, "as two or
+        three words in a hurry". The worked example's "call number 89" is therefore call
+        103 (medical, that style, repeat 3).
+     5. **The soft target is the reading divided by its own sum.** `read_labels` divides by
+        the label mass clamped at one, and Ollama's rounded log-probabilities put that mass
+        up to 6×10⁻⁸ over one, so a reading could sum to a little over one; the training
+        target may not. Phase 1's figures are unchanged.
+     6. Parse also counts "here is" as a preamble, and the lines' meta keeps the style as
+        written (`without using the word {label}`); the prompt sent has it filled in.
+   - **The near-duplicate threshold, measured on dev pairs** (the test split was not used;
+     `test_distil_funnel.py` recomputes it): of the 2,415 pairs of different dev queries the
+     most alike share a third of their three-grams (exact; 0.375 by MinHash); of the 5,020
+     copies of a dev query with one slip (a letter dropped, doubled, or swapped with the
+     next) the least alike shares 0.636, the median 0.872, and 97.0 per cent share 0.7 or
+     more (76 per cent for queries of 20 characters or fewer). So **0.7 is kept**: no pair
+     of different hand-written queries comes near it, and it removes nearly every one-slip
+     copy. The same figures say a protect threshold of 0.6 would catch every one-slip copy
+     of a dev query and still none of the different ones; the brief fixed the review's 0.7,
+     so that is left to the owner. The design's own example of the word measure, "how long
+     boil water" against "boil water how long", shares 0.9 of its three-grams, so the
+     three-grams catch it; the word measure catches the same words with a stop word changed
+     ("candles or torches" against "torches and candles": three-grams 0.619, words 1.0).
+   - **The labels of generated lines**: the teacher's hard label from phase 1's labelling
+     call is the label trained on; the label the prompt asked for is kept as `written_for`;
+     with the filter on (default) a disagreement is removed, with it off it is kept under
+     the teacher's label and counted. Every disagreement is recorded as written-for to
+     teacher counts, not only three examples.
+   - **Bounds as built**: at most 600 calls and 6,000 lines asked for per set; an edited
+     prompt at most 2,000 bytes with `{count}`, `{label}` and `{description}`; one job at a
+     time; refused without the local-only statement, while other Ollama work named by the
+     caller's `others()` is going, with 20 sets or 256 MiB kept; three failed calls in a row
+     end a job `failed`; Stop finishes the call in flight; a lab that stops leaves the job
+     `left_running`; Resume skips every call journalled `ok` and refuses a changed Ollama
+     version or teacher digest. Re-set from the real set below by the design's rules:
+     `DISTIL_GENERATE` 60 s for the first bytes, 2 minutes in all (slowest call 11.8 s × 4
+     = 47 s), 64 KiB; `DISTIL_LABEL` 30 s and 2 minutes (slowest 0.91 s here and 2.3 s with
+     loading in phase 1, × 4 = 9.3 s; the extra room is for the teacher loading again
+     after another program's model, which the rule's measurement did not include); a job
+     run 70 minutes (the set's 22.7 minutes × 3); the generation journal 4 MiB (1.5 KB an
+     entry, so 600 calls need about 1 MB); the labelling journal 48 MiB (11.4 KB an entry;
+     the largest plan would label about 3,600 lines, 41 MB, at this set's survival rate).
+     At this set's 22.9 MB, the 256 MiB total holds about eleven default sets, fewer than
+     the 20-set count: the bytes bound is the one that bites.
+   - **The real default set** (`s-20261228-051601177-fa4217`; run 05:16 to 05:38 UTC, 28
+     December 2026; `qwen3:1.7b`, digest `8f68893c…30e7`, Ollama 0.40.16; the lock folder
+     held; nothing pulled). Every one of the 336 generation calls ended ok (median 1.86 s on
+     the lab's clock, 0.36 to 11.8 s; a median of 68.5 tokens, 18 to 400; 37.8 tokens a
+     second reported by Ollama; loading 2.1 s once), 12.2 minutes; then 1,923 labelling
+     calls, all ok (median 307 ms, 178 to 906 ms; Ollama's prompt and generation time median
+     255 ms), 10.0 minutes. Load average 52 at the start and 53 to 85 during, on 12 cores,
+     with other agents working: not a quiet machine. The funnel:
+
+     | Step | Entered | Left | Removed |
+     | --- | --- | --- | --- |
+     | Plan | | 336 calls | 3,360 lines asked for |
+     | Generate | 336 calls | 3,236 lines | none failed |
+     | Parse and check | 3,236 | 2,862 | empty 149, too long 97, prompt echoed 77, outside the alphabet 35, too many words 10, preamble 6 (224 tidied) |
+     | Exact duplicates | 2,862 | 2,246 | repeat 600, conflict 16 |
+     | Near duplicates (0.7) | 2,246 | 1,927 | near repeat 303, conflict 16 |
+     | Protect | 1,927 | 1,923 | close to a test query 2, to a dev query 2 |
+     | The teacher labels again | 1,923 | 1,610 | disagrees 291, unreadable 22 |
+     | Balance (cap 181) | 1,610 | 1,188 | hazard 150, medical 122, water 55, power 52, contact 43 |
+     | Split | 1,188 | 1,070 train, 118 held back | |
+
+     The four protected removals: "cooking without power" against the test query "cooking
+     without powr" (three-grams 0.78), "floods and what to do in a flood" against "what to
+     do in floods" (words 0.83), "cooking without electricity", an exact copy of a dev query,
+     and "family plans for emergency" against dev's "family emergency plans" (0.78). The
+     closest surviving pair is "food that keeps in a fridge without power" against the test
+     query "food that keeps without a fridge" at 0.698, just under 0.7: a reviewer should
+     look at the ten closest pairs in `funnel.json`. Of the 291 disagreements, 208 were lines
+     written for `other` that the teacher labelled as a library topic (109 medical, 53
+     contact), so `other` is the smallest label after relabelling (121) and sets the cap;
+     the teacher writes in-library queries when asked for ones outside it. Before the
+     relabel step 68 of 1,901 readable lines (3.6 per cent) had top probability below 0.9,
+     mean entropy 0.028 nats; after it 34 of 1,610 (2.1 per cent), 0.017 nats: the soft
+     targets are even closer to the hard labels than on dev, as decision 6's note expects.
+     Coverage: every kept `water` line contains the word "water" (181 of 181) against 18
+     of 30 in the authored test split; `food` 136 of 162 against 7 of 30; 237 of the test
+     split's 516 distinct words appear in the kept lines.
+   - **What the repository keeps** (`server/tests/fixtures/distil/recorded_set/`, 1,435,015
+     bytes): `generation.jsonl` (each reply's text, settings, Ollama's counts, the lab's
+     clock and the SHA-256 of the original reply, 326,591 bytes), `labels.jsonl` (each
+     labelling reply's hard label and its reading at the label's token, with the reply's
+     SHA-256, 1,103,868 bytes) and `summary.json` (the counts above, the timings, the sizes
+     and SHA-256 of the full files). `test_distil_recorded.py` runs the funnel again on it
+     and gets the same counts, and checks every request against the plan. The full set
+     (22,912,597 bytes, 21.9 MB of it the labelling replies' log-probabilities) was not
+     committed; `fixtures/distil/generation_replies.json` (46,124 bytes) keeps whole real
+     replies with their requests: the first generation call of each label and three
+     labelling replies of generated lines.
+   - **Not done in phase 2**: the training of any student, `counts.py`, `evaluate.py`,
+     routes, deletion kinds, reset, Save as a dataset, wiring `others()` and the edge lock in
+     `app.py`, the funnel's `started_ms`/`ended_ms` (the steps run in well under a second
+     each; phase 4 can add them if the figure needs them). The test split was not sent
+     to any model and chose nothing; the teacher's licence was not read.
+
+   **Review, 28 December 2026 (the phase 2 reviewer).** Checked from the full journals of
+   the real set (read in the scratch folder, not copied) and the compacted record:
+   - **Nothing of the authored sets was sent.** Every one of the 336 generation requests,
+     rebuilt from the plan, matches its journalled SHA-256, and the 42 distinct prompts
+     hold no development or test query (they are the template, the guide's lines and the
+     styles; no query is used as an example). Every one of the 1,923 labelling requests
+     matches its hash; none holds a test query, as the line or anywhere in the body, and
+     none is at or over the protect thresholds as the job ran them. The 118 (now 117) held
+     back are generated lines labelled by the teacher, the teacher-written test; the
+     near-duplicate step ran before the split, so no held-back line shares 0.7 of its
+     three-grams (by MinHash) with a training line.
+   - **The protect threshold is lowered to 0.6** (`funnel.PROTECT_THRESHOLD`; the words
+     stay at 0.8), chosen on the development split and on copies planted in it, never on
+     the test split. Planted copies of the 70 development queries (7,556 in all), share
+     missed at 0.7 and at 0.6: one slip 3.0 and 0 per cent; a word added at either end 2.7
+     and 0; a word dropped 11.8 and 3.7; one word swapped for a synonym from a hand-made
+     list 60 and 24; word order changed, a plural or singular, capitals and a question
+     mark, a comma: 0 at both; in all 3.6 and 0.4 per cent. No pair of different
+     development queries reaches 0.5 of its three-grams or 0.6 of its words. Against the development
+     split alone, on the 1,927 lines that entered protect, 0.6 removes two lines more than
+     0.7, both copies ("how to cook without electricity" against "cooking without
+     electricity", "food that keeps" against "food that keeps for yeras"); 0.5 removes 16,
+     among them different questions ("what to do if someone is choking" against "what to do
+     if someone faints"). So 0.6, not lower. What was seen before deciding, said plainly:
+     the builder's notes above name the closest surviving pair to a test query (0.698),
+     and the reviewer read them first; the figures that decide are the development ones
+     here, which `test_distil_funnel.py` recomputes. The step compares letters and words,
+     not meanings: a synonym is still missed about a quarter of the time, and the page says
+     so beside the count.
+   - **What 0.6 does to the recorded set**, the funnel run again on the record with no
+     model call (`summary.json`; the job's own counts at 0.7 are kept there as `as_made`
+     and a test reproduces both): protect removes 9, not 4 (test 5, development 4): the
+     three new test-side removals are "food that keeps in a fridge without power",
+     "first aid for a sprain" and "food that keeps without power". Then the teacher labels
+     again 1,918 to 1,605 (disagrees 291, unreadable 22), balance (cap 181) 1,605 to 1,184,
+     split 1,067 train and 117 held back; kept per label water, power, medical, hazard and
+     contact 181 each, food 158, other 121; uncertain before the step 68 of 1,896 (3.6 per
+     cent). Those five lines were sent to the teacher in the recorded run (they are
+     generated lines, not test queries); a set made now never sends them.
+   - **Protect before the teacher labels again** is kept: fewer lines near a held-back
+     query reach a model, and no count changes meaning except that the relabel step's
+     figures (disagreements, the uncertain share before it) are over the lines protect
+     kept. The flow is drawn in this order (note under the pipeline's diagram).
+   - **The 208 `other` disagreements**, 40 read at random (seed 7) by the reviewer against
+     the guide, from the lines written for `other` that the teacher gave a library label: the teacher is right in 25 (the line is in the library and the label fits:
+     "my child is sick", "weather warnings"); the prompt is right in 5, where the teacher
+     put shopping, travel or a picnic under `contact` or `food` ("how to find local
+     shopping deals during a crisis", "how to find a good place to stay in a quiet town");
+     2 are in the library under another topic than the teacher's ("fire extinguishers"
+     given `power`); 8 are general preparation that no one topic covers ("emergency kit
+     list", "emergency shelter"). So the generation prompt mostly fails at `other` (the
+     teacher writes library queries when asked for ones outside it), and the relabel
+     filter removes those lines, so with it on they are not trained on. The `other` lines
+     kept (121, prompt and teacher agreeing) still hold some the library does cover ("how
+     to make a homemade remedy for a headache", "shelter in place guidelines", "how to
+     report a missing person") and about eight that echo the prompt rather than being
+     searches ("sports not covered by library", "shopping not included in library"): the
+     student learns these as `other`. The record now keeps every disagreement's line with
+     its pair (not only three), so the page can show them; with the filter off a set
+     keeps them in `set.jsonl` under the teacher's label with `written_for`.
+   - **The committed text** (3,087 generated lines in `generation.jsonl`) was searched
+     for names, addresses, numbers, links and offensive words and 300 lines were read: none
+     found; "drugs" appears only as medicine. Some replies hold the model's reasoning or the
+     prompt echoed; the parse step removes those it can (outside the alphabet, "query"),
+     and the record names the model and its digest and claims nothing about its licence.
 3. **Student, evaluation and routes** (server). `train.py`, `counts.py`, `evaluate.py`, students in
    `store.py`, every route, deletion kinds, reset, Save as a dataset; one real training
    timed and the training bound set; `distilFixture.json` from the code.

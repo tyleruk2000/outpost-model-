@@ -134,13 +134,31 @@ EDGE_METADATA = Limits(
 # model's loading and the whole reply: a minute, where the design-time probes took 1.8 to
 # 3.3 s with loading on this busy Mac; two minutes in all. The reply is one JSON object
 # with at most 16 positions of 20 alternatives each (about 1.5 KB a position in the real
-# replies of 28 December 2026, so about 25 KB at most); 64 KiB. Initial values, re-set
-# from phase 2's measured labelling pass.
+# replies of 28 December 2026, so about 25 KB at most); 64 KiB, where the largest of
+# 1,923 measured replies was 10,826 bytes. Re-set from phase 2's labelling pass of 28
+# December 2026 (1,923 calls, load average 65 to 85 on 12 cores): the slowest took 0.91 s
+# on the lab's clock, and phase 1's slowest, with 1.9 s of loading, 2.3 s; four times that
+# is 9.3 s. The wait for the first bytes is 30 s, to leave room for the teacher to load
+# again after another program's model took its place (loads of up to 3.5 s were seen in
+# the design-time probes); two minutes in all, for a daemon that drips its reply.
 DISTIL_LABEL = Limits(
-    read_seconds=60, max_reply_bytes=64 * 1024, overall_seconds=2 * 60,
+    read_seconds=30, max_reply_bytes=64 * 1024, overall_seconds=2 * 60,
     too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one label.",
                                "Check the model in Ollama; a label reply is a few kilobytes.", 502),
     too_slow=_too_slow("labelling this query", 2, "Check that Ollama is still answering, then try again."))
+# A generation call of the same lesson asks the teacher for ten short queries with
+# ``stream: false`` and at most 400 tokens (``distil/topics.py``), so again no byte arrives
+# until the reply is written. Re-set from phase 2's generation pass of 28 December 2026
+# (336 calls, load average 53 to 84 on 12 cores, a median of 1.9 s and 68 tokens a call,
+# 38 tokens a second): the slowest call took 11.8 s, and four times that is 47 s, so a
+# minute for the first bytes and two minutes in all. The largest reply was 2,367 bytes;
+# 64 KiB.
+DISTIL_GENERATE = Limits(
+    read_seconds=60, max_reply_bytes=64 * 1024, overall_seconds=2 * 60,
+    too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one "
+                               "generation call.", "Check the model in Ollama; a reply of ten queries is about two "
+                               "kilobytes.", 502),
+    too_slow=_too_slow("writing these queries", 2, "Check that Ollama is still answering, then resume the set."))
 
 # The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
 monotonic = time.monotonic
