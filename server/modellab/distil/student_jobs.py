@@ -653,7 +653,19 @@ class StudentJobs:
                                         dev_items=development_only(task.load_authored().dev, "Scoring on development"),
                                         outside_items=outside, general=general, trained=trained)
 
-            result = self.knowledge.inspect(score)
+            # The test split is read and labelled by now: work the knowledge-base lab started
+            # meanwhile is waited for (to the job's limit, or Stop), not allowed to end the
+            # scoring with the read spent and nothing kept.
+            while True:
+                go_on()
+                try:
+                    result = self.knowledge.inspect(score)
+                    break
+                except LabError as failure:
+                    if failure.code != "knowledge_busy":
+                        raise
+                    self._update(stage="waiting for the knowledge-base lab to finish its work")
+                    self._stop.wait(1.0)
             teacher_answers = result["answers"]["teacher"]
             if isinstance(reference, dict) and "error" not in reference:
                 result["models"][REFERENCE] = experiment.score_all(REFERENCE, items, reference,

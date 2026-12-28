@@ -469,6 +469,35 @@ def test_the_lab_counts_every_read_of_the_test_split_across_students_and_deletio
     assert connected.app.state.distil.gate.busy() is None and connected.app.state.distil.busy() is None
 
 
+def test_a_scoring_job_waits_for_the_knowledge_base_lab_rather_than_spend_its_read(connected, teacher):
+    """The test split is read and labelled before the students are scored inside that lab's lease: work started
+    there meanwhile must not end the scoring with the read spent and nothing kept."""
+    set_id = world.write_set(connected.data_dir, world.small_rows())
+    student_id, _ = trained(connected, set_id)
+    teacher.hold_label_at = 2
+    knowledge = connected.app.state.knowledge
+    reply = connected.client.post(f"/api/distil/students/{student_id}/evaluate", json={}, headers=world.PAGE)
+    assert reply.status_code == 200, reply.text
+    assert teacher.entered.wait(30)
+    held, release = threading.Event(), threading.Event()
+    other = threading.Thread(target=lambda: knowledge.inspect(lambda stop: (held.set(), release.wait(30))))
+    other.start()
+    assert held.wait(5)
+    teacher.release.set()
+    try:
+        world.wait_for(lambda: (connected.app.state.distil.students.running() or {}).get("id") is None
+                       or "waiting" in (connected.client.get(f"/api/distil/students/{student_id}").json()
+                                        .get("progress") or {}).get("stage", ""))
+    finally:
+        release.set()
+        other.join()
+    world.wait_for(lambda: connected.app.state.distil.students.running() is None)
+    got = connected.client.get(f"/api/distil/students/{student_id}").json()
+    assert got["evaluation"]["state"] == "complete", got["evaluation"]
+    assert len(got["test_reads"]) == 1 and got["result"]["test_n"] == len(world.STAND_IN)
+    assert not knowledge.busy() and connected.app.state.distil.busy() is None
+
+
 def test_scoring_is_refused_before_training_ends_and_when_the_teacher_has_changed(connected, fake, monkeypatch):
     set_id = world.write_set(connected.data_dir, world.small_rows())
     student_id, _ = trained(connected, set_id)
