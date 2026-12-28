@@ -220,6 +220,10 @@ def test_the_lesson_reads_files_up_to_96_mib_and_the_refusal_names_the_limit(sav
                 materialise=model_prompt_forward.materialise_eval, evaluate=calculation.evaluate,
                 finish=calculation.finish, check_stop=lambda: None)
     assert refused.value.code == "checkpoint_revision_unavailable"
-    assert refused.value.message == "A selected saved file exceeds the 1 MiB prompt limit."
+    # The limit is the caller's (the microscope's prompt view passes 32 MiB, this lesson
+    # 96 MiB), so the words name the file's size and the limit, not a "prompt limit".
+    assert refused.value.message == ("A selected saved file is 1,048,577 bytes; this reading takes files of at "
+                                     "most 1 MiB (1,048,576 bytes).")
+    assert (refused.value.file_bytes, refused.value.limit_bytes) == (1024**2 + 1, 1024**2)
     assert size < 1024**2
     assert RunStore(folder).root.exists()
