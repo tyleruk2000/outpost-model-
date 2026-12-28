@@ -1,0 +1,5029 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_agents_mcp_flow_fixture.py) through its real routes, against the tests' scripted fake Ollama: the model's replies were written by hand and its token counts (100 read and 10 written on every call) are not a real model's, so no claim about tokens may be made from them. The MCP exchanges, the host's checks, the programs run in the lab's interpreter, the ends and the checks are the code's own output. Times are from the machine that made it. Remake it with MODELLAB_WRITE_MCP_FLOW_FIXTURE=1.",
+ "made_with": "scripted fake Ollama",
+ "real_model": false,
+ "both": {
+  "tool_loop": {
+   "version": 1,
+   "id": "e93538b90a514d52b459da30cf591b10",
+   "group": "cde371104dc741e08e72c7f99eae3b44",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T07:26:25.623+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "best-run",
+    "title": "Several dependent calls, then a comparison",
+    "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+    "answer": {
+     "kind": "lowest_final_val_loss",
+     "dataset": "Garden notes"
+    },
+    "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+    "fewest_calls": {
+     "tool_loop": 3,
+     "code_mode": 2
+    },
+    "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+    "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+    "check": {
+     "number": 2.31,
+     "text": [
+      "run-a"
+     ]
+    },
+    "needs_calls": [
+     {
+      "tool": "list_datasets",
+      "arguments": {}
+     },
+     {
+      "tool": "list_runs",
+      "arguments": {}
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-c"
+      }
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      }
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-a"
+      }
+     }
+    ],
+    "unanswerable": null
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 11.2,
+     "ended_ms": 37.1,
+     "messages": 2,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 19.9,
+     "status": 200,
+     "error": null,
+     "request_sha256": "e2fcaf9e76fc95e21e1825153f99174baf0e650d620c670e1c7d058818fce1ac",
+     "request_bytes": 2057,
+     "response_sha256": "34c85e84b7ae74821bdec584a18592b48d24bdaf0d3af7c00a4532b628c503b1",
+     "response_bytes": 405,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "list_datasets",
+         "arguments": {}
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "list_runs",
+         "arguments": {}
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 42.4,
+     "ended_ms": 104.9,
+     "messages": 5,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 60.2,
+     "status": 200,
+     "error": null,
+     "request_sha256": "81e921a402ea46a8560977c6a14d10f6d0c5da8ace1a228d13ed4fe93afbc318",
+     "request_bytes": 3918,
+     "response_sha256": "86a42576a147aa26c00fc85e96905e46f794db1dfaf157c0126dc4463ac9328e",
+     "response_bytes": 516,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "get_run",
+         "arguments": {
+          "run_id": "run-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "get_run",
+         "arguments": {
+          "run_id": "run-b"
+         }
+        }
+       },
+       {
+        "id": "call_2",
+        "function": {
+         "index": 2,
+         "name": "get_run",
+         "arguments": {
+          "run_id": "run-c"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 136.4,
+     "ended_ms": 171.7,
+     "messages": 9,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 25.1,
+     "status": 200,
+     "error": null,
+     "request_sha256": "5f2cbcf0b01ab4748e01dbddd0b58d94819e717ca9a24b8f211e35e9827fa36d",
+     "request_bytes": 6310,
+     "response_sha256": "e8665bf9872561b5595475c7a1f4a69bd8abc0c026993b0784637a4ff8daaba8",
+     "response_bytes": 289,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "run-a has the lowest final validation loss, 2.31.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "list_datasets",
+     "arguments": {},
+     "source": "native",
+     "repeat": false,
+     "at_ms": 39.7,
+     "verdict": "ran",
+     "result": {
+      "datasets": [
+       {
+        "id": "ds-diary",
+        "name": null,
+        "private": true,
+        "status": "ready",
+        "train_chars": 12000,
+        "val_chars": 1300,
+        "files": 3,
+        "created_at": "2026-11-22T09:00:00+00:00"
+       },
+       {
+        "id": "ds-recipes",
+        "name": "Recipe cards",
+        "private": false,
+        "status": "ready",
+        "train_chars": 30900,
+        "val_chars": 3400,
+        "files": 40,
+        "created_at": "2026-11-21T09:00:00+00:00"
+       },
+       {
+        "id": "ds-garden",
+        "name": "Garden notes",
+        "private": false,
+        "status": "ready",
+        "train_chars": 48210,
+        "val_chars": 5360,
+        "files": 12,
+        "created_at": "2026-11-20T09:00:00+00:00"
+       }
+      ]
+     },
+     "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+     "mcp": 2
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "list_runs",
+     "arguments": {},
+     "source": "native",
+     "repeat": false,
+     "at_ms": 41.8,
+     "verdict": "ran",
+     "result": {
+      "runs": [
+       {
+        "id": "run-e",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 200,
+        "total_steps": 200,
+        "created_at": "2026-12-05T09:00:00+00:00",
+        "dataset_id": "ds-diary",
+        "trained_on_private": true
+       },
+       {
+        "id": "run-d",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 400,
+        "total_steps": 400,
+        "created_at": "2026-12-04T09:00:00+00:00",
+        "dataset_id": "ds-recipes",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-c",
+        "kind": "gpt",
+        "status": "failed",
+        "step": 250,
+        "total_steps": 600,
+        "created_at": "2026-12-03T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-b",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-02T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-a",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-01T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       }
+      ]
+     },
+     "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+     "mcp": 3
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 107.4,
+     "verdict": "ran",
+     "result": {
+      "id": "run-a",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-01T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.003,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.85,
+        "val_loss": 2.91
+       },
+       {
+        "step": 400,
+        "train_loss": 2.38,
+        "val_loss": 2.47
+       },
+       {
+        "step": 600,
+        "train_loss": 2.19,
+        "val_loss": 2.31
+       }
+      ],
+      "last_step_loss": 2.17,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+     "mcp": 4
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 120.1,
+     "verdict": "ran",
+     "result": {
+      "id": "run-b",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-02T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.001,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.8,
+        "val_loss": 2.84
+       },
+       {
+        "step": 400,
+        "train_loss": 2.45,
+        "val_loss": 2.52
+       },
+       {
+        "step": 600,
+        "train_loss": 2.34,
+        "val_loss": 2.44
+       }
+      ],
+      "last_step_loss": 2.33,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+     "mcp": 5
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-c"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 130.1,
+     "verdict": "ran",
+     "result": {
+      "id": "run-c",
+      "kind": "gpt",
+      "status": "failed",
+      "step": 250,
+      "total_steps": 600,
+      "created_at": "2026-12-03T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 4,
+       "n_head": 4,
+       "n_embd": 128,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.01,
+       "warmup_steps": 0,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 1,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.9,
+        "val_loss": 2.95
+       }
+      ],
+      "last_step_loss": 2.93,
+      "error_code": "loss_not_finite"
+     },
+     "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+     "mcp": 6
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    }
+   ],
+   "answer": "run-a has the lowest final validation loss, 2.31.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 2.31 and the answer contains “run-a” (any case), and the server answered list_datasets(), list_runs(), get_run(run_id=run-c), get_run(run_id=run-b), get_run(run_id=run-a).",
+    "trajectory": {
+     "needed": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "missing": []
+    }
+   },
+   "mcp": {
+    "source": "practice",
+    "server": {
+     "name": "model-lab-practice",
+     "title": "Model lab practice records",
+     "version": "0.1.0"
+    },
+    "tools": [
+     "list_runs",
+     "get_run",
+     "list_datasets",
+     "get_dataset"
+    ],
+    "exchanges": [
+     {
+      "n": 1,
+      "method": "tools/list",
+      "tool": null,
+      "at_ms": 8.4,
+      "ms": 0.11,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/list"
+      },
+      "request_bytes": 170,
+      "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+      "response_bytes": 8473,
+      "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 2,
+      "method": "tools/call",
+      "tool": "list_datasets",
+      "at_ms": 39.1,
+      "ms": 0.09,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "list_datasets"
+      },
+      "request_bytes": 208,
+      "request_sha256": "c29291ca2beccbc2baf2f39a537e263a81213374e5b6483118403b97118c4212",
+      "response_bytes": 1320,
+      "response_sha256": "eff6de96234e544edf4c004a9e84c091df334ad2d7c13382250d36bc0927c4fc",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 3,
+      "method": "tools/call",
+      "tool": "list_runs",
+      "at_ms": 41.3,
+      "ms": 0.08,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "list_runs"
+      },
+      "request_bytes": 204,
+      "request_sha256": "9e894313a70896dfcb2988d905fd4bf9451704698b5b195a9d2bc979b4348ca8",
+      "response_bytes": 2112,
+      "response_sha256": "50fd016a19f3296ce5f8d3457edfc02f5b756afb4fef387a809fc8bab725aba8",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 4,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 106.8,
+      "ms": 0.08,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "60988bf3a4b2fbe11bb2a9f42fcf0fe0aa694a9c468436ab7da1480ba3153444",
+      "response_bytes": 1532,
+      "response_sha256": "29cdaea1f3d19d6a0b66d96b3e8ba0bd1ece00ea250a1c697dd87b03b81caafe",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 5,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 113.2,
+      "ms": 0.06,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "2e86d6f25847e5632a2332c12a30b76e19e9def1f33fd3753da28185bef81740",
+      "response_bytes": 1530,
+      "response_sha256": "34ac11f8fb87416c78190f23aaaadc0efec17ce9c3ba0932cfdba90c278c4877",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 6,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 128.3,
+      "ms": 0.08,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "50925a0bf8fcf28749a45a5577c0b276c97732fab6dbf364d4b061d19b5c2356",
+      "response_bytes": 1352,
+      "response_sha256": "0ece220d6a72ed587df3f81668b97258e0e32b32567d9906c00835a92aa61931",
+      "error": null,
+      "is_error": false
+     }
+    ]
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 5,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 175.0,
+    "mcp_calls": 5
+   }
+  },
+  "code_mode": {
+   "version": 1,
+   "id": "277d5f02259b4f15bc9e2d139eaf7b7f",
+   "group": "cde371104dc741e08e72c7f99eae3b44",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "code_mode",
+   "created_at": "2026-12-28T07:26:25.809+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "best-run",
+    "title": "Several dependent calls, then a comparison",
+    "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+    "answer": {
+     "kind": "lowest_final_val_loss",
+     "dataset": "Garden notes"
+    },
+    "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+    "fewest_calls": {
+     "tool_loop": 3,
+     "code_mode": 2
+    },
+    "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+    "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+    "check": {
+     "number": 2.31,
+     "text": [
+      "run-a"
+     ]
+    },
+    "needs_calls": [
+     {
+      "tool": "list_datasets",
+      "arguments": {}
+     },
+     {
+      "tool": "list_runs",
+      "arguments": {}
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-c"
+      }
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      }
+     },
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-a"
+      }
+     }
+    ],
+    "unanswerable": null
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 7.3,
+     "ended_ms": 49.3,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 36.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "610e78ddaa8f445c6caf3b1948e79cc5ba995a5c50822c33649acf508070a480",
+     "request_bytes": 4615,
+     "response_sha256": "d3c29571a8351fe3888af5d1a4dfec8824aa4b9c6317c52cf92f20ec69a80d5b",
+     "response_bytes": 593,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Here is the program.\n```python\nds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)\n```\n",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 187.2,
+     "ended_ms": 224.5,
+     "messages": 4,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 32.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "bb5f874027a0551308ee3a344505332e191eb8d94d2a20b09ed597c99e09a4d3",
+     "request_bytes": 5065,
+     "response_sha256": "3e1bb11917e6e254653e46154a5d85b1d0d324146098a8f114f10a2470b1343e",
+     "response_bytes": 257,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "run-a, with 2.31.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "program",
+     "call": 1,
+     "round": 1,
+     "state": "done",
+     "source": "ds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)",
+     "blocks": 1,
+     "unclosed": false,
+     "printed": "('run-a', 2.31)\n",
+     "calls": [
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "answered": 5,
+     "steps": 155,
+     "refusal": null,
+     "limit": null,
+     "message": null,
+     "line": null,
+     "wall_ms": 62.955,
+     "enforced": {
+      "cpu": true,
+      "memory": false
+     },
+     "sent": "Program output:\n('run-a', 2.31)\n",
+     "capped": null,
+     "unfinished_calls": 0
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "list_datasets",
+     "arguments": {},
+     "source": "program",
+     "repeat": false,
+     "at_ms": 128.2,
+     "verdict": "ran",
+     "result": {
+      "datasets": [
+       {
+        "id": "ds-diary",
+        "name": null,
+        "private": true,
+        "status": "ready",
+        "train_chars": 12000,
+        "val_chars": 1300,
+        "files": 3,
+        "created_at": "2026-11-22T09:00:00+00:00"
+       },
+       {
+        "id": "ds-recipes",
+        "name": "Recipe cards",
+        "private": false,
+        "status": "ready",
+        "train_chars": 30900,
+        "val_chars": 3400,
+        "files": 40,
+        "created_at": "2026-11-21T09:00:00+00:00"
+       },
+       {
+        "id": "ds-garden",
+        "name": "Garden notes",
+        "private": false,
+        "status": "ready",
+        "train_chars": 48210,
+        "val_chars": 5360,
+        "files": 12,
+        "created_at": "2026-11-20T09:00:00+00:00"
+       }
+      ]
+     },
+     "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+     "mcp": 2,
+     "round": 1
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "list_runs",
+     "arguments": {},
+     "source": "program",
+     "repeat": false,
+     "at_ms": 143.4,
+     "verdict": "ran",
+     "result": {
+      "runs": [
+       {
+        "id": "run-e",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 200,
+        "total_steps": 200,
+        "created_at": "2026-12-05T09:00:00+00:00",
+        "dataset_id": "ds-diary",
+        "trained_on_private": true
+       },
+       {
+        "id": "run-d",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 400,
+        "total_steps": 400,
+        "created_at": "2026-12-04T09:00:00+00:00",
+        "dataset_id": "ds-recipes",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-c",
+        "kind": "gpt",
+        "status": "failed",
+        "step": 250,
+        "total_steps": 600,
+        "created_at": "2026-12-03T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-b",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-02T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       },
+       {
+        "id": "run-a",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-01T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false
+       }
+      ]
+     },
+     "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+     "mcp": 3,
+     "round": 1
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-c"
+     },
+     "source": "program",
+     "repeat": false,
+     "at_ms": 153.2,
+     "verdict": "ran",
+     "result": {
+      "id": "run-c",
+      "kind": "gpt",
+      "status": "failed",
+      "step": 250,
+      "total_steps": 600,
+      "created_at": "2026-12-03T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 4,
+       "n_head": 4,
+       "n_embd": 128,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.01,
+       "warmup_steps": 0,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 1,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.9,
+        "val_loss": 2.95
+       }
+      ],
+      "last_step_loss": 2.93,
+      "error_code": "loss_not_finite"
+     },
+     "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+     "mcp": 4,
+     "round": 1
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-b"
+     },
+     "source": "program",
+     "repeat": false,
+     "at_ms": 157.6,
+     "verdict": "ran",
+     "result": {
+      "id": "run-b",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-02T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.001,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.8,
+        "val_loss": 2.84
+       },
+       {
+        "step": 400,
+        "train_loss": 2.45,
+        "val_loss": 2.52
+       },
+       {
+        "step": 600,
+        "train_loss": 2.34,
+        "val_loss": 2.44
+       }
+      ],
+      "last_step_loss": 2.33,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+     "mcp": 5,
+     "round": 1
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-a"
+     },
+     "source": "program",
+     "repeat": false,
+     "at_ms": 163.1,
+     "verdict": "ran",
+     "result": {
+      "id": "run-a",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-01T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.003,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.85,
+        "val_loss": 2.91
+       },
+       {
+        "step": 400,
+        "train_loss": 2.38,
+        "val_loss": 2.47
+       },
+       {
+        "step": 600,
+        "train_loss": 2.19,
+        "val_loss": 2.31
+       }
+      ],
+      "last_step_loss": 2.17,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+     "mcp": 6,
+     "round": 1
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    }
+   ],
+   "answer": "run-a, with 2.31.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 2.31 and the answer contains “run-a” (any case), and the server answered list_datasets(), list_runs(), get_run(run_id=run-c), get_run(run_id=run-b), get_run(run_id=run-a).",
+    "trajectory": {
+     "needed": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "missing": []
+    }
+   },
+   "mcp": {
+    "source": "practice",
+    "server": {
+     "name": "model-lab-practice",
+     "title": "Model lab practice records",
+     "version": "0.1.0"
+    },
+    "tools": [
+     "list_runs",
+     "get_run",
+     "list_datasets",
+     "get_dataset"
+    ],
+    "exchanges": [
+     {
+      "n": 1,
+      "method": "tools/list",
+      "tool": null,
+      "at_ms": 5.5,
+      "ms": 0.17,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/list"
+      },
+      "request_bytes": 170,
+      "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+      "response_bytes": 8473,
+      "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 2,
+      "method": "tools/call",
+      "tool": "list_datasets",
+      "at_ms": 126.7,
+      "ms": 0.25,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "list_datasets"
+      },
+      "request_bytes": 208,
+      "request_sha256": "c29291ca2beccbc2baf2f39a537e263a81213374e5b6483118403b97118c4212",
+      "response_bytes": 1320,
+      "response_sha256": "eff6de96234e544edf4c004a9e84c091df334ad2d7c13382250d36bc0927c4fc",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 3,
+      "method": "tools/call",
+      "tool": "list_runs",
+      "at_ms": 140.1,
+      "ms": 1.12,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "list_runs"
+      },
+      "request_bytes": 204,
+      "request_sha256": "9e894313a70896dfcb2988d905fd4bf9451704698b5b195a9d2bc979b4348ca8",
+      "response_bytes": 2112,
+      "response_sha256": "50fd016a19f3296ce5f8d3457edfc02f5b756afb4fef387a809fc8bab725aba8",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 4,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 152.4,
+      "ms": 0.23,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "cc1361cc5b06fac60189cc79ce2d059824bc9ab8f8df509123065cea2b53aa3a",
+      "response_bytes": 1352,
+      "response_sha256": "b25bebc118d6844d6143cbd311101c7b898f223e64aa69693283d9437cccdb35",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 5,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 156.7,
+      "ms": 0.08,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "2e86d6f25847e5632a2332c12a30b76e19e9def1f33fd3753da28185bef81740",
+      "response_bytes": 1530,
+      "response_sha256": "34ac11f8fb87416c78190f23aaaadc0efec17ce9c3ba0932cfdba90c278c4877",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 6,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 162.4,
+      "ms": 0.13,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "ae20421718f44b167b3f79db981bc6f0c8abd887e57c7a24d1c8ae1ac51947fb",
+      "response_bytes": 1532,
+      "response_sha256": "4fb406533b92f6da192d25aacf2fad8fba5ca1cc4fa910d5b2bb714a92fadaf2",
+      "error": null,
+      "is_error": false
+     }
+    ]
+   },
+   "code_mode": {
+    "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+    "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused, was not run because it only defined functions and called none, or failed, a reply with no program is the final answer.",
+    "rounds": 1
+   },
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 5,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 200,
+    "output_tokens": 20,
+    "wall_ms": 225.6,
+    "mcp_calls": 5,
+    "programs": 1,
+    "program_steps": 155,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "not_called": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   }
+  }
+ },
+ "refusals": {
+  "tool_loop": {
+   "version": 1,
+   "id": "63de5dea6cc94fcbaf861f6bbd6853de",
+   "group": "f690f83a44174fb38786d45bed2b3fa6",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T07:26:26.122+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "loss-drop",
+    "title": "One run, two numbers",
+    "question": "By how much did the validation loss of run-b fall from its first evaluation to its last?",
+    "answer": {
+     "kind": "val_loss_drop",
+     "run": "run-b"
+    },
+    "needs": "One get_run call for run-b, then a subtraction.",
+    "fewest_calls": {
+     "tool_loop": 2,
+     "code_mode": 2
+    },
+    "fewest_note": "Worked out from the task: one model call asks for get_run, a second answers.",
+    "why": "The id is in the question, so no list is needed; the model must subtract correctly.",
+    "check": {
+     "number": 0.4
+    },
+    "needs_calls": [
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      }
+     }
+    ],
+    "unanswerable": null
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 12.8,
+     "ended_ms": 21.4,
+     "messages": 2,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 0.4,
+     "status": 200,
+     "error": null,
+     "request_sha256": "a16b48a068aefe722d5afdd2012758a752a22378d09ef40afd2d143758b33fae",
+     "request_bytes": 2045,
+     "response_sha256": "d1b1df101b0a8d4351dffa00b3d8db0e4718e730c38e2d4e28123a115c277c15",
+     "response_bytes": 339,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "get_run",
+         "arguments": {
+          "run": "run-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 31.3,
+     "ended_ms": 40.3,
+     "messages": 4,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "dc6ab89b730c88b755701feded548dd09b9957484ca0c91b6e6735e2afa379a4",
+     "request_bytes": 2315,
+     "response_sha256": "afbf111075617f9b7d539c44f92bf57f56694bd6892b63ff82790ec01816fce0",
+     "response_bytes": 342,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "get_run",
+         "arguments": {
+          "run_id": "run-b"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 44.0,
+     "ended_ms": 46.5,
+     "messages": 6,
+     "tools": 4,
+     "state": "complete",
+     "wall_ms": 0.4,
+     "status": 200,
+     "error": null,
+     "request_sha256": "02607078e61ac75ff2e93182a9126a3e8ec651dabf15a918552ae413125885bd",
+     "request_bytes": 3176,
+     "response_sha256": "3d80115217c7d5f3aef97fb6453c00580e6d3066efbc9998f5f557116870e390",
+     "response_bytes": 255,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "It fell by 0.4.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run": "run-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 29.9,
+     "verdict": "bad_arguments",
+     "error": "get_run takes these arguments: run_id (run_id needed).",
+     "content": "{\"ok\": false, \"error\": \"get_run takes these arguments: run_id (run_id needed).\"}",
+     "mcp": null
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-b"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 43.4,
+     "verdict": "ran",
+     "result": {
+      "id": "run-b",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-02T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.001,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.8,
+        "val_loss": 2.84
+       },
+       {
+        "step": 400,
+        "train_loss": 2.45,
+        "val_loss": 2.52
+       },
+       {
+        "step": 600,
+        "train_loss": 2.34,
+        "val_loss": 2.44
+       }
+      ],
+      "last_step_loss": 2.33,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+     "mcp": 2
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    }
+   ],
+   "answer": "It fell by 0.4.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 0.4, and the server answered get_run(run_id=run-b).",
+    "trajectory": {
+     "needed": [
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      }
+     ],
+     "missing": []
+    }
+   },
+   "mcp": {
+    "source": "practice",
+    "server": {
+     "name": "model-lab-practice",
+     "title": "Model lab practice records",
+     "version": "0.1.0"
+    },
+    "tools": [
+     "list_runs",
+     "get_run",
+     "list_datasets",
+     "get_dataset"
+    ],
+    "exchanges": [
+     {
+      "n": 1,
+      "method": "tools/list",
+      "tool": null,
+      "at_ms": 11.5,
+      "ms": 0.19,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/list"
+      },
+      "request_bytes": 170,
+      "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+      "response_bytes": 8473,
+      "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 2,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 42.8,
+      "ms": 0.1,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "42597e8c72898144b7b129501900bdc7447f9844a7a59aa4282e9753bac862f5",
+      "response_bytes": 1530,
+      "response_sha256": "16b33546b9997f686879b3f566d4c1df1485f690156163f14996d917b83e67b9",
+      "error": null,
+      "is_error": false
+     }
+    ]
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 52.7,
+    "mcp_calls": 1
+   }
+  },
+  "code_mode": {
+   "version": 1,
+   "id": "f667d7ba1abd4a4c93d9247c85c4da6b",
+   "group": "f690f83a44174fb38786d45bed2b3fa6",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "code_mode",
+   "created_at": "2026-12-28T07:26:26.176+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "loss-drop",
+    "title": "One run, two numbers",
+    "question": "By how much did the validation loss of run-b fall from its first evaluation to its last?",
+    "answer": {
+     "kind": "val_loss_drop",
+     "run": "run-b"
+    },
+    "needs": "One get_run call for run-b, then a subtraction.",
+    "fewest_calls": {
+     "tool_loop": 2,
+     "code_mode": 2
+    },
+    "fewest_note": "Worked out from the task: one model call asks for get_run, a second answers.",
+    "why": "The id is in the question, so no list is needed; the model must subtract correctly.",
+    "check": {
+     "number": 0.4
+    },
+    "needs_calls": [
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      }
+     }
+    ],
+    "unanswerable": null
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 3.2,
+     "ended_ms": 10.7,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 2.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "5bf6ea9c3dd332ca5261d2eae47999d568778afcc8522623dbedeebee2edf52c",
+     "request_bytes": 4603,
+     "response_sha256": "a934409ef8044a80f67d261d955a72c7510e40df76a37b93cc63517544f32fa8",
+     "response_bytes": 313,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Here is the program.\n```python\nimport os\nprint(os.listdir('.'))\n```\n",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 110.9,
+     "ended_ms": 114.1,
+     "messages": 4,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.6,
+     "status": 200,
+     "error": null,
+     "request_sha256": "04e37c3a7a1538443fe003a4c52d8e0c544f45719abc44b3b2b559a5b61e81ca",
+     "request_bytes": 4886,
+     "response_sha256": "59255452712adfbf11ad05288ac6cbdf78fb8d068b37793ba75ddd115eb6ee83",
+     "response_bytes": 378,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Here is the program.\n```python\ne = get_run(\"run-b\")[\"evaluations\"]\nprint(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))\n```\n",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 240.2,
+     "ended_ms": 245.4,
+     "messages": 6,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.4,
+     "status": 200,
+     "error": null,
+     "request_sha256": "058e2f1897f92d845e4d20f794480ea9581bf3233ddd04fc2deb04d4a6fa5969",
+     "request_bytes": 5109,
+     "response_sha256": "3d80115217c7d5f3aef97fb6453c00580e6d3066efbc9998f5f557116870e390",
+     "response_bytes": 255,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "It fell by 0.4.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "program",
+     "call": 1,
+     "round": 1,
+     "state": "refused",
+     "source": "import os\nprint(os.listdir('.'))",
+     "blocks": 1,
+     "unclosed": false,
+     "printed": "",
+     "calls": [],
+     "answered": 0,
+     "steps": 0,
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "line": 1,
+     "wall_ms": 10.843,
+     "enforced": {
+      "cpu": true,
+      "memory": false
+     },
+     "sent": "The program was refused: line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "capped": null,
+     "unfinished_calls": 0
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "program",
+     "call": 2,
+     "round": 2,
+     "state": "done",
+     "source": "e = get_run(\"run-b\")[\"evaluations\"]\nprint(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))",
+     "blocks": 1,
+     "unclosed": false,
+     "printed": "0.4\n",
+     "calls": [
+      2
+     ],
+     "answered": 1,
+     "steps": 21,
+     "refusal": null,
+     "limit": null,
+     "message": null,
+     "line": null,
+     "wall_ms": 22.871,
+     "enforced": {
+      "cpu": true,
+      "memory": false
+     },
+     "sent": "Program output:\n0.4\n",
+     "capped": null,
+     "unfinished_calls": 0
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-b"
+     },
+     "source": "program",
+     "repeat": false,
+     "at_ms": 221.1,
+     "verdict": "ran",
+     "result": {
+      "id": "run-b",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-02T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.001,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.8,
+        "val_loss": 2.84
+       },
+       {
+        "step": 400,
+        "train_loss": 2.45,
+        "val_loss": 2.52
+       },
+       {
+        "step": 600,
+        "train_loss": 2.34,
+        "val_loss": 2.44
+       }
+      ],
+      "last_step_loss": 2.33,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+     "mcp": 2,
+     "round": 2
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    }
+   ],
+   "answer": "It fell by 0.4.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 0.4, and the server answered get_run(run_id=run-b).",
+    "trajectory": {
+     "needed": [
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      }
+     ],
+     "missing": []
+    }
+   },
+   "mcp": {
+    "source": "practice",
+    "server": {
+     "name": "model-lab-practice",
+     "title": "Model lab practice records",
+     "version": "0.1.0"
+    },
+    "tools": [
+     "list_runs",
+     "get_run",
+     "list_datasets",
+     "get_dataset"
+    ],
+    "exchanges": [
+     {
+      "n": 1,
+      "method": "tools/list",
+      "tool": null,
+      "at_ms": 2.2,
+      "ms": 0.08,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/list"
+      },
+      "request_bytes": 170,
+      "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+      "response_bytes": 8473,
+      "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 2,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 220.3,
+      "ms": 0.19,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "42597e8c72898144b7b129501900bdc7447f9844a7a59aa4282e9753bac862f5",
+      "response_bytes": 1530,
+      "response_sha256": "16b33546b9997f686879b3f566d4c1df1485f690156163f14996d917b83e67b9",
+      "error": null,
+      "is_error": false
+     }
+    ]
+   },
+   "code_mode": {
+    "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+    "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused, was not run because it only defined functions and called none, or failed, a reply with no program is the final answer.",
+    "rounds": 2
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 246.9,
+    "mcp_calls": 1,
+    "programs": 2,
+    "program_steps": 21,
+    "program_states": [
+     "refused",
+     "done"
+    ],
+    "refusals": 1,
+    "not_called": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   }
+  }
+ },
+ "live": [
+  {
+   "active": {
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "state": "running",
+    "done": 0,
+    "total": 2,
+    "run_ids": [
+     "e93538b90a514d52b459da30cf591b10"
+    ],
+    "error": null,
+    "current": "e93538b90a514d52b459da30cf591b10",
+    "live": {
+     "calls": 1,
+     "steps": []
+    }
+   },
+   "record": {
+    "version": 1,
+    "id": "e93538b90a514d52b459da30cf591b10",
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "repeat": 1,
+    "of": 1,
+    "kind": "mcp",
+    "pattern": "tool_loop",
+    "created_at": "2026-12-28T07:26:25.623+00:00",
+    "state": "running",
+    "ended": null,
+    "ended_detail": null,
+    "task": {
+     "id": "best-run",
+     "title": "Several dependent calls, then a comparison",
+     "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+     "answer": {
+      "kind": "lowest_final_val_loss",
+      "dataset": "Garden notes"
+     },
+     "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+     "fewest_calls": {
+      "tool_loop": 3,
+      "code_mode": 2
+     },
+     "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+     "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+     "check": {
+      "number": 2.31,
+      "text": [
+       "run-a"
+      ]
+     },
+     "needs_calls": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "unanswerable": null
+    },
+    "model": {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice",
+     "seed": 1
+    },
+    "calls": [
+     {
+      "n": 1,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 11.2,
+      "ended_ms": null,
+      "messages": 2,
+      "tools": 4,
+      "state": "sent"
+     }
+    ],
+    "steps": [],
+    "answer": null,
+    "check": null,
+    "mcp": {
+     "source": "practice",
+     "server": {
+      "name": "model-lab-practice",
+      "title": "Model lab practice records",
+      "version": "0.1.0"
+     },
+     "tools": [
+      "list_runs",
+      "get_run",
+      "list_datasets",
+      "get_dataset"
+     ],
+     "exchanges": [
+      {
+       "n": 1,
+       "method": "tools/list",
+       "tool": null,
+       "at_ms": 8.4,
+       "ms": 0.11,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list"
+       },
+       "request_bytes": 170,
+       "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+       "response_bytes": 8473,
+       "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+       "error": null,
+       "is_error": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "active": {
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "state": "running",
+    "done": 0,
+    "total": 2,
+    "run_ids": [
+     "e93538b90a514d52b459da30cf591b10"
+    ],
+    "error": null,
+    "current": "e93538b90a514d52b459da30cf591b10",
+    "live": {
+     "calls": 2,
+     "steps": [
+      {
+       "kind": "model_call",
+       "call": 1,
+       "role": "agent"
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_datasets",
+       "arguments": {},
+       "source": "native",
+       "repeat": false,
+       "at_ms": 39.7,
+       "verdict": "ran",
+       "result": {
+        "datasets": [
+         {
+          "id": "ds-diary",
+          "name": null,
+          "private": true,
+          "status": "ready",
+          "train_chars": 12000,
+          "val_chars": 1300,
+          "files": 3,
+          "created_at": "2026-11-22T09:00:00+00:00"
+         },
+         {
+          "id": "ds-recipes",
+          "name": "Recipe cards",
+          "private": false,
+          "status": "ready",
+          "train_chars": 30900,
+          "val_chars": 3400,
+          "files": 40,
+          "created_at": "2026-11-21T09:00:00+00:00"
+         },
+         {
+          "id": "ds-garden",
+          "name": "Garden notes",
+          "private": false,
+          "status": "ready",
+          "train_chars": 48210,
+          "val_chars": 5360,
+          "files": 12,
+          "created_at": "2026-11-20T09:00:00+00:00"
+         }
+        ]
+       },
+       "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+       "mcp": 2
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_runs",
+       "arguments": {},
+       "source": "native",
+       "repeat": false,
+       "at_ms": 41.8,
+       "verdict": "ran",
+       "result": {
+        "runs": [
+         {
+          "id": "run-e",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 200,
+          "total_steps": 200,
+          "created_at": "2026-12-05T09:00:00+00:00",
+          "dataset_id": "ds-diary",
+          "trained_on_private": true
+         },
+         {
+          "id": "run-d",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 400,
+          "total_steps": 400,
+          "created_at": "2026-12-04T09:00:00+00:00",
+          "dataset_id": "ds-recipes",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-c",
+          "kind": "gpt",
+          "status": "failed",
+          "step": 250,
+          "total_steps": 600,
+          "created_at": "2026-12-03T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-b",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-02T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-a",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-01T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         }
+        ]
+       },
+       "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+       "mcp": 3
+      }
+     ]
+    }
+   },
+   "record": {
+    "version": 1,
+    "id": "e93538b90a514d52b459da30cf591b10",
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "repeat": 1,
+    "of": 1,
+    "kind": "mcp",
+    "pattern": "tool_loop",
+    "created_at": "2026-12-28T07:26:25.623+00:00",
+    "state": "running",
+    "ended": null,
+    "ended_detail": null,
+    "task": {
+     "id": "best-run",
+     "title": "Several dependent calls, then a comparison",
+     "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+     "answer": {
+      "kind": "lowest_final_val_loss",
+      "dataset": "Garden notes"
+     },
+     "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+     "fewest_calls": {
+      "tool_loop": 3,
+      "code_mode": 2
+     },
+     "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+     "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+     "check": {
+      "number": 2.31,
+      "text": [
+       "run-a"
+      ]
+     },
+     "needs_calls": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "unanswerable": null
+    },
+    "model": {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice",
+     "seed": 1
+    },
+    "calls": [
+     {
+      "n": 1,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 11.2,
+      "ended_ms": 37.1,
+      "messages": 2,
+      "tools": 4,
+      "state": "complete",
+      "wall_ms": 19.9,
+      "status": 200,
+      "error": null,
+      "request_sha256": "e2fcaf9e76fc95e21e1825153f99174baf0e650d620c670e1c7d058818fce1ac",
+      "request_bytes": 2057,
+      "response_sha256": "34c85e84b7ae74821bdec584a18592b48d24bdaf0d3af7c00a4532b628c503b1",
+      "response_bytes": 405,
+      "done_reason": "stop",
+      "usage": {
+       "prompt_eval_count": 100,
+       "prompt_eval_cached_count": null,
+       "eval_count": 10
+      },
+      "timings_ns": {
+       "total_duration": 5000000,
+       "load_duration": 1000,
+       "prompt_eval_duration": 1000000,
+       "eval_duration": 2000000
+      },
+      "reply": {
+       "content": "",
+       "thinking": "",
+       "tool_calls": [
+        {
+         "id": "call_0",
+         "function": {
+          "index": 0,
+          "name": "list_datasets",
+          "arguments": {}
+         }
+        },
+        {
+         "id": "call_1",
+         "function": {
+          "index": 1,
+          "name": "list_runs",
+          "arguments": {}
+         }
+        }
+       ]
+      }
+     },
+     {
+      "n": 2,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 42.4,
+      "ended_ms": null,
+      "messages": 5,
+      "tools": 4,
+      "state": "sent"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "model_call",
+      "call": 1,
+      "role": "agent"
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_datasets",
+      "arguments": {},
+      "source": "native",
+      "repeat": false,
+      "at_ms": 39.7,
+      "verdict": "ran",
+      "result": {
+       "datasets": [
+        {
+         "id": "ds-diary",
+         "name": null,
+         "private": true,
+         "status": "ready",
+         "train_chars": 12000,
+         "val_chars": 1300,
+         "files": 3,
+         "created_at": "2026-11-22T09:00:00+00:00"
+        },
+        {
+         "id": "ds-recipes",
+         "name": "Recipe cards",
+         "private": false,
+         "status": "ready",
+         "train_chars": 30900,
+         "val_chars": 3400,
+         "files": 40,
+         "created_at": "2026-11-21T09:00:00+00:00"
+        },
+        {
+         "id": "ds-garden",
+         "name": "Garden notes",
+         "private": false,
+         "status": "ready",
+         "train_chars": 48210,
+         "val_chars": 5360,
+         "files": 12,
+         "created_at": "2026-11-20T09:00:00+00:00"
+        }
+       ]
+      },
+      "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+      "mcp": 2
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_runs",
+      "arguments": {},
+      "source": "native",
+      "repeat": false,
+      "at_ms": 41.8,
+      "verdict": "ran",
+      "result": {
+       "runs": [
+        {
+         "id": "run-e",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 200,
+         "total_steps": 200,
+         "created_at": "2026-12-05T09:00:00+00:00",
+         "dataset_id": "ds-diary",
+         "trained_on_private": true
+        },
+        {
+         "id": "run-d",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 400,
+         "total_steps": 400,
+         "created_at": "2026-12-04T09:00:00+00:00",
+         "dataset_id": "ds-recipes",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-c",
+         "kind": "gpt",
+         "status": "failed",
+         "step": 250,
+         "total_steps": 600,
+         "created_at": "2026-12-03T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-b",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-02T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-a",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-01T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        }
+       ]
+      },
+      "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+      "mcp": 3
+     }
+    ],
+    "answer": null,
+    "check": null,
+    "mcp": {
+     "source": "practice",
+     "server": {
+      "name": "model-lab-practice",
+      "title": "Model lab practice records",
+      "version": "0.1.0"
+     },
+     "tools": [
+      "list_runs",
+      "get_run",
+      "list_datasets",
+      "get_dataset"
+     ],
+     "exchanges": [
+      {
+       "n": 1,
+       "method": "tools/list",
+       "tool": null,
+       "at_ms": 8.4,
+       "ms": 0.11,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list"
+       },
+       "request_bytes": 170,
+       "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+       "response_bytes": 8473,
+       "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 2,
+       "method": "tools/call",
+       "tool": "list_datasets",
+       "at_ms": 39.1,
+       "ms": 0.09,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_datasets"
+       },
+       "request_bytes": 208,
+       "request_sha256": "c29291ca2beccbc2baf2f39a537e263a81213374e5b6483118403b97118c4212",
+       "response_bytes": 1320,
+       "response_sha256": "eff6de96234e544edf4c004a9e84c091df334ad2d7c13382250d36bc0927c4fc",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 3,
+       "method": "tools/call",
+       "tool": "list_runs",
+       "at_ms": 41.3,
+       "ms": 0.08,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_runs"
+       },
+       "request_bytes": 204,
+       "request_sha256": "9e894313a70896dfcb2988d905fd4bf9451704698b5b195a9d2bc979b4348ca8",
+       "response_bytes": 2112,
+       "response_sha256": "50fd016a19f3296ce5f8d3457edfc02f5b756afb4fef387a809fc8bab725aba8",
+       "error": null,
+       "is_error": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "active": {
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "state": "running",
+    "done": 0,
+    "total": 2,
+    "run_ids": [
+     "e93538b90a514d52b459da30cf591b10"
+    ],
+    "error": null,
+    "current": "e93538b90a514d52b459da30cf591b10",
+    "live": {
+     "calls": 3,
+     "steps": [
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_datasets",
+       "arguments": {},
+       "source": "native",
+       "repeat": false,
+       "at_ms": 39.7,
+       "verdict": "ran",
+       "result": {
+        "datasets": [
+         {
+          "id": "ds-diary",
+          "name": null,
+          "private": true,
+          "status": "ready",
+          "train_chars": 12000,
+          "val_chars": 1300,
+          "files": 3,
+          "created_at": "2026-11-22T09:00:00+00:00"
+         },
+         {
+          "id": "ds-recipes",
+          "name": "Recipe cards",
+          "private": false,
+          "status": "ready",
+          "train_chars": 30900,
+          "val_chars": 3400,
+          "files": 40,
+          "created_at": "2026-11-21T09:00:00+00:00"
+         },
+         {
+          "id": "ds-garden",
+          "name": "Garden notes",
+          "private": false,
+          "status": "ready",
+          "train_chars": 48210,
+          "val_chars": 5360,
+          "files": 12,
+          "created_at": "2026-11-20T09:00:00+00:00"
+         }
+        ]
+       },
+       "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+       "mcp": 2
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_runs",
+       "arguments": {},
+       "source": "native",
+       "repeat": false,
+       "at_ms": 41.8,
+       "verdict": "ran",
+       "result": {
+        "runs": [
+         {
+          "id": "run-e",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 200,
+          "total_steps": 200,
+          "created_at": "2026-12-05T09:00:00+00:00",
+          "dataset_id": "ds-diary",
+          "trained_on_private": true
+         },
+         {
+          "id": "run-d",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 400,
+          "total_steps": 400,
+          "created_at": "2026-12-04T09:00:00+00:00",
+          "dataset_id": "ds-recipes",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-c",
+          "kind": "gpt",
+          "status": "failed",
+          "step": 250,
+          "total_steps": 600,
+          "created_at": "2026-12-03T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-b",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-02T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-a",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-01T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         }
+        ]
+       },
+       "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+       "mcp": 3
+      },
+      {
+       "kind": "model_call",
+       "call": 2,
+       "role": "agent"
+      },
+      {
+       "kind": "tool",
+       "call": 2,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       },
+       "source": "native",
+       "repeat": false,
+       "at_ms": 107.4,
+       "verdict": "ran",
+       "result": {
+        "id": "run-a",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-01T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 2,
+         "n_head": 2,
+         "n_embd": 64,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.003,
+         "warmup_steps": 20,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 3,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.85,
+          "val_loss": 2.91
+         },
+         {
+          "step": 400,
+          "train_loss": 2.38,
+          "val_loss": 2.47
+         },
+         {
+          "step": 600,
+          "train_loss": 2.19,
+          "val_loss": 2.31
+         }
+        ],
+        "last_step_loss": 2.17,
+        "error_code": null
+       },
+       "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+       "mcp": 4
+      },
+      {
+       "kind": "tool",
+       "call": 2,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       },
+       "source": "native",
+       "repeat": false,
+       "at_ms": 120.1,
+       "verdict": "ran",
+       "result": {
+        "id": "run-b",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-02T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 2,
+         "n_head": 2,
+         "n_embd": 64,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.001,
+         "warmup_steps": 20,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 3,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.8,
+          "val_loss": 2.84
+         },
+         {
+          "step": 400,
+          "train_loss": 2.45,
+          "val_loss": 2.52
+         },
+         {
+          "step": 600,
+          "train_loss": 2.34,
+          "val_loss": 2.44
+         }
+        ],
+        "last_step_loss": 2.33,
+        "error_code": null
+       },
+       "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+       "mcp": 5
+      },
+      {
+       "kind": "tool",
+       "call": 2,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       },
+       "source": "native",
+       "repeat": false,
+       "at_ms": 130.1,
+       "verdict": "ran",
+       "result": {
+        "id": "run-c",
+        "kind": "gpt",
+        "status": "failed",
+        "step": 250,
+        "total_steps": 600,
+        "created_at": "2026-12-03T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 4,
+         "n_head": 4,
+         "n_embd": 128,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.01,
+         "warmup_steps": 0,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 1,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.9,
+          "val_loss": 2.95
+         }
+        ],
+        "last_step_loss": 2.93,
+        "error_code": "loss_not_finite"
+       },
+       "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+       "mcp": 6
+      }
+     ]
+    }
+   },
+   "record": {
+    "version": 1,
+    "id": "e93538b90a514d52b459da30cf591b10",
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "repeat": 1,
+    "of": 1,
+    "kind": "mcp",
+    "pattern": "tool_loop",
+    "created_at": "2026-12-28T07:26:25.623+00:00",
+    "state": "running",
+    "ended": null,
+    "ended_detail": null,
+    "task": {
+     "id": "best-run",
+     "title": "Several dependent calls, then a comparison",
+     "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+     "answer": {
+      "kind": "lowest_final_val_loss",
+      "dataset": "Garden notes"
+     },
+     "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+     "fewest_calls": {
+      "tool_loop": 3,
+      "code_mode": 2
+     },
+     "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+     "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+     "check": {
+      "number": 2.31,
+      "text": [
+       "run-a"
+      ]
+     },
+     "needs_calls": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "unanswerable": null
+    },
+    "model": {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice",
+     "seed": 1
+    },
+    "calls": [
+     {
+      "n": 1,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 11.2,
+      "ended_ms": 37.1,
+      "messages": 2,
+      "tools": 4,
+      "state": "complete",
+      "wall_ms": 19.9,
+      "status": 200,
+      "error": null,
+      "request_sha256": "e2fcaf9e76fc95e21e1825153f99174baf0e650d620c670e1c7d058818fce1ac",
+      "request_bytes": 2057,
+      "response_sha256": "34c85e84b7ae74821bdec584a18592b48d24bdaf0d3af7c00a4532b628c503b1",
+      "response_bytes": 405,
+      "done_reason": "stop",
+      "usage": {
+       "prompt_eval_count": 100,
+       "prompt_eval_cached_count": null,
+       "eval_count": 10
+      },
+      "timings_ns": {
+       "total_duration": 5000000,
+       "load_duration": 1000,
+       "prompt_eval_duration": 1000000,
+       "eval_duration": 2000000
+      },
+      "reply": {
+       "content": "",
+       "thinking": "",
+       "tool_calls": [
+        {
+         "id": "call_0",
+         "function": {
+          "index": 0,
+          "name": "list_datasets",
+          "arguments": {}
+         }
+        },
+        {
+         "id": "call_1",
+         "function": {
+          "index": 1,
+          "name": "list_runs",
+          "arguments": {}
+         }
+        }
+       ]
+      }
+     },
+     {
+      "n": 2,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 42.4,
+      "ended_ms": 104.9,
+      "messages": 5,
+      "tools": 4,
+      "state": "complete",
+      "wall_ms": 60.2,
+      "status": 200,
+      "error": null,
+      "request_sha256": "81e921a402ea46a8560977c6a14d10f6d0c5da8ace1a228d13ed4fe93afbc318",
+      "request_bytes": 3918,
+      "response_sha256": "86a42576a147aa26c00fc85e96905e46f794db1dfaf157c0126dc4463ac9328e",
+      "response_bytes": 516,
+      "done_reason": "stop",
+      "usage": {
+       "prompt_eval_count": 100,
+       "prompt_eval_cached_count": null,
+       "eval_count": 10
+      },
+      "timings_ns": {
+       "total_duration": 5000000,
+       "load_duration": 1000,
+       "prompt_eval_duration": 1000000,
+       "eval_duration": 2000000
+      },
+      "reply": {
+       "content": "",
+       "thinking": "",
+       "tool_calls": [
+        {
+         "id": "call_0",
+         "function": {
+          "index": 0,
+          "name": "get_run",
+          "arguments": {
+           "run_id": "run-a"
+          }
+         }
+        },
+        {
+         "id": "call_1",
+         "function": {
+          "index": 1,
+          "name": "get_run",
+          "arguments": {
+           "run_id": "run-b"
+          }
+         }
+        },
+        {
+         "id": "call_2",
+         "function": {
+          "index": 2,
+          "name": "get_run",
+          "arguments": {
+           "run_id": "run-c"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "n": 3,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 136.4,
+      "ended_ms": null,
+      "messages": 9,
+      "tools": 4,
+      "state": "sent"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "model_call",
+      "call": 1,
+      "role": "agent"
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_datasets",
+      "arguments": {},
+      "source": "native",
+      "repeat": false,
+      "at_ms": 39.7,
+      "verdict": "ran",
+      "result": {
+       "datasets": [
+        {
+         "id": "ds-diary",
+         "name": null,
+         "private": true,
+         "status": "ready",
+         "train_chars": 12000,
+         "val_chars": 1300,
+         "files": 3,
+         "created_at": "2026-11-22T09:00:00+00:00"
+        },
+        {
+         "id": "ds-recipes",
+         "name": "Recipe cards",
+         "private": false,
+         "status": "ready",
+         "train_chars": 30900,
+         "val_chars": 3400,
+         "files": 40,
+         "created_at": "2026-11-21T09:00:00+00:00"
+        },
+        {
+         "id": "ds-garden",
+         "name": "Garden notes",
+         "private": false,
+         "status": "ready",
+         "train_chars": 48210,
+         "val_chars": 5360,
+         "files": 12,
+         "created_at": "2026-11-20T09:00:00+00:00"
+        }
+       ]
+      },
+      "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+      "mcp": 2
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_runs",
+      "arguments": {},
+      "source": "native",
+      "repeat": false,
+      "at_ms": 41.8,
+      "verdict": "ran",
+      "result": {
+       "runs": [
+        {
+         "id": "run-e",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 200,
+         "total_steps": 200,
+         "created_at": "2026-12-05T09:00:00+00:00",
+         "dataset_id": "ds-diary",
+         "trained_on_private": true
+        },
+        {
+         "id": "run-d",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 400,
+         "total_steps": 400,
+         "created_at": "2026-12-04T09:00:00+00:00",
+         "dataset_id": "ds-recipes",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-c",
+         "kind": "gpt",
+         "status": "failed",
+         "step": 250,
+         "total_steps": 600,
+         "created_at": "2026-12-03T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-b",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-02T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-a",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-01T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        }
+       ]
+      },
+      "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+      "mcp": 3
+     },
+     {
+      "kind": "model_call",
+      "call": 2,
+      "role": "agent"
+     },
+     {
+      "kind": "tool",
+      "call": 2,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-a"
+      },
+      "source": "native",
+      "repeat": false,
+      "at_ms": 107.4,
+      "verdict": "ran",
+      "result": {
+       "id": "run-a",
+       "kind": "gpt",
+       "status": "finished",
+       "step": 600,
+       "total_steps": 600,
+       "created_at": "2026-12-01T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.003,
+        "warmup_steps": 20,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 3,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.85,
+         "val_loss": 2.91
+        },
+        {
+         "step": 400,
+         "train_loss": 2.38,
+         "val_loss": 2.47
+        },
+        {
+         "step": 600,
+         "train_loss": 2.19,
+         "val_loss": 2.31
+        }
+       ],
+       "last_step_loss": 2.17,
+       "error_code": null
+      },
+      "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+      "mcp": 4
+     },
+     {
+      "kind": "tool",
+      "call": 2,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      },
+      "source": "native",
+      "repeat": false,
+      "at_ms": 120.1,
+      "verdict": "ran",
+      "result": {
+       "id": "run-b",
+       "kind": "gpt",
+       "status": "finished",
+       "step": 600,
+       "total_steps": 600,
+       "created_at": "2026-12-02T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.001,
+        "warmup_steps": 20,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 3,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.8,
+         "val_loss": 2.84
+        },
+        {
+         "step": 400,
+         "train_loss": 2.45,
+         "val_loss": 2.52
+        },
+        {
+         "step": 600,
+         "train_loss": 2.34,
+         "val_loss": 2.44
+        }
+       ],
+       "last_step_loss": 2.33,
+       "error_code": null
+      },
+      "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+      "mcp": 5
+     },
+     {
+      "kind": "tool",
+      "call": 2,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-c"
+      },
+      "source": "native",
+      "repeat": false,
+      "at_ms": 130.1,
+      "verdict": "ran",
+      "result": {
+       "id": "run-c",
+       "kind": "gpt",
+       "status": "failed",
+       "step": 250,
+       "total_steps": 600,
+       "created_at": "2026-12-03T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 4,
+        "n_head": 4,
+        "n_embd": 128,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.01,
+        "warmup_steps": 0,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 1,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.9,
+         "val_loss": 2.95
+        }
+       ],
+       "last_step_loss": 2.93,
+       "error_code": "loss_not_finite"
+      },
+      "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+      "mcp": 6
+     }
+    ],
+    "answer": null,
+    "check": null,
+    "mcp": {
+     "source": "practice",
+     "server": {
+      "name": "model-lab-practice",
+      "title": "Model lab practice records",
+      "version": "0.1.0"
+     },
+     "tools": [
+      "list_runs",
+      "get_run",
+      "list_datasets",
+      "get_dataset"
+     ],
+     "exchanges": [
+      {
+       "n": 1,
+       "method": "tools/list",
+       "tool": null,
+       "at_ms": 8.4,
+       "ms": 0.11,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list"
+       },
+       "request_bytes": 170,
+       "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+       "response_bytes": 8473,
+       "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 2,
+       "method": "tools/call",
+       "tool": "list_datasets",
+       "at_ms": 39.1,
+       "ms": 0.09,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_datasets"
+       },
+       "request_bytes": 208,
+       "request_sha256": "c29291ca2beccbc2baf2f39a537e263a81213374e5b6483118403b97118c4212",
+       "response_bytes": 1320,
+       "response_sha256": "eff6de96234e544edf4c004a9e84c091df334ad2d7c13382250d36bc0927c4fc",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 3,
+       "method": "tools/call",
+       "tool": "list_runs",
+       "at_ms": 41.3,
+       "ms": 0.08,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_runs"
+       },
+       "request_bytes": 204,
+       "request_sha256": "9e894313a70896dfcb2988d905fd4bf9451704698b5b195a9d2bc979b4348ca8",
+       "response_bytes": 2112,
+       "response_sha256": "50fd016a19f3296ce5f8d3457edfc02f5b756afb4fef387a809fc8bab725aba8",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 4,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 106.8,
+       "ms": 0.08,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "60988bf3a4b2fbe11bb2a9f42fcf0fe0aa694a9c468436ab7da1480ba3153444",
+       "response_bytes": 1532,
+       "response_sha256": "29cdaea1f3d19d6a0b66d96b3e8ba0bd1ece00ea250a1c697dd87b03b81caafe",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 5,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 113.2,
+       "ms": 0.06,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "2e86d6f25847e5632a2332c12a30b76e19e9def1f33fd3753da28185bef81740",
+       "response_bytes": 1530,
+       "response_sha256": "34ac11f8fb87416c78190f23aaaadc0efec17ce9c3ba0932cfdba90c278c4877",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 6,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 128.3,
+       "ms": 0.08,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "50925a0bf8fcf28749a45a5577c0b276c97732fab6dbf364d4b061d19b5c2356",
+       "response_bytes": 1352,
+       "response_sha256": "0ece220d6a72ed587df3f81668b97258e0e32b32567d9906c00835a92aa61931",
+       "error": null,
+       "is_error": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "active": {
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "state": "running",
+    "done": 1,
+    "total": 2,
+    "run_ids": [
+     "e93538b90a514d52b459da30cf591b10",
+     "277d5f02259b4f15bc9e2d139eaf7b7f"
+    ],
+    "error": null,
+    "current": "277d5f02259b4f15bc9e2d139eaf7b7f",
+    "live": {
+     "calls": 1,
+     "steps": []
+    }
+   },
+   "record": {
+    "version": 1,
+    "id": "277d5f02259b4f15bc9e2d139eaf7b7f",
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "repeat": 1,
+    "of": 1,
+    "kind": "mcp",
+    "pattern": "code_mode",
+    "created_at": "2026-12-28T07:26:25.809+00:00",
+    "state": "running",
+    "ended": null,
+    "ended_detail": null,
+    "task": {
+     "id": "best-run",
+     "title": "Several dependent calls, then a comparison",
+     "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+     "answer": {
+      "kind": "lowest_final_val_loss",
+      "dataset": "Garden notes"
+     },
+     "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+     "fewest_calls": {
+      "tool_loop": 3,
+      "code_mode": 2
+     },
+     "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+     "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+     "check": {
+      "number": 2.31,
+      "text": [
+       "run-a"
+      ]
+     },
+     "needs_calls": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "unanswerable": null
+    },
+    "model": {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice",
+     "seed": 1
+    },
+    "calls": [
+     {
+      "n": 1,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 7.3,
+      "ended_ms": null,
+      "messages": 2,
+      "tools": 0,
+      "state": "sent"
+     }
+    ],
+    "steps": [],
+    "answer": null,
+    "check": null,
+    "mcp": {
+     "source": "practice",
+     "server": {
+      "name": "model-lab-practice",
+      "title": "Model lab practice records",
+      "version": "0.1.0"
+     },
+     "tools": [
+      "list_runs",
+      "get_run",
+      "list_datasets",
+      "get_dataset"
+     ],
+     "exchanges": [
+      {
+       "n": 1,
+       "method": "tools/list",
+       "tool": null,
+       "at_ms": 5.5,
+       "ms": 0.17,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list"
+       },
+       "request_bytes": 170,
+       "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+       "response_bytes": 8473,
+       "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+       "error": null,
+       "is_error": false
+      }
+     ]
+    },
+    "code_mode": {
+     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
+     "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused, was not run because it only defined functions and called none, or failed, a reply with no program is the final answer.",
+     "rounds": 0
+    }
+   }
+  },
+  {
+   "active": {
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "state": "running",
+    "done": 1,
+    "total": 2,
+    "run_ids": [
+     "e93538b90a514d52b459da30cf591b10",
+     "277d5f02259b4f15bc9e2d139eaf7b7f"
+    ],
+    "error": null,
+    "current": "277d5f02259b4f15bc9e2d139eaf7b7f",
+    "live": {
+     "calls": 2,
+     "steps": [
+      {
+       "kind": "program",
+       "call": 1,
+       "round": 1,
+       "state": "done",
+       "source": "ds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)",
+       "blocks": 1,
+       "unclosed": false,
+       "printed": "('run-a', 2.31)\n",
+       "calls": [
+        2,
+        3,
+        4,
+        5,
+        6
+       ],
+       "answered": 5,
+       "steps": 155,
+       "refusal": null,
+       "limit": null,
+       "message": null,
+       "line": null,
+       "wall_ms": 62.955,
+       "enforced": {
+        "cpu": true,
+        "memory": false
+       },
+       "sent": "Program output:\n('run-a', 2.31)\n",
+       "capped": null,
+       "unfinished_calls": 0
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_datasets",
+       "arguments": {},
+       "source": "program",
+       "repeat": false,
+       "at_ms": 128.2,
+       "verdict": "ran",
+       "result": {
+        "datasets": [
+         {
+          "id": "ds-diary",
+          "name": null,
+          "private": true,
+          "status": "ready",
+          "train_chars": 12000,
+          "val_chars": 1300,
+          "files": 3,
+          "created_at": "2026-11-22T09:00:00+00:00"
+         },
+         {
+          "id": "ds-recipes",
+          "name": "Recipe cards",
+          "private": false,
+          "status": "ready",
+          "train_chars": 30900,
+          "val_chars": 3400,
+          "files": 40,
+          "created_at": "2026-11-21T09:00:00+00:00"
+         },
+         {
+          "id": "ds-garden",
+          "name": "Garden notes",
+          "private": false,
+          "status": "ready",
+          "train_chars": 48210,
+          "val_chars": 5360,
+          "files": 12,
+          "created_at": "2026-11-20T09:00:00+00:00"
+         }
+        ]
+       },
+       "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+       "mcp": 2,
+       "round": 1
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "list_runs",
+       "arguments": {},
+       "source": "program",
+       "repeat": false,
+       "at_ms": 143.4,
+       "verdict": "ran",
+       "result": {
+        "runs": [
+         {
+          "id": "run-e",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 200,
+          "total_steps": 200,
+          "created_at": "2026-12-05T09:00:00+00:00",
+          "dataset_id": "ds-diary",
+          "trained_on_private": true
+         },
+         {
+          "id": "run-d",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 400,
+          "total_steps": 400,
+          "created_at": "2026-12-04T09:00:00+00:00",
+          "dataset_id": "ds-recipes",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-c",
+          "kind": "gpt",
+          "status": "failed",
+          "step": 250,
+          "total_steps": 600,
+          "created_at": "2026-12-03T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-b",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-02T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         },
+         {
+          "id": "run-a",
+          "kind": "gpt",
+          "status": "finished",
+          "step": 600,
+          "total_steps": 600,
+          "created_at": "2026-12-01T09:00:00+00:00",
+          "dataset_id": "ds-garden",
+          "trained_on_private": false
+         }
+        ]
+       },
+       "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+       "mcp": 3,
+       "round": 1
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       },
+       "source": "program",
+       "repeat": false,
+       "at_ms": 153.2,
+       "verdict": "ran",
+       "result": {
+        "id": "run-c",
+        "kind": "gpt",
+        "status": "failed",
+        "step": 250,
+        "total_steps": 600,
+        "created_at": "2026-12-03T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 4,
+         "n_head": 4,
+         "n_embd": 128,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.01,
+         "warmup_steps": 0,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 1,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.9,
+          "val_loss": 2.95
+         }
+        ],
+        "last_step_loss": 2.93,
+        "error_code": "loss_not_finite"
+       },
+       "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+       "mcp": 4,
+       "round": 1
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       },
+       "source": "program",
+       "repeat": false,
+       "at_ms": 157.6,
+       "verdict": "ran",
+       "result": {
+        "id": "run-b",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-02T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 2,
+         "n_head": 2,
+         "n_embd": 64,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.001,
+         "warmup_steps": 20,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 3,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.8,
+          "val_loss": 2.84
+         },
+         {
+          "step": 400,
+          "train_loss": 2.45,
+          "val_loss": 2.52
+         },
+         {
+          "step": 600,
+          "train_loss": 2.34,
+          "val_loss": 2.44
+         }
+        ],
+        "last_step_loss": 2.33,
+        "error_code": null
+       },
+       "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+       "mcp": 5,
+       "round": 1
+      },
+      {
+       "kind": "tool",
+       "call": 1,
+       "role": "agent",
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       },
+       "source": "program",
+       "repeat": false,
+       "at_ms": 163.1,
+       "verdict": "ran",
+       "result": {
+        "id": "run-a",
+        "kind": "gpt",
+        "status": "finished",
+        "step": 600,
+        "total_steps": 600,
+        "created_at": "2026-12-01T09:00:00+00:00",
+        "dataset_id": "ds-garden",
+        "trained_on_private": false,
+        "settings": {
+         "n_layer": 2,
+         "n_head": 2,
+         "n_embd": 64,
+         "block_size": 64,
+         "batch_size": 32,
+         "learning_rate": 0.003,
+         "warmup_steps": 20,
+         "steps": 600,
+         "seed": 0,
+         "device": "cpu",
+         "tokeniser_id": "tok-garden",
+         "dataset_id": "ds-garden"
+        },
+        "checkpoints": 3,
+        "evaluations": [
+         {
+          "step": 200,
+          "train_loss": 2.85,
+          "val_loss": 2.91
+         },
+         {
+          "step": 400,
+          "train_loss": 2.38,
+          "val_loss": 2.47
+         },
+         {
+          "step": 600,
+          "train_loss": 2.19,
+          "val_loss": 2.31
+         }
+        ],
+        "last_step_loss": 2.17,
+        "error_code": null
+       },
+       "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+       "mcp": 6,
+       "round": 1
+      }
+     ]
+    }
+   },
+   "record": {
+    "version": 1,
+    "id": "277d5f02259b4f15bc9e2d139eaf7b7f",
+    "group": "cde371104dc741e08e72c7f99eae3b44",
+    "repeat": 1,
+    "of": 1,
+    "kind": "mcp",
+    "pattern": "code_mode",
+    "created_at": "2026-12-28T07:26:25.809+00:00",
+    "state": "running",
+    "ended": null,
+    "ended_detail": null,
+    "task": {
+     "id": "best-run",
+     "title": "Several dependent calls, then a comparison",
+     "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+     "answer": {
+      "kind": "lowest_final_val_loss",
+      "dataset": "Garden notes"
+     },
+     "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+     "fewest_calls": {
+      "tool_loop": 3,
+      "code_mode": 2
+     },
+     "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+     "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input.",
+     "check": {
+      "number": 2.31,
+      "text": [
+       "run-a"
+      ]
+     },
+     "needs_calls": [
+      {
+       "tool": "list_datasets",
+       "arguments": {}
+      },
+      {
+       "tool": "list_runs",
+       "arguments": {}
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-c"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      },
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-a"
+       }
+      }
+     ],
+     "unanswerable": null
+    },
+    "model": {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice",
+     "seed": 1
+    },
+    "calls": [
+     {
+      "n": 1,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 7.3,
+      "ended_ms": 49.3,
+      "messages": 2,
+      "tools": 0,
+      "state": "complete",
+      "wall_ms": 36.3,
+      "status": 200,
+      "error": null,
+      "request_sha256": "610e78ddaa8f445c6caf3b1948e79cc5ba995a5c50822c33649acf508070a480",
+      "request_bytes": 4615,
+      "response_sha256": "d3c29571a8351fe3888af5d1a4dfec8824aa4b9c6317c52cf92f20ec69a80d5b",
+      "response_bytes": 593,
+      "done_reason": "stop",
+      "usage": {
+       "prompt_eval_count": 100,
+       "prompt_eval_cached_count": null,
+       "eval_count": 10
+      },
+      "timings_ns": {
+       "total_duration": 5000000,
+       "load_duration": 1000,
+       "prompt_eval_duration": 1000000,
+       "eval_duration": 2000000
+      },
+      "reply": {
+       "content": "Here is the program.\n```python\nds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)\n```\n",
+       "thinking": "",
+       "tool_calls": []
+      }
+     },
+     {
+      "n": 2,
+      "role": "agent",
+      "model": "qwen3:0.6b",
+      "started_ms": 187.2,
+      "ended_ms": null,
+      "messages": 4,
+      "tools": 0,
+      "state": "sent"
+     }
+    ],
+    "steps": [
+     {
+      "kind": "model_call",
+      "call": 1,
+      "role": "agent"
+     },
+     {
+      "kind": "program",
+      "call": 1,
+      "round": 1,
+      "state": "done",
+      "source": "ds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)",
+      "blocks": 1,
+      "unclosed": false,
+      "printed": "('run-a', 2.31)\n",
+      "calls": [
+       2,
+       3,
+       4,
+       5,
+       6
+      ],
+      "answered": 5,
+      "steps": 155,
+      "refusal": null,
+      "limit": null,
+      "message": null,
+      "line": null,
+      "wall_ms": 62.955,
+      "enforced": {
+       "cpu": true,
+       "memory": false
+      },
+      "sent": "Program output:\n('run-a', 2.31)\n",
+      "capped": null,
+      "unfinished_calls": 0
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_datasets",
+      "arguments": {},
+      "source": "program",
+      "repeat": false,
+      "at_ms": 128.2,
+      "verdict": "ran",
+      "result": {
+       "datasets": [
+        {
+         "id": "ds-diary",
+         "name": null,
+         "private": true,
+         "status": "ready",
+         "train_chars": 12000,
+         "val_chars": 1300,
+         "files": 3,
+         "created_at": "2026-11-22T09:00:00+00:00"
+        },
+        {
+         "id": "ds-recipes",
+         "name": "Recipe cards",
+         "private": false,
+         "status": "ready",
+         "train_chars": 30900,
+         "val_chars": 3400,
+         "files": 40,
+         "created_at": "2026-11-21T09:00:00+00:00"
+        },
+        {
+         "id": "ds-garden",
+         "name": "Garden notes",
+         "private": false,
+         "status": "ready",
+         "train_chars": 48210,
+         "val_chars": 5360,
+         "files": 12,
+         "created_at": "2026-11-20T09:00:00+00:00"
+        }
+       ]
+      },
+      "content": "{\"datasets\":[{\"id\":\"ds-diary\",\"name\":null,\"private\":true,\"status\":\"ready\",\"train_chars\":12000,\"val_chars\":1300,\"files\":3,\"created_at\":\"2026-11-22T09:00:00+00:00\"},{\"id\":\"ds-recipes\",\"name\":\"Recipe cards\",\"private\":false,\"status\":\"ready\",\"train_chars\":30900,\"val_chars\":3400,\"files\":40,\"created_at\":\"2026-11-21T09:00:00+00:00\"},{\"id\":\"ds-garden\",\"name\":\"Garden notes\",\"private\":false,\"status\":\"ready\",\"train_chars\":48210,\"val_chars\":5360,\"files\":12,\"created_at\":\"2026-11-20T09:00:00+00:00\"}]}",
+      "mcp": 2,
+      "round": 1
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "list_runs",
+      "arguments": {},
+      "source": "program",
+      "repeat": false,
+      "at_ms": 143.4,
+      "verdict": "ran",
+      "result": {
+       "runs": [
+        {
+         "id": "run-e",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 200,
+         "total_steps": 200,
+         "created_at": "2026-12-05T09:00:00+00:00",
+         "dataset_id": "ds-diary",
+         "trained_on_private": true
+        },
+        {
+         "id": "run-d",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 400,
+         "total_steps": 400,
+         "created_at": "2026-12-04T09:00:00+00:00",
+         "dataset_id": "ds-recipes",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-c",
+         "kind": "gpt",
+         "status": "failed",
+         "step": 250,
+         "total_steps": 600,
+         "created_at": "2026-12-03T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-b",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-02T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        },
+        {
+         "id": "run-a",
+         "kind": "gpt",
+         "status": "finished",
+         "step": 600,
+         "total_steps": 600,
+         "created_at": "2026-12-01T09:00:00+00:00",
+         "dataset_id": "ds-garden",
+         "trained_on_private": false
+        }
+       ]
+      },
+      "content": "{\"runs\":[{\"id\":\"run-e\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":200,\"total_steps\":200,\"created_at\":\"2026-12-05T09:00:00+00:00\",\"dataset_id\":\"ds-diary\",\"trained_on_private\":true},{\"id\":\"run-d\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":400,\"total_steps\":400,\"created_at\":\"2026-12-04T09:00:00+00:00\",\"dataset_id\":\"ds-recipes\",\"trained_on_private\":false},{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false},{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false}]}",
+      "mcp": 3,
+      "round": 1
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-c"
+      },
+      "source": "program",
+      "repeat": false,
+      "at_ms": 153.2,
+      "verdict": "ran",
+      "result": {
+       "id": "run-c",
+       "kind": "gpt",
+       "status": "failed",
+       "step": 250,
+       "total_steps": 600,
+       "created_at": "2026-12-03T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 4,
+        "n_head": 4,
+        "n_embd": 128,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.01,
+        "warmup_steps": 0,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 1,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.9,
+         "val_loss": 2.95
+        }
+       ],
+       "last_step_loss": 2.93,
+       "error_code": "loss_not_finite"
+      },
+      "content": "{\"id\":\"run-c\",\"kind\":\"gpt\",\"status\":\"failed\",\"step\":250,\"total_steps\":600,\"created_at\":\"2026-12-03T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":4,\"n_head\":4,\"n_embd\":128,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.01,\"warmup_steps\":0,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":1,\"evaluations\":[{\"step\":200,\"train_loss\":2.9,\"val_loss\":2.95}],\"last_step_loss\":2.93,\"error_code\":\"loss_not_finite\"}",
+      "mcp": 4,
+      "round": 1
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      },
+      "source": "program",
+      "repeat": false,
+      "at_ms": 157.6,
+      "verdict": "ran",
+      "result": {
+       "id": "run-b",
+       "kind": "gpt",
+       "status": "finished",
+       "step": 600,
+       "total_steps": 600,
+       "created_at": "2026-12-02T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.001,
+        "warmup_steps": 20,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 3,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.8,
+         "val_loss": 2.84
+        },
+        {
+         "step": 400,
+         "train_loss": 2.45,
+         "val_loss": 2.52
+        },
+        {
+         "step": 600,
+         "train_loss": 2.34,
+         "val_loss": 2.44
+        }
+       ],
+       "last_step_loss": 2.33,
+       "error_code": null
+      },
+      "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+      "mcp": 5,
+      "round": 1
+     },
+     {
+      "kind": "tool",
+      "call": 1,
+      "role": "agent",
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-a"
+      },
+      "source": "program",
+      "repeat": false,
+      "at_ms": 163.1,
+      "verdict": "ran",
+      "result": {
+       "id": "run-a",
+       "kind": "gpt",
+       "status": "finished",
+       "step": 600,
+       "total_steps": 600,
+       "created_at": "2026-12-01T09:00:00+00:00",
+       "dataset_id": "ds-garden",
+       "trained_on_private": false,
+       "settings": {
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "batch_size": 32,
+        "learning_rate": 0.003,
+        "warmup_steps": 20,
+        "steps": 600,
+        "seed": 0,
+        "device": "cpu",
+        "tokeniser_id": "tok-garden",
+        "dataset_id": "ds-garden"
+       },
+       "checkpoints": 3,
+       "evaluations": [
+        {
+         "step": 200,
+         "train_loss": 2.85,
+         "val_loss": 2.91
+        },
+        {
+         "step": 400,
+         "train_loss": 2.38,
+         "val_loss": 2.47
+        },
+        {
+         "step": 600,
+         "train_loss": 2.19,
+         "val_loss": 2.31
+        }
+       ],
+       "last_step_loss": 2.17,
+       "error_code": null
+      },
+      "content": "{\"id\":\"run-a\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-01T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.003,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.85,\"val_loss\":2.91},{\"step\":400,\"train_loss\":2.38,\"val_loss\":2.47},{\"step\":600,\"train_loss\":2.19,\"val_loss\":2.31}],\"last_step_loss\":2.17,\"error_code\":null}",
+      "mcp": 6,
+      "round": 1
+     }
+    ],
+    "answer": null,
+    "check": null,
+    "mcp": {
+     "source": "practice",
+     "server": {
+      "name": "model-lab-practice",
+      "title": "Model lab practice records",
+      "version": "0.1.0"
+     },
+     "tools": [
+      "list_runs",
+      "get_run",
+      "list_datasets",
+      "get_dataset"
+     ],
+     "exchanges": [
+      {
+       "n": 1,
+       "method": "tools/list",
+       "tool": null,
+       "at_ms": 5.5,
+       "ms": 0.17,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/list"
+       },
+       "request_bytes": 170,
+       "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+       "response_bytes": 8473,
+       "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 2,
+       "method": "tools/call",
+       "tool": "list_datasets",
+       "at_ms": 126.7,
+       "ms": 0.25,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_datasets"
+       },
+       "request_bytes": 208,
+       "request_sha256": "c29291ca2beccbc2baf2f39a537e263a81213374e5b6483118403b97118c4212",
+       "response_bytes": 1320,
+       "response_sha256": "eff6de96234e544edf4c004a9e84c091df334ad2d7c13382250d36bc0927c4fc",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 3,
+       "method": "tools/call",
+       "tool": "list_runs",
+       "at_ms": 140.1,
+       "ms": 1.12,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "list_runs"
+       },
+       "request_bytes": 204,
+       "request_sha256": "9e894313a70896dfcb2988d905fd4bf9451704698b5b195a9d2bc979b4348ca8",
+       "response_bytes": 2112,
+       "response_sha256": "50fd016a19f3296ce5f8d3457edfc02f5b756afb4fef387a809fc8bab725aba8",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 4,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 152.4,
+       "ms": 0.23,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "cc1361cc5b06fac60189cc79ce2d059824bc9ab8f8df509123065cea2b53aa3a",
+       "response_bytes": 1352,
+       "response_sha256": "b25bebc118d6844d6143cbd311101c7b898f223e64aa69693283d9437cccdb35",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 5,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 156.7,
+       "ms": 0.08,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "2e86d6f25847e5632a2332c12a30b76e19e9def1f33fd3753da28185bef81740",
+       "response_bytes": 1530,
+       "response_sha256": "34ac11f8fb87416c78190f23aaaadc0efec17ce9c3ba0932cfdba90c278c4877",
+       "error": null,
+       "is_error": false
+      },
+      {
+       "n": 6,
+       "method": "tools/call",
+       "tool": "get_run",
+       "at_ms": 162.4,
+       "ms": 0.13,
+       "status": 200,
+       "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "tools/call",
+        "mcp-name": "get_run"
+       },
+       "request_bytes": 218,
+       "request_sha256": "ae20421718f44b167b3f79db981bc6f0c8abd887e57c7a24d1c8ae1ac51947fb",
+       "response_bytes": 1532,
+       "response_sha256": "4fb406533b92f6da192d25aacf2fad8fba5ca1cc4fa910d5b2bb714a92fadaf2",
+       "error": null,
+       "is_error": false
+      }
+     ]
+    },
+    "code_mode": {
+     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
+     "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused, was not run because it only defined functions and called none, or failed, a reply with no program is the final answer.",
+     "rounds": 1
+    }
+   }
+  }
+ ],
+ "summaries": [
+  {
+   "id": "f667d7ba1abd4a4c93d9247c85c4da6b",
+   "group": "f690f83a44174fb38786d45bed2b3fa6",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "code_mode",
+   "created_at": "2026-12-28T07:26:26.176+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 246.9,
+    "mcp_calls": 1,
+    "programs": 2,
+    "program_steps": 21,
+    "program_states": [
+     "refused",
+     "done"
+    ],
+    "refusals": 1,
+    "not_called": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "task_id": "loss-drop",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "source": "practice",
+   "method": "code_mode",
+   "holds_lab_records": false,
+   "mcp_calls": 1,
+   "programs": 2,
+   "program_states": [
+    "refused",
+    "done"
+   ]
+  },
+  {
+   "id": "63de5dea6cc94fcbaf861f6bbd6853de",
+   "group": "f690f83a44174fb38786d45bed2b3fa6",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T07:26:26.122+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 52.7,
+    "mcp_calls": 1
+   },
+   "task_id": "loss-drop",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "source": "practice",
+   "method": "tool_loop",
+   "holds_lab_records": false,
+   "mcp_calls": 1,
+   "programs": null,
+   "program_states": null
+  },
+  {
+   "id": "277d5f02259b4f15bc9e2d139eaf7b7f",
+   "group": "cde371104dc741e08e72c7f99eae3b44",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "code_mode",
+   "created_at": "2026-12-28T07:26:25.809+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 5,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 200,
+    "output_tokens": 20,
+    "wall_ms": 225.6,
+    "mcp_calls": 5,
+    "programs": 1,
+    "program_steps": 155,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "not_called": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "task_id": "best-run",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "source": "practice",
+   "method": "code_mode",
+   "holds_lab_records": false,
+   "mcp_calls": 5,
+   "programs": 1,
+   "program_states": [
+    "done"
+   ]
+  },
+  {
+   "id": "e93538b90a514d52b459da30cf591b10",
+   "group": "cde371104dc741e08e72c7f99eae3b44",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-28T07:26:25.623+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 5,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 175.0,
+    "mcp_calls": 5
+   },
+   "task_id": "best-run",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "source": "practice",
+   "method": "tool_loop",
+   "holds_lab_records": false,
+   "mcp_calls": 5,
+   "programs": null,
+   "program_states": null
+  }
+ ],
+ "methods": {
+  "tool_loop": {
+   "title": "Tool calls",
+   "short": "The model asks for one or more tools in each reply, through Ollama's tools field, until it answers."
+  },
+  "code_mode": {
+   "title": "Code mode",
+   "short": "The model writes one short program against the tools; the lab's interpreter runs it and sends back what it printed."
+  }
+ }
+}

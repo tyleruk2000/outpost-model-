@@ -1,0 +1,1016 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_dataset_build_flow_fixture.py): datasets built in the background by the real build code, with the reader in a child process, read back through GET /api/datasets/{id}. The text is made up. Times, CPU and memory are from the machine that made it. Remake it with MODELLAB_WRITE_BUILD_FLOW_FIXTURE=1.",
+ "live": [
+  {
+   "id": "3c6a815d8567",
+   "name": "Station log",
+   "source_dir": null,
+   "files": [],
+   "skipped": [],
+   "train_chars": 0,
+   "val_chars": 0,
+   "created_at": "2026-12-28T07:56:51+00:00",
+   "preview": "",
+   "sources": [
+    {
+     "type": "text",
+     "label": "Station log",
+     "files": 0,
+     "chars": 0
+    }
+   ],
+   "stats": null,
+   "status": "building",
+   "error": null,
+   "format_version": 2,
+   "data_files": [],
+   "splits": null,
+   "split_rule": null,
+   "cleaning": null,
+   "fingerprint": null,
+   "converted": null,
+   "private": false,
+   "processor": "python",
+   "processor_receipt": null,
+   "build_report": {
+    "version": 1,
+    "attempt_id": "991dea72480e4d83b6210a39b07f3a63",
+    "processor": "python",
+    "outcome": "building",
+    "started_at": "2026-12-28T07:56:51.479564+00:00",
+    "ended_at": null,
+    "wall_ms": null,
+    "observed_ms": 0.146084,
+    "cpu_ms": 0.040916,
+    "orchestration_cpu_ms": 0.040916,
+    "child_cpu_ms": null,
+    "peak_sampled_rss_bytes": null,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+     {
+      "stage": "sources",
+      "start_ms": 0.146084,
+      "end_ms": null
+     }
+    ],
+    "samples": [
+     {
+      "elapsed_ms": 0.146084,
+      "cpu_percent": 28.008543030037515,
+      "rss_bytes": null,
+      "process_count": 0
+     }
+    ],
+    "coverage": {
+     "cpu": "partial",
+     "memory": "unavailable",
+     "children_started": 0,
+     "children_observed": 0,
+     "children_completed": 0,
+     "descendants_observed": 0,
+     "descendants_may_be_unobserved": false,
+     "download_worker_excluded": false
+    },
+    "output": null
+   },
+   "received_from": null
+  },
+  {
+   "id": "3c6a815d8567",
+   "name": "Station log",
+   "source_dir": null,
+   "files": [],
+   "skipped": [],
+   "train_chars": 0,
+   "val_chars": 0,
+   "created_at": "2026-12-28T07:56:51+00:00",
+   "preview": "",
+   "sources": [
+    {
+     "type": "text",
+     "label": "Station log",
+     "files": 0,
+     "chars": 0
+    }
+   ],
+   "stats": null,
+   "status": "building",
+   "error": null,
+   "format_version": 2,
+   "data_files": [],
+   "splits": null,
+   "split_rule": null,
+   "cleaning": null,
+   "fingerprint": null,
+   "converted": null,
+   "private": false,
+   "processor": "python",
+   "processor_receipt": null,
+   "build_report": {
+    "version": 1,
+    "attempt_id": "991dea72480e4d83b6210a39b07f3a63",
+    "processor": "python",
+    "outcome": "building",
+    "started_at": "2026-12-28T07:56:51.479564+00:00",
+    "ended_at": null,
+    "wall_ms": null,
+    "observed_ms": 38.253459,
+    "cpu_ms": 5.456,
+    "orchestration_cpu_ms": 5.456,
+    "child_cpu_ms": null,
+    "peak_sampled_rss_bytes": null,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+     {
+      "stage": "sources",
+      "start_ms": 0.146084,
+      "end_ms": 38.253459
+     },
+     {
+      "stage": "read",
+      "start_ms": 38.253459,
+      "end_ms": null
+     }
+    ],
+    "samples": [
+     {
+      "elapsed_ms": 0.146084,
+      "cpu_percent": 28.008543030037515,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 38.253459,
+      "cpu_percent": 14.21006826106495,
+      "rss_bytes": null,
+      "process_count": 0
+     }
+    ],
+    "coverage": {
+     "cpu": "partial",
+     "memory": "unavailable",
+     "children_started": 0,
+     "children_observed": 0,
+     "children_completed": 0,
+     "descendants_observed": 0,
+     "descendants_may_be_unobserved": false,
+     "download_worker_excluded": false
+    },
+    "output": null
+   },
+   "received_from": null
+  },
+  {
+   "id": "3c6a815d8567",
+   "name": "Station log",
+   "source_dir": null,
+   "files": [],
+   "skipped": [],
+   "train_chars": 0,
+   "val_chars": 0,
+   "created_at": "2026-12-28T07:56:51+00:00",
+   "preview": "",
+   "sources": [
+    {
+     "type": "text",
+     "label": "Station log",
+     "files": 0,
+     "chars": 0
+    }
+   ],
+   "stats": null,
+   "status": "building",
+   "error": null,
+   "format_version": 2,
+   "data_files": [],
+   "splits": null,
+   "split_rule": null,
+   "cleaning": null,
+   "fingerprint": null,
+   "converted": null,
+   "private": false,
+   "processor": "python",
+   "processor_receipt": null,
+   "build_report": {
+    "version": 1,
+    "attempt_id": "991dea72480e4d83b6210a39b07f3a63",
+    "processor": "python",
+    "outcome": "building",
+    "started_at": "2026-12-28T07:56:51.479564+00:00",
+    "ended_at": null,
+    "wall_ms": null,
+    "observed_ms": 5360.316584,
+    "cpu_ms": 565.442752,
+    "orchestration_cpu_ms": 35.628208,
+    "child_cpu_ms": 529.814544,
+    "peak_sampled_rss_bytes": 85131264,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+     {
+      "stage": "sources",
+      "start_ms": 0.146084,
+      "end_ms": 38.253459
+     },
+     {
+      "stage": "read",
+      "start_ms": 38.253459,
+      "end_ms": 5360.316584
+     },
+     {
+      "stage": "publish",
+      "start_ms": 5360.316584,
+      "end_ms": null
+     }
+    ],
+    "samples": [
+     {
+      "elapsed_ms": 0.146084,
+      "cpu_percent": 28.008543030037515,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 38.253459,
+      "cpu_percent": 14.21006826106495,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 75.099042,
+      "cpu_percent": 50.689473416664356,
+      "rss_bytes": 3637248,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 384.2925,
+      "cpu_percent": 34.84567289906891,
+      "rss_bytes": 30720000,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 689.043792,
+      "cpu_percent": 33.88406307396393,
+      "rss_bytes": 43139072,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 997.556042,
+      "cpu_percent": 24.375139398840727,
+      "rss_bytes": 50331648,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1314.970209,
+      "cpu_percent": 25.582794481885866,
+      "rss_bytes": 59113472,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1643.764167,
+      "cpu_percent": 0.44274505798552416,
+      "rss_bytes": 59162624,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1953.130167,
+      "cpu_percent": 0.3858035466082246,
+      "rss_bytes": 59179008,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2263.001667,
+      "cpu_percent": 0.532425860396971,
+      "rss_bytes": 59211776,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2595.3475,
+      "cpu_percent": 0.544634781083595,
+      "rss_bytes": 58327040,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2923.258625,
+      "cpu_percent": 0.439871931761998,
+      "rss_bytes": 55197696,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3235.215292,
+      "cpu_percent": 0.1708301364817441,
+      "rss_bytes": 48660480,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3543.857084,
+      "cpu_percent": 7.993315111389711,
+      "rss_bytes": 58441728,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3821.849542,
+      "cpu_percent": 21.419029648638883,
+      "rss_bytes": 74514432,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4142.201709,
+      "cpu_percent": 11.693162044382237,
+      "rss_bytes": 82296832,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4457.134959,
+      "cpu_percent": 1.1728853653909201,
+      "rss_bytes": 82542592,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4793.24225,
+      "cpu_percent": 1.7860496218750577,
+      "rss_bytes": 80265216,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5098.174959,
+      "cpu_percent": 1.2701572791917184,
+      "rss_bytes": 77070336,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5331.29325,
+      "cpu_percent": 12.324940645691333,
+      "rss_bytes": 85098496,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5336.264375,
+      "cpu_percent": 16.861374437375844,
+      "rss_bytes": 85131264,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5360.316584,
+      "cpu_percent": 4.182222930126709,
+      "rss_bytes": null,
+      "process_count": 0
+     }
+    ],
+    "coverage": {
+     "cpu": "partial",
+     "memory": "partial",
+     "children_started": 1,
+     "children_observed": 1,
+     "children_completed": 1,
+     "descendants_observed": 0,
+     "descendants_may_be_unobserved": false,
+     "download_worker_excluded": false
+    },
+    "output": null
+   },
+   "received_from": null
+  },
+  {
+   "id": "3c6a815d8567",
+   "name": "Station log",
+   "source_dir": null,
+   "files": [
+    {
+     "path": "Station log",
+     "chars": 2560,
+     "source": 0,
+     "format": "text"
+    }
+   ],
+   "skipped": [],
+   "train_chars": 2304,
+   "val_chars": 256,
+   "created_at": "2026-12-28T07:56:51+00:00",
+   "preview": "The station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve is opened.\nThe station log records the reading before the valve",
+   "sources": [
+    {
+     "type": "text",
+     "label": "Station log",
+     "files": 1,
+     "chars": 2560
+    }
+   ],
+   "stats": {
+    "word_ranks": [
+     [
+      1,
+      120
+     ],
+     [
+      2,
+      40
+     ],
+     [
+      3,
+      40
+     ],
+     [
+      4,
+      40
+     ],
+     [
+      5,
+      40
+     ],
+     [
+      6,
+      40
+     ],
+     [
+      7,
+      40
+     ],
+     [
+      8,
+      40
+     ],
+     [
+      9,
+      40
+     ]
+    ],
+    "line_lengths": {
+     "min": 63,
+     "max": 63,
+     "counts": [
+      40
+     ]
+    },
+    "chars": 2560,
+    "words": 440,
+    "lines": 40,
+    "top_chars": [
+     [
+      "e",
+      400
+     ],
+     [
+      " ",
+      400
+     ],
+     [
+      "o",
+      200
+     ],
+     [
+      "t",
+      160
+     ],
+     [
+      "r",
+      160
+     ],
+     [
+      "h",
+      120
+     ],
+     [
+      "s",
+      120
+     ],
+     [
+      "a",
+      120
+     ],
+     [
+      "i",
+      120
+     ],
+     [
+      "n",
+      120
+     ],
+     [
+      "d",
+      120
+     ],
+     [
+      "l",
+      80
+     ],
+     [
+      "g",
+      80
+     ],
+     [
+      "v",
+      80
+     ],
+     [
+      "T",
+      40
+     ],
+     [
+      "c",
+      40
+     ],
+     [
+      "b",
+      40
+     ],
+     [
+      "f",
+      40
+     ],
+     [
+      "p",
+      40
+     ],
+     [
+      ".",
+      40
+     ]
+    ],
+    "top_words": [
+     [
+      "the",
+      120
+     ],
+     [
+      "station",
+      40
+     ],
+     [
+      "log",
+      40
+     ],
+     [
+      "records",
+      40
+     ],
+     [
+      "reading",
+      40
+     ],
+     [
+      "before",
+      40
+     ],
+     [
+      "valve",
+      40
+     ],
+     [
+      "is",
+      40
+     ],
+     [
+      "opened",
+      40
+     ]
+    ],
+    "distinct_chars": 21,
+    "word_fragments": false,
+    "by_format": [
+     {
+      "format": "text",
+      "chars": 2560,
+      "share": 1.0
+     }
+    ],
+    "by_source": [
+     {
+      "source": 0,
+      "chars": 2560,
+      "share": 1.0
+     }
+    ]
+   },
+   "status": "ready",
+   "error": null,
+   "format_version": 2,
+   "data_files": [
+    {
+     "path": "data/train-00000-of-00001.parquet",
+     "split": "train",
+     "rows": 1,
+     "bytes": 1854,
+     "sha256": "b5b23da4c79799e8273711bee7b43214926c4de16a55d5ff1e975d5766db05a2"
+    },
+    {
+     "path": "data/validation-00000-of-00001.parquet",
+     "split": "validation",
+     "rows": 1,
+     "bytes": 1758,
+     "sha256": "59295057c38d91ec8700c4c07b71c88f630f1beb36d5534889f494c28a476e3c"
+    }
+   ],
+   "splits": {
+    "train": {
+     "rows": 1,
+     "chars": 2304,
+     "text_sha256": "4a9ac0ac779e81e836981c2b6e412aef22ae9e20669d45675e439c21be85f68e"
+    },
+    "validation": {
+     "rows": 1,
+     "chars": 256,
+     "text_sha256": "2ff1a46bf51d2876e5b3e47580dc4aa260e053bdc193fed24446114e714a7ef7"
+    }
+   },
+   "split_rule": {
+    "rule": "The last 10% of each document, by characters, is held back for validation.",
+    "validation_fraction": 0.1,
+    "unit": "document",
+    "seed": null
+   },
+   "cleaning": {
+    "steps": [],
+    "passages_in": 1,
+    "passages_out": 1
+   },
+   "fingerprint": "0202911d19c5ca32a90357884afd9b94b0433b1092febca12f694953ea6e7eed",
+   "converted": null,
+   "private": false,
+   "processor": "python",
+   "processor_receipt": null,
+   "build_report": {
+    "version": 1,
+    "attempt_id": "991dea72480e4d83b6210a39b07f3a63",
+    "processor": "python",
+    "outcome": "ready",
+    "started_at": "2026-12-28T07:56:51.479564+00:00",
+    "ended_at": "2026-12-28T07:56:56.866389+00:00",
+    "wall_ms": 5386.8395,
+    "observed_ms": 5386.780875,
+    "cpu_ms": 569.914835,
+    "orchestration_cpu_ms": 40.100291,
+    "child_cpu_ms": 529.814544,
+    "peak_sampled_rss_bytes": 85131264,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+     {
+      "stage": "sources",
+      "start_ms": 0.146084,
+      "end_ms": 38.253459
+     },
+     {
+      "stage": "read",
+      "start_ms": 38.253459,
+      "end_ms": 5360.316584
+     },
+     {
+      "stage": "publish",
+      "start_ms": 5360.316584,
+      "end_ms": 5386.780875
+     }
+    ],
+    "samples": [
+     {
+      "elapsed_ms": 0.146084,
+      "cpu_percent": 28.008543030037515,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 38.253459,
+      "cpu_percent": 14.21006826106495,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 75.099042,
+      "cpu_percent": 50.689473416664356,
+      "rss_bytes": 3637248,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 384.2925,
+      "cpu_percent": 34.84567289906891,
+      "rss_bytes": 30720000,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 689.043792,
+      "cpu_percent": 33.88406307396393,
+      "rss_bytes": 43139072,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 997.556042,
+      "cpu_percent": 24.375139398840727,
+      "rss_bytes": 50331648,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1314.970209,
+      "cpu_percent": 25.582794481885866,
+      "rss_bytes": 59113472,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1643.764167,
+      "cpu_percent": 0.44274505798552416,
+      "rss_bytes": 59162624,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 1953.130167,
+      "cpu_percent": 0.3858035466082246,
+      "rss_bytes": 59179008,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2263.001667,
+      "cpu_percent": 0.532425860396971,
+      "rss_bytes": 59211776,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2595.3475,
+      "cpu_percent": 0.544634781083595,
+      "rss_bytes": 58327040,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 2923.258625,
+      "cpu_percent": 0.439871931761998,
+      "rss_bytes": 55197696,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3235.215292,
+      "cpu_percent": 0.1708301364817441,
+      "rss_bytes": 48660480,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3543.857084,
+      "cpu_percent": 7.993315111389711,
+      "rss_bytes": 58441728,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 3821.849542,
+      "cpu_percent": 21.419029648638883,
+      "rss_bytes": 74514432,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4142.201709,
+      "cpu_percent": 11.693162044382237,
+      "rss_bytes": 82296832,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4457.134959,
+      "cpu_percent": 1.1728853653909201,
+      "rss_bytes": 82542592,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 4793.24225,
+      "cpu_percent": 1.7860496218750577,
+      "rss_bytes": 80265216,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5098.174959,
+      "cpu_percent": 1.2701572791917184,
+      "rss_bytes": 77070336,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5331.29325,
+      "cpu_percent": 12.324940645691333,
+      "rss_bytes": 85098496,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5336.264375,
+      "cpu_percent": 16.861374437375844,
+      "rss_bytes": 85131264,
+      "process_count": 1
+     },
+     {
+      "elapsed_ms": 5360.316584,
+      "cpu_percent": 4.182222930126709,
+      "rss_bytes": null,
+      "process_count": 0
+     },
+     {
+      "elapsed_ms": 5386.780875,
+      "cpu_percent": 16.898555869114347,
+      "rss_bytes": null,
+      "process_count": 0
+     }
+    ],
+    "coverage": {
+     "cpu": "complete",
+     "memory": "sampled",
+     "children_started": 1,
+     "children_observed": 1,
+     "children_completed": 1,
+     "descendants_observed": 0,
+     "descendants_may_be_unobserved": false,
+     "download_worker_excluded": false
+    },
+    "output": {
+     "record_files": 2,
+     "record_bytes": 3612
+    }
+   },
+   "received_from": null
+  }
+ ],
+ "failed": {
+  "id": "681d09a6f31c",
+  "name": "Station log, refused",
+  "source_dir": null,
+  "files": [],
+  "skipped": [],
+  "train_chars": 0,
+  "val_chars": 0,
+  "created_at": "2026-12-28T07:56:56+00:00",
+  "preview": "",
+  "sources": [
+   {
+    "type": "text",
+    "label": "Station log",
+    "files": 0,
+    "chars": 0
+   }
+  ],
+  "stats": null,
+  "status": "failed",
+  "error": {
+   "code": "fixture_reader_failed",
+   "message": "The fixture's reader refused the input.",
+   "hint": null
+  },
+  "format_version": 2,
+  "data_files": [],
+  "splits": null,
+  "split_rule": null,
+  "cleaning": null,
+  "fingerprint": null,
+  "converted": null,
+  "private": false,
+  "processor": "python",
+  "processor_receipt": null,
+  "build_report": {
+   "version": 1,
+   "attempt_id": "b8968119990b4239af05d7cc5221012f",
+   "processor": "python",
+   "outcome": "failed",
+   "started_at": "2026-12-28T07:56:56.946080+00:00",
+   "ended_at": "2026-12-28T07:56:56.959402+00:00",
+   "wall_ms": 13.32025,
+   "observed_ms": 13.262917,
+   "cpu_ms": 5.634875,
+   "orchestration_cpu_ms": 5.634875,
+   "child_cpu_ms": null,
+   "peak_sampled_rss_bytes": null,
+   "gpu": "not_used",
+   "minimum_sample_interval_ms": 250,
+   "samples_dropped": 0,
+   "stages": [
+    {
+     "stage": "sources",
+     "start_ms": 1.874417,
+     "end_ms": 4.669875
+    },
+    {
+     "stage": "read",
+     "start_ms": 4.669875,
+     "end_ms": 13.262917
+    }
+   ],
+   "samples": [
+    {
+     "elapsed_ms": 1.874417,
+     "cpu_percent": 2.1184186869837394,
+     "rss_bytes": null,
+     "process_count": 0
+    },
+    {
+     "elapsed_ms": 4.669875,
+     "cpu_percent": 80.89014394063513,
+     "rss_bytes": null,
+     "process_count": 0
+    },
+    {
+     "elapsed_ms": 13.262917,
+     "cpu_percent": 38.79786692535659,
+     "rss_bytes": null,
+     "process_count": 0
+    }
+   ],
+   "coverage": {
+    "cpu": "complete",
+    "memory": "unavailable",
+    "children_started": 0,
+    "children_observed": 0,
+    "children_completed": 0,
+    "descendants_observed": 0,
+    "descendants_may_be_unobserved": false,
+    "download_worker_excluded": false
+   },
+   "output": null
+  },
+  "received_from": null
+ },
+ "cancelled": {
+  "id": "54d8da86ce0e",
+  "name": "Station log, cancelled",
+  "source_dir": null,
+  "files": [],
+  "skipped": [],
+  "train_chars": 0,
+  "val_chars": 0,
+  "created_at": "2026-12-28T07:56:57+00:00",
+  "preview": "",
+  "sources": [
+   {
+    "type": "text",
+    "label": "Station log",
+    "files": 0,
+    "chars": 0
+   }
+  ],
+  "stats": null,
+  "status": "failed",
+  "error": {
+   "code": "dataset_cancelled",
+   "message": "Making the dataset was cancelled.",
+   "hint": "Retry it, or delete it."
+  },
+  "format_version": 2,
+  "data_files": [],
+  "splits": null,
+  "split_rule": null,
+  "cleaning": null,
+  "fingerprint": null,
+  "converted": null,
+  "private": false,
+  "processor": "python",
+  "processor_receipt": null,
+  "build_report": {
+   "version": 1,
+   "attempt_id": "cca05701c19042b7bdabb4ae8ffa77ee",
+   "processor": "python",
+   "outcome": "cancelled",
+   "started_at": "2026-12-28T07:56:57.006329+00:00",
+   "ended_at": "2026-12-28T07:56:57.112740+00:00",
+   "wall_ms": 106.414458,
+   "observed_ms": 7.4195,
+   "cpu_ms": 2.640083,
+   "orchestration_cpu_ms": 2.640083,
+   "child_cpu_ms": null,
+   "peak_sampled_rss_bytes": null,
+   "gpu": "not_used",
+   "minimum_sample_interval_ms": 250,
+   "samples_dropped": 0,
+   "stages": [
+    {
+     "stage": "sources",
+     "start_ms": 0.545083,
+     "end_ms": 7.4195
+    },
+    {
+     "stage": "read",
+     "start_ms": 7.4195,
+     "end_ms": null
+    }
+   ],
+   "samples": [
+    {
+     "elapsed_ms": 0.545083,
+     "cpu_percent": 2.285523489083314,
+     "rss_bytes": null,
+     "process_count": 0
+    },
+    {
+     "elapsed_ms": 7.4195,
+     "cpu_percent": 38.22324133086486,
+     "rss_bytes": null,
+     "process_count": 0
+    }
+   ],
+   "coverage": {
+    "cpu": "partial",
+    "memory": "unavailable",
+    "children_started": 0,
+    "children_observed": 0,
+    "children_completed": 0,
+    "descendants_observed": 0,
+    "descendants_may_be_unobserved": false,
+    "download_worker_excluded": false
+   },
+   "output": null
+  },
+  "received_from": null
+ }
+}
