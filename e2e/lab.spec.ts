@@ -6,6 +6,7 @@
 import { expect, type Locator, type Page, test as base } from "@playwright/test";
 import { deleteThroughPreview } from "./shared-deletion";
 import { noPageOverflow } from "./helpers/layout";
+import { WIDER } from "./widen-text";
 import { createDataset, waitForRun } from "./helpers/records";
 
 /** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
@@ -289,6 +290,14 @@ test("a reload in the middle of a run carries on with the live view", async ({ p
   const status = page.getByRole("region", { name: "Run status" });
   await expect(status.getByText("Running", { exact: true })).toBeVisible();
   await expect.poll(() => shownStep(page)).toBeGreaterThan(0);
+  // The loop's flow follows the run live (lab-e5i phase 7): the same box keeps focus while its count grows.
+  const making = page.getByRole("group", { name: /^One training step, and what the loop did: one tab stop/ }).getByRole("button", { name: /Making predictions/ });
+  await expect(making).toContainText("Running");
+  await making.focus();
+  const ran = async () => Number((await making.textContent())?.match(/Ran ([\d,]+) times/)?.[1]?.replaceAll(",", "") ?? 0);
+  const before = await ran();
+  await expect.poll(ran).toBeGreaterThan(before);
+  await expect(making).toBeFocused();
 
   await page.reload();
   await expect(status.getByText("Running", { exact: true })).toBeVisible();
@@ -364,6 +373,49 @@ async function reachByTab(page: Page, target: Locator, reverse = false) {
   } finally {
     await first.dispose();
   }
+}
+
+/**
+ * How far right anything shown in the loop's figure reaches, in px: as widen-text's `overflow` counts,
+ * leaving out what sits in a box that scrolls or clips and itself fits.
+ */
+function loopReach(loop: Locator): Promise<number> {
+  return loop.locator("xpath=ancestor::figure[1]").evaluate(figure => {
+    const limit = window.innerWidth;
+    const clipped = (element: Element) => {
+      for (let at = element.parentElement; at && at !== figure.parentElement; at = at.parentElement) {
+        if (getComputedStyle(at).overflowX !== "visible" && at.getBoundingClientRect().right <= limit + 0.5) return true;
+      }
+      return false;
+    };
+    return Math.max(0, ...[figure, ...figure.querySelectorAll("*")]
+      .filter(node => node.getBoundingClientRect().width > 0 && !clipped(node))
+      .map(node => node.getBoundingClientRect().right));
+  });
+}
+
+/**
+ * The flow design's size checks (helpers/flowFits), for the training loop: the page at 390 px in both
+ * themes, with wider text and at 1440 px; at twice the text size the loop itself keeps within 390 px. The
+ * rest of the run page (its header's progress, the loss chart's legend) reached past 390 px at twice the
+ * size before the loop was added, so the whole page is not checked there.
+ */
+async function loopFits(page: Page, loop: Locator) {
+  for (const theme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await noPageOverflow(page, 390, `the training loop, ${theme}`);
+  }
+  const wider = await page.addStyleTag({ content: WIDER });
+  await noPageOverflow(page, 390, "the training loop, wider text");
+  await wider.evaluate(node => node.remove());
+  for (const css of ["html { font-size: 200% !important; }", `${WIDER}\nhtml { font-size: 200% !important; }`]) {
+    const tag = await page.addStyleTag({ content: css });
+    await expect.poll(() => loopReach(loop), { message: `the training loop within 390 px: ${css.slice(-40)}` }).toBeLessThanOrEqual(390);
+    await tag.evaluate(node => node.remove());
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await noPageOverflow(page, 1440, "the training loop at 1440 px");
 }
 
 async function checkPhoneWidth(page: Page) {
@@ -566,6 +618,15 @@ test("reads measured training phases on two storage locations at desktop and pho
       await page.keyboard.press("End");
       await expect(section.getByRole("table", { name: /steps 11–14/i })).toBeVisible();
       if (phone) await checkPhoneWidth(page);
+      // The same run's loop as a flow (lab-e5i phase 7): folded, its counts and shares from the records.
+      const loop = page.getByRole("group", { name: /^One training step, and what the loop did: one tab stop/ });
+      await expect(loop.getByRole("button", { name: /^Model call\. Making predictions\. Done\. Ran 14 times\. loss at step 14: \d+\.\d{3}; share of measured time: / })).toBeVisible();
+      await expect(loop.locator("xpath=ancestor::figure[1]")).toContainText("Went back 13 times to Preparing the batch: the next step");
+      await loop.getByRole("button").first().focus();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await expect(loop.getByRole("button", { name: /^End\. Finished\. Done\. After step 14, the last\./ })).toHaveAttribute("aria-pressed", "true");
+      if (!phone) await loopFits(page, loop);
       const screenshot = testInfo.outputPath(`measured-phases-${theme}.png`);
       await section.screenshot({ path: screenshot });
       await testInfo.attach(`measured-phases-${theme}`, { path: screenshot, contentType: "image/png" });
