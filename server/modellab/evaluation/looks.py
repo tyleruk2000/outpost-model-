@@ -26,11 +26,18 @@ figure is shown.
 Deleting a set (or every set) in Storage keeps it, so the same cases made again in any set
 carry their count; nothing on the page lowers it.
 
+**What a tuning run scored.** The same file keeps, by identity only, every case a tuning
+run anywhere in the lab has been started on (`scored_as_tuning`, before the run starts):
+its outcomes are in that set's report with no look counted, so a held-out case with that
+identity in any set is said to be not unseen, even after the other set is deleted or the
+case edited there. Only the data reset forgets it.
+
 **Bounds.** At most `MAX_CASES` cases are counted (a set holds at most 200 cases and the lab
 at most 20 sets, so 20,000 is a hundred sets' worth of held-out cases deleted and made
 anew); a look that would count more is refused, never trimmed, since dropping a count
-would lower it. The file is read only up to `MAX_BYTES`; a file larger, not JSON, of
-another version or with a count that is not a whole number of at least 1 is damaged: it
+would lower it; the same bound holds for the tuning record. The file is read only up to
+`MAX_BYTES`; a file larger, not JSON, of another version or with a count that is not a
+whole number of at least 1 is damaged: it
 is left as it is, and every look and every count is refused until the person removes it
 or resets the data (a damaged count is never read as 0).
 """
@@ -51,7 +58,7 @@ from .store import folder
 FILE = "looks.json"
 VERSION = 1
 MAX_CASES = 20_000
-MAX_BYTES = 4 * 1024 * 1024  # about 2 MB at MAX_CASES; room to spare
+MAX_BYTES = 4 * 1024 * 1024  # about 2.8 MB with both at MAX_CASES; room to spare
 EXACT = Context(prec=200)  # for `normalize`: the default 28 digits would round a long answer
 HASH = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -108,18 +115,21 @@ def _full() -> LabError:
 
 
 class LookLedger:
-    """The count of looks at each held-out case, by `identity`, for the whole lab."""
+    """The count of looks at each held-out case, by `identity`, for the whole lab, and the
+    cases tuning runs have scored (`tuned`), so a held-out case scored as a tuning case
+    elsewhere is said to be not unseen."""
 
     def __init__(self, data_dir):
         self.data_dir = data_dir
         self.lock = threading.Lock()
 
-    def _read(self) -> dict[str, int]:
+    def _read(self) -> tuple[dict[str, int], set[str]]:
+        """The counts of looks, and the cases a tuning run has scored (`tuned`)."""
         try:
             with folder(self.data_dir) as root, root.open(FILE, "rb") as stream:
                 raw = stream.read(MAX_BYTES + 1)
         except (FileNotFoundError, NotADirectoryError):
-            return {}
+            return {}, set()
         except (OSError, UnsafeFile, LabError):  # a link, not a plain file
             raise _damaged() from None
         try:
@@ -127,16 +137,29 @@ class LookLedger:
         except (ValueError, RecursionError):
             value = None
         cases = value.get("cases") if isinstance(value, dict) and value.get("v") == VERSION else None
+        tuned = value.get("tuned", []) if isinstance(value, dict) else None
         if not isinstance(cases, dict) or len(cases) > MAX_CASES or not all(
                 isinstance(k, str) and HASH.fullmatch(k) and isinstance(n, int) and not isinstance(n, bool) and n >= 1
                 for k, n in cases.items()):
             raise _damaged()
-        return cases
+        if not isinstance(tuned, list) or len(tuned) > MAX_CASES or not all(
+                isinstance(k, str) and HASH.fullmatch(k) for k in tuned):
+            raise _damaged()
+        return cases, set(tuned)
+
+    def _write(self, kept: dict[str, int], tuned: set[str]) -> None:
+        raw = json.dumps({"v": VERSION, "cases": kept, "tuned": sorted(tuned)}, separators=(",", ":"),
+                         sort_keys=True).encode("utf-8")
+        try:
+            with folder(self.data_dir, create=True) as root:
+                root.write(FILE, raw, durable=True, strict=True)
+        except UnsafeFile:
+            raise _damaged() from None
 
     def counts(self, identities: list[str]) -> list[int]:
         """The looks at each case named, 0 for one never looked at."""
         with self.lock:
-            kept = self._read()
+            kept, _ = self._read()
         return [kept.get(name, 0) for name in identities]
 
     def summary(self, identities: list[str]) -> dict:
@@ -151,15 +174,36 @@ class LookLedger:
         and durably before this returns; the new counts, in the order named."""
         named = list(dict.fromkeys(identities))
         with self.lock:
-            kept = self._read()
+            kept, tuned = self._read()
             if len(set(kept) | set(named)) > MAX_CASES:
                 raise _full()
             for name in named:
                 kept[name] = kept.get(name, 0) + 1
-            raw = json.dumps({"v": VERSION, "cases": kept}, separators=(",", ":"), sort_keys=True).encode("utf-8")
-            try:
-                with folder(self.data_dir, create=True) as root:
-                    root.write(FILE, raw, durable=True, strict=True)
-            except UnsafeFile:
-                raise _damaged() from None
+            self._write(kept, tuned)
             return [kept[name] for name in named]
+
+    def tuned(self, identities: list[str]) -> set[str]:
+        """Of the cases named, those a tuning run anywhere in this lab has scored (`scored_as_tuning`)."""
+        with self.lock:
+            _, tuned = self._read()
+        return set(identities) & tuned
+
+    def scored_as_tuning(self, identities: list[str]) -> None:
+        """Remember that a tuning run scores these cases, before it starts (review of phase 5).
+
+        Its outcomes reach that set's report with no look counted. Kept by identity only (a
+        hash, no case text), so the same cases held out in another set are said to be not
+        unseen even after this set is deleted or the case edited; only the data reset forgets
+        it. A record that cannot be written refuses the run (`evaluation_looks_damaged` or
+        `evaluation_looks_full`), since forgetting it would let a seen case read as unseen."""
+        named = set(identities)
+        with self.lock:
+            kept, tuned = self._read()
+            if named <= tuned:
+                return
+            if len(tuned | named) > MAX_CASES:
+                raise LabError("evaluation_looks_full", f"The lab's record of the cases tuning runs have scored "
+                               f"already holds {MAX_CASES:,} cases, the most it keeps, so this run cannot be "
+                               "recorded and does not start. A record is never dropped to make room.",
+                               "Resetting the lab's data removes the record with every other.", 409)
+            self._write(kept, tuned | named)

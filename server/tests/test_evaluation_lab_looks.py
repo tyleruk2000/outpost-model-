@@ -127,3 +127,42 @@ def test_a_count_that_cannot_be_read_refuses_the_look_and_shows_no_figure(lab):
     assert lab.client.get("/api/evaluation/sets/garden").json()["held_out_looks"] == 0
     summary = summary_of(lab, "garden")
     assert summary["error"]["code"] == "evaluation_looks_damaged" and "most" not in summary
+
+
+def test_held_out_cases_scored_as_tuning_cases_elsewhere_are_said_after_that_set_is_deleted(lab):
+    """Review of phase 5: copy held-out cases into another set as tuning cases, score them
+    there (their outcomes are in that set's report, no look counted), then delete that set.
+    The garden's held-out cases must still be said not to be unseen: the lab remembers, by
+    identity only, every case a tuning run has scored, and only the data reset forgets it."""
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    held = [c for c in garden["cases"] if c["part"] == "held-out"][:5]
+    peek = lab.client.post("/api/evaluation/sets", json={
+        "name": "Peek", "prompts": garden["prompts"],
+        "cases": [{**{k: c[k] for k in ("question", "expected", "kind")}, "id": f"p{i}", "part": "tuning"}
+                  for i, c in enumerate(held)]})
+    assert peek.status_code == 201, peek.json()
+    peek_id = peek.json()["id"]
+    assert summary_of(lab, "garden")["tuning_elsewhere"] == 5
+    assert lab.client.post("/api/evaluation/connect", headers=PAGE).status_code == 200
+    started = lab.client.post("/api/evaluation/runs", json={"set_id": peek_id, "spec": SMALL}, headers=PAGE)
+    assert started.status_code == 202, started.json()
+    wait_for(lab, started.json()["id"])
+    preview = lab.client.get(f"/api/deletions/evaluation/set.{peek_id}").json()
+    assert lab.client.post(f"/api/deletions/evaluation/set.{peek_id}", json={"token": preview["token"]}).status_code == 200
+    assert summary_of(lab, "garden") == {**LOOKED_NOWHERE, "tuning_elsewhere": 5}
+    kept = json.loads((lab.data_dir / "evaluation" / "looks.json").read_text())
+    assert sorted(kept["tuned"]) == sorted(identity(c) for c in held)  # hashes only, no case text
+    assert all(c["question"] not in json.dumps(kept) for c in held)
+
+
+def test_a_tuning_run_refuses_to_start_when_the_count_cannot_be_written(lab):
+    """What a tuning run scores is remembered before it starts; a count that cannot be read
+    refuses the start in the server's words rather than forgetting it."""
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    assert lab.client.post("/api/evaluation/connect", headers=PAGE).status_code == 200
+    (lab.data_dir / "evaluation").mkdir(exist_ok=True)
+    (lab.data_dir / "evaluation" / "looks.json").write_text("not the lab's")
+    refused = lab.client.post("/api/evaluation/runs", json={"set_id": "garden", "spec": SMALL}, headers=PAGE)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "evaluation_looks_damaged"
+    assert lab.client.get("/api/evaluation").json()["runs"] == []

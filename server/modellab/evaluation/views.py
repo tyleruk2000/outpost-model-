@@ -57,7 +57,8 @@ def lab_looks(lab: EvaluationLab, case_set: dict, every: list[dict] | None = Non
     """How often the set's held-out cases have been looked at anywhere in this lab: how many
     there are, how many have been looked at, the least and most looks at one of them
     (`LookLedger.summary`), and `tuning_elsewhere`, how many of them are tuning cases of
-    another set kept now, whose outcomes that set's report shows without a look. When the
+    another set kept now, or were scored by a tuning run anywhere in the lab (`LookLedger.tuned`,
+    kept after that set is deleted), whose outcomes may have been seen without a look. When the
     count cannot be read, its error instead of the figures (never a 0)."""
     held = [c for c in case_set.get("cases") or [] if isinstance(c, dict) and c.get("part") == "held-out"]
     try:
@@ -67,7 +68,12 @@ def lab_looks(lab: EvaluationLab, case_set: dict, every: list[dict] | None = Non
     every = _readable_sets(lab) if every is None else every
     tuning = {looks.identity(c) for other in every if other.get("id") != case_set.get("id")
               for c in other.get("cases") or [] if isinstance(c, dict) and c.get("part") == "tuning"}
-    summary["tuning_elsewhere"] = len({looks.identity(c) for c in held} & tuning)
+    mine = {looks.identity(c) for c in held}
+    try:  # and every case a tuning run has scored, in a set kept now or deleted since
+        tuning |= lab.looks.tuned(list(mine))
+    except LabError as error:
+        return {"cases": len(held), "error": {"code": error.code, "message": error.message, "hint": error.hint}}
+    summary["tuning_elsewhere"] = len(mine & tuning)
     return summary
 
 

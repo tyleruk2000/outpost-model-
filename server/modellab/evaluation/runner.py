@@ -61,7 +61,7 @@ from modellab.knowledge import ollama_transport as ollama
 from . import judge as judges
 from . import plan as plans
 from . import request, scorers
-from .looks import LookLedger
+from .looks import LookLedger, identity
 from .sets import SetStore
 from .store import ReplyStore, folder, reply_fields, reply_text
 
@@ -454,6 +454,12 @@ class EvaluationLab:
                 raise _closed()
             if (engaged := self._engaged()) is not None:
                 raise engaged
+            if plan.kind == "score":
+                # Its tuning outcomes reach the report with no look counted: remembered first, by
+                # identity only, so the same cases held out elsewhere are never said to be unseen.
+                parts = {c.get("id"): c for c in case_set.get("cases") or [] if isinstance(c, dict)}
+                self.looks.scored_as_tuning([identity(parts[c]) for c in dict.fromkeys(call.case for call in plan.calls)
+                                             if c in parts and parts[c].get("part") == "tuning"])
             stamp = datetime.now(UTC)
             run_id = f"r-{stamp.strftime('%Y%m%d-%H%M%S')}{stamp.microsecond // 1000:03d}-{secrets.token_hex(3)}"
             used = {c.prompt for c in plan.calls}
@@ -496,6 +502,24 @@ class EvaluationLab:
         required = None
         if spec.get("cases") == "held-out" and isinstance(record["spec"].get("digests"), dict):
             required = dict(record["spec"]["digests"])
+        # A judge run continues the same judge (review of phase 5): the judge model as it was,
+        # and each judge prompt's text as it was, or its verdicts would be another judge's.
+        if record.get("kind") == "judge":
+            if isinstance(record["spec"].get("digests"), dict):
+                required = dict(record["spec"]["digests"])
+            now = {p.get("id"): prompt_hash(p) for p in judges.prompts_of(case_set) if isinstance(p, dict)}
+            changed = sorted(str(i) for i, h in (record.get("prompts") or {}).items() if now.get(i) != h)
+            if changed:
+                raise _refused("evaluation_judge_changed", f"The judge {'prompt' if len(changed) == 1 else 'prompts'} "
+                               f"{', '.join(changed)} {'has' if len(changed) == 1 else 'have'} changed since this "
+                               "judge run started, so resuming it would ask another question.",
+                               "Put the judge prompt back as it was, or start a new judge run.")
+            try:
+                return self.start(case_set, spec, resumed_from=run_id, required=required)
+            except LabError as error:
+                if error.code != "evaluation_digest_changed":
+                    raise
+                raise _refused(error.code, error.message, "Start a new judge run with the model as it is now.") from None
         return self.start(case_set, spec, resumed_from=run_id, required=required)
 
     def set_runs(self, set_id: str, kind: str = "score") -> list[tuple[dict, list[dict]]]:
