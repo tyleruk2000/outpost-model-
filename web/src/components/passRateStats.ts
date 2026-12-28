@@ -28,6 +28,27 @@ export type RateReason = "nothing-scored" | "too-few" | "same-request";
 
 export type PairedVerdict = "a-more" | "b-more" | "cannot-tell" | "edge" | "too-few" | "same-request";
 
+/**
+ * Two settings on the same units, as the server's `stats.paired` sends it (its dataclass
+ * as JSON). The web computes none of it: a screen draws it with `pairedRow` and words its
+ * verdict with `pairedWords`. `low`, `high` and `p_exact` are null when `shown` is false.
+ */
+export interface Paired {
+  n: number;
+  both_right: number;
+  only_a: number;
+  only_b: number;
+  both_wrong: number;
+  /** (only_a − only_b) / n; null when n is 0. */
+  difference: number | null;
+  low: number | null;
+  high: number | null;
+  p_exact: number | null;
+  shown: boolean;
+  verdict: PairedVerdict;
+  method: string;
+}
+
 export interface Rate {
   k: number;
   n: number;

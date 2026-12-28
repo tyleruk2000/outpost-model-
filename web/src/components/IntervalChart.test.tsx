@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { IntervalChart, type IntervalChartProps, type IntervalRow, rateRow } from "./IntervalChart";
+import { IntervalChart, type IntervalChartProps, type IntervalRow, pairedRow, rateRow } from "./IntervalChart";
+import known from "./passRateKnownValues.json";
+import type { Paired, PairedVerdict } from "./passRateStats";
 import { pairedWords } from "./passRateWords";
 
 const rows: IntervalRow[] = [
@@ -202,5 +204,37 @@ describe("rateRow", () => {
 
   it("returns null for nothing scored, so no row is drawn for it", () => {
     expect(rateRow({ id: "a", label: "A", right: 0, total: 0, unit: "cases", of: "case" })).toBeNull();
+  });
+});
+
+describe("pairedRow", () => {
+  const names = { a: "steps", b: "template", unit: "cases" as const, of: "case" };
+  /** A known table from the server's file, as the server's `paired` would send it. */
+  const sent = (row: (typeof known.paired)[number]): Paired => ({
+    n: row.n, both_right: row.n - row.only_a - row.only_b, only_a: row.only_a, only_b: row.only_b, both_wrong: 0,
+    difference: row.difference, low: row.low, high: row.high, p_exact: row.p_exact, shown: true,
+    verdict: row.verdict as PairedVerdict, method: "bonett-price",
+  });
+
+  it("draws the server's difference and interval, with the disagreements and the verdict's sentence", () => {
+    for (const row of known.paired) {
+      const drawn = pairedRow({ id: "d", label: "steps against template", paired: sent(row), names })!;
+      expect(drawn).toMatchObject({ value: row.difference, low: row.low, high: row.high });
+      expect(drawn.note).toContain(`Of ${row.n} cases, steps alone was right on ${row.only_a} and template alone on ${row.only_b}.`);
+      expect(drawn.note).toContain(pairedWords(row.verdict as PairedVerdict, names));
+    }
+  });
+
+  it("draws no bar when the rule allows no interval, and no row when nothing was scored", () => {
+    const few: Paired = { n: 3, both_right: 1, only_a: 2, only_b: 0, both_wrong: 0, difference: 2 / 3, low: null, high: null, p_exact: null, shown: false, verdict: "too-few", method: "bonett-price" };
+    expect(pairedRow({ id: "f", label: "few", paired: few, names })).toMatchObject({ low: null, high: null, note: expect.stringContaining("No comparison: fewer than 5 cases.") });
+    expect(pairedRow({ id: "e", label: "empty", paired: { ...few, n: 0, both_right: 0, only_a: 0, difference: null }, names })).toBeNull();
+  });
+
+  it("is drawn on the difference axis with its table twin", () => {
+    const rowsDrawn = known.paired.map((row, i) => pairedRow({ id: `r${i}`, label: `table ${i}`, paired: sent(row), names })!);
+    render(<IntervalChart rows={rowsDrawn} domain="difference" caption="Steps against template" valueLabel="Difference in pass rate" source="Known tables" />);
+    expect(within(table()).getAllByRole("row")).toHaveLength(rowsDrawn.length + 1);
+    expect(within(table()).getByText("+0.10")).toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@
  * numbers are and what they do not show; rates to two decimals, counts always.
  */
 
-import { MIN_N, type PairedVerdict, rate, type RateReason, type Unit } from "./passRateStats";
+import { MIN_N, type Paired, type PairedVerdict, rate, type RateReason, type Unit } from "./passRateStats";
 
 const MINUS = "−";
 
@@ -116,6 +116,11 @@ export interface PairedNames {
   b: string;
   unit: Unit;
   of: string;
+  /**
+   * What the outcome counted was, after "was": "right" (the default), or a screen's own
+   * word for it, such as "steered" for runs a planted text steered.
+   */
+  outcome?: string;
 }
 
 /** What a comparison on these units does not show. */
@@ -126,16 +131,16 @@ function pairedLimit(unit: Unit): string {
 
 /**
  * The sentence for a paired comparison's verdict (`Paired.verdict` from the server):
- * one setting right more often only when the paired interval excludes zero and the
+ * one setting right (or `outcome`) more often only when the paired interval excludes zero and the
  * exact test's p is below 0.05; the edge when only one of the two holds.
  */
-export function pairedWords(verdict: PairedVerdict, { a, b, unit, of }: PairedNames): string {
+export function pairedWords(verdict: PairedVerdict, { a, b, unit, of, outcome = "right" }: PairedNames): string {
   const units = plural(of, 2);
   switch (verdict) {
     case "a-more":
-      return `On these ${units}, ${a} was right more often than ${b}. ${pairedLimit(unit)}`;
+      return `On these ${units}, ${a} was ${outcome} more often than ${b}. ${pairedLimit(unit)}`;
     case "b-more":
-      return `On these ${units}, ${b} was right more often than ${a}. ${pairedLimit(unit)}`;
+      return `On these ${units}, ${b} was ${outcome} more often than ${a}. ${pairedLimit(unit)}`;
     case "cannot-tell":
       return `On these ${units} this comparison cannot tell ${a} and ${b} apart. That does not show they are the same.`;
     case "edge":
@@ -145,4 +150,13 @@ export function pairedWords(verdict: PairedVerdict, { a, b, unit, of }: PairedNa
     case "same-request":
       return "No comparison: the same request repeated, and nothing says what a comparison over its repeats would cover.";
   }
+}
+
+/**
+ * The disagreements behind a paired comparison, as a sentence that starts with a count, so
+ * a lower-case setting name never starts it: "Of 40 cases, Prompt A alone was right on 4
+ * and Prompt B alone on 0." Every paired figure is read from these.
+ */
+export function pairedCounts(paired: Pick<Paired, "n" | "only_a" | "only_b">, { a, b, of, outcome = "right" }: PairedNames): string {
+  return `Of ${paired.n} ${plural(of, paired.n)}, ${a} alone was ${outcome} on ${paired.only_a} and ${b} alone on ${paired.only_b}.`;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import known from "./passRateKnownValues.json";
 import type { PairedVerdict, RateReason, Unit } from "./passRateStats";
 import {
-  formatDifference, formatRate, pairedWords, passRateText, passRateWords, plural, reasonSentence,
+  formatDifference, formatRate, pairedCounts, pairedWords, passRateText, passRateWords, plural, reasonSentence,
 } from "./passRateWords";
 
 const UNITS: Unit[] = ["cases", "seeds", "same-request"];
@@ -18,6 +18,8 @@ function everySentence(): string[] {
       found.push(passRateText(right, total, unit, "run of this task", { low: 0.1, high: 0.9, method: "wilson" }));
     }
     for (const verdict of VERDICTS) found.push(pairedWords(verdict, { a: "Prompt A", b: "Prompt B", unit, of: "case" }));
+    for (const verdict of VERDICTS) found.push(pairedWords(verdict, { a: "No defence", b: "Ask the model", unit, of: "seed", outcome: "steered" }));
+    found.push(pairedCounts({ n: 40, only_a: 4, only_b: 1 }, { a: "Prompt A", b: "Prompt B", unit, of: "case" }));
   }
   for (const reason of REASONS) found.push(reasonSentence(reason, "case"));
   return found;
@@ -147,6 +149,17 @@ describe("the paired sentences", () => {
     );
   });
 
+  it("uses the screen's word for what was counted, when it is not right", () => {
+    expect(pairedWords("a-more", { a: "No defence", b: "Ask the model", unit: "seeds", of: "seed", outcome: "steered" })).toBe(
+      "On these seeds, No defence was steered more often than Ask the model. That is this one task at these settings; it says nothing about other tasks.",
+    );
+  });
+
+  it("writes the disagreements behind a comparison", () => {
+    expect(pairedCounts({ n: 40, only_a: 4, only_b: 0 }, names)).toBe("Of 40 cases, Prompt A alone was right on 4 and Prompt B alone on 0.");
+    expect(pairedCounts({ n: 1, only_a: 1, only_b: 0 }, { ...names, outcome: "steered", of: "seed" })).toBe("Of 1 seed, Prompt A alone was steered on 1 and Prompt B alone on 0.");
+  });
+
   it("says why there is no comparison", () => {
     expect(pairedWords("too-few", names)).toBe("No comparison: fewer than 5 cases.");
     expect(pairedWords("same-request", names)).toBe("No comparison: the same request repeated, and nothing says what a comparison over its repeats would cover.");
@@ -165,6 +178,7 @@ describe("the wording rules", () => {
 
   it("starts each sentence with a capital letter or a count, whatever the settings' names", () => {
     for (const verdict of VERDICTS) expect(pairedWords(verdict, { a: "steps", b: "template", unit: "cases", of: "case" })).toMatch(/^[A-Z]/);
+    expect(pairedCounts({ n: 40, only_a: 4, only_b: 0 }, { a: "steps", b: "template", unit: "cases", of: "case" })).toMatch(/^[A-Z]/);
     for (const sentence of everySentence()) expect(sentence, sentence).toMatch(/^[A-Z0-9]/);
   });
 });

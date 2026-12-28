@@ -18,8 +18,10 @@
 
 import { type KeyboardEvent, useId, useState } from "react";
 import { TableScroll } from "./TableScroll";
-import { rate, type Unit } from "./passRateStats";
-import { formatDifference, formatRate, reasonSentence, type SentInterval } from "./passRateWords";
+import { type Paired, rate, type Unit } from "./passRateStats";
+import {
+  formatDifference, formatRate, pairedCounts, type PairedNames, pairedWords, reasonSentence, type SentInterval,
+} from "./passRateWords";
 import "./Chart.css";
 import "./IntervalChart.css";
 
@@ -203,4 +205,29 @@ export function rateRow({ id, label, right, total, unit, of, interval }: RateRow
   const row: IntervalRow = { id, label, value: found.rate, low: null, high: null, right, total };
   if (!found.shown) return { ...row, note: reasonSentence(found.reason!, of) };
   return { ...row, low: interval ? interval.low : found.low, high: interval ? interval.high : found.high };
+}
+
+/** What `pairedRow` needs: a row's name, the server's paired comparison, and the words' names. */
+export interface PairedRowInput {
+  id: string;
+  label: string;
+  paired: Paired;
+  names: PairedNames;
+}
+
+/**
+ * A row for a `domain: "difference"` chart from the server's `paired`: the difference
+ * as the dot, Bonett and Price's interval as the bar when the rule allows one, and the
+ * disagreements and the verdict's fixed sentence as the note. Null when nothing was
+ * scored, so no row is drawn for it.
+ */
+export function pairedRow({ id, label, paired, names }: PairedRowInput): IntervalRow | null {
+  if (paired.difference === null) return null;
+  const shownInterval = paired.shown && paired.low !== null && paired.high !== null;
+  return {
+    id, label, value: paired.difference,
+    low: shownInterval ? paired.low : null,
+    high: shownInterval ? paired.high : null,
+    note: `${pairedCounts(paired, names)} ${pairedWords(paired.verdict, names)}`,
+  };
 }
