@@ -190,3 +190,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* A failed build's error code is one long word (fixture_reader_failed): at twice the text size it would pass 390 px. */
+.datasets-screen .state--error code { overflow-wrap: anywhere; }

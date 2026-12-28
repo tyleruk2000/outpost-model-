@@ -903,6 +903,40 @@ against a stand-in Ollama).
      two pairs.
 5. **Dataset build.** The live and recorded build flow; Vitest against a build report
    fixture; end-to-end on the built-in sample's build.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).** `buildStages.ts`
+   (the stage names and meanings, moved out of `BuildReport.tsx` so the table and the flow
+   share them, with `BUILD_STAGES` in the order `builds.py` runs them), `buildFlow.ts` (the
+   adapter) and `BuildStagesFlow.tsx`, drawn inside the build report under its last
+   observation, so it shows for a ready build in the "Build report" view and for a building,
+   failed or cancelled one under the actions. The LearningFlow, the stages table and every
+   other part of the report stay. A departure from the line above: `builds._record_stage`
+   writes the report into the dataset's record at the start of every stage and closes the
+   stage before it, so a stage that has finished has its measured time even during the build;
+   nothing is marked done "by the order the code runs them". Boxes: one for each recorded
+   stage, its figure the stage's end less its start (ms below a second, so a few ms is not
+   "0 s"); the stage under way is running with no figure and no note (the record's note says
+   once that a time is recorded when the next stage starts); stages not yet recorded come
+   from `BUILD_STAGES` (Spark's split only for the Spark processor), "Not started" while it
+   builds and "Not reached" after a failure or cancel, their arrows not taken. A failed stage
+   carries the server's error message; a cancelled one "Cancel was pressed while it ran"; an
+   interrupted one "The lab stopped while it ran; no end was recorded". Total: elapsed time
+   and the saved record files' size. No end box. A dataset with no report draws nothing.
+   Live: only while the dataset is building, the page listens to `dataset.progress` for that
+   dataset and reads the dataset again when the event's stage changes (progress within one
+   stage reads nothing); the ready and failed events already read it. Ids are the stage
+   names, so a read moves no box. Fixture: `buildFlowFixture.json`, written by
+   `server/tests/test_dataset_build_flow_fixture.py` (`MODELLAB_WRITE_BUILD_FLOW_FIXTURE=1`)
+   from real background builds with the reader in a child process: one read through the
+   route at each stage's start, one refused by its reader, one cancelled; its drift test
+   compares stages, outcomes and errors. Found by screenshots: times under a second read
+   "0 s" (now ms), and the running note repeated the record's note (dropped); at twice the
+   text size with wider text the failed state's error code (`fixture_reader_failed`) passed
+   390 px (`datasets.css` now wraps it). Tests: `buildFlow.test.ts` (7), three in
+   `BuildReport.test.tsx` (finished with the table kept, refused, a build going now with focus
+   and places kept), a flow step in the real build's e2e test plus a live build served from
+   the fixture, and a `wide-text.spec.ts` entry for the four states. No change to
+   `components/processFlow/`.
 6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the
    flow under the receipt; Vitest; end-to-end on the stand-in encoder's search if the
    suite has one, otherwise skipped with the reason.

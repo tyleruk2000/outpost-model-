@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { DatasetInfo } from "../web/src/api/types";
 import { formatBytes, formatCount, formatReading } from "../web/src/components/format";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 
 // The exact samples table keeps six significant figures; every other reading is written with formatReading.
@@ -97,6 +99,18 @@ test("reads a real dataset build report by keyboard and matches its saved measur
     await expect(cells.nth(1)).toHaveText(seconds(stage.end_ms));
   }
 
+  // The same stages as a flow: one box each, its time from the report, selected by keyboard.
+  const flow = report.getByRole("group", { name: /^The stages of this build: / });
+  await expect(flow.getByRole("button")).toHaveCount(evidence.stages.length);
+  const box = flow.getByRole("button", { name: /^Code\. Collect sources\. Done\. time: / });
+  await box.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(flow.getByRole("button", { name: /^Code\. Extract, clean and split\. Done\. time: / })).toHaveAttribute("aria-pressed", "true");
+  await expect(report.getByRole("region", { name: "Details of Extract, clean and split" })).toContainText(`ended after ${seconds(evidence.stages[1]!.end_ms)}`);
+  await flowFits(page, "a finished build's stages");
+  await page.setViewportSize({ width: 1440, height: 1040 });
+
   const firstCpu = evidence.samples.find(point => point.cpu_percent !== null);
   const plot = page.getByRole("group", { name: /^CPU \(%\) against seconds since build start/ });
   if (evidence.samples.filter(point => point.cpu_percent !== null).length > 1) {
@@ -167,4 +181,49 @@ test("reads a real dataset build report by keyboard and matches its saved measur
   expect((await (await request.get(uri)).json()).build_report).toEqual(evidence);
   expect(errors).toEqual([]);
   expect(writes).toEqual([]);
+});
+
+// Builds the lab's own code made in the background, read at the start of each stage (server/tests/test_dataset_build_flow_fixture.py).
+const flows = JSON.parse(readFileSync(new URL("../web/src/features/datasets/buildFlowFixture.json", import.meta.url), "utf-8"));
+
+test("a build going now: its progress moving on reads the dataset again; finished stages keep their place, focus and times", async ({ page, baseURL }) => {
+  const live = flows.live as DatasetInfo[];
+  const id = live[0]!.id;
+  let read = 0;
+  const origin = new URL(baseURL!).origin;
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.fallback() : route.abort("blockedbyclient"));
+  await page.route(url => url.pathname === `/api/datasets/${id}`, route => route.fulfill({ json: live[Math.min(read++, live.length - 2)] }));
+  // The progress events, held until the page has drawn the first read; a long retry so the stream does not come back.
+  let release!: () => void;
+  const released = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/events", async route => {
+    await released;
+    const events = [["decode", 1], ["read", 1], ["read", 2]].map(([stage, done]) =>
+      `data: ${JSON.stringify({ type: "dataset.progress", dataset_id: id, stage, label: "Station log", done, total: 2 })}\n\n`).join("");
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body: `retry: 600000\n\n${events}` });
+  });
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.goto(`/datasets/${id}`);
+  const flow = page.getByRole("group", { name: /^The stages of this build: / });
+  const first = flow.getByRole("button", { name: /^Code\. Collect sources\./ });
+  await expect(first).toContainText("Running");
+  // Its place within the drawing: the progress line above the report changes height as events arrive.
+  const place = () => first.evaluate(el => { const r = el.getBoundingClientRect(), g = el.closest(".pf-grid")!.getBoundingClientRect();
+    return { x: r.x - g.x, top: r.y - g.y }; });
+  const at = await place();
+  await first.focus();
+  release();
+  await expect(flow.getByRole("button", { name: /^Code\. Save records\. Running\./ })).toBeVisible();
+  await expect(flow.getByRole("button", { name: /^Code\. Extract, clean and split\. Done\. time: / })).toBeVisible();
+  expect(await place()).toEqual(at);
+  await expect(first).toBeFocused();
+  await flowFits(page, "a build going now");
+  await page.setViewportSize({ width: 1440, height: 1040 });
+  await page.unroute(url => url.pathname === `/api/datasets/${id}`);
+  // A refused build: the failed stage in the server's words, and saving not reached.
+  await page.route(url => url.pathname === `/api/datasets/${flows.failed.id}`, route => route.fulfill({ json: flows.failed }));
+  await page.goto(`/datasets/${flows.failed.id}`);
+  await expect(flow.getByRole("button", { name: /^Code\. Extract, clean and split\. Failed\. The fixture's reader refused the input\./ })).toBeVisible();
+  await expect(flow.getByRole("button", { name: /^Code\. Save records\. Not reached\./ })).toBeVisible();
+  await flowFits(page, "a refused build");
 });

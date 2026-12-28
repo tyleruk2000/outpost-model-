@@ -344,6 +344,22 @@ test("keeps the MCP tab's pair of flows within 390 px when text is wider", async
   expect(wide).toEqual([]);
 });
 
+test("keeps a dataset build's flow within 390 px when text is wider", async ({ page }) => {
+  // Builds the lab's own code made in the background (server/tests/test_dataset_build_flow_fixture.py).
+  const builds = JSON.parse(readFileSync(new URL("../web/src/features/datasets/buildFlowFixture.json", import.meta.url), "utf-8"));
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.route("**/api/events", route => route.fulfill({ status: 200, contentType: "text/event-stream", body: "retry: 600000\n\n" }));
+  for (const [name, d] of [["going now", builds.live[1]], ["finished", builds.live[3]], ["refused", builds.failed], ["cancelled", builds.cancelled]] as [string, { id: string }][]) {
+    await page.route(url => url.pathname === `/api/datasets/${d.id}`, route => route.fulfill({ json: d }));
+    await page.goto(`/datasets/${d.id}${name === "finished" ? "?view=report" : ""}`);
+    await expect(page.getByRole("group", { name: /^The stages of this build: / }).getByRole("button", { name: /^Code\. Save records\./ })).toBeVisible();
+    await check(`/datasets/${d.id}, a build ${name}`);
+  }
+  expect(wide).toEqual([]);
+});
+
 test("keeps the Browser agent tab within 390 px when text is wider", async ({ page, baseURL }) => {
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });

@@ -6,20 +6,14 @@ import { LearningFlow } from "../../components/LearningFlow";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { datasetIsReady } from "../../api/datasetQueries";
+import { BuildStagesFlow } from "./BuildStagesFlow";
+import { stageName, stageWhat } from "./buildStages";
 import "./build-report.css";
 
 // The exact samples keep six significant figures (their table says so); every other reading three.
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
 const seconds = (ms: number | null, exact = false) => ms === null ? "Unavailable" : `${(exact ? numbers.format : formatReading)(ms / 1000)} s`;
 const memory = (bytes: number | null, exact = false) => bytes === null ? "Unavailable" : `${(exact ? numbers.format : formatReading)(bytes / 1024 ** 2)} MiB`;
-const stageNames = { sources: "Collect sources", read: "Extract, clean and split", spark: "Split with Spark", publish: "Save records" };
-const stageMeaning = {
-  sources: "Locate or prepare the selected sources so the reader can open them.",
-  read: "Read usable text, apply the selected cleaning rules and prepare the saved splits.",
-  spark: "Use the optional local Spark processor to split the prepared documents.",
-  publish: "Flush the prepared files and publish the ready dataset.",
-};
-
 function Measurements({ report }: { report: DatasetBuildReport }) {
   const rows = [
     ["Elapsed time", seconds(report.wall_ms), "Time on the clock. It includes waiting as well as computation."],
@@ -69,6 +63,7 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
         ? "The lab stopped before a completed report was saved. The end time and measurements after the last observation are unknown."
         : "Preparation stopped before the dataset was ready. The stop time is recorded; resource readings end at the last observation."}</p>}
       <p>Last observation: {seconds(report.observed_ms)} after this attempt began. This is the latest saved attempt, not a total across retries.</p>
+      <BuildStagesFlow dataset={dataset} />
       {/* The drawing ends with saved records, so it is shown only for a build that saved them or is still running. */}
       {(report.outcome === "ready" || report.outcome === "building") && <LearningFlow label="Why preparing text uses resources" steps={[
         { label: "Read and prepare", visual: "text", detail: "Sources become usable text; the chosen rules decide what to keep.", why: "Reading, decoding and comparing text take processor time. Waiting for a disk or source also takes elapsed time." },
@@ -88,11 +83,8 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
       <TableScroll label="Recorded preparation stages"><table className="data-table build-report__table">
         <caption>Recorded preparation stages</caption>
         <thead><tr><th scope="col">Stage</th><th scope="col">Started after</th><th scope="col">Ended after</th><th scope="col">What happened</th></tr></thead>
-        <tbody>{report.stages.length ? report.stages.map((stage, index) => <tr key={index}><th scope="row">{
-          report.processor === "spark" && stage.stage === "read" ? "Extract and clean" : stageNames[stage.stage]}</th>
-          <td>{seconds(stage.start_ms)}</td><td>{stage.end_ms === null ? "No end recorded" : seconds(stage.end_ms)}</td><td>{
-            report.processor === "spark" && stage.stage === "read" ? "Read and clean documents before the Spark split." :
-            stage.stage === "spark" ? "Split documents with Spark, then turn its output into the lab’s prepared records." : stageMeaning[stage.stage]}</td></tr>) :
+        <tbody>{report.stages.length ? report.stages.map((stage, index) => <tr key={index}><th scope="row">{stageName(stage.stage, report.processor)}</th>
+          <td>{seconds(stage.start_ms)}</td><td>{stage.end_ms === null ? "No end recorded" : seconds(stage.end_ms)}</td><td>{stageWhat(stage.stage, report.processor)}</td></tr>) :
           <tr><td colSpan={4}>No stage boundaries were recorded.</td></tr>}</tbody>
       </table></TableScroll>
       {report.outcome === "ready" && <p>Saved text: {formatCount(dataset.train_chars)} training characters and {formatCount(dataset.val_chars)} validation characters.
