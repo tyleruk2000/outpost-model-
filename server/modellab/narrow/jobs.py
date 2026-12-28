@@ -69,6 +69,16 @@ def other_forms(word: str, listed_words) -> list[str]:
     return sorted(found & set(listed_words))
 
 
+def shown_removals(known: examples.Lines, development: set[str]) -> dict:
+    """The known-words split's removals as the page may show them: every count, but a pair (the removed or kept
+    slip and the slip it was near) only when the slip it was near is a development slip. A pair near an authored
+    slip would show that slip, or a slip one edit from it, before the one read: it is counted and never shown."""
+    removals = [{"reason": removal["reason"], "count": removal["count"],
+                 "pairs": [pair for pair in removal.get("pairs", []) if pair["protected"] in development]}
+                for removal in known.removals]
+    return {"removals": removals, "closest": [pair for pair in known.closest if pair["protected"] in development]}
+
+
 def case_key(text: str, task: str = "correct"):
     """A case's identity in the lab-wide look count: `"correct: " + query` or `"complete: " + prefix`."""
     return key({"question": f"{task}: {text}"})
@@ -204,8 +214,8 @@ class NarrowLab:
         frozen = evaluate.frozen()
         try:
             known = self.lines("known")
-            known_part = {"lines": len(known.lines), "kinds": dict(Counter(known.kinds)), "removals": known.removals,
-                          "closest": known.closest, "sha256": known.sha256()}
+            known_part = {"lines": len(known.lines), "kinds": dict(Counter(known.kinds)),
+                          **shown_removals(known, {case.slip for case in self.cases()}), "sha256": known.sha256()}
         except (OSError, ValueError, KeyError) as error:
             known_part = {"error": str(error)}
         with self._lock:

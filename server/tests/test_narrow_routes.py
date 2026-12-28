@@ -66,6 +66,17 @@ def test_the_overview_counts_the_sample_and_shows_no_test_word_in_its_rows(lab, 
     assert "items" not in reply["authored"]
 
 
+def test_the_overview_shows_no_authored_slip_and_no_slip_near_one(lab, narrow):
+    known = lab.client.get("/api/narrow").json()["lines"]["known"]
+    assert sum(removal["count"] for removal in known["removals"]) > 0
+    development = {case.slip for case in narrow.cases()}
+    shown = [pair for removal in known["removals"] for pair in removal["pairs"]] + known["closest"]
+    assert all(pair["protected"] in development for pair in shown)
+    authored_only = set(jobs.authored.protected_slips()) - development
+    text = json.dumps(known)
+    assert not any(f'"{slip}"' in text for slip in authored_only)
+
+
 def test_the_baselines_score_the_rule_and_the_counted_model_on_development(lab, narrow):
     reply = lab.client.get("/api/narrow/baselines").json()
     assert set(reply["arms"]) == {"rule", "counted-new"}

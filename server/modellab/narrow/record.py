@@ -10,8 +10,6 @@ and each item's offers by every arm, which only the tests read) and `test_reads.
 read, as the run kept it), and `reduce` makes the page's `narrowRecorded.json` from it
 (counts only: no test item's text or outcome).
 
-`--frozen-only` writes nothing but checks that a frozen configuration exists and names the
-committed authored file.
 """
 
 import argparse
@@ -66,6 +64,8 @@ def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items
     final = {
         "lesson": "narrow model phase 3 (lab-6t3), the one read",
         "frozen_sha256": experiment.configuration_sha256(frozen),
+        "frozen": frozen,
+        "authored": authored.summary(),
         "authored_sha256": authored.file_sha256(),
         "run": lab.store.record(run_id),
         "dev": lab.get(run_id)["dev"],
@@ -105,6 +105,9 @@ def reduce(final: dict) -> dict:
     run_record = final["run"]
     return {
         "read_at": run_record["ended"],
+        "frozen": {key: final["frozen"][key] for key in ("candidate", "development_medians", "choosing_rule",
+                                                          "pass_rule", "ceiling") if key in final["frozen"]},
+        "authored": final["authored"],
         "candidate": run_record["candidate"], "settings": run_record["settings"], "seeds": run_record["seeds"],
         "splits": run_record["splits"], "lines": run_record["lines"], "conditions": run_record["conditions"],
         "trained": {name: {key: entry[key] for key in ("curve", "seconds", "steps_done", "threads", "parameters",

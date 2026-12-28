@@ -97,105 +97,23 @@
      {
       "reason": "one edit from a protected slip",
       "count": 639,
-      "examples": [
-       "acutally>actually.",
-       "addd>add.",
-       "dad>add."
-      ],
-      "pairs": [
-       {
-        "removed": "acutally",
-        "protected": "acutaly",
-        "edits": 1
-       },
-       {
-        "removed": "addd",
-        "protected": "asdd",
-        "edits": 1
-       },
-       {
-        "removed": "dad",
-        "protected": "das",
-        "edits": 1
-       }
-      ]
+      "pairs": []
      },
      {
       "reason": "equal to a protected slip",
       "count": 49,
-      "examples": [
-       "afternooon>afternoon.",
-       "sid>aid.",
-       "zsk>ask."
-      ],
-      "pairs": [
-       {
-        "removed": "afternooon",
-        "protected": "afternooon",
-        "edits": 0
-       },
-       {
-        "removed": "sid",
-        "protected": "sid",
-        "edits": 0
-       },
-       {
-        "removed": "zsk",
-        "protected": "zsk",
-        "edits": 0
-       }
-      ]
+      "pairs": []
      }
     ],
     "closest": [
-     {
-      "kept": "aagin",
-      "protected": "sgin",
-      "edits": 2
-     },
      {
       "kept": "aago",
       "protected": "alog",
       "edits": 2
      },
      {
-      "kept": "aalso",
-      "protected": "palse",
-      "edits": 2
-     },
-     {
-      "kept": "aant",
-      "protected": "anny",
-      "edits": 2
-     },
-     {
-      "kept": "aar",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
-      "kept": "aare",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
-      "kept": "aaterproof",
-      "protected": "watreproof",
-      "edits": 2
-     },
-     {
-      "kept": "abel",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
       "kept": "abg",
       "protected": "alog",
-      "edits": 2
-     },
-     {
-      "kept": "abl",
-      "protected": "anby",
       "edits": 2
      }
     ],
@@ -572,8 +490,8 @@
  "runs_empty": [],
  "run_started": {
   "v": 1,
-  "id": "nr-20261228-204505676-fae56f",
-  "created": "2026-12-28T20:45:05.677+00:00",
+  "id": "nr-20261228-205316988-0b77b7",
+  "created": "2026-12-28T20:53:16.988+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -621,13 +539,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 16.45,
+    "load_1m": 26.81,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-28T20:45:05.677+00:00",
+  "started": "2026-12-28T20:53:16.989+00:00",
   "ended": null,
   "progress": {
    "state": "queued",
@@ -637,8 +555,8 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "nr-20261228-204505676-fae56f",
-  "created": "2026-12-28T20:45:05.677+00:00",
+  "id": "nr-20261228-205316988-0b77b7",
+  "created": "2026-12-28T20:53:16.988+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -696,28 +614,28 @@
      {
       "step": 20,
       "loss": 3.48309,
-      "seconds": 0.36,
+      "seconds": 1.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.4,
+    "seconds": 1.25,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:07.258+00:00",
-    "peak_memory_bytes": 452018176,
+    "finished": "2026-12-28T20:53:20.192+00:00",
+    "peak_memory_bytes": 428408832,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -734,28 +652,28 @@
      {
       "step": 20,
       "loss": 3.46378,
-      "seconds": 0.4,
+      "seconds": 1.41,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.42,
+    "seconds": 1.45,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:07.692+00:00",
-    "peak_memory_bytes": 456163328,
+    "finished": "2026-12-28T20:53:21.659+00:00",
+    "peak_memory_bytes": 429899776,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -772,28 +690,28 @@
      {
       "step": 20,
       "loss": 3.46434,
-      "seconds": 0.61,
+      "seconds": 1.04,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.64,
+    "seconds": 1.06,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:08.340+00:00",
-    "peak_memory_bytes": 462225408,
+    "finished": "2026-12-28T20:53:22.734+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -810,28 +728,28 @@
      {
       "step": 20,
       "loss": 3.48717,
-      "seconds": 0.6,
+      "seconds": 1.02,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.68,
+    "seconds": 1.19,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.027+00:00",
-    "peak_memory_bytes": 462831616,
+    "finished": "2026-12-28T20:53:23.936+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -848,28 +766,28 @@
      {
       "step": 20,
       "loss": 3.46315,
-      "seconds": 0.44,
+      "seconds": 1.17,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.45,
+    "seconds": 1.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.492+00:00",
-    "peak_memory_bytes": 465338368,
+    "finished": "2026-12-28T20:53:25.159+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -886,28 +804,28 @@
      {
       "step": 20,
       "loss": 3.46979,
-      "seconds": 0.33,
+      "seconds": 1.46,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.35,
+    "seconds": 1.59,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.15,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.855+00:00",
-    "peak_memory_bytes": 466321408,
+    "finished": "2026-12-28T20:53:26.769+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    }
   },
@@ -915,17 +833,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 16.45,
+    "load_1m": 26.81,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 16.45,
+    "load_1m": 26.15,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:45:05.677+00:00",
-  "ended": "2026-12-28T20:45:10.228+00:00",
+  "started": "2026-12-28T20:53:16.989+00:00",
+  "ended": "2026-12-28T20:53:27.949+00:00",
   "progress": null,
   "dev": {
    "arms": {
@@ -1855,8 +1773,8 @@
  },
  "run_scored": {
   "v": 1,
-  "id": "nr-20261228-204505676-fae56f",
-  "created": "2026-12-28T20:45:05.677+00:00",
+  "id": "nr-20261228-205316988-0b77b7",
+  "created": "2026-12-28T20:53:16.988+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -1914,28 +1832,28 @@
      {
       "step": 20,
       "loss": 3.48309,
-      "seconds": 0.36,
+      "seconds": 1.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.4,
+    "seconds": 1.25,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:07.258+00:00",
-    "peak_memory_bytes": 452018176,
+    "finished": "2026-12-28T20:53:20.192+00:00",
+    "peak_memory_bytes": 428408832,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -1952,28 +1870,28 @@
      {
       "step": 20,
       "loss": 3.46378,
-      "seconds": 0.4,
+      "seconds": 1.41,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.42,
+    "seconds": 1.45,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.81,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:07.692+00:00",
-    "peak_memory_bytes": 456163328,
+    "finished": "2026-12-28T20:53:21.659+00:00",
+    "peak_memory_bytes": 429899776,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -1990,28 +1908,28 @@
      {
       "step": 20,
       "loss": 3.46434,
-      "seconds": 0.61,
+      "seconds": 1.04,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.64,
+    "seconds": 1.06,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:08.340+00:00",
-    "peak_memory_bytes": 462225408,
+    "finished": "2026-12-28T20:53:22.734+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -2028,28 +1946,28 @@
      {
       "step": 20,
       "loss": 3.48717,
-      "seconds": 0.6,
+      "seconds": 1.02,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.68,
+    "seconds": 1.19,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.027+00:00",
-    "peak_memory_bytes": 462831616,
+    "finished": "2026-12-28T20:53:23.936+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -2066,28 +1984,28 @@
      {
       "step": 20,
       "loss": 3.46315,
-      "seconds": 0.44,
+      "seconds": 1.17,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.45,
+    "seconds": 1.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.492+00:00",
-    "peak_memory_bytes": 465338368,
+    "finished": "2026-12-28T20:53:25.159+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -2104,28 +2022,28 @@
      {
       "step": 20,
       "loss": 3.46979,
-      "seconds": 0.33,
+      "seconds": 1.46,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.35,
+    "seconds": 1.59,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.45,
+     "load_1m": 26.42,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 16.45,
+     "load_1m": 26.15,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:09.855+00:00",
-    "peak_memory_bytes": 466321408,
+    "finished": "2026-12-28T20:53:26.769+00:00",
+    "peak_memory_bytes": 429916160,
     "weights_bytes": 437327
    }
   },
@@ -2133,17 +2051,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 16.45,
+    "load_1m": 26.81,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 16.45,
+    "load_1m": 26.15,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:45:05.677+00:00",
-  "ended": "2026-12-28T20:45:10.228+00:00",
+  "started": "2026-12-28T20:53:16.989+00:00",
+  "ended": "2026-12-28T20:53:27.949+00:00",
   "progress": {},
   "dev": {
    "arms": {
@@ -5102,46 +5020,46 @@
    "timing": {
     "threads": 6,
     "load_before": {
-     "load_1m": 16.01,
+     "load_1m": 26.15,
      "cores": 12
     },
     "cases": 12,
     "warm_up": 5,
     "arms": {
      "rule": {
-      "median_ms": 1.2581460177898407,
-      "min_ms": 0.5548750050365925,
-      "max_ms": 1.3480409979820251,
+      "median_ms": 1.1930204927921295,
+      "min_ms": 0.5311667919158936,
+      "max_ms": 20.28991701081395,
       "n": 12
      },
      "counted": {
-      "median_ms": 1.232645707204938,
-      "min_ms": 0.5898331291973591,
-      "max_ms": 1.5930416993796825,
+      "median_ms": 1.626978861168027,
+      "min_ms": 1.196791883558035,
+      "max_ms": 34.48608424514532,
       "n": 12
      },
      "held": {
-      "median_ms": 5.1633750554174185,
-      "min_ms": 4.473292268812656,
-      "max_ms": 6.686041131615639,
+      "median_ms": 20.03075019456446,
+      "min_ms": 7.297624833881855,
+      "max_ms": 127.99749989062548,
       "n": 12
      },
      "free": {
-      "median_ms": 1.2806868180632591,
-      "min_ms": 0.5887080915272236,
-      "max_ms": 5.203749984502792,
+      "median_ms": 0.9878752753138542,
+      "min_ms": 0.5500419065356255,
+      "max_ms": 13.366833794862032,
       "n": 12
      }
     },
     "load_after": {
-     "load_1m": 16.01,
+     "load_1m": 26.15,
      "cores": 12
     }
    }
   },
   "test_reads": [
    {
-    "at": "2026-12-28T20:45:10.318+00:00",
+    "at": "2026-12-28T20:53:27.972+00:00",
     "frozen_sha256": "0bf9de4460195eb5ed5018ac9459a93d45f9df2838fa357adbe6347ed2636f0f",
     "cases": 13
    }
@@ -5264,8 +5182,8 @@
  },
  "run_training": {
   "v": 1,
-  "id": "nr-20261228-204511324-320ce5",
-  "created": "2026-12-28T20:45:11.324+00:00",
+  "id": "nr-20261228-205331218-df171e",
+  "created": "2026-12-28T20:53:31.218+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5306,13 +5224,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 16.01,
+    "load_1m": 27.34,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-28T20:45:11.325+00:00",
+  "started": "2026-12-28T20:53:31.219+00:00",
   "ended": null,
   "progress": {
    "state": "training",
@@ -5334,7 +5252,7 @@
     {
      "step": 250,
      "loss": 1.18886,
-     "seconds": 4.1,
+     "seconds": 5.98,
      "dev_held": 5,
      "dev_free": 1,
      "dev_n": 12
@@ -5354,8 +5272,8 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "nr-20261228-204511324-320ce5",
-  "created": "2026-12-28T20:45:11.324+00:00",
+  "id": "nr-20261228-205331218-df171e",
+  "created": "2026-12-28T20:53:31.218+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5407,44 +5325,44 @@
      {
       "step": 250,
       "loss": 1.18886,
-      "seconds": 4.1,
+      "seconds": 5.98,
       "dev_held": 5,
       "dev_free": 1,
       "dev_n": 12
      }
     ],
-    "seconds": 4.19,
-    "steps_done": 254,
+    "seconds": 6.08,
+    "steps_done": 252,
     "ended": "stopped",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 16.01,
+     "load_1m": 27.34,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 15.37,
+     "load_1m": 26.03,
      "cores": 12
     },
-    "finished": "2026-12-28T20:45:15.530+00:00",
-    "peak_memory_bytes": 473317376
+    "finished": "2026-12-28T20:53:37.312+00:00",
+    "peak_memory_bytes": 429916160
    }
   },
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 16.01,
+    "load_1m": 27.34,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 15.37,
+    "load_1m": 26.03,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:45:11.325+00:00",
-  "ended": "2026-12-28T20:45:15.532+00:00",
+  "started": "2026-12-28T20:53:31.219+00:00",
+  "ended": "2026-12-28T20:53:37.313+00:00",
   "progress": null,
   "dev": null,
   "test": null,
@@ -5452,8 +5370,8 @@
  },
  "runs": [
   {
-   "id": "nr-20261228-204511324-320ce5",
-   "created": "2026-12-28T20:45:11.324+00:00",
+   "id": "nr-20261228-205331218-df171e",
+   "created": "2026-12-28T20:53:31.218+00:00",
    "candidate": "tiny-2000",
    "state": "stopped",
    "seeds": [
@@ -5467,8 +5385,8 @@
    "test_reads": 0
   },
   {
-   "id": "nr-20261228-204505676-fae56f",
-   "created": "2026-12-28T20:45:05.677+00:00",
+   "id": "nr-20261228-205316988-0b77b7",
+   "created": "2026-12-28T20:53:16.988+00:00",
    "candidate": "tiny-2000",
    "state": "complete",
    "seeds": [
@@ -5588,105 +5506,23 @@
      {
       "reason": "one edit from a protected slip",
       "count": 639,
-      "examples": [
-       "acutally>actually.",
-       "addd>add.",
-       "dad>add."
-      ],
-      "pairs": [
-       {
-        "removed": "acutally",
-        "protected": "acutaly",
-        "edits": 1
-       },
-       {
-        "removed": "addd",
-        "protected": "asdd",
-        "edits": 1
-       },
-       {
-        "removed": "dad",
-        "protected": "das",
-        "edits": 1
-       }
-      ]
+      "pairs": []
      },
      {
       "reason": "equal to a protected slip",
       "count": 49,
-      "examples": [
-       "afternooon>afternoon.",
-       "sid>aid.",
-       "zsk>ask."
-      ],
-      "pairs": [
-       {
-        "removed": "afternooon",
-        "protected": "afternooon",
-        "edits": 0
-       },
-       {
-        "removed": "sid",
-        "protected": "sid",
-        "edits": 0
-       },
-       {
-        "removed": "zsk",
-        "protected": "zsk",
-        "edits": 0
-       }
-      ]
+      "pairs": []
      }
     ],
     "closest": [
-     {
-      "kept": "aagin",
-      "protected": "sgin",
-      "edits": 2
-     },
      {
       "kept": "aago",
       "protected": "alog",
       "edits": 2
      },
      {
-      "kept": "aalso",
-      "protected": "palse",
-      "edits": 2
-     },
-     {
-      "kept": "aant",
-      "protected": "anny",
-      "edits": 2
-     },
-     {
-      "kept": "aar",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
-      "kept": "aare",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
-      "kept": "aaterproof",
-      "protected": "watreproof",
-      "edits": 2
-     },
-     {
-      "kept": "abel",
-      "protected": "ater",
-      "edits": 2
-     },
-     {
       "kept": "abg",
       "protected": "alog",
-      "edits": 2
-     },
-     {
-      "kept": "abl",
-      "protected": "anby",
       "edits": 2
      }
     ],
