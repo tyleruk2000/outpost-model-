@@ -32,7 +32,7 @@ from modellab.training.lesson import is_training_lesson
 from modellab.training.retention.continuation import ContinuationProof, _issued
 from modellab.training.retention.preview import MAX_ENTRIES, _step
 from modellab.training.retention.staging import _NAME as _STAGE_NAME
-from modellab.training.retention.staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
+from modellab.training.retention.staging import Stage, no_room, storage_full, _checked_file, _identity, _owned_directory, _sync, _version
 
 logger = logging.getLogger(__name__)
 _CONTROL = ".checkpoint-retirement"
@@ -560,7 +560,9 @@ def _retire(host, catalogue, approval: Approval, *, proof=None):
         if recorded:
             raise _interrupted() from error
         # A link or other unexpected entry where a lab folder or file should be.
-        raise (_refused() if isinstance(error, UnsafeFile) else _storage_refused()) from error
+        if isinstance(error, UnsafeFile):
+            raise _refused() from error
+        raise (storage_full() if no_room(error) else _storage_refused()) from error
 
 
 def _retire_held(host, catalogue, approval: Approval, *, proof=None):

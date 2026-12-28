@@ -33,6 +33,17 @@ def _unavailable():
                     "Use a supported local filesystem with exclusive rename and durable directory writes.", status=409)
 
 
+def storage_full():
+    """The storage said no space was left before the saved file moved."""
+    return LabError("retention_storage_full", "The run's storage is full, so the saved file was left in place.",
+                    "Free some space on that storage, then preview again.", status=507)
+
+
+def no_room(error):
+    """A real "no space left" (or quota) from the storage, as opposed to storage that cannot do the job."""
+    return isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+
+
 def _changed():
     return LabError("retention_staging_changed", "The exact saved file or its private staging changed.",
                     "Check the saved files and resolve this operation before retiring another file.", status=409)
@@ -173,7 +184,7 @@ class Stage:
             parent.mkdir(name)
             folder = parent.folder(name)
         except (OSError, catalogue_admission.AdmissionUnavailable) as error:
-            raise _unavailable() from error
+            raise (storage_full() if no_room(error) else _unavailable()) from error
         with folder:
             stage = cls(payload, parent, folder, name, _identity(folder.stat()))
             try:
@@ -186,7 +197,7 @@ class Stage:
                     stage.discard_empty()
                 if isinstance(error, LabError):
                     raise
-                raise _unavailable() from error
+                raise (storage_full() if no_room(error) else _unavailable()) from error
             # Failure after staging leaves the exact evidence for the active intent.
             yield stage
 

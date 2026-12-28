@@ -248,7 +248,8 @@ every save.
 - Unplugging a real external drive mid-removal was not tried; tests detach a temporary location.
 - Power loss: tests kill a child process with SIGKILL at each step of a removal, which
   does not prove that data written with `fsync` survives a power cut.
-- A full disk is tested by injecting the error, never by filling a real drive.
+- A full disk is tested by injecting the error and, on a Mac, by filling a small
+  disposable disk image, never a real drive.
 
 See also [Storage and training time](storage-and-timing.md) and the
 [glossary](glossary.md#checkpoint-retention-policy-retention-policy-save_total_limit-saved-file-limit).
