@@ -8,7 +8,7 @@
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
@@ -224,6 +224,12 @@ function LabLayout() {
     setMenuOpen(false);
     setStatusOpen(false);
   }, [pathname]);
+  // Escape shuts the fold from the button as from inside it, and focus is left on the button.
+  const closeStatus = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !statusOpen) return;
+    setStatusOpen(false);
+    statusButton.current?.focus();
+  };
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
     <div className="shell" data-compact-header={lessonScreen ? "true" : undefined}>
@@ -237,13 +243,8 @@ function LabLayout() {
         {/* One short word keeps the lab's name, this button and the theme switch on one row at 390 px;
             the name says all it unfolds. */}
         <button ref={statusButton} type="button" className="shell__status-toggle" aria-expanded={statusOpen} aria-controls="shell-status"
-          aria-label="Computer and device" onClick={() => setStatusOpen(open => !open)}>Device</button>
-        <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"}
-          onKeyDown={event => {
-            if (event.key !== "Escape" || !statusOpen) return;
-            setStatusOpen(false);
-            statusButton.current?.focus();
-          }}>
+          aria-label="Computer and device" onClick={() => setStatusOpen(open => !open)} onKeyDown={closeStatus}>Device</button>
+        <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"} onKeyDown={closeStatus}>
           {/* What the Device button folds: the computer and the device, and the hardware meter.
               It draws nothing of its own (Layout.css): its parts stand in the row as before, the
               meter last. Only when the header is narrower than a phone in the reader's own text

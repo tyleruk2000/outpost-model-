@@ -797,15 +797,18 @@
 /*
  * Larger text on a wide window (twice the size at 1440 px): the window is wider than a
  * phone, so the media queries above keep the one-row header, but in the reader's text it is
- * narrower than one (48rem of the page's own rem, which the usual text size never reaches
- * here, since a window that narrow is a phone). The lab's name, the run's readout, the meter
+ * narrower than one. The query is the header's content box: the window less the header's
+ * padding (2rem) and any scroll bar. 45rem of the page's own rem is a window of at most 47rem
+ * and a scroll bar, so at the usual text size it holds only below 752 px plus the bar, where
+ * the phone's layout applies instead (review of lab-97v: 48rem also held from 769 to 800 px
+ * at the usual size, and folded the meter there). The lab's name, the run's readout, the meter
  * and the theme switch were then wider than the row and were drawn over one another
  * (lab-97v). So, as on a phone, the computer, the device and the meter fold behind the
  * Device button, and open together in one panel over the page; the readout and the theme
  * switch keep the row, every figure in full.
  */
 @media not (--phone) {
-  @container shell-header (max-width: 48rem) {
+  @container shell-header (max-width: 45rem) {
     .brand {
       inline-size: auto;
     }
@@ -814,7 +817,9 @@
       display: inline-flex;
     }
 
-    .shell__status[data-open="false"] .shell__fold {
+    /* A server not answering (the device badge's warning) stays in the row, as on a phone. */
+    .shell__status[data-open="false"] .shell__fold:not(:has(.shell__warning)),
+    .shell__status[data-open="false"] .shell__fold .meter {
       display: none;
     }
 
