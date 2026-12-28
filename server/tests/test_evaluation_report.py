@@ -15,11 +15,16 @@ import httpx
 import pytest
 
 from fakes.ollama import FakeOllama
-from modellab.evaluation import report, stats
+from modellab.evaluation import report, request, stats
 from modellab.evaluation.cases import garden, shipped_set
 from modellab.evaluation.runner import EvaluationLab
 
 SET = shipped_set("2026-12-28T00:00:00Z")
+# The synthetic lines below use short prompt ids; the report reads each line against the set's
+# own prompts (a line is current only when the set would send its key now), so they are added.
+SET = {**SET, "prompts": SET["prompts"] + [{"id": i, "system": f"Prompt {i}.", "examples": []}
+                                           for i in ("a", "b", *(f"p{j}" for j in range(6)))]}
+CASES = {c["id"]: c for c in SET["cases"]}
 TUNING = [c["id"] for c in SET["cases"] if c["part"] == "tuning"]
 HELD = [c["id"] for c in SET["cases"] if c["part"] == "held-out"]
 JUDGE_PROMPTS = garden()["judge_prompts"]
@@ -27,8 +32,8 @@ JUDGE_PROMPTS = garden()["judge_prompts"]
 
 def line(model, prompt, case, seed, tolerant, *, strict=None, ended="ok", source="sent", sha=None, n=0):
     scores = {"strict": strict or tolerant, "tolerant": tolerant, "anywhere": "right", "exact-text": None}
-    found = {"n": n, "kind": "score", "case": case, "prompt": prompt, "model": model, "seed": seed,
-             "key": hashlib.sha256(f"{model}{prompt}{case}{seed}".encode()).hexdigest(), "source": source,
+    found = {"n": n, "kind": "score", "case": case, "prompt": prompt, "model": model, "digest": None, "seed": seed,
+             "key": None, "expected": CASES[case]["expected"] if case in CASES else None, "source": source,
              "ended": ended, "reply_sha256": sha or hashlib.sha256(f"{case}{seed}{prompt}".encode()).hexdigest(),
              "cut_off": False, "other_ollama_work": []}
     if ended == "ok":
@@ -36,7 +41,21 @@ def line(model, prompt, case, seed, tolerant, *, strict=None, ended="ok", source
     return found
 
 
-def run(lines, *, calls=None, cases=None, temperature=0.7, state="complete", kind="score"):
+def keyed(lines, temperature, case_set=None, num_predict=request.NUM_PREDICT):
+    """Each line with the key its call has (what the runner records), from the set it was run on."""
+    case_set = case_set or SET
+    cases = {c["id"]: c for c in case_set["cases"]}
+    prompts = {p["id"]: p for p in case_set["prompts"]}
+    for x in lines:
+        if x["kind"] == "score" and x["key"] is None:
+            body = request.score_body(x["model"], prompts[x["prompt"]], cases[x["case"]], seed=x["seed"],
+                                      temperature=temperature, num_predict=num_predict)
+            x["key"] = request.key(body, x["digest"])
+    return lines
+
+
+def run(lines, *, calls=None, cases=None, temperature=0.7, state="complete", kind="score", case_set=None):
+    lines = keyed(lines, temperature, case_set)
     record = {"id": "r-20261228-000000000-abcdef", "kind": kind, "state": state,
               "calls": calls if calls is not None else len(lines), "spec": {"temperature": temperature},
               "case_ids": cases if cases is not None else sorted({x["case"] for x in lines}),
@@ -220,15 +239,96 @@ def test_the_report_from_a_real_run_against_the_fake(tmp_path, monkeypatch):
         return {"message": {"role": "assistant", "content": f"Answer: <{expected}>"}, "done": True,
                 "done_reason": "stop", "eval_count": 5}
 
+    shipped = shipped_set("2026-12-28T00:00:00Z")
     lab = EvaluationLab(tmp_path.resolve(), transport=httpx.MockTransport(FakeOllama(script=script)))
-    record = lab.start(SET, {"kind": "score", "models": ["qwen3:0.6b"], "prompts": ["template"],
+    record = lab.start(shipped, {"kind": "score", "models": ["qwen3:0.6b"], "prompts": ["template"],
                              "seeds": [1], "temperature": 0.7, "cases": "tuning", "first": 8})
     lab.wait(30)
-    found = report.score_report(SET, [(lab.run(record["id"]), lab.results(record["id"]))])
+    found = report.score_report(shipped, [(lab.run(record["id"]), lab.results(record["id"]))])
     (setting,) = found["settings"]
+    assert found["runs"][0]["stale"] == 0 and setting["digest"] and setting["id"].endswith(setting["digest"][:12])
     assert setting["scorers"]["strict"]["no-answer"] == 8 and setting["scorers"]["tolerant"]["right"] == 8
     assert setting["rate"]["k"] == 8 and setting["rate"]["n"] == 8 and setting["rate"]["shown"] is True
     assert found["runs"][0]["sent"] == 8
+
+
+def test_two_figures_reworked_by_hand_from_a_small_run():
+    """Ten cases, two prompts, one seed: A right on 7, B on 4 (both 3, only A 4, only B 1,
+    both wrong 2). Worked by hand in the review of 28 December 2026: Wilson for 7 of 10 is
+    centre (0.7 + z²/20)/(1 + z²/10) = 0.6445, half-width 0.2477, so 0.3968 to 0.8922; the
+    exact paired p is 2·(C(5,0) + C(5,1))/2⁵ = 0.375; Bonett and Price give
+    d̃ = 5/12 − 2/12 = 0.25 ± z·√((7/12 − 0.0625)/12) = −0.1583 to 0.6583, so cannot tell."""
+    a = [True] * 7 + [False] * 3
+    b = [True, True, True, False, False, False, False, True, False, False]
+    lines = [line("m", "a", TUNING[i], 1, outcome(a[i])) for i in range(10)]
+    lines += [line("m", "b", TUNING[i], 1, outcome(b[i])) for i in range(10)]
+    found = report.score_report(SET, [run(lines)])
+    rate = next(x["rate"] for x in found["settings"] if x["prompt"] == "a")
+    assert (rate["k"], rate["n"]) == (7, 10)
+    assert rate["low"] == pytest.approx(0.3968, abs=5e-5) and rate["high"] == pytest.approx(0.8922, abs=5e-5)
+    paired = found["pairs"][0]["paired"]
+    assert (paired["both_right"], paired["only_a"], paired["only_b"], paired["both_wrong"]) == (3, 4, 1, 2)
+    assert paired["difference"] == pytest.approx(0.3) and paired["p_exact"] == pytest.approx(0.375)
+    assert paired["low"] == pytest.approx(-0.1583, abs=5e-5) and paired["high"] == pytest.approx(0.6583, abs=5e-5)
+    assert paired["verdict"] == "cannot-tell"
+
+
+def test_the_held_out_cases_are_in_no_comparison_and_in_no_choice():
+    """Every comparison is on the tuning cases; the held-out cases appear only in `parts` and
+    `held_out`. A setting scored only on the held-out cases does not empty the others."""
+    lines = [line("m", p, case, 1, outcome(i % 2 == 0)) for p in ("a", "b") for i, case in enumerate(TUNING)]
+    lines += [line("m", "a", case, 1, outcome(i % 3 == 0)) for i, case in enumerate(HELD)]
+    held_only = [line("n", "a", case, 1, "right") for case in HELD]
+    found = report.score_report(SET, [run(lines), run(held_only)], focus=("m|a|0.7", "m|b|0.7"))
+    assert found["finished"] == {"cases": 40, "planned": 40}
+    by_id = {x["id"]: x for x in found["settings"]}
+    assert by_id["m|a|0.7"]["rate"]["n"] == 40 and by_id["m|a|0.7"]["parts"]["held-out"]["n"] == 100
+    assert by_id["m|a|0.7"]["bootstrap"]["cases"] == 40 and by_id["m|a|0.7"]["variance"]["cases"] == 40
+    assert by_id["n|a|0.7"]["rate"]["reason"] == "nothing-scored"
+    assert by_id["n|a|0.7"]["parts"]["held-out"]["k"] == 100
+    assert [(pair["a"], pair["b"], pair["cases"]) for pair in found["pairs"]] == [("m|a|0.7", "m|b|0.7", 40)]
+    assert all(entry["cases"] == 40 for entry in found["optimism"])
+    assert [x["setting"] for x in found["held_out"]] == ["m|a|0.7"]
+
+
+def test_a_stopped_runs_resampling_pictures_are_on_its_finished_cases():
+    lines = two_settings(lambda i, s: i % 2 == 0, lambda i, s: i % 3 == 0, seeds=(1, 2))
+    lines = lines[:80] + lines[80:110]  # seed 1 whole, seed 2 on 15 cases
+    lines = [x for x in lines if not (x["case"] in TUNING[20:] and x["seed"] == 1 and x["prompt"] == "b")]
+    found = report.score_report(SET, [run(lines, state="stopped")], focus=("m|a|0.7", "m|b|0.7"))
+    assert found["finished"]["cases"] == 20
+    for setting in found["settings"]:
+        assert setting["rate"]["n"] == 20 and setting["bootstrap"]["cases"] == 20
+    assert found["pairs"][0]["shares"]["cases"] == 20
+
+
+def test_a_line_from_before_an_edit_is_stale_and_never_scored():
+    lines = two_settings(lambda i, s: True, lambda i, s: True, cases=TUNING[:10])
+    runs = [run(lines)]
+    edited = {**SET, "cases": [dict(c) for c in SET["cases"]], "prompts": [dict(p) for p in SET["prompts"]]}
+    by_id = {c["id"]: c for c in edited["cases"]}
+    by_id[TUNING[0]]["question"] += " Say it in litres."  # the question changed: a new request
+    by_id[TUNING[1]]["expected"] += 1  # the answer corrected: the old score is not this answer's
+    next(p for p in edited["prompts"] if p["id"] == "b")["system"] = "Another prompt."  # every b line
+    found = report.score_report(edited, runs)
+    assert found["runs"][0]["stale"] == 2 + 2 + 8
+    by_setting = {x["id"]: x for x in found["settings"]}
+    assert list(by_setting) == ["m|a|0.7"] and by_setting["m|a|0.7"]["rate"]["n"] == 8
+    assert report.score_report(SET, runs)["runs"][0]["stale"] == 0
+
+
+def test_a_model_pulled_again_or_another_length_is_another_setting():
+    old = [{**line("m", "a", case, 1, "right"), "digest": "1" * 64} for case in TUNING[:10]]
+    new = [{**line("m", "a", case, 1, "wrong-answer"), "digest": "2" * 64} for case in TUNING[:5]]
+    longer = keyed([line("m", "a", case, 1, "right") for case in TUNING[:10]], 0.7, num_predict=512)
+    found = report.score_report(SET, [run(old), run(new), ({**run(longer)[0], "spec": {"temperature": 0.7,
+                                                                                       "num_predict": 512}}, longer)])
+    ids = sorted(x["id"] for x in found["settings"])
+    assert ids == ["m|a|0.7|111111111111", "m|a|0.7|222222222222", "m|a|0.7|n512"]
+    rates = {x["id"]: (x["rate"]["k"], x["rate"]["n"]) for x in found["settings"]}
+    assert rates["m|a|0.7|111111111111"] == (5, 5) and rates["m|a|0.7|222222222222"] == (0, 5)
+    kept = report.score_report(SET, [run(old), run(new)], settings=["m|a|0.7|111111111111"])
+    assert [x["id"] for x in kept["settings"]] == ["m|a|0.7|111111111111"] and kept["finished"]["cases"] == 10
 
 
 # ---- the judge ----
@@ -336,10 +436,11 @@ def test_the_report_on_the_largest_set_is_quick_enough():
               "source": "written", "edited": False} for i in range(200)]
     big = {**SET, "cases": cases}
     prompts = [f"p{j}" for j in range(6)]
-    lines = [line("m", p, c["id"], seed, outcome((i * (j + 1) + seed) % 3 != 0))
+    lines = [{**line("m", p, c["id"], seed, outcome((i * (j + 1) + seed) % 3 != 0)), "expected": i}
              for j, p in enumerate(prompts) for i, c in enumerate(cases) for seed in range(1, 6)]
+    runs = [run(lines, case_set=big)]
     began = time.perf_counter()
-    found = report.score_report(big, [run(lines)], focus=("m|p0|0.7", "m|p1|0.7"))
+    found = report.score_report(big, runs, focus=("m|p0|0.7", "m|p1|0.7"))
     took = time.perf_counter() - began
     assert len(found["settings"]) == 6 and len(found["pairs"]) == 15
     assert found["settings"][0]["rate"]["n"] == 200

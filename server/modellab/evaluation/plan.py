@@ -144,6 +144,40 @@ def held_out_rule(selected: list[dict], models: list, prompts: list) -> list[Ref
                              "choice be made on them, and they would then be tuning cases")]
 
 
+def with_run(record: dict, lines: list[dict]) -> list[dict]:
+    """A run's lines, each with its run's `temperature` and `num_predict` (which `current` reads)."""
+    spec = record.get("spec") or {}
+    temperature, num_predict = spec.get("temperature"), spec.get("num_predict") or request.NUM_PREDICT
+    return [{**line, "temperature": temperature, "num_predict": num_predict} for line in lines]
+
+
+def current(line: dict, cases_by_id: dict, prompts_by_id: dict) -> bool:
+    """Whether a scoring call's result line is still a result of the set as it is now.
+
+    True only when its case and prompt are still in the set, the request the set would
+    send now for that call (question, system text, worked examples, the line's model,
+    digest, seed, and its run's `temperature` and `num_predict`, which the caller puts on
+    the line) has the line's key, and the case's expected answer is the one the line was
+    scored against. So a case or prompt edited, or a case's answer corrected, after a run
+    makes that run's lines for it stale: they are counted apart, never scored again under
+    the new text (review, 28 December 2026)."""
+    case = cases_by_id.get(line.get("case"))
+    prompt = prompts_by_id.get(line.get("prompt"))
+    if case is None or prompt is None or "expected" not in line or line["expected"] != case.get("expected"):
+        return False
+    temperature, seed = line.get("temperature"), line.get("seed")
+    num_predict = line.get("num_predict") or request.NUM_PREDICT
+    if not isinstance(line.get("model"), str) or not _whole(seed) or isinstance(temperature, bool) \
+            or not isinstance(temperature, (int, float)):
+        return False
+    try:
+        body = request.score_body(line["model"], prompt, case, seed=seed, temperature=temperature,
+                                  num_predict=num_predict)
+    except (KeyError, TypeError):
+        return False
+    return request.key(body, line.get("digest")) == line.get("key")
+
+
 def _check_spec(case_set: dict, spec: object, digests: dict, refuse) -> dict | None:
     """The spec's fields, checked; None when it cannot be planned at all."""
     if not isinstance(spec, dict):
@@ -293,7 +327,7 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies,
                                               temperature=fields["temperature"], num_predict=fields["num_predict"])
                     key = request.key(body, digests[model])
                     calls.append(Call(len(calls) + 1, "score", case_id, prompt_id, model, digests[model], seed, key,
-                                      body, key in held, {}))
+                                      body, key in held, {"expected": by_id[case_id]["expected"]}))
     public = {k: v for k, v in fields.items() if k != "selected"}
     public["digests"] = {m: digests[m] for m in fields["models"]}
     return finish("score", public, calls, replies, timings, refusals)

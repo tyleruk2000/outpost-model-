@@ -305,7 +305,7 @@ class EvaluationLab:
         record = self._read(source) if isinstance(source, str) else None
         if record is None or record.get("kind") != "score":
             return None
-        return self.results(source)
+        return plans.with_run(record, self.results(source))
 
     # ---- start, stop, resume (only these contact Ollama, each by a press) ----
 

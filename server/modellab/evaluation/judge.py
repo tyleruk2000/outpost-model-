@@ -106,23 +106,31 @@ def read(call: plans.Call, text: str) -> dict:
 
 
 def _eligible(case_set: dict, source: list[dict], replies) -> tuple[list[dict], int]:
-    """The source run's scored replies that can be judged: one per key, its case still in the
-    set with the same question, its text still in the store."""
+    """The source run's scored replies that can be judged: one per key, still a result of the
+    set as it is now (`plan.current`: same case, prompt and expected answer), its text still
+    in the store. `source` lines carry their run's settings (`plan.with_run`)."""
     by_id = {c["id"]: c for c in case_set.get("cases") or [] if isinstance(c, dict) and "id" in c}
+    prompts = {p["id"]: p for p in case_set.get("prompts") or [] if isinstance(p, dict) and "id" in p}
     found: dict[str, dict] = {}
-    dropped = 0
+    dropped = stale = 0
     for line in source:
         if line.get("kind") != "score" or line.get("ended") != "ok" or line.get("key") in found:
             continue
         outcome = (line.get("scores") or {}).get(CODE_SCORER)
-        case = by_id.get(line.get("case"))
-        entry = replies.get(line.get("key")) if outcome is not None and case is not None else None
+        # The case and prompt as they are now, and the answer the line was scored against (`plan.current`).
+        if outcome is None:
+            continue
+        if not plans.current(line, by_id, prompts):
+            stale += 1
+            continue
+        case = by_id[line["case"]]
+        entry = replies.get(line.get("key"))
         if entry is None:
-            dropped += outcome is not None
+            dropped += 1
             continue
         found[line["key"]] = {"key": line["key"], "case": case, "code": outcome, "reply": entry["reply"],
                               "prompt": line.get("prompt"), "model": line.get("model"), "seed": line.get("seed")}
-    return list(found.values()), dropped
+    return list(found.values()), dropped, stale
 
 
 def make(case_set: dict, spec: object, digests: dict[str, str | None], replies, source: list[dict] | None,
@@ -164,7 +172,7 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies, 
     if refusals:
         return plans.refused("judge", spec, refusals)
 
-    eligible, dropped = _eligible(case_set, source, replies)
+    eligible, dropped, stale = _eligible(case_set, source, replies)
     rng = random.Random(sample_seed)
     right = [r for r in eligible if r["code"] == "right"]
     other = [r for r in eligible if r["code"] != "right"]
@@ -210,5 +218,6 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies, 
     public = {"kind": "judge", "source_run": spec.get("source_run"), "model": model, "prompts": chosen,
               "replies": count, "pairs": pairs, "seeds": seeds, "temperature": temperature,
               "sample_seed": sample_seed, "digests": {model: digests[model]},
-              "chosen": {"right": half, "not_right": half, "pairs": len(matched), "not_in_store": dropped}}
+              "chosen": {"right": half, "not_right": half, "pairs": len(matched), "not_in_store": dropped,
+                         "stale": stale}}
     return plans.finish("judge", public, calls, replies, timings, [])

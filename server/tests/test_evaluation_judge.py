@@ -80,7 +80,7 @@ def test_the_judge_plan_is_balanced_and_asks_every_prompt_at_every_seed(scored):
     assert plan.refusals == ()
     chosen = plan.spec["chosen"]
     # 20 replies: 10 right and 10 wrong by the tolerant scorer, so 10 of each are chosen.
-    assert chosen == {"right": 10, "not_right": 10, "pairs": 10, "not_in_store": 0}
+    assert chosen == {"right": 10, "not_right": 10, "pairs": 10, "not_in_store": 0, "stale": 0}
     single = [c for c in plan.calls if c.meta["order"] is None]
     pairs = [c for c in plan.calls if c.meta["order"] is not None]
     assert len(single) == 20 * 3 * 2 and len(pairs) == 10 * 2 * 2
@@ -116,6 +116,21 @@ def test_the_sample_is_fixed_by_its_seed(scored):
     assert {c.meta["judged"] for c in one.calls if c.meta["order"] is None} != \
         {c.meta["judged"] for c in three.calls if c.meta["order"] is None}
     assert one.spec["chosen"]["right"] == 3 == one.spec["chosen"]["not_right"]
+
+
+def test_a_reply_whose_case_or_answer_changed_since_the_run_is_not_judged(scored):
+    """The judge is measured against the code scorer's outcome: a case whose answer was
+    corrected after the run would be judged against a stale outcome (review, 28 December 2026)."""
+    lab, _, source = scored
+    edited = {**SET, "cases": [dict(c) for c in SET["cases"]]}
+    tuning = [c for c in edited["cases"] if c["part"] == "tuning"]
+    for case in tuning[:3]:
+        case["expected"] += 1  # an answer corrected
+    tuning[3]["question"] += " In litres."  # a question changed
+    chosen = lab.plan(edited, _judge_spec(source), DIGESTS).spec["chosen"]
+    assert chosen["stale"] == 4 * 2  # both prompts' replies to each of the four cases
+    judged = {c.case for c in lab.plan(edited, _judge_spec(source), DIGESTS).calls}
+    assert not judged & {c["id"] for c in tuning[:4]}
 
 
 @pytest.mark.parametrize("changes, field", [

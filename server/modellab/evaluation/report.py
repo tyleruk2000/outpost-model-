@@ -6,15 +6,31 @@ the server made it, with `shown` and `reason` (or `verdict`) for the page to wor
 chooses a sentence only from those fields and from the `statements` below; nothing here is
 a sentence.
 
-**Units.** A setting is a model, a prompt and a temperature. Its calls at several seeds of
+**Settings.** A setting is a model with its digest, a prompt, a temperature and a
+`num_predict`: a model pulled again under the same name, or a run at another length, is
+another setting, never merged with the first.
+
+**Stale lines.** A line counts only while it is a result of the set as it is now
+(`plan.current`: its case and prompt are in the set, the request the set would send now
+has its key, and the case's expected answer is the one it was scored against). A case or
+prompt edited after a run makes that run's lines for it stale: counted per run
+(`runs[].stale`), never scored.
+
+**Units.** Within a setting, Its calls at several seeds of
 one case are not independent, so every interval over cases takes **one outcome per case**:
 the setting's first seed (its smallest), said beside it. All seeds together appear only in
 the case bootstrap (each case drawn with all its seeds) and the variance split, which are
 pictures and never choose a sentence.
 
-**Finished cases.** The cases every setting has scored at its first seed. A stopped run's
-figures are on those cases only, and `runs[].held` says how many of the planned calls the
-run holds.
+**Finished cases.** The tuning cases every setting (that has any) has scored at its first
+seed. Every comparison, interval, picture and the optimism are on those cases only; the
+held-out cases appear only in each setting's `parts` and in `held_out` (the plan lets
+only one setting be scored on them), so no choice between settings is made on them. A
+stopped run's figures are on its finished cases, which are the first ones in an order
+shuffled in advance (`plan`), so they are a random part of the planned cases, not the
+easy ones; `finished` says how many of the planned cases they are, and `runs[].held` how
+many of the planned calls the run holds. A case with a call that did not end `ok` is not
+finished, and `runs[].not_ok` lists those calls.
 
 **Outcomes.** "right", "wrong-answer" and "no-answer" from the scorers; the chosen scorer
 (`tolerant` unless asked) for number cases and `exact-text` for text cases. A call that did
@@ -37,7 +53,8 @@ are made only for the settings in `focus` and the pair they make, and the optimi
 from dataclasses import asdict
 from itertools import combinations
 
-from . import stats
+from . import plan as plans
+from . import request, stats
 
 NUMBER_SCORERS = ("strict", "tolerant", "anywhere")
 OUTCOMES = ("right", "wrong-answer", "no-answer")
@@ -45,9 +62,16 @@ WIDTH_POINTS = (5, 10, 20, 40, 100, 200, 400)
 POWER_POINTS = (10, 20, 40, 60, 100, 200, 400)
 
 
-def setting_id(model: str, prompt: str, temperature) -> str:
-    """A setting's id: its model, prompt and temperature."""
-    return f"{model}|{prompt}|{temperature:g}"
+def setting_id(model: str, prompt: str, temperature, num_predict: int = request.NUM_PREDICT,
+               digest: str | None = None) -> str:
+    """A setting's id: its model, prompt and temperature, then `n<num_predict>` when it is not
+    the default and the first 12 characters of the model's digest when it is known."""
+    parts = [model, prompt, f"{temperature:g}"]
+    if num_predict != request.NUM_PREDICT:
+        parts.append(f"n{num_predict}")
+    if digest:
+        parts.append(str(digest)[:12])
+    return "|".join(parts)
 
 
 def _rate(k: int, n: int, unit: str = "cases") -> dict:
@@ -62,23 +86,30 @@ def _outcome(line: dict, scorer: str) -> str | None:
     return found
 
 
-def _merge(runs) -> list[dict]:
-    """The scoring lines of the runs, each with its run's temperature; for a call in several
-    runs, the later run's line wins unless it did not end `ok` and an earlier one did."""
+def _merge(runs, cases_by_id: dict, prompts: dict) -> tuple[list[dict], list[int]]:
+    """The current scoring lines of the runs, each with its run's settings and its setting id,
+    and each run's count of stale lines; for a call in several runs, the later run's line
+    wins unless it did not end `ok` and an earlier one did."""
     calls: dict[tuple, dict] = {}
+    stale = []
     for record, lines in runs:
-        temperature = (record.get("spec") or {}).get("temperature")
-        for line in lines:
+        count = 0
+        for line in plans.with_run(record, lines):
             if line.get("kind") != "score":
                 continue
-            line = {**line, "temperature": temperature}
-            name = (line.get("model"), line.get("prompt"), temperature, line.get("case"), line.get("seed"))
+            if not plans.current(line, cases_by_id, prompts):
+                count += 1
+                continue
+            line["setting"] = setting_id(line["model"], line["prompt"], line["temperature"], line["num_predict"],
+                                         line.get("digest"))
+            name = (line["setting"], line.get("case"), line.get("seed"))
             if line.get("ended") == "ok" or name not in calls:
                 calls[name] = line
-    return list(calls.values())
+        stale.append(count)
+    return list(calls.values()), stale
 
 
-def _run_summary(record: dict, lines: list[dict]) -> dict:
+def _run_summary(record: dict, lines: list[dict], stale: int | None = None) -> dict:
     not_ok = [{k: line.get(k) for k in ("n", "case", "prompt", "model", "seed", "ended")}
               for line in lines if line.get("ended") != "ok"]
     return {"id": record.get("id"), "kind": record.get("kind"), "state": record.get("state"),
@@ -89,7 +120,8 @@ def _run_summary(record: dict, lines: list[dict]) -> dict:
             "not_ok": not_ok, "cut_off": sum(1 for line in lines if line.get("cut_off")),
             "other_ollama_work": sum(1 for line in lines if line.get("other_ollama_work")),
             "load_start": record.get("load_start"), "load_end": record.get("load_end"),
-            "temperature": (record.get("spec") or {}).get("temperature"), "error": record.get("error")}
+            "temperature": (record.get("spec") or {}).get("temperature"), "error": record.get("error"),
+            "stale": stale}
 
 
 def _leak(prompt: dict | None, case_ids_by_question: dict, first: dict[str, bool]) -> dict | None:
@@ -115,22 +147,27 @@ def _unpaired(k1: int, n1: int, k2: int, n2: int) -> dict:
             "excludes_zero": low > 0 or high < 0, "method": "newcombe"}
 
 
-def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), simulations: bool = True) -> dict:
+def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), simulations: bool = True,
+                 settings=None) -> dict:
     """Every figure of the page's sections 2 to 6 and 8 for the scoring runs given.
 
     `runs` is a list of (record, results lines); a call in several runs is counted once.
+    `settings`, when given, keeps only those setting ids (the finished cases are the ones
+    every kept setting has, so a 10-case first look left out does not shrink the rest).
     `focus` names up to two setting ids for the resampling pictures and their pair."""
     if scorer not in NUMBER_SCORERS + ("exact-text",):
         raise ValueError(f"the scorer is one of {', '.join(NUMBER_SCORERS)} or exact-text, not {scorer!r}")
     runs = list(runs)
-    lines = _merge(runs)
     cases_by_id = {c["id"]: c for c in case_set.get("cases") or [] if isinstance(c, dict)}
     prompts = {p["id"]: p for p in case_set.get("prompts") or [] if isinstance(p, dict)}
     by_question = {c["question"].strip(): c["id"] for c in cases_by_id.values()}
+    lines, stale = _merge(runs, cases_by_id, prompts)
+    kept = None if settings is None else set(settings)
 
     grouped: dict[str, list[dict]] = {}
     for line in lines:
-        grouped.setdefault(setting_id(line["model"], line["prompt"], line["temperature"] or 0), []).append(line)
+        if kept is None or line["setting"] in kept:
+            grouped.setdefault(line["setting"], []).append(line)
     settings_order = sorted(grouped)
 
     first_seed = {s: min(line["seed"] for line in grouped[s]) for s in settings_order}
@@ -147,13 +184,20 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
             over_seeds[s].setdefault(line["case"], {})[line["seed"]] = found == "right"
             if line["seed"] == first_seed[s]:
                 at_first[s][line["case"]] = found == "right"
-    finished = set.intersection(*(set(at_first[s]) for s in settings_order)) if settings_order else set()
-    planned_cases = {c for record, _ in runs for c in record.get("case_ids") or []}
+    def tuning(case_id) -> bool:
+        return cases_by_id[case_id].get("part") == "tuning"
 
-    settings = []
+    # The settings compared: those with any tuning case scored (one scored only on the
+    # held-out cases has its held-out figure and no comparison).
+    comparable = [s for s in settings_order if any(tuning(c) for c in at_first[s])]
+    finished = set.intersection(*(set(c for c in at_first[s] if tuning(c)) for s in comparable)) if comparable else set()
+    planned_cases = {c for record, _ in runs for c in record.get("case_ids") or []
+                     if c in cases_by_id and tuning(c)}
+
+    entries = []
     for s in settings_order:
-        model, prompt_id, _ = s.split("|")
         sample = grouped[s][0]
+        model, prompt_id = sample["model"], sample["prompt"]
         first = {c: v for c, v in at_first[s].items() if c in finished}
         counts = {name: {o: 0 for o in OUTCOMES} for name in NUMBER_SCORERS + ("exact-text",)}
         disagreements = []
@@ -171,12 +215,13 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
         for part in ("tuning", "held-out"):
             chosen = {c: v for c, v in at_first[s].items() if cases_by_id.get(c, {}).get("part") == part}
             parts[part] = _rate(sum(chosen.values()), len(chosen))
-        complete = [list(seeds.values()) for c, seeds in sorted(over_seeds[s].items())]
+        complete = [list(seeds.values()) for c, seeds in sorted(over_seeds[s].items()) if c in finished]
         split = stats.variance_split(complete)
         same, compared = _repeats(grouped[s])
         rate = _rate(sum(first.values()), len(first))
         entry = {
-            "id": s, "model": model, "prompt": prompt_id, "temperature": sample["temperature"],
+            "id": s, "model": model, "digest": sample.get("digest"), "prompt": prompt_id,
+            "temperature": sample["temperature"], "num_predict": sample["num_predict"],
             "seeds": sorted({line["seed"] for line in grouped[s]}), "first_seed": first_seed[s],
             "calls": len(grouped[s]), "scored": sum(1 for line in grouped[s] if line.get("ended") == "ok"),
             "cut_off": sum(1 for line in grouped[s] if line.get("cut_off")),
@@ -195,10 +240,10 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
                                    "cases": len(complete), "rates": [round(v, 6) for v in values]}
                                   if values is not None else
                                   {"shown": False, "reason": "too-few", "cases": len(complete)})
-        settings.append(entry)
+        entries.append(entry)
 
     pairs = []
-    for a, b in combinations(settings_order, 2):
+    for a, b in combinations(comparable, 2):
         shared = sorted(finished)
         paired = stats.paired([at_first[a][c] for c in shared], [at_first[b][c] for c in shared])
         ka, kb = sum(at_first[a][c] for c in shared), sum(at_first[b][c] for c in shared)
@@ -209,7 +254,7 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
             pair["power"] = [{"cases": n, "share": stats.paired_power(paired.both_right, paired.only_a,
                                                                       paired.only_b, paired.both_wrong, n)}
                              for n in POWER_POINTS] if paired.n >= stats.POWER_MIN_PAIRS else None
-            both = sorted(set(over_seeds[a]) & set(over_seeds[b]))
+            both = sorted(set(over_seeds[a]) & set(over_seeds[b]) & finished)
             shares = stats.paired_bootstrap([list(over_seeds[a][c].values()) for c in both],
                                             [list(over_seeds[b][c].values()) for c in both]) if both else None
             pair["shares"] = ({"difference": shares[0], "low": shares[1], "high": shares[2], "cases": len(both)}
@@ -217,11 +262,18 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
         pairs.append(pair)
 
     optimism = []
-    for model in sorted({s.split("|")[0] for s in settings_order}):
-        mine = [s for s in settings_order if s.split("|")[0] == model]
+
+    def apart_from_prompt(s: str) -> tuple:
+        line = grouped[s][0]
+        return line["model"], line.get("digest") or "", line["temperature"], line["num_predict"]
+
+    for group in sorted({apart_from_prompt(s) for s in comparable}):
+        model = group[0]
+        mine = [s for s in comparable if apart_from_prompt(s) == group]
         n = len(finished)
         rates = [sum(at_first[s][c] for c in finished) / n for s in mine] if n else []
-        entry = {"model": model, "prompts": len(mine), "cases": n,
+        entry = {"model": model, "digest": group[1] or None, "temperature": group[2], "num_predict": group[3],
+                 "settings": mine, "prompts": len(mine), "cases": n,
                  "mean_rate": sum(rates) / len(rates) if rates else None, "optimism": None,
                  "shown": len(mine) > 1 and n > 0}
         if entry["shown"] and simulations:
@@ -230,16 +282,16 @@ def score_report(case_set: dict, runs, *, scorer: str = "tolerant", focus=(), si
         optimism.append(entry)
 
     held_out = []
-    for entry in settings:
+    for entry in entries:
         tuning, held = entry["parts"]["tuning"], entry["parts"]["held-out"]
         if tuning["n"] and held["n"]:
             held_out.append({"setting": entry["id"], "tuning": tuning, "held_out": held,
                              "difference": _unpaired(tuning["k"], tuning["n"], held["k"], held["n"])})
 
     return {"scorer": scorer, "text_scorer": "exact-text",
-            "runs": [_run_summary(record, lines) for record, lines in runs],
+            "runs": [_run_summary(record, lines, count) for (record, lines), count in zip(runs, stale, strict=True)],
             "finished": {"cases": len(finished), "planned": len(planned_cases)},
-            "settings": settings, "pairs": pairs, "optimism": optimism, "held_out": held_out}
+            "settings": entries, "pairs": pairs, "optimism": optimism, "held_out": held_out}
 
 
 def _repeats(lines: list[dict]) -> tuple[int, int]:
