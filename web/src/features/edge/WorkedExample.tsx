@@ -71,7 +71,7 @@ export function WorkedExample({ bench, evidence = recorded }: { bench: Bench; ev
         <caption>The worked example’s stages: your bench beside the recorded one, each figure read or worked out from its saved bench</caption>
         <thead><tr><th scope="col">Stage</th><th scope="col">Figure</th><th scope="col">Your bench</th><th scope="col">Recorded ({where})</th><th scope="col">How</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id}>
-          <td>{row.stage}</td><th scope="row">{row.label}</th>
+          <td className="edge-stage">{row.stage}</td><th scope="row">{row.label}</th>
           <td className="edge-figure">{shown(row.yours)}</td><td className="edge-figure">{shown(row.recorded)}</td>
           <td>{row.basis === "counted" ? "Counted from the save" : row.basis === "measured" ? "Measured" : "Worked out"}</td>
         </tr>)}</tbody>
