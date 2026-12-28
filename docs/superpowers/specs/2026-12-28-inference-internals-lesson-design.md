@@ -427,7 +427,7 @@ not a band, and says so.
 | Cache bytes | 4 | `sum(k.numel() * k.element_size() + v.numel() * v.element_size())` over the cache list, after every step | — |
 | Bytes per token | 4 | Total bytes over positions held; beside `2 × n_layer × n_embd × 4` (`kinds/memory.py`); a test holds them equal for every preset | — |
 | Weights' bytes | 4 | `sum(p.numel() * p.element_size() for p in model.parameters())` (tied weights counted once, as `parameters()` does) | — |
-| Key and value change heatmaps | 5 | For each layer and position `< P`: `max abs(k_changed − k_original)` over heads and head width, from (b)'s full cache against (a)'s | Positions before `p` are expected to be exactly 0 **(not verified: a prefill of a different length may round differently)**; the page shows what was measured |
+| Key and value change heatmaps | 5 | For each layer and position `< P`: `max abs(k_changed − k_original)` over heads and head width, from (b)'s full cache against (a)'s | Positions before `p` are expected to be exactly 0 **(not verified: a prefill of a different length may round differently)**; the page shows what was measured. Phase 1 asserts exactly 0 on the CPU, random Tiny and Small (both prefills have length `P`) |
 | Reuse against rebuild | 5 | `forward_ms` of (b) and (c)'s first step, `R = 5`; positions `P` and `P − p` | `p` = 0: nothing to reuse, said |
 | Tokens a second in total | 6 | `B × N` new tokens over the wall time from the first forward call to the last token of the last reply, per mode | `B` = 1: both modes are the same work, said |
 | Time to first token per reply | 6 | One after another: from the mode's start to that reply's first token (so it includes the replies before it); together: from the start to the batched prefill's end | — |
@@ -754,6 +754,69 @@ measured)**.
    compares with `sampling.generate` at a temperature above 0 with a seed, not only greedy
    (greedy agrees even if the draw were called wrongly) **(design review, 28 December
    2026)**.
+
+   **As built (28 December 2026).** `server/modellab/inference/cache_lab.py`, tests in
+   `server/tests/test_inference_cache_lab.py`; `inference` added to `TEACHING_PACKAGES` and
+   `TEACHING_CODE`. `gpt.py` and `sampling.py` are unchanged. What phase 4 builds on:
+   - `run_reply(model, ids, max_new_tokens, temperature, top_k, seed, use_cache, feed)` is
+     the measured loop: per step `forward_ms` (from just before the model call to the
+     last position's logits on the CPU as float32, MPS synchronised before each clock
+     reading), `pick_ms` (`sampling.adjust` and `sampling.sample`), positions computed and
+     reused, `cache_bytes` after the step, the step's worked-out `multiply_adds`, and
+     `drawn` beside `token`: with `feed` the step draws its own token from the same
+     random numbers but appends the fed one, which is how the uncached run follows the
+     cached run's tokens and still says whether it would have drawn the same. It refuses
+     `P + N > block_size` and, with the cache, a model without the causal mask (the
+     model's own words). Logits are kept in memory for comparisons, never in a result.
+   - `first_and_second` (section 2), `reply_both_ways` (sections 3 and 4: `same` with
+     `tokens_equal`, `parted_at`, `worst_gap` and `gap_by_step`; `cache` with the per-layer
+     table, bytes measured and by formula, full-context bytes and the weights' bytes) and
+     `changed_prompt` (section 5: (a), (b) "rebuild", (c) "reuse", `difference` from (a)'s
+     cache against (b)'s, `worst_gap` (b) against (c)) each return plain JSON-ready
+     dicts: every raw repetition with `warmup` marked and `load_before`/`load_after`
+     (`edge.host.load_average`, the only edge piece phase 1 needed), a `machine` entry
+     (device, PyTorch threads, `os.cpu_count()`, version) and a summary computed by the
+     pure functions. One warm-up of each way per job (in section 2, at the first length).
+   - Pure functions, each tested against hand-worked values: `median`, `spread`,
+     `overlap_verdict` (ranges overlap, touching included: "no difference this machine
+     could measure"; otherwise the ratio of the medians, uncached over cached),
+     `straight_line` (least squares; None without two lengths), `multiply_adds` (split
+     into linear, attention, head; also checked against forward hooks on every
+     `nn.Linear`, with the MLP and without), `bytes_per_token_formula` (read from
+     `kinds/memory.gpt_memory`, not copied), `cache_bytes`, `cache_table`,
+     `weights_bytes`, `worst_gap`, `parted_at`, `prompt_lengths`, `cache_difference`,
+     `keep_first`.
+   - Tests ask for a random model whose token table is drawn with standard deviation
+     0.05 (as `test_sampling.py`'s "opinionated" model), so a random model's draws
+     depend on the context: at 0.5 the logits were so peaked that two seeds wrote the
+     same reply and the sampled-settings comparison could not have caught a wrong draw;
+     a test now holds that two seeds part. Tokens equal `sampling.generate`'s for greedy,
+     temperature 0.9, and temperature 1.3 with top-k 5, cached and not. The 1e-5 bound
+     on the worst gap stands (measured below: at most 1.5e-6 on Medium).
+   - **Measured worst cases, in process, random weights, vocabulary 100, `R` = 5 and a
+     warm-up, on the owner's Mac (Mac14,5, 12 hardware threads, PyTorch 2.15.0), 28
+     December 2026, 1-minute load average 36 to 42 at one thread and 36 to 50 at four (other agents' work).**
+     Wall time of the whole section call, at one thread / four threads:
+
+     | Section | Tiny | Small | Medium |
+     | --- | --- | --- | --- |
+     | 2, every `P` up to `block_size − 2` | 0.04 s / 0.33 s | 0.17 s / 1.32 s | 0.97 s / 3.56 s |
+     | 3, `P` = `block_size − 64` (8 on Tiny), `N` to the context | 0.30 s / 2.52 s | 1.39 s / 16.7 s | 10.4 s / 46.5 s |
+     | 3, `P` = 1, `N` = `block_size − 1` (the longest) | 0.32 s / 2.61 s | 2.38 s / 12.2 s | 20.3 s / 159 s |
+     | 5, `P` = `block_size`, `p` = 1 | 0.01 s / 0.06 s | 0.07 s / 0.26 s | 0.32 s / 2.63 s |
+
+     Four threads were slower than one on this loaded machine (threads waiting for a
+     processor), which is why phase 4 must measure again in the child and keep the load
+     beside every limit. Worst gaps, section 3 at `P` = 1 to the full context: Tiny
+     3.0e-7, Small 7.2e-7, Medium 1.5e-6 (largest logits about 1); section 5's (b)
+     against (c) at `p` = 1: 0.0 on all three. **Record size**: the largest result, section
+     3 on Medium at `P` = 1 and `N` = 255, is 570,732 bytes at one thread and 572,625 at four as JSON (`json.dumps`, no
+     indentation); section 2 on Medium 17,747; section 5 on Medium 61,427. So the store's
+     limit of 4 MiB a record is about seven times the largest phase 1 record; phase 4
+     sets it at twice the largest record of all sections once phases 2 and 3 have
+     measured theirs. **No time limit is fixed in phase 1** (no job runs yet): phase 4
+     measures these again in the child, under its load, and sets each limit at three
+     times the worst, as above.
 2. **Batching and sampling (server core).** `batched.py` (`torch.equal` with `GPT.forward`
    on unpadded batches at `B` = 1 and 3, cached and not, each switch off in turn; each
    padded row's logits equal to the same prompt alone within 1e-5 at every step; no NaN
