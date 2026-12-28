@@ -45,8 +45,11 @@ MAX_CALLS = 60
 class Run:
     """The shared state of one run: its record, its budget and the evidence it saves."""
 
-    def __init__(self, data_dir, client, record: dict, stop: threading.Event):
+    def __init__(self, data_dir, client, record: dict, stop: threading.Event, *, records=store):
+        """``records`` saves the record and each call's bytes (``save_record``, ``save_call``):
+        ``store`` (under ``agents/runs/``) unless a lesson keeps its runs in a folder of its own."""
         self.data_dir, self.client, self.record, self.stop = data_dir, client, record, stop
+        self.records = records
         self.lock = threading.Lock()
         self.started = perf_counter()
         self.settings = record["settings"]
@@ -57,7 +60,7 @@ class Run:
 
     def save(self) -> None:
         with self.lock:
-            store.save_record(self.data_dir, self.record)
+            self.records.save_record(self.data_dir, self.record)
 
     def step(self, **step) -> dict:
         with self.lock:
@@ -112,7 +115,7 @@ class Run:
         reply = result["reply"] or {}
         message = reply.get("message") if isinstance(reply.get("message"), dict) else {}
         with self.lock:
-            store.save_call(self.data_dir, self.record["id"], number, result["request"], result["response"])
+            self.records.save_call(self.data_dir, self.record["id"], number, result["request"], result["response"])
             entry.update(
                 ended_ms=self.clock(), wall_ms=result["wall_ms"], status=result["status"], error=result["error"],
                 state="failed" if result["error"] else "complete",
@@ -341,8 +344,15 @@ def finish(run: Run, answer: str | None, rule: dict) -> None:
     record = run.record
     record["answer"] = answer
     record["check"] = check(rule, answer, run.requested_calls())
+    record["totals"] = totals(run)
+    run.save()
+
+
+def totals(run: Run) -> dict:
+    """The run's counts and time, which the evaluation table adds up."""
+    record = run.record
     calls = record["calls"]
-    record["totals"] = {
+    return {
         "model_calls": len(calls),
         "tool_requests": sum(1 for s in record["steps"] if s["kind"] == "tool" and s["source"] != "fixed"),
         "refused": sum(1 for s in record["steps"] if s["kind"] == "tool" and s["verdict"] != "ran"),
@@ -351,4 +361,3 @@ def finish(run: Run, answer: str | None, rule: dict) -> None:
         "output_tokens": sum((c.get("usage") or {}).get("eval_count") or 0 for c in calls),
         "wall_ms": run.clock(),
     }
-    run.save()

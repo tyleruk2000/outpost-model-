@@ -98,6 +98,33 @@ def label_parts(parts: list[dict], messages: list) -> None:
             part.update(kind="history", label=f"The model's earlier reply (message {i + 1})")
 
 
+# [excerpt: agents_context]
+def context(record: dict, number: int, raw: bytes, model_root: Path) -> dict:
+    """What was in the context of one saved call, read from its saved request bytes.
+
+    The Outpost chat context view's code does the work: it labels each part of the
+    request (instructions, the question, tool definitions, tool requests, tool
+    results), renders the checked Qwen3 chat template, counts tokens with the
+    model's own tokeniser read from the local Ollama files, and compares the total
+    with the count Ollama reported for this very call. Nothing is sent to a model.
+    The caller loads the record and the bytes, from wherever its runs are kept."""
+    call = next((c for c in record["calls"] if c["n"] == number), None)
+    if call is None:
+        raise store.missing("call")
+    body = json.loads(raw)
+    view = describe(body, "", model_root, call.get("usage"), record["model"].get("digest"))
+    label_parts(view["parts"], body.get("messages") or [])
+    if record.get("pattern") == "code_mode":
+        code_mode_parts(view["parts"], body.get("messages") or [], record)
+    reported = (call.get("usage") or {}).get("prompt_eval_count")
+    counted = view.get("lab_outside_tools")
+    # Ollama reports fewer tokens than the request holds when it cut the start off.
+    view.update(call=call, request_bytes=len(raw), messages=len(body.get("messages") or []),
+                truncate=body.get("truncate"), dropped=reported is not None and counted is not None and reported < counted)
+    return view
+# [/excerpt: agents_context]
+
+
 class AgentsLab:
     """The agents lab's background work and saved evidence."""
 
@@ -150,32 +177,10 @@ class AgentsLab:
     def raw(self, run_id: str, number: int, side: str) -> bytes:
         return store.load_call(self.data_dir, run_id, number, side)
 
-    # [excerpt: agents_context]
     def context(self, run_id: str, number: int) -> dict:
-        """What was in the context of one saved call, read from its saved request bytes.
-
-        The Outpost chat context view's code does the work: it labels each part of the
-        request (instructions, the question, tool definitions, tool requests, tool
-        results), renders the checked Qwen3 chat template, counts tokens with the
-        model's own tokeniser read from the local Ollama files, and compares the total
-        with the count Ollama reported for this very call. Nothing is sent to a model."""
+        """What was in the context of one saved call of a run in ``agents/runs/`` (see ``context``)."""
         record = store.load_record(self.data_dir, run_id)
-        call = next((c for c in record["calls"] if c["n"] == number), None)
-        if call is None:
-            raise store.missing("call")
-        raw = store.load_call(self.data_dir, run_id, number, "request")
-        body = json.loads(raw)
-        view = describe(body, "", self.model_root, call.get("usage"), record["model"].get("digest"))
-        label_parts(view["parts"], body.get("messages") or [])
-        if record.get("pattern") == "code_mode":
-            code_mode_parts(view["parts"], body.get("messages") or [], record)
-        reported = (call.get("usage") or {}).get("prompt_eval_count")
-        counted = view.get("lab_outside_tools")
-        # Ollama reports fewer tokens than the request holds when it cut the start off.
-        view.update(call=call, request_bytes=len(raw), messages=len(body.get("messages") or []),
-                    truncate=body.get("truncate"), dropped=reported is not None and counted is not None and reported < counted)
-        return view
-    # [/excerpt: agents_context]
+        return context(record, number, store.load_call(self.data_dir, run_id, number, "request"), self.model_root)
 
     # ---- batches ----
 
