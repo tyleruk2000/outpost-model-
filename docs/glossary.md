@@ -547,6 +547,10 @@ A neuron whose input is below 0 for every token it is shown, so it never fires.
 Training can push a neuron there; in a neuron index it shows as one that never fired,
 though what makes it fire may only be missing from the sample. See [the residual stream](concepts/residual-stream.md).
 
+### Decode step
+
+Each step of a reply after the first: with the key-value cache the model computes one new position and reads the stored keys and values of the rest; without it, it computes every position of the text so far again. Measured on Inside a reply (`/inference`, `server/modellab/inference/cache_lab.py`). See also Prefill.
+
 ### Decoupled weight decay (decoupled)
 
 AdamW's way of applying weight decay: each weight is shrunk directly, by `1 − lr · λ`,
@@ -1537,6 +1541,10 @@ at the logits, and the lab adds a sigmoid and a [mask threshold](#mask-threshold
 ### Practice records
 
 The authored training runs and datasets (five runs, three datasets, one of them private) that the Agents lab's **MCP and code mode** tab serves by default, from `server/modellab/agents/fixtures/practice_records.json`. They are not your runs: their server names itself `model-lab-practice`. See [agents and MCP](concepts/agents-and-mcp.md).
+
+### Prefill
+
+The first step of a reply, which runs every prompt position through the model at once and, with the key-value cache, fills it with each layer's keys and values. Its cost grows with the prompt's length; the steps after it are decode steps. Measured on Inside a reply (`/inference`, `server/modellab/inference/cache_lab.py`).
 
 ### Preset
 
@@ -3830,6 +3838,10 @@ machines' clocks. When a step up to the target has no row or no time, the compar
 says so instead of giving a sum that would be too small. The comparison of runs uses the
 higher of the runs' final validation losses as the default target, so every run reached
 it (`server/modellab/fleet/compare.py step_time_to_loss`).
+
+### Warm-up repetition
+
+On Inside a reply (`/inference`), the first run of each way in a section's process (in section 2, at each prompt length), timed but left out of every median and range: a new process's first forward pass includes one-off work, and on MPS the first call after the length changed was slower than the ones after it. The record keeps it and marks it (`server/modellab/inference/cache_lab.py`). Not the same as the learning rate's warm-up steps, a setting.
 
 ### Warm-up (first steps of a run, after warm-up)
 

@@ -52,6 +52,7 @@ export const navItems: NavItem[] = [
   { path: "/chat", label: "Chat", group: "make", accent: "chat", relatedPaths: ["/chat/*"] },
   { path: "/microscope", label: "Model microscope", group: "closer", utility: true },
   { path: "/intervene", label: "Swap one activation", group: "closer", utility: true },
+  { path: "/inference", label: "Inside a reply", group: "closer", utility: true },
   { path: "/ngram", label: "N-gram lab", group: "closer", utility: true, relatedPaths: ["/ngram/:modelId"] },
   { path: "/classic", label: "Classic models", group: "closer", utility: true, relatedPaths: ["/classic/:view"] },
   { path: "/model-tree", label: "Model tree", group: "closer", utility: true },

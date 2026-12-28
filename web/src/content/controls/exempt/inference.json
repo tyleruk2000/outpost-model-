@@ -1,0 +1,5 @@
+{
+ "web/src/features/inference/ChangedPrompt.tsx :: ChangedPrompt :: button :: {name === \"keys\" ? \"Keys\" : \"Values\"}": { "count": 1, "reason": "view", "why": "Switches section 5's heatmap and its table between the stored keys and the stored values, both already in the open record. Nothing is read or saved." },
+ "web/src/features/inference/Journey.tsx :: Journey :: button :: Back": { "count": 1, "reason": "view", "why": "Shows the step before in both drawings of section 1, from section 3's record already open. Nothing is read or saved." },
+ "web/src/features/inference/Journey.tsx :: Journey :: button :: Next": { "count": 1, "reason": "view", "why": "Shows the next step in both drawings of section 1, from section 3's record already open. Nothing is read or saved." }
+}

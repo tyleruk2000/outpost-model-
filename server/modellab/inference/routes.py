@@ -100,7 +100,9 @@ def setup(request: Request):
         "limits": {"startup_seconds": STARTUP_SECONDS, "base_seconds": jobs.BASE_SECONDS, "margin": jobs.MARGIN,
                    "max_limit_seconds": jobs.MAX_LIMIT_SECONDS, "max_prompt_characters": jobs.MAX_PROMPT_CHARACTERS},
         "kept": store.kept(data_dir),
-        "busy": {"section": state.inference.busy(), "excluded": state.inference.excluded()},
+        # `job`: the running section's ID and number, so a page opened meanwhile follows it.
+        "busy": {"section": state.inference.busy(), "job": state.inference.running(),
+                 "excluded": state.inference.excluded()},
         "runs": sorted(runs, key=lambda row: row["run_id"]),
     }
 
