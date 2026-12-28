@@ -243,6 +243,28 @@ it("says the two sides of a comparison are different models", async () => {
   const section = await part();
   await user.click(await within(section).findByRole("button", { name: "Run here" }));
   expect(await within(section).findByText(/The two sides are different models/)).toBeVisible();
+  // The reason is what Run here does, since Mistral's files may be downloaded (state review, 28 December 2026).
+  expect(section).toHaveTextContent("because Run here does not load Mistral 7B, even when its files are downloaded;");
+  expect(section).not.toHaveTextContent("weights are not on this computer");
+});
+
+it("in the browser tests' lab, the comparison names the stand-in, not Cloudflare, as the other side (state review, 28 December 2026)", async () => {
+  const user = userEvent.setup();
+  const here: HereResult = {
+    side: "here", model: "A tiny model.", export_id: report.id, adapter: { layers: 2, width: 64, value_outputs: 32, scale: 2, rank: 8 },
+    prompt_sha256: "a".repeat(64), prompt_tokens: 5, tokens: "bytes", settings: { max_tokens: 32, decoding: "greedy: the likeliest next byte" },
+    load_milliseconds: 1, runs: [{ n: 1, milliseconds: 2, first_token_milliseconds: 1, text: "x", reply_tokens: 32 }],
+    median_milliseconds: 2, sent_anywhere: false, base_model: "tiny",
+  };
+  mount({ "/api/remote-run/exports": { body: withExport }, "POST /api/remote-run/compare": { body: here },
+    "/api/remote-run/deploys": { body: { ...noDeploys, stand_in: true } } });
+  const section = await part();
+  await user.click(await within(section).findByRole("button", { name: "Run here" }));
+  const table = await within(section).findByRole("table", { name: "Here and there, side by side" });
+  expect(within(table).getByRole("columnheader", { name: "There (the lab's stand-in for Workers AI, not Cloudflare)" })).toBeVisible();
+  expect(within(table).getByRole("rowheader", { name: "Prompt tokens" }).closest("tr")).toHaveTextContent("there as the stand-in reports it");
+  // A sentence starts with a capital.
+  expect(section).toHaveTextContent("Here: A tiny model. Greedy: the likeliest next byte.");
 });
 
 // State review, 28 December 2026: each answer to a question lands focus on something drawn, never

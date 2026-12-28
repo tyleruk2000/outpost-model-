@@ -278,20 +278,22 @@ function RecordCard({ record, secrets, rules, onForgotten }: {
 
 // ---------------------------------------------------------------- compare here and there
 
-function Comparison({ here, there, rules }: { here: HereResult | null; there: ThereResult | null; rules: Rules }) {
+function Comparison({ here, there, rules, standIn }: { here: HereResult | null; there: ThereResult | null; rules: Rules; standIn: boolean }) {
   if (!here && !there) return null;
+  // In the browser tests' lab the lab's stand-in answers, and its figures are not Cloudflare's.
+  const who = standIn ? "the stand-in" : "Cloudflare";
   const free = rules.facts.find(fact => fact.id === "lora_beta_free");
   const usage = (key: "prompt_tokens" | "completion_tokens") => {
     const values = there?.runs.map(run => run.usage?.[key]).filter((value): value is number => typeof value === "number") ?? [];
-    return values.length ? formatCount(values[0]!) + " (reported by Cloudflare)" : "not reported";
+    return values.length ? formatCount(values[0]!) + ` (reported by ${who})` : "not reported";
   };
   const rows: [string, ReactNode, ReactNode, string][] = [
     ["Prompt SHA-256", here ? <code>{here.prompt_sha256}</code> : "not run", there ? <code>{there.plan.prompt_sha256}</code> : "not run",
       "Measured: the bytes given to each side"],
     ["Prompt tokens", here ? `${formatCount(here.prompt_tokens)} (${here.tokens})` : "not run", there ? usage("prompt_tokens") : "not run",
-      "Here counted by the lab; there as Cloudflare reports it"],
+      `Here counted by the lab; there as ${who} reports it`],
     ["Reply tokens", here ? formatCount(here.runs[0]!.reply_tokens) : "not run", there ? usage("completion_tokens") : "not run",
-      "Here counted by the lab; there as Cloudflare reports it"],
+      `Here counted by the lab; there as ${who} reports it`],
     ["Total time, median of 3", here ? milliseconds(here.median_milliseconds) : "not run",
       there ? milliseconds(median(there.runs.map(run => run.milliseconds))) : "not run",
       "Measured by the lab's clock. There includes the network and any cold start, which the lab cannot separate"],
@@ -310,24 +312,26 @@ function Comparison({ here, there, rules }: { here: HereResult | null; there: Th
   ];
   return <>
     <p className="run-elsewhere__band">
-      The two sides are different models. Here is a tiny model with Mistral's layout and random weights, because Mistral 7B's
-      weights are not on this computer; there is Mistral 7B on Workers AI. So this table shows the steps and what each side
+      The two sides are different models. Here is a tiny model with Mistral's layout and random weights, because Run here does
+      not load Mistral 7B, even when its files are downloaded; there is Mistral 7B on Workers AI. So this table shows the steps and what each side
       reports, not whether the adapter works or how good its replies are.
     </p>
     <TableScroll label="Here and there, side by side">
       <table className="data-table">
         <caption className="visually-hidden">Here and there, side by side</caption>
-        <thead><tr><th scope="col">Row</th><th scope="col">Here (this computer, the tiny random-weight model)</th><th scope="col">There (Workers AI, Mistral 7B with your fine-tune)</th><th scope="col">Label</th></tr></thead>
+        <thead><tr><th scope="col">Row</th><th scope="col">Here (this computer, the tiny random-weight model)</th><th scope="col">{standIn ? "There (the lab's stand-in for Workers AI, not Cloudflare)" : "There (Workers AI, Mistral 7B with your fine-tune)"}</th><th scope="col">Label</th></tr></thead>
         <tbody>{rows.map(([name, a, b, label]) => <tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td><td>{label}</td></tr>)}</tbody>
       </table>
     </TableScroll>
     <p className="section__note">Three runs each way are not a benchmark. The lab cannot see inside Cloudflare: it compares only what comes back.</p>
-    {here ? <p className="run-elsewhere__band">Here: {here.model} {here.settings.decoding}.</p> : null}
+    {here ? <p className="run-elsewhere__band">
+      Here: {here.model} {here.settings.decoding.charAt(0).toUpperCase() + here.settings.decoding.slice(1)}.
+    </p> : null}
   </>;
 }
 
-function Compare({ report, deployed, secrets, rules }: {
-  report: ExportReport; deployed: DeployRecord | undefined; secrets: Secrets; rules: Rules;
+function Compare({ report, deployed, secrets, rules, standIn }: {
+  report: ExportReport; deployed: DeployRecord | undefined; secrets: Secrets; rules: Rules; standIn: boolean;
 }) {
   const [prompt, setPrompt] = useState(EXAMPLE_PROMPT);
   const [results, setResults] = useState<{ here: HereResult | null; there: ThereResult | null }>({ here: null, there: null });
@@ -377,7 +381,7 @@ function Compare({ report, deployed, secrets, rules }: {
     {here.isError ? <ErrorState error={here.error} /> : null}
     {there.isPending ? <Loading label="Running on Workers AI" /> : null}
     {there.isError ? <Failure error={there.error} /> : null}
-    <Comparison here={results.here} there={results.there} rules={rules} />
+    <Comparison here={results.here} there={results.there} rules={rules} standIn={standIn} />
   </div>;
 }
 
@@ -493,7 +497,7 @@ function Deploy({ reports, rules, secrets }: { reports: ExportReport[]; rules: R
           onForgotten={() => recordsHeading.current?.focus()} />)}
       </ul> : null}
     </div>
-    <Compare report={report} deployed={deployed} secrets={secrets} rules={rules} />
+    <Compare report={report} deployed={deployed} secrets={secrets} rules={rules} standIn={deploys.data?.stand_in ?? false} />
   </>;
 }
 

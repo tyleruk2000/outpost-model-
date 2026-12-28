@@ -35,7 +35,8 @@ RUNS = 3
 MAX_WIDTH = 512
 MAX_LAYERS = 8
 TINY = ("A tiny model with Mistral's layout and random weights, sized from the adapter, with the prompt's bytes as its "
-        "tokens: not Mistral, and not a language model, so its reply means nothing. Mistral 7B's weights are not on this machine.")
+        "tokens: not Mistral, and not a language model, so its reply means nothing. Run here does not load Mistral 7B, even when "
+        "its files are downloaded.")
 
 
 def _refuse(message):
@@ -70,7 +71,7 @@ def _sizes(layers):
     if sorted(layers) != list(range(len(layers))) or len(layers) > MAX_LAYERS or width > MAX_WIDTH \
             or width % HEAD_DIM or value % HEAD_DIM or (width // HEAD_DIM) % (value // HEAD_DIM):
         raise _refuse("This adapter is for a model larger than the tiny stand-in; running it here needs the real base "
-                      "model, whose weights are not on this machine.")
+                      "model, and Run here does not load Mistral 7B, even when its files are downloaded.")
     return width, value
 
 

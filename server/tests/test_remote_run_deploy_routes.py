@@ -266,6 +266,22 @@ def test_run_here_uses_the_exported_files_on_the_tiny_model_and_sends_nothing(la
     # the stand-in's random weights give different numbers on another machine.
     assert len({run["text"] for run in body["runs"]}) == 1
     assert "not Mistral" in body["model"]
+    # Since phase 4 Mistral's files can be on this machine, so the reason is what Run here does,
+    # not what the disk holds (state review, 28 December 2026).
+    assert "Run here does not load Mistral 7B, even when its files are downloaded" in body["model"]
+    assert "not on this machine" not in body["model"]
+
+
+def test_run_here_refuses_an_adapter_larger_than_the_tiny_model_for_what_it_does_not_load():
+    import torch
+
+    from modellab.errors import LabError
+    from modellab.remote_run import run_here
+    # A real Mistral adapter's first layer: 4,096 wide, 1,024 value outputs.
+    with pytest.raises(LabError) as refused:
+        run_here._sizes({0: {("q_proj", "A"): torch.zeros(8, 4096), ("v_proj", "B"): torch.zeros(1024, 8)}})
+    assert "Run here does not load Mistral 7B" in refused.value.message
+    assert "not on this machine" not in refused.value.message
 
 
 def test_the_adapter_changes_what_the_tiny_model_says(lab):
