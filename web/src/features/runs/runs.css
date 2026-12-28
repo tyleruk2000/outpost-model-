@@ -615,6 +615,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4);
+  container: run-item / inline-size;
 }
 
 .run-item + .run-item {
@@ -663,6 +664,29 @@
   flex-wrap: wrap;
   row-gap: var(--space-1);
   max-inline-size: 100%;
+}
+
+/* With larger text the terms' column took its longest term's full width ("Last validation
+   loss") and pushed the values past a phone's edge. Below 20rem, which grows with the
+   reader's text size, each value goes under its term instead and the step count may wrap.
+   With the end-to-end suite's wider text the longest term and the step count "12,345 /
+   100,000" need about 19.7rem side by side; at 16rem a 390 px phone at 1.25 times the text
+   size kept two columns and the step count reached 424 px. A 390 px phone's item is
+   21.25rem wide at the normal text size, so it keeps its two columns. */
+@container run-item (max-width: 20rem) {
+  .run-item__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run-item__facts > div {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .run-item__facts .progress {
+    white-space: normal;
+  }
 }
 
 .delete-run__why {

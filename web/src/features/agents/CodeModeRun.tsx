@@ -24,14 +24,14 @@ function Program({ step }: { step: ProgramStep }) {
   </div>;
 }
 
-export function CodeModeRun({ record, step, tools, reply, finished }: {
-  record: McpRecord; step: ProgramStep; tools: McpToolStep[]; reply: string | undefined; finished: boolean;
+export function CodeModeRun({ id, record, step, tools, reply, finished }: {
+  id?: string; record: McpRecord; step: ProgramStep; tools: McpToolStep[]; reply: string | undefined; finished: boolean;
 }) {
   // A step still "running" in a run that has ended did not finish (a failure in the lab's own code): never a spinner.
   const state: ProgramState = step.state === "running" && finished ? "error" : step.state;
   const unfinished = step.state === "running" && finished;
   const heading = step.state === "no_program" ? `Model call ${step.call}: no program` : `Program, round ${step.round} (from model call ${step.call})`;
-  return <li className="ag-step mcp-round">
+  return <li id={id} tabIndex={id ? -1 : undefined} className="ag-step mcp-round">
     <div className="ag-step__head">
       <span className="ag-step__tag">{heading}</span>
       <span className={`ag-verdict ag-verdict--${unfinished ? "danger" : programTone[state]}`}>

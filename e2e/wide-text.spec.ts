@@ -320,6 +320,56 @@ test("keeps the Workflows tab and its durable steps lesson within 390 px when te
   expect(wide).toEqual([]);
 });
 
+test("keeps the MCP tab's pair of flows within 390 px when text is wider", async ({ page, baseURL }) => {
+  // Two batches of both methods made by the server against the scripted fake (server/tests/test_agents_mcp_flow_fixture.py).
+  const flows = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFlowFixture.json", import.meta.url), "utf-8"));
+  // A tool with a long one-word name, in the flow and in the list's Discover row (a copy of a saved run, renamed).
+  const long = { ...JSON.parse(JSON.stringify(flows.refusals.tool_loop).replaceAll("get_run", "get_training_run_with_every_measurement_recorded")), id: "long-tool-name-run" };
+  const saved = [...Object.values(flows.both), ...Object.values(flows.refusals), long] as { id: string }[];
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.route(url => url.pathname.startsWith("/api/agents"), async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/agents") {
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), runs: flows.summaries, runs_total: flows.summaries.length } });
+    }
+    const record = saved.find(r => path === `/api/agents/runs/${r.id}`);
+    return record ? route.fulfill({ json: record }) : route.fallback();
+  });
+  await page.goto(`/agents/mcp?run=${flows.both.code_mode.id}`);
+  await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Tool\. The program’s tool calls\./ })).toBeVisible();
+  await check("/agents/mcp, the pair on best-run");
+  await page.goto(`/agents/mcp?run=${flows.refusals.tool_loop.id}`);
+  await expect(page.getByRole("group", { name: "Code mode", exact: true }).getByRole("button", { name: /^Code\. Program, round 1\. Failed\./ })).toBeVisible();
+  await check("/agents/mcp, the pair with refusals");
+  await page.goto(`/agents/mcp?run=${long.id}`);
+  await expect(page.getByRole("button", { name: /^Tool\. get_training_run_with_every_measurement_recorded\(/ }).first()).toBeVisible();
+  for (const size of ["100%", "200%"]) {
+    const tag = await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+    await check(`/agents/mcp, a long tool name at ${size}`);
+    await tag.evaluate(node => node.remove());
+  }
+  expect(wide).toEqual([]);
+});
+
+test("keeps a dataset build's flow within 390 px when text is wider", async ({ page }) => {
+  // Builds the lab's own code made in the background (server/tests/test_dataset_build_flow_fixture.py).
+  const builds = JSON.parse(readFileSync(new URL("../web/src/features/datasets/buildFlowFixture.json", import.meta.url), "utf-8"));
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.route("**/api/events", route => route.fulfill({ status: 200, contentType: "text/event-stream", body: "retry: 600000\n\n" }));
+  for (const [name, d] of [["going now", builds.live[1]], ["finished", builds.live[3]], ["refused", builds.failed], ["cancelled", builds.cancelled]] as [string, { id: string }][]) {
+    await page.route(url => url.pathname === `/api/datasets/${d.id}`, route => route.fulfill({ json: d }));
+    await page.goto(`/datasets/${d.id}${name === "finished" ? "?view=report" : ""}`);
+    await expect(page.getByRole("group", { name: /^The stages of this build: / }).getByRole("button", { name: /^Code\. Save records\./ })).toBeVisible();
+    await check(`/datasets/${d.id}, a build ${name}`);
+  }
+  expect(wide).toEqual([]);
+});
+
 test("keeps the Browser agent tab within 390 px when text is wider", async ({ page, baseURL }) => {
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });

@@ -4,7 +4,7 @@
  * bytes; in code mode each program round (`CodeModeRun`); then the end, the answer and
  * the code's check. Choosing a model call opens its context (`ContextInspector`).
  */
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { SummaryStrip } from "../../components/SummaryStrip";
 import { formatCount } from "../../components/format";
 import type { Call, RunRecord } from "./api";
@@ -13,12 +13,13 @@ import { ContextInspector } from "./ContextInspector";
 import { isProgram, isTool, type McpOverview, type McpRecord } from "./mcpApi";
 import { SavedExchange } from "./McpExchange";
 import { McpToolRow } from "./McpToolRow";
+import { mcpRowId } from "./McpRunFlow";
 import { count, endWord, ms } from "./shared";
 
-function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean; onInspect: (n: number) => void }) {
+function CallRow({ id, call, selected, onInspect }: { id: string; call: Call; selected: boolean; onInspect: (n: number) => void }) {
   const asked = call.reply?.tool_calls?.length ?? 0;
   const text = call.reply?.content?.trim();
-  return <li className="ag-step ag-step--call selectable-card" aria-current={selected ? "step" : undefined}>
+  return <li id={id} tabIndex={-1} className="ag-step ag-step--call selectable-card" aria-current={selected ? "step" : undefined}>
     <div className="ag-step__head">
       <span className="ag-step__tag">Model call {call.n}</span>
       <span className="ag-step__meta">read {count(call.usage?.prompt_eval_count)} tokens, wrote {count(call.usage?.eval_count)} (Ollama’s counts) · {ms(call.wall_ms)}
@@ -35,7 +36,9 @@ function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean;
 
 const sourceWords = (record: McpRecord) => record.settings.source === "lab" ? "this lab’s records" : "the practice records";
 
-export function McpRun({ record, overview, callN, onInspect }: { record: McpRecord; overview: McpOverview; callN?: number; onInspect: (n: number) => void }) {
+/** `flow` is the run drawn as a process flow, put above the list of steps. */
+export function McpRun({ record, overview, callN, onInspect, flow }: { record: McpRecord; overview: McpOverview; callN?: number; onInspect: (n: number) => void;
+  flow?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [record.id]);
   const calls = new Map(record.calls.map(c => [c.n, c]));
@@ -61,8 +64,9 @@ export function McpRun({ record, overview, callN, onInspect }: { record: McpReco
       the lab’s own process with no network.{record.holds_lab_records ? " This run holds what this lab’s MCP server sent of your records (counts, settings, losses and public dataset names), saved in its folder." : ""}</p>
     {record.state === "failed" && <p className="note">This run failed in the lab’s own code{record.error ? `: ${[record.error.message, record.error.hint].filter(Boolean).join(" ")}` : "."} What happened
       before the failure is kept below.</p>}
-    <ol className="ag-steps">
-      {listing && <li className="ag-step">
+    {flow}
+    <ol className="ag-steps" aria-label="Every step, in order">
+      {listing && <li id={mcpRowId(record.id, "discover")} tabIndex={-1} className="ag-step">
         <div className="ag-step__head"><span className="ag-step__tag">Discover</span> The client asked the server for its tools
           {record.mcp?.tools.length ? `: it listed ${record.mcp.tools.join(", ")}` : ""}.</div>
         <SavedExchange runId={record.id} entry={listing} />
@@ -70,18 +74,18 @@ export function McpRun({ record, overview, callN, onInspect }: { record: McpReco
       {record.steps.map((step, i) => {
         if (step.kind === "model_call") {
           const call = calls.get(step.call);
-          return call ? <CallRow key={i} call={call} selected={callN === call.n} onInspect={onInspect} /> : null;
+          return call ? <CallRow key={i} id={mcpRowId(record.id, i)} call={call} selected={callN === call.n} onInspect={onInspect} /> : null;
         }
         if (isProgram(step)) {
           const tools = record.steps.filter(isTool).filter(s => s.source === "program" && s.round === step.round && step.round != null);
-          return <CodeModeRun key={i} record={record} step={step} tools={tools} reply={calls.get(step.call)?.reply?.content} finished={finished} />;
+          return <CodeModeRun key={i} id={mcpRowId(record.id, i)} record={record} step={step} tools={tools} reply={calls.get(step.call)?.reply?.content} finished={finished} />;
         }
-        if (isTool(step)) return step.source === "program" ? null : <McpToolRow key={i} record={record} step={step} />;
-        if (step.kind === "parse_error") return <li key={i} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Unreadable reply</span>
+        if (isTool(step)) return step.source === "program" ? null : <McpToolRow key={i} id={mcpRowId(record.id, i)} record={record} step={step} />;
+        if (step.kind === "parse_error") return <li key={i} id={mcpRowId(record.id, i)} tabIndex={-1} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Unreadable reply</span>
           <span className="ag-verdict ag-verdict--danger">{step.error}</span></div></li>;
         return null;
       })}
-      <li className="ag-step ag-step--end">
+      <li id={mcpRowId(record.id, "end")} tabIndex={-1} className="ag-step ag-step--end">
         <div className="ag-step__head"><span className="ag-step__tag">End</span>
           {record.state === "running" ? "Still running" : record.ended ? endWord[record.ended] : record.state === "failed" ? "Failed" : record.state}
           {record.ended_detail && record.ended !== "answer" ? ` · ${record.ended_detail}` : ""}</div>

@@ -849,8 +849,99 @@ against a stand-in Ollama).
      `flowFits`, and a run going now served poll by poll (the first box keeps its place and
      focus).
 4. **MCP pair, and lanes.** The two lanes for one task; Vitest; one end-to-end step.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/mcpFlow.ts` (`mcpFlow`, `partnerOf`, `mcpPair`) and its test;
+     `McpRunFlow.tsx` (the flow, its partner and each box's detail). Section 6 draws it above
+     the list of steps (`McpRun`, which stays the full account; its rows now have ids and the
+     list is named "Every step, in order"); section 5 draws the run going now under the batch's
+     progress, whose short list of live steps stays. No change to `components/processFlow/`.
+   - *The pair.* The opened run's partner is a saved run by the other method with the same
+     task, model, server, settings and seed, not running: one from the same batch first (a
+     batch of both runs each seed by both), else the newest; what the run list does not hold is
+     checked on the partner's record (`partnerDiffers`: the model's digest, the question, the tools
+     listed, the server's version), and a partner that differs is named and not drawn (review).
+     A drawn pair says what it was matched on and that one pair's times do not show which method
+     is faster; a partner from another batch, that its times depend on the computer's load then. Lanes are tool calls first, code mode
+     second; only "List the server's tools" shares an id, so both lanes start on the same row
+     and the one with fewer round trips ends sooner. A sentence above says whether the two are
+     from one batch, or that no partner exists yet ("run Both"). Each lane's total: model calls,
+     MCP tool calls and the run's time, from `totals`. No arrow between lanes: no step of one
+     run feeds a step of the other, so `across` is not used.
+   - *Boxes.* The `tools/list` exchange (its time; the tools listed as its note); each model
+     call (`wall_ms`; its note what the reply did, "Wrote a program" in code mode); tool calls:
+     each tool request with the host's verdict and its `tools/call` exchange's time, those of
+     one reply side by side under the call (as the Patterns tab); code mode: each program round
+     (its state in the interpreter's words, its time) and then **one box for the tool calls the
+     program made**, with how many in its note ("5 calls: ..."; not `rounds`, whose "Ran 5 times"
+     read as one call run five times, review) and their exchanges' times added up (worked out),
+     the tools named in its note. A box per program call would put five boxes side by side in
+     the code-mode lane and make the pair scroll sideways at 1440 px; and they went to the
+     program, not to the model, which the arrow words say ("its tool calls", "only what it
+     printed", "how it ended"). A reply with no program is the program box, skipped. Then the
+     end and the check. A lane past 40 boxes is the component's table only (no folding).
+   - *Live.* The server already saves an MCP run when a call is sent (phase 3's `save_sent` is
+     set for every batch), so no server change. The live flow reads the record with `useRun`,
+     which polls while it runs and stops on its end, an error or unmount; while the code-mode
+     run of a batch of both goes, the batch's finished tool-calls run is beside it. Box ids are
+     a call's number or a step's place, which only grow; the selection is kept by id.
+   - *Fixture.* `server/tests/test_agents_mcp_flow_fixture.py` writes `mcpFlowFixture.json`
+     (`MODELLAB_WRITE_MCP_FLOW_FIXTURE`, described in `scripts/environment_variables.py`)
+     through the real routes against the fake Ollama: best-run by both methods in one batch,
+     read while each of its five calls was out, and loss-drop by both with a host refusal and
+     a refused program; with the run list and the methods. Its drift test compares each run's
+     calls, steps, exchanges, end and check.
+   - *Found by screenshots.* Figure labels "time, the tools/call exchange" made every tool box
+     two lines longer: now "time", the detail naming the exchange. A check's failure note read
+     "Failed. Failed the check": now "Did not pass" with the first reason; a program's error
+     note "Failed while running" likewise ("An error ended it while it ran"). At twice the text
+     size with wider text the list's check rule (`get_run(run_id=run-c)`, one long word) passed
+     390 px: it now wraps anywhere (`mcp.css`).
+   - *Tests.* `mcpFlow.test.ts` (8: every fixture run drawn, both methods' boxes and figures, the
+     refusals and every program ending, no note repeating its state word, live reads appending
+     without moving a box, the partner rule, the two lanes' shift); `McpTab.test.tsx` gains the
+     pair by keyboard with its link to the list, a run alone, and the run going now (focus and
+     selection kept); its older assertions now look in the list, since the flow repeats some
+     words. `e2e/agents-mcp.spec.ts` gains the pair and the refusals with `flowFits`, and a
+     code-mode run going now (the first box keeps its place and focus); `wide-text.spec.ts` the
+     two pairs.
 5. **Dataset build.** The live and recorded build flow; Vitest against a build report
    fixture; end-to-end on the built-in sample's build.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).** `buildStages.ts`
+   (the stage names and meanings, moved out of `BuildReport.tsx` so the table and the flow
+   share them, with `BUILD_STAGES` in the order `builds.py` runs them), `buildFlow.ts` (the
+   adapter) and `BuildStagesFlow.tsx`, drawn inside the build report under its last
+   observation, so it shows for a ready build in the "Build report" view and for a building,
+   failed or cancelled one under the actions. The LearningFlow, the stages table and every
+   other part of the report stay. A departure from the line above: `builds._record_stage`
+   writes the report into the dataset's record at the start of every stage and closes the
+   stage before it, so a stage that has finished has its measured time even during the build;
+   nothing is marked done "by the order the code runs them". Boxes: one for each recorded
+   stage, its figure the stage's end less its start (ms below a second, so a few ms is not
+   "0 s"); the stage under way is running with no figure and no note (the record's note says
+   once that a time is recorded when the next stage starts); stages not yet recorded come
+   from `BUILD_STAGES` (Spark's split only for the Spark processor), "Not started" while it
+   builds and "Not reached" after a failure or cancel, their arrows not taken. A failed stage
+   carries the server's error message; a cancelled one "Cancel was pressed while it ran"; an
+   interrupted one "The lab stopped while it ran; no end was recorded". Total: elapsed time
+   and the saved record files' size. No end box. A dataset with no report draws nothing; its report's words say there are no stage
+   times to draw (review).
+   Live: only while the dataset is building, the page listens to `dataset.progress` for that
+   dataset and reads the dataset again when the event's stage changes (progress within one
+   stage reads nothing); the ready and failed events already read it. Ids are the stage
+   names, so a read moves no box. Fixture: `buildFlowFixture.json`, written by
+   `server/tests/test_dataset_build_flow_fixture.py` (`MODELLAB_WRITE_BUILD_FLOW_FIXTURE=1`)
+   from real background builds with the reader in a child process: one read through the
+   route at each stage's start, one refused by its reader, one cancelled; its drift test
+   compares stages, outcomes and errors. Found by screenshots: times under a second read
+   "0 s" (now ms), and the running note repeated the record's note (dropped); at twice the
+   text size with wider text the failed state's error code (`fixture_reader_failed`) passed
+   390 px (`datasets.css` now wraps it). Tests: `buildFlow.test.ts` (7), three in
+   `BuildReport.test.tsx` (finished with the table kept, refused, a build going now with focus
+   and places kept), a flow step in the real build's e2e test plus a live build served from
+   the fixture, and a `wide-text.spec.ts` entry for the four states. No change to
+   `components/processFlow/`.
 6. **Knowledge search.** Read whether the two encodings run in sequence and say it; the
    flow under the receipt; Vitest; end-to-end on the stand-in encoder's search if the
    suite has one, otherwise skipped with the reason.
