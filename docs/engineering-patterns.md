@@ -141,7 +141,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Where: Teach a small model (`/distil`).
 - Needs: Ollama with qwen3:1.7b, for a new set. The recorded run, saved sets and students open without it.
 - Measures: Lines in and out of each cleaning step with the reason for each removal, the lines removed as close to a held-back query, and the time each call took.
-- In the lab: One local teacher, seven labels, a few thousand lines in about 20 minutes on this computer. See [Distillation](concepts/distillation.md).
+- In the lab: One local teacher, seven labels, 3,236 lines written and 1,923 labelled in about 22 minutes on the owner’s Mac. See [Distillation](concepts/distillation.md).
 
 ### Distillation
 
