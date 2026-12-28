@@ -58,6 +58,7 @@ export const navItems: NavItem[] = [
   { path: "/embeddings", label: "Embeddings", group: "build", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
   { path: "/knowledge", label: "Knowledge-base lab", group: "build", utility: true, relatedPaths: ["/knowledge/*"] },
   { path: "/agents", label: "Agents lab", group: "build", utility: true, relatedPaths: ["/agents/*"] },
+  { path: "/edge", label: "Speed, size and quality", group: "build", utility: true },
   { path: "/recorder", label: "Outpost recorder", group: "build", utility: true, accent: "recorder" },
   { path: "/coding-laboratory", label: "Coding laboratory", group: "practise", utility: true },
   { path: "/map", label: "Map", group: "practise", utility: true },

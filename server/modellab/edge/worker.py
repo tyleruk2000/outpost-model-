@@ -259,6 +259,7 @@ def _build(variant_raw: bytes, variant_id: str, config: GPTConfig, engine, devic
     return model
 
 
+# [excerpt: edge_ladder]
 def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[float, float], at_imports: int | None,
             at_receiving: int | None = None) -> dict:
     """The cold-start ladder of one variant in this new process, then its warm replies.
@@ -331,6 +332,7 @@ def _timing(request: dict, variant_raw: bytes, origin: float, received: tuple[fl
                        else None,
                        "max_rss": peak, "mps": mps},
             "threads": torch.get_num_threads(), "torch": torch.__version__}
+# [/excerpt: edge_ladder]
 
 
 def _run(ready: _Clock | None = None, at_imports: int | None = None) -> bytes:

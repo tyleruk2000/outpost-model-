@@ -23,6 +23,8 @@ export interface TranscriptProps {
   historical?: boolean;
   /** Ask for the last reply again; null while a reply is being written. */
   onRetry: (() => void) | null;
+  /** The run open, for the speed panel's link to Speed, size and quality; none on a saved chat. */
+  benchRun?: string;
 }
 
 function tokens(count: number): string {
@@ -77,7 +79,7 @@ export function announcement(turns: Turn[]): string {
   return isIncomplete(last.reply) ? `Model (incomplete): ${said}` : `Model: ${said}`;
 }
 
-export function Transcript({ turns, plain, selection, onSelect, onRetry, onExplain, onContinue, historical = false }: TranscriptProps) {
+export function Transcript({ turns, plain, selection, onSelect, onRetry, onExplain, onContinue, historical = false, benchRun }: TranscriptProps) {
   // One explanation for every reply's token strip, drawn once above the conversation.
   const choose = useExplained("chat.reply.token");
   const strips = !plain && turns.some((turn) => turn.role === "model" && turn.reply.steps.length > 0);
@@ -145,7 +147,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                 {!historical && (reply.measureRequested || reply.measurement) &&
                   <InferenceMeasurements value={reply.measurement} running={reply.status === "streaming"} />}
                 {reply.steps.length > 0 &&
-                  <GenerationSpeedPanel steps={reply.steps} measurement={reply.measurement} running={reply.status === "streaming"} />}
+                  <GenerationSpeedPanel steps={reply.steps} measurement={reply.measurement} running={reply.status === "streaming"} benchRun={benchRun} />}
                 <div className="chat-turn__meta">
                   <span>
                     {summary(reply)}

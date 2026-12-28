@@ -135,6 +135,7 @@ export function ModelTree() {
           : <Explained id="modelTree.trees.tree">{control => <label className="tree-picker">Saved tree<select {...control} value={chosen.id} onChange={e => choose({ tree: e.target.value })}>
             {trees.data.map(t => <option key={t.id} value={t.id}>{t.made_at.replace("T", " ").slice(0, 16)} · fine-tune {t.fine_tune_run} · rank {t.rank}{t.private ? " · private" : ""}</option>)}
           </select></label>}</Explained>}
+        {chosen && <p>The tree’s 8-bit and 4-bit copies save file space but compute at 32 bits. To time the fine-tune itself in six number formats, from a cold start, open <Link to={`/edge?run=${encodeURIComponent(chosen.fine_tune_run)}`}>Speed, size and quality</Link> with it chosen.</p>}
         {chosen && <ConfirmDeletion key={chosen.id} label="Delete this tree" title="Delete this model tree?"
           load={serverDeletion("model-tree", chosen.id).load} confirm={serverDeletion("model-tree", chosen.id).confirm}
           keeps={<p>The fine-tune it was grown from is kept, with its own saves.</p>}

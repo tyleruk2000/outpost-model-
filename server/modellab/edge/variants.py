@@ -138,6 +138,7 @@ def dynamic_numbers_bytes(config: GPTConfig) -> int:
     return total
 
 
+# [excerpt: edge_variants]
 def stored_tensors(model: GPT, variant_id: str) -> dict[str, np.ndarray]:
     """What `variant_id`'s safetensors file holds for `model`: each learned tensor once, by name."""
     tensors = {}
@@ -170,6 +171,7 @@ def dynamic_model(model: GPT, chosen_engine: str) -> tuple[nn.Module, str | None
     notes = [str(warning.message).splitlines()[0].strip() for warning in caught
              if issubclass(warning.category, (DeprecationWarning, UserWarning, FutureWarning))]
     return quantised.eval(), (notes[0] if notes else None)
+# [/excerpt: edge_variants]
 
 
 def make_file(model: GPT, variant_id: str, metadata: dict[str, str], *, chosen_engine: str | None = None

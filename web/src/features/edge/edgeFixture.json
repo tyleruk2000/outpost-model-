@@ -1,0 +1,3070 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_edge_fixture.py) through its real routes: a bench of two tiny GPTs trained in the tests on the built-in sample with the character tokeniser (30 updates, and 6 updates at a shorter context), with 2 new processes and 2 warm replies per variant instead of the lab's 3 and 5, to keep the test short. Every size, time, memory figure and loss is what the code measured on the machine that made this file, under whatever else it was doing; none is a figure about a real model. The Ollama model list and reply come from the tests' fake Ollama, written by hand: no Ollama ran. Remake it with MODELLAB_WRITE_EDGE_FIXTURE=1.",
+ "ollama": "the tests' fake, written by hand",
+ "real_model": false,
+ "overview": {
+  "devices": [
+   "cpu",
+   "mps"
+  ],
+  "default_device": "cpu",
+  "threads": [
+   1,
+   4
+  ],
+  "default_threads": 1,
+  "cpu_count": 12,
+  "engines": {
+   "supported": [
+    "qnnpack"
+   ],
+   "chosen": "qnnpack"
+  },
+  "variants": [
+   {
+    "id": "f32",
+    "label": "32-bit (as trained)",
+    "stores": "32-bit floats",
+    "computes_in": "32-bit floats",
+    "deprecated": false,
+    "available": true,
+    "reason": null
+   },
+   {
+    "id": "f16",
+    "label": "16-bit (F16)",
+    "stores": "16-bit floats",
+    "computes_in": "16-bit floats",
+    "deprecated": false,
+    "available": true,
+    "reason": null
+   },
+   {
+    "id": "bf16",
+    "label": "16-bit brain float (BF16)",
+    "stores": "16-bit brain floats",
+    "computes_in": "16-bit brain floats",
+    "deprecated": false,
+    "available": true,
+    "reason": null
+   },
+   {
+    "id": "int8-storage",
+    "label": "8-bit storage",
+    "stores": "8-bit codes, a scale and zero point per row",
+    "computes_in": "32-bit floats (turned back before running)",
+    "deprecated": false,
+    "available": true,
+    "reason": null
+   },
+   {
+    "id": "int4-storage",
+    "label": "4-bit storage",
+    "stores": "4-bit codes, two to a byte, a scale and zero point per row",
+    "computes_in": "32-bit floats (turned back before running)",
+    "deprecated": false,
+    "available": true,
+    "reason": null
+   },
+   {
+    "id": "int8-dynamic",
+    "label": "8-bit compute (PyTorch dynamic quantisation, deprecated)",
+    "stores": "PyTorch's packed 8-bit weights",
+    "computes_in": "8-bit matrix products; everything else 32-bit floats",
+    "deprecated": true,
+    "available": true,
+    "reason": null
+   }
+  ],
+  "limits": {
+   "max_runs": 3,
+   "max_new_tokens": 64,
+   "max_prompt_characters": 2000,
+   "repetitions": 2,
+   "warm_replies": 2,
+   "max_weight_bytes": 33554432,
+   "max_benches": 20,
+   "max_bytes": 1073741824,
+   "startup_seconds": 120,
+   "quality_max_seconds": 1800.0,
+   "timing_max_seconds": 900.0
+  },
+  "kept": {
+   "benches": 0,
+   "unfinished": 0,
+   "bytes": 0,
+   "max_benches": 20,
+   "max_bytes": 1073741824
+  },
+  "busy": {
+   "bench": false,
+   "excluded": null
+  },
+  "runs": [
+   {
+    "run_id": "b3bc73cc6580",
+    "status": "finished",
+    "steps": [
+     6
+    ],
+    "last_step": 6,
+    "private": false,
+    "dataset_id": "311de0861b44",
+    "tokeniser_id": "e8010353c398",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 32,
+    "block_size": 32,
+    "vocab_size": 57,
+    "f32_bytes": 113280
+   },
+   {
+    "run_id": "fd6b9d760d06",
+    "status": "finished",
+    "steps": [
+     30
+    ],
+    "last_step": 30,
+    "private": false,
+    "dataset_id": "311de0861b44",
+    "tokeniser_id": "e8010353c398",
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 64,
+    "vocab_size": 57,
+    "f32_bytes": 431360
+   }
+  ]
+ },
+ "plan": {
+  "runs": [
+   {
+    "run_id": "fd6b9d760d06",
+    "files": [
+     {
+      "id": "f32",
+      "available": true,
+      "worked_out_bytes": 431360,
+      "at_most_bytes": 496904
+     },
+     {
+      "id": "f16",
+      "available": true,
+      "worked_out_bytes": 215680,
+      "at_most_bytes": 281224
+     },
+     {
+      "id": "bf16",
+      "available": true,
+      "worked_out_bytes": 215680,
+      "at_most_bytes": 281224
+     },
+     {
+      "id": "int8-storage",
+      "available": true,
+      "worked_out_bytes": 119581,
+      "at_most_bytes": 185125
+     },
+     {
+      "id": "int4-storage",
+      "available": true,
+      "worked_out_bytes": 66557,
+      "at_most_bytes": 132101
+     },
+     {
+      "id": "int8-dynamic",
+      "available": true,
+      "worked_out_bytes": null,
+      "at_most_bytes": 271168
+     }
+    ]
+   },
+   {
+    "run_id": "b3bc73cc6580",
+    "files": [
+     {
+      "id": "f32",
+      "available": true,
+      "worked_out_bytes": 113280,
+      "at_most_bytes": 178824
+     }
+    ]
+   }
+  ],
+  "at_most_bytes": 1826570,
+  "kept": {
+   "benches": 0,
+   "unfinished": 0,
+   "bytes": 0,
+   "max_benches": 20,
+   "max_bytes": 1073741824
+  },
+  "free_disk_bytes": 61034389504,
+  "disk_reserve_bytes": 268435456,
+  "fits": true,
+  "reason": null
+ },
+ "job_running": {
+  "elapsed_seconds": 0.02138945832848549,
+  "state": "running",
+  "stage": "opening",
+  "done": 0,
+  "total": 0
+ },
+ "job_completed": {
+  "elapsed_seconds": 45.85796516621485,
+  "state": "completed",
+  "stage": "saving",
+  "done": 0,
+  "total": 0,
+  "bench_id": "8aa166a43a5b4bb1969884b02ba34cfc"
+ },
+ "bench": {
+  "version": 1,
+  "id": "8aa166a43a5b4bb1969884b02ba34cfc",
+  "made_at": "2026-12-28T00:49:51+00:00",
+  "runs": [
+   {
+    "run_id": "fd6b9d760d06",
+    "step": 30,
+    "private": false,
+    "architecture": {
+     "vocab_size": 57,
+     "n_layer": 2,
+     "n_head": 2,
+     "n_embd": 64,
+     "block_size": 64,
+     "use_position": true,
+     "use_causal_mask": true,
+     "use_residual": true,
+     "use_layer_norm": true,
+     "use_mlp": true,
+     "tie_weights": true
+    },
+    "parameters": 107840,
+    "dataset_id": "311de0861b44",
+    "tokeniser_id": "e8010353c398",
+    "original_kind": "checkpoint",
+    "original_file_bytes": 1335389,
+    "variants": [
+     {
+      "id": "f32",
+      "file": "f32.safetensors",
+      "file_bytes": 433800,
+      "worked_out_bytes": 431360,
+      "at_most_bytes": 496904
+     },
+     {
+      "id": "f16",
+      "file": "f16.safetensors",
+      "file_bytes": 218112,
+      "worked_out_bytes": 215680,
+      "at_most_bytes": 281224
+     },
+     {
+      "id": "bf16",
+      "file": "bf16.safetensors",
+      "file_bytes": 218144,
+      "worked_out_bytes": 215680,
+      "at_most_bytes": 281224
+     },
+     {
+      "id": "int8-storage",
+      "file": "int8-storage.safetensors",
+      "file_bytes": 123813,
+      "worked_out_bytes": 119581,
+      "at_most_bytes": 185125
+     },
+     {
+      "id": "int4-storage",
+      "file": "int4-storage.safetensors",
+      "file_bytes": 70757,
+      "worked_out_bytes": 66557,
+      "at_most_bytes": 132101
+     },
+     {
+      "id": "int8-dynamic",
+      "file": "int8-dynamic.pt",
+      "file_bytes": 156755,
+      "worked_out_bytes": null,
+      "at_most_bytes": 271168
+     }
+    ]
+   },
+   {
+    "run_id": "b3bc73cc6580",
+    "step": 6,
+    "private": false,
+    "architecture": {
+     "vocab_size": 57,
+     "n_layer": 2,
+     "n_head": 2,
+     "n_embd": 32,
+     "block_size": 32,
+     "use_position": true,
+     "use_causal_mask": true,
+     "use_residual": true,
+     "use_layer_norm": true,
+     "use_mlp": true,
+     "tie_weights": true
+    },
+    "parameters": 28320,
+    "dataset_id": "311de0861b44",
+    "tokeniser_id": "e8010353c398",
+    "original_kind": "checkpoint",
+    "original_file_bytes": 381149,
+    "variants": [
+     {
+      "id": "f32",
+      "file": "run-2-f32.safetensors",
+      "file_bytes": 115688,
+      "worked_out_bytes": 113280,
+      "at_most_bytes": 178824
+     }
+    ]
+   }
+  ],
+  "settings": {
+   "device": "cpu",
+   "threads": 1,
+   "prompt_ids": [
+    31,
+    52,
+    35,
+    49,
+    2,
+    46,
+    45,
+    53,
+    35,
+    48,
+    2,
+    31,
+    44,
+    34,
+    2,
+    49,
+    50,
+    45,
+    46,
+    49,
+    2,
+    50,
+    38,
+    35,
+    2,
+    44,
+    35,
+    53,
+    49,
+    2,
+    36,
+    48
+   ],
+   "prompt_source": "held-back text",
+   "max_new_tokens": 64,
+   "temperature": 0,
+   "evaluation_batches": 20,
+   "quality_device": "cpu",
+   "repetitions": 2,
+   "warm_replies": 2
+  },
+  "conditions": {
+   "load_before": [
+    51.02,
+    48.29,
+    41.76
+   ],
+   "load_after": [
+    50.18,
+    48.42,
+    42.14
+   ],
+   "python": "3.15.2",
+   "torch": "2.15.0",
+   "machine": "arm64",
+   "platform": "darwin",
+   "engine": "qnnpack",
+   "cpu_count": 12,
+   "overlap": {
+    "training": false,
+    "knowledge": false
+   }
+  },
+  "variants": [
+   {
+    "id": "f32",
+    "label": "32-bit (as trained)",
+    "stores": "32-bit floats",
+    "computes_in": "32-bit floats",
+    "deprecated": false,
+    "worked_out_bytes": 431360,
+    "available": true,
+    "file": "f32.safetensors",
+    "file_bytes": 433800,
+    "at_most_bytes": 496904,
+    "engine": null,
+    "note": null,
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 63.31562676224,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 0.460249837487936,
+       "new_process_ms": 2007.7392496168613,
+       "bytes_received_ms": 14.91920929402113,
+       "model_built_ms": 19.555999897420406,
+       "first_token_ms": 3.647791687399149,
+       "rebuilt_ms": 14.131124597042799,
+       "first_token_again_ms": 0.8527920581400394,
+       "rebuild_and_first_token_ms": 14.999500010162592,
+       "loaded_process_ms": {
+        "value": 15.459749847650528,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.31500000000006523,
+        "model_built_ms": 9.90599999999997,
+        "first_token_ms": 1.6480000000000938,
+        "rebuilt_ms": 6.4150000000000595,
+        "first_token_again_ms": 0.8639999999999759,
+        "rebuild_and_first_token_ms": 7.279000000000035
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 14.91920929402113,
+        "model_built_ms": 34.67420907691121,
+        "first_token_ms": 38.47637493163347,
+        "rebuilt_ms": 156.00137505680323,
+        "first_token_again_ms": 156.86275018379092,
+        "warm_replies_ms": 360.42158398777246
+       },
+       "warm": [
+        {
+         "first_token_ms": 11.07741566374898,
+         "tokens": 64,
+         "later_tokens_ms": 116.69562524184585,
+         "later_tokens_per_second": 539.8659964281921,
+         "cpu_ms": 51.734000000000165
+        },
+        {
+         "first_token_ms": 0.4913331940770149,
+         "tokens": 64,
+         "later_tokens_ms": 75.26037469506264,
+         "later_tokens_per_second": 837.0938924402277,
+         "cpu_ms": 46.26099999999988
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 238878720,
+        "rss_after_receiving_bytes": 239452160,
+        "rss_after_build_bytes": 241532928,
+        "model_added_bytes": 2080768,
+        "max_rss": {
+         "ru_maxrss": 248037376,
+         "unit": "bytes",
+         "bytes": 248037376
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.94,
+        48.21,
+        41.88
+       ],
+       "load_after": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.395915936678648,
+       "new_process_ms": 1468.4749580919743,
+       "bytes_received_ms": 2.3245830088853836,
+       "model_built_ms": 6.204625125974417,
+       "first_token_ms": 2.50025000423193,
+       "rebuilt_ms": 3.342957701534033,
+       "first_token_again_ms": 0.8200001902878284,
+       "rebuild_and_first_token_ms": 4.175208043307066,
+       "loaded_process_ms": {
+        "value": 4.571123979985714,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.14199999999997548,
+        "model_built_ms": 5.095999999999989,
+        "first_token_ms": 2.363000000000004,
+        "rebuilt_ms": 3.341999999999956,
+        "first_token_again_ms": 0.8299999999999974,
+        "rebuild_and_first_token_ms": 4.1719999999999535
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 2.3245830088853836,
+        "model_built_ms": 8.737499825656414,
+        "first_token_ms": 11.438750196248293,
+        "rebuilt_ms": 53.94912511110306,
+        "first_token_again_ms": 54.77654188871384,
+        "warm_replies_ms": 274.7400002554059
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.5184579640626907,
+         "tokens": 64,
+         "later_tokens_ms": 162.34679194167256,
+         "later_tokens_per_second": 388.05817624431063,
+         "cpu_ms": 59.13900000000005
+        },
+        {
+         "first_token_ms": 5.607416853308678,
+         "tokens": 64,
+         "later_tokens_ms": 51.45887518301606,
+         "later_tokens_per_second": 1224.2786064782285,
+         "cpu_ms": 29.005999999999865
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240517120,
+        "rss_after_receiving_bytes": 240664576,
+        "rss_after_build_bytes": 242794496,
+        "model_added_bytes": 2129920,
+        "max_rss": {
+         "ru_maxrss": 248872960,
+         "unit": "bytes",
+         "bytes": 248872960
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "load_after": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "f32",
+      "engine": null,
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   },
+   {
+    "id": "f16",
+    "label": "16-bit (F16)",
+    "stores": "16-bit floats",
+    "computes_in": "16-bit floats",
+    "deprecated": false,
+    "worked_out_bytes": 215680,
+    "available": true,
+    "file": "f16.safetensors",
+    "file_bytes": 218112,
+    "at_most_bytes": 281224,
+    "engine": null,
+    "note": null,
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 64.0038142976,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 0.5876249633729458,
+       "new_process_ms": 1380.8246250264347,
+       "bytes_received_ms": 3.260415978729725,
+       "model_built_ms": 6.950041279196739,
+       "first_token_ms": 1.2542079202830791,
+       "rebuilt_ms": 3.4231669269502163,
+       "first_token_again_ms": 0.8727088570594788,
+       "rebuild_and_first_token_ms": 4.307541996240616,
+       "loaded_process_ms": {
+        "value": 4.895166959613562,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.15799999999999148,
+        "model_built_ms": 6.284999999999985,
+        "first_token_ms": 1.2600000000000389,
+        "rebuilt_ms": 3.422999999999954,
+        "first_token_again_ms": 0.8820000000000494,
+        "rebuild_and_first_token_ms": 4.305000000000003
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 3.260415978729725,
+        "model_built_ms": 10.340665932744741,
+        "first_token_ms": 11.685749981552362,
+        "rebuilt_ms": 51.15804076194763,
+        "first_token_again_ms": 52.03829100355506,
+        "warm_replies_ms": 170.70733290165663
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.6339158862829208,
+         "tokens": 64,
+         "later_tokens_ms": 55.83625007420778,
+         "later_tokens_per_second": 1128.299266449151,
+         "cpu_ms": 46.56199999999999
+        },
+        {
+         "first_token_ms": 0.8427081629633904,
+         "tokens": 64,
+         "later_tokens_ms": 61.324791982769966,
+         "later_tokens_per_second": 1027.316978387806,
+         "cpu_ms": 46.811999999999856
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 241205248,
+        "rss_after_receiving_bytes": 241319936,
+        "rss_after_build_bytes": 243679232,
+        "model_added_bytes": 2359296,
+        "max_rss": {
+         "ru_maxrss": 248184832,
+         "unit": "bytes",
+         "bytes": 248184832
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "load_after": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.2542920410633087,
+       "new_process_ms": 1563.4050420485437,
+       "bytes_received_ms": 0.12008333578705788,
+       "model_built_ms": 17.714125104248524,
+       "first_token_ms": 1.2608342804014683,
+       "rebuilt_ms": 4.012083169072866,
+       "first_token_again_ms": 0.9469580836594105,
+       "rebuild_and_first_token_ms": 4.9727908335626125,
+       "loaded_process_ms": {
+        "value": 5.227082874625921,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.07899999999994023,
+        "model_built_ms": 4.991999999999996,
+        "first_token_ms": 1.266999999999907,
+        "rebuilt_ms": 3.52600000000014,
+        "first_token_again_ms": 0.9539999999998994,
+        "rebuild_and_first_token_ms": 4.4800000000000395
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 0.12008333578705788,
+        "model_built_ms": 17.944375053048134,
+        "first_token_ms": 19.344208296388388,
+        "rebuilt_ms": 92.42962533608079,
+        "first_token_again_ms": 93.38512504473329,
+        "warm_replies_ms": 235.2901673875749
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.6639580242335796,
+         "tokens": 64,
+         "later_tokens_ms": 72.308833245188,
+         "later_tokens_per_second": 871.2628481554502,
+         "cpu_ms": 57.924000000000085
+        },
+        {
+         "first_token_ms": 0.6165839731693268,
+         "tokens": 64,
+         "later_tokens_ms": 68.28379118815064,
+         "later_tokens_per_second": 922.6201255640366,
+         "cpu_ms": 40.33399999999987
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 238993408,
+        "rss_after_receiving_bytes": 239108096,
+        "rss_after_build_bytes": 241254400,
+        "model_added_bytes": 2146304,
+        "max_rss": {
+         "ru_maxrss": 246677504,
+         "unit": "bytes",
+         "bytes": 246677504
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.94,
+        48.24,
+        41.93
+       ],
+       "load_after": [
+        50.51,
+        48.39,
+        42.01
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "f16",
+      "engine": null,
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   },
+   {
+    "id": "bf16",
+    "label": "16-bit brain float (BF16)",
+    "stores": "16-bit brain floats",
+    "computes_in": "16-bit brain floats",
+    "deprecated": false,
+    "worked_out_bytes": 215680,
+    "available": true,
+    "file": "bf16.safetensors",
+    "file_bytes": 218144,
+    "at_most_bytes": 281224,
+    "engine": null,
+    "note": null,
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 64.1834144768,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 0.4876251332461834,
+       "new_process_ms": 1280.5920001119375,
+       "bytes_received_ms": 4.078500438481569,
+       "model_built_ms": 6.845416966825724,
+       "first_token_ms": 3.537457901984453,
+       "rebuilt_ms": 4.806832876056433,
+       "first_token_again_ms": 2.542333211749792,
+       "rebuild_and_first_token_ms": 7.369957864284515,
+       "loaded_process_ms": {
+        "value": 7.857582997530699,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.12499999999993072,
+        "model_built_ms": 5.716000000000054,
+        "first_token_ms": 3.4610000000000474,
+        "rebuilt_ms": 4.631000000000052,
+        "first_token_again_ms": 1.9719999999999738,
+        "rebuild_and_first_token_ms": 6.6030000000000255
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 4.078500438481569,
+        "model_built_ms": 11.058750096708536,
+        "first_token_ms": 14.783375430852175,
+        "rebuilt_ms": 69.85129229724407,
+        "first_token_again_ms": 72.40383420139551,
+        "warm_replies_ms": 348.19633420556784
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.8173747919499874,
+         "tokens": 64,
+         "later_tokens_ms": 71.12850015982985,
+         "later_tokens_per_second": 885.7209115675904,
+         "cpu_ms": 56.60200000000004
+        },
+        {
+         "first_token_ms": 19.010374788194895,
+         "tokens": 64,
+         "later_tokens_ms": 184.80462487787008,
+         "later_tokens_per_second": 340.90055939689904,
+         "cpu_ms": 75.55099999999993
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240123904,
+        "rss_after_receiving_bytes": 240238592,
+        "rss_after_build_bytes": 242565120,
+        "model_added_bytes": 2326528,
+        "max_rss": {
+         "ru_maxrss": 247070720,
+         "unit": "bytes",
+         "bytes": 247070720
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.51,
+        48.39,
+        42.01
+       ],
+       "load_after": [
+        50.51,
+        48.39,
+        42.01
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.13058306649327278,
+       "new_process_ms": 1810.8104160055518,
+       "bytes_received_ms": 10.83091739565134,
+       "model_built_ms": 12.603291776031256,
+       "first_token_ms": 1.45295774564147,
+       "rebuilt_ms": 17.944292165338993,
+       "first_token_again_ms": 4.812417086213827,
+       "rebuild_and_first_token_ms": 22.78083423152566,
+       "loaded_process_ms": {
+        "value": 22.911417298018932,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.17999999999995797,
+        "model_built_ms": 6.309000000000009,
+        "first_token_ms": 1.458999999999988,
+        "rebuilt_ms": 5.426999999999849,
+        "first_token_again_ms": 1.3880000000001669,
+        "rebuild_and_first_token_ms": 6.8150000000000155
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 10.83091739565134,
+        "model_built_ms": 23.694000206887722,
+        "first_token_ms": 25.26258397847414,
+        "rebuilt_ms": 163.04212529212236,
+        "first_token_again_ms": 167.8667920641601,
+        "warm_replies_ms": 428.31741739064455
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.8122501894831657,
+         "tokens": 64,
+         "later_tokens_ms": 76.79324969649315,
+         "later_tokens_per_second": 820.384607357969,
+         "cpu_ms": 52.93700000000001
+        },
+        {
+         "first_token_ms": 0.7476247847080231,
+         "tokens": 64,
+         "later_tokens_ms": 182.0620410144329,
+         "later_tokens_per_second": 346.0358878158775,
+         "cpu_ms": 58.566999999999815
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 239796224,
+        "rss_after_receiving_bytes": 239910912,
+        "rss_after_build_bytes": 242286592,
+        "model_added_bytes": 2375680,
+        "max_rss": {
+         "ru_maxrss": 247332864,
+         "unit": "bytes",
+         "bytes": 247332864
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.51,
+        48.39,
+        42.01
+       ],
+       "load_after": [
+        49.75,
+        48.26,
+        42.01
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "bf16",
+      "engine": null,
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   },
+   {
+    "id": "int8-storage",
+    "label": "8-bit storage",
+    "stores": "8-bit codes, a scale and zero point per row",
+    "computes_in": "32-bit floats (turned back before running)",
+    "deprecated": false,
+    "worked_out_bytes": 119581,
+    "available": true,
+    "file": "int8-storage.safetensors",
+    "file_bytes": 123813,
+    "at_most_bytes": 185125,
+    "engine": null,
+    "note": null,
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 63.29318991872,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 1.0268748737871647,
+       "new_process_ms": 1773.5342090018094,
+       "bytes_received_ms": 3.6096670664846897,
+       "model_built_ms": 5.246000364422798,
+       "first_token_ms": 1.2776250950992107,
+       "rebuilt_ms": 11.739625129848719,
+       "first_token_again_ms": 0.9692083112895489,
+       "rebuild_and_first_token_ms": 12.724500149488449,
+       "loaded_process_ms": {
+        "value": 13.751375023275614,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.0980000000000425,
+        "model_built_ms": 5.141000000000062,
+        "first_token_ms": 1.2839999999999518,
+        "rebuilt_ms": 3.649999999999931,
+        "first_token_again_ms": 0.9660000000000224,
+        "rebuild_and_first_token_ms": 4.6159999999999535
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 3.6096670664846897,
+        "model_built_ms": 9.021250065416098,
+        "first_token_ms": 10.341959074139595,
+        "rebuilt_ms": 117.02900007367134,
+        "first_token_again_ms": 118.00783406943083,
+        "warm_replies_ms": 225.0043749809265
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.5722083151340485,
+         "tokens": 64,
+         "later_tokens_ms": 62.038874719291925,
+         "later_tokens_per_second": 1015.4923068004842,
+         "cpu_ms": 37.11799999999998
+        },
+        {
+         "first_token_ms": 0.5109165795147419,
+         "tokens": 64,
+         "later_tokens_ms": 43.84070821106434,
+         "later_tokens_per_second": 1437.0205813440832,
+         "cpu_ms": 34.23200000000004
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240615424,
+        "rss_after_receiving_bytes": 240713728,
+        "rss_after_build_bytes": 242778112,
+        "model_added_bytes": 2064384,
+        "max_rss": {
+         "ru_maxrss": 249085952,
+         "unit": "bytes",
+         "bytes": 249085952
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.75,
+        48.26,
+        42.01
+       ],
+       "load_after": [
+        49.75,
+        48.26,
+        42.01
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.2670423127710819,
+       "new_process_ms": 1478.0020420439541,
+       "bytes_received_ms": 0.8149999193847179,
+       "model_built_ms": 4.887832794338465,
+       "first_token_ms": 1.2172907590866089,
+       "rebuilt_ms": 3.5922909155488014,
+       "first_token_again_ms": 0.8488339371979237,
+       "rebuild_and_first_token_ms": 4.454791080206633,
+       "loaded_process_ms": {
+        "value": 4.7218333929777145,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.16300000000002424,
+        "model_built_ms": 4.7639999999999905,
+        "first_token_ms": 1.2239999999998918,
+        "rebuilt_ms": 3.5919999999998176,
+        "first_token_again_ms": 0.8590000000001652,
+        "rebuild_and_first_token_ms": 4.450999999999983
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 0.8149999193847179,
+        "model_built_ms": 5.951916798949242,
+        "first_token_ms": 7.303124759346247,
+        "rebuilt_ms": 117.42279166355729,
+        "first_token_again_ms": 118.27962473034859,
+        "warm_replies_ms": 228.31729194149375
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.5303341895341873,
+         "tokens": 64,
+         "later_tokens_ms": 47.86445805802941,
+         "later_tokens_per_second": 1316.2167202148348,
+         "cpu_ms": 33.582
+        },
+        {
+         "first_token_ms": 0.5122502334415913,
+         "tokens": 64,
+         "later_tokens_ms": 61.098792124539614,
+         "later_tokens_per_second": 1031.1169469862039,
+         "cpu_ms": 39.78099999999984
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 239321088,
+        "rss_after_receiving_bytes": 239403008,
+        "rss_after_build_bytes": 241500160,
+        "model_added_bytes": 2097152,
+        "max_rss": {
+         "ru_maxrss": 247693312,
+         "unit": "bytes",
+         "bytes": 247693312
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        49.75,
+        48.26,
+        42.01
+       ],
+       "load_after": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "int8-storage",
+      "engine": null,
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   },
+   {
+    "id": "int4-storage",
+    "label": "4-bit storage",
+    "stores": "4-bit codes, two to a byte, a scale and zero point per row",
+    "computes_in": "32-bit floats (turned back before running)",
+    "deprecated": false,
+    "worked_out_bytes": 66557,
+    "available": true,
+    "file": "int4-storage.safetensors",
+    "file_bytes": 70757,
+    "at_most_bytes": 132101,
+    "engine": null,
+    "note": null,
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 63.3006345216,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 0.5632918328046799,
+       "new_process_ms": 1305.1963332109153,
+       "bytes_received_ms": 2.7836253866553307,
+       "model_built_ms": 15.044708270579576,
+       "first_token_ms": 1.2320000678300858,
+       "rebuilt_ms": 42.512166779488325,
+       "first_token_again_ms": 0.769458245486021,
+       "rebuild_and_first_token_ms": 43.29437483102083,
+       "loaded_process_ms": {
+        "value": 43.85766666382551,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.14700000000000824,
+        "model_built_ms": 10.190000000000033,
+        "first_token_ms": 1.23899999999999,
+        "rebuilt_ms": 3.9050000000000473,
+        "first_token_again_ms": 0.7800000000000029,
+        "rebuild_and_first_token_ms": 4.68500000000005
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 2.7836253866553307,
+        "model_built_ms": 18.112041987478733,
+        "first_token_ms": 19.48058418929577,
+        "rebuilt_ms": 98.88383420184255,
+        "first_token_again_ms": 99.66066712513566,
+        "warm_replies_ms": 197.8921671397984
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.507875345647335,
+         "tokens": 64,
+         "later_tokens_ms": 72.61966681107879,
+         "later_tokens_per_second": 867.5335865130792,
+         "cpu_ms": 30.275999999999968
+        },
+        {
+         "first_token_ms": 0.4819170571863651,
+         "tokens": 64,
+         "later_tokens_ms": 24.59345804527402,
+         "later_tokens_per_second": 2561.6568391489923,
+         "cpu_ms": 25.090000000000057
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240795648,
+        "rss_after_receiving_bytes": 240959488,
+        "rss_after_build_bytes": 243367936,
+        "model_added_bytes": 2408448,
+        "max_rss": {
+         "ru_maxrss": 248152064,
+         "unit": "bytes",
+         "bytes": 248152064
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "load_after": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.32291607931256294,
+       "new_process_ms": 1106.4814999699593,
+       "bytes_received_ms": 0.38070883601903915,
+       "model_built_ms": 12.116624973714352,
+       "first_token_ms": 8.886958938091993,
+       "rebuilt_ms": 3.5886671394109726,
+       "first_token_again_ms": 0.804792158305645,
+       "rebuild_and_first_token_ms": 4.406500142067671,
+       "loaded_process_ms": {
+        "value": 4.729416221380234,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.11100000000008325,
+        "model_built_ms": 9.796000000000028,
+        "first_token_ms": 2.2900000000000142,
+        "rebuilt_ms": 3.5879999999999246,
+        "first_token_again_ms": 0.8140000000000924,
+        "rebuild_and_first_token_ms": 4.402000000000017
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 0.38070883601903915,
+        "model_built_ms": 12.725874781608582,
+        "first_token_ms": 21.782791707664728,
+        "rebuilt_ms": 64.34695888310671,
+        "first_token_again_ms": 65.15991687774658,
+        "warm_replies_ms": 145.78495873138309
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.5257916636765003,
+         "tokens": 64,
+         "later_tokens_ms": 48.522291239351034,
+         "later_tokens_per_second": 1298.3723231294507,
+         "cpu_ms": 34.79999999999994
+        },
+        {
+         "first_token_ms": 3.4778746776282787,
+         "tokens": 64,
+         "later_tokens_ms": 28.053042013198137,
+         "later_tokens_per_second": 2245.7457544304943,
+         "cpu_ms": 28.860999999999915
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240467968,
+        "rss_after_receiving_bytes": 240549888,
+        "rss_after_build_bytes": 242597888,
+        "model_added_bytes": 2048000,
+        "max_rss": {
+         "ru_maxrss": 247857152,
+         "unit": "bytes",
+         "bytes": 247857152
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "load_after": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "int4-storage",
+      "engine": null,
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   },
+   {
+    "id": "int8-dynamic",
+    "label": "8-bit compute (PyTorch dynamic quantisation, deprecated)",
+    "stores": "PyTorch's packed 8-bit weights",
+    "computes_in": "8-bit matrix products; everything else 32-bit floats",
+    "deprecated": true,
+    "worked_out_bytes": null,
+    "available": true,
+    "file": "int8-dynamic.pt",
+    "file_bytes": 156755,
+    "at_most_bytes": 271168,
+    "engine": "qnnpack",
+    "note": "torch.ao.quantization is deprecated and will be removed in 2.10.",
+    "timing": {
+     "device": "cpu",
+     "work_limit_seconds": 63.462091776,
+     "repetitions": [
+      {
+       "repetition": 1,
+       "file_read_ms": 0.8815419860184193,
+       "new_process_ms": 1534.4687080942094,
+       "bytes_received_ms": 1.3982090167701244,
+       "model_built_ms": 14.512666966766119,
+       "first_token_ms": 1.9115833565592766,
+       "rebuilt_ms": 8.946792222559452,
+       "first_token_again_ms": 1.0818750597536564,
+       "rebuild_and_first_token_ms": 10.041125118732452,
+       "loaded_process_ms": {
+        "value": 10.922667104750872,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.10799999999999699,
+        "model_built_ms": 13.294000000000029,
+        "first_token_ms": 1.9179999999998643,
+        "rebuilt_ms": 8.947999999999956,
+        "first_token_again_ms": 1.0900000000000354,
+        "rebuild_and_first_token_ms": 10.037999999999991
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 1.3982090167701244,
+        "model_built_ms": 16.07479201629758,
+        "first_token_ms": 18.129542004317045,
+        "rebuilt_ms": 63.699749764055014,
+        "first_token_again_ms": 64.78933384642005,
+        "warm_replies_ms": 167.3009591177106
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.70966687053442,
+         "tokens": 64,
+         "later_tokens_ms": 38.19533297792077,
+         "later_tokens_per_second": 1649.4161743901498,
+         "cpu_ms": 38.91699999999987
+        },
+        {
+         "first_token_ms": 0.6757080554962158,
+         "tokens": 64,
+         "later_tokens_ms": 62.90145870298147,
+         "later_tokens_per_second": 1001.566597962121,
+         "cpu_ms": 50.48399999999997
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 238338048,
+        "rss_after_receiving_bytes": 238452736,
+        "rss_after_build_bytes": 243253248,
+        "model_added_bytes": 4800512,
+        "max_rss": {
+         "ru_maxrss": 247906304,
+         "unit": "bytes",
+         "bytes": 247906304
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.81,
+        48.51,
+        42.13
+       ],
+       "load_after": [
+        50.18,
+        48.42,
+        42.14
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      },
+      {
+       "repetition": 2,
+       "file_read_ms": 0.2855421043932438,
+       "new_process_ms": 1867.6171251572669,
+       "bytes_received_ms": 24.641916621476412,
+       "model_built_ms": 22.437542211264372,
+       "first_token_ms": 2.018874976783991,
+       "rebuilt_ms": 8.976791985332966,
+       "first_token_again_ms": 1.218167133629322,
+       "rebuild_and_first_token_ms": 10.211708024144173,
+       "loaded_process_ms": {
+        "value": 10.497250128537416,
+        "sum_of": [
+         "file_read_ms",
+         "rebuild_and_first_token_ms"
+        ],
+        "label": "A sum of two measurements: the parent's read of the file, and this process building the model again from bytes it already held and making a first token."
+       },
+       "cpu_ms": {
+        "bytes_received_ms": 0.18099999999998673,
+        "model_built_ms": 13.988,
+        "first_token_ms": 2.0259999999999723,
+        "rebuilt_ms": 8.9769999999999,
+        "first_token_again_ms": 1.2240000000001139,
+        "rebuild_and_first_token_ms": 10.201000000000015
+       },
+       "marks": {
+        "ready": 0.0,
+        "bytes_received_ms": 24.641916621476412,
+        "model_built_ms": 47.28108365088701,
+        "first_token_ms": 49.450124613940716,
+        "rebuilt_ms": 92.13312482461333,
+        "first_token_again_ms": 93.36308389902115,
+        "warm_replies_ms": 274.68649996444583
+       },
+       "warm": [
+        {
+         "first_token_ms": 0.9496249258518219,
+         "tokens": 64,
+         "later_tokens_ms": 117.64525016769767,
+         "later_tokens_per_second": 535.5082326757478,
+         "cpu_ms": 51.817
+        },
+        {
+         "first_token_ms": 0.7140827365219593,
+         "tokens": 64,
+         "later_tokens_ms": 61.98204215615988,
+         "later_tokens_per_second": 1016.4234318268417,
+         "cpu_ms": 48.931999999999974
+        }
+       ],
+       "memory": {
+        "rss_after_imports_bytes": 240140288,
+        "rss_after_receiving_bytes": 240254976,
+        "rss_after_build_bytes": 244973568,
+        "model_added_bytes": 4718592,
+        "max_rss": {
+         "ru_maxrss": 249806848,
+         "unit": "bytes",
+         "bytes": 249806848
+        },
+        "mps": null
+       },
+       "threads": 1,
+       "load_before": [
+        50.18,
+        48.42,
+        42.14
+       ],
+       "load_after": [
+        50.18,
+        48.42,
+        42.14
+       ],
+       "overlap": {
+        "before": {
+         "training": false,
+         "knowledge": false
+        },
+        "after": {
+         "training": false,
+         "knowledge": false
+        }
+       }
+      }
+     ],
+     "request": {
+      "mode": "timing",
+      "variant": "int8-dynamic",
+      "engine": "qnnpack",
+      "config": {
+       "vocab_size": 57,
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "use_position": true,
+       "use_causal_mask": true,
+       "use_residual": true,
+       "use_layer_norm": true,
+       "use_mlp": true,
+       "tie_weights": true
+      },
+      "prompt": [
+       31,
+       52,
+       35,
+       49,
+       2,
+       46,
+       45,
+       53,
+       35,
+       48,
+       2,
+       31,
+       44,
+       34,
+       2,
+       49,
+       50,
+       45,
+       46,
+       49,
+       2,
+       50,
+       38,
+       35,
+       2,
+       44,
+       35,
+       53,
+       49,
+       2,
+       36,
+       48
+      ],
+      "max_new_tokens": 64,
+      "threads": 1,
+      "device": "cpu",
+      "warm_replies": 2
+     }
+    }
+   }
+  ],
+  "planned_bytes": 1826570,
+  "quality": {
+   "fd6b9d760d06": {
+    "windows": {
+     "batches": 20,
+     "batch_size": 32,
+     "context": 64,
+     "seed": 1
+    },
+    "variants": {
+     "f32": {
+      "held_back_loss": 2.772882115840912,
+      "top_token_agreement": 1.0,
+      "agreeing": 40960,
+      "positions": 40960,
+      "max_score_difference": 0.0,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 0.3182901246473193,
+      "cpu_seconds": 0.21986300000000003,
+      "threads": 1,
+      "shared_loss": 2.7688174724578856,
+      "work_limit_seconds": 61.05597763584,
+      "started_to_ready_ms": 1368.901084177196,
+      "request": {
+       "mode": "quality",
+       "variant": "f32",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": {
+        "batches": 20,
+        "batch_size": 8,
+        "context": 32
+       },
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     },
+     "f16": {
+      "held_back_loss": 2.772868740558624,
+      "top_token_agreement": 0.999755859375,
+      "agreeing": 40950,
+      "positions": 40960,
+      "max_score_difference": 0.002416849136352539,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 1.1030257497914135,
+      "cpu_seconds": 0.8163300000000001,
+      "threads": 1,
+      "work_limit_seconds": 65.31417137152,
+      "started_to_ready_ms": 1338.6312909424305,
+      "request": {
+       "mode": "quality",
+       "variant": "f16",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": null,
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     },
+     "bf16": {
+      "held_back_loss": 2.772888743877411,
+      "top_token_agreement": 0.9976318359375,
+      "agreeing": 40863,
+      "positions": 40960,
+      "max_score_difference": 0.02148306369781494,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 1.009588707704097,
+      "cpu_seconds": 0.9106580000000001,
+      "threads": 1,
+      "work_limit_seconds": 66.19835686912,
+      "started_to_ready_ms": 1190.6059999018908,
+      "request": {
+       "mode": "quality",
+       "variant": "bf16",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": null,
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     },
+     "int8-storage": {
+      "held_back_loss": 2.7729367136955263,
+      "top_token_agreement": 0.9994140625,
+      "agreeing": 40936,
+      "positions": 40960,
+      "max_score_difference": 0.04831850528717041,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 0.40105879213660955,
+      "cpu_seconds": 0.32838600000000007,
+      "threads": 1,
+      "work_limit_seconds": 61.81571289088,
+      "started_to_ready_ms": 1255.0932499580085,
+      "request": {
+       "mode": "quality",
+       "variant": "int8-storage",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": null,
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     },
+     "int4-storage": {
+      "held_back_loss": 2.774139034748077,
+      "top_token_agreement": 0.9924560546875,
+      "agreeing": 40651,
+      "positions": 40960,
+      "max_score_difference": 0.4656935930252075,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 0.8388652079738677,
+      "cpu_seconds": 0.355256,
+      "threads": 1,
+      "work_limit_seconds": 61.85236324352,
+      "started_to_ready_ms": 2052.359708119184,
+      "request": {
+       "mode": "quality",
+       "variant": "int4-storage",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": null,
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     },
+     "int8-dynamic": {
+      "held_back_loss": 2.7730432748794556,
+      "top_token_agreement": 0.9989013671875,
+      "agreeing": 40915,
+      "positions": 40960,
+      "max_score_difference": 0.09914827346801758,
+      "greedy_ids": [
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50,
+       2,
+       50
+      ],
+      "chunked": false,
+      "seconds": 1.2122687911614776,
+      "cpu_seconds": 0.5457480000000001,
+      "threads": 1,
+      "work_limit_seconds": 62.64722972672,
+      "started_to_ready_ms": 1906.6670420579612,
+      "request": {
+       "mode": "quality",
+       "variant": "int8-dynamic",
+       "engine": "qnnpack",
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 64,
+        "block_size": 64,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 64
+       },
+       "shared_windows": null,
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     }
+    },
+    "recorded_check": {
+     "recorded_validation_loss": 2.772882115840912,
+     "evaluated_on": "cpu",
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "tolerance_basis": "exact: the same device adds the same numbers in the same order",
+     "environment_matches": true,
+     "within": true
+    }
+   },
+   "b3bc73cc6580": {
+    "windows": {
+     "batches": 20,
+     "batch_size": 32,
+     "context": 32,
+     "seed": 1
+    },
+    "variants": {
+     "f32": {
+      "held_back_loss": 3.671989953517914,
+      "top_token_agreement": 1.0,
+      "agreeing": 20480,
+      "positions": 20480,
+      "max_score_difference": 0.0,
+      "greedy_ids": [
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      "chunked": false,
+      "seconds": 0.19773570774123073,
+      "cpu_seconds": 0.13149599999999995,
+      "threads": 1,
+      "shared_loss": 3.6706130504608154,
+      "work_limit_seconds": 60.2781872128,
+      "started_to_ready_ms": 1905.311417300254,
+      "request": {
+       "mode": "quality",
+       "variant": "f32",
+       "engine": null,
+       "config": {
+        "vocab_size": 57,
+        "n_layer": 2,
+        "n_head": 2,
+        "n_embd": 32,
+        "block_size": 32,
+        "use_position": true,
+        "use_causal_mask": true,
+        "use_residual": true,
+        "use_layer_norm": true,
+        "use_mlp": true,
+        "tie_weights": true
+       },
+       "windows": {
+        "batches": 20,
+        "batch_size": 32,
+        "context": 32
+       },
+       "shared_windows": {
+        "batches": 20,
+        "batch_size": 8,
+        "context": 32
+       },
+       "prompt": [
+        31,
+        52,
+        35,
+        49,
+        2,
+        46,
+        45,
+        53,
+        35,
+        48,
+        2,
+        31,
+        44,
+        34,
+        2,
+        49,
+        50,
+        45,
+        46,
+        49,
+        2,
+        50,
+        38,
+        35,
+        2,
+        44,
+        35,
+        53,
+        49,
+        2,
+        36,
+        48
+       ],
+       "max_new_tokens": 64,
+       "threads": 1
+      },
+      "first_difference": null
+     }
+    },
+    "recorded_check": {
+     "recorded_validation_loss": 3.671989953517914,
+     "evaluated_on": "cpu",
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "tolerance_basis": "exact: the same device adds the same numbers in the same order",
+     "environment_matches": true,
+     "within": true
+    }
+   }
+  },
+  "size_comparison": {
+   "windows": {
+    "batches": 20,
+    "batch_size": 8,
+    "context": 32,
+    "from": "the first run's held-back split",
+    "label": "shared windows, not the runs' own"
+   },
+   "runs": [
+    {
+     "run_id": "fd6b9d760d06",
+     "parameters": 107840,
+     "file_bytes": 433800,
+     "own_windows_loss": 2.772882115840912,
+     "shared_windows_loss": 2.7688174724578856
+    },
+    {
+     "run_id": "b3bc73cc6580",
+     "parameters": 28320,
+     "file_bytes": 115688,
+     "own_windows_loss": 3.671989953517914,
+     "shared_windows_loss": 3.6706130504608154
+    }
+   ]
+  }
+ },
+ "benches": [
+  {
+   "id": "8aa166a43a5b4bb1969884b02ba34cfc",
+   "made_at": "2026-12-28T00:49:51+00:00",
+   "runs": [
+    {
+     "run_id": "fd6b9d760d06",
+     "step": 30,
+     "private": false
+    },
+    {
+     "run_id": "b3bc73cc6580",
+     "step": 6,
+     "private": false
+    }
+   ],
+   "device": "cpu",
+   "disk_bytes": 1394226
+  }
+ ],
+ "storage": [
+  {
+   "id": "8aa166a43a5b4bb1969884b02ba34cfc",
+   "name": "Speed, size and quality bench of run fd6b9d760d06 step 30, run b3bc73cc6580 step 6 (CPU)",
+   "bytes": 1394226,
+   "used_by": []
+  }
+ ],
+ "connect": {
+  "address": "http://127.0.0.1:11434",
+  "version": "0.40.16",
+  "local_only_attested": true,
+  "models": [
+   {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "size": 1000,
+    "parameter_size": null,
+    "quantization": null,
+    "capabilities": [
+     "completion"
+    ],
+    "tools": false
+   },
+   {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "size": 1000,
+    "parameter_size": null,
+    "quantization": null,
+    "capabilities": [
+     "completion"
+    ],
+    "tools": false
+   }
+  ]
+ },
+ "ollama_reference": {
+  "version": 1,
+  "made_at": "2026-12-28T00:49:51+00:00",
+  "address": "http://127.0.0.1:11434",
+  "model": "qwen3:0.6b",
+  "request": {
+   "model": "qwen3:0.6b",
+   "messages": [
+    {
+     "role": "user",
+     "content": "Being ready means"
+    }
+   ],
+   "stream": true,
+   "think": false,
+   "options": {
+    "temperature": 0,
+    "num_predict": 64
+   }
+  },
+  "capabilities": [
+   "completion",
+   "thinking"
+  ],
+  "details": {
+   "family": "qwen3",
+   "format": "gguf",
+   "parameter_size": "751.63M",
+   "quantization_level": "Q4_K_M"
+  },
+  "loaded_before": false,
+  "memory_before": null,
+  "memory_after": {
+   "size": 1500000000,
+   "size_vram": 1400000000,
+   "context_length": 4096
+  },
+  "metrics": {
+   "prompt_eval_count": 12,
+   "eval_count": 64,
+   "total_duration": 900000000,
+   "load_duration": 600000000,
+   "prompt_eval_duration": 50000000,
+   "eval_duration": 200000000
+  },
+  "done_reason": "length",
+  "reply": {
+   "content": "The rest",
+   "thinking": ""
+  },
+  "lab_clock": {
+   "first_byte_ms": 0.217,
+   "first_token_ms": 0.238,
+   "total_ms": 0.27
+  },
+  "conditions": {
+   "load_before": [
+    50.18,
+    48.42,
+    42.14
+   ],
+   "load_after": [
+    50.18,
+    48.42,
+    42.14
+   ],
+   "platform": "darwin",
+   "machine": "arm64",
+   "cpu_count": 12,
+   "overlap": {
+    "before": {
+     "training": false,
+     "knowledge": false,
+     "tree": false
+    },
+    "after": {
+     "training": false,
+     "knowledge": false,
+     "tree": false
+    }
+   }
+  }
+ }
+}
