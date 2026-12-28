@@ -60,7 +60,7 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
     `/microscope?run=${run}&step=6`, `/intervene?run=${run}&step=6`, `/inference?run=${run}&step=6`, `/chat?run=${run}&step=6`, "/ngram", "/classic", "/model-tree", "/hub-model", "/hub-model/card", "/hub-model/code", "/hub-model/run", "/hub-model/yourself", "/hub-model/kinds", "/embeddings",
     "/embeddings/evaluate", "/knowledge", "/knowledge/practice", "/knowledge/changed-note", "/knowledge/thinking",
     "/knowledge/thinking/steps", "/knowledge/learn-or-look-up", "/learn", "/learn/follow",
-    "/tiny-laboratory", "/agents", "/agents/team", "/agents/workflows", "/agents/browser", "/evaluation", "/evaluation/score", "/edge", "/coding-laboratory", "/coding-lab.html", "/guides", "/guides/concepts-learn-or-look-up", "/recorder", "/downloads",
+    "/tiny-laboratory", "/agents", "/agents/team", "/agents/workflows", "/agents/browser", "/evaluation", "/evaluation/score", "/distil", "/edge", "/coding-laboratory", "/coding-lab.html", "/guides", "/guides/concepts-learn-or-look-up", "/recorder", "/downloads",
     "/storage", "/machines", "/map", "/resources", "/settings", "/courses", "/courses/how-a-language-model-writes",
     "/courses/how-a-language-model-writes/next-token?step=4", "/courses/how-a-language-model-writes/review",
     "/courses/how-a-language-model-writes/tokens-to-numbers?step=6", "/courses/how-a-language-model-writes/context-window?step=2",
