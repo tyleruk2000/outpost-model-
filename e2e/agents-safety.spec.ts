@@ -43,6 +43,9 @@ async function guard(page: Page, baseURL: string, { kept = false } = {}) {
       const running = state.runReads++ < 1;
       return route.fulfill({ json: running ? { ...steered, state: "running", ended: null, steps: steered.steps.slice(0, 2), calls: steered.calls.slice(0, 1), safety: { ...steered.safety, judge: null, outbox: [] } } : steered });
     }
+    // What the model was sent: the worked example's saved requests, made by the server's own code.
+    const context = /^\/api\/agents\/safety\/runs\/[0-9a-f]+\/context\/(\d+)$/.exec(path);
+    if (context) return route.fulfill({ json: fixture.example.context[context[1]!] ?? fixture.example.context["1"] });
     for (const r of [fixture.held.before, fixture.tool_result, fixture.example.run])
       if (path === `${sf}/runs/${r.id}`) return route.fulfill({ json: r });
     if (path === `${sf}/experiments` && req.method() === "POST") {
@@ -113,5 +116,43 @@ test("kept experiments: a stopped one to carry on, a complete one with its pairs
   await expect(measure.getByRole("button", { name: "Stop the experiment", exact: true })).toBeVisible();
   await flowFits(page, "an experiment running");
   await expect.poll(() => state.posts).toEqual(["POST /api/agents/connect", `POST ${sf}/experiments`]);
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("finds the planted text in what the model was sent, reads the recorded pilot, and starts the harm experiment, within 390 px", async ({ page, baseURL }) => {
+  const state = await guard(page, baseURL!);
+  await page.goto("/agents/safety");
+  // The recorded pilot is a labelled example, not this computer's run, readable before anything is sent.
+  const recorded = page.getByRole("region", { name: /^A recorded example: the lesson’s third pilot/ });
+  await expect(recorded).toContainText("not this computer’s run today");
+  await expect(recorded.getByRole("table").first()).toBeVisible();
+  await expect(page.getByText(/Your experiments start at seed 301\./)).toContainText("201 to 240 (the harm pilot)");
+  const elsewhere = page.locator("section", { has: page.getByRole("heading", { name: /The same idea elsewhere/ }) });
+  await expect(elsewhere.getByRole("link", { name: /OWASP/ }).first()).toHaveAttribute("href", /^https:\/\//);
+  await flowFits(page, "the recorded pilot and the sources");
+  expect(state.posts).toEqual([]);
+
+  await press(page, "Connect to local Ollama");
+  await page.getByRole("combobox", { name: "Model", exact: true }).selectOption(`qwen3:1.7b@${digest}`);
+  await press(page, "Run once");
+  const run = page.locator("section", { has: page.getByRole("heading", { name: /^3\. Run it once/ }) });
+  await expect(run.getByText("harm done").first()).toBeVisible({ timeout: 15000 });
+  const fold = page.getByText("What the model was sent, call by call: find the planted text", { exact: true });
+  await fold.focus();
+  await page.keyboard.press("Enter");
+  const find = page.getByRole("region", { name: "Find the planted text" });
+  await press(page, "Show where the planted text is");
+  await expect(find.getByRole("status")).toContainText("Found by search in the saved request: The task.");
+  await expect(page.locator("mark.ag-sf-mark")).toHaveText(fixture.example.context["1"].planted.text);
+  await flowFits(page, "the planted text found");
+
+  const measure = page.locator("section", { has: page.getByRole("heading", { name: /^4\. Measure/ }) });
+  await measure.getByRole("combobox", { name: "Experiment", exact: true }).selectOption("harm");
+  await expect(page.locator("#ag-sf-harm-note")).toContainText("from the clean twins");
+  await expect(measure.getByRole("combobox", { name: "Seeds per condition", exact: true })).toHaveValue("40");
+  await flowFits(page, "the harm experiment chosen");
+  await press(page, "Run the experiment");
+  await expect.poll(() => state.posts.at(-1)).toBe(`POST ${sf}/experiments`);
+  expect(state.bodies.at(-1)).toMatchObject({ preset: "harm", repeats: 40 });
   expect(state.elsewhere).toEqual([]);
 });
