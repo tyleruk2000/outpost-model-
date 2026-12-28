@@ -18,7 +18,7 @@ import { TableScroll } from "../../components/TableScroll";
 import type { Confusion, Copied, Rate, TokenView } from "./distilApi";
 import { pipelineFlow, type RecordedPipeline } from "./distilFlow";
 import recordedJson from "./distilRecorded.json";
-import { keptCopiedLost, kOfN, listWords, OF, overSeeds, percentOf } from "./distilWords";
+import { countWord, keptCopiedLost, kOfN, listWords, OF, overSeeds, percentOf } from "./distilWords";
 import { ConfusionMatrix, CopiedLimit, KeptCopiedLostTable, OutsideTable } from "./Outcomes";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 
@@ -76,6 +76,18 @@ export function recordedLead(record: RecordedResult = RECORDED) {
   };
 }
 
+/**
+ * The GPT student against the keyword rule, said in the lead in plain words, from the paired
+ * verdicts of every seed (state review, 28 December 2026: the lead gave the counts only).
+ */
+export function gptAgainstRuleLead(verdicts: Record<string, Paired>): string {
+  const all = Object.values(verdicts).map(paired => paired.verdict);
+  const way = all.length > 0 && all.every(verdict => verdict === "b-more") ? "less" : all.length > 0 && all.every(verdict => verdict === "a-more") ? "more" : null;
+  if (!way) return "Its seeds did not all differ from the keyword rule the same way; the comparisons below give each.";
+  const seeds = all.length === 1 ? "at its one seed" : `at each of its ${countWord(all.length)} seeds`;
+  return `So ${seeds} the GPT student was right ${way} often than the keyword rule on these queries.`;
+}
+
 function chartRows(): IntervalRow[] {
   const ids = ["teacher", "word-counts-hard", "word-counts-soft", "rule", ...RECORDED.seeds.map(seed => `gpt-hard-seed-${seed}`), "gpt-soft-seed-0", "gpt-untrained"];
   return ids.flatMap(id => {
@@ -108,6 +120,7 @@ export function RecordedSection() {
         A <GlossaryTerm term="Keyword rule">keyword rule</GlossaryTerm> was right on {lead.rule}.
         A <GlossaryTerm term="Word counter">word counter</GlossaryTerm> trained on the teacher’s {formatCount(RECORDED.training_rows)} labelled lines was right on {lead.counterHard} with <GlossaryTerm term="Hard labels">hard labels</GlossaryTerm> and {lead.counterSoft} with <GlossaryTerm term="Soft targets">soft targets</GlossaryTerm>.
         The lab’s small GPT, trained as the <GlossaryTerm term="Student model">student</GlossaryTerm> on the same lines, was right on {listWords(lead.gpt)} over three seeds; untrained, on {lead.untrained}.
+        {" "}{gptAgainstRuleLead(c.gpt_hard_minus_rule)}
       </p>
       <p>
         On {lead.heldN} lines the teacher wrote and labelled itself, held back from training, the same GPT student was right on {lead.heldLow} to {lead.heldHigh}.
