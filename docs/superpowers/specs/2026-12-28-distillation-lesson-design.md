@@ -1502,14 +1502,50 @@ None reaches the page until a phase with the owner's permission to connect reads
    knowledge-base lab, a reference error, a failed second scoring, damaged records, the
    overview busy and its read count unreadable, the plan and kept lines). The time estimate
    scales each measured seed of the same preset to the chosen updates and warns when the
-   slowest passes the 50-minute arm limit. The protect step states its limit from the
-   development measurement above (one-word synonym copies passed 24 in 100 at 0.6). Map
-   cards were not added.
+   slowest passes the 50-minute arm limit. The protect step stated its limit from a
+   development measurement of one-word synonym copies; phase 5 removed that figure, as the
+   hand-made synonym list it was measured on is not kept and no test recomputes it (see
+   phase 5). Map cards were not added.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
    default set, both arms × 3 seeds, full evaluation, `distilEvidence.json`;
    `docs/concepts/distillation.md`; outside claims read and quoted with dates, or left off;
    `docs/CURRENT-STATE.md`; the ledger row naming what `lab-6t3` reuses; the second agent's
    learner-journey review.
+
+   **As built (28 December 2026, not yet reviewed).** The recorded run itself was made in
+   phase 3b; phase 5 added what is read from it and the person's own counterpart.
+   - **Kept, lost and copied** (section 7 and the recorded detail): overall counts only, each
+     through `PassRate` with its Wilson interval, the person's run beside the recorded one in
+     one table per model (median GPT seed, word counter with hard labels, keyword rule), with
+     the expected-if-spread-evenly figure marked worked out, and the limit: the keyword rule
+     "copies" too, since both it and the teacher say `other` when unsure. **Deviation:** the
+     design's "every such query listed" is not built; no test query and no per-query outcome
+     is shown, so nothing on the page can be tuned on. The recorded file gained
+     `copied_by_model`, `confusion` and `twenty_tokens`, reduced from the committed record by
+     `test_distil_page_record.py` with drift tests.
+   - **Confusion matrices**: teacher and median GPT student, recorded and the person's own; a
+     table with a number in every cell, the diagonal bold with a hidden "right", a sentence
+     of the commonest mistakes, and a "same counts as a list" disclosure as the twin; no
+     colour carries meaning.
+   - **Read it** (section 9, new): the teacher's 20 tokens for three recorded lines (from the
+     committed labelling replies, labelled as recorded) and for any labelling call of the
+     person's own set, one at a time, from `GET /api/distil/sets/{id}/entries/{kind}/{n}`,
+     which reads the journal and rebuilds the exact request from the plan (its SHA-256 checked
+     against the journal) and contacts nothing; the set's plan and funnel; three code
+     excerpts (`distil_funnel`, `distil_read_labels`, `distil_soft_loss`); read-only `curl`
+     commands. Nothing in it calls a model.
+   - **Plan request** waits 400 ms after typing stops; Start stays disabled until the plan for
+     the settings on screen has answered.
+   - **Guide** `docs/concepts/distillation.md` (catalogued as concept 30), leading with the
+     28 December figures; `test_distil_guide.py` checks every number in its prose against
+     the recorded file, the set summary, the development check or the lab's constants, and
+     rebuilds its lead sentences and tables from the record. Map cards `synthetic-data` and
+     `distillation` (runs); `evaluation-set` links `/distil`. README and CURRENT-STATE lines.
+   - **Not built:** the Outpost checkout's 23 questions (optional in this design; needs a new
+     evaluate option and a read of another repository's file), `distilEvidence.json` as a
+     separate file (the page record `distilRecorded.json` holds it), outside claims (none
+     quoted), and the second agent's learner-journey review. The ledger row is the
+     coordinator's.
 
 Order: evaluation phase 1, then 1, 2, 3; then 4 (it can start on phase 3's fixture, after
 flow-diagram phase 1 has merged `ProcessFlow`), then 5.
