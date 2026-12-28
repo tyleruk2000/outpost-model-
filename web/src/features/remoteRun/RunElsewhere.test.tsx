@@ -67,7 +67,7 @@ it("says first that of what the lab trains only a Mistral adapter could run ther
   expect(section).toHaveTextContent("Of the bases the lab trains adapters for (Qwen3-0.6B, GPT-2, The lab's own GPT or Mistral 7B Instruct v0.2), only Mistral 7B Instruct v0.2 is on the list.");
   const path = within(section).getByRole("heading", { name: "The smallest real path" }).parentElement!;
   expect(path).toHaveTextContent("Mistral 7B Instruct v0.2, which Workers AI serves as @cf/mistral/mistral-7b-instruct-v0.2-lora");
-  expect(path).toHaveTextContent("The lab makes one here: download the base, then run the training command, both under Mistral 7B on this computer, below.");
+  expect(path).toHaveTextContent("You can make one here: download the base, then run the training command, both under Mistral 7B on this computer, below.");
   expect(path).toHaveTextContent("Meets every stated rule (worked out, not measured)");
   const checks = within(path).getByRole("table", { name: "Checks for A Mistral adapter" });
   expect(within(checks).getByRole("rowheader", { name: "File size" }).closest("tr")).toHaveTextContent("6,815,744 bytes of numbers (worked out)");

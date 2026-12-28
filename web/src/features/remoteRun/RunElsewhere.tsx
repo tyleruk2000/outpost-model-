@@ -122,7 +122,7 @@ function Answer({ data }: { data: RemoteRunAdapters }) {
       <h3>The smallest real path</h3>
       <p>
         Train an adapter on {path.base}{mistral ? <>, which Workers AI serves as <code>{mistral.model_id}</code></> : null}.
-        Its name says 7B, the smallest of the {rules.accepted_bases.length}. The lab makes one here: download the base, then run the training command, both under Mistral 7B on this computer, below.
+        Its name says 7B, the smallest of the {rules.accepted_bases.length}. You can make one here: download the base, then run the training command, both under Mistral 7B on this computer, below.
       </p>
       <p><Verdict assessment={path.assessment} /> (worked out, not measured)</p>
       <Checks name={path.name} assessment={path.assessment} rules={rules} />
