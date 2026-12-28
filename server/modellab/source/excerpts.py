@@ -122,6 +122,8 @@ TITLES: dict[str, str] = {
     "mcp_records_projection": "Choosing what of a run or dataset an MCP tool may return",
     "actor_turn_effect": "An agent's side effect made once, keyed in the file it changes",
     "actor_wake": "One wake: the agent's mailbox handled one message at a time",
+    "edge_variants": "One trained model in five number formats, and an 8-bit compute copy",
+    "edge_ladder": "Timing a cold start in a new process, rung by rung",
 }
 
 REQUIRED: list[str] = list(TITLES)

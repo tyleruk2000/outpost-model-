@@ -474,13 +474,16 @@ def _measure(runs, run, step, model, made, windows, shared, prompt, threads, sta
             if error.code == "edge_not_started":
                 raise
             # One variant failing (its limit, a non-finite score) leaves the others measured.
-            measured[entry["id"]] = {"unavailable": error.message, "code": error.code, "work_limit_seconds": limit}
+            measured[entry["id"]] = {"unavailable": error.message, "code": error.code, "work_limit_seconds": limit,
+                                     "request": child_request}
             continue
         report = result.report
         measured[entry["id"]] = {key: report[key] for key in (
             "held_back_loss", "top_token_agreement", "agreeing", "positions", "max_score_difference", "greedy_ids",
             "chunked", "seconds", "cpu_seconds", "threads", "shared_loss") if key in report} | {
-            "work_limit_seconds": limit, "started_to_ready_ms": result.started_to_ready_ms}
+            "work_limit_seconds": limit, "started_to_ready_ms": result.started_to_ready_ms,
+            # The request exactly as the child received it (the page's "Read it" shows it).
+            "request": child_request}
     reference_ids = measured.get("f32", {}).get("greedy_ids")
     if reference_ids is not None:
         for row in measured.values():
@@ -541,9 +544,11 @@ def _ladder(making, model, made, prompt, request, stage, job, look) -> None:
             if error.code == "edge_not_started":
                 raise
             entry["timing"] = {"device": device, "unavailable": error.message, "code": error.code,
-                               "work_limit_seconds": limit, "repetitions": repetitions}
+                               "work_limit_seconds": limit, "repetitions": repetitions, "request": child_request}
             continue
-        entry["timing"] = {"device": device, "work_limit_seconds": limit, "repetitions": repetitions}
+        # The request exactly as each repetition's child received it (the page's "Read it" shows it).
+        entry["timing"] = {"device": device, "work_limit_seconds": limit, "repetitions": repetitions,
+                           "request": child_request}
 
 
 def _size_comparison(opened, quality_rows, shared) -> dict | None:

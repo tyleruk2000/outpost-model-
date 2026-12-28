@@ -332,7 +332,7 @@ A managed service from a cloud provider that runs agents for you: their servers,
 
 ### Cold start
 
-The time a new process (or a new instance of a service) takes before it can do its first piece of work, because nothing it needs is already loaded. The Agents lab measures it for each wake of an agent that sleeps, from the lab starting the process to the process saying it is ready.
+The time a new process (or a new instance of a service) takes before it can do its first piece of work, because nothing it needs is already loaded. The Agents lab measures it for each wake of an agent that sleeps, from the lab starting the process to the process saying it is ready. Speed, size and quality measures three rungs of it for a GPT you trained: a new process (from starting the program to it being ready, which is mostly Python and PyTorch importing), a loaded process (a process already running that must build the model and make a first token), and warm (the model already built and used).
 
 ### Continued-training check (continuation check)
 
@@ -3466,6 +3466,68 @@ in FP32, as llama.cpp's converter does with `--outtype f16`; the file is 1,198,1
 bytes against 2,384,234,968 for the FP32 copy. One measured weight: 0.020974705 in
 FP32 is stored as 0.0209808349609375 in F16. See
 [Export for Ollama](export-for-ollama.md#step-two-gguf-files-and-two-checks).
+
+### BF16 (bfloat16, brain float)
+
+A 16-bit format for floating-point numbers that keeps [FP32](#fp32-float32)'s 8 bits of
+exponent, so it covers the same range, and keeps 7 bits of the fraction where FP32 keeps
+23, so it holds fewer digits than [F16](#f16-float16-half-precision). On Speed, size and
+quality the lab casts a GPT you trained to BF16 with PyTorch and writes the 16-bit
+patterns into a safetensors file (`server/modellab/model_tree/files.py`,
+`server/modellab/edge/variants.py`).
+
+### Edge inference (edge location, running a model close to the person)
+
+Running a model on machines close to the people using it, on their own device or in a
+data centre in a nearby city, rather than in one central place. What it changes is the
+network's share of the wait and how often each copy of the model sits idle; it does not
+change the machine's own work. The lab cannot measure a network or another place: Speed,
+size and quality measures the machine's own work on this computer and says which parts of
+the wait it leaves out. Stated here as the general idea; no provider's description is
+quoted.
+
+### Variant (number-format variant)
+
+On Speed, size and quality: one copy of the same trained model in a different number
+format, such as 32-bit, 16-bit or 8-bit storage. The lab makes six from one saved step
+(`server/modellab/edge/variants.py`).
+
+### Storage-only quantisation (compute quantisation)
+
+Whether the small numbers stay small while the model runs. The lab's teaching quantiser
+([Affine quantisation](#affine-quantisation-scale-zero-point-8-bit-4-bit)) stores 8-bit
+or 4-bit codes in the file but turns them back into 32-bit numbers before the model
+runs, so it saves file space only: storage-only. PyTorch's
+[Dynamic quantisation](#dynamic-quantisation-quantisation-q8-per-channel-quantisation)
+keeps every linear layer's weights in 8 bits and does those matrix products in 8 bits:
+compute quantisation. Speed, size and quality measures both on the same model.
+
+### Top-token agreement
+
+The share of positions in the same held-back text where two variants of a model give
+the same most likely next token. 1.0 means they always agree. Speed, size and quality
+measures it for each variant against the 32-bit model on the run's own held-back windows
+(`server/modellab/edge/worker.py`).
+
+### Round-trip time (network round trip)
+
+The time for a request to reach a machine over a network and the first reply to come
+back. The lab cannot measure it between you and another place: on Speed, size and
+quality you may type your own figure, kept in the browser tab only, and the page adds it
+to what this computer measured. Not the [round trip of an export](#round-trip-of-an-export).
+
+### Resident memory (resident set size, RSS)
+
+The memory a process holds in physical memory, as the operating system reports it. The
+lab reads the current figure with `psutil` and the peak with `resource.getrusage`, which
+macOS reports in bytes and Linux in kibibytes (`server/modellab/edge/worker.py`).
+
+### Load average
+
+The operating system's average number of processes running or waiting to run, over the
+last 1, 5 and 15 minutes (`os.getloadavg`). Above the number of processor cores, work
+waits its turn, so every timing on the machine is slower. The lab records it before and
+after each measurement that times work.
 
 ### Modelfile
 

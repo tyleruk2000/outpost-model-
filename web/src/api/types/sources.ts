@@ -111,7 +111,9 @@ export type ExcerptName =
   | "mcp_handle"
   | "mcp_records_projection"
   | "actor_turn_effect"
-  | "actor_wake";
+  | "actor_wake"
+  | "edge_variants"
+  | "edge_ladder";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {
