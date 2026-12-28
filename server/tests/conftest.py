@@ -281,11 +281,17 @@ def wait_until(predicate, timeout: float, interval: float = 0.02, message: str |
         time.sleep(interval)
 
 
-def train_to_completion(lab, config) -> str:
-    from test_runs_api import start, wait_for_status
+def train_to_completion(lab, config, timeout: float | None = None) -> str:
+    """Train `config` through the lab and return the finished run's ID; `timeout`
+    replaces the runs tests' 30-second wait for a caller that measured a longer run."""
+    from test_runs_api import get_run, start, wait_for, wait_for_status
 
     started = start(lab, config)
-    finished = wait_for_status(lab.client, started["id"], "finished", "failed")
+    if timeout is None:
+        finished = wait_for_status(lab.client, started["id"], "finished", "failed")
+    else:
+        finished = wait_for(lambda: (run := get_run(lab.client, started["id"]))["status"] in ("finished", "failed")
+                            and run, timeout=timeout)
     assert finished["status"] == "finished", finished["error"]
     return finished["id"]
 
@@ -345,6 +351,34 @@ def bpe_files(tmp_path_factory):
         }
         run_id = train_to_completion(lab, config)
     return data_dir, run_id
+
+
+# The small GPT the "Swap one activation" tests patch (test_interventions_job.py,
+# test_interventions_routes.py, test_interventions_fixture.py): 2 layers, 2 heads, 32
+# wide, a character tokeniser, 40 updates at a learning rate of 0.03 on the authored
+# text (seed 91), which tells "ab cab a" from "ab cab c" by a margin gap of about 19
+# (1.0 is needed). Trained once per test process and copied by each module. Measured on
+# 28 December 2026 at load 60 to 65: about 140 ms an update through the lab's worker, so
+# the 240 updates it once took were 34 s, past the 30-second wait; 40 take 8 to 11 s.
+# The wait here is 120 s so that a machine twice as loaded still finishes.
+INTERVENTION_UPDATES = 40
+INTERVENTION_CONFIG = {
+    "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": INTERVENTION_UPDATES,
+    "learning_rate": 3e-2, "checkpoint_interval": INTERVENTION_UPDATES, "snapshot_interval": 0,
+    "eval_interval": INTERVENTION_UPDATES,
+}
+
+
+@pytest.fixture(scope="session")
+def intervention_files(tmp_path_factory):
+    """A data folder with the interventions tests' trained run and a 3-update private one."""
+    from test_model_targets import make_run
+
+    folder = tmp_path_factory.mktemp("interventions-run")
+    with running_lab(folder) as lab:
+        run, *_ = make_run(lab, config=INTERVENTION_CONFIG, timeout=120)
+        private_run, *_ = make_run(lab, private=True, config={"steps": 3}, timeout=120)
+    return folder, run, private_run
 
 
 def copy_trained_run(files, lab):

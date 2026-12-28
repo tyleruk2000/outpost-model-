@@ -690,6 +690,58 @@ register(Kind("edge-bench", "speed, size and quality bench", _bench_listing, wor
               catalogue=_bench_catalogue, staging=(("edge",),)))
 
 
+# ---------------------------------------------------------------- saved patching maps
+# interventions/<id>.json (interventions/records.py): one map the person saved from Swap one
+# activation. Nothing else reads it, and it names no other record: a map of a run that was
+# deleted still opens, so a run's deletion does not wait for its maps, nor a map's for its run.
+
+def _map_listing(state, map_id: str) -> list[Item]:
+    from modellab.interventions import records
+
+    if not _HEX32.fullmatch(map_id):
+        raise _unknown("patching map", map_id)
+    try:
+        record = records.load(state.data_dir, map_id)
+        source = record["source"]
+        name = (f"Patching map of run {source['run_id']} step {source['step']}, "
+                f"{len(record['prompts']['clean']['ids'])} positions, {str(record['made_at'])[:16].replace('T', ' ')}")
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("patching map", map_id) from None
+        name = "Patching map (it could not be verified)"
+    except (KeyError, TypeError):
+        name = "Patching map (it could not be verified)"
+    return [Item("patching map", map_id, name, (records.FOLDER, map_id + ".json"))]
+
+
+def _map_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.interventions import records
+
+    root = state.data_dir / records.FOLDER
+    rows = []
+    for path in sorted(root.glob("*.json")) if root.is_dir() and not root.is_symlink() else []:
+        if not _HEX32.fullmatch(path.stem):
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _map_listing(state, path.stem)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+def _map_lock(state, map_id: str):
+    from modellab.interventions import records
+
+    return records.lock
+
+
+register(Kind("intervention-map", "patching map", _map_listing, lock=_map_lock, catalogue=_map_catalogue,
+              staging=(("interventions",),)))
+
+
 # ---------------------------------------------------------------- agents lab runs
 # agents/runs/<id>/ (agents/store.py): record.json, calls/ with the exact request and reply
 # bytes, a durable run's journal and notes, and a browser run's `site-state.json`. One kind

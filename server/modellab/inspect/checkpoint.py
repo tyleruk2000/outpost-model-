@@ -717,9 +717,17 @@ def _observe_eval(
 
     check_stop()
     with _selected_sources(data_dir, sources) as (store, selected):
-        if any(item.version[2] > max_archive_bytes for item in selected):
-            raise LabError("checkpoint_revision_unavailable", f"A selected saved file exceeds the {_mib(max_archive_bytes)} prompt limit.",
-                           "Reopen the saved steps and choose a smaller file.", status=413)
+        largest = max(item.version[2] for item in selected)
+        if largest > max_archive_bytes:
+            # The limit is the caller's, so the words name it and the file's size; the
+            # numbers are kept on the error for a caller that explains its own limit.
+            error = LabError("checkpoint_revision_unavailable",
+                             f"A selected saved file is {largest:,} bytes; this reading takes files of at most "
+                             + (f"{_mib(max_archive_bytes)} ({max_archive_bytes:,} bytes)."
+                                if max_archive_bytes % 1024**2 == 0 else f"{max_archive_bytes:,} bytes."),
+                             "Reopen the saved steps and choose a smaller file.", status=413)
+            error.file_bytes, error.limit_bytes = largest, max_archive_bytes
+            raise error
         arms = tuple(run_arm(store, item) for item in selected)
         check_stop()
         raw = finish(arms)

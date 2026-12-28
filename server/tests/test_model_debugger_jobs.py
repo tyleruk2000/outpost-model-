@@ -76,7 +76,7 @@ def assert_public_debugger_activity(lab, occupied):
     assert activity == {
         "active_run": None, "queued": 0, "tasks": 0, "downloads": 0, "busy": occupied,
         "unsettled_chat_jobs": False,
-        "inspections": {"debugger": int(occupied), "projections": 0, "token_frequencies": 0, "prompt": 0, "minilm": 0},
+        "inspections": {"debugger": int(occupied), "projections": 0, "token_frequencies": 0, "interventions": 0, "prompt": 0, "minilm": 0},
     }
 
 
