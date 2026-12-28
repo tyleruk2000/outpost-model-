@@ -235,7 +235,10 @@ test("experiments, what counts as the same and the cost: a burst started by keyb
 
   await page.getByRole("combobox", { name: "Questions in the burst", exact: true }).selectOption("4");
   await press(page, "Start: a burst");
-  expect(state.started).toEqual([{ kind: "burst", size: 4 }]);
+  // Enter only dispatches the key: the POST reaches this spec's route a moment later. Read
+  // once, GitHub's runner found none yet (28 December), with the buttons already disabled
+  // by the pending start; so it is waited for, and must still be exactly this one.
+  await expect.poll(() => state.started).toEqual([{ kind: "burst", size: 4 }]);
   const burst = page.getByRole("article", { name: new RegExp(fixture.experiments.burst.id) });
   await expect(burst).toContainText("3 let through, 5 refused", { timeout: 10_000 });
   await expect(burst.getByRole("table", { name: "The bucket’s level, as a table", exact: true })).toBeVisible();
