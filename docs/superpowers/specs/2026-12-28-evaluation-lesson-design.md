@@ -1017,6 +1017,32 @@ Each is one builder and one reviewer, shippable and testable alone.
    its rule (interval and exact test both, or `edge`); `rate` and `paired` refusing
    `same-request` and below `MIN_N`; the nearest-rank percentiles on a hand-made list; the
    module importing only the standard library. No route.
+
+   **As built (28 December 2026).** `server/modellab/evaluation/stats.py`,
+   `known_values.json` and `server/tests/test_evaluation_stats.py`. The contract's names
+   and shapes are unchanged. Added beside them: `interval_reason(n, unit)` (the rule, which
+   `rate` and `paired` call), `paired_counts(both_right, only_a, only_b, both_wrong)` (for
+   callers holding counts, such as the embeddings lab's wins and losses), `bonett_price`,
+   `bootstrap_rates` (the 2,000 values for the histogram), `nearest_rank`,
+   `coin_simulation`, `wilson_width`, `wilson_coverage`, `wilson_least_coverage`,
+   `cases_needed`, `paired_power`, `variance_split`, `agreement`, `optimism`, `z_value`.
+   Decisions: when `shown` is false, `Paired.low`, `high` and `p_exact` are None (as
+   `Rate.low` and `high` are); a paired table of 0 units has verdict `too-few`; `rate`'s
+   `reason` puts nothing scored before same-request. Self-agreement and the order effect
+   are plain counts and are left to phase 2's report. Corrections found while building:
+   (1) `NormalDist().inv_cdf(0.975)` is 1.9599639845400534, one unit in the last place from
+   `Z95`; the module uses the constant. (2) Wilson's least coverage over (0, 1) is an
+   infimum approached just outside an interval's end, and is 0.832, 0.837 and 0.837 at
+   n = 5, 20 and 40, not 0.833, 0.852, 0.852 (a grid missed those points); over [0.1, 0.9]
+   it is 0.891, 0.926, 0.928. The page's "as low as 83 in 100" and "above 89 … above 92"
+   still hold. (3) Bonett and Price's coverage is summed exactly over every table instead
+   of simulated: on the reviewer's grid it is at least 0.963, 0.957 and 0.939 at n = 10, 20
+   and 40, but off that grid it falls below 0.93 (0.891 at n = 10 with every case a
+   disagreement split evenly; 0.928 at n = 20 with only B 0.2), so the page may not claim
+   0.93 for every pair of shares. (4) In no table of 5 to 200 cases is the exact p below
+   0.05 while the interval holds zero, so `edge` always means "the interval excludes zero,
+   the exact test does not reach 0.05". The Bonett and Price paper was not read (no
+   networked session); its line stays marked.
 1b. **The shared display** (web only; may run beside 1c and 2 once 1 has merged).
    `passRate.ts`, `passRateWords.ts`, `PassRate.tsx`, `IntervalChart.tsx`,
    `passRateKnownValues.json` in `web/src/components/`, and the server drift test that the
