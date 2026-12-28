@@ -912,6 +912,81 @@ register(Kind("agent-gateway", "set of gateway records", _gateway_listing, worki
               delete=_gateway_delete, catalogue=_gateway_catalogue, staging=(("agents", "gateway"),)))
 
 
+# ---------------------------------------------------------------- the agent safety lesson
+# agents/safety/experiments/<id>/ (an experiment's record and every run it made, each with its
+# exact request and reply bytes) and agents/safety/single/<run id>/ (one run the person
+# started), from modellab/agents/safety/. One deletion removes one experiment with its runs,
+# or one single run. Nothing else names them, and no other feature reads agents/safety/.
+# Refused while the experiment or run is the agents lab's active work; the agents lab's lock
+# is held while it is removed, so it cannot be resumed or decided on in between.
+
+def _safety_place(item_id: str) -> tuple[str, ...]:
+    from modellab.agents import store
+    from modellab.agents.safety import experiment
+
+    if isinstance(item_id, str) and experiment.ID.fullmatch(item_id):
+        return ("agents", "safety", "experiments", item_id)
+    if isinstance(item_id, str) and store.ID.fullmatch(item_id):
+        return ("agents", "safety", "single", item_id)
+    raise _unknown("safety lesson record", item_id)
+
+
+def _safety_name(state, item_id: str, place: tuple[str, ...]) -> str:
+    try:
+        if place[2] == "experiments":
+            record = state.agents_safety._read(item_id)
+            done = sum(1 for c in record["cells"] if c["state"] == "complete")
+            return (f"Safety experiment: {record['title']} with {record['model']['name']}, {record['repeats']} seeds each, "
+                    f"started {record['started_at'][:16].replace('T', ' ')} ({done} runs)")
+        record = state.agents_safety.run_record(item_id)
+        condition = record["safety"]["condition"]
+        switches = ", ".join(condition["switches"]) or "no defence"
+        return (f"Safety lesson run: task {condition['task']}, {condition['planted'] or 'no planted text'}, {switches}, "
+                f"with {record['model']['name']}, seed {record['settings']['seed']}, "
+                f"{record['created_at'][:16].replace('T', ' ')}")
+    except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "Safety lesson record (it could not be read)"
+
+
+def _safety_listing(state, item_id: str) -> list[Item]:
+    place = _safety_place(item_id)
+    path = state.data_dir.joinpath(*place)
+    if not path.is_dir() and not path.is_symlink():
+        raise _unknown("safety lesson record", item_id)
+    noun = "safety experiment" if place[2] == "experiments" else "safety lesson run"
+    return [Item(noun, item_id, _safety_name(state, item_id, place), place)]
+
+
+def _safety_working(state, item_id: str) -> str | None:
+    # Read without the agents lab's lock: `confirm` already holds it (`_agent_run_lock`).
+    active = state.agents._active
+    if active and active.get("state") in ("running", "stopping") and active.get("group") == item_id:
+        return "This safety experiment is running" if _safety_place(item_id)[2] == "experiments" \
+            else "This safety lesson run is still going"
+    return None
+
+
+def _safety_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    rows = []
+    for folder in ("experiments", "single"):
+        root = state.data_dir / "agents" / "safety" / folder
+        for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+            try:
+                item = deletion.measure(state.data_dir, _safety_listing(state, path.name)[0])
+            except LabError:
+                continue
+            if item is not None:
+                rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": list(item.used_by)})
+    return rows
+
+
+register(Kind("agent-safety", "safety lesson record", _safety_listing, working=_safety_working, lock=_agent_run_lock,
+              catalogue=_safety_catalogue,
+              staging=(("agents", "safety", "experiments"), ("agents", "safety", "single"))))
+
+
 # ---------------------------------------------------------------- notes snapshots
 # notes/<collection id>/snapshots/<n>/snapshot.json, and the page text in blobs/<sha256>
 # (datasets/notes_snapshots.py). The text of a page is kept once per collection and shared

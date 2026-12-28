@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 
 from modellab.agents.store import total_bytes as agents_bytes
 from modellab.agents.gateway.core import folder_bytes as gateway_bytes
+from modellab.agents.safety.store import folder_bytes as safety_bytes
 from modellab.datasets import received_mark as dataset_mark
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
@@ -155,8 +156,13 @@ def _inventory(state) -> list[dict]:
             gateway = gateway_bytes(state.data_dir)
         except (OSError, LabError):
             gateway = None
+        # So are the safety lesson's experiments and runs (agents/safety/), deleted as their own kind.
+        try:
+            safety = safety_bytes(state.data_dir)
+        except (OSError, LabError):
+            safety = None
         items.append({"type": "agents", "id": "agents", "bytes": agent_bytes, "archived": False,
-                      "name": "Agents lab runs, journals and notes", "gateway_bytes": gateway})
+                      "name": "Agents lab runs, journals and notes", "gateway_bytes": gateway, "safety_bytes": safety})
     return items
 
 
