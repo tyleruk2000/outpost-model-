@@ -312,6 +312,7 @@ class AgentsLab:
                     self._active["run_ids"].append(record["id"])
                     self._active["current"] = record["id"]
                 run = Run(self.data_dir, self.client, record, self._stop)
+                run.save_sent = True
                 run.save()
                 try:
                     if kind == "team":

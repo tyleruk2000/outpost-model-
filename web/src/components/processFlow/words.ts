@@ -73,7 +73,8 @@ export function edgeNote(edge: FlowEdge): string {
   return bits.length ? ` (${bits.join(", ")})` : "";
 }
 
-const takenWords = (taken: boolean | null) => taken === null ? "before a run" : taken ? "taken" : "not taken";
+/** An edge not yet decided: before a run in a plan, "not yet" while a live run is still going. */
+const takenWords = (taken: boolean | null, mode: FlowRecord["mode"]) => taken === null ? (mode === "live" ? "not yet" : "before a run") : taken ? "taken" : "not taken";
 
 /** How a parent's outgoing edges are said, before or after a run. */
 export function fanOutWords(parent: FlowNode, record: FlowRecord, labelOf: (id: string) => string): string | null {
@@ -95,16 +96,21 @@ export function wentOnWords(node: FlowNode, record: FlowRecord, labelOf: (id: st
   if (out.length === 1) {
     const edge = out[0]!;
     const verb = edge.taken === null ? "Goes on to" : edge.taken ? "Went on to" : "Did not go on to";
-    parts.push(`${verb}: ${labelOf(edge.to)}${edgeNote(edge)}.`);
+    parts.push(sentence(`${verb}: ${labelOf(edge.to)}${edgeNote(edge)}`));
   } else if (out.length > 1) {
     const how = fanOutWords(node, record, labelOf);
-    parts.push(`${how ? `${how}. ` : ""}Next: ${out.map(e => `${labelOf(e.to)}, ${takenWords(e.taken)}${edgeNote(e)}`).join("; ")}.`);
+    parts.push(`${how ? `${how}. ` : ""}Next: ${out.map(e => `${labelOf(e.to)}, ${takenWords(e.taken, record.mode)}${edgeNote(e)}`).join("; ")}.`);
   }
   for (const edge of back) {
     const times = edge.times == null ? "" : `, ${formatCount(edge.times)} ${edge.times === 1 ? "time" : "times"}`;
-    parts.push(`${edge.taken === null ? "Goes back to" : edge.taken ? "Went back to" : "Did not go back to"}: ${labelOf(edge.to)}${times}${edgeNote(edge)}.`);
+    parts.push(sentence(`${edge.taken === null ? "Goes back to" : edge.taken ? "Went back to" : "Did not go back to"}: ${labelOf(edge.to)}${times}${edgeNote(edge)}`));
   }
-  if (!out.length && !back.length) parts.push(record.mode === "plan" ? "The last step." : "The run ended here.");
+  // The run ended at a last box only if it got there and is not still there: a step still running in a live
+  // record has nothing after it yet, and one not started (a run waiting for a person) is the last step.
+  if (!out.length && !back.length) {
+    parts.push(record.mode === "live" && (node.state === "running" || node.state === "waiting") ? "Nothing after it yet."
+      : record.mode === "plan" || node.state === "not_started" ? "The last step." : "The run ended here.");
+  }
   return parts.join(" ");
 }
 
@@ -112,7 +118,7 @@ export function wentOnWords(node: FlowNode, record: FlowRecord, labelOf: (id: st
 export function cameFromWords(node: FlowNode, record: FlowRecord, labelOf: (id: string) => string): string {
   const arriving = record.edges.filter(e => e.to === node.id);
   if (!arriving.length) return "The start";
-  return arriving.map(e => `${labelOf(e.from)}${e.back ? ", going back" : ""}, ${takenWords(e.taken)}${edgeNote(e)}`).join("; ");
+  return arriving.map(e => `${labelOf(e.from)}${e.back ? ", going back" : ""}, ${takenWords(e.taken, record.mode)}${edgeNote(e)}`).join("; ");
 }
 
 /** The arrows between lanes that start ("out") or end ("in") at a box, or both, in words. */

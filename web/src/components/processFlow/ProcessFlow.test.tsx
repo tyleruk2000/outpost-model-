@@ -197,6 +197,20 @@ describe("reading order, keyboard and selection", () => {
     expect(screen.getByRole("button", { name: /Step e/ })).toHaveAccessibleDescription("The run ended here.");
   });
 
+  it("says the run ended at a last box only when it did: not for a step still running or one not yet started", () => {
+    const live: FlowRecord = { mode: "live", source: "Run r, read again while it runs", nodes: [
+      { id: "a", label: "Step a", kind: "model", state: "done" }, { id: "b", label: "Step b", kind: "model", state: "running" }],
+    edges: [{ from: "a", to: "b", taken: true }] };
+    const { unmount } = render(<ProcessFlow label="Live" record={live} />);
+    expect(screen.getByRole("button", { name: /Step b/ })).toHaveAccessibleDescription("Nothing after it yet.");
+    unmount();
+    const waiting: FlowRecord = { mode: "recorded", source: "Run w, waiting for a person", nodes: [
+      { id: "a", label: "Step a", kind: "person", state: "waiting" }, { id: "b", label: "Step b", kind: "check", state: "not_started" }],
+    edges: [{ from: "a", to: "b", taken: null }] };
+    render(<ProcessFlow label="Waiting" record={waiting} />);
+    expect(screen.getByRole("button", { name: /Step b/ })).toHaveAccessibleDescription("The last step.");
+  });
+
   it("is one tab stop; arrow keys move in reading order, Home and End; Enter selects and shows the detail", async () => {
     const user = userEvent.setup();
     render(<><button type="button">before</button><ProcessFlow label="Branch" record={branch} detail={n => <p>Screen detail of {n.label}</p>} /></>);
