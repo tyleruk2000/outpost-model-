@@ -124,6 +124,9 @@ TITLES: dict[str, str] = {
     "actor_wake": "One wake: the agent's mailbox handled one message at a time",
     "edge_variants": "One trained model in five number formats, and an 8-bit compute copy",
     "edge_ladder": "Timing a cold start in a new process, rung by rung",
+    "patch_hooks": "Copying one activation from one run into another",
+    "restored_share": "How much of the clean answer a patch brings back",
+    "pair_checks": "Checking that a pair of prompts can be patched",
 }
 
 REQUIRED: list[str] = list(TITLES)

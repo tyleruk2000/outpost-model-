@@ -208,7 +208,7 @@ interface Figure {
   label: string;                      // "time", "tokens read", "permits left", "new keys"
   value: number | null;               // null shows "not recorded", never 0
   text?: string;                      // instead of a number, a shape the record holds: "(1, 4, 1, 16)" (inference internals)
-  unit: "ms" | "s" | "tokens" | "bytes" | "count" | "permits" | "share";
+  unit: "ms" | "s" | "tokens" | "bytes" | "count" | "permits" | "share";  // share: a fraction of a whole (0.42), shown as "42%"
   basis: "measured" | "reported" | "worked_out" | "planned";
   // measured: by the lab's own clock or count; reported: by another program (Ollama's counts and
   // durations), said as such, as AttemptsTable already does; worked out: says so beside it;
@@ -223,6 +223,8 @@ interface FlowNode {
   stateNote?: string;                 // the record's own word when it says more: "Replayed from the journal", "429, retry after 7 s"
   figures?: Figure[];                 // at most 3 on the box; all of them in the detail and the table
   tags?: string[];                    // at most 2 words always on the box: "untrusted", "holds the planted text", "recomputed"
+  marks?: string[];                   // as built (agent safety's review): short words on the box and in their own
+                                      // table column ("trusted", "holds planted text"), never carried by colour alone
   highlight?: string;                 // at most one node per flow: a word and a thick patterned outline,
                                       // separate from selection: "replaced here" (intervening), "this section" (evaluation)
   fanOut?: "all" | "one";             // its outgoing edges: all of them run, or one is chosen
@@ -635,6 +637,94 @@ against a stand-in Ollama).
    plan and example words, the too-large table); the adapter against every outcome in
    the fixture, including the lines phase 1 adds; the end-to-end spec above and an entry
    in `e2e/wide-text.spec.ts`. Glossary entry only if "flow diagram" appears in page text.
+
+   **As built (28 December 2026, branch of lab-e5i; reviewed the same day, the review's
+   changes marked "(review)").**
+   - *Files.* `web/src/components/processFlow/`: `types.ts`, `layout.ts`, `prepare.ts`
+     (the rules, plan mode's states, the layout memoised on ids and edges, lane alignment),
+     `words.ts` (the words the drawing and the table share), `ProcessFlow.tsx` and `.css`,
+     `ProcessFlowTable.tsx`, and a test beside each. Features import the files directly
+     (`components/processFlow/ProcessFlow`, `/types`); there is no index.
+   - *Public props.* `ProcessFlow` takes `label` (the caption); `record?: FlowRecord`
+     (undefined while loading) or `lanes?: { title, record }[]` with `across?: { fromLane,
+     from, toLane, to, label }[]` (lane indices from 0); `error?` and `retry?` (the screen's
+     query); `loading?` (the loading line) and `empty?: { title, hint? }`; `detail?(node,
+     lane)` returning the screen's own detail; and `selected?` with `onSelect?(key)` to
+     control the selection, where a key is the node id, or `<lane>:<id>` with lanes
+     (`flowKey(lane, id, true)`). The table twin is drawn by the component (in a
+     `<details>` "The steps as a table", or alone when a lane is too large).
+   - *Data shape.* As above, plus `marks` (agent safety's review), the `share` unit
+     (inference internals' review) and (review) a `score` unit for a signed figure with no
+     unit of its own, such as a logit difference, shown "+8.92" or "−8.87" (intervening's
+     design asked for it). A figure's basis is said beside it: "(reported)",
+     "(worked out)", "(planned)"; measured says nothing; `null` says "not recorded".
+   - *Layout.* Within a layer the nodes and the pass-through cells are placed in the order
+     they came, each at the lower median of its parents' columns or the nearest free column
+     to its right: a node by its place in the record, a pass by the later of its edge's two
+     ends. Placing in that order (rather than sorting by wanted column) is what makes it
+     append-stable: a node appended later, with the edges into it, is placed after every
+     earlier box and pass. (Review: the build placed all nodes before all passes, so a node
+     appended beside an earlier edge's pass took its column and moved the box below; 300
+     random graphs grown a node at a time now check it.) Appending never moves a box's grid
+     cell; a lane to the right of a lane that grows wider does move right.
+   - *Edge labels (review).* Where several arrows reach a box and one is labelled, its label
+     sits where that arrow starts in the channel (a hit's "hit" on the line past the
+     attempts), unless another label is there. A label on an arrow not taken reads "Not
+     taken: …".
+   - *Drawing.* One CSS grid for all lanes, so boxes in the same layer share a row; a lane
+     is shifted down so the boxes it shares with the first lane line up. (Review) Columns are
+     one width, at most 16rem, with no column gap (the boxes keep a margin), so a one-column
+     flow is a column of boxes rather than full-width rows, a column's centre is exactly
+     its column units, and the drawing takes its own width beside the detail. Each channel's SVG
+     is absolutely placed, so the row's height comes from its labels and a minimum, not
+     from the view box. Wide and narrow are one set of boxes: in the narrow form (container
+     below 48rem) the layer wrappers stop being `display: contents` and become blocks, each
+     layer of several boxes a group headed from its parent's `fanOut` (or "Side by side in
+     the wider drawing" when its boxes have no one parent with a fan-out), pass-through
+     cells and SVG are hidden, and channels become "↓" with their labels.
+   - *Arrows between lanes* are words on both boxes ("copied from here: to Corrupted,
+     attn"), in the box's description and in the table ("goes to" on the box it leaves,
+     "comes from" on the box it reaches). (Review) When the two boxes share a grid row, which
+     lanes of the same steps do (intervening's three runs share every id), the arrow is also
+     drawn: under that row, down from one box, across, and up into the other, placed in
+     percentages of the grid's width, its words in the empty column between lanes beside the
+     box it points to. Nothing is measured. Boxes in different rows keep the words only, and
+     the narrow form (lanes stacked) shows words only. Two arrows across under the same row
+     would overlap; no lesson designed so far draws two.
+   - *Words added.* A fan-out box says on itself, as the narrow group does, "One of these
+     is chosen" or "This one was chosen: {label}" (or "All of these run/ran"). A loop's
+     bracket says "Went back {n} times to {label}: {edge label}".
+   - *The gateway.* `gatewayFlow(line, { figures })` computes every figure the table above
+     names (attempt time as `ended_ms − started_ms`, rounded to 0.1 ms; Ollama's counts as
+     reported; the totals and the remainder, "under 0.5 ms" below 0), and its tests check
+     them. The build drew the tab's flow with no figures, reading the design review's "what
+     the flow adds there is the branch taken, not the times" as "show none". (Review) The tab
+     now draws it with `figures: "time"`: one figure a box, the step's own time (the same
+     number "Where the time went" draws), the permits left on the limit (which the code does
+     not time), none on a box not reached or a cache not looked in, and the gateway's time as
+     the total, so a hit's flow and a miss's can be compared on the boxes, which is what this
+     section says the flow teaches. Ollama's counts, the bytes and the remainder stay in the
+     attempts table and the bars. A box's detail says where the rest is. Labels use the tab's
+     words for an attempt's end ("ended at its time limit: trying the fallback"), not the
+     server's code word. Only the end box the request reached is drawn;
+     a hit's long edge passes the room and attempt 1, both "Not reached"; a request that
+     takes no permit (an experiment) shows the limit skipped. The Answer box is shown for
+     the three answered outcomes and is followed by "Check the answer" when the line has a
+     check. An opened log line's details are now a region under the table, named "Details of
+     request {id}", which the row's Details button controls.
+   - *Fixture.* `test_gateway_fixture.py` now also writes `flow_lines`: full (the in-flight
+     count set to its bound), a lab-refused attempt (the local-only attestation removed for
+     one send), the injected attempt and the time limit's request (read from those
+     experiments' lines), the cache off, the cache damaged (its index written as bad JSON,
+     then `reopen`), and a limit for want of a caller's bucket. The facts the drift test
+     compares include each line's outcome, status, error, cache and attempts' ends. Making
+     the file again dated its ids 28 December, so the web tests that named ids or times now
+     read them from the fixture.
+   - *Measured.* 40 boxes in Vitest's jsdom on the owner's Mac under a load of about 58:
+     first draw 96 ms, redraw 35 ms. Not measured in a browser: no screen draws 40 boxes
+     yet, so the limit stays 40 until one does (phase 3's longest agent run is the first).
+   - *Not done.* Lanes are drawn and tested in the component but used by no screen; no
+     glossary entry (no page says "flow diagram").
 2. **Workflows onto the component.** `workflowFlow.ts`; delete `WorkflowDiagram.tsx`; move
    `nodeState`'s tests and its state mapping; recorded labels; the plan's drift test;
    add figures. Existing `WorkflowsTab.test.tsx` and the agents end-to-end spec keep

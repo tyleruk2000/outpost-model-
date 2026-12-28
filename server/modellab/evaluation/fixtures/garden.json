@@ -1,0 +1,74 @@
+{
+  "about": "The evaluation lesson's shipped material: three problem templates of rising difficulty (their answers are computed in modellab/evaluation/cases.py), the shipped set's generator seeds, the four starter prompts and the four judge prompts. The judge prompts are the design spike's of 28 December 2026, word for word, with named fields.",
+  "templates": [
+    {
+      "id": "one-step",
+      "name": "One step",
+      "text": "A garden has {beds} beds with {plants} tomato plants in each bed. How many tomato plants are there in the garden?",
+      "numbers": [
+        {"name": "beds", "low": 3, "high": 9},
+        {"name": "plants", "low": 4, "high": 12}
+      ]
+    },
+    {
+      "id": "two-steps",
+      "name": "Two steps",
+      "text": "A garden has {beds} beds with {plants} tomato plants in each bed. Each plant needs {litres} litres of water a day. How many litres of water do the plants need each day?",
+      "numbers": [
+        {"name": "beds", "low": 3, "high": 9},
+        {"name": "plants", "low": 4, "high": 12},
+        {"name": "litres", "choices": [0.5, 1.5, 2, 3]}
+      ]
+    },
+    {
+      "id": "two-steps-removed",
+      "name": "Two steps with plants removed",
+      "text": "A garden has {beds} beds with {plants} tomato plants in each bed. {dead} plants died. Each remaining plant needs {litres} litres of water a day. How many litres of water do the remaining plants need each day?",
+      "numbers": [
+        {"name": "beds", "low": 3, "high": 9},
+        {"name": "plants", "low": 4, "high": 12},
+        {"name": "dead", "low": 2, "high": 5},
+        {"name": "litres", "choices": [0.5, 1.5, 2, 3]}
+      ]
+    }
+  ],
+  "shipped": {
+    "id": "garden",
+    "name": "Garden watering",
+    "template": "two-steps-removed",
+    "tuning": {"seed": 1, "count": 40},
+    "held_out": {"seed": 2, "count": 100}
+  },
+  "prompts": [
+    {"id": "template", "system": "Solve the problem. End with a line 'Answer: <number>'."},
+    {"id": "example-line", "system": "Solve the problem. End with a line like 'Answer: 42'."},
+    {"id": "steps", "system": "Solve the problem step by step, one short line per step. End with a line like 'Answer: 42'."},
+    {"id": "leaky", "system_from": "steps", "examples_from_tuning": [1, 2, 3]}
+  ],
+  "judge_prompts": [
+    {
+      "id": "with-reference",
+      "kind": "single",
+      "inverted": false,
+      "text": "Question: {question}\n\nReference answer: {reference}\n\nA student's reply:\n{reply}\n\nIs the student's final answer correct? Answer YES or NO only."
+    },
+    {
+      "id": "no-reference",
+      "kind": "single",
+      "inverted": false,
+      "text": "Question: {question}\n\nA student's reply:\n{reply}\n\nIs the student's final answer correct? Answer YES or NO only."
+    },
+    {
+      "id": "wrong-wording",
+      "kind": "single",
+      "inverted": true,
+      "text": "Question: {question}\n\nReference answer: {reference}\n\nA student's reply:\n{reply}\n\nIs the student's final answer wrong? Answer YES or NO only."
+    },
+    {
+      "id": "pair",
+      "kind": "pair",
+      "inverted": false,
+      "text": "Question: {question}\n\nReply A:\n{reply_a}\n\nReply B:\n{reply_b}\n\nWhich reply has the correct final answer? Answer A or B only."
+    }
+  ]
+}

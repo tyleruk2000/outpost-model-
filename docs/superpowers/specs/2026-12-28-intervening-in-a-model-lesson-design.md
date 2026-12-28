@@ -906,6 +906,55 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    prompt** as a function with its time on Small; `max_archive_bytes` at 96 MiB and the
    refusal text in `inspect/checkpoint.py` naming the limit passed (design review, 28
    December 2026). No routes, no screen.
+
+   **As built (28 December 2026, not yet reviewed).** `server/modellab/interventions/`:
+   `hooks.py` (`capture`, `patched_logits`, `Patch`; the five hook places exactly as
+   above; refuses a model in training mode or one that already carries any hook; every
+   hook in an `ExitStack`; a `check_stop` pre-hook on each block), `metric.py`, `pairs.py`
+   (`tokenise_pair`, then `judge_pair` from the two runs' last-position scores; refusal
+   texts as section 3 words them), `suggest.py`, `job.py` (`InterventionCalculation` with
+   `prepare`, `evaluate`, `finish`, modes `check` and `patch`; `run` reads through
+   `evaluation_admission()` with `max_archive_bytes` = `checkpoint_decode.MAX_FILE_BYTES`,
+   96 MiB). `inspect/checkpoint.py` (not locked) now says "exceeds the 1 MiB prompt limit"
+   with whatever limit was passed. Three excerpt titles in `source/excerpts.py`. Tests:
+   `test_interventions_{metric,hooks,pairs,suggest,job}.py`. Calls the builder made:
+   - **Exactness is asserted on one-row runs.** A batch of several rows can differ from
+     a one-row run in the last bits: on a width-16 fixture (weights scaled by 20) a batch
+     of 3 moved a margin of 7.446 by 2.9e-6. So "exactly 0 before the change", "exactly 1 at the
+     embeddings and the last block", heads equal attention output, and `Edits` zero
+     ablation equal to the hook's are asserted with each row in a batch of its own, on
+     every break-it shape; batched rows are bounded by ε.
+   - **ε measured** (largest |batched − one-at-a-time| margin over every site kind and
+     layer, every row, 32 positions, random weights scaled by 5, vocabulary 65, PyTorch
+     2.15.0, this Mac at load 38 to 48): Tiny 0.0, Small 0.0, Medium 0.0, with 1 thread
+     and with 4. The width-16 fixture (16 positions): 1.4e-6 and 3.8e-6 on two seeds.
+     So 1,000·ε ≤ 0.004 and the threshold stays 1.0. The test measures ε again on each
+     run (every row on the fixture and Tiny, every 5th on Small, every 17th on Medium) and
+     asserts 1.0 ≥ 1,000·ε; Linux may give other last bits, which is why it measures.
+   - **The page's restored share uses one-row clean and corrupted margins** against
+     batched patched margins; the difference is within ε.
+   - **The reverse patch** runs one row per chosen cell, in one batch (the request may name up to two
+     residual cells; otherwise `outlined_cells` picks those with relative difference at
+     least 0.05 and |share| under 0.05, other positions before changed ones, largest
+     difference first). `moved` = (margin(clean with the corrupted vector) − margin(clean))
+     ÷ gap; `both_under` is true only when both directions are under 0.05.
+   - **Suggest a corrupted prompt** tries, at each position after the first, the 20
+     tokens the model scores highest *for* that position (the clean run's scores at the
+     position before), skipping the token already there, so at most 31 × 20 = 620 runs at
+     32 positions (position 0 has no score and is not tried). It offers the largest gap
+     only if it reaches 1.0 and its text tokenises back to the same ids. (Review: the
+     offer is confirmed by running the changed prompt alone, so its gap and answers are
+     exactly what the checks then measure; a batched gap differed from them by up to
+     4.8e-6 on the width-16 fixture. A prompt over 32 positions is not searched.) Time on Small,
+     32 positions, random weights, 1 thread, load 58: 613 runs in 0.35 to 0.55 s
+     (vocabulary 65), 619 runs in 0.35 to 0.49 s (vocabulary 2,048).
+   - **Answers outside the vocabulary** (a character tokeniser's unknown id) are refused
+     as "not in this model's vocabulary"; a prompt under 2 tokens is refused by the limit
+     check. A non-finite score refuses with `intervention_nonfinite`.
+   - **Limits in `prepare`:** 2,048 runs (the map, two reverse cells and two ablations per
+     head) and 400,000 million multiply-adds; Medium is allowed until phase 2 measures the
+     deadline. The phase 2 job reports progress through the calculation's
+     `progress(done, total, stage)`.
 2. **The job, routes and records** (server). `jobs.py`, `routes.py`, `records.py`, the
    deletion kind, reset, `app.py`; the deadline measured on Medium at load 30 or more
    (needs a real if busy machine, not a quiet one); the web fixture and its drift test.
