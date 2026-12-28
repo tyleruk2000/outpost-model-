@@ -1,0 +1,324 @@
+/**
+ * The Inside a reply lesson's requests (`server/modellab/inference/routes.py`) and the shapes
+ * of their replies, as the server's own code writes them (`jobs.py`, `store.py`,
+ * `cache_lab.py`; `inferenceFixture.json` is made through those routes by
+ * `server/tests/test_inference_fixture.py`).
+ *
+ * Opening the screen reads the setup and the saved records only: the runs' records and the
+ * inference folder. A plan reads the run's settings and starts nothing. A section's job
+ * starts one child process, only from the person's Measure button; the prompt's tokens come
+ * from one forward pass in the server, only from the person's button.
+ */
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../../api/client";
+import type { ErrorInfo } from "../../api/types";
+
+const BASE = "/api/inference";
+
+export type Device = "cpu" | "mps";
+/** The sections a job measures (section 1 is drawn from 3's record, 4 is part of it, 7 runs in the server). */
+export type JobSection = 2 | 3 | 5 | 6 | 8 | 9;
+
+/** One saved GPT run (`GET /setup` `runs`). */
+export interface SetupRun {
+  run_id: string; status: string; steps: number[]; last_step: number; private: boolean;
+  dataset_id: string | null; tokeniser_id: string | null;
+  n_layer: number | null; n_head: number | null; n_embd: number | null; block_size: number | null;
+  /** Null when the run's tokeniser is no longer in the lab. */
+  vocab_size: number | null;
+  use_causal_mask: boolean;
+}
+
+export interface SectionInfo {
+  /** The server's own words for defaults that depend on the model ("32, or half the context if smaller"). */
+  defaults: Record<string, unknown>;
+  caps: Record<string, unknown>;
+  /** Repetitions after the warm-up; null for sections that repeat by seed or card. */
+  repetitions: number | null;
+}
+
+export interface Kept {
+  records: number; unfinished: number; bytes: number; max_records: number; max_bytes: number; max_record_bytes: number;
+}
+
+/** `GET /api/inference/setup`: reads the runs' records and the inference folder only. */
+export interface Setup {
+  devices: Device[]; default_device: Device; threads: number[]; default_threads: number;
+  cpu_count: number | null;
+  /** The 1, 5 and 15 minute load averages now, or null where the computer does not report them. */
+  load_average: number[] | null;
+  sections: Record<string, SectionInfo>;
+  limits: { startup_seconds: number; base_seconds: number; margin: number; max_limit_seconds: number; max_prompt_characters: number };
+  kept: Kept;
+  /** `excluded`: the server's sentence naming other timed work that is running, or null. */
+  busy: { section: boolean; excluded: string | null };
+  runs: SetupRun[];
+}
+
+/** The request a plan and a job take. */
+export interface SectionBody {
+  section: JobSection;
+  run_id: string;
+  step: number | null;
+  device: Device;
+  threads: number;
+  /** Null: the run's held-back text. */
+  text: string | null;
+  confirm_private: boolean;
+  settings: Record<string, unknown>;
+}
+
+/** `POST /api/inference/plan`: the settings as they will run, the limit and its work. Starts nothing. */
+export interface Plan {
+  section: JobSection; run_id: string; step: number; device: Device; threads: number;
+  settings: Record<string, unknown>;
+  limit_seconds: number;
+  work: Record<string, number>;
+  startup_seconds: number;
+  /** A sentence when no record can be kept (the oldest named), otherwise null. Not a refusal of the plan. */
+  room: string | null;
+}
+
+export type JobState = "running" | "completed" | "failed" | "cancelled";
+
+/** `GET /api/inference/jobs/{id}`: progress is by stage, since the child reports once. */
+export interface JobStatus {
+  state: JobState;
+  /** "opening", "reading held-back text", "measuring", "saving". */
+  stage: string;
+  done: number; total: number;
+  elapsed_seconds: number;
+  section: JobSection;
+  run_id: string;
+  /** Known from the "measuring" stage on. */
+  limit_seconds?: number;
+  record_id?: string;
+  error?: ErrorInfo;
+}
+
+/** `GET /api/inference/records`: newest first. */
+export interface RecordSummary {
+  id: string; section: JobSection; made_at: string; run_id: string; step: number; private: boolean;
+  device: Device; threads: number; disk_bytes: number;
+}
+
+/** The median, smallest, largest and count of some repetitions' times (`cache_lab.spread`). */
+export interface Spread { median: number; min: number; max: number; count: number }
+
+/** The lesson's rule on two sets of times (`cache_lab.overlap_verdict`). */
+export interface Verdict { overlap: boolean; ratio: number | null; words: string | null }
+
+export interface Machine { device: string; threads: number; cpu_count: number | null; torch: string }
+
+/** The largest gap between two runs' scores, the step where it was, and the largest score at that step. */
+export interface Gap { gap: number; step: number; largest_logit: number }
+
+export interface Architecture {
+  vocab_size: number; n_layer: number; n_head: number; n_embd: number; block_size: number;
+  use_position: boolean; use_causal_mask: boolean; use_residual: boolean; use_layer_norm: boolean; use_mlp: boolean; tie_weights: boolean;
+}
+
+/** Section 2 (`cache_lab.first_and_second`). */
+export interface FirstSecondRow {
+  length: number; cache: boolean; warmup: boolean;
+  positions: number[]; forward_ms: number[]; multiply_adds: number[]; tokens: number[];
+  load_before: number[] | null; load_after: number[] | null;
+}
+export interface FirstSecondResult {
+  machine: Machine; lengths: number[]; rows: FirstSecondRow[];
+  summary: {
+    by_length: {
+      length: number; first_cached: Spread | null; second_cached: Spread | null; first_uncached: Spread | null; second_uncached: Spread | null;
+      second_step: Verdict;
+    }[];
+    /** The straight line through the uncached first step's medians against the prompt length; null without two lengths. */
+    fit: { fixed: number; per_position: number } | null;
+  };
+}
+
+/** One step of a measured reply (`cache_lab.run_reply`). */
+export interface ReplyStep {
+  index: number; token: number; drawn: number; forward_ms: number; pick_ms: number;
+  computed_positions: number; reused_positions: number; cache_bytes: number; multiply_adds: number;
+}
+export interface ReplyRepetition {
+  cache: boolean; warmup: boolean; steps: ReplyStep[]; total_ms: number;
+  load_before: number[] | null; load_after: number[] | null;
+}
+export interface CacheLayer { layer: number; key_shape: number[]; value_shape: number[]; dtype: string; bytes: number }
+/** Sections 3 and 4 (`cache_lab.reply_both_ways`). */
+export interface ReplyResult {
+  machine: Machine;
+  settings: { max_new_tokens: number; temperature: number; top_k: number | null; seed: number };
+  prompt: number[];
+  repetitions: ReplyRepetition[];
+  same: { tokens_equal: boolean; parted_at: number | null; worst_gap: Gap; gap_by_step: number[] };
+  cache: {
+    positions: number; layers: CacheLayer[]; bytes: number; bytes_per_token_measured: number; bytes_per_token_formula: number;
+    full_context_bytes: number; weights_bytes: number;
+  };
+}
+
+/** Section 5 (`cache_lab.changed_prompt`). */
+export interface ChangedResult {
+  machine: Machine; original: number[]; changed: number[]; position: number; replacement: number;
+  positions: { rebuild: number; reuse: number }; reused_positions: number;
+  multiply_adds: { rebuild: number; reuse: number };
+  repetitions: { way: "rebuild" | "reuse"; warmup: boolean; forward_ms: number; computed_positions: number; load_before: number[] | null; load_after: number[] | null }[];
+  /** Layers down, positions across: the largest difference between the original and the changed prompt's stored keys (values). */
+  difference: { keys: number[][]; values: number[][] };
+  worst_gap: Gap;
+  summary: { rebuild: Spread | null; reuse: Spread | null; comparison: Verdict };
+}
+
+export interface Conditions {
+  load_before: number[] | null; load_after: number[] | null; cpu_count: number | null;
+  python: string; torch: string; machine: string; platform: string;
+  overlap: { training: boolean; knowledge: boolean };
+}
+
+/** `GET /api/inference/records/{id}`: one whole `record.json` (version 1). */
+export interface InferenceRecord<R = unknown> {
+  version: 1; id: string; section: JobSection; made_at: string; started_at: string;
+  run: { run_id: string; step: number; private: boolean; architecture: Architecture; parameters: number; dataset_id: string | null; tokeniser_id: string | null };
+  device: Device; threads: number;
+  settings: Record<string, unknown>;
+  prompt: { source: "held-back text" | "typed" | "record cards"; ids?: number[] };
+  /** Repetitions after the warm-up; null for sections 8 and 9. */
+  repetitions: number | null;
+  warmup: boolean;
+  conditions: Conditions;
+  limit: { seconds: number; work: Record<string, number>; base_seconds: number; margin: number; startup_seconds: number };
+  child: Record<string, unknown>;
+  inputs: Record<string, unknown>;
+  /** One sentence per measure, in the server's words. */
+  meanings: Record<string, string>;
+  result: R;
+}
+
+/** `POST /api/inference/distribution`: one forward pass in the server on the CPU. */
+export interface Distribution {
+  run_id: string; step: number; private: boolean; vocab_size: number;
+  prompt: { source: "typed" | "held-back text"; ids: number[]; texts: string[] };
+  token_texts: string[];
+  logits: number[];
+  dtype: "float32"; device: "cpu";
+}
+
+export const setupQuery = {
+  queryKey: ["inference", "setup"] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Setup>(`${BASE}/setup`, { signal }),
+};
+
+export function recordsQuery(runId: string, step: number) {
+  return {
+    queryKey: ["inference", "records", runId, step] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<RecordSummary[]>(`${BASE}/records?run_id=${encodeURIComponent(runId)}&step=${step}`, { signal }),
+  };
+}
+
+export function recordQuery<R>(id: string, confirmPrivate: boolean) {
+  return {
+    queryKey: ["inference", "record", id, confirmPrivate] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<InferenceRecord<R>>(recordPath(id, confirmPrivate), { signal }),
+    staleTime: Infinity,
+  };
+}
+
+/** The address of a saved record's JSON, as the server keeps it. */
+export function recordPath(id: string, confirmPrivate: boolean): string {
+  return `${BASE}/records/${encodeURIComponent(id)}${confirmPrivate ? "?confirm_private=true" : ""}`;
+}
+
+/** A plan of the section with these settings; refused in the server's words when it cannot run. */
+export function planQuery(body: SectionBody) {
+  return {
+    queryKey: ["inference", "plan", body] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.post<Plan>(`${BASE}/plan`, body, { signal }),
+    retry: false,
+  };
+}
+
+/** The run's own model's tokens at that step, in id order (`GET /api/runs/{id}/vocab`): reads the tokeniser only. */
+export function vocabQuery(runId: string, step: number) {
+  return {
+    queryKey: ["inference", "vocab", runId, step] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<{ id: number; text: string }[]>(`/api/runs/${encodeURIComponent(runId)}/vocab?step=${step}`, { signal }),
+    staleTime: Infinity, retry: false,
+  };
+}
+
+/** One forward pass in the server. Only call this from the person's button. */
+export function readDistribution(body: { run_id: string; step: number | null; text: string | null; confirm_private: boolean }, signal?: AbortSignal) {
+  const { text, ...rest } = body;
+  return api.post<Distribution>(`${BASE}/distribution`, text === null ? rest : body, { signal });
+}
+
+/** How often a running section's status is read. */
+export const POLL_MS = 500;
+
+/**
+ * One section's job: start it, read its status every `POLL_MS` until it ends, stop it. Reading
+ * stops when the job ends, when a read fails, and when the screen goes (unmount). `onDone` gets
+ * the saved record's ID.
+ */
+export function useSectionJob(onDone: (status: JobStatus) => void) {
+  const [status, setStatus] = useState<JobStatus>();
+  const [error, setError] = useState<unknown>();
+  const [starting, setStarting] = useState(false);
+  const [section, setSection] = useState<JobSection | null>(null);
+  const work = useRef<AbortController | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const jobId = useRef("");
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => () => { work.current?.abort(); clearTimeout(timer.current); }, []);
+
+  async function read(stop: boolean) {
+    const controller = work.current;
+    if (!controller || controller.signal.aborted || !jobId.current) return;
+    clearTimeout(timer.current);
+    const url = `${BASE}/jobs/${encodeURIComponent(jobId.current)}`;
+    try {
+      const next = stop ? await api.post<JobStatus>(`${url}/stop`, {}, { signal: controller.signal })
+        : await api.get<JobStatus>(url, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setStatus(next);
+      if (next.state === "running") timer.current = setTimeout(() => void read(false), POLL_MS);
+      else { jobId.current = ""; done.current(next); }
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      jobId.current = "";
+      setError(cause);
+    }
+  }
+
+  async function start(body: SectionBody) {
+    if (starting || jobId.current) return;
+    work.current?.abort();
+    clearTimeout(timer.current);
+    const controller = new AbortController();
+    work.current = controller;
+    setStarting(true); setStatus(undefined); setError(undefined); setSection(body.section);
+    try {
+      const { job_id } = await api.post<{ job_id: string }>(`${BASE}/jobs`, body, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      jobId.current = job_id;
+      await read(false);
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause);
+    } finally {
+      if (work.current === controller) setStarting(false);
+    }
+  }
+
+  const running = starting || status?.state === "running";
+  return { status, error, starting, running, section, start, stop: () => void read(true) };
+}
+
+/** A job's failure as an error the shared error view shows: the server's words. */
+export function jobError(status: JobStatus): ApiError | null {
+  return status.error ? new ApiError({ status: 409, ...status.error }) : null;
+}

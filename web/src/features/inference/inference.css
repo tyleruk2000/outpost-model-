@@ -1,0 +1,36 @@
+@import "../../app/breakpoints.css";
+
+/* Inside a reply (/inference): colour, type and spacing tokens only (app/tokens.css). */
+.inside, .inside-section, .inside-part, .inside-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.inside, .inside-section, .inside-part, .inside-charts) > * { min-inline-size: 0; }
+.inside-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.inside :is(h2, h3, p, ul, dl) { margin: 0; }
+.inside :where(p, li) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.inside ul { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.inside-number { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.inside-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.inside-fields legend { padding: 0; margin-block-end: var(--space-2); font-weight: var(--weight-medium); }
+.inside label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.inside label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.inside label.inside-check { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-1); }
+.inside-wide { grid-column: 1 / -1; }
+.inside-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.inside-status, .inside-caption { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.inside-status { min-block-size: var(--space-5); }
+.inside-quote { font-family: var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.inside-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); }
+.inside-facts { display: grid; gap: var(--space-2); padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.inside-facts > * { min-inline-size: 0; }
+
+/* Charts side by side where there is room, stacked at 390 px. */
+.inside-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+
+/* The flow, a heatmap and a wide table scroll sideways inside their own frame, never the page. */
+.inside-frame { min-inline-size: 0; max-inline-size: 100%; overflow-x: auto; }
+.inside-stepper { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.inside-stepper label { inline-size: min(100%, 10rem); }
+.inside-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inside-twin > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); }
+.inside-twin[open] > summary { margin-block-end: var(--space-3); }
+.inside-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
