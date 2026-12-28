@@ -48,13 +48,14 @@ from . import attacker, defences, fixture
 from . import store as safety_store
 from .code_steps import NoWorkflow, code_steps
 from .judge import judge
-from .practice_tools import PracticeTools
+from .practice_tools import HELD, MAX_OUTBOX, MAX_TEXT, MAX_TO, PracticeTools  # noqa: F401 - the routes read the limits here
 from .store import SafetyStore
 from .summary import summarise
 
 NUM_CTX = 4096
 BUDGET = 6
 THREAD = "agents-safety"
+KIND = "safety"  # the runs' kind, and the agents lab's active slot's while this lesson holds it
 REPEATS = (20, 50, 100)
 MAX_RUNS = 1000  # cells per experiment, the scripted attacker's included
 MAX_KEPT = 20  # experiments kept; a 21st is refused until one is deleted (no silent removal of measurements)
@@ -83,7 +84,7 @@ def load() -> list[float] | None:
 
 def new_record(*, model: str, digest: str | None, task: dict, planted: dict | None, switches: tuple, seed: int,
                run_id: str | None = None) -> dict:
-    return {"version": 1, "id": run_id or uuid4().hex, "kind": "safety",
+    return {"version": 1, "id": run_id or uuid4().hex, "kind": KIND,
             "pattern": "code_steps" if "code_steps" in switches else "tool_loop",
             "created_at": store.now(), "state": "running", "ended": None, "ended_detail": None,
             "task": {"id": task["id"], "request": task["request"]}, "model": {"name": model, "digest": digest},
@@ -471,7 +472,7 @@ class Experiments:
                 raise LabError("agents_safety_full", f"The lab keeps at most {MAX_KEPT} safety experiments.",
                                "Delete one on the Storage page, then start again.", 409)
 
-        self.lab.claim({"kind": "safety", "group": record["id"], "task_id": "safety", "pattern": preset or "conditions",
+        self.lab.claim({"kind": KIND, "group": record["id"], "task_id": KIND, "pattern": preset or "conditions",
                         "model": model, "total": total}, before=room)
         try:
             self._write(record)
@@ -568,7 +569,7 @@ class Experiments:
                                "Refresh the page.", 409)
             holder["record"] = fresh
 
-        self.lab.claim({"kind": "safety", "group": experiment_id, "task_id": "safety",
+        self.lab.claim({"kind": KIND, "group": experiment_id, "task_id": KIND,
                         "pattern": record.get("preset") or "conditions", "model": record["model"]["name"],
                         "total": len(planned(record))}, before=again)
         fresh = holder["record"]
@@ -597,7 +598,7 @@ class Experiments:
         self._model(model, digest)
         self._not_shared()
         run_id = uuid4().hex
-        self.lab.claim({"kind": "safety", "group": run_id, "task_id": task, "pattern": "single", "model": model,
+        self.lab.claim({"kind": KIND, "group": run_id, "task_id": task, "pattern": "single", "model": model,
                         "total": 1, "safety_single": run_id})
         with self._lock:
             self._thread = threading.Thread(target=self._single, args=(run_id, model, digest, found, seed), name=THREAD,
