@@ -275,12 +275,15 @@ def _held(said: dict, held: list[dict]) -> dict:
 
 
 def final(rows: list[dict], configuration: dict, reads: "evaluate.TestReads", labeller, *, dev_items,
-          outside_items: list[dict], general=None, change: str | None = None, journal=None) -> dict:
+          outside_items: list[dict], general=None, change: str | None = None, journal=None,
+          trained: dict | None = None, max_seconds: float = train.MAX_SECONDS) -> dict:
     """Train the frozen students, then open the test split once through `reads` and score everything.
 
     `labeller.label(model, query)` gives a `teacher.Call`; `general.reply(model, query)` the
-    teacher's free reply to a general request (left out when None). Every answer is kept
-    per item, so each figure can be recomputed from the record."""
+    teacher's free reply to a general request (left out when None). `trained` maps (arm,
+    seed) to a `train.Trained` made before with the frozen settings (on a busy machine the
+    students can be trained in separate processes); each must have ended complete. Every
+    answer is kept per item, so each figure can be recomputed from the record."""
     chosen = configuration["student"]["settings"]
     training = [row for row in rows if row["split"] == "train"]
     held = [row for row in rows if row["split"] == "held"]
@@ -291,7 +294,10 @@ def final(rows: list[dict], configuration: dict, reads: "evaluate.TestReads", la
     students = {}
     for arm, seeds in (("hard", configuration["seeds"]), ("soft", configuration["soft_seeds"])):
         for seed in seeds:
-            students[(arm, seed)] = train.train(training, arm, seed, chosen)
+            given = (trained or {}).get((arm, seed))
+            if given is not None and (given.settings != chosen or given.arm != arm or given.seed != seed):
+                raise ValueError(f"the {arm} student of seed {seed} was not trained with the frozen settings")
+            students[(arm, seed)] = given or train.train(training, arm, seed, chosen, max_seconds=max_seconds)
             if students[(arm, seed)].ended != "complete":
                 raise RuntimeError(f"the {arm} student of seed {seed} ended {students[(arm, seed)].ended}: "
                                    "the test split was not opened")

@@ -198,6 +198,18 @@ def test_the_final_scores_train_first_then_read_the_test_once(tmp_path):
     assert len(reads.reads()) == 1
     with pytest.raises(ValueError):
         experiment.final(rows[:-1], configuration, reads, FakeLabeller(), dev_items=authored.dev, outside_items=[])
+    # Students trained elsewhere must have the frozen settings and have ended complete.
+    from modellab.distil import train
+    other = train.train([r for r in rows if r["split"] == "train"], "hard", 0, train.settings("tiny", steps=2))
+    with pytest.raises(ValueError):
+        experiment.final(rows, configuration, reads, FakeLabeller(), dev_items=authored.dev, outside_items=[],
+                         trained={("hard", 0): other})
+    cut = train.train([r for r in rows if r["split"] == "train"], "hard", 0,
+                      configuration["student"]["settings"], max_seconds=0)
+    with pytest.raises(RuntimeError):
+        experiment.final(rows, configuration, reads, FakeLabeller(), dev_items=authored.dev, outside_items=[],
+                         trained={("hard", 0): cut})
+    assert len(reads.reads()) == 1
 
 
 def test_the_candidates_were_declared_with_their_rule():
