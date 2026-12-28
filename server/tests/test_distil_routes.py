@@ -337,6 +337,51 @@ def test_a_failing_trainer_ends_the_job_failed_and_leaves_nothing_busy(connected
     assert connected.app.state.distil.students.running() is None
 
 
+def test_a_store_that_cannot_save_the_weights_ends_the_job_failed_and_leaves_nothing_busy(connected, monkeypatch):
+    set_id = world.write_set(connected.data_dir, world.small_rows())
+    jobs = connected.app.state.distil.students
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device", "/private/data/distil")
+
+    monkeypatch.setattr(jobs.store, "write_weights", full)
+    student_id, _ = trained(connected, set_id)
+    got = connected.client.get(f"/api/distil/students/{student_id}").json()
+    assert got["state"] == "failed" and got["error"]["code"] == "distil_failed" and "/private" not in json.dumps(got)
+    assert got["arms"] == {} and got["runs"][-1]["state"] == "failed"
+    assert jobs.busy() is None and not connected.app.state.knowledge.busy()
+
+
+def test_stop_before_the_first_update_ends_stopped_and_two_starts_at_once_make_one_job(connected, monkeypatch):
+    set_id = world.write_set(connected.data_dir, world.small_rows())
+    jobs = connected.app.state.distil.students
+    entered, release, original = threading.Event(), threading.Event(), connected.app.state.knowledge.inspect
+
+    def slow_lease(work):  # the job waits here, queued, before it trains
+        entered.set()
+        release.wait(30)
+        return original(work)
+
+    monkeypatch.setattr(connected.app.state.knowledge, "inspect", slow_lease)
+    replies = []
+    starts = [threading.Thread(target=lambda: replies.append(connected.client.post(
+        "/api/distil/students", json={"set_id": set_id, **QUICK}))) for _ in range(2)]
+    for start in starts:
+        start.start()
+    for start in starts:
+        start.join()
+    assert sorted(reply.status_code for reply in replies) == [200, 409]
+    started = next(reply.json() for reply in replies if reply.status_code == 200)
+    assert started["state"] == "queued" and entered.wait(30)
+    assert connected.client.post(f"/api/distil/students/{started['id']}/stop").json()["progress"]["state"] == "stopping"
+    release.set()
+    world.wait_for(lambda: jobs.running() is None)
+    got = connected.client.get(f"/api/distil/students/{started['id']}").json()
+    assert got["state"] == "stopped" and got["arms"] == {} and got["error"] is None
+    assert len(connected.client.get("/api/distil/students").json()) == 1
+    assert jobs.busy() is None and not connected.app.state.knowledge.busy()
+
+
 def test_the_time_limit_stops_a_job_and_keeps_what_finished(connected, monkeypatch):
     set_id = world.write_set(connected.data_dir, world.small_rows())
     jobs = connected.app.state.distil.students
