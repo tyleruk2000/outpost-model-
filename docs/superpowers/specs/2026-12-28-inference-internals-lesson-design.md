@@ -1250,6 +1250,41 @@ measured)**.
    spec extended (no Ollama). **(design review, 28 December 2026: the draft's single screen
    phase held nine sections, two diagrams, a drift test, the registry, the glossary and
    the Map, too much for one builder and one reviewer.)**
+
+   **As built (28 December 2026, not yet reviewed).** `web/src/features/inference/`:
+   `Batching.tsx` with `batchFlow.ts` (section 6), `OneDistribution.tsx` with
+   `samplingMath.ts` (7), `ManySeeds.tsx` (8), `ForcedOutput.tsx` with
+   `constrainedStepFlow.ts` (9); the forms for sections 6, 8 and 9 sit in
+   `InsideAReplyScreen.tsx`, `ManySeeds.tsx` and `ForcedOutput.tsx`; the closing caption
+   no longer names sections still to come. Decisions taken while building:
+   - Section 6's flow is `batched.py write_together`'s path: pad on the left, per-row
+     positions, the key mask, one forward pass, the greedy pick, the reply lengths, with a
+     back edge to the positions for every decode step; each box carries one figure summed
+     over the drawn repetition's steps (`steps[0].masked_key_slots` for the padding). The
+     "same" sentence gives the gap beside the largest score, `tokens_equal` and
+     `parted_at`, never "identical"; a batch of 1 says it is the same work both ways.
+   - Section 7 reads one distribution and works the three settings in the browser, so a
+     changed setting needs no new request. One setting editor serves the column chosen
+     (Setting A, B, C) and a table compares all three. `samplingMath.test.ts` holds every
+     cut set, probability, top probability, entropy and mass cut to the fixture's
+     `sampling_reference` to the printed digit, including its ties case.
+   - Section 8's per-reply measures (distinct-2, repeated 4-gram share, mean surprise,
+     first difference) are worked out again in the browser for the charts and held to the
+     record's summaries by test; under 3 seeds each reply is a dot and nothing is compared.
+   - Section 9 counts with `PassRate`: unit "cases" (one per record card), "seeds" for a
+     typed prompt, "same-request" when greedy. `allowed_share` and `wanted` are labelled
+     temperature 1, no cuts; `allowed_top` after the mask and settings; per-step mask time
+     is shown, the forced replies' wall time is not.
+   - **Read from screenshots** of every fixture state (empty, planned, refused, running,
+     timed out, complete, fewer than 3) at 1440 and 390 px, both themes, normal and twice
+     the text size. Changed: one explanation for the five batch-size boxes (it was repeated
+     under each); a bar's name wraps, and at 480 px and below it takes its own line, so
+     section 7's compared bars and section 8's bars fit 390 px at twice the text size (they
+     reached 516 and 429 px); the shared `LineChart`'s dots grew from radius 2.5 to 4 (a
+     batch chart of three points was hard to read); "records card" became "cards".
+   - The Map's batched-serving card is now "Runs here" as static batching (continuous
+     batching is not built), with a new constrained-decoding card; the key-value cache and
+     prompt caching cards link to `/inference`.
 7. **Real runs and the guide (needs a quiet machine and a real trained run; see "A busy
    machine" for what to do without one).** Each section
    measured on the owner's Small and Medium runs on CPU 1 and 4 threads and MPS, with the
