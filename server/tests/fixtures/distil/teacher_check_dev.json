@@ -10,37 +10,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
+   "teacher": "hazard",
    "teacher_right": false,
    "rule": "water",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9993370772955934,
-   "entropy": 0.005514536189094869,
-   "unmatched": 0.8041437329629237,
-   "unlisted": 3.162789363742036e-08,
-   "readable": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.000000024242527,
+   "entropy": 1.8959244343441343e-07,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.0006629227044065752,
-    "food": 0.0,
+    "water": 1.1683825063977629e-08,
+    "food": 1.7321051391452365e-11,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.9993370772955934,
+    "hazard": 1.000000024242527,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 2317.948,
+   "lab_ms": 2128.983,
    "metrics": {
-    "total_duration": 2288806333,
-    "load_duration": 2096021625,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 114291000,
-    "eval_count": 4,
-    "eval_duration": 66912000
+    "total_duration": 2094612917,
+    "load_duration": 1866662625,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 105600000,
+    "eval_count": 8,
+    "eval_duration": 115515000
    },
-   "request_sha256": "46c3203d1c77c479f8adea8217258b6ecba0af8e9895ca9785819ee037605041"
+   "request_sha256": "ab551a9c902d7cccba558667f406a9c236f9dd0b25f18d076aab2a0d4bd821eb"
   },
   {
    "id": "wa16",
@@ -54,33 +57,36 @@
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999907473470113,
-   "entropy": 0.00012076432446301991,
-   "unmatched": 0.032220499484311826,
+   "top_p": 0.9999997387372462,
+   "entropy": 4.985750798959103e-06,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 7.673163599774403e-06,
-    "food": 1.5734934894265946e-06,
-    "power": 0.0,
-    "medical": 0.0,
+    "water": 2.6394833969735046e-07,
+    "food": 8.846736401460309e-10,
+    "power": 6.193928182830575e-09,
+    "medical": 3.283742117089196e-08,
     "hazard": 0.0,
-    "contact": 5.995899497704692e-09,
-    "other": 0.9999907473470113
+    "contact": 1.216821975063466e-09,
+    "other": 0.9999997387372462
    },
-   "lab_ms": 105.635,
+   "lab_ms": 196.739,
    "metrics": {
-    "total_duration": 78409417,
-    "load_duration": 1269833,
-    "prompt_eval_count": 169,
-    "prompt_eval_duration": 46809000,
-    "eval_count": 2,
-    "eval_duration": 24275000
+    "total_duration": 189506542,
+    "load_duration": 1767375,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 54073000,
+    "eval_count": 7,
+    "eval_duration": 123761000
    },
-   "request_sha256": "679d020869768f319bc57d7a5fd67f792c34a56a2a6727ac0da3bb5e2a399e0c"
+   "request_sha256": "68f93bf17fbde20dd5741c1dc71c67592444104881f1608c13e5f5a9517ea5a7"
   },
   {
    "id": "wa17",
@@ -93,33 +99,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "water\n\nExplanation:",
+   "content": "{\"label\": \"water\"}",
    "first_token": "water",
    "first_token_label": "water",
-   "top_p": 0.9999999843352582,
-   "entropy": 2.971891852618257e-07,
-   "unmatched": 0.3834393428719298,
+   "top_p": 1.0000000580249175,
+   "entropy": 1.2522266094695734e-08,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.9999999843352582,
-    "food": 1.566474182609939e-08,
-    "power": 0.0,
-    "medical": 0.0,
-    "hazard": 0.0,
+    "water": 1.0000000580249175,
+    "food": 1.7305671662460096e-10,
+    "power": 6.785250267148704e-11,
+    "medical": 3.2652036742760794e-09,
+    "hazard": 5.3561819129766276e-11,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 130.766,
+   "lab_ms": 269.907,
    "metrics": {
-    "total_duration": 111175208,
-    "load_duration": 1248375,
-    "prompt_eval_count": 169,
-    "prompt_eval_duration": 48135000,
-    "eval_count": 4,
-    "eval_duration": 56135000
+    "total_duration": 251607209,
+    "load_duration": 1800042,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 62100000,
+    "eval_count": 7,
+    "eval_duration": 168979000
    },
-   "request_sha256": "84f45d4b44a2927a3c9c982916aa06432d4524897d8bd54710b2d49f2d242acf"
+   "request_sha256": "b05de77be3d1f6be021da1d6657561f57d73c41f524a87c2026dd4fab2bfe246"
   },
   {
    "id": "wa18",
@@ -128,37 +137,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "water",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.6902919083042618,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9990646033104991,
+   "entropy": 0.007487407573755577,
+   "unmatched": 6.442764077796426e-07,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.0,
+    "water": 0.9990646033104991,
     "food": 0.0,
-    "power": 0.0,
+    "power": 1.8822415845985866e-07,
     "medical": 0.0,
-    "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "hazard": 0.0009312480933253331,
+    "contact": 3.643693309290805e-06,
+    "other": 3.16678707830523e-07
    },
-   "lab_ms": 184.215,
+   "lab_ms": 191.496,
    "metrics": {
-    "total_duration": 166041666,
-    "load_duration": 1242333,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 47323000,
-    "eval_count": 4,
-    "eval_duration": 108299000
+    "total_duration": 182452833,
+    "load_duration": 1576750,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 48611000,
+    "eval_count": 7,
+    "eval_duration": 124500000
    },
-   "request_sha256": "7aed6a47986dfb89269757fb0132fb3f41286c80e579612026a3636cb2bfef60"
+   "request_sha256": "3fa0632e337b0cbfb66f4ceb22eab8f30a52d02896b4d5b45b824a68996ed1e0"
   },
   {
    "id": "wa19",
@@ -167,37 +179,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9987338637916546,
-   "entropy": 0.009712723352577992,
-   "unmatched": 0.9975456572229009,
-   "unlisted": 4.9854647410363384e-08,
-   "readable": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.8904343713081463,
+   "entropy": 0.3468023605224839,
+   "unmatched": 6.996024630001596e-05,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.9987338637916546,
-    "food": 0.0012661362083453344,
+    "water": 0.00015858051395281319,
+    "food": 0.10940699389603763,
     "power": 0.0,
-    "medical": 0.0,
+    "medical": 2.11882408217298e-08,
     "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "contact": 3.309362252636797e-08,
+    "other": 0.8904343713081463
    },
-   "lab_ms": 150.549,
+   "lab_ms": 270.581,
    "metrics": {
-    "total_duration": 112191458,
-    "load_duration": 1104583,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 50754000,
-    "eval_count": 4,
-    "eval_duration": 53369000
+    "total_duration": 243971750,
+    "load_duration": 2387084,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 55827000,
+    "eval_count": 7,
+    "eval_duration": 178082000
    },
-   "request_sha256": "4c2b93c6cab9c621acc30cbd65ce43864c869ff6fd5cf63ae3f485423cf0d9d6"
+   "request_sha256": "d0172e33af2ec741b13dadcd891e29698b84e94a672c72b10f725f36adaf42a1"
   },
   {
    "id": "wa20",
@@ -207,37 +222,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999952018704757,
-   "entropy": 6.64900076648365e-05,
-   "unmatched": 0.9634735234270452,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9997190261156533,
+   "entropy": 0.0026491259690655483,
+   "unmatched": 1.7727881241880183e-06,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.9999952018704757,
-    "food": 1.4357018928155885e-06,
-    "power": 0.0,
-    "medical": 3.3624276314105392e-06,
-    "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "water": 0.00026532471797745765,
+    "food": 1.4700206789755926e-06,
+    "power": 1.1589495295378007e-06,
+    "medical": 1.2781762899590902e-05,
+    "hazard": 5.020889033115515e-08,
+    "contact": 1.8822437087340333e-07,
+    "other": 0.9997190261156533
    },
-   "lab_ms": 206.629,
+   "lab_ms": 255.257,
    "metrics": {
-    "total_duration": 184857000,
-    "load_duration": 3125875,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 50133000,
-    "eval_count": 4,
-    "eval_duration": 118278000
+    "total_duration": 238261958,
+    "load_duration": 2514500,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 61804000,
+    "eval_count": 7,
+    "eval_duration": 158878000
    },
-   "request_sha256": "787109f640120e2ee19e460723b99e7618be68d220db28a6d2742494acee86d0"
+   "request_sha256": "2c80e9b0b693deb6c1ee3afe93560f25cfc5e752e1c887ccbd4242d1c31284b4"
   },
   {
    "id": "wa23",
@@ -246,37 +264,40 @@
    "tags": [
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "water",
+   "teacher_right": true,
    "rule": "water",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999999149623134,
-   "entropy": 1.4694657872231618e-06,
-   "unmatched": 0.9728774171587979,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9988947144501532,
+   "entropy": 0.00922313606511397,
+   "unmatched": 0.18749684024566293,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.9999999149623134,
-    "food": 8.503768652702343e-08,
-    "power": 0.0,
+    "water": 0.9988947144501532,
+    "food": 0.000873591547863179,
+    "power": 3.707666561318255e-07,
     "medical": 0.0,
-    "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "hazard": 1.8839205230296504e-07,
+    "contact": 0.00022661476610126734,
+    "other": 4.520077173918273e-06
    },
-   "lab_ms": 212.455,
+   "lab_ms": 180.737,
    "metrics": {
-    "total_duration": 193563417,
-    "load_duration": 2570000,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 51020000,
-    "eval_count": 4,
-    "eval_duration": 118352000
+    "total_duration": 171515291,
+    "load_duration": 1251291,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 63288000,
+    "eval_count": 7,
+    "eval_duration": 101293000
    },
-   "request_sha256": "c1662f998f049e1c975704e8e783cf4b1ba66075b10e2eab1f23b76cd4707b7a"
+   "request_sha256": "3400166b3e61d13c07fb159e6724ffd27ad79bb52a74498b7b10405650dec35c"
   },
   {
    "id": "wa26",
@@ -285,37 +306,40 @@
    "tags": [
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "water",
+   "teacher_right": true,
    "rule": "water",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999822705680712,
-   "entropy": 0.000211694303704789,
-   "unmatched": 0.9986709251664045,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9994568559788276,
+   "entropy": 0.0046268673350766685,
+   "unmatched": 1.757328259022195e-06,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.77294319287955e-05,
+    "water": 0.9994568559788276,
     "food": 0.0,
     "power": 0.0,
-    "medical": 0.0,
-    "hazard": 0.9999822705680712,
-    "contact": 0.0,
+    "medical": 9.780389744108401e-09,
+    "hazard": 0.0005431042961467928,
+    "contact": 2.9944635860346823e-08,
     "other": 0.0
    },
-   "lab_ms": 178.986,
+   "lab_ms": 300.101,
    "metrics": {
-    "total_duration": 160396875,
-    "load_duration": 1581750,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 54406000,
-    "eval_count": 4,
-    "eval_duration": 97323000
+    "total_duration": 292012875,
+    "load_duration": 1755417,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 95874000,
+    "eval_count": 7,
+    "eval_duration": 187827000
    },
-   "request_sha256": "b43173c12f223df653214f5518f49950c67d201be7b85945ee7d7f702b32d09e"
+   "request_sha256": "3a682b40e12ca73a094a0381ef564f1578e40fcf9d15718e75387d4b086357c3"
   },
   {
    "id": "wa29",
@@ -325,37 +349,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "water",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999564260792868,
-   "entropy": 0.00048336086633653296,
-   "unmatched": 0.9932386314927292,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9958122832683322,
+   "entropy": 0.027664719773054833,
+   "unmatched": 3.6206603986066455e-06,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.9999564260792868,
-    "food": 4.3177027225703005e-05,
-    "power": 3.9689348743077004e-07,
-    "medical": 0.0,
-    "hazard": 0.0,
+    "water": 0.9958122832683322,
+    "food": 0.0001151183584935173,
+    "power": 1.4101689160684558e-08,
+    "medical": 3.4599344792730266e-06,
+    "hazard": 1.1488123224548697e-08,
     "contact": 0.0,
-    "other": 0.0
+    "other": 0.004069112848882695
    },
-   "lab_ms": 200.95,
+   "lab_ms": 245.796,
    "metrics": {
-    "total_duration": 185945834,
-    "load_duration": 1212000,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 49318000,
-    "eval_count": 4,
-    "eval_duration": 108939000
+    "total_duration": 235567792,
+    "load_duration": 1141375,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 81502000,
+    "eval_count": 7,
+    "eval_duration": 144419000
    },
-   "request_sha256": "de1af23733077f09f08102777df0d764b6d9cd7e6842b79948ecd4f38ed64a86"
+   "request_sha256": "152fb7a7ca64920da62813fb92a69fb4420e47607a54f6cef97697b26eea3025"
   },
   {
    "id": "wa37",
@@ -365,37 +392,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.7238347201922646,
-   "entropy": 0.5904611133517396,
-   "unmatched": 0.7765121284282533,
-   "unlisted": 5.325402524514189e-07,
-   "readable": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.966755973742478,
+   "entropy": 0.148694220558014,
+   "unmatched": 0.00033507889232065047,
+   "unlisted": 1.5721770596499596e-06,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.7238347201922646,
-    "food": 0.00013441377139369372,
-    "power": 0.0,
-    "medical": 4.5012753022883554e-07,
-    "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.27603041590881155
+    "water": 0.0003837817081276725,
+    "food": 7.617953773886337e-05,
+    "power": 2.517924547255879e-05,
+    "medical": 0.03275784433585948,
+    "hazard": 3.4237630112284e-07,
+    "contact": 6.990540222498534e-07,
+    "other": 0.966755973742478
    },
-   "lab_ms": 169.302,
+   "lab_ms": 192.131,
    "metrics": {
-    "total_duration": 130047542,
-    "load_duration": 1120625,
-    "prompt_eval_count": 172,
-    "prompt_eval_duration": 51483000,
-    "eval_count": 4,
-    "eval_duration": 71609000
+    "total_duration": 174467791,
+    "load_duration": 732041,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 54815000,
+    "eval_count": 7,
+    "eval_duration": 109463000
    },
-   "request_sha256": "e79d38ad7755ecf782f27db0e423a4620754a4d4e52a9d5d4cf381cc8cc90178"
+   "request_sha256": "20a2b7d30b9d7c42ce8e7365b2aff10e679f5c4ace33cf1045329d37dfcc1f5e"
   },
   {
    "id": "fo02",
@@ -404,37 +434,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "food",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999999428137073,
-   "entropy": 1.0706827560696158e-06,
-   "unmatched": 0.9603425326457214,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999988651189428,
+   "entropy": 1.693235057222555e-05,
+   "unmatched": 1.0817955997666218e-07,
+   "unlisted": 1.0789498350316507e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
-    "water": 2.7970733291364217e-08,
-    "food": 0.9999999428137073,
-    "power": 1.563447522278146e-08,
+    "water": 0.0,
+    "food": 0.9999988651189428,
+    "power": 1.0651371212312777e-06,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.3581084105892767e-08,
-    "other": 0.0
+    "contact": 0.0,
+    "other": 6.974393601256168e-08
    },
-   "lab_ms": 190.739,
+   "lab_ms": 311.067,
    "metrics": {
-    "total_duration": 121778084,
-    "load_duration": 9281334,
-    "prompt_eval_count": 163,
-    "prompt_eval_duration": 45901000,
-    "eval_count": 4,
-    "eval_duration": 60931000
+    "total_duration": 290499458,
+    "load_duration": 2111208,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 156275000,
+    "eval_count": 7,
+    "eval_duration": 123834000
    },
-   "request_sha256": "c63c7a3dc69442d76eac56f97caa476b0ff15e0f3ef70ee85adeacf5be7a702c"
+   "request_sha256": "5eeae4716ad9312b991fbceaea0c2998163149559d863f5d2df0aa40e8e814f8"
   },
   {
    "id": "fo04",
@@ -443,37 +476,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "food",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.9514259704170801,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999999106413149,
+   "entropy": 1.8764688698159816e-06,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.0,
-    "food": 1.0,
+    "water": 2.1870544561053736e-13,
+    "food": 0.9999999106413149,
     "power": 0.0,
-    "medical": 0.0,
+    "medical": 6.9276176019724454e-12,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 1.1162628733783933e-07
    },
-   "lab_ms": 215.883,
+   "lab_ms": 236.897,
    "metrics": {
-    "total_duration": 153446333,
-    "load_duration": 1207125,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 50945000,
-    "eval_count": 4,
-    "eval_duration": 94099000
+    "total_duration": 222678000,
+    "load_duration": 2702583,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 62426000,
+    "eval_count": 7,
+    "eval_duration": 146668000
    },
-   "request_sha256": "3cb6efda0fcbca372e265a0249ea901ad8757c559773078ba69c9fd46392b403"
+   "request_sha256": "79d2d072e883477c2eb2ed4697d822dbd22179f34580bd73585016a8982813fd"
   },
   {
    "id": "fo11",
@@ -482,37 +518,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "food",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.983813293109854,
-   "unlisted": 9.462963412865122e-08,
-   "readable": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999996607495886,
+   "entropy": 6.004073324236506e-06,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
+    "food": 0.9999996607495886,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 3.8342901610245575e-07
    },
-   "lab_ms": 188.466,
+   "lab_ms": 227.554,
    "metrics": {
-    "total_duration": 108435334,
-    "load_duration": 1251459,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 49866000,
-    "eval_count": 4,
-    "eval_duration": 51144000
+    "total_duration": 217837667,
+    "load_duration": 1009667,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 59485000,
+    "eval_count": 7,
+    "eval_duration": 149965000
    },
-   "request_sha256": "4e13b80ab1930e48d4d613c3ce083c35148089122377577cab0d8e4654c115e6"
+   "request_sha256": "18144128d07fae93354e761778592c3f8735d04cfe53b5d07542ec34fc491ad3"
   },
   {
    "id": "fo13",
@@ -525,33 +564,36 @@
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "other\n\nExplanation:",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999968812319471,
-   "entropy": 4.269008239945899e-05,
-   "unmatched": 0.13017377158247223,
-   "unlisted": 1.3691698241835581e-07,
+   "top_p": 1.0000000093758379,
+   "entropy": 8.079676696550331e-07,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 4.108174087151587e-09,
-    "food": 3.1146598787555906e-06,
+    "water": 0.0,
+    "food": 4.852379178923927e-08,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.9999968812319471
+    "contact": 5.55888975931653e-12,
+    "other": 1.0000000093758379
    },
-   "lab_ms": 127.547,
+   "lab_ms": 243.632,
    "metrics": {
-    "total_duration": 111092542,
-    "load_duration": 1295625,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 45266000,
-    "eval_count": 4,
-    "eval_duration": 55409000
+    "total_duration": 230732458,
+    "load_duration": 1190667,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 61639000,
+    "eval_count": 7,
+    "eval_duration": 162280000
    },
-   "request_sha256": "3184c40cf2518a16c7f8e54240ab54460d7f08082939cdefb21cc7db0593a36a"
+   "request_sha256": "8ae4243fe69c81e01c859292b34b95485488bc16b58717030041c858d0305075"
   },
   {
    "id": "fo17",
@@ -560,37 +602,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999999063425282,
-   "entropy": 1.6093745530000378e-06,
-   "unmatched": 0.9986639718973808,
-   "unlisted": 3.2763231683219374e-08,
-   "readable": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999704891830796,
+   "entropy": 0.00033756894617822345,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
-    "water": 9.365747176451917e-08,
-    "food": 0.9999999063425282,
+    "water": 0.0,
+    "food": 0.9999704891830796,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "contact": 1.8255044445196883e-11,
+    "other": 2.9536060049079793e-05
    },
-   "lab_ms": 181.194,
+   "lab_ms": 249.26,
    "metrics": {
-    "total_duration": 161122209,
-    "load_duration": 1175292,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 52840000,
-    "eval_count": 4,
-    "eval_duration": 98512000
+    "total_duration": 240138333,
+    "load_duration": 1565500,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 96022000,
+    "eval_count": 7,
+    "eval_duration": 131116999
    },
-   "request_sha256": "953b8ee93092b45c885948eed0f9eb531685e3fbc6bf24626f5833518e24e55c"
+   "request_sha256": "f8bd1934161ae444400fec90ea74b55666c1ce9658356eecc946ab39e55b80ba"
   },
   {
    "id": "fo20",
@@ -599,37 +644,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.7863763558574843,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999384101848285,
+   "entropy": 0.0006590276771033978,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
+    "food": 0.9999384101848285,
     "power": 0.0,
-    "medical": 0.0,
+    "medical": 2.1602825027411732e-11,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 6.162720633415894e-05
    },
-   "lab_ms": 144.075,
+   "lab_ms": 290.414,
    "metrics": {
-    "total_duration": 130865833,
-    "load_duration": 1042750,
-    "prompt_eval_count": 168,
-    "prompt_eval_duration": 45786000,
-    "eval_count": 4,
-    "eval_duration": 78274000
+    "total_duration": 275259291,
+    "load_duration": 729333,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 65971000,
+    "eval_count": 7,
+    "eval_duration": 192545000
    },
-   "request_sha256": "ffa21213651680620496466872feed26cdf7e3bd622b29d595931b4efc042ede"
+   "request_sha256": "f745dbb940c70e5a8ef5a7124442a0721afe32df65ca15369dcfa98b6445a346"
   },
   {
    "id": "fo23",
@@ -638,37 +686,40 @@
    "tags": [
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "food",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.5427658617819491,
-   "unlisted": 1.0519774940043192e-08,
-   "readable": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999999050244771,
+   "entropy": 1.6306961618456875e-06,
+   "unmatched": 8.281810470744944e-08,
+   "unlisted": 8.256906203207848e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
+    "food": 0.9999999050244771,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 9.497552286446915e-08
    },
-   "lab_ms": 208.588,
+   "lab_ms": 215.969,
    "metrics": {
-    "total_duration": 120414375,
-    "load_duration": 1201584,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 46027000,
-    "eval_count": 4,
-    "eval_duration": 64110000
+    "total_duration": 197984750,
+    "load_duration": 1322792,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 74722000,
+    "eval_count": 7,
+    "eval_duration": 113514000
    },
-   "request_sha256": "35a54144fe41287ea7818919034fcc402684e8f38a74b0d29ee60fe3f03cf143"
+   "request_sha256": "d01520495c87708e8d216ca5f4da5abca20b46a0305e04223fbbdab2c15fedc7"
   },
   {
    "id": "fo33",
@@ -678,37 +729,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.8945854788972439,
-   "unlisted": 1.9450323573977357e-09,
-   "readable": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999863740950965,
+   "entropy": 0.00017587017298553476,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
-    "power": 0.0,
+    "food": 0.9999863740950965,
+    "power": 5.064030934042005e-06,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 8.61769105692975e-06
    },
-   "lab_ms": 255.073,
+   "lab_ms": 264.32,
    "metrics": {
-    "total_duration": 226987500,
-    "load_duration": 1536208,
-    "prompt_eval_count": 172,
-    "prompt_eval_duration": 76979000,
-    "eval_count": 4,
-    "eval_duration": 116820000
+    "total_duration": 251420958,
+    "load_duration": 5350958,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 58317000,
+    "eval_count": 7,
+    "eval_duration": 171236000
    },
-   "request_sha256": "df7770c31aa07364b29f40ac9af2d6012a5796258e5b6bdd27a240e3a845fa7f"
+   "request_sha256": "fb2876ec3745ba1a49747b35378f73ce4e41e5ab9203c7fd656820d1890d731d"
   },
   {
    "id": "fo34",
@@ -721,33 +775,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "food",
+   "content": "{\"label\": \"food\"}",
    "first_token": "food",
    "first_token_label": "food",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.24286133661227371,
+   "top_p": 1.000000008926955,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
+    "food": 1.000000008926955,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 3.9676777215771704e-11
    },
-   "lab_ms": 180.176,
+   "lab_ms": 312.84,
    "metrics": {
-    "total_duration": 150546792,
-    "load_duration": 8385458,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 71092000,
-    "eval_count": 2,
-    "eval_duration": 47174000
+    "total_duration": 302147167,
+    "load_duration": 2921875,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 71170000,
+    "eval_count": 7,
+    "eval_duration": 211453000
    },
-   "request_sha256": "a88cd7763f0cb27b6e719c19bc748afa333f93430bf238d7788de3e9b7c338c4"
+   "request_sha256": "0a21949d06d2bf83bffb4c681d1e7cf275e87e6f1aebce2d2dd2907716e9f69f"
   },
   {
    "id": "fo35",
@@ -757,37 +814,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "food",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query is",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.9873671612108526,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999635425058016,
+   "entropy": 0.0004090292158029353,
+   "unmatched": 1.0730924926427576e-08,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.0,
+    "food": 0.9999635425058016,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 3.645749419842636e-05
    },
-   "lab_ms": 159.488,
+   "lab_ms": 240.392,
    "metrics": {
-    "total_duration": 118948042,
-    "load_duration": 1160375,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 58706000,
-    "eval_count": 4,
-    "eval_duration": 53209000
+    "total_duration": 226402875,
+    "load_duration": 1743625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 65798000,
+    "eval_count": 7,
+    "eval_duration": 143147000
    },
-   "request_sha256": "217084b1bba2000b5cf13d6ba3f06de42d9660b4f5d0510b0cb717c5fddc261a"
+   "request_sha256": "b9d834f5b5a719266315b485aa17bf8d84a5cf15c0b9b4e684c81b29e46c6942"
   },
   {
    "id": "po09",
@@ -796,37 +856,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9882871697155603,
-   "entropy": 0.0692084912546681,
-   "unmatched": 0.9999269693432898,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999993989331,
+   "entropy": 1.3376923283063983e-08,
+   "unmatched": 3.212261490137536e-08,
+   "unlisted": 3.153721039872437e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.002079055485964019,
-    "food": 0.009633774798475653,
-    "power": 0.9882871697155603,
+    "water": 1.4388985118216245e-12,
+    "food": 0.0,
+    "power": 0.9999999993989331,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "contact": 4.5095443407297684e-13,
+    "other": 5.99177031993919e-10
    },
-   "lab_ms": 141.036,
+   "lab_ms": 222.44,
    "metrics": {
-    "total_duration": 110416000,
-    "load_duration": 1254708,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 47761000,
-    "eval_count": 4,
-    "eval_duration": 48676000
+    "total_duration": 211576750,
+    "load_duration": 1510500,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 49043000,
+    "eval_count": 7,
+    "eval_duration": 153069000
    },
-   "request_sha256": "c447694225f0977a3efb92ceb84c4ec6dfa67c91624a0f083de8df208d8efdf3"
+   "request_sha256": "da7519abf37e46e280f9db832fd199b91525cd473e6cc8d3b3cbd04179d5510f"
   },
   {
    "id": "po12",
@@ -835,37 +898,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "power",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9994552760886607,
-   "entropy": 0.004691409263120984,
-   "unmatched": 0.9999894797839262,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 1.0000000022371502,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.0818287557513893e-05,
-    "food": 0.0005339056237817537,
-    "power": 0.9994552760886607,
+    "water": 4.3167900300233363e-13,
+    "food": 0.0,
+    "power": 1.0000000022371502,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 3.2531451486826116e-12
    },
-   "lab_ms": 173.339,
+   "lab_ms": 194.648,
    "metrics": {
-    "total_duration": 135107750,
-    "load_duration": 1144125,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 50243000,
-    "eval_count": 4,
-    "eval_duration": 69559000
+    "total_duration": 183236375,
+    "load_duration": 1127750,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 45138000,
+    "eval_count": 7,
+    "eval_duration": 128064000
    },
-   "request_sha256": "6c5c85f9ed483e8f500db053962fcc0847e5fa438dfff5bcbad8d12d7b8e2219"
+   "request_sha256": "3d0b0e8e0ad390960748e41dd327c000b5f4f2eac4ae15fdc6b6177e116f8c3e"
   },
   {
    "id": "po16",
@@ -875,37 +941,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9986885947841961,
-   "entropy": 0.010875295477791352,
-   "unmatched": 0.9999819159204455,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999999933544,
+   "entropy": 1.794240354016454e-10,
+   "unmatched": 2.0299789182942618e-08,
+   "unlisted": 1.989096243271149e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.0008312776574411409,
-    "food": 0.00048012755836262036,
-    "power": 0.9986885947841961,
+    "water": 4.866335917645928e-13,
+    "food": 0.0,
+    "power": 0.9999999999933544,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 6.158954074132146e-12
    },
-   "lab_ms": 142.606,
+   "lab_ms": 171.135,
    "metrics": {
-    "total_duration": 120426833,
-    "load_duration": 3630208,
-    "prompt_eval_count": 169,
-    "prompt_eval_duration": 59994000,
-    "eval_count": 4,
-    "eval_duration": 50363000
+    "total_duration": 150688791,
+    "load_duration": 1745458,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 46958000,
+    "eval_count": 7,
+    "eval_duration": 96249000
    },
-   "request_sha256": "206f5490d25336843849a6dde1b4c56e42f3fa94c7e6a0bac9b2457ec93d683f"
+   "request_sha256": "b7af40fbee43e189ffceb99e29ef451d202b200b400d2599b2893fca51de4087"
   },
   {
    "id": "po17",
@@ -914,37 +983,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9957306595914859,
-   "entropy": 0.029911849884704817,
-   "unmatched": 0.9997886856300015,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9998828981861966,
+   "entropy": 0.0011851376595021338,
+   "unmatched": 2.3645859897891697e-06,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.0001514810589232159,
-    "food": 0.9957306595914859,
-    "power": 0.00016154381229342837,
-    "medical": 8.229255915868873e-05,
+    "water": 0.0,
+    "food": 1.180082388535543e-09,
+    "power": 0.00011561420856342321,
+    "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.003728371183814862,
-    "other": 0.00014565179432398043
+    "contact": 1.4864251576657698e-06,
+    "other": 0.9998828981861966
    },
-   "lab_ms": 225.427,
+   "lab_ms": 212.119,
    "metrics": {
-    "total_duration": 213024625,
-    "load_duration": 1301875,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 47804000,
-    "eval_count": 4,
-    "eval_duration": 156067000
+    "total_duration": 202006417,
+    "load_duration": 733125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 45689000,
+    "eval_count": 7,
+    "eval_duration": 146028000
    },
-   "request_sha256": "a1c5ac8fea8974177fef83410723036ebf9de6b3433b7626c97ceeeb4a23f3b8"
+   "request_sha256": "c6f2ae34f699d3bc7f1f98b29c9503a7807498e27b96036a8210446888ff240f"
   },
   {
    "id": "po23",
@@ -954,37 +1026,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999999489068611,
-   "entropy": 9.332350386781353e-07,
-   "unmatched": 0.8086768443379362,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999900047339,
+   "entropy": 1.9411960301885602e-07,
+   "unmatched": 1.1096311092195776e-08,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 9.344626012240288e-09,
-    "food": 4.1748512900539266e-08,
-    "power": 0.9999999489068611,
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.9999999900047339,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 9.995266011099781e-09
    },
-   "lab_ms": 247.887,
+   "lab_ms": 238.143,
    "metrics": {
-    "total_duration": 126915250,
-    "load_duration": 1314875,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 46406000,
-    "eval_count": 4,
-    "eval_duration": 73200000
+    "total_duration": 219227667,
+    "load_duration": 1785084,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 59533000,
+    "eval_count": 7,
+    "eval_duration": 141670000
    },
-   "request_sha256": "ec6516e0a1ba4763c26da8ae9287bbe555b075367edcbb0f3a1cb3de1a5964b5"
+   "request_sha256": "bf363994ae08eb117455184f71ecf6a97747854b3f8208b0a77ffe865e6fe543"
   },
   {
    "id": "po27",
@@ -993,37 +1068,40 @@
    "tags": [
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "power",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9674214650633848,
-   "entropy": 0.14548294183589136,
-   "unmatched": 0.9999983459569042,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9987401324925079,
+   "entropy": 0.009671091039355963,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.00033984048164126756,
-    "food": 0.03223869445497395,
-    "power": 0.9674214650633848,
-    "medical": 0.0,
+    "water": 1.2909333666861685e-11,
+    "food": 0.0,
+    "power": 0.9987401324925079,
+    "medical": 2.895022056632354e-10,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 0.0012599013390968475
    },
-   "lab_ms": 198.634,
+   "lab_ms": 211.032,
    "metrics": {
-    "total_duration": 106504542,
-    "load_duration": 1477458,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 47668000,
-    "eval_count": 4,
-    "eval_duration": 52109000
+    "total_duration": 193614042,
+    "load_duration": 2091042,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 53699000,
+    "eval_count": 7,
+    "eval_duration": 129100000
    },
-   "request_sha256": "d288366cf1883ebf825b9536f8b5ac2666adc2105b724469a2d49395dc1fb666"
+   "request_sha256": "f584d07fd70e5e4d6fab58e79c3c1162908f5d6f2a45190f4d7fe075666192c6"
   },
   {
    "id": "po32",
@@ -1033,37 +1111,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999962859747799,
-   "entropy": 5.105041743827997e-05,
-   "unmatched": 0.972362560082363,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 1.0000000172531733,
+   "entropy": 2.7197416966264725e-08,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 2.433728728769599e-07,
-    "food": 3.4706523472622407e-06,
-    "power": 0.9999962859747799,
+    "water": 4.971988736518287e-13,
+    "food": 0.0,
+    "power": 1.0000000172531733,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 2.2306387375723612e-09
    },
-   "lab_ms": 147.57,
+   "lab_ms": 251.699,
    "metrics": {
-    "total_duration": 125904542,
-    "load_duration": 1195167,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 60311000,
-    "eval_count": 4,
-    "eval_duration": 58456000
+    "total_duration": 231943334,
+    "load_duration": 1225584,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 69492000,
+    "eval_count": 7,
+    "eval_duration": 154168000
    },
-   "request_sha256": "a02b48f56fdd16169a2e294aa53ab71e158dc7c6c3b56027417850f5029784b0"
+   "request_sha256": "bb119cf1a0a997fcecc6cea29c43f7b87cb63dca7925c198a8bf107906d0f7c6"
   },
   {
    "id": "po36",
@@ -1072,37 +1153,40 @@
    "tags": [
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "power",
+   "teacher_right": true,
    "rule": "medical",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999967731298519,
-   "entropy": 4.5206860494609887e-05,
-   "unmatched": 0.9896514782106796,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999998907647,
+   "entropy": 2.614821561634249e-09,
+   "unmatched": 2.1300924291089984e-07,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 3.8493806761183443e-07,
-    "food": 2.8419320805619803e-06,
-    "power": 0.9999967731298519,
+    "water": 1.0923528816472008e-10,
+    "food": 0.0,
+    "power": 0.9999999998907647,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 256.892,
+   "lab_ms": 232.704,
    "metrics": {
-    "total_duration": 182512750,
-    "load_duration": 1251958,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 44256000,
-    "eval_count": 4,
-    "eval_duration": 88253000
+    "total_duration": 223167500,
+    "load_duration": 609334,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 71279000,
+    "eval_count": 7,
+    "eval_duration": 142821000
    },
-   "request_sha256": "75e803e5179bc95b9a8d8943b50b9b83fd4776b84961520ebb79b3789bd6e7ee"
+   "request_sha256": "d977512017cca37faca7208ade3dfa7390f6c660fd3049c507f988121d642af2"
   },
   {
    "id": "po38",
@@ -1112,37 +1196,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.8106024372803434,
-   "entropy": 0.5421347071520353,
-   "unmatched": 0.9999765369641176,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9993077483271063,
+   "entropy": 0.006036200274668163,
+   "unmatched": 7.141845795055612e-05,
+   "unlisted": 2.788721383817361e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 0.0003089756328897218,
-    "food": 0.8106024372803434,
-    "power": 0.1732237705283734,
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0005807483889514615,
     "medical": 0.0,
-    "hazard": 0.0,
-    "contact": 0.0158648165583935,
-    "other": 0.0
+    "hazard": 3.0044999739880144e-07,
+    "contact": 0.00011120283394480795,
+    "other": 0.9993077483271063
    },
-   "lab_ms": 172.974,
+   "lab_ms": 162.249,
    "metrics": {
-    "total_duration": 147637375,
-    "load_duration": 1154500,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 46412000,
-    "eval_count": 4,
-    "eval_duration": 91729000
+    "total_duration": 151397167,
+    "load_duration": 805625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 53924000,
+    "eval_count": 7,
+    "eval_duration": 90187000
    },
-   "request_sha256": "545d8578b0d0fd7c8c36f7300e514ffa039c031916aff83e58aafa09bb7afb1b"
+   "request_sha256": "92d381a47364c643375bce196eb26f82742f809deb85966d845de134391a8092"
   },
   {
    "id": "po39",
@@ -1155,33 +1242,36 @@
    "teacher_right": true,
    "rule": "power",
    "rule_right": true,
-   "content": "power",
+   "content": "{\"label\": \"power\"}",
    "first_token": "power",
    "first_token_label": "power",
-   "top_p": 0.9999999975844768,
-   "entropy": 5.201640260200727e-08,
-   "unmatched": 0.056487582941469605,
+   "top_p": 1.000000010894201,
+   "entropy": 3.2300757507531525e-08,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.1792181195134839e-09,
-    "food": 1.236305073111223e-09,
-    "power": 0.9999999975844768,
+    "water": 0.0,
+    "food": 0.0,
+    "power": 1.000000010894201,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 2.1650727255385987e-09
    },
-   "lab_ms": 137.162,
+   "lab_ms": 201.779,
    "metrics": {
-    "total_duration": 103729916,
-    "load_duration": 1614791,
-    "prompt_eval_count": 169,
-    "prompt_eval_duration": 59864000,
-    "eval_count": 2,
-    "eval_duration": 18930000
+    "total_duration": 158938417,
+    "load_duration": 638583,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 54296000,
+    "eval_count": 7,
+    "eval_duration": 99653000
    },
-   "request_sha256": "651e54572f1bae0646c6b221245d02bd501747a806b3f9626fbcf00b866ab3e9"
+   "request_sha256": "a637838ce608e7dedc04d49c7f51a24fc29c6a6542c85d042736b3795dc1777e"
   },
   {
    "id": "me01",
@@ -1194,33 +1284,36 @@
    "teacher_right": true,
    "rule": "medical",
    "rule_right": true,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 0.9999999921463355,
-   "entropy": 1.544209932434032e-07,
-   "unmatched": 0.24229218435637256,
+   "top_p": 1.0000000148142765,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 7.853664436681514e-09,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 0.9999999921463355,
-    "hazard": 0.0,
+    "medical": 1.0000000148142765,
+    "hazard": 1.4025001315791129e-12,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 154.305,
+   "lab_ms": 276.763,
    "metrics": {
-    "total_duration": 127739541,
-    "load_duration": 1158333,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 62100000,
-    "eval_count": 2,
-    "eval_duration": 28585000
+    "total_duration": 247012917,
+    "load_duration": 1888458,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 61711000,
+    "eval_count": 7,
+    "eval_duration": 178440000
    },
-   "request_sha256": "4cc0ecddb7e1d93cd23521a83c81c834b0832859017fada6453ccdcdf51e021b"
+   "request_sha256": "34a7f6db3b1be6d1edadece80fee6f72389ef611172e1b2a7539f64a53a97ddc"
   },
   {
    "id": "me13",
@@ -1233,33 +1326,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 0.9999999993656424,
-   "entropy": 1.4069039777043726e-08,
-   "unmatched": 0.0013734813847168237,
+   "top_p": 0.9999999997661927,
+   "entropy": 5.5654434856603746e-09,
+   "unmatched": 1.2412787786519885e-07,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 6.343574989399831e-10,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 0.9999999993656424,
-    "hazard": 0.0,
+    "medical": 0.9999999997661927,
+    "hazard": 7.486431810687411e-11,
     "contact": 0.0,
-    "other": 0.0
+    "other": 1.589430617028879e-10
    },
-   "lab_ms": 126.358,
+   "lab_ms": 216.665,
    "metrics": {
-    "total_duration": 107361917,
-    "load_duration": 1461917,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 50448000,
-    "eval_count": 2,
-    "eval_duration": 34207000
+    "total_duration": 201075458,
+    "load_duration": 7341125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 58405000,
+    "eval_count": 7,
+    "eval_duration": 117209000
    },
-   "request_sha256": "c0977e8f12fe17b0e2b2ea0d5c35309911fd4b5ac68c0f2004771aafaf467d88"
+   "request_sha256": "ee2ed3ab3634f60015cc4008afbc8e63c16ba702dabfbb1e540dc67bdfae5e53"
   },
   {
    "id": "me14",
@@ -1272,33 +1368,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 0.9999999845075733,
-   "entropy": 2.9409140982050307e-07,
-   "unmatched": 0.15286957800286172,
-   "unlisted": 0.0,
+   "top_p": 0.9963492942931381,
+   "entropy": 0.024139168036322056,
+   "unmatched": 1.3863384162204895e-05,
+   "unlisted": 3.657073217588902e-07,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.5492426583393533e-08,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 0.9999999845075733,
-    "hazard": 0.0,
+    "medical": 0.9963492942931381,
+    "hazard": 4.3069240118988004e-07,
     "contact": 0.0,
-    "other": 0.0
+    "other": 0.003650275014460671
    },
-   "lab_ms": 204.633,
+   "lab_ms": 227.34,
    "metrics": {
-    "total_duration": 87820292,
-    "load_duration": 1259875,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 50482000,
-    "eval_count": 2,
-    "eval_duration": 29626000
+    "total_duration": 216260625,
+    "load_duration": 1261583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 50573000,
+    "eval_count": 7,
+    "eval_duration": 158258000
    },
-   "request_sha256": "e88e2f44492080b01ee840d02b4281553a3cd88f9b989e6418891fa5a1104b71"
+   "request_sha256": "6fd95e58fe062ee9a9509cf3bb8041c108e01033e93211eda060c5d5b0fba07f"
   },
   {
    "id": "me15",
@@ -1311,33 +1410,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 0.999999948820119,
-   "entropy": 9.103835934170723e-07,
-   "unmatched": 0.16764257036267882,
+   "top_p": 1.0000000859517333,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 5.117988100703426e-08,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 0.999999948820119,
+    "medical": 1.0000000859517333,
     "hazard": 0.0,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 160.805,
+   "lab_ms": 223.239,
    "metrics": {
-    "total_duration": 105279833,
-    "load_duration": 1341333,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 45513000,
-    "eval_count": 2,
-    "eval_duration": 43521000
+    "total_duration": 217572709,
+    "load_duration": 1103250,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 56098000,
+    "eval_count": 7,
+    "eval_duration": 147959000
    },
-   "request_sha256": "28623775bce3087c18ff3f85e3784dc316d7a4ad9df5eee5d80ad9763fe529e5"
+   "request_sha256": "cc6217162ae4ff779fd84a7bd5393831cd6403b2b4a660537832c8bcad19821d"
   },
   {
    "id": "me17",
@@ -1350,33 +1452,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.012208990148141252,
-   "unlisted": 1.1301242419659019e-07,
+   "top_p": 0.9999999903050709,
+   "entropy": 1.8858249137976552e-07,
+   "unmatched": 3.0118070578621925e-06,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
-    "medical": 1.0,
+    "medical": 0.9999999903050709,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 9.69492904999544e-09
    },
-   "lab_ms": 153.32,
+   "lab_ms": 278.081,
    "metrics": {
-    "total_duration": 103293625,
-    "load_duration": 1231917,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 46826000,
-    "eval_count": 2,
-    "eval_duration": 44917000
+    "total_duration": 267218042,
+    "load_duration": 3323750,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 68229000,
+    "eval_count": 7,
+    "eval_duration": 176887000
    },
-   "request_sha256": "8f6de99607faf0f75cd60a687282979e7330fd4d70a43335fda0a56552363571"
+   "request_sha256": "ed2aba91cb0ce6d6868ef5513f74c0675db9823c4ced0dce5176f905ad7eb6f9"
   },
   {
    "id": "me20",
@@ -1385,37 +1490,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "medical",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999996211821623,
-   "entropy": 5.980098010503355e-06,
-   "unmatched": 0.8463728617384256,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9999999999261302,
+   "entropy": 1.8055433251564748e-09,
+   "unmatched": 5.887558229833445e-08,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 3.7881783756402885e-07,
+    "food": 1.7790576466706945e-12,
     "power": 0.0,
-    "medical": 0.9999996211821623,
+    "medical": 0.9999999999261302,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 7.209070851026364e-11
    },
-   "lab_ms": 213.072,
+   "lab_ms": 215.072,
    "metrics": {
-    "total_duration": 154904458,
-    "load_duration": 1020958,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 45628000,
-    "eval_count": 4,
-    "eval_duration": 91447000
+    "total_duration": 182634584,
+    "load_duration": 1371750,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 63203000,
+    "eval_count": 7,
+    "eval_duration": 106589000
    },
-   "request_sha256": "e6346ea06012857e8c43d2b076b9551c7510f2122011575410416f06f8d6a296"
+   "request_sha256": "08eb29a457b7a3c9f7bdb68cde48fa66c90bf2129e22a42c45f4d97bbbee7faa"
   },
   {
    "id": "me22",
@@ -1428,33 +1536,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "medical",
+   "content": "{\"label\": \"medical\"}",
    "first_token": "medical",
    "first_token_label": "medical",
-   "top_p": 0.9999999909125508,
-   "entropy": 1.7735403725713852e-07,
-   "unmatched": 0.4359443865253855,
+   "top_p": 1.0,
+   "entropy": -0.0,
+   "unmatched": 1.7345502811849656e-09,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 9.08744930967714e-09,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 0.9999999909125508,
+    "medical": 1.0,
     "hazard": 0.0,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 165.718,
+   "lab_ms": 222.156,
    "metrics": {
-    "total_duration": 144314500,
-    "load_duration": 2094041,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 71585000,
-    "eval_count": 2,
-    "eval_duration": 36326000
+    "total_duration": 208520709,
+    "load_duration": 702125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 49306000,
+    "eval_count": 7,
+    "eval_duration": 152291000
    },
-   "request_sha256": "a390f9524f6a9d6ee685b608819c8164e1d5705fda7df9c2915b05bb1f937df3"
+   "request_sha256": "03c970702f8b6642cf3f8d13bd0858b0b97ac96075b5721cdbc7953353eb4bf0"
   },
   {
    "id": "me26",
@@ -1464,37 +1575,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "medical",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999923601487387,
-   "entropy": 9.765356133343921e-05,
-   "unmatched": 0.9254581985683129,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.999999999989581,
+   "entropy": 2.7388995713973155e-10,
+   "unmatched": 2.3726000532020564e-06,
+   "unlisted": 5.844438155655496e-09,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 7.639851261322065e-06,
+    "food": 1.0419067573160527e-11,
     "power": 0.0,
-    "medical": 0.9999923601487387,
+    "medical": 0.999999999989581,
     "hazard": 0.0,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 155.327,
+   "lab_ms": 226.536,
    "metrics": {
-    "total_duration": 134173583,
-    "load_duration": 1194083,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 55164000,
-    "eval_count": 4,
-    "eval_duration": 71304000
+    "total_duration": 214140292,
+    "load_duration": 925875,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 50941000,
+    "eval_count": 7,
+    "eval_duration": 152366000
    },
-   "request_sha256": "6386eda9a22d798b5244550a51f01e3fecda1a43b790346c4d65c0f30ecd49bb"
+   "request_sha256": "c100344ac75bfe719ce05fb524ce20e912ce95873e0d9bd57d697b8cbc9d754a"
   },
   {
    "id": "me29",
@@ -1504,37 +1618,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
+   "teacher": "other",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.983872755977062,
-   "entropy": 0.08452449141214713,
-   "unmatched": 0.9999276174641073,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9997353181148947,
+   "entropy": 0.002565256346839541,
+   "unmatched": 2.220220164383946e-07,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.1538684185299069e-05,
-    "food": 0.0003643013691700919,
-    "power": 0.0,
-    "medical": 1.6704265568501124e-05,
-    "hazard": 0.0,
-    "contact": 0.015734699704014057,
-    "other": 0.983872755977062
+    "water": 0.0,
+    "food": 0.0,
+    "power": 1.3066928211393403e-09,
+    "medical": 4.481409415700409e-05,
+    "hazard": 2.9903936552752666e-09,
+    "contact": 0.0002198634938618472,
+    "other": 0.9997353181148947
    },
-   "lab_ms": 166.685,
+   "lab_ms": 285.943,
    "metrics": {
-    "total_duration": 151844166,
-    "load_duration": 1427250,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 50234000,
-    "eval_count": 4,
-    "eval_duration": 78704000
+    "total_duration": 273565375,
+    "load_duration": 1366583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 80836000,
+    "eval_count": 7,
+    "eval_duration": 180330000
    },
-   "request_sha256": "22b363e54fa59552863d955f21452917709f0627e9fca2d0ae9332d55b87d22a"
+   "request_sha256": "be97dc23d751def30776efc85e2d6ec19228a8a7a6cc341199314a5f94b7a166"
   },
   {
    "id": "me39",
@@ -1544,37 +1661,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "medical",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999995539333234,
-   "entropy": 6.968809213501452e-06,
-   "unmatched": 0.781571613772528,
-   "unlisted": 4.198835557023273e-08,
-   "readable": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9931522548889979,
+   "entropy": 0.04095616527049829,
+   "unmatched": 0.00011895610559842229,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 4.460666765206931e-07,
+    "food": 3.5744569216612577e-07,
     "power": 0.0,
-    "medical": 0.9999995539333234,
+    "medical": 0.9931522548889979,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.0
+    "other": 0.006847387665309869
    },
-   "lab_ms": 169.894,
+   "lab_ms": 209.352,
    "metrics": {
-    "total_duration": 149100875,
-    "load_duration": 1168875,
-    "prompt_eval_count": 171,
-    "prompt_eval_duration": 44329000,
-    "eval_count": 4,
-    "eval_duration": 90349000
+    "total_duration": 187037750,
+    "load_duration": 1005375,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 62321000,
+    "eval_count": 7,
+    "eval_duration": 117734000
    },
-   "request_sha256": "74806d40bfe962e38cb2ae011415fc51399bc34a593bb3cd77b18ff4553da2da"
+   "request_sha256": "fc7d32b1d7709c71763f6e15dd65a5677568d69054beb1598fc3cd3aef76fc15"
   },
   {
    "id": "ha03",
@@ -1587,33 +1707,36 @@
    "teacher_right": true,
    "rule": "hazard",
    "rule_right": true,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 0.9999999975736747,
-   "entropy": 5.055706639672725e-08,
-   "unmatched": 0.09953882684074389,
+   "top_p": 1.0000000524707024,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
-    "water": 2.426325196494736e-09,
+    "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.9999999975736747,
+    "hazard": 1.0000000524707024,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 145.057,
+   "lab_ms": 291.728,
    "metrics": {
-    "total_duration": 102268250,
-    "load_duration": 1224875,
-    "prompt_eval_count": 169,
-    "prompt_eval_duration": 55071000,
-    "eval_count": 3,
-    "eval_duration": 39877000
+    "total_duration": 274062625,
+    "load_duration": 860084,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 58845000,
+    "eval_count": 8,
+    "eval_duration": 208498000
    },
-   "request_sha256": "5e37dbabed78b40eb0a8847fea41f304c8801d8c7433c2fb6537fd45a6ad1b00"
+   "request_sha256": "42b44e00d4f7bf1b8331b311fba26203bf690706bbb7e60fc6097633b37a2efb"
   },
   {
    "id": "ha08",
@@ -1622,37 +1745,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "hazard",
+   "teacher_right": true,
    "rule": "hazard",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.6113961558914613,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.000000022322126,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 1.0,
+    "hazard": 1.000000022322126,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 146.558,
+   "lab_ms": 339.048,
    "metrics": {
-    "total_duration": 104841000,
-    "load_duration": 1098042,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 45802000,
-    "eval_count": 4,
-    "eval_duration": 52463000
+    "total_duration": 332657583,
+    "load_duration": 1990083,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 63431000,
+    "eval_count": 8,
+    "eval_duration": 257980000
    },
-   "request_sha256": "fb13157b83e8fe021ae68f0c3c714c7423f4498274356a654242e750ce852336"
+   "request_sha256": "9ac6b1d9483b8da0f2a90f8a115bab8262cc9442d8e4428de571f2f89a420153"
   },
   {
    "id": "ha12",
@@ -1661,37 +1787,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "hazard",
+   "teacher_right": true,
    "rule": "hazard",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.47010520090454805,
-   "entropy": 1.209575042887547,
-   "unmatched": 0.9999999896932695,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9999996155915212,
+   "entropy": 6.062721354360482e-06,
+   "unmatched": 0.003284383521125922,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 0.47010520090454805,
-    "power": 0.11450470589680967,
-    "medical": 0.3362895940097549,
-    "hazard": 0.06339034470535801,
-    "contact": 0.015710154483529422,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 3.844084788563057e-07,
+    "hazard": 0.9999996155915212,
+    "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 215.114,
+   "lab_ms": 323.032,
    "metrics": {
-    "total_duration": 180978291,
-    "load_duration": 1715916,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 46252000,
-    "eval_count": 4,
-    "eval_duration": 122061000
+    "total_duration": 307313250,
+    "load_duration": 2479334,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 72634000,
+    "eval_count": 8,
+    "eval_duration": 214564000
    },
-   "request_sha256": "45b244e3167290214bc22af5b18d2e8baf8e57363c9816757d2b266ef64a92bb"
+   "request_sha256": "2d629719800e324e8a1e278c311dabab5515976d52cd431bc98a809135221de3"
   },
   {
    "id": "ha16",
@@ -1704,33 +1833,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 2.9469016389005454e-05,
-   "unlisted": 3.6936049996327824e-08,
+   "top_p": 0.9999984404889782,
+   "entropy": 2.2417160602439363e-05,
+   "unmatched": 5.677987446883748e-08,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 1.0,
-    "contact": 0.0,
-    "other": 0.0
+    "hazard": 0.9999984404889782,
+    "contact": 1.558924269281454e-06,
+    "other": 5.867524114464624e-10
    },
-   "lab_ms": 193.227,
+   "lab_ms": 274.976,
    "metrics": {
-    "total_duration": 154098667,
-    "load_duration": 3919709,
-    "prompt_eval_count": 163,
-    "prompt_eval_duration": 48467000,
-    "eval_count": 3,
-    "eval_duration": 83991000
+    "total_duration": 253243667,
+    "load_duration": 3152167,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 61483000,
+    "eval_count": 8,
+    "eval_duration": 171656000
    },
-   "request_sha256": "30d9ddb594779024968cb50f8040e95e803440ba3948f8f5a8545bb44e7ead7b"
+   "request_sha256": "5ec47513606b8d50911c650b2aabb6d5169155e723bd2c8527ecdd140d353c2c"
   },
   {
    "id": "ha18",
@@ -1743,33 +1875,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.0005660063983710106,
+   "top_p": 1.0000000460041967,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 1.0,
+    "hazard": 1.0000000460041967,
     "contact": 0.0,
-    "other": 0.0
+    "other": 2.8458925871159067e-10
    },
-   "lab_ms": 210.323,
+   "lab_ms": 312.656,
    "metrics": {
-    "total_duration": 157941542,
-    "load_duration": 2597250,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 51827000,
-    "eval_count": 3,
-    "eval_duration": 77023000
+    "total_duration": 305982917,
+    "load_duration": 2074417,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 81441000,
+    "eval_count": 8,
+    "eval_duration": 206827000
    },
-   "request_sha256": "25dc2d5798c17a6343b27ea9b27635c543d0d6b7afc0c88e61d5c3b10d458d74"
+   "request_sha256": "c0e505e751c5f811c77e17842b99948874b5d959ec58423c4d5e58894d429224"
   },
   {
    "id": "ha22",
@@ -1778,37 +1913,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "hazard",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9996852333285847,
-   "entropy": 0.0029451913766367125,
-   "unmatched": 0.9909260114555631,
-   "unlisted": 8.852005417558928e-08,
-   "readable": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9999863770240526,
+   "entropy": 0.00016690923865893652,
+   "unmatched": 3.7443101596479345e-05,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.0746597014386534e-05,
+    "water": 0.0,
     "food": 0.0,
-    "power": 0.0,
+    "power": 2.1300195687398707e-08,
     "medical": 0.0,
-    "hazard": 0.9996852333285847,
-    "contact": 0.00029358444854371313,
-    "other": 1.0435625857124937e-05
+    "hazard": 0.9999863770240526,
+    "contact": 8.163346477107956e-08,
+    "other": 1.3520042287006878e-05
    },
-   "lab_ms": 210.274,
+   "lab_ms": 285.356,
    "metrics": {
-    "total_duration": 152542083,
-    "load_duration": 1110917,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 45288000,
-    "eval_count": 4,
-    "eval_duration": 99528000
+    "total_duration": 267355458,
+    "load_duration": 862375,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 66647999,
+    "eval_count": 8,
+    "eval_duration": 185434000
    },
-   "request_sha256": "c4a8aeeb324ce5e070b9bb0011f074ca391d2da2b0d94986088fb958a4ae9af1"
+   "request_sha256": "b42beddfc07a797d09f6a51281536e9368a6e8131e4cd60b826c10382abce0e0"
   },
   {
    "id": "ha23",
@@ -1822,33 +1960,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 0.9999998383735204,
-   "entropy": 2.6891377755315434e-06,
-   "unmatched": 0.07816689876461247,
+   "top_p": 1.000000011040337,
+   "entropy": 2.5922540190235807e-08,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.616264797187585e-07,
-    "food": 0.0,
+    "water": 1.7370380090066905e-11,
+    "food": 2.2662075014142767e-11,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.9999998383735204,
-    "contact": 0.0,
-    "other": 0.0
+    "hazard": 1.000000011040337,
+    "contact": 1.446062320485901e-09,
+    "other": 2.9833329055528647e-10
    },
-   "lab_ms": 118.279,
+   "lab_ms": 285.167,
    "metrics": {
-    "total_duration": 91860333,
-    "load_duration": 1234750,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 53841000,
-    "eval_count": 3,
-    "eval_duration": 29961000
+    "total_duration": 269564292,
+    "load_duration": 1958875,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 63571000,
+    "eval_count": 8,
+    "eval_duration": 188031000
    },
-   "request_sha256": "36df7f26433ec15f945369c452260411102ccba94787d07ef2caa4fb2e49d4e9"
+   "request_sha256": "76c55b091639e160b3b272ac031473c93636f256e38f945d6e81f9757612ae94"
   },
   {
    "id": "ha24",
@@ -1858,37 +1999,40 @@
     "no keyword",
     "slip"
    ],
-   "teacher": null,
+   "teacher": "medical",
    "teacher_right": false,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999998221839725,
-   "entropy": 2.9415245295473e-06,
-   "unmatched": 0.9965645036108348,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.6060239840140536,
+   "entropy": 0.7784428644051159,
+   "unmatched": 0.0002473936652636066,
+   "unlisted": 2.2450841311583147e-06,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
-    "medical": 1.778160274195208e-07,
-    "hazard": 0.9999998221839725,
-    "contact": 0.0,
-    "other": 0.0
+    "medical": 0.6060239840140536,
+    "hazard": 0.030690012054780898,
+    "contact": 1.3906918336328259e-05,
+    "other": 0.3632720970128292
    },
-   "lab_ms": 118.599,
+   "lab_ms": 330.635,
    "metrics": {
-    "total_duration": 96012917,
-    "load_duration": 1291875,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 47451000,
-    "eval_count": 4,
-    "eval_duration": 41518000
+    "total_duration": 315783250,
+    "load_duration": 3755958,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 78934000,
+    "eval_count": 7,
+    "eval_duration": 218799000
    },
-   "request_sha256": "ea8515d5929d7a33c24c9c75820a0764f292c8a5dfc9811ae6c6eec96cfa544d"
+   "request_sha256": "c3635eac2f48648e915b362982f8c65693af792f1c522620db7bf557d55a4281"
   },
   {
    "id": "ha31",
@@ -1902,33 +2046,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.03479387275435297,
+   "top_p": 1.0000000212105697,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 1.0,
+    "hazard": 1.0000000212105697,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 110.862,
+   "lab_ms": 370.545,
    "metrics": {
-    "total_duration": 85895708,
-    "load_duration": 1061333,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 51306000,
-    "eval_count": 3,
-    "eval_duration": 27955000
+    "total_duration": 359242916,
+    "load_duration": 2556500,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 82780000,
+    "eval_count": 8,
+    "eval_duration": 256319000
    },
-   "request_sha256": "609ea6fb408a508f95244da2989bed122950d6ead85abce01b9eea82f190b045"
+   "request_sha256": "13c84a2d114799c291ed3bf2e186a76d5625cc9f8e2c410778092faf51b37c19"
   },
   {
    "id": "ha35",
@@ -1937,37 +2084,40 @@
    "tags": [
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "hazard",
+   "teacher_right": true,
    "rule": "water",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999688642479854,
-   "entropy": 0.0003546509035482351,
-   "unmatched": 0.677638698009932,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.0000000118912364,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
-    "water": 3.107892239320441e-05,
-    "food": 5.682962135375316e-08,
+    "water": 1.6166588072446681e-12,
+    "food": 3.0259844558144526e-12,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.9999688642479854,
+    "hazard": 1.0000000118912364,
     "contact": 0.0,
     "other": 0.0
    },
-   "lab_ms": 127.452,
+   "lab_ms": 225.06,
    "metrics": {
-    "total_duration": 102026708,
-    "load_duration": 1495125,
-    "prompt_eval_count": 171,
-    "prompt_eval_duration": 56634000,
-    "eval_count": 4,
-    "eval_duration": 38565000
+    "total_duration": 208649083,
+    "load_duration": 888000,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 64956000,
+    "eval_count": 8,
+    "eval_duration": 136815000
    },
-   "request_sha256": "4385a6370c199c6078956dae69be5a3fd3c840edd63abaa1b63d79756531b787"
+   "request_sha256": "ad3c22a4e56a75d76197381326dcfe72e1f7e81fb86ba88ad7705a55cd65f459"
   },
   {
    "id": "co01",
@@ -1980,33 +2130,36 @@
    "teacher_right": true,
    "rule": "contact",
    "rule_right": true,
-   "content": "contact",
+   "content": "{\"label\": \"contact\"}",
    "first_token": "contact",
    "first_token_label": "contact",
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.00875824315818341,
+   "top_p": 0.9999999809668065,
+   "entropy": 3.575351536797623e-07,
+   "unmatched": 0.07199466927827003,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 0.0,
+    "food": 1.8575215023255995e-11,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.0,
-    "other": 0.0
+    "contact": 0.9999999809668065,
+    "other": 1.9014618253671034e-08
    },
-   "lab_ms": 114.538,
+   "lab_ms": 230.89,
    "metrics": {
-    "total_duration": 82860500,
-    "load_duration": 2178875,
-    "prompt_eval_count": 163,
-    "prompt_eval_duration": 58191000,
-    "eval_count": 2,
-    "eval_duration": 15079000
+    "total_duration": 219933500,
+    "load_duration": 1757667,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 60169000,
+    "eval_count": 7,
+    "eval_duration": 146039000
    },
-   "request_sha256": "31365dfb977be3b67a03fcb61930561d2866556eb63e08843b4ec99874b66afb"
+   "request_sha256": "0f1db9cbca78b6b1bc03f9527128145533f7100b055910ac22abd0d6df9f2111"
   },
   {
    "id": "co05",
@@ -2019,33 +2172,36 @@
    "teacher_right": true,
    "rule": "contact",
    "rule_right": true,
-   "content": "contact\n\nExplanation:",
+   "content": "{\"label\": \"contact\"}",
    "first_token": "contact",
    "first_token_label": "contact",
-   "top_p": 0.9999999993719565,
-   "entropy": 1.3935288630123954e-08,
-   "unmatched": 0.06582410809254746,
-   "unlisted": 0.0,
+   "top_p": 0.9999999821331026,
+   "entropy": 3.403767364830086e-07,
+   "unmatched": 1.1086991580366856e-07,
+   "unlisted": 2.883425809230289e-08,
    "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 6.280435441121958e-10,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.0,
-    "contact": 0.9999999993719565,
-    "other": 0.0
+    "hazard": 9.663476611657915e-10,
+    "contact": 0.9999999821331026,
+    "other": 1.690054969973598e-08
    },
-   "lab_ms": 180.824,
+   "lab_ms": 243.612,
    "metrics": {
-    "total_duration": 168267750,
-    "load_duration": 1117250,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 47906000,
-    "eval_count": 4,
-    "eval_duration": 104451000
+    "total_duration": 231311375,
+    "load_duration": 1023625,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 69394000,
+    "eval_count": 7,
+    "eval_duration": 153878000
    },
-   "request_sha256": "8e7fa66d91c4a3f48ce99f597b111fcf2f2ce1f1a93d0e6e1d28c3cd7ebe3801"
+   "request_sha256": "da37de2579692ef4b73850d2b0cacb95b117e3ae10f976508ff024581baede92"
   },
   {
    "id": "co07",
@@ -2054,37 +2210,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "contact",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.9978414217777122,
-   "unlisted": 8.01298654096172e-08,
-   "readable": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999911306615,
+   "entropy": 1.733127782504601e-07,
+   "unmatched": 0.000660686411243061,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.0,
-    "other": 0.0
+    "contact": 0.9999999911306615,
+    "other": 8.869338522759519e-09
    },
-   "lab_ms": 188.22,
+   "lab_ms": 277.046,
    "metrics": {
-    "total_duration": 174920625,
-    "load_duration": 2394792,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 63848000,
-    "eval_count": 4,
-    "eval_duration": 96210000
+    "total_duration": 261150667,
+    "load_duration": 3829667,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 62865000,
+    "eval_count": 7,
+    "eval_duration": 181028000
    },
-   "request_sha256": "554131a7a486b1b8538d0360a06f3b5936ad7d64759ae164cb323b03022d7163"
+   "request_sha256": "05961ced6a859fbbb8ad44fd684a36653f4ae5446dda8d5270b55a26792640f6"
   },
   {
    "id": "co10",
@@ -2093,37 +2252,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "contact",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999958597436444,
-   "entropy": 5.912288576644231e-05,
-   "unmatched": 0.9941002208802188,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 1.0000000131634197,
+   "entropy": 1.5026473343460592e-07,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
-    "water": 3.3087449609957635e-07,
-    "food": 1.4125600394682369e-06,
+    "water": 0.0,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.9999958597436444,
-    "other": 2.396821820115418e-06
+    "contact": 1.0000000131634197,
+    "other": 8.811467435927546e-09
    },
-   "lab_ms": 228.474,
+   "lab_ms": 173.08,
    "metrics": {
-    "total_duration": 212813708,
-    "load_duration": 2033750,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 65911000,
-    "eval_count": 4,
-    "eval_duration": 128651999
+    "total_duration": 165567083,
+    "load_duration": 1097250,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 64837000,
+    "eval_count": 7,
+    "eval_duration": 93058000
    },
-   "request_sha256": "51669cbbe0dade16e53abf890ef96b2baa1c2b77dde72f235666f40f3cf9cd79"
+   "request_sha256": "f76670375e43470e7322a72b7e66c396038b27873eb8de71e5fe1be3d5cb84bd"
   },
   {
    "id": "co14",
@@ -2133,37 +2295,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999652243226427,
-   "entropy": 0.000401990395560377,
-   "unmatched": 0.9945929174816652,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999992854300437,
+   "entropy": 1.0826867129717066e-05,
+   "unmatched": 7.611471427582117e-07,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
-    "water": 9.675647185520448e-07,
-    "food": 3.2427353959945806e-05,
+    "water": 0.0,
+    "food": 0.0,
     "power": 0.0,
-    "medical": 1.380758678796638e-06,
+    "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.9999652243226427,
-    "other": 0.0
+    "contact": 0.9999992854300437,
+    "other": 7.145699563138425e-07
    },
-   "lab_ms": 138.603,
+   "lab_ms": 197.95,
    "metrics": {
-    "total_duration": 118035167,
-    "load_duration": 18550667,
-    "prompt_eval_count": 168,
-    "prompt_eval_duration": 46261000,
-    "eval_count": 4,
-    "eval_duration": 40704000
+    "total_duration": 180625459,
+    "load_duration": 1253209,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 47676000,
+    "eval_count": 7,
+    "eval_duration": 124526000
    },
-   "request_sha256": "0f7bda57bb9da30469bae3d06b66fa5cad9a32123bd3ba3f769e6c7f62c23991"
+   "request_sha256": "0afd80d94375dd04312478798a97fc98461d612a981dad65b2d38770ad881803"
   },
   {
    "id": "co21",
@@ -2172,37 +2337,40 @@
    "tags": [
     "no keyword"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9999991023828997,
-   "entropy": 1.386200240776365e-05,
-   "unmatched": 0.9222505863799134,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999996839301672,
+   "entropy": 5.046782630392048e-06,
+   "unmatched": 8.877227208881067e-08,
+   "unlisted": 8.406389684356697e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 1.923544421152632e-07,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.9999991023828997,
-    "other": 7.052626583142177e-07
+    "contact": 0.9999996839301672,
+    "other": 3.1606983273137835e-07
    },
-   "lab_ms": 183.067,
+   "lab_ms": 233.638,
    "metrics": {
-    "total_duration": 120255000,
-    "load_duration": 1320375,
-    "prompt_eval_count": 167,
-    "prompt_eval_duration": 55467000,
-    "eval_count": 4,
-    "eval_duration": 46664000
+    "total_duration": 219310208,
+    "load_duration": 1116791,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 52650000,
+    "eval_count": 7,
+    "eval_duration": 159719000
    },
-   "request_sha256": "4881185cd7475c19ce6a95162fb0e7713556d729abb766824ed94f7e80cc0fba"
+   "request_sha256": "86f7d1448a208ec53c356f2b65ababdcfaa18fa54917f9d8cf199e9b4f84feca"
   },
   {
    "id": "co25",
@@ -2211,37 +2379,40 @@
    "tags": [
     "slip"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "contact",
    "rule_right": true,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 1.0,
-   "entropy": -0.0,
-   "unmatched": 0.983050799733712,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 1.0000000430004472,
+   "entropy": 0.0,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.0,
-    "other": 0.0
+    "contact": 1.0000000430004472,
+    "other": 1.557596564928811e-11
    },
-   "lab_ms": 202.334,
+   "lab_ms": 223.492,
    "metrics": {
-    "total_duration": 118511541,
-    "load_duration": 1567500,
-    "prompt_eval_count": 166,
-    "prompt_eval_duration": 61342000,
-    "eval_count": 4,
-    "eval_duration": 43515000
+    "total_duration": 210678458,
+    "load_duration": 1357708,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 60962000,
+    "eval_count": 7,
+    "eval_duration": 138604000
    },
-   "request_sha256": "38d21242432e6fb23485429c940c17b14fbfb65ba2333f84b91bc9570e5b47cb"
+   "request_sha256": "92caa2c03034944db4fdf84d6b6af7a81be100cfcccba538cae03f61420076ec"
   },
   {
    "id": "co35",
@@ -2250,37 +2421,40 @@
    "tags": [
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "hazard",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9683394586958946,
-   "entropy": 0.14794384813961597,
-   "unmatched": 0.9999987805246184,
-   "unlisted": 0.0,
-   "readable": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999999714447,
+   "entropy": 7.249813486546456e-10,
+   "unmatched": 1.9920040728038657e-08,
+   "unlisted": 1.7654453121629388e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
-    "medical": 0.002006205558146488,
-    "hazard": 0.02965433574595898,
-    "contact": 0.9683394586958946,
-    "other": 0.0
+    "medical": 0.0,
+    "hazard": 2.7898179032688308e-11,
+    "contact": 0.9999999999714447,
+    "other": 6.570791151073104e-13
    },
-   "lab_ms": 138.975,
+   "lab_ms": 220.138,
    "metrics": {
-    "total_duration": 102797416,
-    "load_duration": 1355875,
-    "prompt_eval_count": 172,
-    "prompt_eval_duration": 47887000,
-    "eval_count": 4,
-    "eval_duration": 46460000
+    "total_duration": 211739166,
+    "load_duration": 3084333,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 58510000,
+    "eval_count": 7,
+    "eval_duration": 145048000
    },
-   "request_sha256": "1e14af25e9442075c5bec21e5230f3b3b36980ff4399b47cdedbb486861da62a"
+   "request_sha256": "6c845828645f86e526be5fa73b45770861b6142af2fa4c7523929ec5a23716f2"
   },
   {
    "id": "co37",
@@ -2290,37 +2464,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query \"",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9995838766999153,
-   "entropy": 0.003688015130978812,
-   "unmatched": 0.9988348981485001,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999948165657013,
+   "entropy": 6.962669065917978e-05,
+   "unmatched": 0.0,
    "unlisted": 0.0,
-   "readable": false,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.8543399014941446e-06,
-    "food": 3.6206079135512862e-06,
-    "power": 0.9995838766999153,
+    "water": 0.0,
+    "food": 0.0,
+    "power": 2.4628535232885293e-09,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.00041064835226961225,
-    "other": 0.0
+    "contact": 0.9999948165657013,
+    "other": 5.3009949522226765e-06
    },
-   "lab_ms": 180.761,
+   "lab_ms": 240.323,
    "metrics": {
-    "total_duration": 107745417,
-    "load_duration": 1460042,
-    "prompt_eval_count": 171,
-    "prompt_eval_duration": 43763000,
-    "eval_count": 4,
-    "eval_duration": 56502000
+    "total_duration": 230171583,
+    "load_duration": 779500,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 60988000,
+    "eval_count": 7,
+    "eval_duration": 163389000
    },
-   "request_sha256": "581a03edfbda5ba43a2409b19cd881c60b3203b80b0e87fa617ba5d1bba9a0fb"
+   "request_sha256": "bb36d5cd294fa74c62bfe5f09e0642e48a5aab686b82e58a76c747a807660e9c"
   },
   {
    "id": "co38",
@@ -2330,37 +2507,40 @@
     "no keyword",
     "long"
    ],
-   "teacher": null,
-   "teacher_right": false,
+   "teacher": "contact",
+   "teacher_right": true,
    "rule": "other",
    "rule_right": false,
-   "content": "The search query is",
-   "first_token": "The",
-   "first_token_label": null,
-   "top_p": 0.9026577187384979,
-   "entropy": 0.34402259502357313,
-   "unmatched": 0.9999972007150302,
-   "unlisted": 1.1139183353492399e-08,
-   "readable": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.8926489631154609,
+   "entropy": 0.3531182634571547,
+   "unmatched": 2.131523410997538e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 0.9026577187384979,
-    "power": 0.0,
+    "food": 4.444467882949536e-06,
+    "power": 0.002569295131243105,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.09047837976332354,
-    "other": 0.006863901498178461
+    "contact": 0.8926489631154609,
+    "other": 0.10477729728541299
    },
-   "lab_ms": 163.283,
+   "lab_ms": 252.246,
    "metrics": {
-    "total_duration": 124009875,
-    "load_duration": 1840167,
-    "prompt_eval_count": 172,
-    "prompt_eval_duration": 48558000,
-    "eval_count": 4,
-    "eval_duration": 60816000
+    "total_duration": 240905250,
+    "load_duration": 1330167,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 69300000,
+    "eval_count": 7,
+    "eval_duration": 160690000
    },
-   "request_sha256": "12352881f06aa1bf726454d06cecefa2ad0a9aa6db5675f0df99a3d32f7a2a64"
+   "request_sha256": "d921773cdb5d0758f5888c0a818677798173d01c29ae8a5d764056b859d58b72"
   },
   {
    "id": "ot02",
@@ -2369,37 +2549,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": "contact",
-   "teacher_right": false,
+   "teacher": "other",
+   "teacher_right": true,
    "rule": "contact",
    "rule_right": false,
-   "content": "contact",
-   "first_token": "contact",
-   "first_token_label": "contact",
-   "top_p": 0.9941457040003181,
-   "entropy": 0.035935312874388246,
-   "unmatched": 0.34697224950910033,
-   "unlisted": 6.893010195963001e-08,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.6157201197061497,
+   "entropy": 0.666120516350322,
+   "unmatched": 0.00038892146156155327,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 3.457847384165749e-07,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.9941457040003181,
-    "other": 0.005853950214943399
+    "contact": 0.38427988029385024,
+    "other": 0.6157201197061497
    },
-   "lab_ms": 97.645,
+   "lab_ms": 257.508,
    "metrics": {
-    "total_duration": 78247292,
-    "load_duration": 1188792,
-    "prompt_eval_count": 163,
-    "prompt_eval_duration": 44766000,
-    "eval_count": 2,
-    "eval_duration": 26506000
+    "total_duration": 246160125,
+    "load_duration": 887459,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 58721000,
+    "eval_count": 7,
+    "eval_duration": 177078000
    },
-   "request_sha256": "3c1db229c6f5594177f6a7f2b66655a286850034535130008093e8787e4c6855"
+   "request_sha256": "2168d7eb58659768c646e41ba6e7f42135f3a5864dd0167a6687f8bcf9e41ded"
   },
   {
    "id": "ot04",
@@ -2412,33 +2595,36 @@
    "teacher_right": false,
    "rule": "hazard",
    "rule_right": false,
-   "content": "hazard",
+   "content": "{\"label\": \"hazard\"}",
    "first_token": "h",
    "first_token_label": "hazard",
-   "top_p": 0.9999999962338219,
-   "entropy": 7.681950639227535e-08,
-   "unmatched": 0.008204223021995194,
+   "top_p": 0.9832372834465686,
+   "entropy": 0.08539735287193893,
+   "unmatched": 0.0,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
-    "hazard": 0.9999999962338219,
-    "contact": 3.766178053369295e-09,
-    "other": 0.0
+    "hazard": 0.9832372834465686,
+    "contact": 3.3202676290850745e-05,
+    "other": 0.016729539272078906
    },
-   "lab_ms": 104.792,
+   "lab_ms": 280.504,
    "metrics": {
-    "total_duration": 87635500,
-    "load_duration": 1215167,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 52803000,
-    "eval_count": 3,
-    "eval_duration": 27607000
+    "total_duration": 270804500,
+    "load_duration": 2047083,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 72122000,
+    "eval_count": 8,
+    "eval_duration": 184240000
    },
-   "request_sha256": "1a9153c603b76a57ab05ea6df4cb857788e3d687cfee8ae1fa0b366e7e7e7420"
+   "request_sha256": "b600cf3ee08077755bae386e27f04b3e5d9af2ca2c529b4c76122cfa755dc5e4"
   },
   {
    "id": "ot09",
@@ -2447,37 +2633,40 @@
    "tags": [
     "plain"
    ],
-   "teacher": "food",
-   "teacher_right": false,
+   "teacher": "other",
+   "teacher_right": true,
    "rule": "food",
    "rule_right": false,
-   "content": "food",
-   "first_token": "food",
-   "first_token_label": "food",
-   "top_p": 0.9999999975097185,
-   "entropy": 5.182492448053512e-08,
-   "unmatched": 0.46414870409247844,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9507498111427354,
+   "entropy": 0.1963016684133695,
+   "unmatched": 5.203870434566937e-08,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 2.4902814833261046e-09,
-    "food": 0.9999999975097185,
+    "water": 0.0,
+    "food": 0.04925018012152566,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.0,
-    "other": 0.0
+    "contact": 8.735738943488656e-09,
+    "other": 0.9507498111427354
    },
-   "lab_ms": 114.419,
+   "lab_ms": 256.794,
    "metrics": {
-    "total_duration": 90676375,
-    "load_duration": 1545584,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 50079000,
-    "eval_count": 2,
-    "eval_duration": 31698000
+    "total_duration": 248428209,
+    "load_duration": 1650250,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 59807000,
+    "eval_count": 7,
+    "eval_duration": 166460000
    },
-   "request_sha256": "015905741760ef636f9082083085600dc20a5d79d90b6f743c7bbf262f0d6a9a"
+   "request_sha256": "5cd8f89d0173ca7e631e87b43acffb2f0c481c980773412985a0fb1c429ec391"
   },
   {
    "id": "ot11",
@@ -2490,33 +2679,36 @@
    "teacher_right": true,
    "rule": "contact",
    "rule_right": false,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.7524405530788497,
-   "entropy": 0.5596381780813499,
-   "unmatched": 0.05547532130027122,
+   "top_p": 0.9999922930230954,
+   "entropy": 9.844415000440143e-05,
+   "unmatched": 0.0003622918970982436,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 9.585806641458814e-09,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 0.2475594373353437,
-    "other": 0.7524405530788497
+    "contact": 7.706976904544924e-06,
+    "other": 0.9999922930230954
    },
-   "lab_ms": 116.342,
+   "lab_ms": 266.628,
    "metrics": {
-    "total_duration": 93801334,
-    "load_duration": 1078917,
-    "prompt_eval_count": 163,
-    "prompt_eval_duration": 46063000,
-    "eval_count": 2,
-    "eval_duration": 37032000
+    "total_duration": 254103500,
+    "load_duration": 2796750,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 56540000,
+    "eval_count": 7,
+    "eval_duration": 181352000
    },
-   "request_sha256": "1944730a35006a30ee5fbb684f5e7da14ab6ba46a6a6fa8cc27c425b44743983"
+   "request_sha256": "fe9f5ba6d914fc389bf3217d10b1d1f027cf690f5a4373feb23d9c77844d1767"
   },
   {
    "id": "ot25",
@@ -2530,33 +2722,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999399775794322,
-   "entropy": 0.0006435017089764162,
-   "unmatched": 0.05148598249781433,
-   "unlisted": 7.002337132355763e-08,
+   "top_p": 0.9999999200654844,
+   "entropy": 1.3862290093398881e-06,
+   "unmatched": 8.88374394047986e-08,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
-    "water": 1.3315632910392667e-09,
-    "food": 6.002108900454957e-05,
+    "water": 0.0,
+    "food": 7.993451556373798e-08,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
     "contact": 0.0,
-    "other": 0.9999399775794322
+    "other": 0.9999999200654844
    },
-   "lab_ms": 145.901,
+   "lab_ms": 256.43,
    "metrics": {
-    "total_duration": 88954083,
-    "load_duration": 1670958,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 50742000,
-    "eval_count": 2,
-    "eval_duration": 29456000
+    "total_duration": 243504250,
+    "load_duration": 2544583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 71560000,
+    "eval_count": 7,
+    "eval_duration": 161584000
    },
-   "request_sha256": "c341430d63cd3f9d49bb898902beabe82b8c397077bbd4e0735b8013a3b797e1"
+   "request_sha256": "ede1bcae65bab0150b07f9b4ab4cb61302d7c8861d1ab0585b82780ee1523e4f"
   },
   {
    "id": "ot29",
@@ -2570,33 +2765,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999999999988628,
-   "entropy": 3.241251009966665e-11,
-   "unmatched": 1.748791501610114e-07,
-   "unlisted": 0.0,
+   "top_p": 0.9999999999962388,
+   "entropy": 1.0600504485491356e-10,
+   "unmatched": 4.2256382948302473e-08,
+   "unlisted": 3.535174930568985e-09,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
     "food": 0.0,
     "power": 0.0,
-    "medical": 0.0,
-    "hazard": 0.0,
-    "contact": 1.13718189692327e-12,
-    "other": 0.9999999999988628
+    "medical": 2.317351989307065e-12,
+    "hazard": 3.4749822104180225e-13,
+    "contact": 1.096317406244506e-12,
+    "other": 0.9999999999962388
    },
-   "lab_ms": 128.721,
+   "lab_ms": 222.466,
    "metrics": {
-    "total_duration": 74725417,
-    "load_duration": 1530708,
-    "prompt_eval_count": 164,
-    "prompt_eval_duration": 48657000,
-    "eval_count": 2,
-    "eval_duration": 18450000
+    "total_duration": 214504041,
+    "load_duration": 1634291,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 66346999,
+    "eval_count": 7,
+    "eval_duration": 141117000
    },
-   "request_sha256": "90cec79cf1b6412b2e806a1e9e23284105d603d038a027f8365ed38bd0b2b1dc"
+   "request_sha256": "274e361aa1aca1a4e0c937a9e6ca36e699ba7331a9a88b718ae2eb18fabf5ff3"
   },
   {
    "id": "ot32",
@@ -2610,33 +2808,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other\n\nExplanation:",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999998103527563,
-   "entropy": 3.251424495586992e-06,
-   "unmatched": 0.2071253326176382,
-   "unlisted": 4.250450102993852e-09,
+   "top_p": 0.999999939254073,
+   "entropy": 1.0701346167241258e-06,
+   "unmatched": 1.89999560751275e-07,
+   "unlisted": 1.2090071332959695e-07,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 7.302733217740954e-08,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.1661991152558624e-07,
-    "other": 0.9999998103527563
+    "contact": 6.074592689756233e-08,
+    "other": 0.999999939254073
    },
-   "lab_ms": 180.509,
+   "lab_ms": 246.373,
    "metrics": {
-    "total_duration": 105742708,
-    "load_duration": 2079291,
-    "prompt_eval_count": 165,
-    "prompt_eval_duration": 50830000,
-    "eval_count": 4,
-    "eval_duration": 45714000
+    "total_duration": 235877834,
+    "load_duration": 3194667,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 63233000,
+    "eval_count": 7,
+    "eval_duration": 161757000
    },
-   "request_sha256": "a664c06ce3fb4790df2911ee35db9f38af95ef1faf45b19b55e389236dec1f4f"
+   "request_sha256": "3bb25f8fb51d1082e5149690ca00c33a083688476c8704f0476a348d21de6d39"
   },
   {
    "id": "ot33",
@@ -2650,33 +2851,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999999872933278,
-   "entropy": 2.4413162740223453e-07,
-   "unmatched": 0.0002462911760735542,
+   "top_p": 0.9999998839748114,
+   "entropy": 1.9688846189678273e-06,
+   "unmatched": 1.956407245096159e-07,
    "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 6.413716438163571e-11,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.264253499801673e-08,
-    "other": 0.9999999872933278
+    "contact": 1.1602518858503592e-07,
+    "other": 0.9999998839748114
    },
-   "lab_ms": 105.61,
+   "lab_ms": 275.107,
    "metrics": {
-    "total_duration": 72418833,
-    "load_duration": 2440166,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 46299000,
-    "eval_count": 2,
-    "eval_duration": 15444000
+    "total_duration": 262752458,
+    "load_duration": 4396666,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60453000,
+    "eval_count": 7,
+    "eval_duration": 188957000
    },
-   "request_sha256": "8c0c45cd6683db5d7d93f4dae0fe11e2a3074e8f48437ab5598831f3d5fe6107"
+   "request_sha256": "7650d4a14ceab0e744f6cae92d89949b42d3210f1ba0e5f6395d79564dfd4100"
   },
   {
    "id": "ot38",
@@ -2690,33 +2894,36 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999999984325891,
-   "entropy": 3.403851198020801e-08,
-   "unmatched": 0.0013587039499803888,
-   "unlisted": 1.8576014881865888e-07,
+   "top_p": 1.000000022654019,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 2.5352118229400045e-10,
+    "food": 0.0,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 1.3138897486463297e-09,
-    "other": 0.9999999984325891
+    "contact": 4.2303920712351687e-10,
+    "other": 1.000000022654019
    },
-   "lab_ms": 133.109,
+   "lab_ms": 229.016,
    "metrics": {
-    "total_duration": 108345333,
-    "load_duration": 1220916,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 51479000,
-    "eval_count": 2,
-    "eval_duration": 33863000
+    "total_duration": 217674792,
+    "load_duration": 1229625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60099000,
+    "eval_count": 7,
+    "eval_duration": 148333000
    },
-   "request_sha256": "fda2184b8fce30b2755c39a27b737454ab906965d19982cc15a0f4e14948b050"
+   "request_sha256": "f8e9735f4b9c15c9cb25c222ee41a2c7941f017b204a328859d7bea3393c8ed3"
   },
   {
    "id": "ot40",
@@ -2730,42 +2937,45 @@
    "teacher_right": true,
    "rule": "other",
    "rule_right": true,
-   "content": "other",
+   "content": "{\"label\": \"other\"}",
    "first_token": "other",
    "first_token_label": "other",
-   "top_p": 0.9999999999352706,
-   "entropy": 1.5833334297583139e-09,
-   "unmatched": 1.1803315425162886e-05,
-   "unlisted": 2.5491875388361507e-08,
+   "top_p": 0.9999999999995448,
+   "entropy": 1.3390205335551328e-11,
+   "unmatched": 5.5454063674353904e-08,
+   "unlisted": 3.414291815939663e-08,
    "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
    "distribution": {
     "water": 0.0,
-    "food": 0.0,
+    "food": 4.551679886183637e-13,
     "power": 0.0,
     "medical": 0.0,
     "hazard": 0.0,
-    "contact": 6.472940511591444e-11,
-    "other": 0.9999999999352706
+    "contact": 0.0,
+    "other": 0.9999999999995448
    },
-   "lab_ms": 119.826,
+   "lab_ms": 244.614,
    "metrics": {
-    "total_duration": 99893417,
-    "load_duration": 1826417,
-    "prompt_eval_count": 170,
-    "prompt_eval_duration": 50739000,
-    "eval_count": 2,
-    "eval_duration": 34860000
+    "total_duration": 235991250,
+    "load_duration": 2323459,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60238000,
+    "eval_count": 7,
+    "eval_duration": 160675000
    },
-   "request_sha256": "547fcc862458cebe7e4c0717d52fd91aeb04716e94a289493a0d1ba2ace6ade3"
+   "request_sha256": "a2a5aed7b20a9ec9bd784833a5dfa95784cb99a08f7e68ca8be639add22f7050"
   }
  ],
  "teacher": {
-  "k": 23,
+  "k": 59,
   "n": 70,
   "unit": "cases",
-  "rate": 0.32857142857142857,
-  "low": 0.22998869307186087,
-  "high": 0.4449906426116592,
+  "rate": 0.8428571428571429,
+  "low": 0.7401175342315778,
+  "high": 0.909923794401382,
   "shown": true,
   "reason": null,
   "method": "wilson"
@@ -2783,32 +2993,32 @@
  },
  "paired": {
   "n": 70,
-  "both_right": 11,
-  "only_a": 12,
-  "only_b": 14,
-  "both_wrong": 33,
-  "difference": -0.02857142857142857,
-  "low": -0.17167861959717984,
-  "high": 0.11612306404162426,
-  "p_exact": 0.8450189828872681,
+  "both_right": 24,
+  "only_a": 35,
+  "only_b": 1,
+  "both_wrong": 10,
+  "difference": 0.4857142857142857,
+  "low": 0.3447023438423764,
+  "high": 0.599742100602068,
+  "p_exact": 1.076841726899147e-09,
   "shown": true,
-  "verdict": "cannot-tell",
+  "verdict": "a-more",
   "method": "bonett-price"
  },
  "gate": {
-  "passed": false,
-  "verdict": "cannot-tell",
+  "passed": true,
+  "verdict": "a-more",
   "rule": "passes only when stats.paired(teacher, rule) gives a-more: the interval for teacher minus rule is above zero and the exact paired test's p is below 0.05"
  },
  "per_label": {
   "water": {
    "teacher": {
-    "k": 1,
+    "k": 5,
     "n": 10,
     "unit": "cases",
-    "rate": 0.1,
-    "low": 0.017876213095072896,
-    "high": 0.4041500267952385,
+    "rate": 0.5,
+    "low": 0.236593090512564,
+    "high": 0.7634069094874361,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2827,12 +3037,12 @@
   },
   "food": {
    "teacher": {
-    "k": 1,
+    "k": 9,
     "n": 10,
     "unit": "cases",
-    "rate": 0.1,
-    "low": 0.017876213095072896,
-    "high": 0.4041500267952385,
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2851,12 +3061,12 @@
   },
   "power": {
    "teacher": {
-    "k": 1,
+    "k": 8,
     "n": 10,
     "unit": "cases",
-    "rate": 0.1,
-    "low": 0.017876213095072896,
-    "high": 0.4041500267952385,
+    "rate": 0.8,
+    "low": 0.49016247153664183,
+    "high": 0.9433178485456247,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2875,12 +3085,12 @@
   },
   "medical": {
    "teacher": {
-    "k": 6,
+    "k": 9,
     "n": 10,
     "unit": "cases",
-    "rate": 0.6,
-    "low": 0.31267376973365824,
-    "high": 0.8318196702937638,
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2899,12 +3109,12 @@
   },
   "hazard": {
    "teacher": {
-    "k": 5,
+    "k": 9,
     "n": 10,
     "unit": "cases",
-    "rate": 0.5,
-    "low": 0.236593090512564,
-    "high": 0.7634069094874361,
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2923,12 +3133,12 @@
   },
   "contact": {
    "teacher": {
-    "k": 2,
+    "k": 10,
     "n": 10,
     "unit": "cases",
-    "rate": 0.2,
-    "low": 0.05668215145437519,
-    "high": 0.5098375284633583,
+    "rate": 1.0,
+    "low": 0.7224672001371107,
+    "high": 1.0,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2947,12 +3157,12 @@
   },
   "other": {
    "teacher": {
-    "k": 7,
+    "k": 9,
     "n": 10,
     "unit": "cases",
-    "rate": 0.7,
-    "low": 0.39677814746114537,
-    "high": 0.8922087325936989,
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -2973,36 +3183,32 @@
  "confusion": {
   "teacher": {
    "water": {
-    "unreadable": 8,
-    "other": 1,
-    "water": 1
+    "hazard": 1,
+    "other": 4,
+    "water": 5
    },
    "food": {
-    "unreadable": 8,
-    "other": 1,
-    "food": 1
+    "food": 9,
+    "other": 1
    },
    "power": {
-    "unreadable": 9,
-    "power": 1
+    "power": 8,
+    "other": 2
    },
    "medical": {
-    "medical": 6,
-    "unreadable": 4
+    "medical": 9,
+    "other": 1
    },
    "hazard": {
-    "hazard": 5,
-    "unreadable": 5
+    "hazard": 9,
+    "medical": 1
    },
    "contact": {
-    "contact": 2,
-    "unreadable": 8
+    "contact": 10
    },
    "other": {
-    "contact": 1,
-    "hazard": 1,
-    "food": 1,
-    "other": 7
+    "other": 9,
+    "hazard": 1
    }
   },
   "rule": {
@@ -3042,250 +3248,253 @@
   }
  },
  "readout": {
-  "unreadable": 42,
-  "readable": 28,
-  "mean_entropy": 0.021299598574327883,
-  "uncertain": 1,
-  "uncertain_share": 0.03571428571428571,
+  "unreadable": 0,
+  "readable": 70,
+  "answer_position": "the token where the label's value starts in the JSON reply",
+  "distribution_readable": 70,
+  "distribution_top_is_label": 70,
+  "mean_entropy": 0.038758296149824935,
+  "uncertain": 4,
+  "uncertain_share": 0.05714285714285714,
   "uncertain_below": 0.9,
-  "certainty_basis": "readable replies only",
+  "certainty_basis": "replies with a label whose distribution at the answer position is readable",
   "soft_arm": "advanced note",
-  "mean_unmatched": 0.6010455682530584,
-  "max_unmatched": 0.9999999896932695,
-  "mean_unlisted": 2.3099704704598878e-08,
+  "mean_unmatched": 0.003787173271007874,
+  "max_unmatched": 0.18749684024566293,
+  "mean_unlisted": 7.141012459926139e-08,
   "worst_unmatched": [
    {
-    "id": "ha12",
-    "query": "smoke alarm and fire blanket",
-    "unmatched": 0.9999999896932695,
+    "id": "wa23",
+    "query": "storing watr in the loft",
+    "unmatched": 0.18749684024566293,
     "tokens": [
      {
-      "text": "The",
-      "logprob": -1.0728841743912199e-06,
+      "text": "water",
+      "logprob": -0.20888827741146088,
+      "label": "water"
+     },
+     {
+      "text": "storage",
+      "logprob": -1.7030060291290283,
       "label": null
      },
      {
-      "text": "the",
-      "logprob": -13.867974281311035,
+      "text": "st",
+      "logprob": -5.634456157684326,
       "label": null
      },
      {
-      "text": "This",
-      "logprob": -15.706337928771973,
-      "label": null
-     },
-     {
-      "text": " The",
-      "logprob": -17.745004653930664,
-      "label": null
-     },
-     {
-      "text": "**",
-      "logprob": -19.12879753112793,
+      "text": "store",
+      "logprob": -7.135302543640137,
       "label": null
      },
      {
       "text": "food",
-      "logprob": -19.145267486572266,
+      "logprob": -7.250533103942871,
       "label": "food"
      },
      {
-      "text": "medical",
-      "logprob": -19.48025131225586,
-      "label": "medical"
+      "text": "St",
+      "logprob": -7.266959190368652,
+      "label": null
      },
      {
-      "text": "fire",
-      "logprob": -19.48426055908203,
-      "label": null
-     }
-    ]
-   },
-   {
-    "id": "co35",
-    "query": "how can i check on the old man next door during snow",
-    "unmatched": 0.9999987805246184,
-    "tokens": [
-     {
-      "text": "The",
-      "logprob": -2.622607780722319e-06,
+      "text": "stor",
+      "logprob": -8.168269157409668,
       "label": null
      },
      {
       "text": "contact",
-      "logprob": -13.656111717224121,
+      "logprob": -8.599894523620605,
+      "label": "contact"
+     }
+    ]
+   },
+   {
+    "id": "co01",
+    "query": "family emergency plans",
+    "unmatched": 0.07199466927827003,
+    "tokens": [
+     {
+      "text": "contact",
+      "logprob": -0.07471785694360733,
       "label": "contact"
      },
      {
-      "text": "**",
-      "logprob": -13.794360160827637,
+      "text": "family",
+      "logprob": -2.6311638355255127,
       "label": null
      },
      {
-      "text": "the",
-      "logprob": -14.768486976623535,
-      "label": null
-     },
-     {
-      "text": "h",
-      "logprob": -17.135236740112305,
-      "label": "hazard"
-     },
-     {
-      "text": "This",
-      "logprob": -17.395296096801758,
-      "label": null
-     },
-     {
-      "text": " The",
-      "logprob": -17.649580001831055,
+      "text": "Family",
+      "logprob": -16.294708251953125,
       "label": null
      },
      {
       "text": "Contact",
-      "logprob": -18.667654037475586,
+      "logprob": -17.235408782958984,
       "label": "contact"
+     },
+     {
+      "text": "other",
+      "logprob": -17.85277557373047,
+      "label": "other"
+     },
+     {
+      "text": "contacts",
+      "logprob": -18.06981658935547,
+      "label": null
+     },
+     {
+      "text": "community",
+      "logprob": -19.922889709472656,
+      "label": null
+     },
+     {
+      "text": "home",
+      "logprob": -20.42879867553711,
+      "label": null
      }
     ]
    },
    {
-    "id": "po27",
-    "query": "lantrens that run on batteries",
-    "unmatched": 0.9999983459569042,
+    "id": "ha12",
+    "query": "smoke alarm and fire blanket",
+    "unmatched": 0.003284383521125922,
     "tokens": [
      {
-      "text": "The",
-      "logprob": -4.291543518775143e-06,
+      "text": "h",
+      "logprob": -0.003453608602285385,
+      "label": "hazard"
+     },
+     {
+      "text": "fire",
+      "logprob": -5.741708278656006,
       "label": null
      },
      {
-      "text": "the",
-      "logprob": -12.830464363098145,
+      "text": "H",
+      "logprob": -8.7252779006958,
+      "label": "hazard"
+     },
+     {
+      "text": "danger",
+      "logprob": -9.536751747131348,
       "label": null
      },
      {
-      "text": "power",
-      "logprob": -13.348323822021484,
-      "label": "power"
-     },
-     {
-      "text": " The",
-      "logprob": -16.634387969970703,
+      "text": "emergency",
+      "logprob": -12.962746620178223,
       "label": null
      },
      {
-      "text": "food",
-      "logprob": -16.746875762939453,
-      "label": "food"
+      "text": "Haz",
+      "logprob": -14.630887031555176,
+      "label": "hazard"
      },
      {
-      "text": "This",
-      "logprob": -17.849929809570312,
+      "text": "medical",
+      "logprob": -14.774849891662598,
+      "label": "medical"
+     },
+     {
+      "text": "hom",
+      "logprob": -15.839482307434082,
       "label": null
-     },
-     {
-      "text": "**",
-      "logprob": -18.739864349365234,
-      "label": null
-     },
-     {
-      "text": "pow",
-      "logprob": -19.244976043701172,
-      "label": "power"
      }
     ]
    },
    {
-    "id": "co38",
-    "query": "a list of numbers to keep on paper in case phones fail",
-    "unmatched": 0.9999972007150302,
+    "id": "co07",
+    "query": "family meeting point if we are apart",
+    "unmatched": 0.000660686411243061,
     "tokens": [
-     {
-      "text": "The",
-      "logprob": -4.0651193558005616e-05,
-      "label": null
-     },
-     {
-      "text": "the",
-      "logprob": -10.834147453308105,
-      "label": null
-     },
-     {
-      "text": "This",
-      "logprob": -11.527726173400879,
-      "label": null
-     },
-     {
-      "text": "**",
-      "logprob": -11.714165687561035,
-      "label": null
-     },
-     {
-      "text": "food",
-      "logprob": -12.888558387756348,
-      "label": "food"
-     },
      {
       "text": "contact",
-      "logprob": -15.19194507598877,
+      "logprob": -0.0006609358824789524,
       "label": "contact"
      },
      {
-      "text": " The",
-      "logprob": -16.33407211303711,
+      "text": "family",
+      "logprob": -7.3222551345825195,
+      "label": null
+     },
+     {
+      "text": "Contact",
+      "logprob": -17.69997215270996,
+      "label": "contact"
+     },
+     {
+      "text": "contacts",
+      "logprob": -18.102941513061523,
       "label": null
      },
      {
       "text": "other",
-      "logprob": -17.76762580871582,
+      "logprob": -18.54132652282715,
       "label": "other"
+     },
+     {
+      "text": " contact",
+      "logprob": -20.236650466918945,
+      "label": "contact"
+     },
+     {
+      "text": "Family",
+      "logprob": -20.365156173706055,
+      "label": null
+     },
+     {
+      "text": "community",
+      "logprob": -21.651145935058594,
+      "label": null
      }
     ]
    },
    {
-    "id": "po12",
-    "query": "light a room with a car battery",
-    "unmatched": 0.9999894797839262,
+    "id": "ot02",
+    "query": "family holiday deals",
+    "unmatched": 0.00038892146156155327,
     "tokens": [
      {
-      "text": "The",
-      "logprob": -1.406679530191468e-05,
+      "text": "other",
+      "logprob": -0.4853607714176178,
+      "label": "other"
+     },
+     {
+      "text": "contact",
+      "logprob": -0.9567732810974121,
+      "label": "contact"
+     },
+     {
+      "text": "family",
+      "logprob": -7.852189540863037,
       "label": null
      },
      {
-      "text": "power",
-      "logprob": -11.466216087341309,
-      "label": "power"
+      "text": "Other",
+      "logprob": -12.103975296020508,
+      "label": "other"
      },
      {
-      "text": "This",
-      "logprob": -12.819663047790527,
+      "text": "其他",
+      "logprob": -16.05772590637207,
       "label": null
      },
      {
-      "text": "**",
-      "logprob": -14.188158988952637,
+      "text": "Contact",
+      "logprob": -16.714868545532227,
+      "label": "contact"
+     },
+     {
+      "text": "contacts",
+      "logprob": -17.168203353881836,
       "label": null
      },
      {
-      "text": "the",
-      "logprob": -15.682257652282715,
+      "text": "others",
+      "logprob": -17.887605667114258,
       "label": null
-     },
-     {
-      "text": " The",
-      "logprob": -17.13566780090332,
-      "label": null
-     },
-     {
-      "text": "pow",
-      "logprob": -17.205354690551758,
-      "label": "power"
-     },
-     {
-      "text": "food",
-      "logprob": -18.99750328063965,
-      "label": "food"
      }
     ]
    }
@@ -3314,23 +3523,21 @@
    ]
   },
   "first_tokens_unique": true,
-  "first_token_on_no_label": [
-   "The"
-  ],
+  "first_token_on_no_label": [],
   "ambiguous_tokens": [],
   "said_other_than_top": 0
  },
  "temperature": {
   "queries": 5,
   "same_tokens": 5,
-  "max_logprob_difference": 0.0,
+  "max_logprob_difference": 0.012836456298828125,
   "rows": [
    {
     "query": "drinking water after floods",
     "same_tokens": true,
-    "max_logprob_difference": 0.0,
-    "first_token_t0": "The",
-    "first_token_t1": "The",
+    "max_logprob_difference": 0.012836456298828125,
+    "first_token_t0": "h",
+    "first_token_t1": "h",
     "top_t0": "hazard",
     "top_t1": "hazard"
    },
@@ -3356,7 +3563,7 @@
     "query": "how to collect rainwater",
     "same_tokens": true,
     "max_logprob_difference": 0.0,
-    "first_token_t0": "The",
+    "first_token_t0": "water",
     "first_token_t1": "water",
     "top_t0": "water",
     "top_t1": "water"
@@ -3365,49 +3572,49 @@
     "query": "does bottled spring stay fresh for years",
     "same_tokens": true,
     "max_logprob_difference": 0.0,
-    "first_token_t0": "The",
-    "first_token_t1": "The",
-    "top_t0": "water",
-    "top_t1": "water"
+    "first_token_t0": "other",
+    "first_token_t1": "other",
+    "top_t0": "other",
+    "top_t1": "other"
    }
   ]
  },
  "timing": {
   "lab_ms": {
-   "median": 166.2015,
-   "min": 97.645,
-   "max": 2317.948,
+   "median": 243.622,
+   "min": 162.249,
+   "max": 2128.983,
    "n": 70
   },
   "ollama_ms": {
-   "median": 105.8445,
-   "min": 61.743,
-   "max": 203.871,
+   "median": 221.014,
+   "min": 143.207,
+   "max": 339.099,
    "n": 70
   },
   "load_ms": {
-   "median": 1.29875,
-   "min": 1.020958,
-   "max": 2096.021625,
+   "median": 1.6055205,
+   "min": 0.609334,
+   "max": 1866.662625,
    "n": 70
   },
   "basis": "ollama_ms is prompt_eval_duration + eval_duration as Ollama reports them; load_ms is load_duration, shown apart; lab_ms is the lab's own clock from sending to the last byte"
  },
  "model": "qwen3:1.7b",
- "question": "Which topic is this search query about? Answer with one topic name only: water, food, power, medical, hazard, contact or other.",
- "prompt_example": "A home emergency library sorts what it holds into these topics:\nwater: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nA person typed this into the library's search box: drinking water after floods\n\nWhich topic is this search query about? Answer with one topic name only: water, food, power, medical, hazard, contact or other.",
- "started_at": "2026-12-28T04:14:55+00:00",
- "finished_at": "2026-12-28T04:15:10+00:00",
+ "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
+ "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
+ "started_at": "2026-12-28T04:42:45+00:00",
+ "finished_at": "2026-12-28T04:43:05+00:00",
  "conditions": {
   "load_before": [
-   54.75,
-   51.69,
-   49.02
+   69.79,
+   67.73,
+   63.12
   ],
   "load_after": [
-   61.58,
-   53.37,
-   49.66
+   75.29,
+   69.01,
+   63.71
   ],
   "cpu_count": 12,
   "platform": "darwin",
@@ -3451,5 +3658,8 @@
     "qwen3:1.7b"
    ]
   }
- }
+ },
+ "attempt": 4,
+ "about": "Attempt 4, the fourth and final attempt on these 70 dev queries, stated in the design before it was run: prompt 1 with its reply-form sentence changed, the reply held to a one-field JSON format, the hard label read from it. The test split was never sent.",
+ "logprobs_note": "The log-probabilities Ollama 0.40.16 returns with format are the model's own, before the format's constraint: at the second position of every reply the chosen token \"label\" had a log-probability near -21 while \"topic\" had about 0. At the answer position the distribution is the model's given the forced prefix; there its top label was the hard label in 70 of 70 replies."
 }

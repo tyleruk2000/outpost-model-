@@ -796,8 +796,8 @@ None reaches the page until a phase with the owner's permission to connect reads
    `logprobs` replies come from the real teacher on dev queries, with the request that
    made them, not written by hand.
 
-   **As built, 28 December 2026 (unreviewed). Outcome: the gate fails; the build stops
-   before phase 2.** Code in `server/modellab/distil/`: `task.py` (labels, guide, alphabet,
+   **As built, 28 December 2026, reviewed the same day. Outcome: attempts 1 to 3 failed the
+   gate; attempt 4 (below, added by the reviewer) passed it, so phase 2 may start.** Code in `server/modellab/distil/`: `task.py` (labels, guide, alphabet,
    the labelling prompt and request, the authored sets and their split), `rule.py`,
    `teacher.py` (labelling call, `describe`, `read_labels`), `check.py` (the teacher check);
    one new named limit, `DISTIL_LABEL`, in `knowledge/ollama_transport.py` (60 s for the
@@ -916,6 +916,58 @@ None reaches the page until a phase with the owner's permission to connect reads
    It runs once, on dev only, with the same gate (`stats.paired` verdict `a-more`). If the
    verdict is `edge` or `cannot-tell`, the gate fails and stays failed: nothing else is
    tried on these 70 queries. The test split stays unsent either way.
+
+   **Attempt 4's result (run once, 28 December 2026, 04:42 UTC).** Teacher 59 of 70, rule 25
+   of 70; both right 24, only the teacher 35, only the rule 1, both wrong 10; teacher minus
+   rule +0.486, interval 0.345 to 0.600, exact p 1.1×10⁻⁹: verdict `a-more`, **the gate
+   passes**. No reply was unreadable: every reply parsed as the object, all 70 with the
+   value at the fifth token (`{"`, `label`, `":`, ` "`, then the label), 7 or 8 tokens
+   generated, the largest reply 10,747 bytes. Per label: water 5, food 9, power 8, medical
+   9, hazard 9, contact 10, other 9 of 10. Of the 11 wrong, 8 are `other` given to a query in
+   the library (four water queries such as "ceramic fliter for a jerrycan", "how long do
+   tins last", two power queries, "reocvery position steps"); "drinking water after floods"
+   went to hazard, which is rule 1's own example, so the teacher does not apply the
+   authored rules it is never shown. Same `qwen3:1.7b` (digest `8f68893c…30e7`) on the GPU
+   runner; load average 70 before and 75 after on 12 cores; Ollama's prompt and generation
+   time median 221 ms (143 to 339), the lab's clock median 244 ms (162 to 2,129, the slowest
+   with 1,867 ms of loading); the 75 calls in 21 seconds. The five temperature-1 repeats:
+   the same 20 tokens, log-probabilities within 0.013 nats.
+
+   **The soft arm, measured on the same 70 saved replies (no extra calls).** The replies
+   still carry the top 20 log-probabilities at every position, and they are the model's own
+   distribution **before** the format holds it: at the second token of every reply Ollama
+   reports the written `label` near −21 and `topic` near 0. So the constraint decides what
+   is written, not what is reported. At the answer position the distribution is the model's
+   given the forced prefix: the label's first token there is the whole name for six labels
+   and `h` for hazard (`azard` follows), no token started two labels, mean unmatched mass
+   0.004 (worst 0.19), and its top label equalled the written label in 70 of 70. Mean label
+   entropy 0.039 nats; 4 of 70 (0.057) with top probability below 0.9 ("preparing for a
+   stomr" 0.61 and "family holiday deals" 0.62 the least sure). Under decision 6 that is
+   fewer than one in ten, so the soft arm is **an advanced note, trained with one seed**,
+   not a full arm. It stays feasible: the read-out is the design's, at position 4 instead
+   of position 0. One caution for the page: if the model ever put most of its mass on a
+   token the format forbids, the reported distribution would not describe what was
+   written; that did not happen here (unmatched at most 0.19) and the check records it.
+
+   **How far the development figure can be trusted.** Four attempts were made on the same
+   70 queries, so the dev figures were used to choose, and the chosen attempt's 59 of 70 is
+   an optimistic estimate of the teacher on new queries: some of its margin over the
+   rule may be the choice itself. The margin is large (35 queries only the teacher got
+   right against 1), and attempt 4 changed the reading, not the wording the teacher sees
+   beyond one sentence, so a gap this size is unlikely to be the choice alone, but that is
+   a judgement, not a measurement. The unseen check is the test split (210 queries, never
+   sent); the teacher's accuracy there, measured once when phase 3 scores the students,
+   is the figure the page should lead with.
+
+   **For phase 2's builder: the labelling call's final form.** `task.labelling_request`:
+   the guide, the question "Which topic is this search query about? Answer with a JSON
+   object whose label is the topic.", then `Query: {query}`; `format` =
+   `task.REPLY_FORMAT` (an object, one required string field `label`, enum of the seven);
+   `think: false`, `logprobs: true`, `top_logprobs: 20`, temperature 0, `num_predict` 16.
+   The hard label is `teacher.hard_label(content)`; the soft target is
+   `read_labels(logprobs[value_position(...)])` (`Call.label`, `Call.position`,
+   `Call.reading`). The relabel step and section 2 use this same call. The design's
+   earlier text on `num_predict` 4 and "the first answer position" is superseded by this.
 2. **Generation and the funnel** (server). `journal.py`, `generate.py`, `funnel.py`, the
    `Limits`, `store.py` for sets, the near-duplicate threshold measured on dev pairs; one
    real default set made and timed; the bounds re-set from the timing.

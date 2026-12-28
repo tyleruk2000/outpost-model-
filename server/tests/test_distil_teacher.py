@@ -96,12 +96,37 @@ SHOW = {"capabilities": ["completion", "tools", "thinking"], "license": "a long 
         "model_info": {"general.parameter_count": 2031739904}}
 
 
-def reply(content="water", alternatives=None, **extra):
-    alternatives = alternatives or [alt("water", -0.01), alt("food", -5.0)]
-    return {"model": "qwen3:1.7b", "message": {"role": "assistant", "content": content}, "done": True,
-            "done_reason": "stop", "total_duration": 90_000_000, "load_duration": 10_000_000,
-            "prompt_eval_count": 52, "prompt_eval_duration": 50_000_000, "eval_count": 2,
-            "eval_duration": 20_000_000, "logprobs": [position(*alternatives)], **extra}
+def json_positions(label, alternatives):
+    """A reply held to the format, token by token as Qwen writes it: `{"`, `label`, `":`, ` "`, the value, `"}`."""
+    before = [position(alt(piece, 0.0)) for piece in ('{"', "label", '":', ' "')]
+    return before + [position(*alternatives), position(alt('"}', 0.0))]
+
+
+def reply(label="water", alternatives=None, **extra):
+    alternatives = alternatives or [alt(label, -0.01), alt("food", -5.0)]
+    return {"model": "qwen3:1.7b", "message": {"role": "assistant", "content": f'{{"label": "{label}"}}'},
+            "done": True, "done_reason": "stop", "total_duration": 90_000_000, "load_duration": 10_000_000,
+            "prompt_eval_count": 52, "prompt_eval_duration": 50_000_000, "eval_count": 6,
+            "eval_duration": 20_000_000, "logprobs": json_positions(label, alternatives), **extra}
+
+
+def test_the_hard_label_is_the_parsed_replys_label():
+    assert teacher.hard_label('{"label": "medical"}') == "medical"
+    assert teacher.hard_label('{ "label" : "other" }') == "other"
+    assert teacher.hard_label('{"label": "med') is None  # cut off at the token limit
+    assert teacher.hard_label('{"label": "weather"}') is None  # not one of the seven
+    assert teacher.hard_label('"water"') is None and teacher.hard_label("water") is None
+    assert teacher.hard_label('{"topic": "water"}') is None
+
+
+def test_the_answer_position_is_the_token_where_the_value_starts():
+    positions = json_positions("water", [alt("water", 0.0)])
+    assert teacher.value_position(positions, '{"label": "water"}') == 4
+    # A token that holds the opening quote and the value's start is still the answer position.
+    joined = [position(alt(piece, 0.0)) for piece in ('{"', "label", '":', ' "w', "ater", '"}')]
+    assert teacher.value_position(joined, '{"label": "water"}') == 3
+    assert teacher.value_position(positions, "water") is None  # not the object
+    assert teacher.value_position(positions[:3], '{"label": "water"}') is None  # the tokens stop short
 
 
 @pytest.fixture
@@ -119,10 +144,11 @@ def test_a_labelling_call_sends_the_tasks_request_byte_for_byte(local):
                           separators=(",", ":")).encode("utf-8")
     assert fake.sent[0][3] == expected
     assert call.request_sha256 == teacher.sha256(expected)
-    assert call.content == "water" and call.reading.top == "water"
+    assert call.content == '{"label": "water"}' and call.label == "water"
+    assert call.position == 4 and call.reading.top == "water" and call.answer["token"] == "water"
     assert call.metrics["prompt_eval_duration"] == 50_000_000 and call.metrics["load_duration"] == 10_000_000
     assert call.lab_ms >= 0
-    assert json.loads(call.reply_bytes)["message"]["content"] == "water"
+    assert json.loads(json.loads(call.reply_bytes)["message"]["content"]) == {"label": "water"}
 
 
 def test_generation_needs_the_operators_local_only_statement(monkeypatch):
@@ -133,11 +159,17 @@ def test_generation_needs_the_operators_local_only_statement(monkeypatch):
     assert error.value.code == "ollama_local_only" and fake.requests == []
 
 
-def test_a_reply_without_logprobs_is_kept_as_unreadable(local):
+def test_a_reply_without_logprobs_keeps_its_label_with_no_distribution(local):
     body = reply()
     del body["logprobs"]
     call = teacher.Teacher(httpx.MockTransport(FakeOllama(script=lambda _: body))).label("qwen3:1.7b", "x y z")
-    assert call.reading is None and call.content == "water"
+    assert call.label == "water" and call.reading is None and call.position is None
+
+
+def test_a_reply_cut_off_before_its_label_ends_has_no_label(local):
+    body = {**reply(), "message": {"role": "assistant", "content": '{"label": "wa'}, "done_reason": "length"}
+    call = teacher.Teacher(httpx.MockTransport(FakeOllama(script=lambda _: body))).label("qwen3:1.7b", "x y z")
+    assert call.label is None and call.reading is None
 
 
 def test_a_refusal_is_reported_with_ollamas_words(local):
@@ -191,8 +223,9 @@ def recorded():
 def test_the_recorded_replies_were_made_by_the_tasks_own_request(recorded):
     assert recorded["model"] == "qwen3:1.7b"
     assert len(recorded["replies"]) >= 5
-    # Both kinds the real teacher gave: a reply that names a label, and one that does not.
-    assert {entry["expected"]["readable"] for entry in recorded["replies"]} == {True, False}
+    # The kinds the real teacher gave: right and wrong labels, certain and less certain.
+    assert len({entry["expected"]["label"] for entry in recorded["replies"]}) >= 3
+    assert min(entry["expected"]["top_p"] for entry in recorded["replies"]) < 0.9
     dev = {item.query for item in task.load_authored().dev}
     for entry in recorded["replies"]:
         assert entry["query"] in dev  # dev queries only: the test split is never sent
@@ -201,18 +234,30 @@ def test_the_recorded_replies_were_made_by_the_tasks_own_request(recorded):
         assert teacher.sha256(entry["request"].encode("utf-8")) == entry["request_sha256"]
 
 
-def test_read_labels_on_the_recorded_real_replies(recorded):
+def test_the_label_and_its_distribution_on_the_recorded_real_replies(recorded):
     for entry in recorded["replies"]:
         body = json.loads(entry["reply"])
-        reading = teacher.read_labels(body["logprobs"][0])
-        assert reading.top == entry["expected"]["top"], entry["query"]
+        content = body["message"]["content"]
+        assert teacher.hard_label(content) == entry["expected"]["label"], entry["query"]
+        position = teacher.value_position(body["logprobs"], content)
+        assert position == entry["expected"]["position"], entry["query"]
+        reading = teacher.read_labels(body["logprobs"][position])
+        assert reading.top == entry["expected"]["top"] == entry["expected"]["label"], entry["query"]
         assert reading.readable == entry["expected"]["readable"], entry["query"]
-        if entry["expected"]["top_p"] is None:
-            assert reading.top_p is None
-        else:
-            assert reading.top_p == pytest.approx(entry["expected"]["top_p"], abs=1e-9)
+        assert reading.top_p == pytest.approx(entry["expected"]["top_p"], abs=1e-9)
         assert reading.unmatched == pytest.approx(entry["expected"]["unmatched"], abs=1e-9)
-        assert len(body["logprobs"][0]["top_logprobs"]) == task.TOP_LOGPROBS
+        assert len(body["logprobs"][position]["top_logprobs"]) == task.TOP_LOGPROBS
+
+
+def test_the_returned_log_probabilities_are_the_models_before_the_format_holds_it(recorded):
+    # Measured on the real replies: the format made the teacher write "label", but the
+    # log-probabilities Ollama returns put "topic" far above it. So they are the model's own
+    # distribution, read before the constraint; only the answer position's is used.
+    for entry in recorded["replies"]:
+        second = json.loads(entry["reply"])["logprobs"][1]
+        assert second["token"] == "label"
+        best = max(second["top_logprobs"], key=lambda alternative: alternative["logprob"])
+        assert best["token"] != "label" and second["logprob"] < best["logprob"] - 10
 
 
 def test_the_fake_answers_a_call_with_a_recorded_reply(local, recorded):
@@ -222,4 +267,4 @@ def test_the_fake_answers_a_call_with_a_recorded_reply(local, recorded):
     call = teacher.Teacher(httpx.MockTransport(fake)).label(recorded["model"], entry["query"],
                                                             temperature=entry["temperature"])
     assert fake.sent[0][3].decode("utf-8") == entry["request"]
-    assert call.reading.top == entry["expected"]["top"]
+    assert call.label == entry["expected"]["label"] and call.reading.top == entry["expected"]["top"]

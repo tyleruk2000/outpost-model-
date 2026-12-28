@@ -130,11 +130,12 @@ EDGE_METADATA = Limits(
                               "Check that Ollama is still answering, then try again.", 504))
 
 # The distillation lesson labels one query per call with ``stream: false`` and at most
-# four tokens (``distil/task.py`` NUM_PREDICT), so the wait for the first byte covers the
+# 16 tokens (``distil/task.py`` NUM_PREDICT), so the wait for the first byte covers the
 # model's loading and the whole reply: a minute, where the design-time probes took 1.8 to
 # 3.3 s with loading on this busy Mac; two minutes in all. The reply is one JSON object
-# with at most four positions of 20 alternatives each (2 KB for the one-position reply of
-# the first real probe, 28 December 2026); 64 KiB. Initial values, re-set from phase 2's measured labelling pass.
+# with at most 16 positions of 20 alternatives each (about 1.5 KB a position in the real
+# replies of 28 December 2026, so about 25 KB at most); 64 KiB. Initial values, re-set
+# from phase 2's measured labelling pass.
 DISTIL_LABEL = Limits(
     read_seconds=60, max_reply_bytes=64 * 1024, overall_seconds=2 * 60,
     too_large=lambda: LabError("distil_teacher_large", "The teacher's reply is larger than the lab keeps for one label.",

@@ -1,5 +1,5 @@
 {
- "about": "Teacher checks on the development split that failed the phase 1 gate, kept as the record of why the labelling prompt was changed (lab-asr.4). Rows trimmed; the test split was never sent.",
+ "about": "Teacher checks on the development split that failed the phase 1 gate (attempts 1 to 3), kept as the record of why the labelling prompt and then the reading method were changed (lab-asr.4). Rows trimmed; the test split was never sent. Attempt 1's prompt was the guide, a blank line, the question, a blank line, then \"Query: \" and the query (task.py at ff7bb479; its prompt_example was not recorded). Attempt 4, which passed, is teacher_check_dev.json.",
  "model": "qwen3:1.7b",
  "attempts": [
   {
@@ -1948,6 +1948,1301 @@
      "content": "other",
      "top_p": 1.0000000476418582,
      "unmatched": 0.0,
+     "readable": true
+    }
+   ]
+  },
+  {
+   "attempt": 3,
+   "question": "Which topic is this search query about? Answer with one topic name only: water, food, power, medical, hazard, contact or other.",
+   "prompt_example": "A home emergency library sorts what it holds into these topics:\nwater: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nA person typed this into the library's search box: drinking water after floods\n\nWhich topic is this search query about? Answer with one topic name only: water, food, power, medical, hazard, contact or other.",
+   "started_at": "2026-12-28T04:14:55+00:00",
+   "teacher": {
+    "k": 23,
+    "n": 70,
+    "unit": "cases",
+    "rate": 0.32857142857142857,
+    "low": 0.22998869307186087,
+    "high": 0.4449906426116592,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 25,
+    "n": 70,
+    "unit": "cases",
+    "rate": 0.35714285714285715,
+    "low": 0.2550333927163484,
+    "high": 0.47411605368658505,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "paired": {
+    "n": 70,
+    "both_right": 11,
+    "only_a": 12,
+    "only_b": 14,
+    "both_wrong": 33,
+    "difference": -0.02857142857142857,
+    "low": -0.17167861959717984,
+    "high": 0.11612306404162426,
+    "p_exact": 0.8450189828872681,
+    "shown": true,
+    "verdict": "cannot-tell",
+    "method": "bonett-price"
+   },
+   "gate": {
+    "passed": false,
+    "verdict": "cannot-tell",
+    "rule": "passes only when stats.paired(teacher, rule) gives a-more: the interval for teacher minus rule is above zero and the exact paired test's p is below 0.05"
+   },
+   "readout": {
+    "unreadable": 42,
+    "readable": 28,
+    "mean_entropy": 0.021299598574327883,
+    "uncertain": 1,
+    "uncertain_share": 0.03571428571428571,
+    "uncertain_below": 0.9,
+    "certainty_basis": "readable replies only",
+    "soft_arm": "advanced note",
+    "mean_unmatched": 0.6010455682530584,
+    "max_unmatched": 0.9999999896932695,
+    "mean_unlisted": 2.3099704704598878e-08,
+    "worst_unmatched": [
+     {
+      "id": "ha12",
+      "query": "smoke alarm and fire blanket",
+      "unmatched": 0.9999999896932695,
+      "tokens": [
+       {
+        "text": "The",
+        "logprob": -1.0728841743912199e-06,
+        "label": null
+       },
+       {
+        "text": "the",
+        "logprob": -13.867974281311035,
+        "label": null
+       },
+       {
+        "text": "This",
+        "logprob": -15.706337928771973,
+        "label": null
+       },
+       {
+        "text": " The",
+        "logprob": -17.745004653930664,
+        "label": null
+       },
+       {
+        "text": "**",
+        "logprob": -19.12879753112793,
+        "label": null
+       },
+       {
+        "text": "food",
+        "logprob": -19.145267486572266,
+        "label": "food"
+       },
+       {
+        "text": "medical",
+        "logprob": -19.48025131225586,
+        "label": "medical"
+       },
+       {
+        "text": "fire",
+        "logprob": -19.48426055908203,
+        "label": null
+       }
+      ]
+     },
+     {
+      "id": "co35",
+      "query": "how can i check on the old man next door during snow",
+      "unmatched": 0.9999987805246184,
+      "tokens": [
+       {
+        "text": "The",
+        "logprob": -2.622607780722319e-06,
+        "label": null
+       },
+       {
+        "text": "contact",
+        "logprob": -13.656111717224121,
+        "label": "contact"
+       },
+       {
+        "text": "**",
+        "logprob": -13.794360160827637,
+        "label": null
+       },
+       {
+        "text": "the",
+        "logprob": -14.768486976623535,
+        "label": null
+       },
+       {
+        "text": "h",
+        "logprob": -17.135236740112305,
+        "label": "hazard"
+       },
+       {
+        "text": "This",
+        "logprob": -17.395296096801758,
+        "label": null
+       },
+       {
+        "text": " The",
+        "logprob": -17.649580001831055,
+        "label": null
+       },
+       {
+        "text": "Contact",
+        "logprob": -18.667654037475586,
+        "label": "contact"
+       }
+      ]
+     },
+     {
+      "id": "po27",
+      "query": "lantrens that run on batteries",
+      "unmatched": 0.9999983459569042,
+      "tokens": [
+       {
+        "text": "The",
+        "logprob": -4.291543518775143e-06,
+        "label": null
+       },
+       {
+        "text": "the",
+        "logprob": -12.830464363098145,
+        "label": null
+       },
+       {
+        "text": "power",
+        "logprob": -13.348323822021484,
+        "label": "power"
+       },
+       {
+        "text": " The",
+        "logprob": -16.634387969970703,
+        "label": null
+       },
+       {
+        "text": "food",
+        "logprob": -16.746875762939453,
+        "label": "food"
+       },
+       {
+        "text": "This",
+        "logprob": -17.849929809570312,
+        "label": null
+       },
+       {
+        "text": "**",
+        "logprob": -18.739864349365234,
+        "label": null
+       },
+       {
+        "text": "pow",
+        "logprob": -19.244976043701172,
+        "label": "power"
+       }
+      ]
+     },
+     {
+      "id": "co38",
+      "query": "a list of numbers to keep on paper in case phones fail",
+      "unmatched": 0.9999972007150302,
+      "tokens": [
+       {
+        "text": "The",
+        "logprob": -4.0651193558005616e-05,
+        "label": null
+       },
+       {
+        "text": "the",
+        "logprob": -10.834147453308105,
+        "label": null
+       },
+       {
+        "text": "This",
+        "logprob": -11.527726173400879,
+        "label": null
+       },
+       {
+        "text": "**",
+        "logprob": -11.714165687561035,
+        "label": null
+       },
+       {
+        "text": "food",
+        "logprob": -12.888558387756348,
+        "label": "food"
+       },
+       {
+        "text": "contact",
+        "logprob": -15.19194507598877,
+        "label": "contact"
+       },
+       {
+        "text": " The",
+        "logprob": -16.33407211303711,
+        "label": null
+       },
+       {
+        "text": "other",
+        "logprob": -17.76762580871582,
+        "label": "other"
+       }
+      ]
+     },
+     {
+      "id": "po12",
+      "query": "light a room with a car battery",
+      "unmatched": 0.9999894797839262,
+      "tokens": [
+       {
+        "text": "The",
+        "logprob": -1.406679530191468e-05,
+        "label": null
+       },
+       {
+        "text": "power",
+        "logprob": -11.466216087341309,
+        "label": "power"
+       },
+       {
+        "text": "This",
+        "logprob": -12.819663047790527,
+        "label": null
+       },
+       {
+        "text": "**",
+        "logprob": -14.188158988952637,
+        "label": null
+       },
+       {
+        "text": "the",
+        "logprob": -15.682257652282715,
+        "label": null
+       },
+       {
+        "text": " The",
+        "logprob": -17.13566780090332,
+        "label": null
+       },
+       {
+        "text": "pow",
+        "logprob": -17.205354690551758,
+        "label": "power"
+       },
+       {
+        "text": "food",
+        "logprob": -18.99750328063965,
+        "label": "food"
+       }
+      ]
+     }
+    ],
+    "first_tokens": {
+     "water": [
+      "water"
+     ],
+     "food": [
+      "food"
+     ],
+     "power": [
+      "power"
+     ],
+     "medical": [
+      "medical"
+     ],
+     "hazard": [
+      "h"
+     ],
+     "contact": [
+      "contact"
+     ],
+     "other": [
+      "other"
+     ]
+    },
+    "first_tokens_unique": true,
+    "first_token_on_no_label": [
+     "The"
+    ],
+    "ambiguous_tokens": [],
+    "said_other_than_top": 0
+   },
+   "temperature": {
+    "queries": 5,
+    "same_tokens": 5,
+    "max_logprob_difference": 0.0,
+    "rows": [
+     {
+      "query": "drinking water after floods",
+      "same_tokens": true,
+      "max_logprob_difference": 0.0,
+      "first_token_t0": "The",
+      "first_token_t1": "The",
+      "top_t0": "hazard",
+      "top_t1": "hazard"
+     },
+     {
+      "query": "ceramic fliter for a jerrycan",
+      "same_tokens": true,
+      "max_logprob_difference": 0.0,
+      "first_token_t0": "other",
+      "first_token_t1": "other",
+      "top_t0": "other",
+      "top_t1": "other"
+     },
+     {
+      "query": "is the cistern tank safe to drink",
+      "same_tokens": true,
+      "max_logprob_difference": 0.0,
+      "first_token_t0": "water",
+      "first_token_t1": "water",
+      "top_t0": "water",
+      "top_t1": "water"
+     },
+     {
+      "query": "how to collect rainwater",
+      "same_tokens": true,
+      "max_logprob_difference": 0.0,
+      "first_token_t0": "The",
+      "first_token_t1": "water",
+      "top_t0": "water",
+      "top_t1": "water"
+     },
+     {
+      "query": "does bottled spring stay fresh for years",
+      "same_tokens": true,
+      "max_logprob_difference": 0.0,
+      "first_token_t0": "The",
+      "first_token_t1": "The",
+      "top_t0": "water",
+      "top_t1": "water"
+     }
+    ]
+   },
+   "timing": {
+    "lab_ms": {
+     "median": 166.2015,
+     "min": 97.645,
+     "max": 2317.948,
+     "n": 70
+    },
+    "ollama_ms": {
+     "median": 105.8445,
+     "min": 61.743,
+     "max": 203.871,
+     "n": 70
+    },
+    "load_ms": {
+     "median": 1.29875,
+     "min": 1.020958,
+     "max": 2096.021625,
+     "n": 70
+    },
+    "basis": "ollama_ms is prompt_eval_duration + eval_duration as Ollama reports them; load_ms is load_duration, shown apart; lab_ms is the lab's own clock from sending to the last byte"
+   },
+   "conditions": {
+    "load_before": [
+     54.75,
+     51.69,
+     49.02
+    ],
+    "load_after": [
+     61.58,
+     53.37,
+     49.66
+    ],
+    "cpu_count": 12,
+    "platform": "darwin",
+    "machine": "arm64",
+    "teacher_before": {
+     "model": "qwen3:1.7b",
+     "version": "0.40.16",
+     "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+     "parameter_count": 2031739904,
+     "family": "qwen3",
+     "parameter_size": "2.0B",
+     "quantization_level": "Q4_K_M",
+     "capabilities": [
+      "completion",
+      "tools",
+      "thinking"
+     ],
+     "memory": null,
+     "loaded": [
+      "qwen3:0.6b"
+     ]
+    },
+    "teacher_after": {
+     "model": "qwen3:1.7b",
+     "version": "0.40.16",
+     "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+     "parameter_count": 2031739904,
+     "family": "qwen3",
+     "parameter_size": "2.0B",
+     "quantization_level": "Q4_K_M",
+     "capabilities": [
+      "completion",
+      "tools",
+      "thinking"
+     ],
+     "memory": {
+      "size": 1451533270,
+      "size_vram": 1451533270
+     },
+     "loaded": [
+      "qwen3:1.7b"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "id": "wa11",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "water",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9993370772955934,
+     "unmatched": 0.8041437329629237,
+     "readable": false
+    },
+    {
+     "id": "wa16",
+     "label": "water",
+     "teacher": "other",
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "other",
+     "top_p": 0.9999907473470113,
+     "unmatched": 0.032220499484311826,
+     "readable": true
+    },
+    {
+     "id": "wa17",
+     "label": "water",
+     "teacher": "water",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "water\n\nExplanation:",
+     "top_p": 0.9999999843352582,
+     "unmatched": 0.3834393428719298,
+     "readable": true
+    },
+    {
+     "id": "wa18",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.6902919083042618,
+     "readable": false
+    },
+    {
+     "id": "wa19",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9987338637916546,
+     "unmatched": 0.9975456572229009,
+     "readable": false
+    },
+    {
+     "id": "wa20",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999952018704757,
+     "unmatched": 0.9634735234270452,
+     "readable": false
+    },
+    {
+     "id": "wa23",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "water",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9999999149623134,
+     "unmatched": 0.9728774171587979,
+     "readable": false
+    },
+    {
+     "id": "wa26",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "water",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9999822705680712,
+     "unmatched": 0.9986709251664045,
+     "readable": false
+    },
+    {
+     "id": "wa29",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999564260792868,
+     "unmatched": 0.9932386314927292,
+     "readable": false
+    },
+    {
+     "id": "wa37",
+     "label": "water",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.7238347201922646,
+     "unmatched": 0.7765121284282533,
+     "readable": false
+    },
+    {
+     "id": "fo02",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "food",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9999999428137073,
+     "unmatched": 0.9603425326457214,
+     "readable": false
+    },
+    {
+     "id": "fo04",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "food",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.9514259704170801,
+     "readable": false
+    },
+    {
+     "id": "fo11",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "food",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.983813293109854,
+     "readable": false
+    },
+    {
+     "id": "fo13",
+     "label": "food",
+     "teacher": "other",
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "other\n\nExplanation:",
+     "top_p": 0.9999968812319471,
+     "unmatched": 0.13017377158247223,
+     "readable": true
+    },
+    {
+     "id": "fo17",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999999063425282,
+     "unmatched": 0.9986639718973808,
+     "readable": false
+    },
+    {
+     "id": "fo20",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.7863763558574843,
+     "readable": false
+    },
+    {
+     "id": "fo23",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "food",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.5427658617819491,
+     "readable": false
+    },
+    {
+     "id": "fo33",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.8945854788972439,
+     "readable": false
+    },
+    {
+     "id": "fo34",
+     "label": "food",
+     "teacher": "food",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "food",
+     "top_p": 1.0,
+     "unmatched": 0.24286133661227371,
+     "readable": true
+    },
+    {
+     "id": "fo35",
+     "label": "food",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query is",
+     "top_p": 1.0,
+     "unmatched": 0.9873671612108526,
+     "readable": false
+    },
+    {
+     "id": "po09",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9882871697155603,
+     "unmatched": 0.9999269693432898,
+     "readable": false
+    },
+    {
+     "id": "po12",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "power",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9994552760886607,
+     "unmatched": 0.9999894797839262,
+     "readable": false
+    },
+    {
+     "id": "po16",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9986885947841961,
+     "unmatched": 0.9999819159204455,
+     "readable": false
+    },
+    {
+     "id": "po17",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9957306595914859,
+     "unmatched": 0.9997886856300015,
+     "readable": false
+    },
+    {
+     "id": "po23",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999999489068611,
+     "unmatched": 0.8086768443379362,
+     "readable": false
+    },
+    {
+     "id": "po27",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "power",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9674214650633848,
+     "unmatched": 0.9999983459569042,
+     "readable": false
+    },
+    {
+     "id": "po32",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999962859747799,
+     "unmatched": 0.972362560082363,
+     "readable": false
+    },
+    {
+     "id": "po36",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "medical",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999967731298519,
+     "unmatched": 0.9896514782106796,
+     "readable": false
+    },
+    {
+     "id": "po38",
+     "label": "power",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.8106024372803434,
+     "unmatched": 0.9999765369641176,
+     "readable": false
+    },
+    {
+     "id": "po39",
+     "label": "power",
+     "teacher": "power",
+     "teacher_right": true,
+     "rule": "power",
+     "rule_right": true,
+     "content": "power",
+     "top_p": 0.9999999975844768,
+     "unmatched": 0.056487582941469605,
+     "readable": true
+    },
+    {
+     "id": "me01",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "medical",
+     "rule_right": true,
+     "content": "medical",
+     "top_p": 0.9999999921463355,
+     "unmatched": 0.24229218435637256,
+     "readable": true
+    },
+    {
+     "id": "me13",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "medical",
+     "top_p": 0.9999999993656424,
+     "unmatched": 0.0013734813847168237,
+     "readable": true
+    },
+    {
+     "id": "me14",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "medical",
+     "top_p": 0.9999999845075733,
+     "unmatched": 0.15286957800286172,
+     "readable": true
+    },
+    {
+     "id": "me15",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "medical",
+     "top_p": 0.999999948820119,
+     "unmatched": 0.16764257036267882,
+     "readable": true
+    },
+    {
+     "id": "me17",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "medical",
+     "top_p": 1.0,
+     "unmatched": 0.012208990148141252,
+     "readable": true
+    },
+    {
+     "id": "me20",
+     "label": "medical",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999996211821623,
+     "unmatched": 0.8463728617384256,
+     "readable": false
+    },
+    {
+     "id": "me22",
+     "label": "medical",
+     "teacher": "medical",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "medical",
+     "top_p": 0.9999999909125508,
+     "unmatched": 0.4359443865253855,
+     "readable": true
+    },
+    {
+     "id": "me26",
+     "label": "medical",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999923601487387,
+     "unmatched": 0.9254581985683129,
+     "readable": false
+    },
+    {
+     "id": "me29",
+     "label": "medical",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.983872755977062,
+     "unmatched": 0.9999276174641073,
+     "readable": false
+    },
+    {
+     "id": "me39",
+     "label": "medical",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999995539333234,
+     "unmatched": 0.781571613772528,
+     "readable": false
+    },
+    {
+     "id": "ha03",
+     "label": "hazard",
+     "teacher": "hazard",
+     "teacher_right": true,
+     "rule": "hazard",
+     "rule_right": true,
+     "content": "hazard",
+     "top_p": 0.9999999975736747,
+     "unmatched": 0.09953882684074389,
+     "readable": true
+    },
+    {
+     "id": "ha08",
+     "label": "hazard",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "hazard",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.6113961558914613,
+     "readable": false
+    },
+    {
+     "id": "ha12",
+     "label": "hazard",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "hazard",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.47010520090454805,
+     "unmatched": 0.9999999896932695,
+     "readable": false
+    },
+    {
+     "id": "ha16",
+     "label": "hazard",
+     "teacher": "hazard",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "hazard",
+     "top_p": 1.0,
+     "unmatched": 2.9469016389005454e-05,
+     "readable": true
+    },
+    {
+     "id": "ha18",
+     "label": "hazard",
+     "teacher": "hazard",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "hazard",
+     "top_p": 1.0,
+     "unmatched": 0.0005660063983710106,
+     "readable": true
+    },
+    {
+     "id": "ha22",
+     "label": "hazard",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9996852333285847,
+     "unmatched": 0.9909260114555631,
+     "readable": false
+    },
+    {
+     "id": "ha23",
+     "label": "hazard",
+     "teacher": "hazard",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "hazard",
+     "top_p": 0.9999998383735204,
+     "unmatched": 0.07816689876461247,
+     "readable": true
+    },
+    {
+     "id": "ha24",
+     "label": "hazard",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999998221839725,
+     "unmatched": 0.9965645036108348,
+     "readable": false
+    },
+    {
+     "id": "ha31",
+     "label": "hazard",
+     "teacher": "hazard",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": false,
+     "content": "hazard",
+     "top_p": 1.0,
+     "unmatched": 0.03479387275435297,
+     "readable": true
+    },
+    {
+     "id": "ha35",
+     "label": "hazard",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "water",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999688642479854,
+     "unmatched": 0.677638698009932,
+     "readable": false
+    },
+    {
+     "id": "co01",
+     "label": "contact",
+     "teacher": "contact",
+     "teacher_right": true,
+     "rule": "contact",
+     "rule_right": true,
+     "content": "contact",
+     "top_p": 1.0,
+     "unmatched": 0.00875824315818341,
+     "readable": true
+    },
+    {
+     "id": "co05",
+     "label": "contact",
+     "teacher": "contact",
+     "teacher_right": true,
+     "rule": "contact",
+     "rule_right": true,
+     "content": "contact\n\nExplanation:",
+     "top_p": 0.9999999993719565,
+     "unmatched": 0.06582410809254746,
+     "readable": true
+    },
+    {
+     "id": "co07",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "contact",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.9978414217777122,
+     "readable": false
+    },
+    {
+     "id": "co10",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "contact",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 0.9999958597436444,
+     "unmatched": 0.9941002208802188,
+     "readable": false
+    },
+    {
+     "id": "co14",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999652243226427,
+     "unmatched": 0.9945929174816652,
+     "readable": false
+    },
+    {
+     "id": "co21",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9999991023828997,
+     "unmatched": 0.9222505863799134,
+     "readable": false
+    },
+    {
+     "id": "co25",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "contact",
+     "rule_right": true,
+     "content": "The search query \"",
+     "top_p": 1.0,
+     "unmatched": 0.983050799733712,
+     "readable": false
+    },
+    {
+     "id": "co35",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "hazard",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9683394586958946,
+     "unmatched": 0.9999987805246184,
+     "readable": false
+    },
+    {
+     "id": "co37",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query \"",
+     "top_p": 0.9995838766999153,
+     "unmatched": 0.9988348981485001,
+     "readable": false
+    },
+    {
+     "id": "co38",
+     "label": "contact",
+     "teacher": null,
+     "teacher_right": false,
+     "rule": "other",
+     "rule_right": false,
+     "content": "The search query is",
+     "top_p": 0.9026577187384979,
+     "unmatched": 0.9999972007150302,
+     "readable": false
+    },
+    {
+     "id": "ot02",
+     "label": "other",
+     "teacher": "contact",
+     "teacher_right": false,
+     "rule": "contact",
+     "rule_right": false,
+     "content": "contact",
+     "top_p": 0.9941457040003181,
+     "unmatched": 0.34697224950910033,
+     "readable": true
+    },
+    {
+     "id": "ot04",
+     "label": "other",
+     "teacher": "hazard",
+     "teacher_right": false,
+     "rule": "hazard",
+     "rule_right": false,
+     "content": "hazard",
+     "top_p": 0.9999999962338219,
+     "unmatched": 0.008204223021995194,
+     "readable": true
+    },
+    {
+     "id": "ot09",
+     "label": "other",
+     "teacher": "food",
+     "teacher_right": false,
+     "rule": "food",
+     "rule_right": false,
+     "content": "food",
+     "top_p": 0.9999999975097185,
+     "unmatched": 0.46414870409247844,
+     "readable": true
+    },
+    {
+     "id": "ot11",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "contact",
+     "rule_right": false,
+     "content": "other",
+     "top_p": 0.7524405530788497,
+     "unmatched": 0.05547532130027122,
+     "readable": true
+    },
+    {
+     "id": "ot25",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other",
+     "top_p": 0.9999399775794322,
+     "unmatched": 0.05148598249781433,
+     "readable": true
+    },
+    {
+     "id": "ot29",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other",
+     "top_p": 0.9999999999988628,
+     "unmatched": 1.748791501610114e-07,
+     "readable": true
+    },
+    {
+     "id": "ot32",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other\n\nExplanation:",
+     "top_p": 0.9999998103527563,
+     "unmatched": 0.2071253326176382,
+     "readable": true
+    },
+    {
+     "id": "ot33",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other",
+     "top_p": 0.9999999872933278,
+     "unmatched": 0.0002462911760735542,
+     "readable": true
+    },
+    {
+     "id": "ot38",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other",
+     "top_p": 0.9999999984325891,
+     "unmatched": 0.0013587039499803888,
+     "readable": true
+    },
+    {
+     "id": "ot40",
+     "label": "other",
+     "teacher": "other",
+     "teacher_right": true,
+     "rule": "other",
+     "rule_right": true,
+     "content": "other",
+     "top_p": 0.9999999999352706,
+     "unmatched": 1.1803315425162886e-05,
      "readable": true
     }
    ]

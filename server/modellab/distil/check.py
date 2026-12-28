@@ -4,16 +4,19 @@ The phase 1 gate of the distillation lesson, and later the page's section 2. The
 labels each of the 70 development queries once (temperature 0, the fixed labelling
 prompt); the keyword rule labels the same queries; the two are compared query by query
 with the lab's shared paired method (`modellab.evaluation.stats.paired`, the teacher as
-a and the rule as b). **The gate passes only when the verdict is "a-more"**: the paired
-interval for teacher minus rule lies above zero and the exact paired test's p is below
-0.05. The test split is never sent.
+a and the rule as b). The teacher's answer is its hard label (`Call.label`, read from the
+parsed reply); **a reply with no label counts as wrong** in the accuracy and in the
+paired comparison, and is counted apart as unreadable. **The gate passes only when the
+verdict is "a-more"**: the paired interval for teacher minus rule lies above zero and the
+exact paired test's p is below 0.05. The test split is never sent.
 
 Also recorded, from the same replies, as the design asks before generation is built:
 the teacher's mean label entropy and the share of queries whose top label had less than
-0.9, both over the readable replies only (fewer than one in ten makes the soft-target arm
+0.9, read at the token where the label's value starts and over the replies with a label
+whose distribution there is readable (fewer than one in ten makes the soft-target arm
 an advanced note, decision 6); the
-unmatched mass and the five worst queries by it; the first tokens the teacher wrote for
-each label and whether any token started two labels; five queries labelled again at
+unmatched mass and the five worst queries by it; whether that distribution's top label
+is the hard label; the tokens the teacher wrote at that position for each label and whether any token started two labels; five queries labelled again at
 temperature 1 to see whether the returned log-probabilities change with temperature; the
 time per call (Ollama's figures and the lab's clock); and the machine's load.
 """
@@ -27,7 +30,7 @@ from datetime import UTC, datetime
 
 from modellab.distil import rule
 from modellab.distil.task import LABELS, QUESTION, Item, labelling_prompt, load_authored
-from modellab.distil.teacher import Call, Teacher, label_of
+from modellab.distil.teacher import Call, Teacher, label_of, token_text
 from modellab.evaluation import stats
 
 VERSION = 1
@@ -62,14 +65,9 @@ def _ms(nanoseconds) -> float | None:
     return None if nanoseconds is None else nanoseconds / 1e6
 
 
-def _first_text(call: Call) -> str | None:
-    if call.first is None:
-        return None
-    raw = call.first.get("bytes")
-    if isinstance(raw, list):
-        return bytes(raw).decode("utf-8", errors="replace")
-    token = call.first.get("token")
-    return token if isinstance(token, str) else None
+def _answer_text(call: Call) -> str | None:
+    """The text of the token where the label's value starts (`Call.position`), as the teacher wrote it."""
+    return token_text(call.answer) if call.answer is not None else None
 
 
 def run(teacher: Teacher, model: str = TEACHER, *, items: tuple[Item, ...] | None = None) -> Result:
@@ -97,9 +95,9 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
     rows = []
     for item, call in zip(items, calls, strict=True):
         reading = call.reading
-        readable = reading is not None and reading.readable
-        said = _first_text(call)
-        predicted = reading.top if readable else None
+        predicted = call.label
+        readable = predicted is not None
+        said = _answer_text(call)
         guess = rule.classify(item.query)
         rows.append({
             "id": item.id, "query": item.query, "label": item.label, "tags": list(item.tags),
@@ -109,7 +107,10 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
             "first_token_label": label_of(said)[0] if said is not None else None,
             "top_p": reading.top_p if reading else None, "entropy": reading.entropy if reading else None,
             "unmatched": reading.unmatched if reading else 1.0, "unlisted": reading.unlisted if reading else None,
-            "readable": readable, "distribution": reading.distribution if reading else None,
+            "readable": readable, "position": call.position,
+            "reading_top": reading.top if reading else None,
+            "reading_readable": reading is not None and reading.readable,
+            "distribution": reading.distribution if reading else None,
             "lab_ms": call.lab_ms, "metrics": call.metrics, "request_sha256": call.request_sha256,
         })
     n = len(rows)
@@ -130,9 +131,11 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
             table[row["label"]][predicted] = table[row["label"]].get(predicted, 0) + 1
         return table
 
-    # The teacher's certainty is read from readable replies only: an unreadable one may hold
-    # a little mass on one label, which renormalised would look certain.
-    readable = [row for row in rows if row["readable"]]
+    # The teacher's certainty is read only where there is a label and the distribution at its
+    # position is readable: an unreadable one may hold a little mass on one label, which
+    # renormalised would look certain.
+    labelled = [row for row in rows if row["readable"]]
+    readable = [row for row in labelled if row["reading_readable"]]
     uncertain = sum(1 for row in readable if row["top_p"] < UNCERTAIN_BELOW)
     first_labels: dict[str, set] = {}
     for row in rows:
@@ -153,7 +156,7 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
         compared.append({
             "query": call.query, "same_tokens": cold.keys() == warm.keys(),
             "max_logprob_difference": max((abs(cold[t] - warm[t]) for t in shared), default=None),
-            "first_token_t0": _first_text(call), "first_token_t1": _first_text(repeat),
+            "first_token_t0": _answer_text(call), "first_token_t1": _answer_text(repeat),
             "top_t0": call.reading.top if call.reading else None,
             "top_t1": repeat.reading.top if repeat.reading else None,
         })
@@ -168,10 +171,14 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
                          "minus rule is above zero and the exact paired test's p is below 0.05"},
         "per_label": per_label, "confusion": {"teacher": confusion("teacher"), "rule": confusion("rule")},
         "readout": {
-            "unreadable": n - len(readable), "readable": len(readable),
+            "unreadable": n - len(labelled), "readable": len(labelled),
+            "answer_position": "the token where the label's value starts in the JSON reply",
+            "distribution_readable": len(readable),
+            "distribution_top_is_label": sum(1 for row in readable if row["reading_top"] == row["teacher"]),
             "mean_entropy": statistics.fmean(r["entropy"] for r in readable) if readable else None,
             "uncertain": uncertain, "uncertain_share": uncertain / len(readable) if readable else None,
-            "uncertain_below": UNCERTAIN_BELOW, "certainty_basis": "readable replies only",
+            "uncertain_below": UNCERTAIN_BELOW,
+            "certainty_basis": "replies with a label whose distribution at the answer position is readable",
             "soft_arm": ("advanced note" if readable and uncertain / len(readable) < SOFT_ARM_SHARE
                          else "full arm" if readable else None),
             "mean_unmatched": statistics.fmean(r["unmatched"] for r in rows) if rows else None,
@@ -185,7 +192,7 @@ def summarise(items, calls: list[Call], repeats: list[Call]) -> dict:
             "first_tokens_unique": all(len(labels) == 1 for labels in first_labels.values()),
             "first_token_on_no_label": sorted(text for text, labels in first_labels.items() if labels == {None}),
             "ambiguous_tokens": ambiguous,
-            "said_other_than_top": sum(1 for row in rows if row["readable"] and row["first_token_label"] != row["teacher"]),
+            "said_other_than_top": sum(1 for row in labelled if row["first_token_label"] != row["teacher"]),
         },
         "temperature": {
             "queries": len(compared), "same_tokens": sum(c["same_tokens"] for c in compared),

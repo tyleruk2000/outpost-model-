@@ -38,26 +38,35 @@ def test_fits_checks_the_alphabet_and_length():
     assert not task.fits("water>food")  # ">" separates the query from the label
 
 
-def test_the_labelling_prompt_is_the_library_the_guide_the_query_then_the_question():
+def test_the_labelling_prompt_is_the_guide_the_question_then_the_query():
+    # Prompt 1's layout (attempt 4 of the teacher gate): only the reply-form sentence changed.
     prompt = task.labelling_prompt("tarp over a broken window")
     lines = prompt.split("\n")
-    assert lines[0] == "A home emergency library sorts what it holds into these topics:"
-    assert lines[1:8] == [f"{label}: {task.GUIDE[label]}" for label in task.LABELS]
-    assert lines[8] == ""
-    assert lines[9] == "A person typed this into the library's search box: tarp over a broken window"
-    assert lines[10] == ""
-    assert lines[11] == ("Which topic is this search query about? "
-                         "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
-    assert len(lines) == 12
+    assert lines[0:7] == [f"{label}: {task.GUIDE[label]}" for label in task.LABELS]
+    assert lines[7] == ""
+    assert lines[8] == ("Which topic is this search query about? "
+                        "Answer with a JSON object whose label is the topic.")
+    assert lines[9] == ""
+    assert lines[10] == "Query: tarp over a broken window"
+    assert len(lines) == 11
 
 
-def test_the_labelling_request_asks_for_four_tokens_and_twenty_alternatives():
+def test_the_reply_format_is_an_object_whose_one_field_is_one_of_the_seven_labels():
+    assert task.REPLY_FORMAT == {
+        "type": "object",
+        "properties": {"label": {"type": "string",
+                                 "enum": ["water", "food", "power", "medical", "hazard", "contact", "other"]}},
+        "required": ["label"],
+    }
+
+
+def test_the_labelling_request_holds_the_reply_to_the_format_with_sixteen_tokens():
     request = task.labelling_request("qwen3:1.7b", "boil water notice")
     assert request == {
         "model": "qwen3:1.7b",
         "messages": [{"role": "user", "content": task.labelling_prompt("boil water notice")}],
-        "stream": False, "think": False, "logprobs": True, "top_logprobs": 20,
-        "options": {"temperature": 0, "num_predict": 4},
+        "stream": False, "think": False, "format": task.REPLY_FORMAT, "logprobs": True, "top_logprobs": 20,
+        "options": {"temperature": 0, "num_predict": 16},
     }
     assert task.labelling_request("m:1", "q x", temperature=1)["options"]["temperature"] == 1
 

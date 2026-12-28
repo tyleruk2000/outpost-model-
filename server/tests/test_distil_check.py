@@ -32,16 +32,22 @@ def alt(token, p):
     return {"token": token, "logprob": math.log(p), "bytes": list(token.encode())}
 
 
-def answer(label, p=0.999, runner_up="other"):
-    alternatives = [alt(label, p), alt(runner_up if runner_up != label else "water", 1 - p)]
-    return {"model": "qwen3:1.7b", "message": {"role": "assistant", "content": label}, "done": True,
-            "total_duration": 80_000_000, "load_duration": 5_000_000, "prompt_eval_count": 60,
-            "prompt_eval_duration": 40_000_000, "eval_count": 2, "eval_duration": 20_000_000,
-            "logprobs": [{**alternatives[0], "top_logprobs": alternatives}]}
+def at(alternatives):
+    return {**alternatives[0], "top_logprobs": alternatives}
+
+
+def answer(label, p=0.999, runner_up="other", value=None):
+    """A reply held to the format; `value` replaces the alternatives at the answer position."""
+    value = value or [alt(label, p), alt(runner_up if runner_up != label else "water", 1 - p)]
+    positions = [at([alt(piece, 1.0)]) for piece in ('{"', "label", '":', ' "')] + [at(value), at([alt('"}', 1.0)])]
+    return {"model": "qwen3:1.7b", "message": {"role": "assistant", "content": f'{{"label": "{label}"}}'},
+            "done": True, "total_duration": 80_000_000, "load_duration": 5_000_000, "prompt_eval_count": 60,
+            "prompt_eval_duration": 40_000_000, "eval_count": 6, "eval_duration": 20_000_000,
+            "logprobs": positions}
 
 
 def query_of(body):
-    return body["messages"][0]["content"].split("search box: ", 1)[1].split("\n", 1)[0]
+    return body["messages"][0]["content"].split("Query: ", 1)[1]
 
 
 @pytest.fixture
@@ -78,7 +84,7 @@ def test_a_teacher_right_on_every_query_beats_the_rule_through_the_shared_paired
     assert record["paired"]["verdict"] == "a-more"
     assert record["gate"]["passed"] is True
     assert record["split"] == "dev" and record["n"] == 70
-    assert record["question"] == task.QUESTION and f"box: {AUTHORED.dev[0].query}\n" in record["prompt_example"]
+    assert record["question"] == task.QUESTION and record["prompt_example"].endswith(f"Query: {AUTHORED.dev[0].query}")
 
 
 def test_a_teacher_that_answers_as_the_rule_does_fails_the_gate(local):
@@ -89,12 +95,12 @@ def test_a_teacher_that_answers_as_the_rule_does_fails_the_gate(local):
     assert record["gate"]["passed"] is False
 
 
-def test_an_unreadable_reply_counts_as_wrong_and_is_counted_apart(local):
+def test_a_reply_with_no_label_counts_as_wrong_and_is_counted_apart(local):
     first = AUTHORED.dev[0].query
 
     def script(body):
-        if query_of(body) == first:
-            return {**answer("water"), "logprobs": [{**alt("The", 0.9), "top_logprobs": [alt("The", 0.9)]}]}
+        if query_of(body) == first:  # cut off before the object closed
+            return {**answer("water"), "message": {"role": "assistant", "content": '{"label": "wat'}}
         return answer(GOLD[query_of(body)])
     _, result = run(script)
     record = result.record
@@ -103,20 +109,22 @@ def test_an_unreadable_reply_counts_as_wrong_and_is_counted_apart(local):
     assert row["teacher"] is None and row["teacher_right"] is False and row["unmatched"] == pytest.approx(1.0)
 
 
-def test_entropy_and_the_uncertain_share_are_over_readable_replies_only(local):
-    # An unreadable reply can still put a little mass on one label ("The" 0.9, "water" 0.05):
-    # renormalised, that looks certain, so it must not count towards the teacher's certainty.
-    preamble = {item.query for item in AUTHORED.dev[:35]}
+def test_entropy_and_the_uncertain_share_are_over_readable_distributions_only(local):
+    # A distribution at the answer position can put most of its mass on no label ("The" 0.9,
+    # "water" 0.05) even when the reply's label parses: renormalised, that looks certain, so
+    # it must not count towards the teacher's certainty. The label itself still scores.
+    unread = {item.query for item in AUTHORED.dev[:35]}
 
     def script(body):
         q = query_of(body)
-        if q in preamble:
-            alternatives = [alt("The", 0.9), alt("water", 0.05)]
-            return {**answer("water"), "logprobs": [{**alternatives[0], "top_logprobs": alternatives}]}
+        if q in unread:
+            return answer(GOLD[q], value=[alt("The", 0.9), alt(GOLD[q], 0.05)])
         return answer(GOLD[q], p=0.6)
     _, result = run(script)
-    readout = result.record["readout"]
-    assert readout["unreadable"] == 35 and readout["readable"] == 35
+    record = result.record
+    readout = record["readout"]
+    assert record["teacher"]["k"] == 70 and readout["unreadable"] == 0
+    assert readout["distribution_readable"] == 35 and readout["distribution_top_is_label"] == 35
     assert readout["uncertain"] == 35 and readout["uncertain_share"] == pytest.approx(1.0)
     assert readout["mean_entropy"] == pytest.approx(-(0.6 * math.log(0.6) + 0.4 * math.log(0.4)))
 

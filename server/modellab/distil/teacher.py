@@ -8,8 +8,14 @@ with cloud features off (`MODELLAB_OLLAMA_LOCAL_ONLY=1`). The body is sent byte 
 with `stream_chat`, which passes `logprobs` and `top_logprobs` through unchanged, and the
 reply's bytes are kept as they arrived. Nothing is downloaded or unloaded.
 
+**The hard label** is read from the reply itself: the request holds the reply to a JSON
+object whose one field `label` is one of the seven (`task.REPLY_FORMAT`, Ollama's
+`format`), so the reply is parsed and its `label` taken. A reply that does not parse as
+that object (cut off at the token limit, say) has no label: it is unreadable.
+
 **How the label distribution is read** (the design's rule, so two builders get the same
-number). At the first answer position, each of the 20 likeliest tokens is decoded from its
+number). At the answer position, the token where the label's value starts in the reply
+(after `{"label": "`; `value_position`), each of the 20 likeliest tokens is decoded from its
 `bytes`, stripped of leading spaces and punctuation and lower-cased; its probability counts
 towards a label when the piece is a non-empty start of exactly one label's name ("w",
 "Wat" and " water" all count for `water`; "weather" and "contacts" are not starts of a
@@ -26,6 +32,7 @@ phase reads and quotes it.
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from time import perf_counter
 
@@ -71,7 +78,8 @@ class Reading:
     tokens: list[dict] = field(default_factory=list)  # each listed token: text, logprob, label
 
 
-def _text(alternative: dict) -> str:
+def token_text(alternative: dict) -> str:
+    """A token's text, decoded from its `bytes` when they are given."""
     raw = alternative.get("bytes")
     if isinstance(raw, list) and all(isinstance(b, int) and 0 <= b < 256 for b in raw):
         return bytes(raw).decode("utf-8", errors="replace")
@@ -107,7 +115,7 @@ def read_labels(first: dict, labels: tuple[str, ...] = LABELS) -> Reading:
             raise reply_error()
         p = math.exp(logprob)
         listed += p
-        text = _text(alternative)
+        text = token_text(alternative)
         label, two = label_of(text, labels)
         if label is not None:
             raw[label] += p
@@ -143,7 +151,10 @@ class Call:
     reply_bytes: bytes  # the exact bytes received
     content: str
     first: dict | None  # the reply's first `logprobs` entry, as it came
-    reading: Reading | None  # None when the reply had no log-probabilities
+    label: str | None  # the hard label: the parsed reply's `label`, None when it does not parse as one
+    position: int | None  # the index in the reply's `logprobs` of the token where the label's value starts
+    answer: dict | None  # the reply's `logprobs` entry at `position`, as it came
+    reading: Reading | None  # the distribution at `position`; None without log-probabilities there
     metrics: dict  # Ollama's counts and durations (nanoseconds), as it reported them
     lab_ms: float  # the lab's own clock, sending to the last byte
 
@@ -187,6 +198,40 @@ def _short(name):
     return name.removeprefix("registry.ollama.ai/").removeprefix("library/")
 
 
+def hard_label(content: str, labels: tuple[str, ...] = LABELS) -> str | None:
+    """The label of a reply held to `task.REPLY_FORMAT`: its `label` when it parses as that object."""
+    try:
+        data = json.loads(content)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    label = data.get("label")
+    return label if isinstance(label, str) and label in labels else None
+
+
+_VALUE_START = re.compile(r'\{\s*"label"\s*:\s*"')
+
+
+def value_position(positions: list, content: str) -> int | None:
+    """The index of the generated token in which the label's value starts, or None.
+
+    The tokens' texts, joined, are the reply's content; the value starts just after
+    `{"label": "`. The token holding that character may also hold the opening quote
+    (`' "w'`): the read-out strips leading punctuation, so it is still read."""
+    match = _VALUE_START.match(content)
+    if match is None or not isinstance(positions, list):
+        return None
+    start, offset = match.end(), 0
+    for index, entry in enumerate(positions):
+        if not isinstance(entry, dict):
+            return None
+        offset += len(token_text(entry))
+        if offset > start:
+            return index
+    return None
+
+
 class Teacher:
     """Labelling calls to the configured local Ollama; `transport` is a test's stand-in."""
 
@@ -221,9 +266,12 @@ class Teacher:
             raise reply_error()
         positions = data.get("logprobs")
         first = positions[0] if isinstance(positions, list) and positions and isinstance(positions[0], dict) else None
+        label = hard_label(content)
+        position = value_position(positions, content) if label is not None and first is not None else None
         return Call(query=query, temperature=temperature, request=body, request_sha256=sha256(body),
-                    reply_bytes=bytes(received), content=content, first=first,
-                    reading=read_labels(first) if first is not None else None,
+                    reply_bytes=bytes(received), content=content, first=first, label=label, position=position,
+                    answer=positions[position] if position is not None else None,
+                    reading=read_labels(positions[position]) if position is not None else None,
                     metrics={key: _whole(data.get(key)) for key in METRICS}, lab_ms=lab_ms)
 
     def describe(self, model: str) -> dict:

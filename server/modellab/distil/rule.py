@@ -8,7 +8,8 @@ Defined in the design review (28 December 2026) so that two builders get the sam
   line ("cooking without power"), counts for neither food nor power, and "heat", in the
   power and hazard lines, for neither. `other` has no list.
 - A query's words (split the same way) are matched whole and exactly, with no stemming;
-  each word of the query that is in a list counts once for that list.
+  each occurrence of a word that is in a list is one match for that list (a word typed
+  twice counts twice; the design does not say, and this is the reading tested).
 - The label with most matches wins; no match, or a tie for most, gives `other`.
 """
 
