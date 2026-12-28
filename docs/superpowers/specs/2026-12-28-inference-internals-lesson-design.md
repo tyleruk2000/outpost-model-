@@ -1052,6 +1052,134 @@ measured)**.
    wiring in `app.py` with the edge bench and Model tree, `store.py`, `routes.py`, the
    deletion kind and Storage row, reset; the fixture test writing
    `inferenceFixture.json`. Server tests run again under `scripts/server-tests-py313.sh`.
+
+   **As built (28 December 2026).** `inference/protocol.py`, `worker.py`, `host.py`,
+   `limits.py`, `jobs.py`, `service.py`, `store.py`, `routes.py`; tests
+   `test_inference_child.py`, `test_inference_limits.py`, `test_inference_routes.py`,
+   `test_inference_fixture.py`. No web screen and no Ollama.
+   - **Routes** (prefix `/api/inference`; bodies are strict, extra keys refused):
+     `GET /setup` (devices, threads 1 and 4, the default 1, hardware threads, load
+     average, each section's defaults, caps and repetitions, the limits, what is kept,
+     whether a section or other timed work is running, the GPT runs); `POST /plan`
+     (the settings as they will run, the limit and the work it rests on, whether there
+     is room; opens no save); `POST /distribution` (section 7: one forward pass in the
+     server on the CPU, the last position's logits as float32 numbers and every token's
+     text, for the page to apply its settings; held-back text by default, 32 tokens);
+     `POST /jobs`; `GET /jobs/{job_id}`; `POST /jobs/{job_id}/stop`;
+     `GET /records?run_id=&step=`; `GET /records/{record_id}?confirm_private=`. A body
+     names a run, a step (the last by default), the device, the threads, an optional
+     typed prompt (at most 2,000 characters) and a `settings` object of at most 8 keys,
+     checked per section. Every error is a `LabError`.
+   - **The child.** `python -B -P -m modellab.inference.worker`, through
+     `child_exchange.exchange` as edge's bench children: the parent opens the step and
+     sends a float32 weight file (`edge.variants.make_file`) and the request; the child
+     writes its ready byte, builds the model, calls `torch.set_num_threads(threads)`
+     and `set_num_interop_threads(1)`, runs the section's own phase 1 to 3 function and
+     returns JSON with its own timings, thread count, CPU seconds and peak memory. The
+     server never sets a thread count (a test reads every module of the package). On a
+     failure the child writes only a fixed code (`protocol.ERRORS`). The limit runs
+     from the ready byte; start-up has edge's 120 seconds.
+   - **Threads.** One thread is the default: under this machine's load (30 to 90 all
+     day) four threads were slower than one in phase 1 and again here. Medium at its
+     caps at four threads (loads 37 to 55): section 6, 226 s; 8, 353 s; 9, 55 and
+     82 s. At one thread soon after (loads 42 to 45): 30 s, 18 s, 6 and 7 s.
+   - **Caps, set before measuring.** Section 3: reply at most 128 tokens (and cut to
+     the context). Section 6: batch sizes from 1, 2, 4, 8, 16; prompt and reply at most
+     64 each. Section 8: at most 4 settings, 32 seeds, 64 tokens. Section 9: at most 32
+     record cards and 64 tokens; a typed shape of at most 4 fields. Repetitions after
+     the warm-up: 5 (sections 2, 3, 5), 3 (section 6), none (8 and 9, which repeat by
+     seed and card).
+   - **Limits.** A limit is 60 seconds plus three times the counted work at the rates
+     measured: `limits.work` counts forward calls, block calls, multiply-adds, picks,
+     vocabulary entries read by picks and mask entries from the model's shape and the
+     settings (a test runs each section on a small model with hooks and holds the counts
+     equal to the real calls), and `limits.RATES` holds seconds per unit for each device
+     and thread count and each section, fitted from the child's own runs of every
+     section at its caps on random models: six shapes at one thread (Tiny, Small,
+     Medium, Medium with 8,192 tokens, two layers with a 1,024-token context, twelve
+     layers; loads 51 to 83 on 12 hardware threads), Tiny, Small and Medium on MPS
+     (loads 30 to 82) and at four threads (32 to 55). For each section the rates keep
+     the over-prediction of the slow cases as small as a search finds, then are raised
+     until no case took longer than predicted. MPS and four threads, measured only up
+     to Medium, predict the larger of their own and the one thread's time. On MPS the
+     fit is a fixed cost per call or pick: Tiny took as long as Medium there (section 3,
+     75 s; 8, 183 s), while another project's Ollama server was running a model. The
+     slowest at one thread: section 2, 4.5 s (Medium); 3, 78 s (the long context, a
+     reply of 128); 5, 1.3 s; 6, 454 s (Medium with 8,192 tokens); 8, 154 s (Medium);
+     9, 72 s (Medium). The same case measured twice differed by up to 2.7 times (twelve
+     layers, section 6: 70 s and 26 s at loads of 66 and 65). So every measured case's
+     limit is at least three times what it took (3.0 to 12.2 times for the 27 cases of more
+     than a minute, more for short ones, where the 60 seconds count most), and 20 to
+     49 times what Medium took at one thread at a load of 45. A limit over 30 minutes
+     (`MAX_LIMIT_SECONDS`) is refused before the child starts, naming what to make
+     smaller. No case measured on its own device reaches it (the longest is 1,586 s,
+     section 6 on Medium on MPS, which took 226 s), but larger runs do: for example
+     section 3 at its caps with the prompt filling a 1,024-token context on twelve
+     layers. (Medium with 8,192 tokens, measured on random models, cannot open in the
+     lesson: its weights pass 32 MiB; Medium opens with at most 8,055 tokens.) Review:
+     every section's defaults plan under the ceiling on every preset at every vocabulary
+     a run of it can have and still open, on the CPU at one and four threads and on MPS
+     (`test_inference_limits.py`); MPS section 9's rate was refitted as a fixed cost a
+     pick (73.5 s for 2,304 picks on Tiny), since the mask is built on the CPU: the first
+     fit put it all on mask entries, measured only at 100 tokens, and refused section 9's
+     defaults on MPS for any vocabulary of 2,000 tokens or more. A stopped section keeps nothing, frees the slot and says
+     the load average read then against the hardware threads, and whether the machine
+     was busy (load above the hardware threads).
+   - **Records.** `data/inference/<id>/record.json`, at most 40 and 64 MiB, each at
+     most 3.2 MB: twice the largest measured, section 9 at its caps on Medium with 8,192
+     tokens ("any object": a 1,542,882-byte result, about 1.58 MB with the record's own
+     fields). A record holds floats, ints, strings and small lists, never tensors:
+     `version`, `id`, `section`, `made_at`, `started_at`, `run` (id, step, private,
+     dataset, tokeniser, architecture, parameters), `device`, `threads`, `settings`
+     (as run, defaults filled in), `prompt` (source and ids; for section 9 the
+     cards), `repetitions`,
+     `warmup`, `conditions` (load before and after, hardware threads, Python, PyTorch,
+     machine, platform, whether training or a knowledge job overlapped), `limit`
+     (seconds, work, base, margin, the rates used by rate key, start-up), `child` (its timings, threads,
+     peak memory), `inputs` (without the token texts), `meanings` (one sentence per
+     measure) and `result` (the section function's own dictionary). Sections 3 and 5
+     carry the measured gap beside the largest logit, `tokens_equal` and `parted_at`;
+     no field or text says "identical" (tests read every record). Section 9's result
+     adds each reply's text decoded by the run's tokeniser, its checks and the tally;
+     right, shaped and valid nest, `allowed_share` and `wanted` are at temperature 1
+     without cuts, `allowed_top` after the mask and settings, `budget_removed` per
+     step, and `meanings.wall_ms` says a forced reply's wall time includes the listing
+     sorts, so it is not the mask's cost. Server text says "valid for this lesson's
+     grammar", never "valid JSON".
+   - **Model source, slot and other screens.** A run's step opens through
+     `load_verified_gpt` with the edge bench's checkpoint size limit and its 32 MiB
+     weight limit, so a run trained without the causal mask is refused for every
+     section (the design let it into sections 1 and 7). Private runs need the person's
+     confirmation, as in edge. The service holds the shared `heavy_gpt_work` lock, not
+     a model slot: a section, a Model tree growing, an edge bench and Ollama's edge
+     reference refuse each other, each saying which is running; `/api/system` counts a
+     section as busy; Storage and reset refuse while one runs. Unlike edge, progress is
+     by stage (opening, reading held-back text, measuring with its limit, saving), since
+     the child reports once. A job's status names its `run_id`; deleting that run, or its
+     snapshots, waits while its section is measured (review), so no record outlives its run.
+   - **Deletion.** Storage kind `inference-record` ("Inside a reply measurements"),
+     unfinished staging folders listed as `unfinished-<id>`; deleting a run deletes its
+     records with it, and deleting a run's snapshots deletes the records of the steps
+     that go; reset removes `data/inference`.
+   - **The fixture** (`web/src/features/inference/inferenceFixture.json`, about 190 KB):
+     `about`, `real_model` (false), `runs` (`char`, `bpe`), `setup`, `plan` (section 3),
+     `distribution`, `sampling_reference` (`columns`: for the distribution's logits read
+     as float64, `sampling_lab.distribution` and `apply` under the three default columns,
+     each with `kept`, `tokens_left`, `top_probability`, `entropy`, `mass_cut` and
+     `probabilities`; `ties`: the same for a hand-written row with tied scores),
+     `records` (keyed `"2"`, `"3"`, `"5"`, `"6"`, `"8"`, `"9"`: one whole record each,
+     one repetition after the warm-up and small settings), `job_running`,
+     `job_completed`, `record_list`, `storage`; and (review) `plan_refused` (each reason
+     a plan is refused, and `no_room`, a plan whose `room` names the oldest record),
+     `job_stages` (`opening`, `reading held-back text`, `measuring`), `job_stopped`,
+     `start_refused` (`busy`, `excluded`, `excluded_setup`), `setup_while_measuring`,
+     `job_timed_out` (`busy`, `not_busy`, `load_unknown`) and `job_failed`
+     (`private_unconfirmed`, `child_wrote_no_result`, `record_too_large`, `no_room`),
+     each the routes' reply with one thing made to happen by the test, as `about` says. Tiny GPTs trained in the tests (a
+     character tokeniser, and a 300-token byte-pair one for section 9); every time in
+     it is this machine's. Without `MODELLAB_WRITE_INFERENCE_FIXTURE=1` the test makes
+     it again and compares facts and field names, and recomputes the sampling
+     reference from the saved logits exactly.
 5. **The screen, first half (web).** Needs the flow diagrams design's phase 1 on `main`.
    The shell and section 0, sections 1 to 5 (the journey adapter on `ProcessFlow`, the
    cache charts, the heatmaps), `inferenceApi.ts`, the controls registry and glossary

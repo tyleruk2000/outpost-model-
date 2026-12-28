@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, chat model exports, exports for Workers AI, model trees, speed, size and quality benches, saved patching maps, evaluation sets with their runs and saved replies, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
+ * older development reports, chat model exports, exports for Workers AI, model trees, speed, size and quality benches, Inside a reply measurements, saved patching maps, evaluation sets with their runs and saved replies, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
  * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
@@ -38,6 +38,8 @@ const GROUPS = [
     what: "Each tree holds its own copies of the base and the fine-tune, the adapter, the merged and averaged models and the quantised copies, as safetensors files, with their measurements. Deleting a tree leaves the fine-tune it was grown from." },
   { kind: "edge-bench", title: "Speed, size and quality benches", where: "/edge", place: "Speed, size and quality",
     what: "Each bench holds its own copies of one saved GPT step in up to six number formats, as files, and its bench.json with every measurement. Deleting a bench leaves the runs it measured. An unfinished bench is the folder a lab stopped while making one left behind. Nothing here is deleted while a bench is running." },
+  { kind: "inference-record", title: "Inside a reply measurements", where: "/inference", place: "Inside a reply",
+    what: "Each measured section keeps one record: its settings, the prompt's token ids, every timing with the load average beside it, and the replies it wrote. It holds no copy of the model. Deleting one leaves the run it measured; deleting a run deletes its records too. An unfinished record is the folder a lab stopped while measuring left behind. Nothing here is deleted while a section is being measured." },
   { kind: "intervention-map", title: "Saved patching maps", where: "/intervene", place: "Swap one activation",
     what: "Each saved map is one JSON record: the pair of prompts, its checks, the clean and corrupted margins and every patched run's raw margin. It holds no weights; deleting it leaves the run it was made from." },
   { kind: "evaluation", title: "Evaluation sets and saved replies", where: "/evaluation", place: "Evaluation lab",
