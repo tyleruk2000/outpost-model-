@@ -19,8 +19,9 @@ authored test split is ever sent to a model; a generated line that copies one is
 such a query. So the protect step runs first and the labelling pass never sees what it
 removes, and `labelling_body` refuses a line that is a test query whatever the funnel did.
 The protected sets are every authored development and test query and every outside-task
-string (70 + 210 + 70); the thresholds are the design review's: three-grams at 0.7, words
-less the stop list at 0.8.
+string (70 + 210 + 70); the thresholds are three-grams at 0.6 (chosen in phase 2's review on
+the development split and copies planted in it, `funnel.PROTECT_THRESHOLD`) and words less
+the stop list at 0.8 (the design review's).
 
 **The teacher labels again.** Each surviving line is labelled with phase 1's labelling
 call (`task.labelling_request`: temperature 0, the reply held to the seven labels, the top
@@ -207,8 +208,12 @@ def soft_target(distribution: dict) -> dict:
 
 
 def relabel(entering: list[Line], calls: dict, *, filter_on: bool = True) -> tuple[list[Labelled], Step, dict]:
-    """`calls` maps a line's text to its labelling `teacher.Call`, or to None when the reply could not be read."""
-    kept, removals = [], Removals()
+    """`calls` maps a line's text to its labelling `teacher.Call`, or to None when the reply could not be read.
+
+    Every disagreement's line is kept with its pair (up to `funnel.PROTECT_PAIRS`), not only
+    three: the lines written for one label that the teacher put under another are what the
+    page shows of the teacher's labels."""
+    kept, removals = [], Removals(funnel.PROTECT_PAIRS)
     readable, kept_readings, disagreed, disagreed_kept, not_labelled, unreadable = [], [], 0, 0, 0, 0
     disagreements: Counter = Counter()  # (written for, the teacher's label) -> lines
     for line in entering:
@@ -376,7 +381,7 @@ def _through_protect(settings: dict, planned: list[PlannedCall], entries: list[d
                                   "not_sent": len(numbers - tried - set(ok)), "lines": parsed.step.entered})
     exact_kept, exact_step = funnel.exact_duplicates(parsed.kept)
     near_kept, near_step = funnel.near_duplicates(exact_kept, cleaning.get("near_threshold", funnel.NEAR_THRESHOLD))
-    kept, protect_step, closest = funnel.protect(near_kept, protected(), three_gram_threshold=funnel.NEAR_THRESHOLD,
+    kept, protect_step, closest = funnel.protect(near_kept, protected(), three_gram_threshold=funnel.PROTECT_THRESHOLD,
                                                  word_threshold=funnel.WORD_THRESHOLD, stop_words=rule.STOP_WORDS)
     return kept, [plan_step, generate_step, parsed.step, exact_step, near_step, protect_step], closest
 

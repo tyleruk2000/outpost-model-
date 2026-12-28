@@ -41,6 +41,15 @@ The near-duplicate threshold, 0.7, was measured on the authored development spli
 (`test_distil_funnel.py` recomputes it, 28 December 2026): of the 2,415 pairs of different
 development queries the most alike share a third of their three-grams (0.375 by MinHash),
 while copies with one slip share at least 0.636 and 97 per cent share 0.7 or more.
+
+The protect step's three-gram threshold, 0.6, is lower, chosen in phase 2's review from the
+development split and copies planted in it only (`test_distil_funnel.py`): at 0.6 every
+one-slip copy and every copy with a word added at either end is caught, which 0.7 misses
+3 per cent of, and still no pair of different development queries is near; against the
+development split the generated lines it removes are copies ("how to cook without
+electricity" against "cooking without electricity"), where 0.5 begins to remove different
+queries ("what to do if someone is choking" against "what to do if someone faints"). A
+leaked line costs more than a dropped one, so this step errs towards removing.
 """
 
 import re
@@ -52,6 +61,7 @@ PAIRS = 3  # closest pairs kept of each near-duplicate or conflict reason
 PROTECT_PAIRS = 2000  # every protected pair is kept up to this many (the leakage evidence)
 CLOSEST = 10
 NEAR_THRESHOLD = 0.7
+PROTECT_THRESHOLD = 0.6  # the protect step's three-gram threshold (above)
 WORD_THRESHOLD = 0.8
 MAX_WORDS = 12
 
@@ -300,7 +310,7 @@ def word_set(text: str, stop_words=frozenset()) -> set[str]:
     return {word for word in _WORD.findall(text.lower()) if word not in stop_words}
 
 
-def protect(entering: list[Line], protected: list[Protected], *, three_gram_threshold: float = NEAR_THRESHOLD,
+def protect(entering: list[Line], protected: list[Protected], *, three_gram_threshold: float = PROTECT_THRESHOLD,
             word_threshold: float = WORD_THRESHOLD, stop_words=frozenset()) -> tuple[list[Line], Step, dict]:
     """Remove every line too close to a protected string; also return the ten closest surviving pairs."""
     targets = [(item, three_grams(item.text), word_set(item.text, stop_words)) for item in protected]

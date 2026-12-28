@@ -59,6 +59,28 @@ def test_the_funnel_run_again_on_the_record_gives_the_recorded_counts(recorded):
     assert len(rows) == summary["rows"]
 
 
+def test_the_protect_step_at_the_old_threshold_gives_the_counts_the_job_wrote(recorded):
+    # The job wrote its funnel with the protect step's three-grams at 0.7; the review lowered
+    # it to 0.6 on the development split. Both are reproduced from the record, with no call.
+    summary, generation, _ = recorded
+    as_made = summary["as_made"]
+    assert as_made["protect_three_gram_threshold"] == 0.7 and summary["protect_three_gram_threshold"] == 0.6
+    assert funnel.PROTECT_THRESHOLD == summary["protect_three_gram_threshold"]
+    ok = {entry["call"]: entry for entry in generation if entry["ended"] == "ok"}
+    replies = [(call.number, call.meta["label"], generate.reply_content(ok[call.number]))
+               for call in topics.planned_calls(summary["settings"]) if call.number in ok]
+    parsed = funnel.parse(replies, alphabet=task.ALPHABET.replace(task.SEPARATOR, ""),
+                          min_characters=task.MIN_CHARACTERS, max_characters=task.MAX_CHARACTERS)
+    lines, _ = funnel.near_duplicates(funnel.exact_duplicates(parsed.kept)[0])
+    assert len(lines) == next(s for s in summary["stages"] if s["id"] == "near")["left"]
+    for threshold, record in ((0.7, as_made), (0.6, summary)):
+        _, step, _ = funnel.protect(lines, topics.protected(), three_gram_threshold=threshold,
+                                    stop_words=topics.rule.STOP_WORDS)
+        written = next(s for s in record["stages"] if s["id"] == "protect")
+        assert step.left == written["left"]
+        assert {r["reason"]: r["count"] for r in step.removed} == written["removed"]
+
+
 def test_every_request_was_the_plans_and_no_test_query_was_sent(recorded):
     summary, generation, labels = recorded
     settings = summary["settings"]
@@ -72,11 +94,19 @@ def test_every_request_was_the_plans_and_no_test_query_was_sent(recorded):
         if row["ended"] == "ok":
             body = teacher.encode(task.labelling_request(settings["model"], row["text"]))
             assert teacher.sha256(body) == row["request_sha256"], row["text"]
-    # Every line sent was one the protect step let through: none is close to a protected query.
+    # Every line sent was one the protect step let through at the threshold the job used
+    # (0.7): none is close to a protected query by that measure. Five of them are removed
+    # at 0.6, after the teacher labelled them, so none is trained on.
     protected = topics.protected()
+    lowered = []
     for row in labels:
-        _, step, _ = funnel.protect([funnel.Line(row["text"], None)], protected, stop_words=topics.rule.STOP_WORDS)
+        _, step, _ = funnel.protect([funnel.Line(row["text"], None)], protected,
+                                    three_gram_threshold=summary["as_made"]["protect_three_gram_threshold"],
+                                    stop_words=topics.rule.STOP_WORDS)
         assert step.left == 1, row["text"]
+        _, step, _ = funnel.protect([funnel.Line(row["text"], None)], protected, stop_words=topics.rule.STOP_WORDS)
+        lowered += [row["text"]] if step.left == 0 else []
+    assert len(lowered) == summary["leakage"]["removed"] - summary["as_made"]["leakage"]["removed"] == 5
 
 
 def test_the_teacher_and_the_conditions_are_recorded(recorded):

@@ -239,6 +239,35 @@ def test_the_near_duplicate_threshold_measured_on_development_pairs():
     assert funnel.NEAR_THRESHOLD == 0.7 and funnel.WORD_THRESHOLD == 0.8
 
 
+def test_the_protect_threshold_measured_on_planted_copies_of_development_queries():
+    # Chosen in phase 2's review (28 December 2026) from the development split and copies
+    # planted in it only; no test query was looked at to choose it. At 0.6 every one-slip
+    # copy of a development query is caught (the least alike shares 0.636), and so is every
+    # copy with a word added at either end, which 0.7 misses 2.7 per cent of; no pair of
+    # different development queries comes near either measure. A synonym for one word is
+    # what it still misses most (about a quarter): the step compares letters and words,
+    # not meanings.
+    queries = [item.query for item in task.load_authored().dev]
+    targets = [funnel.Protected(query, "dev") for query in queries]
+
+    def caught(text):
+        _, step, _ = funnel.protect([Line(text, None)], targets, stop_words=rule.STOP_WORDS)
+        return step.left == 0
+
+    assert funnel.PROTECT_THRESHOLD == 0.6 and funnel.WORD_THRESHOLD == 0.8
+    assert all(caught(copy) for query in queries for copy in funnel.one_slip_copies(query))
+    added = ("how to", "best", "uk", "now", "at home", "please", "quickly", "emergency")
+    assert all(caught(f"{word} {query}") and caught(f"{query} {word}") for query in queries for word in added)
+    for a, b in itertools.combinations(queries, 2):
+        three = funnel.jaccard(funnel.three_grams(a), funnel.three_grams(b))
+        words = funnel.jaccard(funnel.word_set(a, rule.STOP_WORDS), funnel.word_set(b, rule.STOP_WORDS))
+        assert three < funnel.PROTECT_THRESHOLD - 0.2 and words < funnel.WORD_THRESHOLD, (a, b)
+    # At 0.7 (the threshold before the review) a word added at the end slips through.
+    _, step, _ = funnel.protect([Line("signs of a broken wrist emergency", None)], targets,
+                                three_gram_threshold=0.7, stop_words=rule.STOP_WORDS)
+    assert step.left == 1
+
+
 def test_one_slip_copies_by_hand():
     assert funnel.one_slip_copies("ab") == {"b", "a", "aab", "abb", "ba"}
     assert "a" not in funnel.one_slip_copies("a b")  # spaces are not slipped

@@ -121,6 +121,17 @@ def test_relabel_keeps_the_teachers_label_and_drops_disagreements_and_unreadable
     assert certainty["before"]["readable"] == 2 and certainty["after"]["readable"] == 1
 
 
+def test_every_disagreement_is_kept_with_its_line_not_only_three():
+    # The page shows the lines written for one label that the teacher put under another
+    # (a student learns the teacher's labels), so the record keeps each of them.
+    entering = [Line(f"tins of soup {n}", "water", 1, n) for n in range(5)]
+    calls = {line.text: call_for(line.text, fake.label_reply("food")) for line in entering}
+    _, step, _ = topics.relabel(entering, calls, filter_on=True)
+    row = next(row for row in step.removed if row["reason"].startswith("disagrees"))
+    assert row["count"] == 5 and len(row["examples"]) == 3
+    assert [pair["text"] for pair in row["pairs"]] == [line.text for line in entering]
+
+
 def test_with_the_filter_off_a_disagreement_is_kept_under_the_teachers_label_and_counted():
     entering = [Line("tins of soup", "water", 1, 0)]
     calls = {"tins of soup": call_for("tins of soup", fake.label_reply("food"))}
