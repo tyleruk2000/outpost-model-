@@ -55,6 +55,23 @@ def test_the_writer_refuses_the_owners_ports(monkeypatch):
             writer.main()
 
 
+def test_the_writer_trains_tiny_small_and_medium_and_benches_small_first_with_the_others_beside_it():
+    """The design's acceptance list names Tiny, Small and Medium for the size comparison; the
+    bench follows Small (its variants and timing) and measures the others' 32-bit files and
+    shared-window losses beside it, at most `bench.MAX_RUNS` runs."""
+    writer = _writer()
+    assert writer.PRESETS == ("tiny", "small", "medium")
+    assert writer.presets("tiny,small") == ("tiny", "small")
+    assert writer.presets("medium,tiny,small") == ("tiny", "small", "medium")
+    for wrong in ("small", "tiny,medium", "tiny,small,large", ""):
+        with pytest.raises(SystemExit):
+            writer.presets(wrong)
+    runs = {preset: {"run_id": f"r-{preset}"} for preset in ("tiny", "small", "medium")}
+    assert writer.cpu_runs(runs) == ["r-small", "r-tiny", "r-medium"]
+    assert writer.cpu_runs({k: runs[k] for k in ("tiny", "small")}) == ["r-small", "r-tiny"]
+    assert len(writer.cpu_runs(runs)) <= bench.MAX_RUNS
+
+
 def test_it_says_when_where_and_under_what_load_it_was_recorded():
     assert EVIDENCE["version"] == 1
     recorded_on = date.fromisoformat(EVIDENCE["recorded_on"])
@@ -74,14 +91,14 @@ def test_it_says_when_where_and_under_what_load_it_was_recorded():
 
 def test_it_was_made_with_the_labs_own_settings_from_its_own_trained_runs():
     runs = {row["run_id"]: row for row in EVIDENCE["training"]}
-    assert {row["preset"] for row in runs.values()} == {"tiny", "small"}
+    assert {row["preset"] for row in runs.values()} == {"tiny", "small", "medium"}  # the design's acceptance list
     for row in runs.values():
         shape = {key: row["config"][key] for key in PRESETS[row["preset"]]}
         assert shape == PRESETS[row["preset"]]
         assert row["last_evaluation"]["step"] == row["config"]["steps"]
     by_preset = {row["preset"]: row["run_id"] for row in runs.values()}
     cpu = next(entry for entry in EVIDENCE["benches"] if entry["device"] == "cpu")
-    assert [run["run_id"] for run in cpu["bench"]["runs"]] == [by_preset["small"], by_preset["tiny"]]
+    assert [run["run_id"] for run in cpu["bench"]["runs"]] == [by_preset["small"], by_preset["tiny"], by_preset["medium"]]
     for entry in EVIDENCE["benches"]:
         settings = entry["bench"]["settings"]
         assert entry["request"]["threads"] == settings["threads"] == 1 and settings["device"] == entry["device"]
@@ -195,21 +212,32 @@ def test_the_guides_recorded_figures_are_the_evidences():
     assert "not timed on MPS" in text and "unavailable" in _variant(mps, "int8-dynamic")["timing"]
     cpu_rates = {variant_id: _median([reply["later_tokens_per_second"] for row in _variant(cpu, variant_id)["timing"]
                                       ["repetitions"] for reply in row["warm"]]) for variant_id in ("f32", "f16")}
-    assert cpu_rates["f16"] > cpu_rates["f32"] and "16-bit (F16) made more later tokens a second than 32-bit" in text
+    faster, slower = ("16-bit (F16)", "32-bit") if cpu_rates["f16"] > cpu_rates["f32"] else ("32-bit", "16-bit (F16)")
+    assert f"on this record {faster} made more later tokens a second than {slower}" in text
 
-    # The recorded check against the run's own validation loss.
+    # The recorded check against the run's own validation loss, under the bound the lab uses now.
     check = cpu["bench"]["quality"][small["run_id"]]["recorded_check"]
     assert f"by {_short(check['difference'])}" in text and f"({_short(check['tolerance'])})" in text
     # The lab gives PyTorch half the cores (`config.py`); the record does not hold the run's threads.
     assert f"trained at {machine['cpu_count'] // 2} threads" in text
     assert f"({_short(quality_module.THREAD_TOLERANCE * check['recorded_validation_loss'])} at this loss)" in text
     assert check["difference"] <= quality_module.THREAD_TOLERANCE * check["recorded_validation_loss"]
+    assert check["tolerance"] == pytest.approx(quality_module.THREAD_TOLERANCE * check["recorded_validation_loss"])
+    assert "four rounding steps" not in text and "that day allowed" not in text  # the old bound is gone
 
-    # The size comparison on shared windows.
-    shared = {row["run_id"]: row["shared_windows_loss"] for row in cpu["bench"]["size_comparison"]["runs"]}
-    tiny = next(row["run_id"] for row in EVIDENCE["training"] if row["preset"] == "tiny")
-    assert f"Tiny GPT's loss on the shared windows, {shared[tiny]:.5f}" in text
-    assert f"Small GPT's, {shared[small['run_id']]:.5f}" in text and shared[tiny] < shared[small["run_id"]]
+    # The size comparison on shared windows: each size's parameters, 32-bit file and loss.
+    rows = {row["run_id"]: row for row in cpu["bench"]["size_comparison"]["runs"]}
+    by_preset = {row["preset"]: row["run_id"] for row in EVIDENCE["training"]}
+    for preset in ("tiny", "small", "medium"):
+        row = rows[by_preset[preset]]
+        expected = (f"{preset.capitalize()} GPT's, {row['shared_windows_loss']:.5f} ({row['parameters']:,} parameters, "
+                    f"a {row['file_bytes']:,}-byte 32-bit file)")
+        assert expected in text, expected
+    losses = [rows[by_preset[preset]]["shared_windows_loss"] for preset in ("tiny", "small", "medium")]
+    assert losses == sorted(losses) and "each larger model's loss was higher" in text
+    medium = next(row for row in EVIDENCE["training"] if row["preset"] == "medium")["last_evaluation"]
+    assert f"training loss at its last evaluation was {medium['train_loss']:.3f} against a validation loss of " \
+           f"{medium['val_loss']:.3f}" in text
 
     # The Ollama reference: Ollama's own figures, with the load beside them.
     ollama = EVIDENCE["ollama"]
@@ -233,3 +261,34 @@ def test_the_guides_recorded_figures_are_the_evidences():
         assert f"| {bytes_:,} |" in worked, variant_id
         if rule:
             assert f"{rule} {small['parameters']:,}" in worked
+
+
+def test_the_guide_says_what_the_size_comparisons_runs_were_and_keeps_the_first_records_speeds():
+    """Review of the second record: the losses rising with size are these short runs on one
+    small sample (the data, the passes over it and each run's training against validation
+    loss, from the evidence), and the 32-bit and F16 speeds of both records that day are kept,
+    since their reversal is the lesson that one busy run ranks nothing."""
+    text = _section("## Recorded on the owner's Mac")
+    runs = {row["preset"]: row for row in EVIDENCE["training"]}
+    plans = {preset: row["config"]["trained_on"]["sampling_plan"] for preset, row in runs.items()}
+    splits = {preset: row["config"]["input_evidence"]["splits"] for preset, row in runs.items()}
+    assert len({plan["train_tokens"] for plan in plans.values()}) == 1
+    assert len({split["val"]["tokens"] for split in splits.values()}) == 1
+    assert f"the same {plans['small']['train_tokens']:,} training tokens" in text
+    assert f"with {splits['small']['val']['tokens']:,} held back" in text
+    assert (f"the Tiny GPT went over the training text about {round(plans['tiny']['epochs'])} times, the Small GPT "
+            f"about {round(plans['small']['epochs'])} and the Medium GPT about {round(plans['medium']['epochs'])}") in text
+    for preset in ("tiny", "small"):
+        last = runs[preset]["last_evaluation"]
+        assert f"the {preset.capitalize()} GPT's {last['train_loss']:.3f} against {last['val_loss']:.3f}" in text
+    assert "says nothing about larger models in general" in text
+    # The first record (main at e399f7f9, made at 09:04 UTC): pinned, since the file now holds the second.
+    assert ("In that first record (the CPU bench at a load of 51.18 to 65.48), 32-bit made a median of 768 later "
+            "tokens a second (163 to 1,709 over 15 warm replies) and F16 1,472 (139 to 1,752)") in text
+    cpu = next(entry for entry in EVIDENCE["benches"] if entry["device"] == "cpu")
+    found = {}
+    for variant_id in ("f32", "f16"):
+        rates = [reply["later_tokens_per_second"] for row in _variant(cpu, variant_id)["timing"]["repetitions"]
+                 for reply in row["warm"]]
+        found[variant_id] = f"{_median(rates):,.0f} ({min(rates):,.0f} to {max(rates):,.0f})"
+    assert f"in this one, 32-bit made {found['f32']} and F16 {found['f16']}" in text

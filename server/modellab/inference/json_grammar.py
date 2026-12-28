@@ -394,7 +394,15 @@ class ShapeGrammar:
         if state.mode == "fixed":
             return f"writing the fixed text {piece!r}, {state.sub} of {len(piece)} characters written"
         key = self.fields[(index - 1) // 2][0]
-        return f"writing the value of {key!r} ({state.mode}), so far: {state.sub!r}"
+        sub = state.sub
+        if state.mode == TEXT:
+            done = "its opening quote comes next" if sub is None else f"{sub} character{'' if sub == 1 else 's'} written"
+        elif state.mode == WHOLE_NUMBER:
+            done = {None: "nothing written yet", "minus": "a minus written",
+                    "zero": "0 written, so no digit may follow"}.get(sub) or f"{sub} digit{'' if sub == 1 else 's'} written"
+        else:
+            done = "nothing written yet" if sub is None else f"{sub!r} written"
+        return f"writing the value of {key!r} ({state.mode}): {done}"
 
 
 def _plain(character: str) -> bool:

@@ -244,7 +244,10 @@ it("puts the focus on the held-out check when the address names it", async () =>
 
 it("says the count of looks follows each case across sets, and what deleting every set does", async () => {
   mount({}, "/evaluation/prompts");
-  expect(await screen.findByText(/The count follows each case’s question and expected answer, not the set/)).toBeInTheDocument();
+  const sentence = await screen.findByText(/The count follows each case’s question, not its expected answer or the set/);
+  expect(sentence).toHaveTextContent(/a case whose expected answer is corrected, or this set made again after it was deleted, carry their count/);
+  expect(sentence).toHaveTextContent(/A case whose question is reworded \(beyond capitals and spacing\) still counts as another case/);
+  expect(sentence).not.toHaveTextContent(/expected answer is changed counts as another case/);
   expect(screen.getByText(/Deleting a set, or every set, keeps it; only resetting the lab’s data removes it/)).toBeInTheDocument();
 });
 

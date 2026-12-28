@@ -493,3 +493,22 @@ def test_describe_names_a_state_in_words():
     assert "string" in grammar.describe(run(grammar, '{"a":"x')[0])
     assert "complete" in grammar.describe(run(grammar, "{}")[0])
     assert "name" in shape().describe(run(shape(), '{"na')[0])
+
+
+def test_describe_says_how_far_a_value_has_got_in_words():
+    # Review of lab-asr.3 phase 6: Inside a reply showed "so far: None" before a value began.
+    grammar = shape([("name", jg.TEXT), ("count", jg.WHOLE_NUMBER), ("ok", jg.TRUE_FALSE)])
+    said = lambda text: grammar.describe(run(grammar, text)[0])  # noqa: E731
+    assert said('{"name":') == "writing the value of 'name' (text): its opening quote comes next"
+    assert said('{"name":"') == "writing the value of 'name' (text): 0 characters written"
+    assert said('{"name":"Ad') == "writing the value of 'name' (text): 2 characters written"
+    assert said('{"name":"A') == "writing the value of 'name' (text): 1 character written"
+    assert said('{"name":"","count":') == "writing the value of 'count' (whole number): nothing written yet"
+    assert said('{"name":"","count":-') == "writing the value of 'count' (whole number): a minus written"
+    assert said('{"name":"","count":0') == "writing the value of 'count' (whole number): 0 written, so no digit may follow"
+    assert said('{"name":"","count":12') == "writing the value of 'count' (whole number): 2 digits written"
+    assert said('{"name":"","count":0,"ok":') == "writing the value of 'ok' (true or false): nothing written yet"
+    assert said('{"name":"","count":0,"ok":fa') == "writing the value of 'ok' (true or false): 'fa' written"
+    document = '{"name":"Ada","count":-12,"ok":false}'
+    for end in range(len(document)):
+        assert "None" not in said(document[:end])

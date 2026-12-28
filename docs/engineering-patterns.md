@@ -96,9 +96,9 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** While writing a reply, keep the work already done for earlier words, so each new word only needs its own.
 
 - Real-world name: Key-value cache.
-- Where: Step through in Explore (`/explore?panel=step`).
+- Where: Step through in Explore (`/explore?panel=step`), Inside a reply (`/inference`).
 - Needs: A run that has saved a checkpoint.
-- Measures: The same prompt, seed and length generated with and without the cache, timed step by step, with how many positions were reused.
+- Measures: The same prompt, seed and length generated with and without the cache, timed step by step, with how many positions were reused; on Inside a reply, each step's forward time both ways over repeated runs with the load, the gap between the two ways' scores, and the cache's bytes layer by layer.
 - In the lab: The lab’s generation starts a new, empty cache for every reply (`generate` in `model/sampling.py`).
 
 ### Prompt caching
@@ -106,9 +106,9 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** When many requests start with the same text, a server can keep its work on that start and reuse it.
 
 - Real-world name: Prompt caching.
-- Where: Thinking on and off (`/knowledge/thinking`).
-- Needs: Ollama with a model installed.
-- Measures: The number Ollama reports as prompt tokens read from its cache (`prompt_eval_cached_count`), saved with each run.
+- Where: Thinking on and off (`/knowledge/thinking`), Inside a reply (`/inference`).
+- Needs: Thinking on and off needs Ollama with a model installed; Inside a reply needs only a saved lab GPT.
+- Measures: The number Ollama reports as prompt tokens read from its cache (`prompt_eval_cached_count`), saved with each run; on Inside a reply, which of a lab GPT's stored keys and values change when one prompt token changes, and the time to rebuild the cache against keeping it up to the change.
 - In the lab: Ollama does the caching; the lab reads its report. The lab’s own models keep nothing between requests.
 
 ### Response and embedding cache
@@ -144,10 +144,23 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Batched serving
 
-**Not in the lab yet.** A busy server runs many people’s requests through the model together instead of one by one.
+**Runs here.** A busy server runs many people’s requests through the model together instead of one by one.
 
-- Real-world name: Continuous batching.
-- In the lab: The lab’s `generate` continues one prompt per call; nothing groups requests from different people.
+- Real-world name: Static batching.
+- Where: Inside a reply (`/inference`).
+- Needs: A saved lab GPT.
+- Measures: For each batch size, tokens a second together and one after another over repeated runs with the load, each reply’s time to its first token, the wait between tokens, the padding’s shares, and the gap between a reply’s scores in the batch and alone.
+- In the lab: Static batching of one measurement’s prompts in one process: every reply starts together and the batch runs until the longest ends. The lab measures a batch; it does not serve requests in batches. Continuous batching, where a request joins a running batch, is not built; nothing groups requests from different people.
+
+### Forced output to a grammar
+
+**Runs here.** Before each word is picked, rule out every one a grammar would not allow next, so the reply can only be text the grammar allows.
+
+- Real-world name: Constrained decoding.
+- Where: Inside a reply (`/inference`).
+- Needs: A saved lab GPT.
+- Measures: Replies to record cards written freely and forced, counted as valid for the lesson’s grammar, shaped and right; and every forced step’s allowed tokens, the model’s own probability on them, and the time of the mask.
+- In the lab: The lesson’s own grammar for a small JSON-like shape, written as a pushdown machine, on the lab’s own GPTs; how other programs force their output is not shown.
 
 ### Quantisation
 

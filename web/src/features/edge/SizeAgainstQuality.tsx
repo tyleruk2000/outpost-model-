@@ -12,7 +12,15 @@ import { figure } from "./VariantQuality";
 
 const W = 480, H = 260, LEFT = 64, RIGHT = 16, TOP = 16, BOTTOM = 48;
 
-export function SizeAgainstQuality({ bench }: { bench: Bench }) {
+/** "Chosen run" or "Run 2", and for a recorded bench the size its record names: "Chosen run, the Small GPT". */
+export function runName(index: number, sizes?: (string | null)[]): string {
+  const base = index === 0 ? "Chosen run" : `Run ${index + 1}`;
+  const size = sizes?.[index];
+  return size ? `${base}, the ${size} GPT` : base;
+}
+
+/** `sizes`: for a recorded bench, each run's size as its record names it. */
+export function SizeAgainstQuality({ bench, sizes }: { bench: Bench; sizes?: (string | null)[] }) {
   const comparison = bench.size_comparison;
   if (!comparison) return <section className="edge-section" aria-labelledby="edge-size-heading">
     <h2 id="edge-size-heading">Size against quality</h2>
@@ -27,7 +35,8 @@ export function SizeAgainstQuality({ bench }: { bench: Bench }) {
   const [y0, y1] = [Math.min(...ys) * 0.95, Math.max(...ys) * 1.05];
   const px = (value: number) => LEFT + ((value - x0) / (x1 - x0 || 1)) * (W - LEFT - RIGHT);
   const py = (value: number) => H - BOTTOM - ((value - y0) / (y1 - y0 || 1)) * (H - TOP - BOTTOM);
-  const name = (index: number) => index === 0 ? "Chosen run" : `Run ${index + 1}`;
+  const name = (index: number) => runName(index, sizes);
+  const pointName = (index: number) => sizes?.[index] ? `${sizes[index]} GPT` : name(index);
   return <section className="edge-section" aria-labelledby="edge-size-heading">
     <h2 id="edge-size-heading">Size against quality</h2>
     <p>Losses measured on different <GlossaryTerm term="Context length">context lengths</GlossaryTerm> measure different things, so every run’s 32-bit model was also measured on the same {formatCount(comparison.windows.batches)} batches of {formatCount(comparison.windows.batch_size)} windows of {formatCount(comparison.windows.context)} tokens, from {comparison.windows.from}: {comparison.windows.label}. Each run’s own-window loss is beside it. Only the chosen run was timed.</p>
@@ -61,7 +70,10 @@ export function SizeAgainstQuality({ bench }: { bench: Bench }) {
           const index = comparison.runs.findIndex(run => run.run_id === point.run_id);
           return <g key={point.run_id}>
             <circle className="edge-scatter__point" cx={px(point.file_bytes)} cy={py(point.shared_windows_loss)} r={6} />
-            <text x={px(point.file_bytes) + 10} y={py(point.shared_windows_loss) - 8}>{name(index)}</text>
+            {/* A point in the right half is named to its left, so a long name ("Medium GPT") is not cut at the edge. */}
+            {px(point.file_bytes) > (LEFT + W - RIGHT) / 2
+              ? <text x={px(point.file_bytes) - 10} y={py(point.shared_windows_loss) - 8} textAnchor="end">{pointName(index)}</text>
+              : <text x={px(point.file_bytes) + 10} y={py(point.shared_windows_loss) - 8}>{pointName(index)}</text>}
           </g>;
         })}
       </svg>

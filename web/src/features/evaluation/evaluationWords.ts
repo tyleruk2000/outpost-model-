@@ -43,7 +43,7 @@ export const STATE_WORDS: Record<RunState, string> = {
  * (`server/modellab/evaluation/looks.py`, phase 5). It replaced phase 4's sentence saying the
  * count was the set's own.
  */
-export const LOOKS_FOLLOW_CASES = "The count follows each case’s question and expected answer, not the set: the same cases in another set, a case renamed or respaced, or this set made again after it was deleted, carry their count. Deleting a set, or every set, keeps it; only resetting the lab’s data removes it. A case whose question is reworded (beyond capitals and spacing) or whose expected answer is changed counts as another case, and starts at 0.";
+export const LOOKS_FOLLOW_CASES = "The count follows each case’s question, not its expected answer or the set: the same cases in another set, a case renamed or respaced, a case whose expected answer is corrected, or this set made again after it was deleted, carry their count. Deleting a set, or every set, keeps it; only resetting the lab’s data removes it. A case whose question is reworded (beyond capitals and spacing) still counts as another case, and starts at 0. Two held-out cases that ask the same question are one case in this count, and a look at both counts once.";
 
 const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${formatCount(n)} times`;
 

@@ -81,6 +81,10 @@ The ordinary program around a model in an agent. It sends the requests, reads th
 
 One program that every model call goes through on its way to the models, so that the calls can be logged, limited, answered from a cache, given time limits and sent to another model when one fails. Each calling program sends its request to the gateway's address instead of the model's. The lab's gateway is code in its own server, in front of the Ollama on this computer (`server/modellab/agents/gateway/`), on the Agents lab's tab A gateway; the lab's other screens call Ollama directly. Cloudflare's AI Gateway is a hosted one, whose documentation names "caching, rate limiting, as well as request retries, model fallback, and more" among its features (<https://developers.cloudflare.com/ai-gateway/>, read on 28 December 2026); LiteLLM's proxy is an open-source one. See [an AI gateway](concepts/an-ai-gateway.md).
 
+### Allowed set
+
+The tokens a grammar allows at one step of a forced reply: each token's text fed through the grammar's machine from its current state, less any the budget rule removes so the reply can still finish in the tokens left. Shown step by step on Inside a reply (`/inference`, section 9; `server/modellab/inference/constrained.py` `Constraint.allowed`). See also Constrained decoding.
+
 ### API token (Cloudflare API token)
 
 A secret from a person's Cloudflare account that lets a program act on that account, sent as a [bearer token](#bearer-token). Cloudflare's LoRA page (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "You will need a Cloudflare API Token with `Workers AI: Edit` permissions to make calls to our REST API". The lab never stores it: on Train → Run elsewhere it is typed for one action, sent only in the `Authorization` header, and dropped when the action ends; it is never written, logged or returned.
@@ -433,6 +437,10 @@ few cases and a pass rate near 0 or 1 the share is lower. It says nothing about 
 different kind of case. The lab shows an interval only from 5 cases or seeds, and never for the same
 request sent again. See [evaluation and experiments](real-world/evaluation.md).
 
+### Constrained decoding (grammar-constrained decoding, forced output)
+
+Before each draw, every token a grammar would not allow next is given a score of minus infinity, so its probability is exactly 0 and it can never be drawn; the model only chooses among what the grammar allows. A token limit can still cut a forced reply off before it is complete; the lesson's budget rule also takes away any token that would leave too few to finish, so there every forced reply fits the grammar, and can still be wrong. On Inside a reply (`/inference`, section 9) the grammar is the lesson's own pushdown machine (`server/modellab/inference/json_grammar.py`) and the mask is `server/modellab/inference/constrained.py`. See also Allowed set.
+
 ### Container
 
 A running application with its packaged files and dependencies in an isolated environment. Docker uses Linux containers here; on a Mac they run in a Linux virtual machine. The lab's data belongs in a persistent volume rather than the container's disposable files. See [Docker](docker.md).
@@ -576,6 +584,10 @@ Replay is safe only if the workflow's code, run again with the same inputs, asks
 `cuda` (an NVIDIA card); `auto` picks the best available. Explore and Chat always run on
 the CPU. See [the architecture](architecture.md).
 
+### Distinct-2
+
+The number of different pairs of neighbouring tokens in a set of replies, divided by the number of such pairs (pairs never span two replies): 1 when no pair repeats, near 0 when the replies keep saying the same thing. Counted in tokens, so it depends on the tokeniser. Measured on Inside a reply (`/inference`, section 8; `server/modellab/inference/sampling_lab.py` `distinct_2`).
+
 ### Diffusion model
 
 A generative model trained to reverse a noising process. Image and audio diffusion are not implemented by this text lab. See [the learning path](learning-path.md).
@@ -657,7 +669,8 @@ confirmed. Nothing in the lab or the browser can make it. See
 ### Entropy (attention entropy)
 
 How spread out a row of probabilities is: `-Σ p ln p`, in nats. 0 when all of it is on
-one entry; `ln n` when it is spread evenly over `n`. The timeline charts it for one
+one entry; `ln n` when it is spread evenly over `n`. Inside a reply (`/inference`,
+section 7) works it out for a next-token distribution after the sampling settings. The timeline charts it for one
 attention head's row, step by step. See [attention](concepts/attention.md).
 
 ### Environment variable
@@ -907,7 +920,7 @@ Whole documents kept out of the training set for evaluation. The same document, 
 
 ### Held-out cases
 
-The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the lab's count of looks at every held-out case it covers. That count follows each case's question and expected answer (ignoring capitals, spacing and characters that print nothing) across every set, so a copied set, a renamed case or a set made again after deletion carries it; only resetting the lab's data removes it. It is shown wherever the held-out cases are, with how many of them a tuning run has also scored, in any set, kept or deleted. A question reworded, or an expected answer changed, makes another case. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
+The cases of a test set kept for one look at the end, after a prompt or model has been chosen on the tuning cases. In the Evaluation lab (Build with models → Evaluation lab) only one setting can be scored on them, their outcomes are shown only through the counted look, and each look adds one to the lab's count of looks at every held-out case it covers. That count follows each case's question (ignoring capitals, spacing and characters that print nothing) across every set, so a copied set, a renamed case, a corrected expected answer or a set made again after deletion carries it; only resetting the lab's data removes it. It is shown wherever the held-out cases are, with how many of them a tuning run has also scored, in any set, kept or deleted. A question reworded makes another case; a corrected expected answer does not, and two held-out cases that ask the same question are one case in the count. After the first look, a choice made from them makes them tuning cases. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Hexadecimal (hex)
 
@@ -1711,6 +1724,10 @@ A model that predicts a numerical value rather than a category or a generated to
 
 A nonlinear activation function that returns its input when positive and zero otherwise. It is another real activation choice; this lab's GPT and checkpoint lesson use GELU. See [neurons](concepts/neurons.md).
 
+### Repeated 4-gram share
+
+Of a reply's runs of four tokens, the share equal to a run that started earlier in the same reply: 0 when nothing repeats. Counted in tokens, not words, so a character model's and a byte-pair model's numbers mean different things. Measured on Inside a reply (`/inference`, section 8; `server/modellab/inference/sampling_lab.py` `repeated_4gram_share`).
+
 ### Reply budget (maximum new tokens)
 
 The most new tokens a single reply may write. Chat can end sooner at a newline,
@@ -1936,6 +1953,10 @@ Reading back an export can preserve existing splits.
 ### Standard error
 
 How much a figure such as a pass rate would typically move if the experiment were repeated, on the scale of the figure itself. The evaluation lesson's report works it out for the cases as they are, with unlimited seeds and with twice the cases, from its split of run-to-run and case-to-case variation. See [evaluation and experiments](real-world/evaluation.md).
+
+### Static batching
+
+Several prompts run through the model as one batch from the first token to the last: every reply starts together, and a finished reply's row keeps being computed until the longest reply ends. Prompts of different lengths are padded. Measured on Inside a reply (`/inference`, section 6; `server/modellab/inference/batched.py` `write_together`). See also Continuous batching.
 
 ### Statistical power
 
@@ -2224,6 +2245,10 @@ becomes 0. A `k` of 0 keeps them all (`server/modellab/model/sampling.py` `adjus
 [sampling](concepts/sampling.md). Source: Hugging Face Transformers, `GenerationConfig`
 (<https://huggingface.co/docs/transformers/main_classes/text_generation>, read 18 December 2026), `top_k`:
 "The number of highest probability vocabulary tokens to keep for top-k-filtering."
+
+### Top-p (nucleus sampling)
+
+Keep the smallest set of likeliest tokens whose probabilities add up to at least `p`, give the rest probability 0, and scale the kept ones back up to sum to 1; `p` = 1 keeps every token. In the lab only Inside a reply has it (`/inference`, sections 7 and 8), applied after top-k and temperature (`server/modellab/inference/sampling_lab.py` `top_p`).
 
 ### Total effect
 
@@ -3041,7 +3066,9 @@ search representation. Padding remains masked. See [passage encoding](embedding-
 Extra slots that make different-length inputs fit in a rectangular batch.
 The scratch encoder uses a separate padding ID and a mask so these slots do not
 contribute content to attention or pooling. An unknown text character is still
-content. See [passage encoding](embedding-training.md).
+content. See [passage encoding](embedding-training.md). A generation batch on Inside a
+reply (`/inference`, section 6) pads prompts on the left and hides the pad positions'
+keys from every query with a key mask (`server/modellab/inference/batched.py`).
 
 ### Mean pooling
 
@@ -3896,3 +3923,55 @@ address on the other one. `ssh -N -L 127.0.0.1:8322:127.0.0.1:8321 name@lab-mach
 `http://127.0.0.1:8322` on your computer lead to port 8321 on the lab machine. See [using
 an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel) and [encrypting fleet
 traffic](concepts/a-fleet-of-machines.md#encrypt-the-traffic-with-an-ssh-tunnel).
+
+### Distillation (knowledge distillation)
+
+Training a small model, the student, on what a larger model, the teacher, writes or labels, so the small one does a narrow job the large one can do. In the distillation lesson (Build with models → Teach a small model) the teacher in this computer's Ollama writes and labels search queries for an offline emergency library, and the lab's own GPT is trained on them from nothing. Recorded on 28 December 2026 with qwen3:1.7b, the student did not keep the teacher's skill on queries the teacher had not written: right on 61, 66 and 74 of 210 over three seeds, against 175 for the teacher and 93 for a keyword rule.
+
+### Teacher model
+
+In distillation, the model whose labels or probabilities the student is trained on. In the distillation lesson it is a model in this computer's Ollama (qwen3:1.7b by default); it writes the synthetic queries and labels each one again.
+
+### Student model
+
+In distillation, the smaller model trained on the teacher's labels or probabilities. In the distillation lesson it is the lab's own GPT, trained from nothing on the teacher's labelled lines, beside a word counter trained on the same lines.
+
+### Synthetic data
+
+Training data written by a model rather than collected. In the distillation lesson the teacher writes search queries for each label in several styles (`server/modellab/distil/topics.py`); code then cleans them and the teacher labels each kept line again.
+
+### Label guide
+
+The short description of each label sent with every labelling call in the distillation lesson, so the teacher, the keyword rule and the authored queries use the labels in the same sense (`server/modellab/distil/task.py`).
+
+### Keyword rule
+
+A classifier with no training: each label has a list of words taken from its line of the label guide, and a query takes the label whose words it contains most often, or other when none match or two tie (`server/modellab/distil/rule.py`). In the distillation lesson it is the baseline the teacher must beat before distilling it is worth anything.
+
+### Word counter (naive Bayes)
+
+A classifier that counts how often each word occurs under each label in the training lines and gives a new query the label whose counts make its words likeliest, as if the words were independent (`server/modellab/distil/counts.py`). In the distillation lesson it is trained on the same teacher-labelled lines as the GPT student.
+
+### Hard labels (hard targets)
+
+Training targets that are one label each: the teacher's single answer for a line. The student's loss compares its scores with that one label.
+
+### Soft targets (teacher probabilities)
+
+Training targets that are the teacher's probabilities over all the labels for a line, read from the log-probabilities Ollama reports for its answer, rather than its one answer (`server/modellab/distil/teacher.py`). In the distillation lesson soft against hard was measured on one seed, and the two could not be told apart.
+
+### Teacher-written test (held-back teacher lines)
+
+The tenth of a synthetic set held back from training in the distillation lesson and graded against the teacher's own labels. Its lines come from the same writer as the training lines. In the lesson's recorded run the GPT student did much better on it (75 to 79 of 117) than on the authored test queries (61 to 74 of 210), and 28 per cent of the test queries' words never occur in the training lines, against 4.6 per cent of the held-back lines' words.
+
+### Test-set protection (protect step)
+
+The cleaning step in the distillation lesson that removes any teacher-written line close to a held-back query (development, test or outside the task), by shared three-letter pieces or shared words, before the teacher labels it again (`server/modellab/distil/funnel.py`). It compares letters and words, not meanings, so a line that says the same thing in other words gets through. See [leak](#leak-test-set-contamination).
+
+### Data coverage
+
+How much of the language a task needs appears in its training data: in the distillation lesson, the lengths of the kept lines, their commonest words for each label, and how many of the test queries' words occur anywhere in them.
+
+### Copied mistakes
+
+The cases a teacher got wrong where the student gives the same wrong label. In the distillation lesson they are counted against what an even spread of wrong answers would give, which is worked out, not measured.

@@ -106,6 +106,13 @@ def _delete(state, item_id: str, items: list[Item]) -> dict:
     if item_id == "replies":
         lab.replies.clear()
         return {"replies_removed": "all"}
+    for item in items:  # a version 1 count of its cases moved to their questions first (`LookLedger.carry`)
+        if item.kind == "evaluation set":
+            try:
+                cases = lab.sets.get(item.id)["cases"]
+            except LabError:  # a set that cannot be read: its cases are not known
+                cases = []
+            lab.sets.carry(cases)
     keys = [item.id for item in items if item.kind == "saved evaluation reply"]
     removed = lab.replies.delete(keys)
     remove(state.data_dir, [item for item in items if item.kind != "saved evaluation reply"])

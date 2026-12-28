@@ -1,0 +1,46 @@
+/* Teach a small model (/distil): colour, type and spacing tokens only (app/tokens.css). */
+.dl, .dl-stack, .dl-section, .dl-part, .dl-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
+:is(.dl, .dl-stack, .dl-section, .dl-part, .dl-detail) > * { min-inline-size: 0; }
+.dl-section { padding-block: var(--space-4); }
+.dl-part { padding-block-start: var(--space-4); border-block-start: var(--line-width) solid var(--line-1); }
+/* The screen's own text only: the shared charts and the flow (each a figure) keep their own layout. */
+.dl :is(h2, h3, h4, p, ul, ol, dl):not(figure *) { margin: 0; }
+.dl :where(p, li, dd):not(figure *) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.dl :is(ul, ol):not(figure *) { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.dl-sections { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dl-sections .button { white-space: normal; text-align: start; }
+
+.dl-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); min-inline-size: 0; }
+.dl label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.dl label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.dl label textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
+.dl-wide { grid-column: 1 / -1; }
+.dl label.dl-check { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-1); font-size: var(--text-md); font-weight: var(--weight-regular); min-block-size: var(--target-min); }
+.dl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dl-caption { font-size: var(--text-sm); color: var(--ink-2); }
+.dl-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
+.dl-lead { padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-raised); display: grid; gap: var(--space-3); }
+.dl-recorded-tag { font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
+.dl-num { font-variant-numeric: tabular-nums; }
+.dl-quote { margin: 0; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A disclosure keeps its marker (display: list-item), so it reads as one that opens. */
+.dl-details > summary { cursor: pointer; font-size: var(--text-sm); color: var(--ink-2); padding-block: var(--space-2); }
+.dl-details[open] > summary { margin-block-end: var(--space-3); }
+.dl-defs { display: grid; gap: var(--space-3); }
+.dl-defs dt { font-weight: var(--weight-medium); }
+.dl-defs dd { margin: 0; }
+.dl-refusal { padding: var(--space-3); border-inline-start: var(--space-1) solid var(--status-danger); background: var(--status-danger-wash); color: var(--status-danger-ink); border-radius: var(--radius-sm); display: grid; gap: var(--space-2); }
+.dl-refusal:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+.dl-refusal code { overflow-wrap: anywhere; }
+.dl-warn { padding: var(--space-3); border-inline-start: var(--space-1) solid var(--status-warn); background: var(--status-warn-wash); color: var(--status-warn-ink); border-radius: var(--radius-sm); }
+.dl-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+.dl-status:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+.dl-status progress { inline-size: min(100%, 16rem); }
+/* Long words wrap only when they must; the table scrolls in its own box rather than split "chosen". */
+.dl table td, .dl table th { overflow-wrap: break-word; }
+.dl-list { display: grid; gap: var(--space-3); padding: 0; margin: 0; list-style: none; }
+.dl ul.dl-list { padding-inline-start: 0; }
+.dl-item { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); display: grid; gap: var(--space-2); min-inline-size: 0; }
+.dl-heading:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
+/* A source line names files: it breaks anywhere rather than push the page wider. */
+.dl .interval-chart__source, .dl-details { overflow-wrap: anywhere; min-inline-size: 0; max-inline-size: 100%; }

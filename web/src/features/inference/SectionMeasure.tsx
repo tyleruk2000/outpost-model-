@@ -132,6 +132,9 @@ function MeasureButton({ section, disabled, onPress }: { section: JobSection; di
   if (section === 2) return <Explained action="inference.measure.section_2">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 2</button>}</Explained>;
   if (section === 3) return <Explained action="inference.measure.section_3">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 3</button>}</Explained>;
   if (section === 5) return <Explained action="inference.measure.section_5">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 5</button>}</Explained>;
+  if (section === 6) return <Explained action="inference.measure.section_6">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 6</button>}</Explained>;
+  if (section === 8) return <Explained action="inference.measure.section_8">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 8</button>}</Explained>;
+  if (section === 9) return <Explained action="inference.measure.section_9">{control => <button {...control} type="button" className="button button--primary" disabled={disabled} onClick={onPress}>Measure section 9</button>}</Explained>;
   return null;
 }
 
@@ -141,6 +144,9 @@ function RecordPicker({ section, value, onChange, options }: { section: JobSecti
   if (section === 2) return <Explained id="inference.record.section_2">{control => <label className="inside-wide">Measurement of section 2 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
   if (section === 3) return <Explained id="inference.record.section_3">{control => <label className="inside-wide">Measurement of section 3 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
   if (section === 5) return <Explained id="inference.record.section_5">{control => <label className="inside-wide">Measurement of section 5 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
+  if (section === 6) return <Explained id="inference.record.section_6">{control => <label className="inside-wide">Measurement of section 6 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
+  if (section === 8) return <Explained id="inference.record.section_8">{control => <label className="inside-wide">Measurement of section 8 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
+  if (section === 9) return <Explained id="inference.record.section_9">{control => <label className="inside-wide">Measurement of section 9 shown<select {...control} value={value} onChange={pick}>{options}</select></label>}</Explained>;
   return null;
 }
 /** Whether a record was made with other choices than those on the screen now, in words, or null. */

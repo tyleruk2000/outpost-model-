@@ -123,8 +123,8 @@ describe("Layout", () => {
     expect(within(nav).getAllByRole("list").map(list => list.getAttribute("aria-labelledby"))).toEqual(
       ["nav-group-start", "nav-group-make", "nav-group-closer", "nav-group-build", "nav-group-practise", "nav-group-lab"]);
     expect(within(nav).getByRole("list", { name: "Make a model, step by step" }).tagName).toBe("OL");
-    expect(links.map((link) => link.textContent)).toEqual(["Start here", "Courses", "Learning path", "Tiny laboratory", "Guides", "1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "6Chat", "Model microscope", "Swap one activation", "Inside a reply", "N-gram lab", "Classic models", "Model tree", "Evaluation lab", "Use a model from the Hub", "Embeddings", "Knowledge-base lab", "Agents lab", "Speed, size and quality", "Outpost recorder", "Coding laboratory", "Map", "Resources", "Downloads and tasks", "Storage", "Machines", "Settings"]);
-    for (const [name, path] of [["Start here", "/start"], ["Courses", "/courses"], ["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train/lesson"], ["Runs", "/runs"], ["Explore", "/explore"], ["Model microscope", "/microscope"], ["Swap one activation", "/intervene"], ["Inside a reply", "/inference"], ["Chat", "/chat"], ["N-gram lab", "/ngram"], ["Classic models", "/classic"], ["Model tree", "/model-tree"], ["Evaluation lab", "/evaluation"], ["Use a model from the Hub", "/hub-model"], ["Embeddings", "/embeddings"], ["Knowledge-base lab", "/knowledge"], ["Agents lab", "/agents"], ["Speed, size and quality", "/edge"], ["Learning path", "/learn"], ["Tiny laboratory", "/tiny-laboratory"], ["Coding laboratory", "/coding-laboratory"], ["Guides", "/guides"], ["Outpost recorder", "/recorder"], ["Downloads and tasks", "/downloads"], ["Storage", "/storage"], ["Machines", "/machines"], ["Map", "/map"], ["Resources", "/resources"], ["Settings", "/settings"]] as const) {
+    expect(links.map((link) => link.textContent)).toEqual(["Start here", "Courses", "Learning path", "Tiny laboratory", "Guides", "1Datasets", "2Tokenisers", "3Train", "4Runs", "5Explore", "6Chat", "Model microscope", "Swap one activation", "Inside a reply", "N-gram lab", "Classic models", "Model tree", "Evaluation lab", "Teach a small model", "Use a model from the Hub", "Embeddings", "Knowledge-base lab", "Agents lab", "Speed, size and quality", "Outpost recorder", "Coding laboratory", "Map", "Resources", "Downloads and tasks", "Storage", "Machines", "Settings"]);
+    for (const [name, path] of [["Start here", "/start"], ["Courses", "/courses"], ["Datasets", "/datasets"], ["Tokenisers", "/tokenisers"], ["Train", "/train/lesson"], ["Runs", "/runs"], ["Explore", "/explore"], ["Model microscope", "/microscope"], ["Swap one activation", "/intervene"], ["Inside a reply", "/inference"], ["Chat", "/chat"], ["N-gram lab", "/ngram"], ["Classic models", "/classic"], ["Model tree", "/model-tree"], ["Evaluation lab", "/evaluation"], ["Teach a small model", "/distil"], ["Use a model from the Hub", "/hub-model"], ["Embeddings", "/embeddings"], ["Knowledge-base lab", "/knowledge"], ["Agents lab", "/agents"], ["Speed, size and quality", "/edge"], ["Learning path", "/learn"], ["Tiny laboratory", "/tiny-laboratory"], ["Coding laboratory", "/coding-laboratory"], ["Guides", "/guides"], ["Outpost recorder", "/recorder"], ["Downloads and tasks", "/downloads"], ["Storage", "/storage"], ["Machines", "/machines"], ["Map", "/map"], ["Resources", "/resources"], ["Settings", "/settings"]] as const) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", path);
     }
     expect(within(nav).getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");
@@ -244,6 +244,32 @@ describe("Layout", () => {
     const css = readFileSync("src/app/Layout.css", "utf8");
     expect(css).toMatch(/\.shell__status\[data-open="false"\] \.header-item/);
     expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
+  });
+
+  it("shuts the Device fold with Escape from its button as from inside it, and keeps a server not answering in view on a wide window with large text", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/learn" },
+    );
+    await screen.findByText("mps");
+    const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "Computer and device" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+    // Review of lab-97v: the wide window's fold at large text hid the whole fold, the device
+    // badge's "Server not answering" with it; it hides the fold only when it holds no warning.
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.shell__fold:not\(:has\(\.shell__warning\)\)/);
+    expect(css).not.toMatch(/\.shell__status\[data-open="false"\] \.shell__fold \{/);
   });
 
   it("closes the phone's Device fold when the person moves to another screen, as the menu does", async () => {

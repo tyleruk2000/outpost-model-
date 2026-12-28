@@ -258,7 +258,7 @@ export interface RunInReport extends Omit<RunSummary, "state"> {
 
 /**
  * How often a set's held-out cases have been looked at anywhere in this lab (`views.lab_looks`):
- * the count follows each case's question and expected answer across every set, kept or deleted.
+ * the count follows each case's question across every set, kept or deleted.
  * `tuning_elsewhere` counts those cases that are tuning cases of another set kept now, or were in
  * a tuning run's plan anywhere in the lab (remembered after that set is deleted). When the
  * count cannot be read, `error` comes instead of the figures (never a 0).
