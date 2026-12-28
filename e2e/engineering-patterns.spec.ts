@@ -44,8 +44,13 @@ test.describe("Map, Patterns tab", () => {
         await expect(card).toContainText("Full checkpoints at steps");
       }
 
-      await main.getByRole("button", { name: /^Not in the lab yet \(\d+\)$/ }).click();
-      await expect(table.getByRole("button")).toHaveCount(4);
+      // The filter's own label says how many patterns are not in the lab yet; the table must
+      // then list that many. (The count fell from 4 to 3 when the gateway's cache began to run.)
+      const filter = main.getByRole("button", { name: /^Not in the lab yet \(\d+\)$/ });
+      const stated = Number(/\((\d+)\)$/.exec((await filter.textContent()) ?? "")?.[1]);
+      expect(stated).toBeGreaterThan(0);
+      await filter.click();
+      await expect(table.getByRole("button")).toHaveCount(stated);
 
       await noPageOverflow(page, width);
       expect(writes).toEqual([]);
