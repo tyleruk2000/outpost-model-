@@ -140,8 +140,13 @@
 
 .chart__legend-item {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
+  /* A long series name at twice the text size wraps inside the caption rather than past it. */
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .chart__legend-item .num {
