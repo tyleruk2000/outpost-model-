@@ -72,7 +72,7 @@ function reasonClause(reason: RateReason, of: string): string {
  * server, so an interval sent with too few units, or for the same request repeated,
  * is not shown. With `interval`, its ends are the server's; without, they are `wilson`'s.
  */
-export function passRateWords(right: number, total: number, unit: Unit, of: string, interval?: SentInterval): PassRateWords {
+export function passRateWords(right: number, total: number, unit: Unit, of: string, interval?: SentInterval, { brief = false }: Brief = {}): PassRateWords {
   let found;
   try {
     found = rate(right, total, unit);
@@ -86,12 +86,37 @@ export function passRateWords(right: number, total: number, unit: Unit, of: stri
   const low = interval ? interval.low : (found.low as number);
   const high = interval ? interval.high : (found.high as number);
   const name = interval && interval.method !== "wilson" ? `95% interval, ${interval.method},` : "95% interval";
-  return { count, interval: { name, range: `${formatRate(low)} to ${formatRate(high)}, ${covers(unit, of)}` }, after: null };
+  const range = `${formatRate(low)} to ${formatRate(high)}`;
+  return { count, interval: { name, range: brief ? range : `${range}, ${covers(unit, of)}` }, after: null };
+}
+
+/** A row of a table whose note (`intervalNote`) says once what every interval covers: the range without it. */
+export interface Brief {
+  brief?: boolean;
+}
+
+/**
+ * Said once under a table whose rows are brief: what each interval in it covers, and the rule
+ * for when none is shown. Not for intervals the server sent with a method other than Wilson.
+ */
+export function intervalNote(unit: Unit, of: string): string {
+  if (unit === "same-request") return "No interval is shown: these are the same request repeated, and nothing says what an interval over its repeats would cover.";
+  const rule = `No interval is shown below ${MIN_N} ${plural(of, MIN_N)}, or for the same request repeated.`;
+  if (unit === "seeds") return `Each 95% interval (Wilson) is for this task at these settings, over runs with different seeds; it says nothing about other tasks. ${rule}`;
+  return `Each 95% interval (Wilson) is for ${plural(of, 2)} drawn the same way; it says nothing about ${plural(of, 2)} of another kind or another training run. ${rule}`;
+}
+
+/**
+ * The unit of a group of runs of one task, from the seeds they sent: seeds when every run sent a
+ * different seed; otherwise some are the same request repeated, and no interval may be drawn.
+ */
+export function unitOf(seeds: readonly number[]): Unit {
+  return new Set(seeds).size === seeds.length ? "seeds" : "same-request";
 }
 
 /** The same words as one line of text: "21 of 40 cases (95% interval 0.37 to 0.67, for cases drawn the same way)". */
-export function passRateText(right: number, total: number, unit: Unit, of: string, interval?: SentInterval): string {
-  const words = passRateWords(right, total, unit, of, interval);
+export function passRateText(right: number, total: number, unit: Unit, of: string, interval?: SentInterval, brief: Brief = {}): string {
+  const words = passRateWords(right, total, unit, of, interval, brief);
   if (words.interval) return `${words.count} (${words.interval.name} ${words.interval.range})`;
   return `${words.count}${afterCount(words)}`;
 }

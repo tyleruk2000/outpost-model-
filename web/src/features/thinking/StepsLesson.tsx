@@ -13,6 +13,9 @@ import { formatCount, formatDate, formatLearningRate } from "../../components/fo
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { countNumber } from "../../components/partNumbers";
 import { LineChart } from "../../components/LineChart";
+import { PassRate } from "../../components/PassRate";
+import { rate } from "../../components/passRateStats";
+import { formatRate, intervalNote } from "../../components/passRateWords";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
@@ -192,9 +195,51 @@ function Result({ record, recorded }: { record: StepsRecord; recorded: boolean }
       label: FORM_TITLE[form], value: pct(summary[form].mean),
       detail: `of ${formatCount(checked)} held-back sums right (${range(form)}); it read ${formatCount(seen(form)?.problems_seen ?? 0)} problems in training`,
     }))} />
+    <PerSeed record={record} />
     <Curve record={record} />
     <WhatItWrote record={record} />
     <StepsCheck record={record} />
+  </div>;
+}
+
+/** What one unit of these pass rates is. */
+const PROBLEM = "problem";
+
+/**
+ * Where a seed's count lies outside another seed's interval for the same form, in words: the
+ * interval is over the held-back problems for one trained model, and says nothing about
+ * another training run. Null when no count of one form lies outside another's interval.
+ */
+export function outsideSentence(arms: readonly Arm[], form: Form): string | null {
+  const mine = arms.filter(arm => arm.form === form);
+  for (const arm of mine) {
+    const found = rate(arm.final.right, arm.final.checked, "cases");
+    if (!found.shown) continue;
+    const share = (other: Arm) => other.final.right / other.final.checked;
+    const outside = mine.filter(other => other !== arm && (share(other) < found.low! || share(other) > found.high!));
+    if (!outside.length) continue;
+    const seeds = outside.map(other => `seed ${other.seed} (${formatCount(other.final.right)})`);
+    return `${FORM_TITLE[form]}: seed ${arm.seed} was right on ${formatCount(arm.final.right)} of ${formatCount(arm.final.checked)}, 95% interval ${formatRate(found.low!)} to ${formatRate(found.high!)}, and ${seeds.join(" and ")} ${outside.length === 1 ? "lies" : "lie"} outside it: an interval over these problems says nothing about another training run.`;
+  }
+  return null;
+}
+
+/** Each trained model's count on the held-back problems with its interval, one row per form and seed. */
+function PerSeed({ record }: { record: StepsRecord }) {
+  const outside = FORMS.map(form => outsideSentence(record.arms, form)).filter((line): line is string => line !== null);
+  return <div>
+    <TableScroll label="Right on the held-back problems, for each form and seed">
+      <table className="data-table teaching-table">
+        <caption>Right on the held-back problems, for each way of writing the text and each training seed</caption>
+        <thead><tr><th scope="col">Way of writing</th><th scope="col">Seed</th><th scope="col">Right</th></tr></thead>
+        <tbody>{FORMS.flatMap(form => record.arms.filter(arm => arm.form === form).map(arm => <tr key={`${form}-${arm.seed}`}>
+          <th scope="row">{FORM_TITLE[form]}</th><td className="data-table__num">{arm.seed}</td>
+          <td><PassRate right={arm.final.right} total={arm.final.checked} unit="cases" of={PROBLEM} brief /></td>
+        </tr>))}</tbody>
+      </table>
+    </TableScroll>
+    <p className="section__note">{intervalNote("cases", PROBLEM)} Each row is one trained model: its interval is over the problems, not over seeds.</p>
+    {outside.map(line => <p key={line} className="section__note">{line}</p>)}
   </div>;
 }
 
