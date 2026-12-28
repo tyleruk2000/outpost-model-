@@ -167,6 +167,17 @@ export interface CopyingRun {
   lines: number;
   dataset_id: string | null;
   suggested_steps: number;
+  suggested_learning_rate: number;
+  /** What the run itself was trained with, from its own record. */
+  trained_with: { steps: number | null; learning_rate: number | null; seed: number | null };
+  tries: CopyingTries;
+  stuck_loss: number;
+}
+
+/** The lab's own tries of the copying task through Train (`copying.TRIES`): runs that learnt to copy of runs tried. */
+export interface CopyingTries {
+  suggested: { learnt: number; runs: number };
+  default_learning_rate: { learning_rate: number; learnt: number; runs: number } | null;
 }
 
 export interface WrittenPairText {
@@ -198,6 +209,9 @@ export interface CopyingDataset {
   vocab_size: number;
   made: boolean;
   steps: number;
+  learning_rate: number;
+  tries: CopyingTries;
+  stuck_loss: number;
 }
 
 /** One averaged map: each cell's mean, 10th and 90th percentile over the usable written pairs; null under the minimum. */
@@ -369,8 +383,9 @@ export function makeCopyingDataset(form: CopyingRun["form"], seed: number): Prom
 }
 
 /** Train's form, filled in from the address (`TrainForm.tsx` reads every field it names). */
-export function trainAddress(made: Pick<CopyingDataset, "dataset_id" | "tokeniser_id" | "steps" | "seed">): string {
-  const params = new URLSearchParams({ dataset_id: made.dataset_id, tokeniser_id: made.tokeniser_id, steps: String(made.steps), seed: String(made.seed) });
+export function trainAddress(made: Pick<CopyingDataset, "dataset_id" | "tokeniser_id" | "steps" | "learning_rate" | "seed">): string {
+  const params = new URLSearchParams({ dataset_id: made.dataset_id, tokeniser_id: made.tokeniser_id, steps: String(made.steps),
+    learning_rate: String(made.learning_rate), seed: String(made.seed) });
   return `/train?${params.toString()}`;
 }
 

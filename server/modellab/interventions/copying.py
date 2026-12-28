@@ -10,15 +10,18 @@ The letters of one line are all different (drawn without replacement), so "the l
 after this one" is never ambiguous. A person makes the dataset on "Swap one activation"
 (`POST /api/interventions/copying-dataset`) and trains it through Train like any run.
 
-The **written pairs** are the same in both forms: a clean prompt of 8 different letters,
-the bar and the first 3 letters again (12 characters, 12 tokens with a character
-tokeniser), and a corrupted prompt with the fourth letter (position 3) changed to a
-letter not in the line. The answers are the two fourth letters: what a model that copies
+The **written pairs** are the same in both forms: a clean prompt of a newline, 8 different
+letters, the bar and the first 3 letters again (13 characters, 13 tokens with a character
+tokeniser), and a corrupted prompt with the fourth letter (position 4) changed to a letter
+not in the line. The newline is there because every line of the text the model trained on
+follows one: without it, a run that had learnt to copy (fixed form, seed 2, 2,000 updates at
+0.001) named the clean answer after 3 of 50 written pairs, and after all 50 with it (review of
+phase 4, 28 December 2026). The answers are the two fourth letters: what a model that copies
 writes next. Because every pair has the same shape, a position means the same thing in
 every pair, which is what lets a probe be trained across pairs.
 
 The **linear probe** is a multinomial logistic regression trained to name the letter at
-position 3 from one site's activations of the clean prompts. High accuracy on pairs it
+position 4 (the fourth letter) from one site's activations of the clean prompts. High accuracy on pairs it
 was not trained on shows the letter can be read there by a straight cut through the
 vectors; it does not show the model uses it there. Beside it, the same probe trained on
 shuffled labels (the control) shows what a probe of this size reads from nothing.
@@ -40,15 +43,30 @@ BAR = "|"
 LINES = 20_000
 FIXED_LETTERS = 8
 VARYING_LETTERS = (4, 12)
-# Steps suggested for Train, from the design's probes on Tiny (28 December 2026): 2,000
-# updates copied 1,400 of 1,400 held-back letters on the fixed form, but only 667 of
-# 1,400 on the varying form, which needed 6,000.
-SUGGESTED_STEPS = {"fixed": 2_000, "varying": 6_000}
+# What Train's link fills in besides the dataset, tokeniser and seed: the Tiny preset's other
+# defaults, with these updates and learning rate. Measured through Train on the CPU by the
+# phase 4 review (28 December 2026; the design's "Review of phase 4" has every run): with
+# Train's default learning rate of 0.003, 2,000 updates of the fixed form learnt to copy in 4
+# of 9 different runs (the rest stayed at a validation loss of about 2.94, passing none of the 50
+# written pairs); at 0.001, in every run tried (`TRIES`).
+SUGGESTED = {"fixed": {"steps": 2_000, "learning_rate": 0.001},
+             "varying": {"steps": 6_000, "learning_rate": 0.001}}
+SUGGESTED_STEPS = {form: settings["steps"] for form, settings in SUGGESTED.items()}
+# The lab's own tries of the suggested settings, and of Train's default learning rate, that the
+# page reports: runs that learnt to copy (at least 45 of the 50 written pairs usable) of runs tried.
+TRIES = {
+    "fixed": {"suggested": {"learnt": 0, "runs": 0},
+              "default_learning_rate": {"learning_rate": 0.003, "learnt": 4, "runs": 9}},
+    "varying": {"suggested": {"learnt": 0, "runs": 0}, "default_learning_rate": None},
+}
+STUCK_LOSS = 2.94  # the validation loss a fixed-form run that did not learn stayed at, in those tries
 
 PAIR_LETTERS = 8
 COPIED = 3  # letters of the copy already written in a pair's prompt
-CHANGED = 3  # the position a written pair changes: its fourth letter
-PROMPT_LENGTH = PAIR_LETTERS + 1 + COPIED
+LEAD = "\n"  # a written prompt starts a line, as every line of the text does after the first
+CHANGED_LETTER = 3  # the letter a written pair changes: its fourth
+CHANGED = len(LEAD) + CHANGED_LETTER  # that letter's position in the prompt
+PROMPT_LENGTH = len(LEAD) + PAIR_LETTERS + 1 + COPIED
 
 CHECK_SEED = 0  # "Check a pair the lab writes": the first pair of this seed
 AVERAGE_SEED, AVERAGE_PAIRS = 1, 50
@@ -118,13 +136,13 @@ def _pairs(rng: random.Random, count: int, exclude: set[str]) -> list[WrittenPai
         letters = rng.sample(LETTERS, PAIR_LETTERS + 1)
         first, other = letters[:PAIR_LETTERS], letters[PAIR_LETTERS]
         changed = [*first]
-        changed[CHANGED] = other
-        clean = "".join(first) + BAR + "".join(first[:COPIED])
-        corrupted = "".join(changed) + BAR + "".join(changed[:COPIED])
+        changed[CHANGED_LETTER] = other
+        clean = LEAD + "".join(first) + BAR + "".join(first[:COPIED])
+        corrupted = LEAD + "".join(changed) + BAR + "".join(changed[:COPIED])
         if clean in exclude or corrupted in exclude:
             continue
         exclude.update((clean, corrupted))
-        found.append(WrittenPair(clean, corrupted, first[CHANGED], other))
+        found.append(WrittenPair(clean, corrupted, first[CHANGED_LETTER], other))
     return found
 
 
@@ -191,10 +209,10 @@ def probe_accuracy(train_x: Tensor, train_y: Tensor, test_x: Tensor, test_y: Ten
 
 
 def letter_ids(tokeniser) -> dict[str, int] | None:
-    """Each letter's and the bar's one token id in `tokeniser`, or None if any is not one known token."""
+    """Each letter's, the bar's and the newline's one token id in `tokeniser`, or None if any is not one known token."""
     unknown = getattr(tokeniser, "unknown_id", None)
     found = {}
-    for character in LETTERS + BAR:
+    for character in LETTERS + BAR + LEAD:
         ids = tokeniser.encode(character)
         if len(ids) != 1 or ids[0] == unknown:
             return None
@@ -275,7 +293,10 @@ def provenance(config: dict) -> dict | None:
     if lines != LINES or _split_sha256(form, seed, lines) != recorded:
         return None
     return {"form": form, "seed": seed, "lines": lines, "dataset_id": trained.get("dataset_id"),
-            "suggested_steps": SUGGESTED_STEPS[form]}
+            "suggested_steps": SUGGESTED_STEPS[form], "suggested_learning_rate": SUGGESTED[form]["learning_rate"],
+            "trained_with": {"steps": config.get("steps"), "learning_rate": config.get("learning_rate"),
+                             "seed": config.get("seed")},
+            "tries": TRIES[form], "stuck_loss": STUCK_LOSS}
 
 
 def check_pair() -> dict:
@@ -317,4 +338,5 @@ def make_dataset(data_dir, bus, form: str, seed: int) -> dict:
         tokeniser = create_tokeniser(data_dir, bus, dataset.id, "char", None)
     return {"form": form, "seed": seed, "lines": LINES, "bytes": len(text.encode()), "title": title,
             "dataset_id": dataset.id, "tokeniser_id": tokeniser.id, "vocab_size": tokeniser.vocab_size,
-            "made": made, "steps": SUGGESTED_STEPS[form]}
+            "made": made, "steps": SUGGESTED_STEPS[form], "learning_rate": SUGGESTED[form]["learning_rate"],
+            "tries": TRIES[form], "stuck_loss": STUCK_LOSS}

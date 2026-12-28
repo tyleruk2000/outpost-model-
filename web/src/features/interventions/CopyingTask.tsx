@@ -20,7 +20,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
   averageMovedSentence, averageWhereSentence, controlSentence, countSentence, LINEARLY_READABLE, placeName, readsButNotNeeded,
-  readsSentence, readsWhereSentence,
+  notLearntSentence, readsSentence, readsWhereSentence, triesSentence,
 } from "./copyingWords";
 import {
   copyingQuery, hasAverage, isFinished, makeCopyingDataset, overviewQuery, trainAddress,
@@ -60,7 +60,8 @@ function MakeDataset() {
     {make.isError && <ErrorState error={make.error} retry={() => make.mutate()} />}
     {made && <div role="status" tabIndex={-1} ref={line} className="intervene-part">
       <p>{made.made ? "Made" : "Found again, already made with the same text:"} the dataset “{made.title}”, {formatBytes(made.bytes)}, with a character tokeniser of {made.vocab_size} tokens fitted on it. The last 10% of the text is held back for validation.</p>
-      <p><Link className="button button--primary" to={trainAddress(made)}>Train on it</Link> <span className="intervene-caption">Opens Train with this dataset and tokeniser, seed {made.seed} and {formatCount(made.steps)} updates filled in; every other setting starts at Train’s default. The {formatCount(made.steps)} is the lesson’s suggestion for this form.</span></p>
+      <p><Link className="button button--primary" to={trainAddress(made)}>Train on it</Link> <span className="intervene-caption">Opens Train with this dataset and tokeniser, seed {made.seed}, {formatCount(made.steps)} updates and a learning rate of {made.learning_rate} filled in; every other setting starts at Train’s default (the Tiny preset). The updates and learning rate are the lesson’s suggestion for this form.</span></p>
+      {triesSentence(made.tries, made.stuck_loss) && <p>{triesSentence(made.tries, made.stuck_loss)} Whether a run learnt shows in its validation loss on Train, and in how many written pairs pass below.</p>}
     </div>}
   </div>;
 }
@@ -172,13 +173,14 @@ function refusedWords(pair: AverageResult["average"]["written"][number]): string
   return pair.gap === null ? words : `${words} (margin gap ${three(pair.gap)})`;
 }
 
-function AverageResultView({ result }: { result: AverageResult }) {
+function AverageResultView({ result, run }: { result: AverageResult; run: CopyingRun }) {
   const { average, probe } = result;
   const refused = average.written.filter(pair => !pair.usable);
   const mean = average.resid.mean;
   return <div className="intervene-part">
     <h3>Over {average.pairs} written pairs</h3>
     <p>{countSentence(average)}</p>
+    {average.usable < average.min_usable && <p className="note">{notLearntSentence(run, result.architecture.use_residual)}</p>}
     {refused.length > 0 && <details className="intervene-twin">
       <summary>The {refused.length} {refused.length === 1 ? "pair" : "pairs"} refused, and which check each failed</summary>
       <ul>{refused.map(pair => <li key={pair.clean}><q className="intervene-quote">{pair.clean}</q> and <q className="intervene-quote">{pair.corrupted}</q>: {refusedWords(pair)}</li>)}</ul>
@@ -236,10 +238,10 @@ export function CopyingTask({ runId, pinned, overview, setPair, mapRunning }: {
           {!pinned && <span className="intervene-caption">Checking the saved step first.</span>}
           {mapRunning && <span className="intervene-caption">A map is running; the lab runs one at a time.</span>}
         </div>
-        {wasFilled && <p role="status" tabIndex={-1} ref={filled}>Section 2 now holds <q className="intervene-quote">{copying.data.pair.clean}</q> and <q className="intervene-quote">{copying.data.pair.corrupted}</q>, the fourth letter changed, with the answers “{copying.data.pair.clean_answer}” and “{copying.data.pair.corrupted_answer}”. Press Check the pair there.</p>}
+        {wasFilled && <p role="status" tabIndex={-1} ref={filled}>Section 2 now holds <q className="intervene-quote">{copying.data.pair.clean.trimStart()}</q> and <q className="intervene-quote">{copying.data.pair.corrupted.trimStart()}</q>, each after a newline (every line the model trained on follows one), the fourth letter changed, with the answers “{copying.data.pair.clean_answer}” and “{copying.data.pair.corrupted_answer}”. Press Check the pair there.</p>}
         <p>Averaging runs each written pair’s residual stream and heads maps, then trains the probe; it holds the lab’s one saved-model slot meanwhile and stops if it passes {deadline.toFixed(0)} seconds. Once it starts, a map above that was not saved can no longer be saved.</p>
         <AverageStatus job={job} deadline={deadline} />
-        {shown && <AverageResultView result={shown} />}
+        {shown && <AverageResultView result={shown} run={found} />}
       </>}
   </div>;
 }

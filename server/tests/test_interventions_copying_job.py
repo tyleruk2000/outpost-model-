@@ -141,15 +141,16 @@ def test_the_average_runs_every_written_pair_and_the_probe_and_keeps_nothing(lab
     # This barely trained run gets the clean answers wrong, so no average is drawn: the count says why.
     assert average["usable"] < average["min_usable"] == 10
     assert average["resid"]["mean"] is None and average["heads"]["p90"] is None
-    assert average["position_labels"][3] == "letter 4 (changed)" and average["position_labels"][8] == "bar"
+    assert average["position_labels"][:2] == ["line start", "letter 1"]
+    assert average["position_labels"][4] == "letter 4 (changed)" and average["position_labels"][9] == "bar"
     probe = result["probe"]
-    assert len(probe["accuracy"]) == 3 and all(len(row) == 12 for row in probe["accuracy"])
+    assert len(probe["accuracy"]) == 3 and all(len(row) == 13 for row in probe["accuracy"])
     assert probe["train"] == {"pairs": 1_500, "seed": 2} and probe["test"] == {"pairs": 400, "seed": 3}
     assert probe["control_kind"] == "shuffled labels" and probe["chance"] == pytest.approx(1 / 26)
     # After the embeddings the letter's own embedding is at its position, so the probe reads it
     # there in any model; at the positions before it, the label is not in the stream at all.
-    assert probe["accuracy"][0][3] == 1.0
-    assert max(probe["accuracy"][0][:3]) < 0.15
+    assert probe["accuracy"][0][copying.CHANGED] == 1.0
+    assert max(probe["accuracy"][0][:copying.CHANGED]) < 0.15
     assert max(max(row) for row in probe["control"]) < 0.15
     # Nothing to save: only a map is saved.
     refused = lab.client.post(f"{PREFIX}/save", json={"ticket": done["ticket"]})
@@ -268,15 +269,16 @@ def test_shutting_down_while_the_saved_model_is_still_being_built_frees_the_slot
 
 @pytest.mark.slow
 def test_a_tiny_run_trained_through_train_learns_to_copy_and_the_average_shows_where(tmp_path):
-    """The Tiny preset with the Train form's defaults, 2,000 updates, seed 0 (the lesson's
-    suggestion for the fixed form); 2.6 to 5.1 minutes through Train on the owner's Mac at load
-    28 to 45 (28 December 2026)."""
+    """The Tiny preset with the Train form's defaults and the lesson's suggestion for the fixed
+    form (2,000 updates at a learning rate of 0.001), seed 0, as Train's link fills it in; 1.2 to
+    7.4 minutes through Train on the owner's Mac at load 13 to 36 (review of phase 4, 28 December
+    2026, which found Train's default learning rate of 0.003 taught 4 of 9 seeds)."""
     from modellab.kinds.gpt_kind import GPTKind
     from conftest import copying_run
 
     defaults = {field["name"]: field["default"] for field in GPTKind().settings()["fields"]}
     with running_lab(tmp_path / "data") as lab:
-        run_id, _ = copying_run(lab, {**defaults, "steps": 2_000, "seed": 0, "device": "cpu",
+        run_id, _ = copying_run(lab, {**defaults, **copying.SUGGESTED["fixed"], "seed": 0, "device": "cpu",
                                       "eval_interval": 1_000, "checkpoint_interval": 1_000}, timeout=900)
         done = finished(lab.client, lab.client.post(f"{PREFIX}/average", json=saved(lab, run_id)).json()["ticket"])
     assert done["state"] == "ready", done
@@ -284,7 +286,7 @@ def test_a_tiny_run_trained_through_train_learns_to_copy_and_the_average_shows_w
     assert average["usable"] >= 45, average["written"]
     mean = average["resid"]["mean"]
     # The two cells every causal map restores by construction, and only there in the first row.
-    assert mean[0][3] == pytest.approx(1.0, abs=1e-3) and mean[-1][-1] == pytest.approx(1.0, abs=1e-3)
-    assert max(abs(value) for position, value in enumerate(mean[0]) if position != 3) < 1e-3
+    assert mean[0][copying.CHANGED] == pytest.approx(1.0, abs=1e-3) and mean[-1][-1] == pytest.approx(1.0, abs=1e-3)
+    assert max(abs(value) for position, value in enumerate(mean[0]) if position != copying.CHANGED) < 1e-3
     # The probe reads the changed letter at the last position once a block has moved it there.
     assert probe["accuracy"][-1][-1] > 0.9 and max(max(row) for row in probe["control"]) < 0.15

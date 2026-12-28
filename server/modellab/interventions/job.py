@@ -55,9 +55,9 @@ MAX_REVERSE_CELLS = 2
 
 MODES = ("check", "suggest", "patch", "average")
 # "Average over 50 pairs" on a copying-task run: each written pair's residual and heads
-# maps, then the probe at every residual site. Tiny at 12 positions is 50 × 40 runs plus
+# maps, then the probe at every residual site. Tiny at 13 positions is 50 × 43 runs plus
 # 100 one-row runs and 1,900 rows for the probe's activations; the limit leaves room for a
-# Small copying run (50 × 76 runs) and refuses larger ones by their multiply-adds.
+# Small copying run (50 × 81 runs) and refuses larger ones by their multiply-adds.
 MAX_AVERAGE_RUNS = 8_192
 MIN_USABLE_PAIRS = 10  # fewer usable pairs than this: no averages are drawn, the count is shown
 MIB = 1024**2
@@ -423,8 +423,9 @@ class InterventionCalculation:
             return {**found, "mean": stacked.mean(0).tolist(), "p10": torch.quantile(stacked, 0.1, dim=0).tolist(),
                     "p90": torch.quantile(stacked, 0.9, dim=0).tolist()}
 
-        labels = ([f"letter {i + 1}" + (" (changed)" if i == copying.CHANGED else "")
-                   for i in range(copying.PAIR_LETTERS)] + ["bar"]
+        labels = (["line start"] * len(copying.LEAD)
+                  + [f"letter {i + 1}" + (" (changed)" if i == copying.CHANGED_LETTER else "")
+                     for i in range(copying.PAIR_LETTERS)] + ["bar"]
                   + [f"copy {i + 1}" for i in range(copying.COPIED)])
         blocks = [f"block {layer}" for layer in range(c.n_layer)]
         usable = sum(pair["usable"] for pair in pairs)

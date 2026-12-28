@@ -5,7 +5,8 @@
  * mechanism, adds shares together or says what a vector "contains". A probe that reads a
  * letter shows the letter is linearly readable there, not that the model uses it there.
  */
-import type { AverageResult, ProbeResult } from "./interventionsApi";
+import { formatCount } from "../../components/format";
+import type { AverageResult, CopyingRun, CopyingTries, ProbeResult } from "./interventionsApi";
 import { DOES_NOT_MATTER, MATTERS, three } from "./sentences";
 
 /** A probe "reads" the letter at a site when it names it in at least this share of the test pairs (this phase's call). */
@@ -109,3 +110,31 @@ export function controlSentence(probe: ProbeResult): string {
 }
 
 export const LINEARLY_READABLE = "A probe that names the letter at a site shows the letter is linearly readable there: a straight cut through the vectors separates the letters. It does not show that the model uses it there. Copying the vector, as the map above does, is what tests that.";
+
+/**
+ * How often the suggested settings taught the copying task in the lab's own tries through Train
+ * (the server's `copying.TRIES`), and how often Train's default learning rate did. Only counts
+ * the lab measured; null when it has not tried the form.
+ */
+export function triesSentence(tries: CopyingTries, stuck: number): string | null {
+  const { suggested, default_learning_rate: other } = tries;
+  if (!suggested.runs) return null;
+  const these = `In the lab’s own tries through Train, on the processor, these settings taught ${suggested.learnt} of ${suggested.runs} runs to copy (at least 45 of the 50 written pairs passing).`;
+  if (!other) return these;
+  return `${these} With Train’s default learning rate of ${other.learning_rate} instead, ${other.learnt} of ${other.runs} learnt; the others kept a validation loss near ${stuck} and passed none of the written pairs.`;
+}
+
+/**
+ * Said when too few written pairs pass for an average: this saved step does not do the task, so
+ * its maps cannot show where copying happens. The probe still reads the letter at its own position.
+ */
+export function notLearntSentence(run: CopyingRun, residual: boolean): string {
+  const used = run.trained_with;
+  const differs: string[] = [];
+  if (used.learning_rate !== null && used.learning_rate !== run.suggested_learning_rate) differs.push(`a learning rate of ${used.learning_rate} (the lesson suggests ${run.suggested_learning_rate})`);
+  if (used.steps !== null && used.steps < run.suggested_steps) differs.push(`${formatCount(used.steps)} updates (the lesson suggests ${formatCount(run.suggested_steps)})`);
+  const how = differs.length ? ` It was trained with ${differs.join(" and ")}.` : "";
+  const loss = `In the lab’s own tries, a run that did not learn kept a validation loss near ${run.stuck_loss}, which Train and the run’s page show.`;
+  const probe = residual ? " The probe below still names the changed letter at its own position: the letter’s own embedding is in the stream there in any model with residual connections, whether it copies or not." : "";
+  return `This saved step has not learnt to copy: its top answer is wrong, or barely ahead, on too many written pairs.${how} ${loss} A map of a model that does not do the task shows nothing about how the task is done, so train again (another seed, or the suggested settings) and average that run.${probe}`;
+}

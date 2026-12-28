@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AverageResult, ProbeResult } from "./interventionsApi";
 import {
   averageMovedSentence, averageWhereSentence, controlSentence, countSentence, placeName, readsButNotNeeded, readsSentence,
-  readsWhereSentence,
+  readsWhereSentence, triesSentence,
 } from "./copyingWords";
 
 const LABELS = ["letter 1", "letter 2", "letter 3", "letter 4 (changed)", "letter 5", "bar", "copy 1"];
@@ -97,5 +97,13 @@ describe("the probe's sentences", () => {
     expect(readsWhereSentence(probe([[0, 0.5]]))).toBe("The probe names the changed letter in fewer than 0.9 of the test pairs at every site.");
     expect(controlSentence(probe([[1, 0]], [[0.0526, 0]]))).toBe(
       "The control, the same probe trained on the same vectors with the labels shuffled, scores at most 0.053 at any site; chance is 1 in 26 (0.038).");
+  });
+});
+
+describe("triesSentence", () => {
+  it("says the lab's own counts, and nothing when the lab has not tried the form", () => {
+    const tries = { suggested: { learnt: 15, runs: 15 }, default_learning_rate: { learning_rate: 0.003, learnt: 4, runs: 9 } };
+    expect(triesSentence(tries, 2.94)).toBe("In the lab’s own tries through Train, on the processor, these settings taught 15 of 15 runs to copy (at least 45 of the 50 written pairs passing). With Train’s default learning rate of 0.003 instead, 4 of 9 learnt; the others kept a validation loss near 2.94 and passed none of the written pairs.");
+    expect(triesSentence({ suggested: { learnt: 0, runs: 0 }, default_learning_rate: null }, 2.94)).toBeNull();
   });
 });

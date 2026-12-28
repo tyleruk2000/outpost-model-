@@ -121,7 +121,7 @@ test("checks a pair, refuses one of another length, patches every place, follows
 // opens with it filled in, and a run trained here for 20 updates (server/tests/conftest.py
 // COPYING_CONFIG) has not learned to copy, so its average is refused for too few usable pairs
 // while the probe is still drawn. The averages of a run that learned to copy are the server's
-// own reply for a run trained through Train for 2,000 updates (copyingTrainedFixture.json),
+// own reply for a run trained through Train with the lesson's suggestion (copyingTrainedFixture.json),
 // since that training takes minutes.
 const trained = JSON.parse(readFileSync(new URL("../web/src/features/interventions/copyingTrainedFixture.json", import.meta.url), "utf8"));
 
@@ -161,7 +161,7 @@ test("makes the copying dataset, opens Train with it, writes a pair and averages
   await expect(copying.getByText(/^This run was trained on the fixed form \(8 letters on every line\), seed 0, 20,000 lines/)).toBeVisible({ timeout: 30_000 });
   await copying.getByRole("button", { name: "Check a pair the lab writes", exact: true }).press("Enter");
   await expect(copying.getByText(/^Section 2 now holds/)).toBeFocused();
-  await expect(main.getByRole("textbox", { name: "Clean", exact: true })).toHaveValue(/^[a-z]{8}\|[a-z]{3}$/);
+  await expect(main.getByRole("textbox", { name: "Clean", exact: true })).toHaveValue(/^\n[a-z]{8}\|[a-z]{3}$/);
 
   // The real average on this run: too few pairs pass for an average, and the probe is drawn.
   await copying.getByRole("button", { name: "Average over 50 pairs", exact: true }).press("Enter");

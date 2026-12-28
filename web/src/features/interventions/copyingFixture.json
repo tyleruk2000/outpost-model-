@@ -7,27 +7,58 @@
   "lines": 20000,
   "bytes": 360000,
   "title": "Copying task, fixed length, seed 0, 20,000 lines",
-  "dataset_id": "6652bbad2ac6",
-  "tokeniser_id": "2f0ef32351c9",
+  "dataset_id": "908eda33488f",
+  "tokeniser_id": "4a526d461a47",
   "vocab_size": 29,
   "made": false,
-  "steps": 2000
+  "steps": 2000,
+  "learning_rate": 0.001,
+  "tries": {
+   "suggested": {
+    "learnt": 0,
+    "runs": 0
+   },
+   "default_learning_rate": {
+    "learning_rate": 0.003,
+    "learnt": 4,
+    "runs": 9
+   }
+  },
+  "stuck_loss": 2.94
  },
  "copying_run": {
   "copying": {
    "form": "fixed",
    "seed": 0,
    "lines": 20000,
-   "dataset_id": "6652bbad2ac6",
-   "suggested_steps": 2000
+   "dataset_id": "908eda33488f",
+   "suggested_steps": 2000,
+   "suggested_learning_rate": 0.001,
+   "trained_with": {
+    "steps": 20,
+    "learning_rate": 0.003,
+    "seed": 0
+   },
+   "tries": {
+    "suggested": {
+     "learnt": 0,
+     "runs": 0
+    },
+    "default_learning_rate": {
+     "learning_rate": 0.003,
+     "learnt": 4,
+     "runs": 9
+    }
+   },
+   "stuck_loss": 2.94
   },
   "pair": {
-   "clean": "akqxphtg|akq",
-   "corrupted": "akqjphtg|akq",
+   "clean": "\nakqxphtg|akq",
+   "corrupted": "\nakqjphtg|akq",
    "clean_answer": "x",
    "corrupted_answer": "j",
    "seed": 0,
-   "changed": 3
+   "changed": 4
   },
   "pairs": 50,
   "min_usable": 10
@@ -35,12 +66,12 @@
  "copying_other": {
   "copying": null,
   "pair": {
-   "clean": "akqxphtg|akq",
-   "corrupted": "akqjphtg|akq",
+   "clean": "\nakqxphtg|akq",
+   "corrupted": "\nakqjphtg|akq",
    "clean_answer": "x",
    "corrupted_answer": "j",
    "seed": 0,
-   "changed": 3
+   "changed": 4
   },
   "pairs": 50,
   "min_usable": 10
@@ -50,8 +81,8 @@
   "state": "running",
   "stage": "written pairs",
   "done": 0,
-  "total": 2000,
-  "elapsed_seconds": 0.09969524992629886,
+  "total": 2150,
+  "elapsed_seconds": 0.04572116583585739,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": true
  },
@@ -60,8 +91,8 @@
   "state": "stopping",
   "stage": "written pairs",
   "done": 0,
-  "total": 2000,
-  "elapsed_seconds": 0.11499958299100399,
+  "total": 2150,
+  "elapsed_seconds": 0.04923712508752942,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": true
  },
@@ -70,11 +101,11 @@
   "state": "stopped",
   "stage": "written pairs",
   "done": 0,
-  "total": 2000,
-  "elapsed_seconds": 0.12739400006830692,
+  "total": 2150,
+  "elapsed_seconds": 0.05480225011706352,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.98465379234403
+  "kept_seconds": 119.99783175019547
  },
  "average_ready": {
   "ticket": "fixture-ticket-average_ready",
@@ -82,15 +113,15 @@
   "stage": "probe",
   "done": 600,
   "total": 600,
-  "elapsed_seconds": 31.597179083153605,
+  "elapsed_seconds": 20.90137416590005,
   "deadline_seconds": 240.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.97566870832816,
+  "kept_seconds": 119.99067175015807,
   "result": {
    "source": {
-    "run_id": "f27124ce8afa",
+    "run_id": "8e87364df6bd",
     "step": 20,
-    "revision": "8739ee99215e2b2addf7a4711b403ac65470434bece604caad44eef9cdb17aa8",
+    "revision": "441f8c37ed08dbf0ca29f520606e2396a6e716e9167f17de41f5151e95d0b905",
     "format": "checkpoint"
    },
    "architecture": {
@@ -118,8 +149,26 @@
     "form": "fixed",
     "seed": 0,
     "lines": 20000,
-    "dataset_id": "6652bbad2ac6",
-    "suggested_steps": 2000
+    "dataset_id": "908eda33488f",
+    "suggested_steps": 2000,
+    "suggested_learning_rate": 0.001,
+    "trained_with": {
+     "steps": 20,
+     "learning_rate": 0.003,
+     "seed": 0
+    },
+    "tries": {
+     "suggested": {
+      "learnt": 0,
+      "runs": 0
+     },
+     "default_learning_rate": {
+      "learning_rate": 0.003,
+      "learnt": 4,
+      "runs": 9
+     }
+    },
+    "stuck_loss": 2.94
    },
    "average": {
     "seed": 1,
@@ -128,8 +177,8 @@
     "min_usable": 10,
     "written": [
      {
-      "clean": "apfhumsk|apf",
-      "corrupted": "apfxumsk|apf",
+      "clean": "\napfhumsk|apf",
+      "corrupted": "\napfxumsk|apf",
       "answers": [
        "h",
        "x"
@@ -139,11 +188,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00030675530433654785
+      "gap": 0.0004744231700897217
      },
      {
-      "clean": "nuhogixy|nuh",
-      "corrupted": "nuhmgixy|nuh",
+      "clean": "\nnuhogixy|nuh",
+      "corrupted": "\nnuhmgixy|nuh",
       "answers": [
        "o",
        "m"
@@ -153,11 +202,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0024451538920402527
+      "gap": 0.0028615668416023254
      },
      {
-      "clean": "petdrzqx|pet",
-      "corrupted": "petwrzqx|pet",
+      "clean": "\npetdrzqx|pet",
+      "corrupted": "\npetwrzqx|pet",
       "answers": [
        "d",
        "w"
@@ -167,11 +216,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0006850883364677429
+      "gap": 0.0005272030830383301
      },
      {
-      "clean": "yefqbgmx|yef",
-      "corrupted": "yefzbgmx|yef",
+      "clean": "\nyefqbgmx|yef",
+      "corrupted": "\nyefzbgmx|yef",
       "answers": [
        "q",
        "z"
@@ -181,11 +230,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.0001976490020751953
+      "gap": -0.0003141462802886963
      },
      {
-      "clean": "yiuskmcz|yiu",
-      "corrupted": "yiudkmcz|yiu",
+      "clean": "\nyiuskmcz|yiu",
+      "corrupted": "\nyiudkmcz|yiu",
       "answers": [
        "s",
        "d"
@@ -195,11 +244,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0003003031015396118
+      "gap": 0.0005876608192920685
      },
      {
-      "clean": "ajlworzk|ajl",
-      "corrupted": "ajldorzk|ajl",
+      "clean": "\najlworzk|ajl",
+      "corrupted": "\najldorzk|ajl",
       "answers": [
        "w",
        "d"
@@ -209,11 +258,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0010615289211273193
+      "gap": 0.0008404701948165894
      },
      {
-      "clean": "zvbftxyu|zvb",
-      "corrupted": "zvbetxyu|zvb",
+      "clean": "\nzvbftxyu|zvb",
+      "corrupted": "\nzvbetxyu|zvb",
       "answers": [
        "f",
        "e"
@@ -223,11 +272,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -6.502866744995117e-05
+      "gap": -4.137307405471802e-05
      },
      {
-      "clean": "gtnbxqwi|gtn",
-      "corrupted": "gtndxqwi|gtn",
+      "clean": "\ngtnbxqwi|gtn",
+      "corrupted": "\ngtndxqwi|gtn",
       "answers": [
        "b",
        "d"
@@ -237,11 +286,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.000626683235168457
+      "gap": 0.00020079314708709717
      },
      {
-      "clean": "bkxhqzui|bkx",
-      "corrupted": "bkxtqzui|bkx",
+      "clean": "\nbkxhqzui|bkx",
+      "corrupted": "\nbkxtqzui|bkx",
       "answers": [
        "h",
        "t"
@@ -251,11 +300,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0005050599575042725
+      "gap": 0.0005072802305221558
      },
      {
-      "clean": "bkusgihj|bku",
-      "corrupted": "bkufgihj|bku",
+      "clean": "\nbkusgihj|bku",
+      "corrupted": "\nbkufgihj|bku",
       "answers": [
        "s",
        "f"
@@ -265,11 +314,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00510011613368988
+      "gap": 0.0051939114928245544
      },
      {
-      "clean": "xlsqbhdg|xls",
-      "corrupted": "xlsmbhdg|xls",
+      "clean": "\nxlsqbhdg|xls",
+      "corrupted": "\nxlsmbhdg|xls",
       "answers": [
        "q",
        "m"
@@ -279,11 +328,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00013327598571777344
+      "gap": 0.0005602985620498657
      },
      {
-      "clean": "dxnbuzqi|dxn",
-      "corrupted": "dxneuzqi|dxn",
+      "clean": "\ndxnbuzqi|dxn",
+      "corrupted": "\ndxneuzqi|dxn",
       "answers": [
        "b",
        "e"
@@ -293,11 +342,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0004612058401107788
+      "gap": 0.0005798265337944031
      },
      {
-      "clean": "tzwoleyd|tzw",
-      "corrupted": "tzwsleyd|tzw",
+      "clean": "\ntzwoleyd|tzw",
+      "corrupted": "\ntzwsleyd|tzw",
       "answers": [
        "o",
        "s"
@@ -307,11 +356,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0011110305786132812
+      "gap": 0.001058332622051239
      },
      {
-      "clean": "lbhosjce|lbh",
-      "corrupted": "lbhgsjce|lbh",
+      "clean": "\nlbhosjce|lbh",
+      "corrupted": "\nlbhgsjce|lbh",
       "answers": [
        "o",
        "g"
@@ -321,11 +370,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0010498017072677612
+      "gap": 0.0012101233005523682
      },
      {
-      "clean": "xzoltdkf|xzo",
-      "corrupted": "xzogtdkf|xzo",
+      "clean": "\nxzoltdkf|xzo",
+      "corrupted": "\nxzogtdkf|xzo",
       "answers": [
        "l",
        "g"
@@ -335,11 +384,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0006252974271774292
+      "gap": 0.0005186274647712708
      },
      {
-      "clean": "vkpxugrc|vkp",
-      "corrupted": "vkpnugrc|vkp",
+      "clean": "\nvkpxugrc|vkp",
+      "corrupted": "\nvkpnugrc|vkp",
       "answers": [
        "x",
        "n"
@@ -349,11 +398,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00037851184606552124
+      "gap": 0.000532984733581543
      },
      {
-      "clean": "flqbmiou|flq",
-      "corrupted": "flqamiou|flq",
+      "clean": "\nflqbmiou|flq",
+      "corrupted": "\nflqamiou|flq",
       "answers": [
        "b",
        "a"
@@ -363,11 +412,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.000665418803691864
+      "gap": -0.0006639882922172546
      },
      {
-      "clean": "eovicpgx|eov",
-      "corrupted": "eovbcpgx|eov",
+      "clean": "\neovicpgx|eov",
+      "corrupted": "\neovbcpgx|eov",
       "answers": [
        "i",
        "b"
@@ -377,11 +426,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00043776631355285645
+      "gap": -0.00021073222160339355
      },
      {
-      "clean": "nzdvraxl|nzd",
-      "corrupted": "nzdqraxl|nzd",
+      "clean": "\nnzdvraxl|nzd",
+      "corrupted": "\nnzdqraxl|nzd",
       "answers": [
        "v",
        "q"
@@ -391,11 +440,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.0003959834575653076
+      "gap": -0.00028249621391296387
      },
      {
-      "clean": "hoqblwip|hoq",
-      "corrupted": "hoqtlwip|hoq",
+      "clean": "\nhoqblwip|hoq",
+      "corrupted": "\nhoqtlwip|hoq",
       "answers": [
        "b",
        "t"
@@ -405,11 +454,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0003705024719238281
+      "gap": 0.0004031062126159668
      },
      {
-      "clean": "rpbaqmug|rpb",
-      "corrupted": "rpbhqmug|rpb",
+      "clean": "\nrpbaqmug|rpb",
+      "corrupted": "\nrpbhqmug|rpb",
       "answers": [
        "a",
        "h"
@@ -419,11 +468,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -2.9996037483215332e-05
+      "gap": 0.0003280341625213623
      },
      {
-      "clean": "zgknjspv|zgk",
-      "corrupted": "zgkyjspv|zgk",
+      "clean": "\nzgknjspv|zgk",
+      "corrupted": "\nzgkyjspv|zgk",
       "answers": [
        "n",
        "y"
@@ -433,11 +482,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0006038486026227474
+      "gap": 0.0007101502269506454
      },
      {
-      "clean": "lokfxzbq|lok",
-      "corrupted": "lokmxzbq|lok",
+      "clean": "\nlokfxzbq|lok",
+      "corrupted": "\nlokmxzbq|lok",
       "answers": [
        "f",
        "m"
@@ -447,11 +496,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00163201242685318
+      "gap": 0.0018021389842033386
      },
      {
-      "clean": "wmqcexua|wmq",
-      "corrupted": "wmqgexua|wmq",
+      "clean": "\nwmqcexua|wmq",
+      "corrupted": "\nwmqgexua|wmq",
       "answers": [
        "c",
        "g"
@@ -461,11 +510,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.0008984506130218506
+      "gap": -0.0007878243923187256
      },
      {
-      "clean": "ohlgrixp|ohl",
-      "corrupted": "ohlmrixp|ohl",
+      "clean": "\nohlgrixp|ohl",
+      "corrupted": "\nohlmrixp|ohl",
       "answers": [
        "g",
        "m"
@@ -475,11 +524,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0009695887565612793
+      "gap": 0.0007839500904083252
      },
      {
-      "clean": "folritun|fol",
-      "corrupted": "folzitun|fol",
+      "clean": "\nfolritun|fol",
+      "corrupted": "\nfolzitun|fol",
       "answers": [
        "r",
        "z"
@@ -489,11 +538,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -8.161365985870361e-05
+      "gap": -3.0487775802612305e-05
      },
      {
-      "clean": "jsxdpmnl|jsx",
-      "corrupted": "jsxfpmnl|jsx",
+      "clean": "\njsxdpmnl|jsx",
+      "corrupted": "\njsxfpmnl|jsx",
       "answers": [
        "d",
        "f"
@@ -503,11 +552,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.002734042704105377
+      "gap": 0.001894429326057434
      },
      {
-      "clean": "lvtjbxuo|lvt",
-      "corrupted": "lvtpbxuo|lvt",
+      "clean": "\nlvtjbxuo|lvt",
+      "corrupted": "\nlvtpbxuo|lvt",
       "answers": [
        "j",
        "p"
@@ -517,11 +566,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 9.47713851928711e-05
+      "gap": 6.214529275894165e-05
      },
      {
-      "clean": "zlhwnrmt|zlh",
-      "corrupted": "zlhpnrmt|zlh",
+      "clean": "\nzlhwnrmt|zlh",
+      "corrupted": "\nzlhpnrmt|zlh",
       "answers": [
        "w",
        "p"
@@ -531,11 +580,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.00010254979133605957
+      "gap": -0.00020594894886016846
      },
      {
-      "clean": "ywnhmdbr|ywn",
-      "corrupted": "ywnamdbr|ywn",
+      "clean": "\nywnhmdbr|ywn",
+      "corrupted": "\nywnamdbr|ywn",
       "answers": [
        "h",
        "a"
@@ -545,11 +594,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 1.2814998626708984e-06
+      "gap": 0.00020203739404678345
      },
      {
-      "clean": "eygndvqx|eyg",
-      "corrupted": "eygsdvqx|eyg",
+      "clean": "\neygndvqx|eyg",
+      "corrupted": "\neygsdvqx|eyg",
       "answers": [
        "n",
        "s"
@@ -559,11 +608,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.002017989754676819
+      "gap": 0.002099044620990753
      },
      {
-      "clean": "xsfcgmde|xsf",
-      "corrupted": "xsfigmde|xsf",
+      "clean": "\nxsfcgmde|xsf",
+      "corrupted": "\nxsfigmde|xsf",
       "answers": [
        "c",
        "i"
@@ -573,11 +622,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0002474486827850342
+      "gap": -3.084540367126465e-05
      },
      {
-      "clean": "ywhcdxst|ywh",
-      "corrupted": "ywhudxst|ywh",
+      "clean": "\nywhcdxst|ywh",
+      "corrupted": "\nywhudxst|ywh",
       "answers": [
        "c",
        "u"
@@ -587,11 +636,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.00031800568103790283
+      "gap": -0.0003676861524581909
      },
      {
-      "clean": "vbcftkjo|vbc",
-      "corrupted": "vbcutkjo|vbc",
+      "clean": "\nvbcftkjo|vbc",
+      "corrupted": "\nvbcutkjo|vbc",
       "answers": [
        "f",
        "u"
@@ -601,11 +650,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0014563053846359253
+      "gap": 0.0015914589166641235
      },
      {
-      "clean": "goqnychb|goq",
-      "corrupted": "goqzychb|goq",
+      "clean": "\ngoqnychb|goq",
+      "corrupted": "\ngoqzychb|goq",
       "answers": [
        "n",
        "z"
@@ -615,11 +664,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0006723180413246155
+      "gap": 0.0004664584994316101
      },
      {
-      "clean": "mnawusbx|mna",
-      "corrupted": "mnapusbx|mna",
+      "clean": "\nmnawusbx|mna",
+      "corrupted": "\nmnapusbx|mna",
       "answers": [
        "w",
        "p"
@@ -629,11 +678,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": -0.00011855363845825195
+      "gap": -0.00029227137565612793
      },
      {
-      "clean": "vqpioymr|vqp",
-      "corrupted": "vqpjoymr|vqp",
+      "clean": "\nvqpioymr|vqp",
+      "corrupted": "\nvqpjoymr|vqp",
       "answers": [
        "i",
        "j"
@@ -643,11 +692,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.000784263014793396
+      "gap": 0.000552743673324585
      },
      {
-      "clean": "nulbvfqr|nul",
-      "corrupted": "nulsvfqr|nul",
+      "clean": "\nnulbvfqr|nul",
+      "corrupted": "\nnulsvfqr|nul",
       "answers": [
        "b",
        "s"
@@ -657,11 +706,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0017348676919937134
+      "gap": 0.0015575587749481201
      },
      {
-      "clean": "ocufxkma|ocu",
-      "corrupted": "ocugxkma|ocu",
+      "clean": "\nocufxkma|ocu",
+      "corrupted": "\nocugxkma|ocu",
       "answers": [
        "f",
        "g"
@@ -671,11 +720,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0008334144949913025
+      "gap": 0.000611618161201477
      },
      {
-      "clean": "dakucmyv|dak",
-      "corrupted": "dakocmyv|dak",
+      "clean": "\ndakucmyv|dak",
+      "corrupted": "\ndakocmyv|dak",
       "answers": [
        "u",
        "o"
@@ -685,11 +734,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0007612109184265137
+      "gap": 0.0008458234369754791
      },
      {
-      "clean": "xfurqakj|xfu",
-      "corrupted": "xfusqakj|xfu",
+      "clean": "\nxfurqakj|xfu",
+      "corrupted": "\nxfusqakj|xfu",
       "answers": [
        "r",
        "s"
@@ -699,11 +748,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0014854110777378082
+      "gap": 0.0015153586864471436
      },
      {
-      "clean": "zbyfeqsh|zby",
-      "corrupted": "zbyteqsh|zby",
+      "clean": "\nzbyfeqsh|zby",
+      "corrupted": "\nzbyteqsh|zby",
       "answers": [
        "f",
        "t"
@@ -713,11 +762,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.000910535454750061
+      "gap": 0.0006730332970619202
      },
      {
-      "clean": "nqcibvxf|nqc",
-      "corrupted": "nqcdbvxf|nqc",
+      "clean": "\nnqcibvxf|nqc",
+      "corrupted": "\nnqcdbvxf|nqc",
       "answers": [
        "i",
        "d"
@@ -727,11 +776,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.001791287213563919
+      "gap": 0.001424405723810196
      },
      {
-      "clean": "jxyusbpm|jxy",
-      "corrupted": "jxyksbpm|jxy",
+      "clean": "\njxyusbpm|jxy",
+      "corrupted": "\njxyksbpm|jxy",
       "answers": [
        "u",
        "k"
@@ -741,11 +790,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0004467815160751343
+      "gap": 0.00041706860065460205
      },
      {
-      "clean": "epzksomc|epz",
-      "corrupted": "epzfsomc|epz",
+      "clean": "\nepzksomc|epz",
+      "corrupted": "\nepzfsomc|epz",
       "answers": [
        "k",
        "f"
@@ -755,11 +804,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00017407536506652832
+      "gap": 0.00029915571212768555
      },
      {
-      "clean": "qujvkhxm|quj",
-      "corrupted": "qujckhxm|quj",
+      "clean": "\nqujvkhxm|quj",
+      "corrupted": "\nqujckhxm|quj",
       "answers": [
        "v",
        "c"
@@ -769,11 +818,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00017435848712921143
+      "gap": -3.224611282348633e-05
      },
      {
-      "clean": "xkqesnyp|xkq",
-      "corrupted": "xkqrsnyp|xkq",
+      "clean": "\nxkqesnyp|xkq",
+      "corrupted": "\nxkqrsnyp|xkq",
       "answers": [
        "e",
        "r"
@@ -783,11 +832,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00011873990297317505
+      "gap": 6.277859210968018e-05
      },
      {
-      "clean": "loqmjxrs|loq",
-      "corrupted": "loqyjxrs|loq",
+      "clean": "\nloqmjxrs|loq",
+      "corrupted": "\nloqyjxrs|loq",
       "answers": [
        "m",
        "y"
@@ -797,11 +846,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0001765117049217224
+      "gap": 0.00018993020057678223
      },
      {
-      "clean": "uynhvxea|uyn",
-      "corrupted": "uyndvxea|uyn",
+      "clean": "\nuynhvxea|uyn",
+      "corrupted": "\nuyndvxea|uyn",
       "answers": [
        "h",
        "d"
@@ -811,11 +860,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.0010189861059188843
+      "gap": 0.0007744580507278442
      },
      {
-      "clean": "pdorwhek|pdo",
-      "corrupted": "pdoawhek|pdo",
+      "clean": "\npdorwhek|pdo",
+      "corrupted": "\npdoawhek|pdo",
       "answers": [
        "r",
        "a"
@@ -825,10 +874,11 @@
        "told_apart"
       ],
       "usable": false,
-      "gap": 0.00020762532949447632
+      "gap": 0.00029997527599334717
      }
     ],
     "position_labels": [
+     "line start",
      "letter 1",
      "letter 2",
      "letter 3",
@@ -850,6 +900,7 @@
       "after block 1"
      ],
      "columns": [
+      "line start",
       "letter 1",
       "letter 2",
       "letter 3",
@@ -885,94 +936,100 @@
    "probe": {
     "accuracy": [
      [
+      0.0475,
       0.045,
-      0.035,
-      0.0325,
+      0.04,
+      0.04,
       1.0,
       0.03,
-      0.0275,
-      0.03,
-      0.04,
+      0.025,
+      0.0325,
+      0.0375,
       0.0475,
       0.045,
       0.0375,
-      0.03
+      0.0325
      ],
      [
       0.0475,
-      0.04,
-      0.0325,
-      1.0,
-      0.1575,
-      0.11,
-      0.1075,
-      0.08,
-      0.12,
-      0.0975,
       0.045,
-      0.0625
+      0.04,
+      0.045,
+      1.0,
+      0.2375,
+      0.1575,
+      0.1275,
+      0.12,
+      0.2475,
+      0.1225,
+      0.0675,
+      0.0775
      ],
      [
       0.0475,
-      0.0425,
-      0.0475,
-      1.0,
-      0.185,
-      0.115,
-      0.1075,
-      0.0825,
-      0.1125,
-      0.1,
       0.05,
-      0.0675
+      0.0425,
+      0.045,
+      1.0,
+      0.245,
+      0.15,
+      0.13,
+      0.1275,
+      0.25,
+      0.1425,
+      0.0625,
+      0.0825
      ]
     ],
     "control": [
      [
       0.0475,
+      0.0475,
       0.0425,
-      0.025,
+      0.0275,
       0.0,
-      0.0275,
       0.03,
       0.0325,
-      0.0425,
+      0.035,
+      0.0375,
       0.0475,
-      0.05,
+      0.0475,
       0.0425,
-      0.0275
+      0.0225
      ],
      [
-      0.0425,
+      0.0475,
+      0.0475,
       0.0325,
-      0.0325,
+      0.0375,
       0.0225,
-      0.0375,
-      0.0375,
-      0.055,
-      0.035,
       0.04,
-      0.045,
-      0.0375,
-      0.03
-     ],
-     [
-      0.0475,
       0.035,
-      0.03,
-      0.0225,
-      0.0375,
-      0.0275,
       0.0525,
-      0.0325,
+      0.0525,
       0.035,
-      0.04,
-      0.04,
-      0.0275
+      0.045,
+      0.0425,
+      0.04
+     ],
+     [
+      0.0475,
+      0.045,
+      0.0325,
+      0.0275,
+      0.025,
+      0.0475,
+      0.035,
+      0.0525,
+      0.05,
+      0.0325,
+      0.0425,
+      0.035,
+      0.045
      ]
     ],
     "chance": 0.038461538461538464,
-    "label_position": 3,
+    "label_position": 4,
     "train": {
      "pairs": 1500,
      "seed": 2
@@ -985,8 +1042,9 @@
     "learning_rate": 0.05,
     "probe_seed": 0,
     "control_kind": "shuffled labels",
-    "seconds": 30.522051041945815,
+    "seconds": 19.843900166917592,
     "position_labels": [
+     "line start",
      "letter 1",
      "letter 2",
      "letter 3",
@@ -1008,9 +1066,9 @@
    },
    "conditions": {
     "threads": 6,
-    "load_before": 38.419921875,
-    "load_after": 43.10888671875,
-    "seconds": 31.518991416785866,
+    "load_before": 29.373046875,
+    "load_after": 28.8203125,
+    "seconds": 20.843221084214747,
     "torch": "2.15.0",
     "training_running": {
      "at_start": false,

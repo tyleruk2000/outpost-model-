@@ -59,7 +59,7 @@ it("makes the copying dataset, says what was made, focuses that line and links t
   await waitFor(() => expect(line.closest("[role=status]")).toHaveFocus());
   expect(JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/copying-dataset"))![1]!.body))).toEqual({ form: "fixed", seed: 0 });
   expect(section().getByRole("link", { name: "Train on it" })).toHaveAttribute("href",
-    `/train?dataset_id=${copying.dataset.dataset_id}&tokeniser_id=${copying.dataset.tokeniser_id}&steps=2000&seed=0`);
+    `/train?dataset_id=${copying.dataset.dataset_id}&tokeniser_id=${copying.dataset.tokeniser_id}&steps=2000&learning_rate=0.001&seed=0`);
   expect(section().getByText(/a character tokeniser of 29 tokens/)).toBeInTheDocument();
   expectEveryControlExplained();
 });
@@ -97,7 +97,7 @@ it("runs the average with its progress, stops it, and says nothing was kept, wit
   });
   await screen.findByText(/^Step 20, revision/, {}, { timeout: 5000 });
   await user.click(section().getByRole("button", { name: "Average over 50 pairs" }));
-  expect(await section().findByText(/0 of 2,000 patched runs over the written pairs/)).toBeInTheDocument();
+  expect(await section().findByText(/0 of 2,150 patched runs over the written pairs/)).toBeInTheDocument();
   await user.click(section().getByRole("button", { name: "Stop" }));
   expect(await section().findByText("Stopped. Nothing was kept.", {}, { timeout: 5000 })).toBeInTheDocument();
   expect(section().getByText("Stopped. Nothing was kept.")).toHaveFocus();
@@ -118,6 +118,10 @@ it("says no average is drawn when too few written pairs pass, lists the refused 
   await user.click(section().getByRole("button", { name: "Average over 50 pairs" }));
   expect(await section().findByText(/^0 of 50 written pairs passed every check\. The lesson draws averages only from 10/)).toBeInTheDocument();
   expect(section().getByText("The 50 pairs refused, and which check each failed")).toBeInTheDocument();
+  // The page says the run has not learnt the task, how it was trained against the suggestion, and why the probe still reads the letter.
+  expect(section().getByText(/^This saved step has not learnt to copy/)).toHaveTextContent(
+    /trained with a learning rate of 0\.003 \(the lesson suggests 0\.001\) and 20 updates \(the lesson suggests 2,000\)\..*validation loss near 2\.94.*shows nothing about how the task is done.*whether it copies or not\./);
+  expect(section().getAllByText(/failed “The model gets the clean prompt right”/).length).toBeGreaterThan(0);
   expect(section().queryByRole("heading", { name: "Residual stream, averaged" })).toBeNull();
   expect(section().getByRole("heading", { name: "How well a probe reads the changed letter" })).toBeInTheDocument();
   expect(section().getByRole("heading", { name: "The control: the same probe on shuffled labels" })).toBeInTheDocument();
@@ -139,7 +143,7 @@ it("draws the averaged maps of a run that learned to copy, with their tables and
   expect(await section().findByText(`${usable} of 50 written pairs passed every check; the averages below are over those ${usable}.`)).toBeInTheDocument();
   expect(section().getByRole("heading", { name: "Residual stream, averaged" })).toBeInTheDocument();
   expect(section().getByRole("heading", { name: "Heads, averaged" })).toBeInTheDocument();
-  expect(section().getByText(new RegExp(`^On average over the ${usable} usable pairs, copying the residual stream restores 0\\.5 or more at after embeddings, letter 4 \\(changed\\) \\(position 3\\)`))).toBeInTheDocument();
+  expect(section().getByText(new RegExp(`^On average over the ${usable} usable pairs, copying the residual stream restores 0\\.5 or more at after embeddings, letter 4 \\(changed\\) \\(position 4\\)`))).toBeInTheDocument();
   expect(section().getByRole("table", { name: /Residual stream, averaged: each cell is the mean restored share/ })).toBeInTheDocument();
   expect(section().getByText(/Shares do not add up|do not add/)).toBeInTheDocument();
 });

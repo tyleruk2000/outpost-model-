@@ -260,7 +260,7 @@
    ],
    "defaultValue": "Fixed length",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "The two forms the lab writes. The written pairs are the same for both: 8 letters, the bar and the first 3 letters again.",
+   "range": "The two forms the lab writes. The written pairs are the same for both: a newline, 8 letters, the bar and the first 3 letters again.",
    "term": "Copying task",
    "notMeasured": "A choice of text, not an amount.",
    "source": "server/modellab/interventions/copying.py copying_text, FORMS"
@@ -269,8 +269,8 @@
    "kind": "setting",
    "label": "Seed",
    "short": "Chooses which random letters the copying text holds: the same form and seed always write the same 20,000 lines, and Train's link carries the same seed.",
-   "up": "A larger number is simply another seed: other letters, and Train's run starts from other random weights. No seed is better than another.",
-   "down": "A smaller number is simply another seed, as for a larger one: other letters and other starting weights.",
+   "up": "A larger number is simply another seed: other letters, and Train's run starts from other random weights. No number is better in general, but whether one run learns to copy can depend on its seed: with Train's default learning rate some seeds' runs learnt and others did not, which section 8 counts.",
+   "down": "A smaller number is simply another seed, as for a larger one: other letters and other starting weights, and so possibly another outcome of training.",
    "defaultValue": "0",
    "defaultWhy": "The code records no reason for this default.",
    "range": "Whole numbers from 0 to 999,999,999.",
@@ -281,7 +281,7 @@
   "interventions.copying.make": {
    "kind": "action",
    "label": "Make the copying dataset",
-   "does": "Writes 20,000 lines of the chosen form and seed, makes a dataset of them and fits a character tokeniser on it, then offers Train with that dataset, tokeniser, seed and the suggested number of updates filled in. A dataset already made with the same text is used again.",
+   "does": "Writes 20,000 lines of the chosen form and seed, makes a dataset of them and fits a character tokeniser on it, then offers Train with that dataset, tokeniser, seed and the suggested updates and learning rate filled in. A dataset already made with the same text is used again.",
    "technical": "Made through the lab's own dataset and tokeniser stores, as Datasets makes one from pasted text; the last 10% of the text is held back for validation. Nothing is trained until you start the run on Train.",
    "undo": "Delete the dataset and its tokeniser on Datasets or Storage.",
    "connectsOut": false,
@@ -290,7 +290,7 @@
   "interventions.copying.check_pair": {
    "kind": "action",
    "label": "Check a pair the lab writes",
-   "does": "Fills section 2 with a pair the lab writes: 8 different letters, the bar and the first 3 again, and the same with the fourth letter changed; the answers are the two fourth letters. Press Check the pair to run it.",
+   "does": "Fills section 2 with a pair the lab writes: a newline (every line of the copying text follows one), 8 different letters, the bar and the first 3 again, and the same with the fourth letter changed; the answers are the two fourth letters. Press Check the pair to run it.",
    "undo": "Change the prompts in section 2, or choose Blank under Start from.",
    "connectsOut": false,
    "source": "server/modellab/interventions/copying.py check_pair, written_pairs; web/src/features/interventions/CopyingTask.tsx"

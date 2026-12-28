@@ -7,7 +7,8 @@ text, the average while it runs (held inside its first patched run by an injecte
 stopped, and ready, where too few written pairs pass for an average to be drawn.
 
 `copyingTrainedFixture.json` holds a ready average on a run that learned to copy: the Tiny
-preset trained through Train for 2,000 updates on the fixed form, seed 0, which takes minutes,
+preset trained through Train with the lesson's suggestion (2,000 updates at a learning rate of
+0.001) on the fixed form, seed 0, which takes minutes,
 so that writer and its comparison are `-m slow`.
 
 As for `test_interventions_fixture.py`, without `MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1` each
@@ -26,7 +27,7 @@ from shutil import copytree
 import pytest
 
 from conftest import copying_run, running_lab, wait_until
-from modellab.interventions import job
+from modellab.interventions import copying, job
 from test_edge_fixture import names
 from test_interventions_copying_job import saved
 
@@ -42,7 +43,7 @@ ABOUT = ("Made by the lab's own server code (server/tests/test_interventions_cop
          "a real model. Remake it with MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1.")
 ABOUT_TRAINED = ("Made by the lab's own server code (server/tests/test_interventions_copying_fixture.py) through its "
                  "real routes, on a GPT trained through Train in the test on the lab's copying text (fixed form, "
-                 "seed 0): the Tiny preset with Train's defaults, 2,000 updates, CPU. Every margin, share, accuracy "
+                 "seed 0): the Tiny preset with Train's defaults and the lesson's suggestion, 2,000 updates at a learning rate of 0.001, CPU. Every margin, share, accuracy "
                  "and time is what the code computed on the machine that made this file. Remake it with "
                  "MODELLAB_WRITE_INTERVENTIONS_FIXTURE=1 and -m slow.")
 TICKETS = ("average_running", "average_stopping", "average_stopped", "average_ready")
@@ -137,7 +138,7 @@ def test_the_trained_copying_fixture_is_made_by_the_server_through_its_routes(tm
 
     defaults = {field["name"]: field["default"] for field in GPTKind().settings()["fields"]}
     with running_lab(tmp_path / "data") as lab:
-        run, _ = copying_run(lab, {**defaults, "steps": 2_000, "seed": 0, "device": "cpu",
+        run, _ = copying_run(lab, {**defaults, **copying.SUGGESTED["fixed"], "seed": 0, "device": "cpu",
                                    "eval_interval": 1_000, "checkpoint_interval": 1_000}, timeout=900)
         client = lab.client
         made = {"about": ABOUT_TRAINED, "real_model": False,

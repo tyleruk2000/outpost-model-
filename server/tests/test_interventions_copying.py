@@ -51,13 +51,15 @@ def test_a_written_pair_differs_in_its_fourth_letter_only():
     assert len({pair.clean for pair in pairs}) == 100
     for pair in pairs:
         assert isinstance(pair, WrittenPair)
-        assert len(pair.clean) == len(pair.corrupted) == PROMPT_LENGTH == 12
+        assert len(pair.clean) == len(pair.corrupted) == PROMPT_LENGTH == 13
         differ = [i for i, (a, b) in enumerate(zip(pair.clean, pair.corrupted)) if a != b]
-        assert differ == [CHANGED] == [3]
-        first, copied = halves(pair.clean)
+        assert differ == [CHANGED] == [4]
+        # Each prompt starts a line, as every line of the copying text follows a newline.
+        assert pair.clean[0] == pair.corrupted[0] == "\n"
+        first, copied = halves(pair.clean[1:])
         assert len(first) == 8 and len(set(first)) == 8 and copied == first[:3]
         # The new letter is not elsewhere in the line, so "the letter after" is never ambiguous.
-        assert pair.corrupted_answer not in first and len(set(halves(pair.corrupted)[0])) == 8
+        assert pair.corrupted_answer not in first and len(set(halves(pair.corrupted[1:])[0])) == 8
         assert (pair.clean_answer, pair.corrupted_answer) == (pair.clean[CHANGED], pair.corrupted[CHANGED])
 
 
@@ -114,7 +116,7 @@ def test_the_probe_map_trains_on_one_split_and_scores_the_other(monkeypatch):
     """The activations the probe is scored on are the test split's, never the training split's,
     and its control is scored on the same test split (review of phase 4: a probe scored on its
     own training pairs passed every other test)."""
-    ids = {c: i for i, c in enumerate(LETTERS + "|")}
+    ids = {c: i for i, c in enumerate(LETTERS + "|\n")}
     read: list[list[list[int]]] = []
     scored: list[tuple] = []
 
