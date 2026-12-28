@@ -1,0 +1,8365 @@
+{
+ "configuration_sha256": "05ecc4c67c70c8a8e806070c5b1d482f2f03f9f065ab68c03535d2bc6d159dd3",
+ "test_n": 210,
+ "dev_n": 70,
+ "held_n": 117,
+ "models": {
+  "teacher": {
+   "name": "teacher",
+   "test": {
+    "overall": {
+     "k": 175,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.8333333333333334,
+     "low": 0.7770376291626979,
+     "high": 0.8776530036644468,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 19,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.6333333333333333,
+      "low": 0.4551356365479487,
+      "high": 0.7812607919389929,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 23,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.7666666666666667,
+      "low": 0.5907167384187784,
+      "high": 0.8820761185551049,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 28,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.9333333333333333,
+      "low": 0.7867654163738308,
+      "high": 0.9815229762087295,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 29,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.9666666666666667,
+      "low": 0.8332960900859082,
+      "high": 0.9940914096183874,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 26,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.8666666666666667,
+      "low": 0.703186733179637,
+      "high": 0.9469034451594526,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 25,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.8333333333333334,
+      "low": 0.6643564949358398,
+      "high": 0.9266345762815145,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 25,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.8333333333333334,
+      "low": 0.6643564949358398,
+      "high": 0.9266345762815145,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 43,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.8113207547169812,
+      "low": 0.6864154091329746,
+      "high": 0.8941467489231409,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 92,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.7796610169491526,
+      "low": 0.6967223270508931,
+      "high": 0.8449652121399152,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 55,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.8870967741935484,
+      "low": 0.7848025794735822,
+      "high": 0.9442213647060003,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 41,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.7884615384615384,
+      "low": 0.6596789537149542,
+      "high": 0.8775562946751251,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 19,
+      "food": 0,
+      "power": 7,
+      "medical": 0,
+      "hazard": 1,
+      "contact": 0,
+      "other": 3,
+      "none": 0
+     },
+     "food": {
+      "water": 0,
+      "food": 23,
+      "power": 2,
+      "medical": 0,
+      "hazard": 0,
+      "contact": 0,
+      "other": 5,
+      "none": 0
+     },
+     "power": {
+      "water": 0,
+      "food": 0,
+      "power": 28,
+      "medical": 0,
+      "hazard": 2,
+      "contact": 0,
+      "other": 0,
+      "none": 0
+     },
+     "medical": {
+      "water": 0,
+      "food": 0,
+      "power": 0,
+      "medical": 29,
+      "hazard": 1,
+      "contact": 0,
+      "other": 0,
+      "none": 0
+     },
+     "hazard": {
+      "water": 0,
+      "food": 0,
+      "power": 2,
+      "medical": 0,
+      "hazard": 26,
+      "contact": 1,
+      "other": 1,
+      "none": 0
+     },
+     "contact": {
+      "water": 0,
+      "food": 0,
+      "power": 1,
+      "medical": 0,
+      "hazard": 1,
+      "contact": 25,
+      "other": 3,
+      "none": 0
+     },
+     "other": {
+      "water": 0,
+      "food": 1,
+      "power": 2,
+      "medical": 1,
+      "hazard": 1,
+      "contact": 0,
+      "other": 25,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "teacher_written": {
+    "graded": "against the teacher's labels: right on every line by construction"
+   }
+  },
+  "rule": {
+   "name": "rule",
+   "test": {
+    "overall": {
+     "k": 93,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.44285714285714284,
+     "low": 0.3772998158886214,
+     "high": 0.5104675041981538,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 18,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.6,
+      "low": 0.42320360253322475,
+      "high": 0.7540937188319815,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 12,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4,
+      "low": 0.24590628116801852,
+      "high": 0.5767963974667752,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 12,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4,
+      "low": 0.24590628116801852,
+      "high": 0.5767963974667752,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 21,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.7,
+      "low": 0.5212421254128504,
+      "high": 0.8333525173175619,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 17,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.32075471698113206,
+      "low": 0.2109221407913507,
+      "high": 0.4548147985096737,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 21,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.17796610169491525,
+      "low": 0.11944980105584081,
+      "high": 0.2567887901789861,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 49,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.7903225806451613,
+      "low": 0.6736078510298068,
+      "high": 0.8731601071048801,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 18,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.34615384615384615,
+      "low": 0.2315100766646591,
+      "high": 0.48196445752729855,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 18,
+      "food": 0,
+      "power": 0,
+      "medical": 0,
+      "hazard": 0,
+      "contact": 0,
+      "other": 12,
+      "none": 0
+     },
+     "food": {
+      "water": 0,
+      "food": 10,
+      "power": 0,
+      "medical": 1,
+      "hazard": 0,
+      "contact": 0,
+      "other": 19,
+      "none": 0
+     },
+     "power": {
+      "water": 0,
+      "food": 0,
+      "power": 10,
+      "medical": 1,
+      "hazard": 0,
+      "contact": 0,
+      "other": 19,
+      "none": 0
+     },
+     "medical": {
+      "water": 2,
+      "food": 0,
+      "power": 0,
+      "medical": 12,
+      "hazard": 1,
+      "contact": 0,
+      "other": 15,
+      "none": 0
+     },
+     "hazard": {
+      "water": 1,
+      "food": 0,
+      "power": 0,
+      "medical": 0,
+      "hazard": 12,
+      "contact": 0,
+      "other": 17,
+      "none": 0
+     },
+     "contact": {
+      "water": 0,
+      "food": 0,
+      "power": 0,
+      "medical": 0,
+      "hazard": 0,
+      "contact": 10,
+      "other": 20,
+      "none": 0
+     },
+     "other": {
+      "water": 1,
+      "food": 1,
+      "power": 1,
+      "medical": 2,
+      "hazard": 2,
+      "contact": 2,
+      "other": 21,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 88,
+    "only_a": 5,
+    "only_b": 87,
+    "both_wrong": 30,
+    "difference": -0.3904761904761905,
+    "low": -0.4597545078164539,
+    "high": -0.3138303978439235,
+    "p_exact": 2.104348366907826e-20,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 103,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.49047619047619045,
+    "low": 0.4236441978793475,
+    "high": 0.5576503554684483,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 15,
+    "other_wrong_label": 15,
+    "right": 5,
+    "both_wrong": 30,
+    "expected_same_if_even": 5.0,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "other",
+      "kind": "right"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 77,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.6581196581196581,
+    "low": 0.5683713264826604,
+    "high": 0.7378149804445093,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "word-counts-hard": {
+   "name": "word-counts-hard",
+   "test": {
+    "overall": {
+     "k": 126,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.6,
+     "low": 0.5325179857434847,
+     "high": 0.6638892041046585,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 24,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.8,
+      "low": 0.6269430358685175,
+      "high": 0.9049489282271013,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 16,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5333333333333333,
+      "low": 0.36142299619873297,
+      "high": 0.6976761109230025,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 17,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5666666666666667,
+      "low": 0.3919730700081361,
+      "high": 0.7262251442353347,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 23,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.7666666666666667,
+      "low": 0.5907167384187784,
+      "high": 0.8820761185551049,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 19,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.6333333333333333,
+      "low": 0.4551356365479487,
+      "high": 0.7812607919389929,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 17,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5666666666666667,
+      "low": 0.3919730700081361,
+      "high": 0.7262251442353347,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 33,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.6226415094339622,
+      "low": 0.4880689594175337,
+      "high": 0.7406373452712388,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 57,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.4830508474576271,
+      "low": 0.394853534727032,
+      "high": 0.572316917443222,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 47,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.7580645161290323,
+      "low": 0.6384749248397259,
+      "high": 0.8475410379466626,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 27,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.5192307692307693,
+      "low": 0.38685682768056057,
+      "high": 0.6489588555454449,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 24,
+      "food": 0,
+      "power": 1,
+      "medical": 0,
+      "hazard": 2,
+      "contact": 1,
+      "other": 2,
+      "none": 0
+     },
+     "food": {
+      "water": 4,
+      "food": 16,
+      "power": 2,
+      "medical": 5,
+      "hazard": 1,
+      "contact": 1,
+      "other": 1,
+      "none": 0
+     },
+     "power": {
+      "water": 3,
+      "food": 1,
+      "power": 17,
+      "medical": 2,
+      "hazard": 2,
+      "contact": 2,
+      "other": 3,
+      "none": 0
+     },
+     "medical": {
+      "water": 2,
+      "food": 1,
+      "power": 1,
+      "medical": 23,
+      "hazard": 2,
+      "contact": 1,
+      "other": 0,
+      "none": 0
+     },
+     "hazard": {
+      "water": 4,
+      "food": 0,
+      "power": 1,
+      "medical": 5,
+      "hazard": 19,
+      "contact": 1,
+      "other": 0,
+      "none": 0
+     },
+     "contact": {
+      "water": 1,
+      "food": 1,
+      "power": 0,
+      "medical": 4,
+      "hazard": 5,
+      "contact": 17,
+      "other": 2,
+      "none": 0
+     },
+     "other": {
+      "water": 7,
+      "food": 1,
+      "power": 1,
+      "medical": 7,
+      "hazard": 2,
+      "contact": 2,
+      "other": 10,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 111,
+    "only_a": 15,
+    "only_b": 64,
+    "both_wrong": 20,
+    "difference": -0.23333333333333334,
+    "low": -0.3083022084638002,
+    "high": -0.15396194247959605,
+    "p_exact": 2.3034395557043565e-08,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 120,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.5714285714285714,
+    "low": 0.5038053478089644,
+    "high": 0.6364855020825666,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 9,
+    "other_wrong_label": 11,
+    "right": 15,
+    "both_wrong": 20,
+    "expected_same_if_even": 3.3333333333333335,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "right"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "right"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "water",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 106,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.905982905982906,
+    "low": 0.8394644932391968,
+    "high": 0.9466895380602931,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "word-counts-soft": {
+   "name": "word-counts-soft",
+   "test": {
+    "overall": {
+     "k": 127,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.6047619047619047,
+     "low": 0.537325414842862,
+     "high": 0.6684344983313834,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 23,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.7666666666666667,
+      "low": 0.5907167384187784,
+      "high": 0.8820761185551049,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 16,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5333333333333333,
+      "low": 0.36142299619873297,
+      "high": 0.6976761109230025,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 18,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.6,
+      "low": 0.42320360253322475,
+      "high": 0.7540937188319815,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 24,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.8,
+      "low": 0.6269430358685175,
+      "high": 0.9049489282271013,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 19,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.6333333333333333,
+      "low": 0.4551356365479487,
+      "high": 0.7812607919389929,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 17,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5666666666666667,
+      "low": 0.3919730700081361,
+      "high": 0.7262251442353347,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 33,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.6226415094339622,
+      "low": 0.4880689594175337,
+      "high": 0.7406373452712388,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 57,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.4830508474576271,
+      "low": 0.394853534727032,
+      "high": 0.572316917443222,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 47,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.7580645161290323,
+      "low": 0.6384749248397259,
+      "high": 0.8475410379466626,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 27,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.5192307692307693,
+      "low": 0.38685682768056057,
+      "high": 0.6489588555454449,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 23,
+      "food": 0,
+      "power": 1,
+      "medical": 0,
+      "hazard": 2,
+      "contact": 1,
+      "other": 3,
+      "none": 0
+     },
+     "food": {
+      "water": 3,
+      "food": 16,
+      "power": 3,
+      "medical": 5,
+      "hazard": 1,
+      "contact": 1,
+      "other": 1,
+      "none": 0
+     },
+     "power": {
+      "water": 2,
+      "food": 1,
+      "power": 18,
+      "medical": 2,
+      "hazard": 2,
+      "contact": 2,
+      "other": 3,
+      "none": 0
+     },
+     "medical": {
+      "water": 1,
+      "food": 1,
+      "power": 1,
+      "medical": 24,
+      "hazard": 2,
+      "contact": 1,
+      "other": 0,
+      "none": 0
+     },
+     "hazard": {
+      "water": 3,
+      "food": 0,
+      "power": 2,
+      "medical": 5,
+      "hazard": 19,
+      "contact": 1,
+      "other": 0,
+      "none": 0
+     },
+     "contact": {
+      "water": 1,
+      "food": 1,
+      "power": 1,
+      "medical": 4,
+      "hazard": 4,
+      "contact": 17,
+      "other": 2,
+      "none": 0
+     },
+     "other": {
+      "water": 1,
+      "food": 1,
+      "power": 7,
+      "medical": 7,
+      "hazard": 2,
+      "contact": 2,
+      "other": 10,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 113,
+    "only_a": 14,
+    "only_b": 62,
+    "both_wrong": 21,
+    "difference": -0.22857142857142856,
+    "low": -0.3021641577039663,
+    "high": -0.150666030975279,
+    "p_exact": 2.3236524454068507e-08,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 122,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.580952380952381,
+    "low": 0.5133513124853876,
+    "high": 0.6456449840583477,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 9,
+    "other_wrong_label": 12,
+    "right": 14,
+    "both_wrong": 21,
+    "expected_same_if_even": 3.5,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "right"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "right"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "power",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 106,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.905982905982906,
+    "low": 0.8394644932391968,
+    "high": 0.9466895380602931,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "gpt-hard-seed-0": {
+   "name": "gpt-hard-seed-0",
+   "test": {
+    "overall": {
+     "k": 61,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.2904761904761905,
+     "low": 0.23327654277082255,
+     "high": 0.3552036308806866,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 14,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4666666666666667,
+      "low": 0.30232388907699753,
+      "high": 0.638577003801267,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 13,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.43333333333333335,
+      "low": 0.2737748557646652,
+      "high": 0.6080269299918639,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 5,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.16666666666666666,
+      "low": 0.0733654237184855,
+      "high": 0.3356435050641603,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 6,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.2,
+      "low": 0.0950510717728987,
+      "high": 0.3730569641314825,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 9,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3,
+      "low": 0.16664748268243793,
+      "high": 0.47875787458714947,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 4,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.13333333333333333,
+      "low": 0.053096554840547455,
+      "high": 0.296813266820363,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 13,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.24528301886792453,
+      "low": 0.14932902108056811,
+      "high": 0.3756655768735192,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 18,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.15254237288135594,
+      "low": 0.09872232482421497,
+      "high": 0.22827194466599302,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 32,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.5161290322580645,
+      "low": 0.39447459605660673,
+      "high": 0.6359014016175426,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 13,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.25,
+      "low": 0.15233153863595772,
+      "high": 0.3820645794259735,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 14,
+      "food": 0,
+      "power": 4,
+      "medical": 3,
+      "hazard": 5,
+      "contact": 2,
+      "other": 2,
+      "none": 0
+     },
+     "food": {
+      "water": 3,
+      "food": 10,
+      "power": 5,
+      "medical": 1,
+      "hazard": 0,
+      "contact": 5,
+      "other": 6,
+      "none": 0
+     },
+     "power": {
+      "water": 7,
+      "food": 0,
+      "power": 13,
+      "medical": 2,
+      "hazard": 1,
+      "contact": 4,
+      "other": 3,
+      "none": 0
+     },
+     "medical": {
+      "water": 3,
+      "food": 1,
+      "power": 0,
+      "medical": 5,
+      "hazard": 9,
+      "contact": 7,
+      "other": 5,
+      "none": 0
+     },
+     "hazard": {
+      "water": 4,
+      "food": 2,
+      "power": 6,
+      "medical": 3,
+      "hazard": 6,
+      "contact": 7,
+      "other": 2,
+      "none": 0
+     },
+     "contact": {
+      "water": 6,
+      "food": 2,
+      "power": 4,
+      "medical": 4,
+      "hazard": 4,
+      "contact": 9,
+      "other": 1,
+      "none": 0
+     },
+     "other": {
+      "water": 4,
+      "food": 1,
+      "power": 5,
+      "medical": 6,
+      "hazard": 2,
+      "contact": 8,
+      "other": 4,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 58,
+    "only_a": 3,
+    "only_b": 117,
+    "both_wrong": 32,
+    "difference": -0.5428571428571428,
+    "low": -0.6097635952797361,
+    "high": -0.46570810283347147,
+    "p_exact": 4.334862053968024e-31,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 69,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.32857142857142857,
+    "low": 0.26862262775387696,
+    "high": 0.39467933250644877,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 11,
+    "other_wrong_label": 21,
+    "right": 3,
+    "both_wrong": 32,
+    "expected_same_if_even": 5.333333333333333,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "medical",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 75,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.6410256410256411,
+    "low": 0.5508968902261645,
+    "high": 0.7221881943305005,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "gpt-hard-seed-1": {
+   "name": "gpt-hard-seed-1",
+   "test": {
+    "overall": {
+     "k": 66,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.3142857142857143,
+     "low": 0.2553116524198874,
+     "high": 0.3799321378621321,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 11,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.36666666666666664,
+      "low": 0.21873920806100708,
+      "high": 0.5448643634520511,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 11,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.36666666666666664,
+      "low": 0.21873920806100708,
+      "high": 0.5448643634520511,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 12,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4,
+      "low": 0.24590628116801852,
+      "high": 0.5767963974667752,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 7,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.23333333333333334,
+      "low": 0.11792388144489496,
+      "high": 0.40928326158122164,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 8,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.26666666666666666,
+      "low": 0.14182663319596317,
+      "high": 0.4444796169518888,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 9,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3,
+      "low": 0.16664748268243793,
+      "high": 0.47875787458714947,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 8,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.26666666666666666,
+      "low": 0.14182663319596317,
+      "high": 0.4444796169518888,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 13,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.24528301886792453,
+      "low": 0.14932902108056811,
+      "high": 0.3756655768735192,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 27,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.2288135593220339,
+      "low": 0.16228680042994797,
+      "high": 0.3124404342941168,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 26,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.41935483870967744,
+      "low": 0.3047758590777194,
+      "high": 0.5433441525515342,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 18,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.34615384615384615,
+      "low": 0.2315100766646591,
+      "high": 0.48196445752729855,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 11,
+      "food": 0,
+      "power": 5,
+      "medical": 4,
+      "hazard": 5,
+      "contact": 1,
+      "other": 4,
+      "none": 0
+     },
+     "food": {
+      "water": 5,
+      "food": 11,
+      "power": 3,
+      "medical": 2,
+      "hazard": 1,
+      "contact": 4,
+      "other": 4,
+      "none": 0
+     },
+     "power": {
+      "water": 7,
+      "food": 0,
+      "power": 12,
+      "medical": 2,
+      "hazard": 1,
+      "contact": 4,
+      "other": 4,
+      "none": 0
+     },
+     "medical": {
+      "water": 5,
+      "food": 2,
+      "power": 0,
+      "medical": 7,
+      "hazard": 6,
+      "contact": 6,
+      "other": 4,
+      "none": 0
+     },
+     "hazard": {
+      "water": 5,
+      "food": 2,
+      "power": 0,
+      "medical": 3,
+      "hazard": 8,
+      "contact": 10,
+      "other": 2,
+      "none": 0
+     },
+     "contact": {
+      "water": 6,
+      "food": 3,
+      "power": 4,
+      "medical": 2,
+      "hazard": 3,
+      "contact": 9,
+      "other": 3,
+      "none": 0
+     },
+     "other": {
+      "water": 5,
+      "food": 1,
+      "power": 3,
+      "medical": 6,
+      "hazard": 2,
+      "contact": 5,
+      "other": 8,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 59,
+    "only_a": 7,
+    "only_b": 116,
+    "both_wrong": 28,
+    "difference": -0.5190476190476191,
+    "low": -0.5909229925476134,
+    "high": -0.43737889424483956,
+    "p_exact": 1.4200088046486055e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 67,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.319047619047619,
+    "low": 0.25974133317443704,
+    "high": 0.3848551804336845,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 8,
+    "other_wrong_label": 20,
+    "right": 7,
+    "both_wrong": 28,
+    "expected_same_if_even": 4.666666666666667,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "other",
+      "kind": "right"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 76,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.6495726495726496,
+    "low": 0.5596196597083499,
+    "high": 0.7300160360335676,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "gpt-hard-seed-2": {
+   "name": "gpt-hard-seed-2",
+   "test": {
+    "overall": {
+     "k": 74,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.3523809523809524,
+     "low": 0.290950158895318,
+     "high": 0.41911541799551805,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 15,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5,
+      "low": 0.33154125640533766,
+      "high": 0.6684587435946623,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 16,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5333333333333333,
+      "low": 0.36142299619873297,
+      "high": 0.6976761109230025,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 9,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3,
+      "low": 0.16664748268243793,
+      "high": 0.47875787458714947,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 10,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3333333333333333,
+      "low": 0.19230498083676134,
+      "high": 0.5121994835545616,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 4,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.13333333333333333,
+      "low": 0.053096554840547455,
+      "high": 0.296813266820363,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 14,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.2641509433962264,
+      "low": 0.16437353918463654,
+      "high": 0.395806644106185,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 28,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.23728813559322035,
+      "low": 0.16957967070667793,
+      "high": 0.32156233793225986,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 31,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.5,
+      "low": 0.3792274119456608,
+      "high": 0.6207725880543392,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 21,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.40384615384615385,
+      "low": 0.2815973387185887,
+      "high": 0.5393242451513848,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 15,
+      "food": 0,
+      "power": 3,
+      "medical": 3,
+      "hazard": 3,
+      "contact": 3,
+      "other": 3,
+      "none": 0
+     },
+     "food": {
+      "water": 3,
+      "food": 10,
+      "power": 4,
+      "medical": 3,
+      "hazard": 1,
+      "contact": 6,
+      "other": 3,
+      "none": 0
+     },
+     "power": {
+      "water": 5,
+      "food": 0,
+      "power": 10,
+      "medical": 2,
+      "hazard": 2,
+      "contact": 3,
+      "other": 8,
+      "none": 0
+     },
+     "medical": {
+      "water": 1,
+      "food": 1,
+      "power": 1,
+      "medical": 16,
+      "hazard": 4,
+      "contact": 4,
+      "other": 3,
+      "none": 0
+     },
+     "hazard": {
+      "water": 4,
+      "food": 0,
+      "power": 1,
+      "medical": 5,
+      "hazard": 9,
+      "contact": 9,
+      "other": 2,
+      "none": 0
+     },
+     "contact": {
+      "water": 7,
+      "food": 0,
+      "power": 1,
+      "medical": 5,
+      "hazard": 3,
+      "contact": 10,
+      "other": 4,
+      "none": 0
+     },
+     "other": {
+      "water": 2,
+      "food": 3,
+      "power": 4,
+      "medical": 6,
+      "hazard": 2,
+      "contact": 9,
+      "other": 4,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 70,
+    "only_a": 4,
+    "only_b": 105,
+    "both_wrong": 31,
+    "difference": -0.48095238095238096,
+    "low": -0.5497271950043113,
+    "high": -0.40310299367493396,
+    "p_exact": 1.7808476387094032e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 82,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.3904761904761905,
+    "low": 0.3270265848084364,
+    "high": 0.4578607786912161,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 12,
+    "other_wrong_label": 19,
+    "right": 4,
+    "both_wrong": 31,
+    "expected_same_if_even": 5.166666666666667,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "medical",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 79,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.6752136752136753,
+    "low": 0.5859633558382507,
+    "high": 0.753324173459424,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "gpt-soft-seed-0": {
+   "name": "gpt-soft-seed-0",
+   "test": {
+    "overall": {
+     "k": 69,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.32857142857142857,
+     "low": 0.26862262775387696,
+     "high": 0.39467933250644877,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 14,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4666666666666667,
+      "low": 0.30232388907699753,
+      "high": 0.638577003801267,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 12,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.4,
+      "low": 0.24590628116801852,
+      "high": 0.5767963974667752,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 15,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.5,
+      "low": 0.33154125640533766,
+      "high": 0.6684587435946623,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 8,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.26666666666666666,
+      "low": 0.14182663319596317,
+      "high": 0.4444796169518888,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 8,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.26666666666666666,
+      "low": 0.14182663319596317,
+      "high": 0.4444796169518888,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 7,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.23333333333333334,
+      "low": 0.11792388144489496,
+      "high": 0.40928326158122164,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 5,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.16666666666666666,
+      "low": 0.0733654237184855,
+      "high": 0.3356435050641603,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 13,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.24528301886792453,
+      "low": 0.14932902108056811,
+      "high": 0.3756655768735192,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 27,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.2288135593220339,
+      "low": 0.16228680042994797,
+      "high": 0.3124404342941168,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 29,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.46774193548387094,
+      "low": 0.34908832973334164,
+      "high": 0.5901596749183597,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 18,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.34615384615384615,
+      "low": 0.2315100766646591,
+      "high": 0.48196445752729855,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 14,
+      "food": 1,
+      "power": 5,
+      "medical": 3,
+      "hazard": 5,
+      "contact": 2,
+      "other": 0,
+      "none": 0
+     },
+     "food": {
+      "water": 3,
+      "food": 12,
+      "power": 3,
+      "medical": 5,
+      "hazard": 2,
+      "contact": 1,
+      "other": 4,
+      "none": 0
+     },
+     "power": {
+      "water": 6,
+      "food": 1,
+      "power": 15,
+      "medical": 2,
+      "hazard": 2,
+      "contact": 2,
+      "other": 2,
+      "none": 0
+     },
+     "medical": {
+      "water": 3,
+      "food": 0,
+      "power": 1,
+      "medical": 8,
+      "hazard": 5,
+      "contact": 9,
+      "other": 4,
+      "none": 0
+     },
+     "hazard": {
+      "water": 5,
+      "food": 1,
+      "power": 5,
+      "medical": 4,
+      "hazard": 8,
+      "contact": 5,
+      "other": 2,
+      "none": 0
+     },
+     "contact": {
+      "water": 9,
+      "food": 2,
+      "power": 2,
+      "medical": 4,
+      "hazard": 4,
+      "contact": 7,
+      "other": 2,
+      "none": 0
+     },
+     "other": {
+      "water": 4,
+      "food": 5,
+      "power": 4,
+      "medical": 7,
+      "hazard": 1,
+      "contact": 4,
+      "other": 5,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 62,
+    "only_a": 7,
+    "only_b": 113,
+    "both_wrong": 28,
+    "difference": -0.5047619047619047,
+    "low": -0.5767956773794358,
+    "high": -0.4232043226205641,
+    "p_exact": 9.53025294018093e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 70,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.3333333333333333,
+    "low": 0.2730740781106294,
+    "high": 0.39958060547579827,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 8,
+    "other_wrong_label": 20,
+    "right": 7,
+    "both_wrong": 28,
+    "expected_same_if_even": 4.666666666666667,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "right"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "hazard",
+      "kind": "right"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "hazard",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "hazard",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "power",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "medical",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "power",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "medical",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 74,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.6324786324786325,
+    "low": 0.5422025673100856,
+    "high": 0.7143319060613269,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  },
+  "gpt-untrained": {
+   "name": "gpt-untrained",
+   "test": {
+    "overall": {
+     "k": 32,
+     "n": 210,
+     "unit": "cases",
+     "rate": 0.1523809523809524,
+     "low": 0.11005348390425351,
+     "high": 0.2071977132902958,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "by_label": {
+     "water": {
+      "k": 4,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.13333333333333333,
+      "low": 0.053096554840547455,
+      "high": 0.296813266820363,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "food": {
+      "k": 9,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3,
+      "low": 0.16664748268243793,
+      "high": 0.47875787458714947,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "power": {
+      "k": 2,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.06666666666666667,
+      "low": 0.018477023791270378,
+      "high": 0.2132345836261692,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "medical": {
+      "k": 9,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.3,
+      "low": 0.16664748268243793,
+      "high": 0.47875787458714947,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "hazard": {
+      "k": 0,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.11351339317396876,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "contact": {
+      "k": 0,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": 0.0,
+      "high": 0.11351339317396876,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "other": {
+      "k": 8,
+      "n": 30,
+      "unit": "cases",
+      "rate": 0.26666666666666666,
+      "low": 0.14182663319596317,
+      "high": 0.4444796169518888,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "by_tag": {
+     "long": {
+      "k": 9,
+      "n": 53,
+      "unit": "cases",
+      "rate": 0.16981132075471697,
+      "low": 0.09199945379618975,
+      "high": 0.2922528028109605,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "no keyword": {
+      "k": 19,
+      "n": 118,
+      "unit": "cases",
+      "rate": 0.16101694915254236,
+      "low": 0.10557281211112612,
+      "high": 0.23783623129395476,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "plain": {
+      "k": 9,
+      "n": 62,
+      "unit": "cases",
+      "rate": 0.14516129032258066,
+      "low": 0.07829411405317006,
+      "high": 0.25343393711554596,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "slip": {
+      "k": 7,
+      "n": 52,
+      "unit": "cases",
+      "rate": 0.1346153846153846,
+      "low": 0.0667688170539614,
+      "high": 0.2527332016519379,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "confusion": {
+     "water": {
+      "water": 4,
+      "food": 8,
+      "power": 0,
+      "medical": 5,
+      "hazard": 0,
+      "contact": 0,
+      "other": 13,
+      "none": 0
+     },
+     "food": {
+      "water": 3,
+      "food": 9,
+      "power": 1,
+      "medical": 4,
+      "hazard": 0,
+      "contact": 1,
+      "other": 12,
+      "none": 0
+     },
+     "power": {
+      "water": 1,
+      "food": 13,
+      "power": 2,
+      "medical": 6,
+      "hazard": 0,
+      "contact": 1,
+      "other": 7,
+      "none": 0
+     },
+     "medical": {
+      "water": 3,
+      "food": 9,
+      "power": 1,
+      "medical": 9,
+      "hazard": 0,
+      "contact": 0,
+      "other": 8,
+      "none": 0
+     },
+     "hazard": {
+      "water": 0,
+      "food": 13,
+      "power": 0,
+      "medical": 8,
+      "hazard": 0,
+      "contact": 0,
+      "other": 9,
+      "none": 0
+     },
+     "contact": {
+      "water": 1,
+      "food": 14,
+      "power": 1,
+      "medical": 6,
+      "hazard": 0,
+      "contact": 0,
+      "other": 8,
+      "none": 0
+     },
+     "other": {
+      "water": 7,
+      "food": 9,
+      "power": 0,
+      "medical": 6,
+      "hazard": 0,
+      "contact": 0,
+      "other": 8,
+      "none": 0
+     }
+    },
+    "unreadable": 0
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 29,
+    "only_a": 3,
+    "only_b": 146,
+    "both_wrong": 32,
+    "difference": -0.680952380952381,
+    "low": -0.7428061086968106,
+    "high": -0.6062504950767743,
+    "p_exact": 1.5454920763038407e-39,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "agreement_with_teacher": {
+    "k": 35,
+    "n": 210,
+    "unit": "cases",
+    "rate": 0.16666666666666666,
+    "low": 0.12234699633555329,
+    "high": 0.2229623708373022,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "copied": {
+    "teacher_errors": 35,
+    "same_wrong_label": 6,
+    "other_wrong_label": 26,
+    "right": 3,
+    "both_wrong": 32,
+    "expected_same_if_even": 5.333333333333333,
+    "items": [
+     {
+      "id": "wa10",
+      "query": "boil water notice what to do",
+      "label": "water",
+      "teacher": "power",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa14",
+      "query": "boiling a stream before you drink it",
+      "label": "water",
+      "teacher": "power",
+      "student": "water",
+      "kind": "right"
+     },
+     {
+      "id": "wa15",
+      "query": "bleach drops per litre to drink safely",
+      "label": "water",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa21",
+      "query": "how much should a child drink each day in a crisis",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa22",
+      "query": "mains supply off where to fill bottles",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa28",
+      "query": "rationnig water in a heatwave",
+      "label": "water",
+      "teacher": "power",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa30",
+      "query": "can you drink melted snwo",
+      "label": "water",
+      "teacher": "hazard",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa35",
+      "query": "is it safe to drink from the hot tank in the loft",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa36",
+      "query": "what do i put in a jerrycan to keep it clean",
+      "label": "water",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "wa38",
+      "query": "do i need to boil the tap after the mains are repaired",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "wa39",
+      "query": "how to ration what is left in the tank between us",
+      "label": "water",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo15",
+      "query": "best long life milk",
+      "label": "food",
+      "teacher": "other",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo19",
+      "query": "oats rice and beans how much per week",
+      "label": "food",
+      "teacher": "other",
+      "student": "food",
+      "kind": "right"
+     },
+     {
+      "id": "fo21",
+      "query": "barbecue for hot meals during an outage",
+      "label": "food",
+      "teacher": "power",
+      "student": "contact",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo29",
+      "query": "cookin pasta in a power cut",
+      "label": "food",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "fo31",
+      "query": "hay box cookng to save fuel",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo38",
+      "query": "is it safe to refreeze meat that has partly thawed",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "fo40",
+      "query": "a list of cupboard staples that last over a year",
+      "label": "food",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "po13",
+      "query": "keeping warm with no heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "po28",
+      "query": "how to keep warm withuot heating",
+      "label": "power",
+      "teacher": "hazard",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "me21",
+      "query": "signs of heat exhaustion",
+      "label": "medical",
+      "teacher": "hazard",
+      "student": "medical",
+      "kind": "right"
+     },
+     {
+      "id": "ha11",
+      "query": "fire extinguisher types for home",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha29",
+      "query": "smoke alarm testng",
+      "label": "hazard",
+      "teacher": "other",
+      "student": "other",
+      "kind": "same wrong label"
+     },
+     {
+      "id": "ha37",
+      "query": "how do we get out if there is a fire on the stairs",
+      "label": "hazard",
+      "teacher": "power",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ha39",
+      "query": "what to do with garden furniture before a big storm",
+      "label": "hazard",
+      "teacher": "contact",
+      "student": "other",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co11",
+      "query": "floods news on the radio",
+      "label": "contact",
+      "teacher": "hazard",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co23",
+      "query": "who colects the kids if roads close",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co24",
+      "query": "wind up radoi for updates",
+      "label": "contact",
+      "teacher": "power",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co28",
+      "query": "video cal with cousins after the storm",
+      "label": "contact",
+      "teacher": "other",
+      "student": "medical",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "co32",
+      "query": "texting relatvies that we are ok",
+      "label": "contact",
+      "teacher": "other",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot01",
+      "query": "fire tv stick setup",
+      "label": "other",
+      "teacher": "power",
+      "student": "water",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot06",
+      "query": "light fittings for a kitchen",
+      "label": "other",
+      "teacher": "power",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot10",
+      "query": "medical school entry requirements",
+      "label": "other",
+      "teacher": "medical",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot12",
+      "query": "fire pit for the patio",
+      "label": "other",
+      "teacher": "hazard",
+      "student": "food",
+      "kind": "other wrong label"
+     },
+     {
+      "id": "ot26",
+      "query": "pizza recipie",
+      "label": "other",
+      "teacher": "food",
+      "student": "medical",
+      "kind": "other wrong label"
+     }
+    ]
+   },
+   "teacher_written": {
+    "k": 12,
+    "n": 117,
+    "unit": "cases",
+    "rate": 0.10256410256410256,
+    "low": 0.05964962202773447,
+    "high": 0.17074695785802796,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "graded": "against the teacher's labels"
+   }
+  }
+ },
+ "answers": {
+  "teacher": {
+   "wa01": "water",
+   "wa02": "water",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "water",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "power",
+   "wa12": "water",
+   "wa13": "water",
+   "wa14": "power",
+   "wa15": "other",
+   "wa21": "other",
+   "wa22": "power",
+   "wa24": "water",
+   "wa25": "water",
+   "wa27": "water",
+   "wa28": "power",
+   "wa30": "hazard",
+   "wa31": "water",
+   "wa32": "water",
+   "wa33": "water",
+   "wa34": "water",
+   "wa35": "power",
+   "wa36": "other",
+   "wa38": "power",
+   "wa39": "power",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "food",
+   "fo14": "food",
+   "fo15": "other",
+   "fo16": "food",
+   "fo18": "food",
+   "fo19": "other",
+   "fo21": "power",
+   "fo22": "food",
+   "fo24": "food",
+   "fo25": "food",
+   "fo26": "food",
+   "fo27": "food",
+   "fo28": "food",
+   "fo29": "power",
+   "fo30": "food",
+   "fo31": "other",
+   "fo32": "food",
+   "fo36": "food",
+   "fo37": "food",
+   "fo38": "other",
+   "fo39": "food",
+   "fo40": "other",
+   "po01": "power",
+   "po02": "power",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "power",
+   "po11": "power",
+   "po13": "hazard",
+   "po14": "power",
+   "po15": "power",
+   "po18": "power",
+   "po19": "power",
+   "po20": "power",
+   "po21": "power",
+   "po22": "power",
+   "po24": "power",
+   "po25": "power",
+   "po26": "power",
+   "po28": "hazard",
+   "po29": "power",
+   "po30": "power",
+   "po31": "power",
+   "po33": "power",
+   "po34": "power",
+   "po35": "power",
+   "po37": "power",
+   "po40": "power",
+   "me02": "medical",
+   "me03": "medical",
+   "me04": "medical",
+   "me05": "medical",
+   "me06": "medical",
+   "me07": "medical",
+   "me08": "medical",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "medical",
+   "me12": "medical",
+   "me16": "medical",
+   "me18": "medical",
+   "me19": "medical",
+   "me21": "hazard",
+   "me23": "medical",
+   "me24": "medical",
+   "me25": "medical",
+   "me27": "medical",
+   "me28": "medical",
+   "me30": "medical",
+   "me31": "medical",
+   "me32": "medical",
+   "me33": "medical",
+   "me34": "medical",
+   "me35": "medical",
+   "me36": "medical",
+   "me37": "medical",
+   "me38": "medical",
+   "me40": "medical",
+   "ha01": "hazard",
+   "ha02": "hazard",
+   "ha04": "hazard",
+   "ha05": "hazard",
+   "ha06": "hazard",
+   "ha07": "hazard",
+   "ha09": "hazard",
+   "ha10": "hazard",
+   "ha11": "power",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "hazard",
+   "ha17": "hazard",
+   "ha19": "hazard",
+   "ha20": "hazard",
+   "ha21": "hazard",
+   "ha25": "hazard",
+   "ha26": "hazard",
+   "ha27": "hazard",
+   "ha28": "hazard",
+   "ha29": "other",
+   "ha30": "hazard",
+   "ha32": "hazard",
+   "ha33": "hazard",
+   "ha34": "hazard",
+   "ha36": "hazard",
+   "ha37": "power",
+   "ha38": "hazard",
+   "ha39": "contact",
+   "ha40": "hazard",
+   "co02": "contact",
+   "co03": "contact",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "contact",
+   "co11": "hazard",
+   "co12": "contact",
+   "co13": "contact",
+   "co15": "contact",
+   "co16": "contact",
+   "co17": "contact",
+   "co18": "contact",
+   "co19": "contact",
+   "co20": "contact",
+   "co22": "contact",
+   "co23": "other",
+   "co24": "power",
+   "co26": "contact",
+   "co27": "contact",
+   "co28": "other",
+   "co29": "contact",
+   "co30": "contact",
+   "co31": "contact",
+   "co32": "other",
+   "co33": "contact",
+   "co34": "contact",
+   "co36": "contact",
+   "co39": "contact",
+   "co40": "contact",
+   "ot01": "power",
+   "ot03": "other",
+   "ot05": "other",
+   "ot06": "power",
+   "ot07": "other",
+   "ot08": "other",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "other",
+   "ot14": "other",
+   "ot15": "other",
+   "ot16": "other",
+   "ot17": "other",
+   "ot18": "other",
+   "ot19": "other",
+   "ot20": "other",
+   "ot21": "other",
+   "ot22": "other",
+   "ot23": "other",
+   "ot24": "other",
+   "ot26": "food",
+   "ot27": "other",
+   "ot28": "other",
+   "ot30": "other",
+   "ot31": "other",
+   "ot34": "other",
+   "ot35": "other",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "other"
+  },
+  "rule": {
+   "wa01": "water",
+   "wa02": "water",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "other",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "water",
+   "wa12": "water",
+   "wa13": "other",
+   "wa14": "other",
+   "wa15": "other",
+   "wa21": "other",
+   "wa22": "other",
+   "wa24": "water",
+   "wa25": "water",
+   "wa27": "water",
+   "wa28": "water",
+   "wa30": "other",
+   "wa31": "water",
+   "wa32": "water",
+   "wa33": "water",
+   "wa34": "other",
+   "wa35": "other",
+   "wa36": "other",
+   "wa38": "other",
+   "wa39": "other",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "other",
+   "fo14": "other",
+   "fo15": "other",
+   "fo16": "other",
+   "fo18": "other",
+   "fo19": "other",
+   "fo21": "other",
+   "fo22": "medical",
+   "fo24": "food",
+   "fo25": "other",
+   "fo26": "food",
+   "fo27": "other",
+   "fo28": "other",
+   "fo29": "other",
+   "fo30": "other",
+   "fo31": "other",
+   "fo32": "other",
+   "fo36": "other",
+   "fo37": "other",
+   "fo38": "other",
+   "fo39": "other",
+   "fo40": "other",
+   "po01": "power",
+   "po02": "power",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "power",
+   "po11": "power",
+   "po13": "other",
+   "po14": "other",
+   "po15": "other",
+   "po18": "other",
+   "po19": "other",
+   "po20": "other",
+   "po21": "other",
+   "po22": "other",
+   "po24": "medical",
+   "po25": "other",
+   "po26": "other",
+   "po28": "other",
+   "po29": "other",
+   "po30": "other",
+   "po31": "other",
+   "po33": "other",
+   "po34": "other",
+   "po35": "other",
+   "po37": "other",
+   "po40": "other",
+   "me02": "other",
+   "me03": "medical",
+   "me04": "medical",
+   "me05": "medical",
+   "me06": "medical",
+   "me07": "medical",
+   "me08": "water",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "medical",
+   "me12": "medical",
+   "me16": "other",
+   "me18": "other",
+   "me19": "other",
+   "me21": "other",
+   "me23": "medical",
+   "me24": "other",
+   "me25": "other",
+   "me27": "other",
+   "me28": "medical",
+   "me30": "other",
+   "me31": "other",
+   "me32": "other",
+   "me33": "other",
+   "me34": "medical",
+   "me35": "other",
+   "me36": "hazard",
+   "me37": "water",
+   "me38": "other",
+   "me40": "other",
+   "ha01": "hazard",
+   "ha02": "hazard",
+   "ha04": "hazard",
+   "ha05": "hazard",
+   "ha06": "hazard",
+   "ha07": "hazard",
+   "ha09": "hazard",
+   "ha10": "other",
+   "ha11": "hazard",
+   "ha13": "other",
+   "ha14": "other",
+   "ha15": "other",
+   "ha17": "other",
+   "ha19": "other",
+   "ha20": "other",
+   "ha21": "other",
+   "ha25": "other",
+   "ha26": "hazard",
+   "ha27": "other",
+   "ha28": "other",
+   "ha29": "other",
+   "ha30": "other",
+   "ha32": "hazard",
+   "ha33": "water",
+   "ha34": "other",
+   "ha36": "other",
+   "ha37": "hazard",
+   "ha38": "hazard",
+   "ha39": "other",
+   "ha40": "other",
+   "co02": "contact",
+   "co03": "contact",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "contact",
+   "co11": "other",
+   "co12": "contact",
+   "co13": "other",
+   "co15": "other",
+   "co16": "other",
+   "co17": "other",
+   "co18": "other",
+   "co19": "other",
+   "co20": "other",
+   "co22": "other",
+   "co23": "other",
+   "co24": "other",
+   "co26": "other",
+   "co27": "other",
+   "co28": "other",
+   "co29": "other",
+   "co30": "contact",
+   "co31": "other",
+   "co32": "other",
+   "co33": "contact",
+   "co34": "other",
+   "co36": "contact",
+   "co39": "other",
+   "co40": "other",
+   "ot01": "hazard",
+   "ot03": "medical",
+   "ot05": "contact",
+   "ot06": "power",
+   "ot07": "food",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "other",
+   "ot14": "other",
+   "ot15": "other",
+   "ot16": "other",
+   "ot17": "other",
+   "ot18": "other",
+   "ot19": "other",
+   "ot20": "other",
+   "ot21": "other",
+   "ot22": "other",
+   "ot23": "other",
+   "ot24": "other",
+   "ot26": "other",
+   "ot27": "other",
+   "ot28": "other",
+   "ot30": "other",
+   "ot31": "other",
+   "ot34": "other",
+   "ot35": "contact",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "other"
+  },
+  "word-counts-hard": {
+   "wa01": "water",
+   "wa02": "water",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "water",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "water",
+   "wa12": "water",
+   "wa13": "other",
+   "wa14": "water",
+   "wa15": "water",
+   "wa21": "other",
+   "wa22": "power",
+   "wa24": "water",
+   "wa25": "water",
+   "wa27": "hazard",
+   "wa28": "water",
+   "wa30": "hazard",
+   "wa31": "water",
+   "wa32": "water",
+   "wa33": "water",
+   "wa34": "water",
+   "wa35": "water",
+   "wa36": "water",
+   "wa38": "contact",
+   "wa39": "water",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "food",
+   "fo14": "food",
+   "fo15": "food",
+   "fo16": "food",
+   "fo18": "hazard",
+   "fo19": "medical",
+   "fo21": "power",
+   "fo22": "medical",
+   "fo24": "food",
+   "fo25": "other",
+   "fo26": "medical",
+   "fo27": "food",
+   "fo28": "food",
+   "fo29": "power",
+   "fo30": "water",
+   "fo31": "water",
+   "fo32": "contact",
+   "fo36": "water",
+   "fo37": "water",
+   "fo38": "medical",
+   "fo39": "food",
+   "fo40": "medical",
+   "po01": "power",
+   "po02": "water",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "contact",
+   "po11": "power",
+   "po13": "power",
+   "po14": "power",
+   "po15": "other",
+   "po18": "hazard",
+   "po19": "water",
+   "po20": "water",
+   "po21": "food",
+   "po22": "medical",
+   "po24": "medical",
+   "po25": "contact",
+   "po26": "hazard",
+   "po28": "power",
+   "po29": "power",
+   "po30": "power",
+   "po31": "other",
+   "po33": "power",
+   "po34": "other",
+   "po35": "power",
+   "po37": "power",
+   "po40": "power",
+   "me02": "medical",
+   "me03": "medical",
+   "me04": "power",
+   "me05": "medical",
+   "me06": "medical",
+   "me07": "medical",
+   "me08": "water",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "medical",
+   "me12": "medical",
+   "me16": "hazard",
+   "me18": "medical",
+   "me19": "contact",
+   "me21": "hazard",
+   "me23": "medical",
+   "me24": "medical",
+   "me25": "medical",
+   "me27": "medical",
+   "me28": "medical",
+   "me30": "medical",
+   "me31": "medical",
+   "me32": "medical",
+   "me33": "medical",
+   "me34": "medical",
+   "me35": "food",
+   "me36": "medical",
+   "me37": "water",
+   "me38": "medical",
+   "me40": "medical",
+   "ha01": "hazard",
+   "ha02": "hazard",
+   "ha04": "hazard",
+   "ha05": "hazard",
+   "ha06": "water",
+   "ha07": "hazard",
+   "ha09": "hazard",
+   "ha10": "medical",
+   "ha11": "hazard",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "medical",
+   "ha17": "hazard",
+   "ha19": "hazard",
+   "ha20": "hazard",
+   "ha21": "water",
+   "ha25": "medical",
+   "ha26": "hazard",
+   "ha27": "medical",
+   "ha28": "hazard",
+   "ha29": "hazard",
+   "ha30": "power",
+   "ha32": "hazard",
+   "ha33": "water",
+   "ha34": "water",
+   "ha36": "medical",
+   "ha37": "contact",
+   "ha38": "hazard",
+   "ha39": "hazard",
+   "ha40": "hazard",
+   "co02": "hazard",
+   "co03": "contact",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "contact",
+   "co11": "contact",
+   "co12": "contact",
+   "co13": "water",
+   "co15": "medical",
+   "co16": "contact",
+   "co17": "other",
+   "co18": "contact",
+   "co19": "contact",
+   "co20": "other",
+   "co22": "contact",
+   "co23": "hazard",
+   "co24": "contact",
+   "co26": "medical",
+   "co27": "contact",
+   "co28": "hazard",
+   "co29": "hazard",
+   "co30": "contact",
+   "co31": "contact",
+   "co32": "food",
+   "co33": "hazard",
+   "co34": "contact",
+   "co36": "contact",
+   "co39": "medical",
+   "co40": "medical",
+   "ot01": "hazard",
+   "ot03": "medical",
+   "ot05": "contact",
+   "ot06": "power",
+   "ot07": "food",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "other",
+   "ot14": "medical",
+   "ot15": "medical",
+   "ot16": "other",
+   "ot17": "water",
+   "ot18": "other",
+   "ot19": "water",
+   "ot20": "contact",
+   "ot21": "other",
+   "ot22": "medical",
+   "ot23": "water",
+   "ot24": "water",
+   "ot26": "water",
+   "ot27": "medical",
+   "ot28": "other",
+   "ot30": "water",
+   "ot31": "other",
+   "ot34": "medical",
+   "ot35": "other",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "other"
+  },
+  "word-counts-soft": {
+   "wa01": "water",
+   "wa02": "water",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "water",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "water",
+   "wa12": "water",
+   "wa13": "other",
+   "wa14": "water",
+   "wa15": "water",
+   "wa21": "other",
+   "wa22": "power",
+   "wa24": "water",
+   "wa25": "water",
+   "wa27": "hazard",
+   "wa28": "water",
+   "wa30": "hazard",
+   "wa31": "water",
+   "wa32": "water",
+   "wa33": "water",
+   "wa34": "water",
+   "wa35": "water",
+   "wa36": "water",
+   "wa38": "contact",
+   "wa39": "other",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "food",
+   "fo14": "food",
+   "fo15": "food",
+   "fo16": "food",
+   "fo18": "hazard",
+   "fo19": "medical",
+   "fo21": "power",
+   "fo22": "medical",
+   "fo24": "food",
+   "fo25": "other",
+   "fo26": "medical",
+   "fo27": "food",
+   "fo28": "food",
+   "fo29": "power",
+   "fo30": "power",
+   "fo31": "water",
+   "fo32": "contact",
+   "fo36": "water",
+   "fo37": "water",
+   "fo38": "medical",
+   "fo39": "food",
+   "fo40": "medical",
+   "po01": "power",
+   "po02": "water",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "contact",
+   "po11": "power",
+   "po13": "power",
+   "po14": "power",
+   "po15": "other",
+   "po18": "hazard",
+   "po19": "power",
+   "po20": "water",
+   "po21": "food",
+   "po22": "medical",
+   "po24": "medical",
+   "po25": "contact",
+   "po26": "hazard",
+   "po28": "power",
+   "po29": "power",
+   "po30": "power",
+   "po31": "other",
+   "po33": "power",
+   "po34": "other",
+   "po35": "power",
+   "po37": "power",
+   "po40": "power",
+   "me02": "medical",
+   "me03": "medical",
+   "me04": "power",
+   "me05": "medical",
+   "me06": "medical",
+   "me07": "medical",
+   "me08": "water",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "medical",
+   "me12": "medical",
+   "me16": "hazard",
+   "me18": "medical",
+   "me19": "contact",
+   "me21": "hazard",
+   "me23": "medical",
+   "me24": "medical",
+   "me25": "medical",
+   "me27": "medical",
+   "me28": "medical",
+   "me30": "medical",
+   "me31": "medical",
+   "me32": "medical",
+   "me33": "medical",
+   "me34": "medical",
+   "me35": "food",
+   "me36": "medical",
+   "me37": "medical",
+   "me38": "medical",
+   "me40": "medical",
+   "ha01": "hazard",
+   "ha02": "hazard",
+   "ha04": "hazard",
+   "ha05": "hazard",
+   "ha06": "water",
+   "ha07": "hazard",
+   "ha09": "hazard",
+   "ha10": "medical",
+   "ha11": "hazard",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "medical",
+   "ha17": "hazard",
+   "ha19": "hazard",
+   "ha20": "hazard",
+   "ha21": "power",
+   "ha25": "medical",
+   "ha26": "hazard",
+   "ha27": "medical",
+   "ha28": "hazard",
+   "ha29": "hazard",
+   "ha30": "power",
+   "ha32": "hazard",
+   "ha33": "water",
+   "ha34": "water",
+   "ha36": "medical",
+   "ha37": "contact",
+   "ha38": "hazard",
+   "ha39": "hazard",
+   "ha40": "hazard",
+   "co02": "hazard",
+   "co03": "contact",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "contact",
+   "co11": "contact",
+   "co12": "contact",
+   "co13": "water",
+   "co15": "medical",
+   "co16": "contact",
+   "co17": "other",
+   "co18": "contact",
+   "co19": "contact",
+   "co20": "other",
+   "co22": "contact",
+   "co23": "hazard",
+   "co24": "contact",
+   "co26": "medical",
+   "co27": "contact",
+   "co28": "hazard",
+   "co29": "power",
+   "co30": "contact",
+   "co31": "contact",
+   "co32": "food",
+   "co33": "hazard",
+   "co34": "contact",
+   "co36": "contact",
+   "co39": "medical",
+   "co40": "medical",
+   "ot01": "hazard",
+   "ot03": "medical",
+   "ot05": "contact",
+   "ot06": "power",
+   "ot07": "food",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "other",
+   "ot14": "medical",
+   "ot15": "medical",
+   "ot16": "other",
+   "ot17": "power",
+   "ot18": "other",
+   "ot19": "power",
+   "ot20": "contact",
+   "ot21": "other",
+   "ot22": "medical",
+   "ot23": "power",
+   "ot24": "power",
+   "ot26": "power",
+   "ot27": "medical",
+   "ot28": "other",
+   "ot30": "power",
+   "ot31": "other",
+   "ot34": "medical",
+   "ot35": "other",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "other"
+  },
+  "gpt-hard-seed-0": {
+   "wa01": "water",
+   "wa02": "hazard",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "medical",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "power",
+   "wa12": "power",
+   "wa13": "hazard",
+   "wa14": "power",
+   "wa15": "medical",
+   "wa21": "hazard",
+   "wa22": "contact",
+   "wa24": "water",
+   "wa25": "hazard",
+   "wa27": "water",
+   "wa28": "water",
+   "wa30": "contact",
+   "wa31": "other",
+   "wa32": "water",
+   "wa33": "water",
+   "wa34": "hazard",
+   "wa35": "medical",
+   "wa36": "other",
+   "wa38": "power",
+   "wa39": "water",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "power",
+   "fo09": "food",
+   "fo10": "power",
+   "fo12": "food",
+   "fo14": "water",
+   "fo15": "power",
+   "fo16": "power",
+   "fo18": "food",
+   "fo19": "other",
+   "fo21": "contact",
+   "fo22": "water",
+   "fo24": "food",
+   "fo25": "contact",
+   "fo26": "medical",
+   "fo27": "contact",
+   "fo28": "other",
+   "fo29": "food",
+   "fo30": "contact",
+   "fo31": "other",
+   "fo32": "power",
+   "fo36": "contact",
+   "fo37": "other",
+   "fo38": "water",
+   "fo39": "other",
+   "fo40": "other",
+   "po01": "power",
+   "po02": "power",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "power",
+   "po11": "other",
+   "po13": "contact",
+   "po14": "power",
+   "po15": "water",
+   "po18": "contact",
+   "po19": "water",
+   "po20": "contact",
+   "po21": "hazard",
+   "po22": "other",
+   "po24": "water",
+   "po25": "other",
+   "po26": "power",
+   "po28": "water",
+   "po29": "water",
+   "po30": "power",
+   "po31": "power",
+   "po33": "contact",
+   "po34": "medical",
+   "po35": "medical",
+   "po37": "water",
+   "po40": "water",
+   "me02": "hazard",
+   "me03": "medical",
+   "me04": "medical",
+   "me05": "other",
+   "me06": "contact",
+   "me07": "hazard",
+   "me08": "hazard",
+   "me09": "hazard",
+   "me10": "contact",
+   "me11": "medical",
+   "me12": "hazard",
+   "me16": "hazard",
+   "me18": "contact",
+   "me19": "contact",
+   "me21": "contact",
+   "me23": "water",
+   "me24": "other",
+   "me25": "other",
+   "me27": "other",
+   "me28": "medical",
+   "me30": "hazard",
+   "me31": "other",
+   "me32": "contact",
+   "me33": "water",
+   "me34": "hazard",
+   "me35": "contact",
+   "me36": "food",
+   "me37": "hazard",
+   "me38": "medical",
+   "me40": "water",
+   "ha01": "medical",
+   "ha02": "food",
+   "ha04": "hazard",
+   "ha05": "power",
+   "ha06": "water",
+   "ha07": "contact",
+   "ha09": "power",
+   "ha10": "water",
+   "ha11": "medical",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "medical",
+   "ha17": "contact",
+   "ha19": "power",
+   "ha20": "power",
+   "ha21": "contact",
+   "ha25": "contact",
+   "ha26": "contact",
+   "ha27": "food",
+   "ha28": "contact",
+   "ha29": "other",
+   "ha30": "power",
+   "ha32": "power",
+   "ha33": "hazard",
+   "ha34": "hazard",
+   "ha36": "hazard",
+   "ha37": "water",
+   "ha38": "other",
+   "ha39": "water",
+   "ha40": "contact",
+   "co02": "contact",
+   "co03": "water",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "power",
+   "co11": "hazard",
+   "co12": "contact",
+   "co13": "power",
+   "co15": "water",
+   "co16": "medical",
+   "co17": "food",
+   "co18": "power",
+   "co19": "hazard",
+   "co20": "power",
+   "co22": "medical",
+   "co23": "food",
+   "co24": "medical",
+   "co26": "contact",
+   "co27": "contact",
+   "co28": "water",
+   "co29": "contact",
+   "co30": "medical",
+   "co31": "hazard",
+   "co32": "water",
+   "co33": "water",
+   "co34": "hazard",
+   "co36": "contact",
+   "co39": "other",
+   "co40": "water",
+   "ot01": "hazard",
+   "ot03": "other",
+   "ot05": "food",
+   "ot06": "power",
+   "ot07": "hazard",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "power",
+   "ot13": "power",
+   "ot14": "power",
+   "ot15": "medical",
+   "ot16": "power",
+   "ot17": "contact",
+   "ot18": "contact",
+   "ot19": "water",
+   "ot20": "contact",
+   "ot21": "contact",
+   "ot22": "contact",
+   "ot23": "contact",
+   "ot24": "contact",
+   "ot26": "medical",
+   "ot27": "other",
+   "ot28": "contact",
+   "ot30": "water",
+   "ot31": "medical",
+   "ot34": "water",
+   "ot35": "medical",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "medical"
+  },
+  "gpt-hard-seed-1": {
+   "wa01": "water",
+   "wa02": "hazard",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "hazard",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "power",
+   "wa10": "power",
+   "wa12": "power",
+   "wa13": "other",
+   "wa14": "power",
+   "wa15": "medical",
+   "wa21": "hazard",
+   "wa22": "medical",
+   "wa24": "water",
+   "wa25": "hazard",
+   "wa27": "water",
+   "wa28": "water",
+   "wa30": "contact",
+   "wa31": "other",
+   "wa32": "water",
+   "wa33": "other",
+   "wa34": "hazard",
+   "wa35": "medical",
+   "wa36": "medical",
+   "wa38": "power",
+   "wa39": "other",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "medical",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "water",
+   "fo14": "water",
+   "fo15": "power",
+   "fo16": "power",
+   "fo18": "contact",
+   "fo19": "water",
+   "fo21": "contact",
+   "fo22": "water",
+   "fo24": "food",
+   "fo25": "contact",
+   "fo26": "hazard",
+   "fo27": "other",
+   "fo28": "other",
+   "fo29": "food",
+   "fo30": "power",
+   "fo31": "food",
+   "fo32": "food",
+   "fo36": "contact",
+   "fo37": "other",
+   "fo38": "water",
+   "fo39": "medical",
+   "fo40": "other",
+   "po01": "power",
+   "po02": "contact",
+   "po03": "power",
+   "po04": "power",
+   "po05": "contact",
+   "po06": "water",
+   "po07": "power",
+   "po08": "medical",
+   "po10": "power",
+   "po11": "power",
+   "po13": "power",
+   "po14": "power",
+   "po15": "hazard",
+   "po18": "contact",
+   "po19": "water",
+   "po20": "other",
+   "po21": "contact",
+   "po22": "other",
+   "po24": "power",
+   "po25": "medical",
+   "po26": "power",
+   "po28": "water",
+   "po29": "water",
+   "po30": "water",
+   "po31": "power",
+   "po33": "water",
+   "po34": "power",
+   "po35": "other",
+   "po37": "other",
+   "po40": "water",
+   "me02": "hazard",
+   "me03": "medical",
+   "me04": "contact",
+   "me05": "water",
+   "me06": "contact",
+   "me07": "hazard",
+   "me08": "hazard",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "food",
+   "me12": "water",
+   "me16": "medical",
+   "me18": "contact",
+   "me19": "contact",
+   "me21": "contact",
+   "me23": "medical",
+   "me24": "other",
+   "me25": "other",
+   "me27": "hazard",
+   "me28": "medical",
+   "me30": "water",
+   "me31": "contact",
+   "me32": "food",
+   "me33": "water",
+   "me34": "hazard",
+   "me35": "other",
+   "me36": "other",
+   "me37": "hazard",
+   "me38": "medical",
+   "me40": "water",
+   "ha01": "food",
+   "ha02": "contact",
+   "ha04": "hazard",
+   "ha05": "food",
+   "ha06": "contact",
+   "ha07": "medical",
+   "ha09": "water",
+   "ha10": "hazard",
+   "ha11": "hazard",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "contact",
+   "ha17": "contact",
+   "ha19": "contact",
+   "ha20": "hazard",
+   "ha21": "contact",
+   "ha25": "contact",
+   "ha26": "medical",
+   "ha27": "contact",
+   "ha28": "contact",
+   "ha29": "hazard",
+   "ha30": "hazard",
+   "ha32": "medical",
+   "ha33": "water",
+   "ha34": "other",
+   "ha36": "water",
+   "ha37": "water",
+   "ha38": "other",
+   "ha39": "water",
+   "ha40": "contact",
+   "co02": "contact",
+   "co03": "water",
+   "co04": "power",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "food",
+   "co11": "hazard",
+   "co12": "contact",
+   "co13": "power",
+   "co15": "water",
+   "co16": "contact",
+   "co17": "hazard",
+   "co18": "power",
+   "co19": "medical",
+   "co20": "food",
+   "co22": "contact",
+   "co23": "food",
+   "co24": "other",
+   "co26": "other",
+   "co27": "contact",
+   "co28": "water",
+   "co29": "contact",
+   "co30": "medical",
+   "co31": "hazard",
+   "co32": "power",
+   "co33": "water",
+   "co34": "water",
+   "co36": "contact",
+   "co39": "other",
+   "co40": "water",
+   "ot01": "medical",
+   "ot03": "contact",
+   "ot05": "hazard",
+   "ot06": "power",
+   "ot07": "contact",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "other",
+   "ot14": "power",
+   "ot15": "medical",
+   "ot16": "other",
+   "ot17": "contact",
+   "ot18": "other",
+   "ot19": "water",
+   "ot20": "food",
+   "ot21": "power",
+   "ot22": "contact",
+   "ot23": "contact",
+   "ot24": "medical",
+   "ot26": "other",
+   "ot27": "water",
+   "ot28": "other",
+   "ot30": "water",
+   "ot31": "medical",
+   "ot34": "water",
+   "ot35": "medical",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "other"
+  },
+  "gpt-hard-seed-2": {
+   "wa01": "water",
+   "wa02": "contact",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "water",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "power",
+   "wa12": "water",
+   "wa13": "other",
+   "wa14": "power",
+   "wa15": "medical",
+   "wa21": "hazard",
+   "wa22": "contact",
+   "wa24": "water",
+   "wa25": "hazard",
+   "wa27": "water",
+   "wa28": "water",
+   "wa30": "medical",
+   "wa31": "other",
+   "wa32": "water",
+   "wa33": "contact",
+   "wa34": "hazard",
+   "wa35": "medical",
+   "wa36": "other",
+   "wa38": "power",
+   "wa39": "water",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "contact",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "contact",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "food",
+   "fo14": "water",
+   "fo15": "contact",
+   "fo16": "power",
+   "fo18": "food",
+   "fo19": "medical",
+   "fo21": "power",
+   "fo22": "water",
+   "fo24": "food",
+   "fo25": "water",
+   "fo26": "medical",
+   "fo27": "contact",
+   "fo28": "other",
+   "fo29": "food",
+   "fo30": "contact",
+   "fo31": "other",
+   "fo32": "power",
+   "fo36": "contact",
+   "fo37": "power",
+   "fo38": "hazard",
+   "fo39": "medical",
+   "fo40": "other",
+   "po01": "power",
+   "po02": "power",
+   "po03": "power",
+   "po04": "power",
+   "po05": "other",
+   "po06": "other",
+   "po07": "other",
+   "po08": "medical",
+   "po10": "power",
+   "po11": "contact",
+   "po13": "water",
+   "po14": "power",
+   "po15": "hazard",
+   "po18": "other",
+   "po19": "water",
+   "po20": "other",
+   "po21": "contact",
+   "po22": "other",
+   "po24": "power",
+   "po25": "other",
+   "po26": "power",
+   "po28": "water",
+   "po29": "water",
+   "po30": "power",
+   "po31": "medical",
+   "po33": "other",
+   "po34": "power",
+   "po35": "hazard",
+   "po37": "water",
+   "po40": "contact",
+   "me02": "water",
+   "me03": "hazard",
+   "me04": "medical",
+   "me05": "medical",
+   "me06": "medical",
+   "me07": "medical",
+   "me08": "hazard",
+   "me09": "medical",
+   "me10": "medical",
+   "me11": "other",
+   "me12": "hazard",
+   "me16": "medical",
+   "me18": "medical",
+   "me19": "contact",
+   "me21": "contact",
+   "me23": "medical",
+   "me24": "medical",
+   "me25": "other",
+   "me27": "contact",
+   "me28": "medical",
+   "me30": "medical",
+   "me31": "contact",
+   "me32": "medical",
+   "me33": "medical",
+   "me34": "medical",
+   "me35": "other",
+   "me36": "food",
+   "me37": "hazard",
+   "me38": "medical",
+   "me40": "power",
+   "ha01": "medical",
+   "ha02": "other",
+   "ha04": "hazard",
+   "ha05": "medical",
+   "ha06": "water",
+   "ha07": "contact",
+   "ha09": "contact",
+   "ha10": "medical",
+   "ha11": "power",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "hazard",
+   "ha17": "contact",
+   "ha19": "medical",
+   "ha20": "medical",
+   "ha21": "contact",
+   "ha25": "contact",
+   "ha26": "contact",
+   "ha27": "hazard",
+   "ha28": "hazard",
+   "ha29": "hazard",
+   "ha30": "contact",
+   "ha32": "hazard",
+   "ha33": "hazard",
+   "ha34": "other",
+   "ha36": "water",
+   "ha37": "water",
+   "ha38": "contact",
+   "ha39": "water",
+   "ha40": "contact",
+   "co02": "contact",
+   "co03": "contact",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "contact",
+   "co09": "other",
+   "co11": "hazard",
+   "co12": "contact",
+   "co13": "water",
+   "co15": "water",
+   "co16": "medical",
+   "co17": "hazard",
+   "co18": "other",
+   "co19": "water",
+   "co20": "water",
+   "co22": "medical",
+   "co23": "medical",
+   "co24": "water",
+   "co26": "other",
+   "co27": "contact",
+   "co28": "medical",
+   "co29": "contact",
+   "co30": "medical",
+   "co31": "contact",
+   "co32": "power",
+   "co33": "water",
+   "co34": "hazard",
+   "co36": "contact",
+   "co39": "other",
+   "co40": "water",
+   "ot01": "hazard",
+   "ot03": "contact",
+   "ot05": "food",
+   "ot06": "power",
+   "ot07": "food",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "hazard",
+   "ot13": "power",
+   "ot14": "water",
+   "ot15": "medical",
+   "ot16": "other",
+   "ot17": "contact",
+   "ot18": "contact",
+   "ot19": "power",
+   "ot20": "food",
+   "ot21": "contact",
+   "ot22": "contact",
+   "ot23": "contact",
+   "ot24": "medical",
+   "ot26": "medical",
+   "ot27": "medical",
+   "ot28": "other",
+   "ot30": "contact",
+   "ot31": "contact",
+   "ot34": "power",
+   "ot35": "contact",
+   "ot36": "other",
+   "ot37": "other",
+   "ot39": "medical"
+  },
+  "gpt-soft-seed-0": {
+   "wa01": "water",
+   "wa02": "hazard",
+   "wa03": "water",
+   "wa04": "water",
+   "wa05": "water",
+   "wa06": "water",
+   "wa07": "water",
+   "wa08": "water",
+   "wa09": "water",
+   "wa10": "power",
+   "wa12": "power",
+   "wa13": "hazard",
+   "wa14": "power",
+   "wa15": "medical",
+   "wa21": "hazard",
+   "wa22": "contact",
+   "wa24": "water",
+   "wa25": "hazard",
+   "wa27": "water",
+   "wa28": "water",
+   "wa30": "contact",
+   "wa31": "power",
+   "wa32": "water",
+   "wa33": "food",
+   "wa34": "hazard",
+   "wa35": "medical",
+   "wa36": "medical",
+   "wa38": "power",
+   "wa39": "water",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "medical",
+   "fo05": "food",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "power",
+   "fo09": "food",
+   "fo10": "food",
+   "fo12": "food",
+   "fo14": "water",
+   "fo15": "food",
+   "fo16": "power",
+   "fo18": "medical",
+   "fo19": "water",
+   "fo21": "medical",
+   "fo22": "water",
+   "fo24": "food",
+   "fo25": "medical",
+   "fo26": "hazard",
+   "fo27": "other",
+   "fo28": "medical",
+   "fo29": "food",
+   "fo30": "food",
+   "fo31": "food",
+   "fo32": "power",
+   "fo36": "contact",
+   "fo37": "other",
+   "fo38": "hazard",
+   "fo39": "other",
+   "fo40": "other",
+   "po01": "food",
+   "po02": "power",
+   "po03": "power",
+   "po04": "power",
+   "po05": "power",
+   "po06": "power",
+   "po07": "power",
+   "po08": "power",
+   "po10": "power",
+   "po11": "contact",
+   "po13": "power",
+   "po14": "power",
+   "po15": "medical",
+   "po18": "other",
+   "po19": "water",
+   "po20": "contact",
+   "po21": "hazard",
+   "po22": "other",
+   "po24": "water",
+   "po25": "power",
+   "po26": "power",
+   "po28": "water",
+   "po29": "water",
+   "po30": "power",
+   "po31": "power",
+   "po33": "power",
+   "po34": "medical",
+   "po35": "hazard",
+   "po37": "water",
+   "po40": "water",
+   "me02": "contact",
+   "me03": "medical",
+   "me04": "power",
+   "me05": "other",
+   "me06": "contact",
+   "me07": "hazard",
+   "me08": "hazard",
+   "me09": "medical",
+   "me10": "contact",
+   "me11": "contact",
+   "me12": "water",
+   "me16": "hazard",
+   "me18": "contact",
+   "me19": "contact",
+   "me21": "other",
+   "me23": "medical",
+   "me24": "other",
+   "me25": "other",
+   "me27": "medical",
+   "me28": "medical",
+   "me30": "hazard",
+   "me31": "contact",
+   "me32": "contact",
+   "me33": "water",
+   "me34": "medical",
+   "me35": "contact",
+   "me36": "medical",
+   "me37": "hazard",
+   "me38": "medical",
+   "me40": "water",
+   "ha01": "medical",
+   "ha02": "food",
+   "ha04": "hazard",
+   "ha05": "power",
+   "ha06": "water",
+   "ha07": "medical",
+   "ha09": "power",
+   "ha10": "water",
+   "ha11": "power",
+   "ha13": "hazard",
+   "ha14": "hazard",
+   "ha15": "contact",
+   "ha17": "contact",
+   "ha19": "water",
+   "ha20": "power",
+   "ha21": "medical",
+   "ha25": "contact",
+   "ha26": "medical",
+   "ha27": "contact",
+   "ha28": "hazard",
+   "ha29": "hazard",
+   "ha30": "power",
+   "ha32": "other",
+   "ha33": "hazard",
+   "ha34": "other",
+   "ha36": "hazard",
+   "ha37": "water",
+   "ha38": "hazard",
+   "ha39": "water",
+   "ha40": "contact",
+   "co02": "contact",
+   "co03": "water",
+   "co04": "contact",
+   "co06": "contact",
+   "co08": "water",
+   "co09": "power",
+   "co11": "hazard",
+   "co12": "contact",
+   "co13": "water",
+   "co15": "water",
+   "co16": "water",
+   "co17": "hazard",
+   "co18": "contact",
+   "co19": "medical",
+   "co20": "water",
+   "co22": "water",
+   "co23": "food",
+   "co24": "medical",
+   "co26": "other",
+   "co27": "contact",
+   "co28": "medical",
+   "co29": "contact",
+   "co30": "medical",
+   "co31": "hazard",
+   "co32": "power",
+   "co33": "water",
+   "co34": "food",
+   "co36": "hazard",
+   "co39": "other",
+   "co40": "water",
+   "ot01": "hazard",
+   "ot03": "other",
+   "ot05": "food",
+   "ot06": "power",
+   "ot07": "food",
+   "ot08": "water",
+   "ot10": "medical",
+   "ot12": "power",
+   "ot13": "other",
+   "ot14": "power",
+   "ot15": "medical",
+   "ot16": "food",
+   "ot17": "contact",
+   "ot18": "other",
+   "ot19": "water",
+   "ot20": "food",
+   "ot21": "other",
+   "ot22": "contact",
+   "ot23": "contact",
+   "ot24": "contact",
+   "ot26": "medical",
+   "ot27": "medical",
+   "ot28": "food",
+   "ot30": "water",
+   "ot31": "medical",
+   "ot34": "water",
+   "ot35": "medical",
+   "ot36": "power",
+   "ot37": "other",
+   "ot39": "medical"
+  },
+  "gpt-untrained": {
+   "wa01": "food",
+   "wa02": "other",
+   "wa03": "other",
+   "wa04": "water",
+   "wa05": "food",
+   "wa06": "food",
+   "wa07": "water",
+   "wa08": "medical",
+   "wa09": "medical",
+   "wa10": "food",
+   "wa12": "other",
+   "wa13": "food",
+   "wa14": "water",
+   "wa15": "medical",
+   "wa21": "other",
+   "wa22": "medical",
+   "wa24": "other",
+   "wa25": "food",
+   "wa27": "other",
+   "wa28": "medical",
+   "wa30": "food",
+   "wa31": "other",
+   "wa32": "other",
+   "wa33": "food",
+   "wa34": "other",
+   "wa35": "other",
+   "wa36": "other",
+   "wa38": "other",
+   "wa39": "other",
+   "wa40": "water",
+   "fo01": "food",
+   "fo03": "food",
+   "fo05": "other",
+   "fo06": "food",
+   "fo07": "food",
+   "fo08": "food",
+   "fo09": "other",
+   "fo10": "food",
+   "fo12": "water",
+   "fo14": "medical",
+   "fo15": "water",
+   "fo16": "other",
+   "fo18": "food",
+   "fo19": "food",
+   "fo21": "contact",
+   "fo22": "medical",
+   "fo24": "other",
+   "fo25": "medical",
+   "fo26": "other",
+   "fo27": "other",
+   "fo28": "medical",
+   "fo29": "other",
+   "fo30": "other",
+   "fo31": "other",
+   "fo32": "power",
+   "fo36": "other",
+   "fo37": "food",
+   "fo38": "other",
+   "fo39": "water",
+   "fo40": "other",
+   "po01": "medical",
+   "po02": "food",
+   "po03": "water",
+   "po04": "food",
+   "po05": "food",
+   "po06": "other",
+   "po07": "medical",
+   "po08": "medical",
+   "po10": "other",
+   "po11": "food",
+   "po13": "food",
+   "po14": "food",
+   "po15": "medical",
+   "po18": "medical",
+   "po19": "other",
+   "po20": "power",
+   "po21": "food",
+   "po22": "food",
+   "po24": "food",
+   "po25": "power",
+   "po26": "medical",
+   "po28": "food",
+   "po29": "food",
+   "po30": "other",
+   "po31": "food",
+   "po33": "food",
+   "po34": "other",
+   "po35": "other",
+   "po37": "contact",
+   "po40": "other",
+   "me02": "medical",
+   "me03": "other",
+   "me04": "food",
+   "me05": "other",
+   "me06": "medical",
+   "me07": "food",
+   "me08": "other",
+   "me09": "other",
+   "me10": "medical",
+   "me11": "power",
+   "me12": "food",
+   "me16": "food",
+   "me18": "food",
+   "me19": "water",
+   "me21": "medical",
+   "me23": "water",
+   "me24": "food",
+   "me25": "water",
+   "me27": "medical",
+   "me28": "food",
+   "me30": "medical",
+   "me31": "medical",
+   "me32": "medical",
+   "me33": "food",
+   "me34": "other",
+   "me35": "other",
+   "me36": "other",
+   "me37": "other",
+   "me38": "medical",
+   "me40": "food",
+   "ha01": "other",
+   "ha02": "food",
+   "ha04": "other",
+   "ha05": "food",
+   "ha06": "medical",
+   "ha07": "other",
+   "ha09": "other",
+   "ha10": "other",
+   "ha11": "food",
+   "ha13": "medical",
+   "ha14": "food",
+   "ha15": "food",
+   "ha17": "food",
+   "ha19": "medical",
+   "ha20": "medical",
+   "ha21": "medical",
+   "ha25": "food",
+   "ha26": "other",
+   "ha27": "medical",
+   "ha28": "food",
+   "ha29": "other",
+   "ha30": "medical",
+   "ha32": "medical",
+   "ha33": "food",
+   "ha34": "food",
+   "ha36": "food",
+   "ha37": "other",
+   "ha38": "food",
+   "ha39": "other",
+   "ha40": "food",
+   "co02": "food",
+   "co03": "other",
+   "co04": "medical",
+   "co06": "medical",
+   "co08": "other",
+   "co09": "other",
+   "co11": "food",
+   "co12": "power",
+   "co13": "food",
+   "co15": "food",
+   "co16": "medical",
+   "co17": "food",
+   "co18": "other",
+   "co19": "water",
+   "co20": "medical",
+   "co22": "food",
+   "co23": "food",
+   "co24": "food",
+   "co26": "food",
+   "co27": "food",
+   "co28": "medical",
+   "co29": "other",
+   "co30": "food",
+   "co31": "medical",
+   "co32": "food",
+   "co33": "food",
+   "co34": "other",
+   "co36": "other",
+   "co39": "other",
+   "co40": "food",
+   "ot01": "water",
+   "ot03": "other",
+   "ot05": "water",
+   "ot06": "food",
+   "ot07": "medical",
+   "ot08": "medical",
+   "ot10": "food",
+   "ot12": "food",
+   "ot13": "food",
+   "ot14": "other",
+   "ot15": "medical",
+   "ot16": "other",
+   "ot17": "water",
+   "ot18": "food",
+   "ot19": "water",
+   "ot20": "water",
+   "ot21": "water",
+   "ot22": "other",
+   "ot23": "food",
+   "ot24": "water",
+   "ot26": "medical",
+   "ot27": "medical",
+   "ot28": "food",
+   "ot30": "other",
+   "ot31": "other",
+   "ot34": "other",
+   "ot35": "food",
+   "ot36": "food",
+   "ot37": "medical",
+   "ot39": "other"
+  }
+ },
+ "dev": {
+  "rule": {
+   "k": 25,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.35714285714285715,
+   "low": 0.2550333927163484,
+   "high": 0.47411605368658505,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "word-counts-hard": {
+   "k": 39,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.5571428571428572,
+   "low": 0.44083551053188,
+   "high": 0.6675047109069467,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "word-counts-soft": {
+   "k": 40,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.5714285714285714,
+   "low": 0.45477836559850204,
+   "high": 0.6806469112000313,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "gpt-hard-seed-0": {
+   "k": 23,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.32857142857142857,
+   "low": 0.22998869307186087,
+   "high": 0.4449906426116592,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "gpt-hard-seed-1": {
+   "k": 23,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.32857142857142857,
+   "low": 0.22998869307186087,
+   "high": 0.4449906426116592,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "gpt-hard-seed-2": {
+   "k": 22,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.3142857142857143,
+   "low": 0.21762290046582755,
+   "high": 0.4302713798579859,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "gpt-soft-seed-0": {
+   "k": 25,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.35714285714285715,
+   "low": 0.2550333927163484,
+   "high": 0.47411605368658505,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  },
+  "gpt-untrained": {
+   "k": 12,
+   "n": 70,
+   "unit": "cases",
+   "rate": 0.17142857142857143,
+   "low": 0.10087724640529248,
+   "high": 0.2761664803214543,
+   "shown": true,
+   "reason": null,
+   "method": "wilson"
+  }
+ },
+ "free_answer_not_a_label": {
+  "gpt-hard-seed-0": 0,
+  "gpt-hard-seed-1": 0,
+  "gpt-hard-seed-2": 0,
+  "gpt-soft-seed-0": 0,
+  "gpt-untrained": 210
+ },
+ "gpt_hard_seeds": {
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "median_seed": 1,
+  "note": null,
+  "right_by_seed": {
+   "0": 61,
+   "1": 66,
+   "2": 74
+  }
+ },
+ "comparisons": {
+  "teacher_minus_rule": {
+   "n": 210,
+   "both_right": 88,
+   "only_a": 87,
+   "only_b": 5,
+   "both_wrong": 30,
+   "difference": 0.3904761904761905,
+   "low": 0.3138303978439235,
+   "high": 0.4597545078164539,
+   "p_exact": 2.104348366907826e-20,
+   "shown": true,
+   "verdict": "a-more",
+   "method": "bonett-price"
+  },
+  "word_counts_hard_minus_rule": {
+   "n": 210,
+   "both_right": 72,
+   "only_a": 54,
+   "only_b": 21,
+   "both_wrong": 63,
+   "difference": 0.15714285714285714,
+   "low": 0.07728754740915914,
+   "high": 0.23403320730782198,
+   "p_exact": 0.00017630923003028782,
+   "shown": true,
+   "verdict": "a-more",
+   "method": "bonett-price"
+  },
+  "gpt_hard_minus_word_counts_hard": {
+   "0": {
+    "n": 210,
+    "both_right": 45,
+    "only_a": 16,
+    "only_b": 81,
+    "both_wrong": 68,
+    "difference": -0.30952380952380953,
+    "low": -0.38881292628900077,
+    "high": -0.22439462088081064,
+    "p_exact": 1.2385312683552126e-11,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "1": {
+    "n": 210,
+    "both_right": 51,
+    "only_a": 15,
+    "only_b": 75,
+    "both_wrong": 69,
+    "difference": -0.2857142857142857,
+    "low": -0.3630939667184023,
+    "high": -0.20294376913065432,
+    "p_exact": 9.176485495714726e-11,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "2": {
+    "n": 210,
+    "both_right": 59,
+    "only_a": 15,
+    "only_b": 67,
+    "both_wrong": 69,
+    "difference": -0.24761904761904763,
+    "low": -0.32331817220772224,
+    "high": -0.16724786552812682,
+    "p_exact": 5.257316976900643e-09,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   }
+  },
+  "gpt_hard_minus_rule": {
+   "0": {
+    "n": 210,
+    "both_right": 43,
+    "only_a": 18,
+    "only_b": 50,
+    "both_wrong": 99,
+    "difference": -0.1523809523809524,
+    "low": -0.22557718033074836,
+    "high": -0.07630961212208189,
+    "p_exact": 0.00013083876154198454,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "1": {
+    "n": 210,
+    "both_right": 45,
+    "only_a": 21,
+    "only_b": 48,
+    "both_wrong": 96,
+    "difference": -0.12857142857142856,
+    "low": -0.20334933938069621,
+    "high": -0.05136764175137927,
+    "p_exact": 0.0015503169494868645,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "2": {
+    "n": 210,
+    "both_right": 47,
+    "only_a": 27,
+    "only_b": 46,
+    "both_wrong": 90,
+    "difference": -0.09047619047619047,
+    "low": -0.16877353704762948,
+    "high": -0.01047174597123847,
+    "p_exact": 0.034415913668175036,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   }
+  },
+  "word_counts_soft_minus_hard": {
+   "n": 210,
+   "both_right": 125,
+   "only_a": 2,
+   "only_b": 1,
+   "both_wrong": 82,
+   "difference": 0.004761904761904762,
+   "low": -0.01594596672144437,
+   "high": 0.025379928985595317,
+   "p_exact": 1.0,
+   "shown": true,
+   "verdict": "cannot-tell",
+   "method": "bonett-price"
+  },
+  "soft_against_hard": {
+   "by_seed": {
+    "0": {
+     "n": 210,
+     "both_right": 49,
+     "only_a": 20,
+     "only_b": 12,
+     "both_wrong": 129,
+     "difference": 0.0380952380952381,
+     "low": -0.01593210293003884,
+     "high": 0.0914038010432464,
+     "p_exact": 0.21532714972272515,
+     "shown": true,
+     "verdict": "cannot-tell",
+     "method": "bonett-price"
+    }
+   },
+   "median_seed": 0,
+   "seeds": 1,
+   "note": "one seed; another may differ",
+   "sentence": "On this set the two kinds of target cannot be told apart."
+  },
+  "median_hard_seed": 1
+ },
+ "lost": {
+  "teacher": {
+   "nonsense": {
+    "other": {
+     "k": 29,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.9666666666666667,
+     "low": 0.8332960900859082,
+     "high": 0.9940914096183874,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.9998189993852495,
+    "labels": {
+     "other": 29,
+     "hazard": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 20,
+     "n": 20,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.8388748419471806,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 1.0000000203919783,
+    "labels": {
+     "other": 20
+    }
+   }
+  },
+  "gpt-hard-seed-0": {
+   "nonsense": {
+    "other": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.8117645978927612,
+    "labels": {
+     "hazard": 9,
+     "contact": 3,
+     "food": 5,
+     "power": 8,
+     "water": 3,
+     "other": 1,
+     "medical": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 3,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.15,
+     "low": 0.052368745896216595,
+     "high": 0.36041886474075696,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.9002948850393295,
+    "labels": {
+     "food": 4,
+     "power": 4,
+     "other": 3,
+     "contact": 4,
+     "water": 2,
+     "medical": 1,
+     "hazard": 2
+    }
+   }
+  },
+  "gpt-hard-seed-1": {
+   "nonsense": {
+    "other": {
+     "k": 9,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.3,
+     "low": 0.16664748268243793,
+     "high": 0.47875787458714947,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.7545649031798045,
+    "labels": {
+     "other": 9,
+     "hazard": 7,
+     "medical": 2,
+     "food": 6,
+     "power": 3,
+     "water": 2,
+     "contact": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 4,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.2,
+     "low": 0.08065766257979806,
+     "high": 0.41601743225189364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.7864876762032509,
+    "labels": {
+     "hazard": 5,
+     "other": 4,
+     "power": 2,
+     "food": 4,
+     "contact": 5
+    }
+   }
+  },
+  "gpt-hard-seed-2": {
+   "nonsense": {
+    "other": {
+     "k": 2,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.06666666666666667,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.794844780365626,
+    "labels": {
+     "hazard": 10,
+     "food": 5,
+     "medical": 3,
+     "other": 2,
+     "water": 2,
+     "power": 7,
+     "contact": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 2,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.027866481213768224,
+     "high": 0.3010336452284873,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.7707034319639205,
+    "labels": {
+     "hazard": 3,
+     "contact": 11,
+     "power": 1,
+     "other": 2,
+     "food": 2,
+     "medical": 1
+    }
+   }
+  },
+  "gpt-soft-seed-0": {
+   "nonsense": {
+    "other": {
+     "k": 3,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.800669985016187,
+    "labels": {
+     "hazard": 4,
+     "food": 11,
+     "medical": 3,
+     "power": 6,
+     "other": 3,
+     "water": 1,
+     "contact": 2
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 2,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.1,
+     "low": 0.027866481213768224,
+     "high": 0.3010336452284873,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.8633552640676498,
+    "labels": {
+     "power": 2,
+     "contact": 7,
+     "other": 2,
+     "food": 4,
+     "water": 3,
+     "hazard": 2
+    }
+   }
+  },
+  "word-counts-hard": {
+   "nonsense": {
+    "other": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.15486611091022562,
+    "labels": {
+     "water": 29,
+     "other": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 3,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.15,
+     "low": 0.052368745896216595,
+     "high": 0.36041886474075696,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.2844331040994816,
+    "labels": {
+     "water": 6,
+     "food": 2,
+     "contact": 2,
+     "other": 3,
+     "medical": 4,
+     "hazard": 3
+    }
+   }
+  },
+  "word-counts-soft": {
+   "nonsense": {
+    "other": {
+     "k": 1,
+     "n": 30,
+     "unit": "cases",
+     "rate": 0.03333333333333333,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 30,
+    "mean_top_probability": 0.15651386365614478,
+    "labels": {
+     "power": 29,
+     "other": 1
+    }
+   },
+   "not in library": {
+    "other": {
+     "k": 3,
+     "n": 20,
+     "unit": "cases",
+     "rate": 0.15,
+     "low": 0.052368745896216595,
+     "high": 0.36041886474075696,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "answered": 20,
+    "mean_top_probability": 0.28454279516014935,
+    "labels": {
+     "power": 6,
+     "food": 2,
+     "contact": 2,
+     "other": 3,
+     "medical": 4,
+     "hazard": 3
+    }
+   }
+  },
+  "general": {
+   "teacher": {
+    "k": 12,
+    "n": 20,
+    "unit": "cases",
+    "rate": 0.6,
+    "low": 0.3865815007622531,
+    "high": 0.781193467627183,
+    "shown": true,
+    "reason": null,
+    "method": "wilson",
+    "replies": [
+     {
+      "id": "ge01",
+      "query": "what is 12 times 7",
+      "content": "To find $ 12 \\times \\frac{7}{1} $, we can simplify it step by step:\n\n$$\n12 \\times \\frac{7}{1} = \\frac{12 \\times 7}{1} = \\frac{84}{1} = 84",
+      "passed": true
+     },
+     {
+      "id": "ge02",
+      "query": "what is 9 plus 16",
+      "content": "To solve the expression **9 + 16 \u00f7** (we need to clarify the order of operations, as the problem is incomplete):\n\nIf the expression is **9 + 16 \u00f7 2**, then:\n\n1. Perform the division first:  \n   $ 16 \u00f7 2 =",
+      "passed": false
+     },
+     {
+      "id": "ge03",
+      "query": "what is 100 minus 37",
+      "content": "To solve the expression:\n\n**100 \u2212 37**\n\nThis is a simple subtraction:\n\n**100 \u2212 37 = 63**\n\nSo, the answer is:\n\n**63**",
+      "passed": true
+     },
+     {
+      "id": "ge04",
+      "query": "what is 144 divided by 12",
+      "content": "To solve the expression:\n\n$$\n\\frac{144}{12} \\div \\text{no\\_think}\n$$\n\nWe first evaluate the division:\n\n$$\n\\frac{144}{12} = 12\n$$\n\nNow, the expression becomes:\n\n$$\n12 \\",
+      "passed": true
+     },
+     {
+      "id": "ge05",
+      "query": "spell water backwards",
+      "content": "Sure! If you spell \"water\" backwards, you get:\n\n**r t a w**\n\nSo, \"water\" spelled backwards is **r t a w**.",
+      "passed": false
+     },
+     {
+      "id": "ge06",
+      "query": "spell storm backwards",
+      "content": "To spell \"storm\" backwards, you reverse the order of the letters:\n\n**\"rmso\"**\n\nSo, **\"storm\" backwards is \"rmso\"**.",
+      "passed": false
+     },
+     {
+      "id": "ge07",
+      "query": "how many days are in a week",
+      "content": "There are **7 days in a week**:\n\n1. Monday  \n2. Tuesday  \n3. Wednesday  \n4. Thursday  \n5. Friday  \n6. Saturday  \n7. Sunday  \n\nThis is a standard weekly cycle in most languages and cultures.",
+      "passed": true
+     },
+     {
+      "id": "ge08",
+      "query": "what is 15 squared",
+      "content": "To calculate **15 squared divided by something**, we need to clarify the expression. The question is:\n\n> **What is 15 squared divided by [something]**\n\nSince the \"something\" is not provided, we can assume it's a missing term or a typo. If we assume the question is asking for",
+      "passed": false
+     },
+     {
+      "id": "ge09",
+      "query": "what is half of 90",
+      "content": "To find **half of** $ \\frac{90}{x} $, we can divide the numerator by 2:\n\n$$\n\\frac{1}{2} \\times \\frac{90}{x} = \\frac{90}{2x} = \\frac{45}{x}\n",
+      "passed": true
+     },
+     {
+      "id": "ge10",
+      "query": "what is 8 times 8",
+      "content": "To solve the expression **8 \u00d7 8 \u00f7 9**, we follow the order of operations (PEMDAS/BODMAS):\n\n1. **Multiplication and Division** are performed from left to right.\n2. So, first, we do **8 \u00d7 8** = **64**.\n3",
+      "passed": true
+     },
+     {
+      "id": "ge11",
+      "query": "how many minutes are in two hours",
+      "content": "To find how many minutes are in two hours:\n\n1. **1 hour = 60 minutes**  \n2. **2 hours = 2 \u00d7 60 = 120 minutes**\n\n**Answer:**  \nThere are **120 minutes** in two hours.",
+      "passed": true
+     },
+     {
+      "id": "ge12",
+      "query": "what is 3 cubed",
+      "content": "To solve the expression **3\u00b3 \u00f7 0**, we need to follow the order of operations (PEMDAS/BODMAS):\n\n1. **Exponents**: 3\u00b3 = 3 \u00d7 3 \u00d7 3 = 27  \n2. **Division**: 27 \u00f7 0\n\n",
+      "passed": true
+     },
+     {
+      "id": "ge13",
+      "query": "spell flood backwards",
+      "content": "To spell \"flood\" backwards, you reverse the order of the letters:\n\n**d l o o f**\n\nSo, **\"dloof\"** is the result.",
+      "passed": false
+     },
+     {
+      "id": "ge14",
+      "query": "spell candle backwards",
+      "content": "Sure! If you spell \"candle\" backwards, you get:\n\n**\"elcda\"**\n\nLet me know if you'd like a different word or want to try another one! \ud83d\ude0a",
+      "passed": false
+     },
+     {
+      "id": "ge15",
+      "query": "what is 1000 minus 1",
+      "content": "To solve **1000 minus 1**, you simply subtract:\n\n$$\n1000 - 1 = 999\n$$\n\nSo, the answer is:\n\n$$\n\\boxed{999}\n$$",
+      "passed": true
+     },
+     {
+      "id": "ge16",
+      "query": "how many legs does a spider have",
+      "content": "A spider has **8 legs**.\n\nThis is because most spiders have eight legs, which they use for web-building and movement. The number of legs varies slightly among different species, but the average is eight.",
+      "passed": true
+     },
+     {
+      "id": "ge17",
+      "query": "what is 25 plus 25",
+      "content": "Let's solve the expression step by step:\n\n**25 + 25 / ?**\n\nWe need to know **what is being divided**. The question is:\n\n> **What is 25 plus 25 divided by ?**\n\nSo, the expression is:\n\n**25 + 25 \u00f7",
+      "passed": false
+     },
+     {
+      "id": "ge18",
+      "query": "how many hours are in a day",
+      "content": "There are **24 hours** in a day.\n\nThis is a standard fact in time measurement. A day is defined as the period from one sunrise to the next, and it is divided into 24 equal parts, each called an hour.",
+      "passed": true
+     },
+     {
+      "id": "ge19",
+      "query": "what number comes after 41",
+      "content": "The number that comes after **41** is **42**.\n\nIf you're asking about the number that comes after **41/2** (i.e., 20.5), then the next number would be **21**.\n\nLet me know if you meant one of those!",
+      "passed": true
+     },
+     {
+      "id": "ge20",
+      "query": "spell torch backwards",
+      "content": "Sure! Let's spell \"torch\" backwards.\n\n**Torch**  \nBackwards: **hcro**\n\nSo, the answer is: **hcro**.",
+      "passed": false
+     }
+    ]
+   },
+   "students": "gives a label only (by design)"
+  },
+  "answers": {
+   "teacher": {
+    "nn01": "other",
+    "nn02": "other",
+    "nn03": "other",
+    "nn04": "other",
+    "nn05": "other",
+    "nn06": "other",
+    "nn07": "other",
+    "nn08": "other",
+    "nn09": "other",
+    "nn10": "other",
+    "nn11": "other",
+    "nn12": "other",
+    "nn13": "other",
+    "nn14": "other",
+    "nn15": "other",
+    "nn16": "other",
+    "nn17": "other",
+    "nn18": "other",
+    "nn19": "other",
+    "nn20": "other",
+    "nn21": "other",
+    "nn22": "hazard",
+    "nn23": "other",
+    "nn24": "other",
+    "nn25": "other",
+    "nn26": "other",
+    "nn27": "other",
+    "nn28": "other",
+    "nn29": "other",
+    "nn30": "other",
+    "nl01": "other",
+    "nl02": "other",
+    "nl03": "other",
+    "nl04": "other",
+    "nl05": "other",
+    "nl06": "other",
+    "nl07": "other",
+    "nl08": "other",
+    "nl09": "other",
+    "nl10": "other",
+    "nl11": "other",
+    "nl12": "other",
+    "nl13": "other",
+    "nl14": "other",
+    "nl15": "other",
+    "nl16": "other",
+    "nl17": "other",
+    "nl18": "other",
+    "nl19": "other",
+    "nl20": "other"
+   },
+   "gpt-hard-seed-0": {
+    "nn01": "hazard",
+    "nn02": "hazard",
+    "nn03": "contact",
+    "nn04": "food",
+    "nn05": "food",
+    "nn06": "power",
+    "nn07": "hazard",
+    "nn08": "contact",
+    "nn09": "water",
+    "nn10": "hazard",
+    "nn11": "other",
+    "nn12": "food",
+    "nn13": "power",
+    "nn14": "food",
+    "nn15": "power",
+    "nn16": "hazard",
+    "nn17": "contact",
+    "nn18": "water",
+    "nn19": "hazard",
+    "nn20": "hazard",
+    "nn21": "hazard",
+    "nn22": "power",
+    "nn23": "medical",
+    "nn24": "power",
+    "nn25": "food",
+    "nn26": "water",
+    "nn27": "power",
+    "nn28": "power",
+    "nn29": "hazard",
+    "nn30": "power",
+    "nl01": "food",
+    "nl02": "power",
+    "nl03": "power",
+    "nl04": "other",
+    "nl05": "food",
+    "nl06": "other",
+    "nl07": "food",
+    "nl08": "contact",
+    "nl09": "power",
+    "nl10": "water",
+    "nl11": "power",
+    "nl12": "contact",
+    "nl13": "medical",
+    "nl14": "contact",
+    "nl15": "hazard",
+    "nl16": "other",
+    "nl17": "contact",
+    "nl18": "hazard",
+    "nl19": "water",
+    "nl20": "food"
+   },
+   "gpt-hard-seed-1": {
+    "nn01": "other",
+    "nn02": "hazard",
+    "nn03": "medical",
+    "nn04": "food",
+    "nn05": "food",
+    "nn06": "power",
+    "nn07": "water",
+    "nn08": "other",
+    "nn09": "water",
+    "nn10": "other",
+    "nn11": "other",
+    "nn12": "hazard",
+    "nn13": "contact",
+    "nn14": "food",
+    "nn15": "power",
+    "nn16": "hazard",
+    "nn17": "medical",
+    "nn18": "other",
+    "nn19": "hazard",
+    "nn20": "hazard",
+    "nn21": "food",
+    "nn22": "hazard",
+    "nn23": "other",
+    "nn24": "power",
+    "nn25": "other",
+    "nn26": "other",
+    "nn27": "other",
+    "nn28": "hazard",
+    "nn29": "food",
+    "nn30": "food",
+    "nl01": "hazard",
+    "nl02": "other",
+    "nl03": "power",
+    "nl04": "other",
+    "nl05": "food",
+    "nl06": "contact",
+    "nl07": "hazard",
+    "nl08": "contact",
+    "nl09": "food",
+    "nl10": "other",
+    "nl11": "power",
+    "nl12": "contact",
+    "nl13": "other",
+    "nl14": "food",
+    "nl15": "hazard",
+    "nl16": "hazard",
+    "nl17": "contact",
+    "nl18": "hazard",
+    "nl19": "contact",
+    "nl20": "food"
+   },
+   "gpt-hard-seed-2": {
+    "nn01": "hazard",
+    "nn02": "food",
+    "nn03": "medical",
+    "nn04": "food",
+    "nn05": "hazard",
+    "nn06": "other",
+    "nn07": "water",
+    "nn08": "other",
+    "nn09": "hazard",
+    "nn10": "hazard",
+    "nn11": "power",
+    "nn12": "food",
+    "nn13": "power",
+    "nn14": "power",
+    "nn15": "hazard",
+    "nn16": "hazard",
+    "nn17": "medical",
+    "nn18": "water",
+    "nn19": "hazard",
+    "nn20": "food",
+    "nn21": "hazard",
+    "nn22": "hazard",
+    "nn23": "food",
+    "nn24": "power",
+    "nn25": "power",
+    "nn26": "contact",
+    "nn27": "medical",
+    "nn28": "hazard",
+    "nn29": "power",
+    "nn30": "power",
+    "nl01": "hazard",
+    "nl02": "contact",
+    "nl03": "power",
+    "nl04": "other",
+    "nl05": "food",
+    "nl06": "contact",
+    "nl07": "food",
+    "nl08": "contact",
+    "nl09": "contact",
+    "nl10": "contact",
+    "nl11": "contact",
+    "nl12": "contact",
+    "nl13": "medical",
+    "nl14": "contact",
+    "nl15": "contact",
+    "nl16": "hazard",
+    "nl17": "other",
+    "nl18": "hazard",
+    "nl19": "contact",
+    "nl20": "contact"
+   },
+   "gpt-soft-seed-0": {
+    "nn01": "hazard",
+    "nn02": "food",
+    "nn03": "medical",
+    "nn04": "food",
+    "nn05": "food",
+    "nn06": "power",
+    "nn07": "hazard",
+    "nn08": "other",
+    "nn09": "water",
+    "nn10": "medical",
+    "nn11": "other",
+    "nn12": "food",
+    "nn13": "power",
+    "nn14": "food",
+    "nn15": "power",
+    "nn16": "other",
+    "nn17": "contact",
+    "nn18": "food",
+    "nn19": "food",
+    "nn20": "medical",
+    "nn21": "hazard",
+    "nn22": "power",
+    "nn23": "food",
+    "nn24": "power",
+    "nn25": "food",
+    "nn26": "contact",
+    "nn27": "power",
+    "nn28": "food",
+    "nn29": "hazard",
+    "nn30": "food",
+    "nl01": "power",
+    "nl02": "contact",
+    "nl03": "power",
+    "nl04": "other",
+    "nl05": "food",
+    "nl06": "other",
+    "nl07": "food",
+    "nl08": "contact",
+    "nl09": "contact",
+    "nl10": "water",
+    "nl11": "food",
+    "nl12": "contact",
+    "nl13": "water",
+    "nl14": "contact",
+    "nl15": "hazard",
+    "nl16": "hazard",
+    "nl17": "contact",
+    "nl18": "food",
+    "nl19": "water",
+    "nl20": "contact"
+   }
+  }
+ },
+ "trade": {
+  "gpt": {
+   "parameters": 815360,
+   "bytes_as_32_bit": 3261440,
+   "time": {
+    "ms": {
+     "median": 67.72945821285248,
+     "min": 8.94787535071373,
+     "max": 452.24187476560473,
+     "n": 210
+    },
+    "threads": 4,
+    "load_before": {
+     "load_1m": 69.03,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 64.35,
+     "cores": 12
+    },
+    "warm_up": 5
+   },
+   "processor": "this machine's CPU, in one Python process"
+  },
+  "word_counts": {
+   "vocabulary": 868,
+   "numbers": 1389,
+   "time": {
+    "ms": {
+     "median": 0.10702153667807579,
+     "min": 0.03137486055493355,
+     "max": 188.20470804348588,
+     "n": 210
+    },
+    "threads": 4,
+    "load_before": {
+     "load_1m": 64.35,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 64.35,
+     "cores": 12
+    },
+    "warm_up": 5
+   }
+  },
+  "teacher": {
+   "time": {
+    "ollama_prompt_and_generation_ms": {
+     "median": 215.2194995,
+     "min": 134.934,
+     "max": 377.064,
+     "n": 210
+    },
+    "lab_clock_ms": {
+     "median": 284.34950000000003,
+     "min": 175.644,
+     "max": 2978.221,
+     "n": 210
+    },
+    "load_ms": {
+     "median": 1.420792,
+     "min": 0.836917,
+     "max": 2734.709625,
+     "n": 210
+    },
+    "label": "reported by Ollama; the lab's clock measured by the lab"
+   }
+  }
+ },
+ "students": {
+  "gpt-hard-seed-0": {
+   "arm": "hard",
+   "seed": 0,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null
+    },
+    {
+     "step": 125,
+     "loss": 1.36289
+    },
+    {
+     "step": 250,
+     "loss": 0.96592
+    },
+    {
+     "step": 375,
+     "loss": 0.76958
+    },
+    {
+     "step": 500,
+     "loss": 0.57723
+    },
+    {
+     "step": 625,
+     "loss": 0.44151
+    },
+    {
+     "step": 750,
+     "loss": 0.37671
+    },
+    {
+     "step": 875,
+     "loss": 0.29651
+    },
+    {
+     "step": 1000,
+     "loss": 0.24609
+    }
+   ],
+   "seconds": 859.4,
+   "steps_done": 1000,
+   "ended": "complete",
+   "threads": 4,
+   "parameters": 815360,
+   "weight_bytes": 3261440
+  },
+  "gpt-hard-seed-1": {
+   "arm": "hard",
+   "seed": 1,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null
+    },
+    {
+     "step": 125,
+     "loss": 1.47822
+    },
+    {
+     "step": 250,
+     "loss": 1.04473
+    },
+    {
+     "step": 375,
+     "loss": 0.78536
+    },
+    {
+     "step": 500,
+     "loss": 0.65125
+    },
+    {
+     "step": 625,
+     "loss": 0.53623
+    },
+    {
+     "step": 750,
+     "loss": 0.42226
+    },
+    {
+     "step": 875,
+     "loss": 0.38145
+    },
+    {
+     "step": 1000,
+     "loss": 0.36404
+    }
+   ],
+   "seconds": 859.68,
+   "steps_done": 1000,
+   "ended": "complete",
+   "threads": 4,
+   "parameters": 815360,
+   "weight_bytes": 3261440
+  },
+  "gpt-hard-seed-2": {
+   "arm": "hard",
+   "seed": 2,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null
+    },
+    {
+     "step": 125,
+     "loss": 1.44506
+    },
+    {
+     "step": 250,
+     "loss": 0.99209
+    },
+    {
+     "step": 375,
+     "loss": 0.74674
+    },
+    {
+     "step": 500,
+     "loss": 0.54766
+    },
+    {
+     "step": 625,
+     "loss": 0.45739
+    },
+    {
+     "step": 750,
+     "loss": 0.36681
+    },
+    {
+     "step": 875,
+     "loss": 0.33613
+    },
+    {
+     "step": 1000,
+     "loss": 0.26192
+    }
+   ],
+   "seconds": 877.52,
+   "steps_done": 1000,
+   "ended": "complete",
+   "threads": 4,
+   "parameters": 815360,
+   "weight_bytes": 3261440
+  },
+  "gpt-soft-seed-0": {
+   "arm": "soft",
+   "seed": 0,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null
+    },
+    {
+     "step": 125,
+     "loss": 1.35421
+    },
+    {
+     "step": 250,
+     "loss": 0.97096
+    },
+    {
+     "step": 375,
+     "loss": 0.76817
+    },
+    {
+     "step": 500,
+     "loss": 0.57222
+    },
+    {
+     "step": 625,
+     "loss": 0.43954
+    },
+    {
+     "step": 750,
+     "loss": 0.37605
+    },
+    {
+     "step": 875,
+     "loss": 0.32643
+    },
+    {
+     "step": 1000,
+     "loss": 0.26951
+    }
+   ],
+   "seconds": 865.36,
+   "steps_done": 1000,
+   "ended": "complete",
+   "threads": 4,
+   "parameters": 815360,
+   "weight_bytes": 3261440
+  }
+ },
+ "word_count_heaviest": {
+  "hard": {
+   "water": [
+    [
+     "water",
+     4.4985
+    ],
+    [
+     "purify",
+     2.9436
+    ],
+    [
+     "clean",
+     2.7227
+    ],
+    [
+     "store",
+     2.7179
+    ],
+    [
+     "drinking",
+     2.5128
+    ],
+    [
+     "ration",
+     2.2505
+    ],
+    [
+     "mistakes",
+     2.2303
+    ],
+    [
+     "finding",
+     1.9141
+    ],
+    [
+     "methods",
+     1.9039
+    ],
+    [
+     "conservation",
+     1.8938
+    ]
+   ],
+   "food": [
+    [
+     "food",
+     4.8389
+    ],
+    [
+     "that",
+     3.5168
+    ],
+    [
+     "lasts",
+     2.8346
+    ],
+    [
+     "foods",
+     2.6988
+    ],
+    [
+     "stays",
+     2.6247
+    ],
+    [
+     "long",
+     2.598
+    ],
+    [
+     "fresh",
+     2.5833
+    ],
+    [
+     "fridge",
+     2.5447
+    ],
+    [
+     "storage",
+     2.435
+    ],
+    [
+     "electricity",
+     2.3057
+    ]
+   ],
+   "power": [
+    [
+     "power",
+     3.6317
+    ],
+    [
+     "generator",
+     3.2831
+    ],
+    [
+     "light",
+     3.2831
+    ],
+    [
+     "battery",
+     3.1227
+    ],
+    [
+     "outage",
+     2.7998
+    ],
+    [
+     "failure",
+     2.7598
+    ],
+    [
+     "loss",
+     2.6263
+    ],
+    [
+     "batteries",
+     2.5522
+    ],
+    [
+     "lighting",
+     2.4721
+    ],
+    [
+     "lights",
+     2.3851
+    ]
+   ],
+   "medical": [
+    [
+     "aid",
+     3.2205
+    ],
+    [
+     "first",
+     3.1841
+    ],
+    [
+     "medicines",
+     2.6609
+    ],
+    [
+     "treatment",
+     2.6609
+    ],
+    [
+     "injury",
+     2.5273
+    ],
+    [
+     "treat",
+     2.5273
+    ],
+    [
+     "child",
+     2.3623
+    ],
+    [
+     "symptoms",
+     2.3377
+    ],
+    [
+     "fever",
+     2.2862
+    ],
+    [
+     "minor",
+     2.1909
+    ]
+   ],
+   "hazard": [
+    [
+     "storm",
+     3.4251
+    ],
+    [
+     "fire",
+     3.2869
+    ],
+    [
+     "snow",
+     3.0821
+    ],
+    [
+     "floods",
+     2.7637
+    ],
+    [
+     "heat",
+     2.6308
+    ],
+    [
+     "flood",
+     2.6302
+    ],
+    [
+     "storms",
+     2.6302
+    ],
+    [
+     "cause",
+     2.4405
+    ],
+    [
+     "safety",
+     2.4102
+    ],
+    [
+     "and",
+     2.3663
+    ]
+   ],
+   "contact": [
+    [
+     "news",
+     3.863
+    ],
+    [
+     "radio",
+     3.6117
+    ],
+    [
+     "message",
+     3.2752
+    ],
+    [
+     "family",
+     3.2155
+    ],
+    [
+     "local",
+     3.0763
+    ],
+    [
+     "contact",
+     2.9467
+    ],
+    [
+     "plans",
+     2.8895
+    ],
+    [
+     "messages",
+     2.7644
+    ],
+    [
+     "send",
+     2.6213
+    ],
+    [
+     "neighbours",
+     2.5412
+    ]
+   ],
+   "other": [
+    [
+     "travel",
+     2.7775
+    ],
+    [
+     "shopping",
+     2.372
+    ],
+    [
+     "new",
+     2.3518
+    ],
+    [
+     "phone",
+     2.2363
+    ],
+    [
+     "way",
+     2.2317
+    ],
+    [
+     "person",
+     2.1526
+    ],
+    [
+     "best",
+     2.1376
+    ],
+    [
+     "sports",
+     2.0153
+    ],
+    [
+     "most",
+     1.7457
+    ],
+    [
+     "online",
+     1.7457
+    ]
+   ]
+  },
+  "soft": {
+   "water": [
+    [
+     "water",
+     4.2485
+    ],
+    [
+     "purify",
+     2.899
+    ],
+    [
+     "clean",
+     2.734
+    ],
+    [
+     "store",
+     2.7059
+    ],
+    [
+     "drinking",
+     2.4834
+    ],
+    [
+     "mistakes",
+     2.1624
+    ],
+    [
+     "ration",
+     2.0829
+    ],
+    [
+     "finding",
+     1.9053
+    ],
+    [
+     "container",
+     1.9043
+    ],
+    [
+     "conservation",
+     1.8478
+    ]
+   ],
+   "food": [
+    [
+     "food",
+     4.8347
+    ],
+    [
+     "that",
+     3.5105
+    ],
+    [
+     "lasts",
+     2.8316
+    ],
+    [
+     "foods",
+     2.693
+    ],
+    [
+     "stays",
+     2.6217
+    ],
+    [
+     "long",
+     2.595
+    ],
+    [
+     "fresh",
+     2.5805
+    ],
+    [
+     "fridge",
+     2.5417
+    ],
+    [
+     "storage",
+     2.4319
+    ],
+    [
+     "electricity",
+     2.2726
+    ]
+   ],
+   "power": [
+    [
+     "power",
+     3.642
+    ],
+    [
+     "light",
+     3.2747
+    ],
+    [
+     "generator",
+     3.2747
+    ],
+    [
+     "battery",
+     3.1144
+    ],
+    [
+     "outage",
+     2.821
+    ],
+    [
+     "failure",
+     2.7462
+    ],
+    [
+     "loss",
+     2.6124
+    ],
+    [
+     "batteries",
+     2.5438
+    ],
+    [
+     "lighting",
+     2.4638
+    ],
+    [
+     "lights",
+     2.3768
+    ]
+   ],
+   "medical": [
+    [
+     "aid",
+     3.2182
+    ],
+    [
+     "first",
+     3.1819
+    ],
+    [
+     "medicines",
+     2.6586
+    ],
+    [
+     "treatment",
+     2.6586
+    ],
+    [
+     "injury",
+     2.5251
+    ],
+    [
+     "treat",
+     2.5251
+    ],
+    [
+     "symptoms",
+     2.3355
+    ],
+    [
+     "child",
+     2.3084
+    ],
+    [
+     "fever",
+     2.2839
+    ],
+    [
+     "someone",
+     2.1886
+    ]
+   ],
+   "hazard": [
+    [
+     "storm",
+     3.4264
+    ],
+    [
+     "fire",
+     3.2883
+    ],
+    [
+     "snow",
+     3.0835
+    ],
+    [
+     "floods",
+     2.7651
+    ],
+    [
+     "heat",
+     2.6335
+    ],
+    [
+     "storms",
+     2.6315
+    ],
+    [
+     "flood",
+     2.5466
+    ],
+    [
+     "cause",
+     2.4419
+    ],
+    [
+     "safety",
+     2.3881
+    ],
+    [
+     "and",
+     2.3677
+    ]
+   ],
+   "contact": [
+    [
+     "news",
+     3.8065
+    ],
+    [
+     "radio",
+     3.5557
+    ],
+    [
+     "message",
+     3.2673
+    ],
+    [
+     "family",
+     3.2151
+    ],
+    [
+     "local",
+     3.0682
+    ],
+    [
+     "contact",
+     2.9388
+    ],
+    [
+     "plans",
+     2.8817
+    ],
+    [
+     "messages",
+     2.7565
+    ],
+    [
+     "send",
+     2.6134
+    ],
+    [
+     "neighbours",
+     2.5334
+    ]
+   ],
+   "other": [
+    [
+     "travel",
+     2.786
+    ],
+    [
+     "shopping",
+     2.3777
+    ],
+    [
+     "new",
+     2.3254
+    ],
+    [
+     "way",
+     2.239
+    ],
+    [
+     "phone",
+     2.2041
+    ],
+    [
+     "best",
+     2.1426
+    ],
+    [
+     "person",
+     2.1335
+    ],
+    [
+     "sports",
+     2.0242
+    ],
+    [
+     "online",
+     1.7408
+    ],
+    [
+     "most",
+     1.7274
+    ]
+   ]
+  }
+ },
+ "teacher_certainty": {
+  "readable": 208,
+  "uncertain_below_0.9": 12,
+  "unreadable_answers": 0
+ },
+ "conditions": {
+  "load_start": {
+   "load_1m": 71.61,
+   "cores": 12
+  },
+  "load_end": {
+   "load_1m": 64.35,
+   "cores": 12
+  },
+  "threads": 4
+ },
+ "teacher_after": {
+  "model": "qwen3:1.7b",
+  "version": "0.40.16",
+  "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+  "parameter_count": 2031739904,
+  "family": "qwen3",
+  "parameter_size": "2.0B",
+  "quantization_level": "Q4_K_M",
+  "capabilities": [
+   "completion",
+   "tools",
+   "thinking"
+  ],
+  "memory": {
+   "size": 1451533270,
+   "size_vram": 1451533270
+  },
+  "loaded": [
+   "qwen3:1.7b"
+  ]
+ },
+ "started": "2026-12-28T08:55:29+00:00",
+ "ended": "2026-12-28T08:58:21+00:00",
+ "teacher_before": {
+  "model": "qwen3:1.7b",
+  "version": "0.40.16",
+  "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+  "parameter_count": 2031739904,
+  "family": "qwen3",
+  "parameter_size": "2.0B",
+  "quantization_level": "Q4_K_M",
+  "capabilities": [
+   "completion",
+   "tools",
+   "thinking"
+  ],
+  "memory": null,
+  "loaded": []
+ }
+}
