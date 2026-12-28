@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { armName, CONCLUSIONS, conclusionWords, sent } from "./narrowWords";
+import { armName, armNameAfter, CONCLUSIONS, conclusionWords, sent } from "./narrowWords";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 
@@ -12,6 +12,13 @@ it("names every arm the server scores", () => {
   expect(armName("held-known-2")).toBe("GPT held to the list, known words, seed 2");
   expect(armName("free-new")).toBe("GPT free, new words");
   expect(armName("something")).toBe("something");
+});
+
+it("names an arm as it reads inside a sentence", () => {
+  expect(armNameAfter("rule")).toBe("the rule");
+  expect(armNameAfter("counted-new")).toBe("the counted corrector, new words");
+  expect(armNameAfter("held-new-0")).toBe("the GPT held to the list, new words, seed 0");
+  expect(armNameAfter("something")).toBe("something");
 });
 
 it("words each conclusion exactly as the server fixed it before the read", () => {

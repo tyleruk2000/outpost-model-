@@ -11,9 +11,17 @@ import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty } from "../../components/StateViews";
 import { BaselineResult } from "./Baselines";
-import { narrowKey, type Overview, type RunRecord, scoreRun } from "./narrowApi";
+import { type LookSummary, narrowKey, type Overview, type RunRecord, scoreRun } from "./narrowApi";
 import { Refusal, useFocusOn, when } from "./parts";
 import { Conclusions, ResultView } from "./Result";
+
+const times = (n: number) => n === 1 ? "once" : n === 2 ? "twice" : `${formatCount(n)} times`;
+
+/** The lab's count of looks at the authored items, in words: no "0 times". */
+function lookWords(summary: LookSummary): string {
+  if (summary.looked === 0) return `Looks so far: none of the ${formatCount(summary.cases)} authored items has been read in this lab.`;
+  return `Looks so far: ${formatCount(summary.looked)} of ${formatCount(summary.cases)} authored items have been read in this lab, the most read ${times(summary.most)}.`;
+}
 
 export function ScoreSection({ overview, run }: { overview: Overview; run: RunRecord | null }) {
   const client = useQueryClient();
@@ -36,7 +44,7 @@ export function ScoreSection({ overview, run }: { overview: Overview; run: RunRe
       It is a <GlossaryTerm term="Test set">test set</GlossaryTerm>: nothing was chosen on it, and one read of it is the only figure that says how an arm would do on typing like this.
     </p> : <p>The authored test is not in this copy of the lab, so it cannot be read.</p>}
     {authored.present && authored.ceiling && <p>Of the {authored.ceiling.slips} slips, {authored.ceiling.beyond_limit} lie beyond the rule’s limit, so neither the rule nor the counted corrector (which ranks the rule’s candidates) can be right on them; on {authored.ceiling.another_as_near}, another offerable word is as near as the meant one or nearer, so the order decides and may choose wrong. Both counts were worked out and committed before any arm read the test.</p>}
-    <p className="nm-caption">{looks.readable ? `Looks so far: ${looks.authored.looked} of ${looks.authored.cases} authored items have been read in this lab (most ${looks.authored.most} times).` : `The look count cannot be read: ${looks.error.message}`}</p>
+    <p className="nm-caption">{looks.readable ? lookWords(looks.authored) : `The look count cannot be read: ${looks.error.message}`}</p>
     {!run ? <Empty title="No run to score" hint="Train a run in Train the GPT first; the recorded read is in What was measured." />
       : <>
         <h3>Run {run.id}</h3>

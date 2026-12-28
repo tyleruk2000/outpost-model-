@@ -65,7 +65,7 @@ export function TrainSection({ overview, runs, run, runSlot, onChoose }: { overv
           </select></label>}
       </Explained>
     </div>
-    <TimeWords candidate={candidate} seeds={Number(seeds)} splits={SPLIT_CHOICES[splits].length} />
+    <TimeWords candidate={candidate} seeds={Number(seeds)} splits={SPLIT_CHOICES[splits].length} recordedSteps={chosen?.steps ?? null} steps={Number(steps)} />
     <div className="nm-actions">
       <Explained action="narrow.train.start">
         {control => <button type="button" className="button button--primary" {...control} disabled={start.isPending || !!overview.busy}
@@ -81,7 +81,7 @@ export function TrainSection({ overview, runs, run, runSlot, onChoose }: { overv
 }
 
 /** The recorded times for this candidate, from the development record: a measurement, not a promise. */
-function TimeWords({ candidate, seeds: count, splits }: { candidate: string; seeds: number; splits: number }) {
+function TimeWords({ candidate, seeds: count, splits, recordedSteps, steps }: { candidate: string; seeds: number; splits: number; recordedSteps: number | null; steps: number }) {
   const measured = RECORDED.development?.[candidate];
   if (!measured || measured.length === 0) return <p className="nm-caption">No time was recorded for this setting, so none is given.</p>;
   const low = Math.min(...measured.map(entry => entry.seconds));
@@ -89,7 +89,9 @@ function TimeWords({ candidate, seeds: count, splits }: { candidate: string; see
   const loads = measured.map(entry => entry.load_1m).filter((value): value is number => value !== null);
   const models = (Number.isFinite(count) ? count : 0) * splits;
   return <div className="nm-summary">
-    <p>Recorded for {candidate}: {seconds(low)} to {seconds(high)} a seed, checks included, so about {Math.round(models * low / 60)} to {Math.round(models * high / 60)} minutes for {models} models.</p>
+    <p>Recorded for {candidate}{recordedSteps ? ` at ${formatCount(recordedSteps)} updates` : ""}: {seconds(low)} to {seconds(high)} a seed, checks included, so about {Math.round(models * low / 60)} to {Math.round(models * high / 60)} minutes for {models} models.</p>
+    {recordedSteps && Number.isFinite(steps) && steps > 0 && steps !== recordedSteps
+      ? <p className="nm-caption">These times are for {formatCount(recordedSteps)} updates a seed; this plan’s {formatCount(steps)} will take a different time, not worked out here.</p> : null}
     <p className="nm-caption">Measured on the owner’s Mac with other work running{loads.length ? `, load average ${Math.round(Math.min(...loads))} to ${Math.round(Math.max(...loads))} on 12 cores` : ""}. Another computer, or this one when quiet, will give other times.</p>
   </div>;
 }

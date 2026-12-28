@@ -18,10 +18,12 @@ export function armName(arm: string): string {
   return seed === undefined ? `${named}, ${SPLITS[split]}` : `${named}, ${SPLITS[split]}, seed ${seed}`;
 }
 
-/** The same name to follow other words: "the counted corrector, new words". */
+/** The same name to follow other words: "the counted corrector, new words", "the GPT held to the list, ...". */
 export function armNameAfter(arm: string): string {
   const name = armName(arm);
-  return name.startsWith("GPT") ? `the ${name}` : name.charAt(0).toLowerCase() + name.slice(1);
+  if (name.startsWith("GPT")) return `the ${name}`;
+  if (name.startsWith("Counted")) return `the ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+  return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 /** The server's interval, for `PassRate`, when it sent ends. */
