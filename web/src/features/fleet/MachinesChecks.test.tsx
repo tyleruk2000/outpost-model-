@@ -62,6 +62,18 @@ describe("Machines: the screen's own checks", () => {
     await wait(0);
     expect(await find(() => screen.getByText(/checks each machine when you open this screen, then every 10 seconds while the screen is open and in view/))).toBeVisible();
     expect(screen.getByText(/hidden or you leave this screen/)).toBeVisible();
+    // Opening the screen checks every machine once, a refused key's too (the test below).
+    expect(screen.getByText(/one whose key was refused is asked again only when you press Check or open this screen again/)).toBeVisible();
+  });
+
+  it("checks a machine whose key was refused once when the screen opens, then not until Check", async () => {
+    const refused = { code: "fleet_key_rejected", message: "m", hint: "h" };
+    const network = lab([machineView({ last_state: "fleet_key_rejected" })], { [MACHINE]: () => ({ body: checked("fleet_key_rejected", refused) }) });
+    renderWithApp(<Machines />);
+    await find(() => screen.getByRole("article", { name: "Desk" }));
+    await wait(10);
+    await wait(10 * 60_000);
+    expect(checksOf(network)).toBe(1);
   });
 
   it("checks each machine once on opening, then every 10 seconds, timed from the end of the last check", async () => {
