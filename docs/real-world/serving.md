@@ -129,6 +129,13 @@ queue, so track the application and runtime separately.
 [Model lab queue design](../architecture.md#why-things-are-the-way-they-are) ·
 [Outpost's reply runner](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/chat/run.ts)
 
+**A gateway in front of the model.** When several programs call one model, the refusing,
+waiting and deadlines can live in one place in front of it: a gateway, with a request log,
+an exact-match cache, a rate limit per caller, time limits and a fallback model. The
+[Agents lab's tab A gateway](http://127.0.0.1:8321/agents/gateway) builds one in front of
+the local Ollama and records what each part did to latency and to the calls that reached
+the model, measured on a busy Mac. [An AI gateway](../concepts/an-ai-gateway.md)
+
 ## Measure a request from both ends
 
 ```mermaid

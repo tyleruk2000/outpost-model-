@@ -36,6 +36,7 @@ commonly have.
 | 26 | [A fleet of machines](a-fleet-of-machines.md) | Send a run to another computer running the lab, follow it, compare it with the same run here; what the signed messages protect. | Machines; a run's page → Run these settings on another machine | `fleet/protocol.py`, `fleet/send.py`, `fleet/compare.py` |
 | 27 | [Agents that sleep](agents-that-sleep.md) | One agent as a folder of files with no process between messages, woken by a message or its own timer, carrying on after a real process kill without repeating a call or a change; measured on the Mac. | Agents lab → An agent that sleeps | `agents/actor_turn.py`, `agents/actor_host.py` |
 | 28 | [Agents and MCP](agents-and-mcp.md) | The lab as an MCP server for other programs, an MCP client in the Agents lab, and the same tasks by tool calls and by code mode in the lab's own interpreter, measured on two small models. | Settings → MCP server; Agents lab → MCP and code mode | `mcp_server/protocol.py`, `agents/code_mode/interpreter.py` |
+| 29 | [An AI gateway](an-ai-gateway.md) | One place in front of the local models: a request log, an exact-match cache, a rate limit per caller, time limits and a fallback, with what each did to latency and to the calls that reached the model, measured on a busy Mac. | Agents lab → A gateway | `agents/gateway/core.py`, `agents/gateway/cache.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

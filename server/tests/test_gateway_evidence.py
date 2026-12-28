@@ -142,3 +142,92 @@ def test_the_saved_load_range_and_seed_pairs_recompute():
     for pair in ("seeded", "unseeded"):
         a, b = steps[f"{pair}-1"], steps[f"{pair}-2"]
         assert saved["seed"][pair]["same_text"] == (a["reply_text"] == b["reply_text"])
+
+
+# ---- the guide's tables are the saved file's figures ----
+
+GUIDE = REPO / "docs" / "concepts" / "an-ai-gateway.md"
+NOT_SENT = ("injected", "refused_by_lab")
+
+
+def _ms(value) -> str:
+    return "not reported" if value is None else f"{value:,.1f}"
+
+
+def _load(step) -> str:
+    a, b = (step["load_before"] or [None])[0], (step["load_after"] or [None])[0]
+    return "not read" if a is None and b is None else str(a) if a == b else f"{a} to {b}"
+
+
+def _of(step, role):
+    ids = [s["request"] for s in step["experiment"]["steps"] if s["role"] == role]
+    return [line for line in step["lines"] if line["id"] in ids]
+
+
+def _reached(lines) -> int:
+    return sum(1 for line in lines for a in line["attempts"] if a["ended"] not in NOT_SENT)
+
+
+def guide_tables(saved: dict) -> dict[str, list[list[str]]]:
+    """The guide's four tables, each row as its cells, made from the saved evidence."""
+    runs = [s for s in saved["steps"] if s["kind"] == "experiment"]
+    tables = {"cache": [], "burst": [], "fallback": [], "sends": []}
+    for step in (s for s in runs if s["experiment"]["kind"] == "cache"):
+        miss = _of(step, "miss")[0]
+        hits = [line["gateway_ms"] for line in _of(step, "hit")]
+        tables["cache"].append([step["label"], _ms(miss["gateway_ms"]), _ms(miss["attempts"][0]["timings_ns"]["load_duration"] / 1e6),
+                                ", ".join(_ms(h) for h in hits), f"{_reached(step['lines'])} of {len(step['lines'])}", _load(step)])
+    for step in (s for s in runs if s["experiment"]["kind"] == "burst"):
+        s = step["experiment"]["summary"]
+        tables["burst"].append([f"{step['settings']['limit']['capacity']} permits", str(s["admitted"]), str(s["limited"]),
+                                str(_reached(step["lines"])), _ms(s["parallel"]["span_ms"]), _ms(s["parallel"]["attempt_ms_added"]),
+                                _ms(s["parallel"]["ollama_working_ns_added"] / 1e6), _load(step)])
+    for step in (s for s in runs if s["experiment"]["kind"] == "fallback"):
+        s = step["experiment"]["summary"]
+        first = _of(step, "fallback")[0]["attempts"][0]
+        ended = "refused by the lab" if first["ended"] == "injected" else f"timed out at {_ms(first['ended_ms'])}"
+        tables["fallback"].append([step["label"], _ms(s["baseline_ms"]), ended, _ms(s["with_fallback_ms"]),
+                                   _ms(s["fallback_load_duration"] / 1e6), str(_reached(step["lines"])), _load(step)])
+    for step in saved["steps"]:
+        if step["kind"] in ("send", "curl") and step.get("line"):
+            tables["sends"].append([step["label"], step["line"]["cache"], _ms(step["line"]["gateway_ms"]), _load(step)])
+    return tables
+
+
+def _guide_rows(header: str) -> list[list[str]]:
+    lines = GUIDE.read_text(encoding="utf-8").splitlines()
+    start = lines.index(header)
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip("|").split("|")])
+    return rows
+
+
+HEADERS = {
+    "cache": "| Run | Miss, ms | Model loading in the miss, ms | Each hit, ms | Reached the model | Load (1 min) |",
+    "burst": ("| Bucket | Admitted | Refused (429) | Reached the model | First call sent to last reply, ms "
+              "| Calls' times added up, ms | Ollama's working time added up, ms | Load (1 min) |"),
+    "fallback": ("| Run | Straight to the fallback, ms | First attempt | Through the fallback in all, ms "
+                 "| Fallback model's loading, ms | Reached the model | Load (1 min) |"),
+    "sends": "| Request | Cache | Gateway's time, ms | Load (1 min) |",
+}
+
+
+def test_the_guide_tables_are_the_saved_runs():
+    made = guide_tables(json.loads(SAVED.read_text(encoding="utf-8")))
+    for name, header in HEADERS.items():
+        assert _guide_rows(header) == made[name], name
+
+
+def test_the_guide_gives_the_date_machine_load_and_time_limit_of_the_saved_runs():
+    saved = json.loads(SAVED.read_text(encoding="utf-8"))
+    text = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    about = saved["about"]
+    for words in (about["date"], about["machine"], f"Ollama {about['ollama']['version']}",
+                  f"between {about['load']['lowest']} and {about['load']['highest']}"):
+        assert words in text, words
+    limit = next(s for s in saved["steps"] if s["name"] == "time-limit")["experiment"]["summary"]
+    assert f"ended at {_ms(limit['ended_ms'])} ms" in text
+    assert f"took {_ms(limit['probe_wall_ms'])} ms" in text
