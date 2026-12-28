@@ -121,9 +121,15 @@ def _read(folder: Folder, record_id: str) -> dict:
         raw = stream.read(MAX_RECORD_BYTES + 1)
     if len(raw) > MAX_RECORD_BYTES:
         raise ValueError("too large")
-    record = json.loads(raw)
+    try:
+        record = json.loads(raw)
+    except RecursionError:
+        raise ValueError("a deploy record nested too deep to read") from None
     if not isinstance(record, dict) or record.get("version") != VERSION or record.get("id") != record_id:
         raise ValueError("not a deploy record")
+    # The list sorts on it: a record without it is damaged, and hides no other.
+    if not isinstance(record.get("created_at"), str):
+        raise ValueError("a deploy record without its creation time")
     return record
 
 

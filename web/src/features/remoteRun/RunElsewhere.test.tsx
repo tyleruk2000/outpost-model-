@@ -5,9 +5,10 @@ import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
-import type { RemoteRunAdapters, RemoteRunExports, RemoteRunMistral } from "./api";
+import type { RemoteRunAdapters, RemoteRunExports, RemoteRunJourney, RemoteRunMistral } from "./api";
 import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
+import journeyFresh from "./fixtures/journey-fresh.json";
 import mistralFresh from "./fixtures/mistral-fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
@@ -21,9 +22,12 @@ const EXPORTS = "/api/remote-run/exports";
 // The Mistral route on a fresh lab, its machine-dependent values fixed (server/tests/test_remote_run_mistral.py checks it).
 const mistral = mistralFresh as unknown as RemoteRunMistral;
 const MISTRAL = "/api/remote-run/mistral";
+// The path's steps on a fresh lab (server/tests/test_remote_run_journey.py checks it); its own states are in WhereThisSits.test.tsx.
+const journey = journeyFresh as unknown as RemoteRunJourney;
+const JOURNEY = "/api/remote-run/journey";
 
 function mount(routes: Replies = {}) {
-  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, [MISTRAL]: { body: mistral }, ...routes });
+  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, [MISTRAL]: { body: mistral }, [JOURNEY]: { body: journey }, ...routes });
   renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
   return net;
 }
@@ -59,7 +63,7 @@ it("says first that of what the lab trains only a Mistral adapter could run ther
   await screen.findByText("No Mistral runs yet");
   const headings = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
   // The empty states name themselves with their own headings (StateViews `Empty`).
-  expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
+  expect(headings).toEqual(["Where this sits", "Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
     "Mistral 7B on this computer", "No Mistral runs yet",
     "Export (local)", "No exports yet", "Deploy and compare (connects out)", "No export to deploy", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;

@@ -85,7 +85,8 @@
       "docs/experiments.md",
       "docs/which-tool-runs-which-model.md",
       "docs/use-a-model-from-the-hub.md",
-      "docs/export-for-ollama.md"
+      "docs/export-for-ollama.md",
+      "docs/run-an-adapter-elsewhere.md"
     ]
   },
   {
