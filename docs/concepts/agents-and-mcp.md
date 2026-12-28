@@ -215,6 +215,8 @@ in `web/src/features/agents/mcpEvidence.json`.
 | `loss-drop` | Tool calls | qwen3:1.7b | 0 of 5 | 1 | 0 | 475 | 23 (15 to 25) | 510.5 (206.7 to 573.0) |
 | `loss-drop` | Code mode | qwen3:1.7b | 1 of 5 | 2 (2 to 6) | 0 (0 to 6) | 2,400 (2,351 to 7,481) | 85 (74 to 203) | 1,994.7 (1,525.7 to 4,835.7) |
 
+**What five runs can say.** Each count above is five runs of one task at seeds 1 to 5. The comparison table on the page gives each its 95% interval (Wilson) over those seeds: 0 of 5 is 0 to 0.43, 1 of 5 is 0.04 to 0.62 and 5 of 5 is 0.57 to 1.00. Such an interval is for that one task at those settings and says nothing about other tasks. The lab's shared rule (see [Is it better?](evaluation.md#the-rule-for-when-no-interval-is-shown)) shows no interval below 5 runs or for the same request repeated. Tool calls' 5 of 5 against code mode's 0 of 5 on `one-dataset` with qwen3:1.7b, paired over the same seeds, gives McNemar's exact p of 0.0625 against a paired interval that excludes zero: the edge of what five runs can show, not a finding that one method does better in general.
+
 The fewest model calls each task allows (worked out from the task, not from any run):
 `one-dataset` 2 by either method; `best-run` 3 by tool calls when one reply may ask for
 several tools (4 to 6 when it asks for one at a time) and 2 by code mode; `loss-drop` 2 by
