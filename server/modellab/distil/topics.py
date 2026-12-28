@@ -49,6 +49,7 @@ lines per style. Reading the test split's words here chooses nothing and sends n
 """
 
 import random
+import re
 import statistics
 from collections import Counter
 from dataclasses import dataclass
@@ -125,6 +126,8 @@ def settings(spec: dict) -> tuple[dict, list[str]]:
             refusals.append(f"the prompt must contain {', '.join(missing)}")
         if len(template.encode("utf-8")) > task.MAX_TEMPLATE_BYTES:
             refusals.append(f"the prompt may be at most {task.MAX_TEMPLATE_BYTES:,} bytes")
+        elif _holds_test_query(template):
+            refusals.append("the prompt holds a query of the authored test split, which is never sent to a model")
     if _whole(chosen["repeats"]) and chosen["repeats"] >= 1:
         calls = len(task.LABELS) * len(task.STYLES) * chosen["repeats"]
         if calls > MAX_CALLS:
@@ -133,6 +136,16 @@ def settings(spec: dict) -> tuple[dict, list[str]]:
             refusals.append(f"a set may ask for at most {MAX_RAW_LINES:,} lines; this plan asks for "
                             f"{calls * chosen['count']:,}")
     return chosen, refusals
+
+
+def _words_of(text: str) -> str:
+    return " " + " ".join(re.findall(r"[a-z0-9']+", task.normalise(text))) + " "
+
+
+def _holds_test_query(template: str) -> bool:
+    """Whether the prompt holds an authored test query as whole words (case, accents and spacing ignored)."""
+    words = _words_of(template)
+    return any(_words_of(query) in words for query in _TEST_QUERIES)
 
 
 def planned_calls(settings: dict) -> list[PlannedCall]:

@@ -95,6 +95,19 @@ def test_the_labelling_request_is_phase_ones_and_refuses_a_test_query():
         topics.labelling_body("qwen3:1.7b", AUTHORED.test[0].query)
 
 
+
+def test_a_prompt_that_holds_a_test_query_is_refused_before_anything_is_sent():
+    """The person's own prompt is sent with every generation call, so a test query copied into it (from the
+    funnel's closest pairs, say) would send the test split to the teacher."""
+    query = AUTHORED.test[0].query
+    template = task.GENERATION_TEMPLATE + "\nFor example: " + query.upper().replace(" ", "  ") + "."
+    _, refusals = topics.settings({"template": template})
+    assert any("query of the authored test split" in refusal for refusal in refusals)
+    _, refusals = topics.settings({})
+    assert refusals == []
+    dev = AUTHORED.dev[0].query  # a development query is not refused here
+    assert topics.settings({"template": task.GENERATION_TEMPLATE + " " + dev})[1] == []
+
 # ---- the teacher labels again ----
 
 
