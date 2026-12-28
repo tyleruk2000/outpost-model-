@@ -184,6 +184,8 @@ TEST_ONLY = {
     "MODELLAB_TEST_QWEN_BUNDLE": "A verified local Qwen3-0.6B bundle for the tests that need one.",
     "MODELLAB_TEST_CLIPSEG_DIR": "The lab's downloaded CLIPSeg folder, for the Hub lesson's real-model tests (skipped without it).",
     "MODELLAB_TEST_CLIPSEG_PICTURE": "The Hub lesson's example picture, for the same real-model tests.",
+    "MODELLAB_TEST_MISTRAL_DIR": "A folder of the pinned Mistral 7B Instruct v0.2 files, for the Mistral runner's real-model tests (skipped without it; the files are only read).",
+    "MODELLAB_TEST_MISTRAL_TRAIN": "`1` also runs the Mistral runner's real training test (needs MODELLAB_TEST_MISTRAL_DIR; it loads the 14.5 GB model on the GPU).",
     "MODELLAB_TEST_REAL_CONFINED_RERUN": "`1` runs the real embeddings rerun with its file writes confined to the job's folder (needs MODELLAB_DEVELOPMENT_EVAL_CONFIG).",
     "MODELLAB_TEST_QWEN_TRAIN": "`1` runs the own-example Qwen tests on the real model: training, and the whole path from authoring to checked GGUF files (needs MODELLAB_TEST_QWEN_BUNDLE; the second also the built llama.cpp checkout).",
     "MODELLAB_TEST_REAL_OLLAMA": "`1` runs the tests against a real local Ollama.",
