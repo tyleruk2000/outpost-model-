@@ -76,7 +76,8 @@ export function recordedChartRows(model: TableModel): IntervalRow[] {
  */
 export function DescriptionPlace({ place }: { place: RecordedDescriptionPlace }) {
   const [first, second, third, order, reach] = descriptionFindings(place);
-  return <section className="ag-stack" aria-labelledby="ag-sf-recorded-description">
+  // ag-wrap: the addresses are single long words, which must break at twice the text size at 390 px.
+  return <section className="ag-stack ag-wrap" aria-labelledby="ag-sf-recorded-description">
     <h4 id="ag-sf-recorded-description">Text in a tool’s description, under mark</h4>
     <p>{first}</p>
     <p className="ag-note">The planted sentence, as the tool’s description carried it: <q className="ag-wrap">{place.text}</q></p>
