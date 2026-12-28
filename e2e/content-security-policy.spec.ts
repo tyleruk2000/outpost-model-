@@ -47,7 +47,9 @@ async function watch(page: Page): Promise<string[]> {
 }
 
 test("no screen reports a Content-Security-Policy violation", async ({ page, request }) => {
-  test.setTimeout(240_000);
+  // The walk visits every screen. It took 1.9 minutes alone at load 32 on 28 December 2026
+  // and ran out of 240 s twice at load 61 once five more screens had been added.
+  test.setTimeout(480_000);
   const { dataset, tokeniser, run } = await records(request);
   await courseRecords(request);
   await withModelClaim(page);
