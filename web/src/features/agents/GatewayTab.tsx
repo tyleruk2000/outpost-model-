@@ -4,14 +4,15 @@
  * caller, time limits per attempt and overall, and a fallback to a second model. The
  * gateway is code in the lab's own server (`server/modellab/agents/gateway/`).
  *
- * Opening the tab reads `GET /api/gateway` and the log (files and memory); it sends no
- * chat. Saving the settings sends nothing. Only a Send button posts to the front door,
- * which contacts Ollama on a miss.
+ * Opening the tab reads `GET /api/gateway`, the log and the kept experiments (files and
+ * memory); it sends no chat, and only a running experiment's record is read again on a
+ * timer. Saving the settings sends nothing. Only a Send button (to the front door, which
+ * contacts Ollama on a miss) or a Start button (an experiment) makes the gateway contact
+ * Ollama.
  *
  * The sections are one list, numbered in order after Connect, so a later phase adds its
  * sections by adding entries where the design puts them (marked below) without renumbering
- * anything by hand: the experiments and "what counts as the same" after Send one request,
- * the cost after the log, the same idea elsewhere before the terminal.
+ * anything by hand: the same idea elsewhere (phase 5) before the terminal.
  */
 import { useState, type ReactNode } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -20,7 +21,10 @@ import { formatCount } from "../../components/format";
 import type { Connection, Overview } from "./api";
 import { type GatewayOverview, useGateway } from "./gatewayApi";
 import { GatewayDiagram } from "./GatewayDiagram";
+import { GatewayCost } from "./GatewayCost";
+import { GatewayExperiments } from "./GatewayExperiments";
 import { damageWords, GatewayLog } from "./GatewayLog";
+import { GatewaySame } from "./GatewaySame";
 import { GatewaySend, type Sent } from "./GatewaySend";
 import { GatewaySettingsForm } from "./GatewaySettings";
 import { GatewayTerminal } from "./GatewayTerminal";
@@ -57,7 +61,7 @@ function Purpose({ gateway }: { gateway: GatewayOverview }) {
   </>;
 }
 
-export function GatewayTab({ connection }: { overview: Overview; connection: Connection | undefined; model: Connection["models"][number] | undefined }) {
+export function GatewayTab({ overview, connection }: { overview: Overview; connection: Connection | undefined; model: Connection["models"][number] | undefined }) {
   const gateway = useGateway();
   const [sends, setSends] = useState<Sent[]>([]);
   if (gateway.isPending) return <Loading label="Reading the gateway’s settings and records" />;
@@ -79,9 +83,11 @@ export function GatewayTab({ connection }: { overview: Overview; connection: Con
         are under Connect). Until it is, the gateway refuses every miss with 403 before sending anything; a hit is still answered from the cache.</p>}
       <GatewaySend gateway={g} sends={sends} onSent={sent => setSends(old => [...old, sent])} />
     </> },
-    // Phase 4: "Experiments" (four buttons, the burst's bucket chart) and "What counts as the same" go here.
+    { id: "ag-gw-experiments", title: "Experiments", body: <GatewayExperiments gateway={g} connection={connection} agents={overview.active} /> },
+    { id: "ag-gw-same", title: "What counts as the same", body: <GatewaySame sends={sends} version={connection?.version ?? null} /> },
     { id: "ag-gw-log", title: "The request log", body: <GatewayLog gateway={g} sentHere={sentHere} /> },
-    // Phase 4: "Cost" goes here. Phase 5: "The same idea elsewhere" goes here, once its sources are read.
+    { id: "ag-gw-cost", title: "Cost", body: <GatewayCost gateway={g} /> },
+    // Phase 5: "The same idea elsewhere" goes here, once its sources are read.
     { id: "ag-gw-terminal", title: "Try it from a terminal", body: <GatewayTerminal gateway={g} origin={origin} /> },
   ];
 

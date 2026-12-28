@@ -30,10 +30,11 @@ const whole = (text: string, low: number, high: number, fallback: number) => {
   return Number.isFinite(n) && text.trim() !== "" ? Math.max(low, Math.min(high, n)) : fallback;
 };
 
-/** The body the page sends: the worked example's, to the route's first model, with the person's three fields. */
-export function bodyFor(example: ExampleBody, model: string, question: string, seed: number, numPredict: number): ExampleBody {
+/** The body the page sends: the worked example's, to the route's first model, with the person's fields; a seed of null leaves the seed out. */
+export function bodyFor(example: ExampleBody, model: string, question: string, seed: number | null, numPredict: number): ExampleBody {
+  const { seed: _seed, ...options } = example.options;
   return { ...example, model, messages: example.messages.map(m => m.role === "user" ? { ...m, content: question } : m),
-    options: { ...example.options, seed, num_predict: numPredict } };
+    options: seed == null ? { ...options, num_predict: numPredict } : { ...options, seed, num_predict: numPredict } };
 }
 
 const userOf = (body: ExampleBody) => body.messages.find(m => m.role === "user")?.content ?? "";
@@ -146,9 +147,10 @@ export function GatewaySend({ gateway, sends, onSent }: { gateway: GatewayOvervi
   const [question, setQuestion] = useState(userOf(example));
   const [seed, setSeed] = useState(String(example.options.seed));
   const [predict, setPredict] = useState(String(example.options.num_predict));
+  const [noSeed, setNoSeed] = useState(false);
   const route = gateway.settings.route;
   const model = route?.first.name ?? example.model;
-  const body = bodyFor(example, model, question, whole(seed, 0, MAX_SEED, example.options.seed), whole(predict, 1, gateway.limits.num_predict, example.options.num_predict));
+  const body = bodyFor(example, model, question, noSeed ? null : whole(seed, 0, MAX_SEED, example.options.seed ?? 1), whole(predict, 1, gateway.limits.num_predict, example.options.num_predict));
   const last = sends.at(-1);
   const send = useMutation({
     mutationFn: async ({ kind, value }: { kind: SendKind; value: ExampleBody }): Promise<Sent> => {
@@ -188,7 +190,11 @@ export function GatewaySend({ gateway, sends, onSent }: { gateway: GatewayOvervi
       </Explained>
       <Explained id="agents.gateway.seed">
         {control => <label className="field"><span className="field__label">Seed</span>
-          <input {...control} type="number" min={0} max={MAX_SEED} step={1} value={seed} disabled={send.isPending} onChange={event => setSeed(event.target.value)} /></label>}
+          <input {...control} type="number" min={0} max={MAX_SEED} step={1} value={seed} disabled={send.isPending || noSeed} onChange={event => setSeed(event.target.value)} /></label>}
+      </Explained>
+      <Explained id="agents.gateway.no_seed">
+        {control => <label className="field field--check"><input {...control} type="checkbox" checked={noSeed} disabled={send.isPending}
+          onChange={event => setNoSeed(event.target.checked)} /><span className="field__label">Send with no seed</span></label>}
       </Explained>
       <Explained id="agents.gateway.num_predict">
         {control => <label className="field"><span className="field__label">Most tokens to write</span>

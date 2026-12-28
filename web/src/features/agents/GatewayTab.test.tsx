@@ -37,9 +37,13 @@ type Answer = { status: number; headers: Record<string, string>; body: unknown }
 const reply = (answer: Answer) => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { "content-type": "application/json", ...answer.headers } });
 const changed = <T,>(value: T, patch: (v: T) => void): T => { const copy = structuredClone(value); patch(copy); return copy; };
 
+const noExperiments = { experiments: [], running: null };
+
 function routes(extra: FakeRoutes = {}, gateway: GatewayOverview = routed, requests: unknown = fixture.requests): FakeRoutes {
   return {
     "/api/agents": { body: overview }, [gw]: { body: gateway }, [log]: { body: requests },
+    // The cost table reads the whole log, 200 lines at a time; the experiments section reads the kept records.
+    [`${gw}/requests?limit=200`]: { body: requests }, [`${gw}/experiments`]: { body: noExperiments },
     "POST /api/agents/connect": { body: connection },
     ...extra,
   };
@@ -62,12 +66,13 @@ it("shows a loading state while the gateway is read, then an error with a retry"
 });
 
 it("opens with GET requests only, no chat sent, every empty state, the drawing's twin and every control explained", async () => {
-  const calls = fakeFetch(routes({ [log]: { body: { ...fixture.requests, requests: [] } } }, fresh));
+  const calls = fakeFetch(routes({}, fresh, { ...fixture.requests, requests: [] }));
   draw();
   expect(await screen.findByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
   expect(screen.getByRole("link", { name: "A gateway" })).toHaveAttribute("aria-current", "page");
   expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent).filter(t => /^\d+\. /.test(t ?? ""))).toEqual([
-    "1. Connect to the local model", "2. What a gateway is for", "3. The gateway’s settings", "4. Send one request", "5. The request log", "6. Try it from a terminal"]);
+    "1. Connect to the local model", "2. What a gateway is for", "3. The gateway’s settings", "4. Send one request", "5. Experiments", "6. What counts as the same", "7. The request log", "8. Cost",
+    "9. Try it from a terminal"]);
   expect(await screen.findByText("No requests yet: send one")).toBeVisible();
   expect(screen.getByText("Nothing sent from this tab yet")).toBeVisible();
   expect(screen.getByText(/Press Connect to choose the models/)).toBeVisible();
@@ -77,11 +82,19 @@ it("opens with GET requests only, no chat sent, every empty state, the drawing's
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s gateway code does, not measured data/)).toBeVisible();
   expect(screen.getByText(/The lab’s other screens call Ollama directly; only requests sent to this gateway go through it\./)).toBeVisible();
+  // Phase 4's sections: each empty, with the reason a Start button is disabled.
+  expect(await screen.findByText("No experiment yet")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Start: a burst" })).toBeDisabled();
+  expect(within(section("Experiments")).getByText(/with no route there is nothing to send to/)).toBeVisible();
+  expect(screen.getByText("No pair of sends yet")).toBeVisible();
+  expect(screen.getByText("No request has gone to the model twice yet")).toBeVisible();
+  expect(await screen.findByText("No requests yet: nothing has been spent")).toBeVisible();
   expect(calls.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET")).toEqual([]);
   expect(calls.mock.calls.map(([url]) => String(url)).filter(url => url.includes("/chat") || url.includes("connect"))).toEqual([]);
   expectEveryControlExplained();
   // The tab's own sections (the Agents lab's shared note above them is checked on its own tab).
-  for (const title of ["What a gateway is for", "The gateway’s settings", "Send one request", "The request log", "Try it from a terminal"]) {
+  for (const title of ["What a gateway is for", "The gateway’s settings", "Send one request", "Experiments", "What counts as the same", "The request log", "Cost",
+    "Try it from a terminal"]) {
     await waitFor(() => expect(undefinedAtFirstUse(section(title)), title).toEqual([]));
   }
 });
@@ -269,7 +282,7 @@ it("names damaged records, keeps showing the rest, and offers Delete the gateway
 it("gives a curl command with the JSON content type, its own caller, curl's time, and says who can reach the door", async () => {
   fakeFetch(routes());
   draw();
-  const terminal = await screen.findByRole("heading", { name: "6. Try it from a terminal" }).then(h => h.closest("section")!);
+  const terminal = await screen.findByRole("heading", { name: "9. Try it from a terminal" }).then(h => h.closest("section")!);
   const command = curlCommand("http://127.0.0.1:8321", routed);
   expect(command).toContain("-H 'content-type: application/json'");
   expect(command).toContain("-H 'x-gateway-caller: my-script'");

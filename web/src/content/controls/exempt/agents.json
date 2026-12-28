@@ -124,6 +124,11 @@
   "reason": "view",
   "why": "Opens that turn's saved run below: its calls sent and replayed, its side effects and its steps. Reads saved files only; nothing is run or sent to Ollama."
  },
+ "web/src/features/agents/GatewayExperiments.tsx :: GatewayExperiments :: button :: {e.id === shownId ? `Shown: ${e.id}` : `Show ${e.id}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows one kept experiment's record (read from its file) in place of the one shown. Nothing is written or sent to Ollama."
+ },
  "web/src/features/agents/GatewayLog.tsx :: GatewayLog :: button :: Show older requests": {
   "count": 1,
   "reason": "paging",

@@ -134,7 +134,7 @@ errors." Set the budget before running: most calls per role, the context window,
 limit, and a time you are prepared to wait. In this lab each run has **Model calls allowed
 per role** (1 to 12), at most 60 calls in all, a 512-token output limit per call, a chosen
 **Context window**, and **Stop**; the controls state each limit. Local runs have no bill, so
-the lab counts tokens and time and shows no money figure.
+the Agents lab counts its runs’ tokens and time and shows no money figure for them.
 
 ## 9. Trace every call
 

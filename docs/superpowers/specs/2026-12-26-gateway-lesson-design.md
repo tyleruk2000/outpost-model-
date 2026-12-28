@@ -9,7 +9,8 @@ under "Decisions for the owner" with the options, a recommendation and the reaso
 recommendation taken. Phase 1 (the server core) is built; where building it settled or
 corrected something, the section says so in a note marked "phase 1". Phase 2 (the routes,
 the experiments, the deletion kind, the reset and the web fixture) is built too; its notes
-are marked "phase 2".
+are marked "phase 2". Phases 3 and 4 (the tab) are built; phase 4's notes are under its
+entry in "Phases".
 
 Every statement about the lab is read from the code at `f1ab4991` (the commit after it on
 `main`, `33316d83`, changes only the ledger and tickets). The agent had no network
@@ -816,6 +817,42 @@ Each is one builder and one reviewer.
 4. **The tab, second half** (web). Sections 4, 5 and 7: the four experiments' views, the
    bucket chart, the "same" table, the cost table and `gatewayMeasures.ts`; their states;
    the remaining glossary entries; the end-to-end spec extended.
+
+   **As built in phase 4** (28 December 2026; no server change, no route, no environment
+   variable). On the page, after Connect (1): 2 purpose, 3 settings, 4 send, **5
+   Experiments**, **6 What counts as the same**, 7 the log, **8 Cost**, 9 the terminal.
+   *Experiments* (`GatewayExperiments.tsx`): the newest kept record is shown on opening, the
+   others listed with Show; a record is read again every 0.7 s only while it runs or stops (review: the running one even
+   while another is shown, and a failed read ends the reading),
+   and when it ends the overview, log and cache are read again. Each Start says why it is
+   disabled (no route, an experiment or an agents run going, local-only not attested, the
+   cache off or damaged, no fallback); any other refusal (an agent that sleeps is awake) is
+   the server's, shown. Every figure comes from the record's server-made summary. The
+   burst's bucket chart is the shared `LineChart` (the level before and after each request
+   at its thread's release, as the record holds no time for reaching the bucket; review: the page says
+   two released together may reach it in the other order) with a table twin; its parallel reading is the workflows tab's rule
+   (working time added up over 1.1 times the span). The time limit's probe reading is said
+   as an inference, with no threshold. *What counts as the same* (`GatewaySame.tsx`): the
+   pairs are each of this tab's sends beside the one before, from the bodies and replies the
+   tab holds (the log keeps no bodies, so a program's requests are not paired). The
+   field-level difference is worked out in the browser (`gatewayMeasures.ts` `differences`,
+   named as `request.py` `difference` names them, over model, messages, options and
+   `think`); "same key" is from the two lines' keys, so a digest change shows as a different
+   key with no field differing. **Corrected:** the seed's repeatability compares the
+   replies' text, not their SHA-256, because Ollama's reply bytes carry `created_at` and
+   durations and never repeat; a pair counts when both went to a model with the same key
+   (the cache off). Send gains **Send with no seed**, so the unseeded case can be measured.
+   *Cost* (`GatewayCost.tsx`): the whole log is read 200 lines at a time (at most 11 reads)
+   and added up in the browser for the whole log, the requests no experiment sent, or one
+   experiment's lines. The design's three rows became two (spent, measured; not spent by
+   hits, estimated) with a money column, your figure, shown only with both prices and a
+   date; the prices live in the tab's memory and a reload forgets them. A hit is costed as
+   the latest earlier line with its key that was a miss answered by the model it asked; a
+   hit whose miss has left the log is counted and left out. Not built: Ollama's own prompt
+   cache count beside the cache experiment's hits (the summary's attempts do not carry
+   `prompt_eval_cached_count`; Send's attempts table shows it). Glossary: **Burst**, and
+   **Token pricing** no longer says the lab shows no money figure (nor do the Map's cost
+   card and `designing-an-agentic-workload.md`); the Map cards themselves are phase 5's.
 5. **Real runs, sources, guide** (needs the owner's Mac, Ollama with both models, and a
    networked session for the sources). Read every outside claim and write
    `gatewaySources.ts` and section 8; the real runs and `gatewayEvidence.json`; the guide
