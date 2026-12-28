@@ -423,7 +423,12 @@ def batching(
                 "warmup": warmup,
                 "together": {"steps": together.steps, "load_before": load_before, "load_after": load_between,
                              **summarise_together(together.steps, reply_lengths=replies)},
-                "alone": {"steps": [reply.rows for reply in alone], "load_before": load_between,
+                # Two columns per reply, not a dict per step: on Tiny (B 1 to 16, P = N =
+                # 32, R = 3) the record was 840,033 bytes as rows of dicts and 202,929 as
+                # columns; on Medium (P = N = 128) 741,163 as columns (28 December 2026).
+                "alone": {"replies": [{"forward_ms": [row["forward_ms"] for row in reply.rows],
+                                       "pick_ms": [row["pick_ms"] for row in reply.rows]} for reply in alone],
+                          "load_before": load_between,
                           "load_after": load_after, **summarise_alone([reply.rows for reply in alone])},
             })
             comparisons.append([{

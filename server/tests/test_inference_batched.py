@@ -351,6 +351,10 @@ def test_batching_section_records_everything_and_agrees_with_alone():
                 assert "load_after" in rep[way]
     by_size = {entry["batch_size"]: entry for entry in result["summary"]["by_batch_size"]}
     assert set(by_size) == {1, 2, 4}
+    # The alone runs' step times are kept as two columns per reply, to keep records small.
+    last = result["repetitions"][-1]
+    assert [len(reply["forward_ms"]) for reply in last["alone"]["replies"]] == batched.spread_lengths(6, 4)
+    assert [len(reply["pick_ms"]) for reply in last["alone"]["replies"]] == batched.spread_lengths(6, 4)
     largest = by_size[4]
     assert largest["prompt_lengths"] == [4, 8, 12, 16]
     assert largest["reply_lengths"] == batched.spread_lengths(6, 4)
