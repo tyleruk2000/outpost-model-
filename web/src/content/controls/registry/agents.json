@@ -298,13 +298,153 @@
    "label": "Seed",
    "short": "The seed sent in the request's options for Ollama's sampling; it is part of the cache key, so a different seed is a different request.",
    "up": "A different number: a different key, so a miss; the model may write a different reply.",
-   "down": "The same: whether Ollama repeats a reply exactly for the same seed has not been measured here.",
+   "down": "The same: a hit with the cache on; with it off, What counts as the same compares the two replies' text.",
    "defaultValue": "1",
    "defaultWhy": "The worked example's, from server/modellab/agents/gateway/fixtures/example.json.",
    "range": "0 to 2,147,483,647 (request.py check); the field keeps an entry inside that range.",
    "term": "Seed",
    "notMeasured": "A number chosen, not a measurement.",
    "source": "web/src/features/agents/GatewaySend.tsx bodyFor; server/modellab/agents/gateway/request.py check"
+  },
+  "agents.gateway.no_seed": {
+   "kind": "setting",
+   "label": "Send with no seed",
+   "short": "Leaves the seed out of the request's options, so Ollama samples without one; a body with no seed has a different cache key from any seeded one.",
+   "choices": [
+    [
+     "Not ticked",
+     "The seed above is sent."
+    ],
+    [
+     "Ticked",
+     "No seed is sent; What counts as the same then shows whether two such requests sent to the model gave the same text."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The worked example sends seed 1 (server/modellab/agents/gateway/fixtures/example.json).",
+   "range": "On or off. The gateway accepts a request with or without a seed (request.py check).",
+   "term": "Seed",
+   "notMeasured": "A switch, not an amount.",
+   "source": "web/src/features/agents/GatewaySend.tsx bodyFor; web/src/features/agents/GatewaySame.tsx pairsOf; server/modellab/agents/gateway/request.py check"
+  },
+  "agents.gateway.burst_size": {
+   "kind": "setting",
+   "label": "Questions in the burst",
+   "short": "How many different questions the burst experiment releases together from caller burst, whose bucket starts full.",
+   "choices": [
+    [
+     "4",
+     "Four questions (48 + k plants, k = 1 to 4)."
+    ],
+    [
+     "8",
+     "Eight: with the default bucket of 3 permits, 3 are let through and 5 refused."
+    ],
+    [
+     "12",
+     "Twelve."
+    ]
+   ],
+   "defaultValue": "8",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the design's starting values list a burst of 8 (server/modellab/agents/gateway/experiments.py start).",
+   "range": "4, 8 or 12 (experiments.py BURST_SIZES); another is refused with 422.",
+   "term": "Burst",
+   "notMeasured": "A count chosen; the experiment's table counts what was let through and refused.",
+   "source": "web/src/features/agents/GatewayExperiments.tsx GatewayExperiments; server/modellab/agents/gateway/experiments.py Experiments._burst"
+  },
+  "agents.gateway.failure": {
+   "kind": "setting",
+   "label": "How the first model fails",
+   "short": "How the fallback experiment makes the first attempt fail, so the fallback model is asked.",
+   "choices": [
+    [
+     "The first model's attempt given 1 s",
+     "A real time limit: the attempt ends at 1 s unless the model answers first, which a warm model writing 64 tokens may do."
+    ],
+    [
+     "The first attempt refused by the lab itself",
+     "No model is asked for the first attempt; the lab refuses it before sending, so the fallback's own cost is measured without waiting. Labelled as such wherever it is shown."
+    ]
+   ],
+   "defaultValue": "The first model's attempt given 1 s",
+   "defaultWhy": "server/modellab/agents/gateway/experiments.py start: a fallback with no failure chosen uses time.",
+   "range": "These two (experiments.py FAILURES); another is refused with 422. The fallback attempt keeps the settings' attempt limit.",
+   "term": "Fallback",
+   "notMeasured": "A choice, not an amount.",
+   "source": "web/src/features/agents/GatewayExperiments.tsx GatewayExperiments; server/modellab/agents/gateway/experiments.py Experiments._run"
+  },
+  "agents.gateway.cost_scope": {
+   "kind": "setting",
+   "label": "Which requests",
+   "short": "Which of the log's requests the cost table adds up: all of them, those not sent by an experiment, or one experiment's.",
+   "choices": [
+    [
+     "The whole log",
+     "Every line the log keeps now."
+    ],
+    [
+     "Requests not sent by an experiment",
+     "The page's sends and programs' requests."
+    ],
+    [
+     "One experiment",
+     "Only the lines of that experiment's requests."
+    ]
+   ],
+   "defaultValue": "The whole log",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "The experiments whose lines are in the log now.",
+   "term": null,
+   "noTermReason": "A filter of the view, not a setting of the gateway.",
+   "notMeasured": "A filter, not an amount.",
+   "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayApi.ts useWholeLog"
+  },
+  "agents.gateway.price_input": {
+   "kind": "setting",
+   "label": "Price per million tokens read",
+   "short": "A price you type for a million input tokens, read from a provider's price list; the money column multiplies the tokens read by it.",
+   "up": "A larger money figure for the same tokens.",
+   "down": "A smaller one; empty shows no money at all.",
+   "defaultValue": "Empty",
+   "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so a price is the person's own figure, with the date they read it.",
+   "range": "Any number of zero or more, in your own currency. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "term": "Token pricing",
+   "notMeasured": "Your figure, not a measurement.",
+   "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts money"
+  },
+  "agents.gateway.price_output": {
+   "kind": "setting",
+   "label": "Price per million tokens written",
+   "short": "A price you type for a million output tokens; the money column multiplies the tokens written by it.",
+   "up": "A larger money figure for the same tokens.",
+   "down": "A smaller one; empty shows no money at all.",
+   "defaultValue": "Empty",
+   "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so a price is the person's own figure, with the date they read it.",
+   "range": "Any number of zero or more, in your own currency. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "term": "Token pricing",
+   "notMeasured": "Your figure, not a measurement.",
+   "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts money"
+  },
+  "agents.gateway.price_date": {
+   "kind": "setting",
+   "label": "The date you read the prices",
+   "short": "When you read the two prices; no money figure is shown without it, since prices change.",
+   "choices": [
+    [
+     "Empty",
+     "No money figure is shown."
+    ],
+    [
+     "A date",
+     "Money is shown, labelled with this date."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "web/src/features/agents/GatewayCost.tsx GatewayCost starts it empty: the lab ships no price, so it has no date either.",
+   "range": "Any date. Kept in this tab's memory only: not saved, not sent, forgotten on reload.",
+   "term": "Token pricing",
+   "notMeasured": "A date you give, not a measurement.",
+   "source": "web/src/features/agents/GatewayCost.tsx GatewayCost; web/src/features/agents/gatewayMeasures.ts priceReady"
   },
   "agents.gateway.num_predict": {
    "kind": "setting",
@@ -394,6 +534,46 @@
    "undo": "The line stays in the log and the reply may be kept; Delete the gateway's records removes both.",
    "connectsOut": "Only on a miss, to the Ollama on this computer at its local address.",
    "source": "web/src/features/agents/GatewaySend.tsx GatewaySend; server/modellab/agents/gateway/request.py key"
+  },
+  "agents.gateway.experiment_cache": {
+   "kind": "action",
+   "label": "Start: cache: one miss, then hits",
+   "does": "Removes the worked example's kept reply, then sends the example five times one after another as caller experiment: one miss sent to the first model, then four hits answered from the cache. Takes no permit. Keeps the experiment's record.",
+   "undo": "The record, the log lines and the kept reply stay; Delete the gateway's records removes them. Refused while the cache is off or damaged, another experiment runs or an agents run is going.",
+   "connectsOut": "Once, for the miss, to the Ollama on this computer at its local address; the hits ask no model.",
+   "source": "web/src/features/agents/gatewayApi.ts startExperiment; server/modellab/agents/gateway/experiments.py Experiments.start, Experiments._run"
+  },
+  "agents.gateway.experiment_burst": {
+   "kind": "action",
+   "label": "Start: a burst",
+   "does": "Fills caller burst's bucket, then releases the chosen number of different questions together; each takes a permit, so as many as the bucket holds go to the first model (skipping the cache) and the rest are refused with 429.",
+   "undo": "The record and the log lines stay; Delete the gateway's records removes them. Once released, every request of the burst has been sent: Stop cannot recall them.",
+   "connectsOut": "Once per request let through, to the Ollama on this computer at its local address.",
+   "source": "web/src/features/agents/gatewayApi.ts startExperiment; server/modellab/agents/gateway/experiments.py Experiments._burst"
+  },
+  "agents.gateway.experiment_fallback": {
+   "kind": "action",
+   "label": "Start: fallback",
+   "does": "Sends the worked example straight to the fallback model (the baseline), then through the route with the first attempt failing as chosen, so the fallback model answers. Skips the cache, takes no permit.",
+   "undo": "The record and the log lines stay; Delete the gateway's records removes them. Refused with no fallback chosen.",
+   "connectsOut": "Two or three times (the baseline, the first attempt unless the lab refuses it itself, the fallback), to the Ollama on this computer at its local address.",
+   "source": "web/src/features/agents/gatewayApi.ts startExperiment; server/modellab/agents/gateway/experiments.py Experiments._run"
+  },
+  "agents.gateway.experiment_time_limit": {
+   "kind": "action",
+   "label": "Start: a time limit",
+   "does": "Sends a long answer (up to 512 tokens) to the first model with a 3 s attempt and overall limit and no fallback, then a one-token probe to the same model. Skips the cache, takes no permit.",
+   "undo": "The record and the log lines stay; Delete the gateway's records removes them.",
+   "connectsOut": "Twice, to the Ollama on this computer at its local address.",
+   "source": "web/src/features/agents/gatewayApi.ts startExperiment; server/modellab/agents/gateway/experiments.py Experiments._run"
+  },
+  "agents.gateway.experiment_stop": {
+   "kind": "action",
+   "label": "Stop the experiment",
+   "does": "Tells the running experiment to send no further request; a request already sent ends at its own limit. A burst once released has sent all of its requests.",
+   "undo": "Start it again; a stopped experiment's record says what it sent.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/gatewayApi.ts stopExperiment; server/modellab/agents/gateway/experiments.py Experiments.stop"
   },
   "agents.ollama.connect": {
    "kind": "action",

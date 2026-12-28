@@ -36,6 +36,9 @@
 .ag-gw-log { min-inline-size: 72rem; }
 .ag-gw-log td, .ag-gw-log th { vertical-align: top; }
 
+/* "What counts as the same": the fields that differed, one per line so a long path wraps inside its cell. */
+.ag-gw-field { display: block; overflow-wrap: anywhere; }
+
 @media (--phone) {
   .ag-gw-card { padding: var(--space-3); }
 }

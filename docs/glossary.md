@@ -232,6 +232,10 @@ unless its switch is on.
 
 An agent whose actions are clicks and typing on web pages: it reads the page, chooses one action, sees the page that results and repeats until it says the goal is reached. Whether it was reached is checked by code on the site's state. The lab's version drives a small simulated browser over authored pages. See [browser agents](concepts/browser-agents.md).
 
+### Burst
+
+Many requests arriving at almost the same moment. The lab's gateway has an experiment for one: 4, 8 or 12 different questions from one caller, released together by threads waiting at one barrier, so each takes a permit from the same [token bucket](#token-bucket-permit) and as many as it holds are let through while the rest are refused with 429 at once. Its record gives each request's arrival, the bucket's level before and after, and whether Ollama worked on the requests let through at the same time (`server/modellab/agents/gateway/experiments.py`).
+
 ### Byte
 
 Eight bits. The Downloads page counts how many bytes of a file have arrived and measures transfer speed in bytes per second.
@@ -2663,8 +2667,10 @@ passage again for each search, and Chat writes every reply afresh. Source: GPTCa
 
 Charging for a hosted model by the number of tokens sent and written. Anthropic's API
 lists a price per million input tokens and a different price per million output tokens.
-Everything in the lab runs on this computer, so it shows no money figure; it counts
-tokens and time only. Source: Anthropic, Pricing
+Everything in the lab runs on this computer and the lab ships no price, so it counts tokens
+and time. The one money figure it shows is in the Agents lab's tab A gateway, worked out
+from prices the person types with the date they read them, kept in that browser tab only.
+Source: Anthropic, Pricing
 (<https://platform.claude.com/docs/en/about-claude/pricing>), read on 6 December 2026.
 See [engineering patterns](engineering-patterns.md).
 

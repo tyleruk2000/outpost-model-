@@ -779,7 +779,7 @@ export const patterns: Pattern[] = [
     plain: "Hosted models charge for every piece of text (token) sent and written, so you count tokens to know what a feature will cost.",
     problem: "A design that sends long passages with every request can cost far more than expected.",
     tradeOff: "Cheaper choices (a smaller model, shorter input) can lower quality.",
-    watch: "The lab counts tokens and time on this computer; it shows no money figure.",
+    watch: "The lab counts tokens and time on this computer. Its one money figure is in the Agents lab’s tab A gateway, from prices you type with the date you read them.",
     status: "missing",
     where: [],
     code: ["server/modellab/thinking/runs.py"],

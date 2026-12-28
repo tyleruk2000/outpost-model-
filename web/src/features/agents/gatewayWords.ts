@@ -2,7 +2,7 @@
  * Plain words for the gateway's records (`server/modellab/agents/gateway/core.py` OUTCOMES,
  * `upstream.py` outcomes, `routes.py` `from`). Each says what the code did, nothing more.
  */
-import type { AttemptEnd, CacheState, From, LogLine, Outcome } from "./gatewayApi";
+import type { AttemptEnd, CacheState, ExperimentKind, ExperimentState, Failure, From, LogLine, Outcome } from "./gatewayApi";
 
 export const OUTCOME_WORDS: Record<Outcome, string> = {
   answered: "Answered by the first model",
@@ -35,7 +35,40 @@ export const ATTEMPT_WORDS: Record<AttemptEnd, string> = {
   refused_by_lab: "Not sent: the lab has not been told Ollama is local-only",
 };
 
-export const TTL_WORDS: Record<number, string> = { 60: "1 minute", 600: "10 minutes", 3600: "1 hour", 86400: "1 day" };
+/** The four experiments (`experiments.py` KINDS), named as their buttons name them. */
+export const EXPERIMENT_WORDS: Record<ExperimentKind, string> = {
+  cache: "Cache: one miss, then hits",
+  burst: "A burst",
+  fallback: "Fallback",
+  time_limit: "A time limit",
+};
+
+export const STATE_WORDS: Record<ExperimentState, string> = {
+  running: "Running",
+  stopping: "Stopping: no further request is sent; one already sent ends at its limit",
+  complete: "Complete",
+  stopped: "Stopped before all its requests were sent",
+  failed: "Failed",
+  interrupted: "Interrupted: the lab stopped while it ran",
+};
+
+/** What each step of an experiment sent (`experiments.py` `_run`). */
+export const ROLE_WORDS: Record<string, string> = {
+  miss: "The example, its kept reply removed first",
+  hit: "The example again",
+  burst: "One of the burst’s questions",
+  direct_to_fallback: "The example sent straight to the fallback model (the baseline)",
+  fallback: "The example through the route, first model first",
+  long: "The long answer (up to 512 tokens), 3 s limit, no fallback",
+  probe: "The one-token probe to the same model",
+};
+
+export const FAILURE_WORDS: Record<Failure, string> = {
+  time: "The first model’s attempt given 1 s",
+  injected: "The first attempt refused by the lab itself, before it is sent",
+};
+
+export const TTL_WORDS:Record<number, string> = { 60: "1 minute", 600: "10 minutes", 3600: "1 hour", 86400: "1 day" };
 export const ttlWords = (seconds: number) => TTL_WORDS[seconds] ?? `${seconds.toLocaleString("en-GB")} seconds`;
 
 export const fromWords = (from: From) => from ?? "the lab’s own code";
