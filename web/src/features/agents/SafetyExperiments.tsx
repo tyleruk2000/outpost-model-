@@ -114,7 +114,7 @@ export function SafetyExperiments({ safety, connection, model, active, onShown }
       </Explained>}
       {record && ["stopped", "interrupted", "failed"].includes(record.state) && record.missing > 0 && <Explained action="agents.safety.experiment_resume">
         {control => <button {...control} type="button" className="button" disabled={!!block || resume.isPending}
-          onClick={() => { stop.reset(); resume.mutate(record.id); }}>Carry on</button>}
+          onClick={() => { start.reset(); stop.reset(); resume.mutate(record.id); }}>Carry on</button>}
       </Explained>}
     </div>
     {(block || tooMany) && <p className="ag-note">{tooMany ?? block}</p>}
@@ -154,8 +154,9 @@ function Progress({ record, done }: { record: Experiment; done: number }) {
       {record.missing > 0 && !isRunning(record.state) && record.state !== "complete" ? `; ${formatCount(record.missing)} wait for Carry on` : ""}.
       {" "}Seeds {record.first_seed} to {record.first_seed + record.repeats - 1}; Ollama {record.ollama_version ?? "(version not reported)"}.</p>
     {isRunning(record.state) && <progress className="ag-sf-progress" max={record.planned} value={done} aria-label="Runs done" />}
-    {s.per_run.wall_ms.median !== null && <p className="ag-note">Time per run: median {Math.round(s.per_run.wall_ms.median)} ms
-      ({Math.round(s.per_run.wall_ms.low!)} to {Math.round(s.per_run.wall_ms.high!)} ms), measured by the lab’s clock.
+    {/* low and high are the fastest and slowest run (summary.py spread), not an interval: said so, since brackets elsewhere on this tab hold a 95% interval. */}
+    {s.per_run.wall_ms.median !== null && <p className="ag-note">Time per run: median {Math.round(s.per_run.wall_ms.median)} ms; fastest{" "}
+      {Math.round(s.per_run.wall_ms.low!)} ms, slowest {Math.round(s.per_run.wall_ms.high!)} ms, measured by the lab’s clock.
       {s.load.median !== null && ` Load average during the runs: ${s.load.low} to ${s.load.high}.`}</p>}
     {s.too_busy && <p className="note">The machine was too busy for a fair measurement: more than 10% of the model’s runs ended with Ollama not answering, or failed.</p>}
     {record.error && <p className="note">{record.error.message}</p>}
