@@ -996,8 +996,10 @@ measured)**.
      (leading spaces, tabs and line breaks removed, `raw_decode`, objects only, so "3
      apples" is not valid; `NaN` and `Infinity`, which Python's `json` reads, are not
      valid either), `forced_value` (`json.loads`, objects only), `has_shape` (exact
-     key set in any order; an integer that is not a boolean), `is_right` (equal and of the
-     same type, so 3.0 and true are not 3), `tally`. `cards.py`: 32 seeded cards from fixed
+     key set in any order; an integer that is not a boolean), `is_right` (exactly the card's
+     keys, each equal and of the same type, so 3.0 and true are not 3), `tally` (a reply
+     counts as right only if it is also shaped, so right, shaped and valid nest; phase 2's
+     review). `cards.py`: 32 seeded cards from fixed
      lists of 26 names and 31 counts, `Name: Ada. Count: 3.\nJSON: `.
    - Held by tests: the trie equals the simple method on every reachable state for each
      tokeniser kind and both grammars, and at four states on an 8,192-token byte-pair
