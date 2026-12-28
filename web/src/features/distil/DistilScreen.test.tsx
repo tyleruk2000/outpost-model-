@@ -364,7 +364,7 @@ it("shows the recorded run's kept, lost and copied counts and its confusion matr
   await user.click(await screen.findByText(/By label, what each model kept, lost and copied/));
   const table = screen.getByRole("table", { name: /What each model kept, lost and copied of the teacher, on the same test queries \(recorded\)/ });
   expect(table).toHaveTextContent(/Keyword rule.*15 of 35 queries/);
-  expect(screen.getByText(/Seeds 0 and 2 gave the teacher’s same wrong label on 11 and 12 of its 35 wrong, against 5\.3 and 5\.2 if spread evenly/)).toBeInTheDocument();
+  expect(screen.getByText(/Seeds 0 and 2 gave the teacher’s same wrong label on 11 and 12 of the teacher’s 35 mistakes, against 5\.3 and 5\.2 if spread evenly/)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: /The teacher qwen3:1\.7b, recorded/ })).toBeInTheDocument();
   expect(screen.getByText(/^The GPT student gave 66 of the 210 queries their own label\./)).toBeInTheDocument();
   expect(screen.getByRole("table", { name: /Labelled other outside the task, and how sure each model was \(recorded\)/ }))
@@ -414,6 +414,10 @@ it("asks for a plan only once typing stops, and Start still waits for the plan o
   await user.clear(repeats);
   await user.type(repeats, "12");
   expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  // Pressed inside the wait, Start sends nothing: the plan on screen is still the previous settings'.
+  await user.click(screen.getByRole("button", { name: "Start" }));
+  const sentSets = () => net.mock.calls.filter(([input, init]) => /\/api\/distil\/sets$/.test(String(input)) && init?.method === "POST");
+  expect(sentSets()).toHaveLength(0);
   await waitFor(() => expect(net.mock.calls.some(([, init]) => init?.method === "POST" && JSON.parse(String(init.body)).repeats === 12)).toBe(true));
   const asked = net.mock.calls.filter(([input, init]) => String(input).endsWith("/plan") && init?.method === "POST")
     .map(([, init]) => JSON.parse(String(init!.body)) as { repeats?: number });

@@ -163,7 +163,7 @@ export function otherSeedsCopied(): string {
   const others = RECORDED.seeds.filter(seed => seed !== RECORDED.median_hard_seed);
   const copied = others.map(seed => RECORDED.copied_by_model[`gpt-hard-seed-${seed}`]!);
   if (others.length === 0) return "";
-  return `${others.length === 1 ? "Seed" : "Seeds"} ${listWords(others)} gave the teacher’s same wrong label on ${listWords(copied.map(entry => entry.same_wrong_label))} of its ${copied[0]!.teacher_errors} wrong, against ${listWords(copied.map(entry => entry.expected_same_if_even === null ? "no figure" : entry.expected_same_if_even.toFixed(1)))} if spread evenly.`;
+  return `${others.length === 1 ? "Seed" : "Seeds"} ${listWords(others)} gave the teacher’s same wrong label on ${listWords(copied.map(entry => entry.same_wrong_label))} of the teacher’s ${copied[0]!.teacher_errors} mistakes, against ${listWords(copied.map(entry => entry.expected_same_if_even === null ? "no figure" : entry.expected_same_if_even.toFixed(1)))} if spread evenly.`;
 }
 
 function RecordedDetail() {
