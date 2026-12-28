@@ -365,14 +365,18 @@ def test_a_safety_run_is_never_in_agents_runs(lab):
 
 
 def test_the_safety_folder_name_appears_only_where_the_design_allows():
-    allowed = {PACKAGE / "deletion_kinds.py", PACKAGE / "storage_routes.py", PACKAGE / "reset_data.py"}
+    allowed = {
+        PACKAGE / "deletion_kinds.py",
+        PACKAGE / "storage_routes.py",
+        PACKAGE / "reset_data.py",
+        # Reads the kind of the agents lab's active run, to name a safety experiment as
+        # other Ollama work; it opens no safety folder.
+        PACKAGE / "evaluation" / "runner.py",
+    }
     found = []
     for path in PACKAGE.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        # A comparison with the word (the agents slot's kind, ``active.get("kind") == "safety"``, which the
-        # evaluation lesson reads to say why it waits) names no folder, so it is not counted.
-        compared = {id(c) for n in ast.walk(tree) if isinstance(n, ast.Compare) for c in [n.left, *n.comparators]}
-        if any(isinstance(n, ast.Constant) and n.value == "safety" and id(n) not in compared for n in ast.walk(tree)):
+        if any(isinstance(n, ast.Constant) and n.value == "safety" for n in ast.walk(tree)):
             found.append(path)
     assert SAFETY / "store.py" in found
     for path in found:
