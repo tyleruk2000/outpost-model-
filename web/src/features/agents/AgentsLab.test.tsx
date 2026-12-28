@@ -95,10 +95,16 @@ it("shows a saved run step by step and what was in a call's context", async () =
     [`${base}/runs/${record.id}`]: { body: record },
     [`${base}/runs/${record.id}/calls/2/context`]: { body: context } });
   draw(`/agents?task=seed-cost&run=${record.id}`);
-  const tool = await screen.findByText("read_file({\"name\":\"seed-order.txt\"})");
+  const list = await screen.findByRole("list", { name: "Every step, in order" });
+  const tool = within(list).getByText("read_file({\"name\":\"seed-order.txt\"})");
   expect(within(tool.closest("li")!).getByText("Ran")).toBeVisible();
-  expect(screen.getByText("Passed the check")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Inspect the context of call 2" }));
+  expect(within(list).getByText("Passed the check")).toBeVisible();
+  // The same run as a flow above the list, one box a step; a box's detail links to its row.
+  const flow = screen.getByRole("group", { name: /^The steps of this run: / }).closest("figure")!;
+  fireEvent.click(within(flow).getByRole("button", { name: /^Tool\. read_file\(\{"name":"seed-order\.txt"\}\)\. Done\. Ran\./ }));
+  fireEvent.click(within(flow).getByRole("button", { name: "Show this step in the list" }));
+  expect(tool.closest("li")).toHaveFocus();
+  fireEvent.click(within(list).getByRole("button", { name: "Inspect the context of call 2" }));
   expect(await screen.findByText("This request inside its 4,096-token context window")).toBeVisible();
   // The real call: Ollama read 460 prompt tokens; the lab counted 152 outside the tools, so the tool share is 308.
   expect(screen.getByText("460")).toBeVisible();
@@ -163,7 +169,7 @@ it("keeps the run named in the address when an earlier batch had already finishe
     done: 1, total: 1, run_ids: ["f".repeat(32)], error: null, current: null };
   const calls = fakeFetch({ [base]: { body: { ...overview, active: finished } }, [`${base}/runs/${record.id}`]: { body: record } });
   draw(`/agents?task=seed-cost&run=${record.id}`);
-  expect(await screen.findByText("Passed the check")).toBeVisible();
+  expect(within(await screen.findByRole("list", { name: "Every step, in order" })).getByText("Passed the check")).toBeVisible();
   expect(calls.mock.calls.some(([url]) => String(url).includes("f".repeat(32)))).toBe(false);
 });
 

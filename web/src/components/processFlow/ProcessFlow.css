@@ -177,8 +177,10 @@
   overflow-wrap: anywhere;
 }
 
-.pf-detail { display: grid; gap: var(--space-2); }
-.pf-detail__title { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+/* A label can be one long word (a tool call with its arguments): it wraps anywhere, or the detail's column would grow to it. */
+.pf-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.pf-detail__title { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; overflow-wrap: anywhere; }
+.pf-detail__title > * { min-inline-size: 0; }
 .pf-detail__facts { display: grid; gap: var(--space-1); margin: 0; font-size: var(--text-sm); }
 .pf-detail__facts > div { display: grid; grid-template-columns: minmax(6rem, auto) 1fr; gap: var(--space-2); }
 .pf-detail__facts dt { color: var(--ink-2); }

@@ -17,10 +17,23 @@ import { ContextInspector } from "./ContextInspector";
 import { Evaluation } from "./Evaluation";
 import { PATTERN_TEXT } from "./patterns";
 import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { PatternRunFlow } from "./PatternRunFlow";
 import { Trajectory } from "./Trajectory";
 import { shortId } from "../../components/recordNames";
 
 const PATTERN_ORDER: PatternId[] = ["fixed", "tool_loop", "react", "plan_execute"];
+
+/**
+ * The run of a batch going now, read again while it goes (`useRun` polls while its record
+ * says running and stops when it ends or this unmounts). The batch's next run is a new record:
+ * its flow starts again.
+ */
+function LiveRun({ id }: { id: string }) {
+  const run = useRun(id);
+  if (run.isPending) return <Loading label="Opening the run going now" />;
+  if (run.isError) return <ErrorState error={run.error} retry={() => void run.refetch()} />;
+  return <PatternRunFlow record={run.data} label="The run going now, step by step" />;
+}
 
 function Flow({ id }: { id: PatternId }) {
   const text = PATTERN_TEXT[id];
@@ -141,6 +154,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
       {start.isPending && <Loading label="Checking the model with Ollama" />}
       {start.isError && <ErrorState error={start.error} />}
       {active && <LiveProgress active={active} onStop={() => stop.mutate()} stopping={stop.isPending} stopError={stop.error} />}
+      {active && running && active.current && <LiveRun id={active.current} />}
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-compare">
@@ -151,11 +165,15 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
     <section className="ag-panel" aria-labelledby="ag-what">
       <h2 id="ag-what">5. What happened, step by step</h2>
       <p>The <GlossaryTerm term="Trajectory">trajectory</GlossaryTerm> of one run: every model call, every tool request with the host’s verdict and what was
-        sent back, then the answer and the check. It shows what went in and out; it cannot show why the model chose what it did.</p>
+        sent back, then the answer and the check. It shows what went in and out; it cannot show why the model chose what it did. First as a
+        flow, one box a step, then as a list with everything the record holds.</p>
       {!runId ? <Empty title="No run chosen" hint="Run a pattern, or choose Show beside a saved run, to see its steps here." />
         : run.isPending ? <Loading label="Opening the saved run" />
           : run.isError ? <ErrorState error={run.error} retry={() => void run.refetch()} />
-            : <Trajectory record={run.data} selectedCall={callN} onInspect={n => show(run.data.id, n)} />}
+            : <>
+              <PatternRunFlow record={run.data} label="The steps of this run" inList onInspect={n => show(run.data.id, n)} />
+              <Trajectory record={run.data} selectedCall={callN} onInspect={n => show(run.data.id, n)} />
+            </>}
       <DeleteRun runId={runId} onGone={() => setParams(old => { const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); return next; })} />
     </section>
 

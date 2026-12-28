@@ -10,10 +10,13 @@ import { count, endWord, ms, verdictWord } from "./shared";
 
 const json = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
 
-function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean; onInspect: (n: number) => void }) {
+/** The id of a row of the list: the step's place in `record.steps`, or "end". The flow's detail links here. */
+export const stepRowId = (runId: string, step: number | "end") => `ag-step-${runId}-${step}`;
+
+function CallRow({ id, call, selected, onInspect }: { id: string; call: Call; selected: boolean; onInspect: (n: number) => void }) {
   const asked = call.reply?.tool_calls?.length ?? 0;
   const text = call.reply?.content?.trim();
-  return <li className="ag-step ag-step--call selectable-card" aria-current={selected ? "step" : undefined}>
+  return <li id={id} tabIndex={-1} className="ag-step ag-step--call selectable-card" aria-current={selected ? "step" : undefined}>
     <div className="ag-step__head">
       <span className="ag-step__tag">Model call {call.n}</span> <strong>{call.role}</strong>
       <span className="ag-step__meta"> · read {count(call.usage?.prompt_eval_count)} tokens, wrote {count(call.usage?.eval_count)} · {ms(call.wall_ms)}
@@ -27,9 +30,9 @@ function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean;
   </li>;
 }
 
-function ToolRow({ step }: { step: Extract<Step, { kind: "tool" }> }) {
+function ToolRow({ id, step }: { id: string; step: Extract<Step, { kind: "tool" }> }) {
   const ok = step.verdict === "ran";
-  return <li className="ag-step ag-step--tool">
+  return <li id={id} tabIndex={-1} className="ag-step ag-step--tool">
     <div className="ag-step__head">
       <span className="ag-step__tag">{step.source === "fixed" ? "Code calls a tool" : "Tool request"}</span>
       <code>{step.tool}({json(step.arguments)})</code>
@@ -47,20 +50,20 @@ export function Trajectory({ record, selectedCall, onInspect }: { record: RunRec
   useEffect(() => { heading.current?.focus(); }, [record.id]);
   return <div className="ag-trajectory">
     <h3 ref={heading} tabIndex={-1}>Run {record.repeat} of {record.of} · {record.model.name} · seed {record.settings.seed}</h3>
-    <ol className="ag-steps">{record.steps.map((step, i) => {
+    <ol className="ag-steps" aria-label="Every step, in order">{record.steps.map((step, i) => {
       if (step.kind === "model_call") {
         const call = calls.get(step.call);
-        return call ? <CallRow key={i} call={call} selected={selectedCall === call.n} onInspect={onInspect} /> : null;
+        return call ? <CallRow key={i} id={stepRowId(record.id, i)} call={call} selected={selectedCall === call.n} onInspect={onInspect} /> : null;
       }
-      if (step.kind === "tool") return <ToolRow key={i} step={step} />;
-      if (step.kind === "plan") return <li key={i} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Plan</span>
+      if (step.kind === "tool") return <ToolRow key={i} id={stepRowId(record.id, i)} step={step} />;
+      if (step.kind === "plan") return <li key={i} id={stepRowId(record.id, i)} tabIndex={-1} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Plan</span>
         {step.valid ? `${step.items!.length} steps, checked as JSON by the code` : "Not a JSON list of steps: the run cannot go on"}</div>
         {step.items && <ol className="ag-list">{step.items.map((item, j) => <li key={j}>{item}</li>)}</ol>}</li>;
-      return <li key={i} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Unreadable reply</span>
+      return <li key={i} id={stepRowId(record.id, i)} tabIndex={-1} className="ag-step"><div className="ag-step__head"><span className="ag-step__tag">Unreadable reply</span>
         <span className="ag-verdict ag-verdict--danger">{step.error}</span></div>
         <p className="ag-step__body">The host sent the model a note saying so, and the loop went on.</p></li>;
     })}
-      <li className="ag-step ag-step--end">
+      <li id={stepRowId(record.id, "end")} tabIndex={-1} className="ag-step ag-step--end">
         <div className="ag-step__head"><span className="ag-step__tag">End</span> {record.ended ? endWord[record.ended] : record.state}
           {record.ended_detail && record.ended !== "answer" ? ` · ${record.ended_detail}` : ""}</div>
         {record.answer != null && <p className="ag-step__body"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}

@@ -796,6 +796,58 @@ against a stand-in Ollama).
    the limit; Vitest against recorded runs in the agents fixtures, including one grown
    round by round to check nothing moves; an end-to-end step on a fixed-workflow and a
    tool-loop run with the stand-in model.
+
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *Files.* `features/agents/patternFlow.ts` and its test; `PatternRunFlow.tsx` (the flow
+     with each box's detail); the Patterns tab draws it in section 5 above `Trajectory`,
+     which stays the full list, and in section 3, under the batch's progress, for the run
+     going now ("The run going now, step by step").
+   - *Boxes.* One a step of `record.steps`, in its order: each model call ("Call n, role",
+     its note what the reply did), each tool request (its call with arguments as the label,
+     the host's verdict word as the note; refused or failed is failed, needing approval is
+     stopped), the plan's check ("The code checks the plan", with the steps planned), an
+     unreadable reply ("The host reads the reply", failed, the reason); then the end box
+     (the tab's end word, `ended_detail` as the note when it is not an answer) and the
+     code's check. Tools one reply asked for sit side by side under the call and all lead
+     to the next call ("results sent back"); the call says "All of these ran" only when the
+     host ran every one. The fixed workflow's tools (the code calls them) run one after
+     another.
+   - *Figures.* A call's time is its `wall_ms` (the time the list shows, measured by the
+     Ollama client); a tool's is the characters sent back to the model (the length of the
+     result the host added, counted); the plan's, its steps. A call still out has none.
+   - *Folding.* Past 40 boxes or 60 arrows: "Model calls" and "Tool requests", each with
+     how many times it ran, a loop back with its count, then the end and the check, and the
+     note "Folded: n rounds; each is a row in the list of steps below". The fixture's run
+     that asks for three tools a reply until 12 calls are spent is folded.
+   - *Live: a server change.* The section's "live from `Active.live.steps`" was not enough:
+     that holds the last six steps only, and a call's entry was saved only with its reply,
+     so a poll never showed a call out. `Run.save_sent` (runner.py) now also saves the record
+     when a call is sent; the agents lab's batches set it (service.py), a sleeping agent's
+     wake does not (its test requires no call saved before the reply). The live flow reads
+     the full record with `useRun(active.current)`, which polls while the record says
+     running and stops when it ends or the view unmounts, as the tab already did. A call
+     out is drawn last, running, "Sent; waiting for the reply". Boxes are keyed by the
+     call's number or the step's place, which only grow, so a poll appends and moves none;
+     the selection is kept. The workflows fixture was remade (its live reads now hold the
+     call out; the drift test passed with no other change).
+   - *Fixture.* `server/tests/test_agents_pattern_fixture.py` writes `patternFixture.json`
+     through the real routes against the fake Ollama: fixed, a tool loop with two tools in
+     one reply and a refused tool, ReAct with an unreadable reply, plan then execute, a plan
+     that is not JSON, the 12-call loop, and a tool loop read at each of its four calls.
+   - *Detail.* A call: its counts, reply text and Inspect context; a tool: its arguments and
+     what was sent back; the plan: its steps; the check: its rule and reasons; the end: the
+     answer. "Show this step in the list" moves focus to the step's row (rows now have ids
+     and the list is named "Every step, in order").
+   - *Found by screenshots.* A tool call as the label is one long word: at twice the text
+     size it widened the detail past 390 px (`.pf-detail` now wraps its title anywhere, a
+     change to `ProcessFlow.css`). "Model call / Model call 1" repeated itself: the label is
+     "Call 1, agent". "All of these ran" would have been wrong with a refused tool in the
+     group. The list link stretched across the detail: now a small button in a line.
+   - *Tests.* `patternFlow.test.ts` (9, including the live reads and a tool loop grown step
+     by step, no box moving); `AgentsLab.test.tsx` opens a box and follows its link to the
+     row; `e2e/agents.spec.ts` gains a fixed and a tool-loop run by keyboard with
+     `flowFits`, and a run going now served poll by poll (the first box keeps its place and
+     focus).
 4. **MCP pair, and lanes.** The two lanes for one task; Vitest; one end-to-end step.
 5. **Dataset build.** The live and recorded build flow; Vitest against a build report
    fixture; end-to-end on the built-in sample's build.
