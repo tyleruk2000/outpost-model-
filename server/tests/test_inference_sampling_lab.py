@@ -125,6 +125,20 @@ def test_greedy_leaves_one_token_with_entropy_zero():
     assert measures == {"kept": [1], "tokens_left": 1, "top_probability": 1.0, "entropy": 0.0, "mass_cut": 0.0}
 
 
+@pytest.mark.parametrize("top_k", [1, 2, 3, 5])
+def test_greedy_after_a_top_k_cut_through_tied_scores_keeps_the_token_it_draws(top_k):
+    # Seven equal top scores (a row the review's random cases found): `torch.topk` keeps some of them, in an order PyTorch does not
+    # define, and greedy then takes the first of those it kept (`sampling.adjust`). The
+    # one token left must be that one, never none (review of phase 6: the first highest
+    # score overall, which top-k may have cut, left 0 tokens).
+    row = f64([0.0, -1.0, 2.0, 2.0, -2.0, -2.0, 0.0, -2.0, 2.0, 2.0, 2.0, 1.0, 1.0, 0.0, 0.0, -2.0, -1.0, 2.0, -1.0, 2.0])
+    for temperature in (0.0, 1e-5):
+        kept = sampling_lab.kept_by_cuts(row, temperature, top_k, 0.5)
+        drawn = sampling_lab.apply(row, temperature, top_k, 0.5)
+        assert kept.nonzero().flatten().tolist() == drawn.nonzero().flatten().tolist()
+        assert sampling_lab.distribution(row, temperature, top_k, 0.5)["tokens_left"] == 1
+
+
 def test_tokens_left_counts_what_the_cuts_kept_not_what_rounds_above_zero():
     # At temperature 0.001 the far-behind tokens' probabilities round to exactly 0, but
     # no cut removed them: three tokens are left.

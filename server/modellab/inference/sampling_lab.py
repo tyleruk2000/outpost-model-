@@ -94,7 +94,7 @@ def apply(logits: Tensor, temperature: float, top_k: int | None, top_p: float) -
 
 def kept_by_cuts(logits: Tensor, temperature: float, top_k: int | None, top_p: float) -> Tensor:
     """Which tokens (V,) all three settings left in: the top-k kept by `sampling.adjust`'s
-    own `torch.topk`, then greedy's single highest score, then top-p. A kept token's
+    own `torch.topk`, then greedy's single highest score among them, then top-p. A kept token's
     probability can still round to 0 at a low temperature; it is kept all the same."""
     V = logits.shape[-1]
     kept = torch.ones(V, dtype=torch.bool)
@@ -102,8 +102,11 @@ def kept_by_cuts(logits: Tensor, temperature: float, top_k: int | None, top_p: f
         kept = torch.zeros(V, dtype=torch.bool)
         kept[torch.topk(logits, top_k).indices] = True
     if temperature < sampling.GREEDY_BELOW:
+        # Greedy takes the first highest score among those top-k kept, as `sampling.adjust`
+        # does: when top-k cut through equal scores, the first highest overall may be gone.
+        best = int(torch.argmax(torch.where(kept, logits, torch.full_like(logits, float("-inf")))))
         kept = torch.zeros(V, dtype=torch.bool)
-        kept[torch.argmax(logits)] = True
+        kept[best] = True
     probs = sampling.adjust(logits, temperature, top_k)
     return kept & top_p_keep(probs, top_p, logits)
 
