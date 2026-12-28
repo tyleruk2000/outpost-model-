@@ -28,7 +28,7 @@ COLLECTIONS = {
     "captures": "Recorder sessions, questions, supplied passages and raw model replies",
     "recorder": "Recorder ownership and image preparation records",
     "outpost_chat": "Frozen Outpost case sets, model comparisons and their exact requests and replies",
-    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes), and the gateway's settings, request log, kept request and reply bytes, cache and experiments",
+    "agents": "Agents lab runs: every model request and reply, tool request, verdict and result, durable runs' journals and notes files, browser runs' saved shop state, the state folders of agents that sleep (conversation, memory, timers, mailbox, noticeboard, turns and wakes), the gateway's settings, request log, kept request and reply bytes, cache and experiments, and the safety lesson's experiments and single runs with their practice outboxes",
     "datasets": "Datasets, copied source text and encoded text",
     "tokenisers": "Tokenisers",
     "ngram": "Saved N-gram lab models and frozen tokenisers",

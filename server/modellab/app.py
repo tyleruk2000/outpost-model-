@@ -53,6 +53,8 @@ from modellab.agents.actor_host import ActorHost
 from modellab.agents.gateway import routes as gateway_routes
 from modellab.agents.gateway.core import Gateway
 from modellab.agents.gateway.experiments import Experiments as GatewayExperiments
+from modellab.agents.safety import routes as agents_safety_routes
+from modellab.agents.safety.experiment import KIND as SAFETY_KIND, Experiments as SafetyExperiments
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
@@ -180,7 +182,7 @@ def _shares_ollama(state) -> str | None:
     """Other work of the Agents lab that would share Ollama with a gateway experiment."""
     active = state.agents.active()
     if active and active.get("state") in ("running", "stopping"):
-        return "An agents run is going"
+        return "A safety experiment is running" if active.get("kind") == SAFETY_KIND else "An agents run is going"
     if state.actors.held() is not None:
         return "An agent that sleeps is awake"
     evaluation = getattr(state, "evaluation", None)
@@ -348,6 +350,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         # No further experiment request is sent (one already sent ends at its limit); the
         # cache's hit counts, kept in memory, are written.
         await stop_owned(app.state.gateway_experiments.shutdown)
+        # No further safety call or cell starts; a call already sent ends at its limits.
+        await stop_owned(app.state.agents_safety.shutdown)
         await stop_owned(app.state.gateway.close)
         await stop_owned(locations.stop_benchmarks, data_dir)
         await stop_owned(app.state.storage.shutdown)
@@ -466,6 +470,12 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.gateway = Gateway(data_dir, app.state.agents)
     app.state.gateway_experiments = GatewayExperiments(
         app.state.gateway, data_dir, others=lambda: _shares_ollama(app.state))
+    # The agent safety lesson holds the agents lab's one slot while it runs (so a gateway
+    # experiment refuses through `_shares_ollama`) and refuses while a gateway experiment runs.
+    # Opening it sends nothing; an experiment a stopped lab left running is read as interrupted.
+    app.state.agents_safety = SafetyExperiments(
+        data_dir, app.state.agents,
+        others=lambda: "A gateway experiment is running" if app.state.gateway_experiments.running() else None)
     # The evaluation lesson: one lab, which marks a run a stopped lab left going as
     # interrupted (sends nothing). A run refuses to start while any other feature's Ollama
     # work is going, each read through that feature's own accessor.
@@ -657,6 +667,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         agents_mcp_routes.router,
         actor_routes.router,
         gateway_routes.router,
+        agents_safety_routes.router,
         coding_runner_router,
         mcp_calls.router,
         # The MCP server for other programs; it matches only while switched on.
