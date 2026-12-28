@@ -43,6 +43,9 @@
   padding-inline: var(--space-5);
   background: var(--surface-header);
   border-block-end: var(--line-width) solid var(--line-2);
+  /* Queried in rem below: unlike a media query's, a container query's rem is the page's own,
+     so it grows with the reader's text size. */
+  container: shell-header / inline-size;
 }
 
 .brand {
@@ -61,6 +64,17 @@
   gap: var(--space-5);
   margin-inline-start: auto;
   min-inline-size: 0;
+}
+
+/* The Device button's fold (Layout.tsx) draws nothing of its own but in the one case below
+   (a header narrower than a phone in the reader's text size): its parts stand in the row as
+   before, the meter last, after the run's readout. */
+.shell__fold {
+  display: contents;
+}
+
+.shell__fold .meter {
+  order: 1;
 }
 
 .header-item {
@@ -692,6 +706,19 @@
   .shell__main {
     padding-block-start: var(--space-3);
   }
+
+  /* The run's readout keeps its state, id and step on one line while they fit; with larger
+     text (wider text at twice the size reached 433 px) the step goes onto a line of its own
+     instead of past the window, over the bar, which spans the readout (lab-97v). */
+  .active-run {
+    display: flex;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+
+  .active-run__bar {
+    flex: 1 0 100%;
+  }
 }
 
 /*
@@ -764,5 +791,62 @@
     border: var(--line-width) solid var(--line-2);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-raised);
+  }
+}
+
+/*
+ * Larger text on a wide window (twice the size at 1440 px): the window is wider than a
+ * phone, so the media queries above keep the one-row header, but in the reader's text it is
+ * narrower than one. The query is the header's content box: the window less the header's
+ * padding (2rem) and any scroll bar. 45rem of the page's own rem is a window of at most 47rem
+ * and a scroll bar, so at the usual text size it holds only below 752 px plus the bar, where
+ * the phone's layout applies instead (review of lab-97v: 48rem also held from 769 to 800 px
+ * at the usual size, and folded the meter there). The lab's name, the run's readout, the meter
+ * and the theme switch were then wider than the row and were drawn over one another
+ * (lab-97v). So, as on a phone, the computer, the device and the meter fold behind the
+ * Device button, and open together in one panel over the page; the readout and the theme
+ * switch keep the row, every figure in full.
+ */
+@media not (--phone) {
+  @container shell-header (max-width: 45rem) {
+    .brand {
+      inline-size: auto;
+    }
+
+    .shell__status-toggle {
+      display: inline-flex;
+    }
+
+    /* A server not answering (the device badge's warning) stays in the row, as on a phone. */
+    .shell__status[data-open="false"] .shell__fold:not(:has(.shell__warning)),
+    .shell__status[data-open="false"] .shell__fold .meter {
+      display: none;
+    }
+
+    .shell__status[data-open="true"] .shell__fold {
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline-start: var(--space-5);
+      z-index: 1;
+      display: grid;
+      justify-items: start;
+      row-gap: var(--space-3);
+      max-inline-size: calc(100% - 2 * var(--space-5));
+      padding: var(--space-3) var(--space-4);
+      background: var(--surface-raised);
+      border: var(--line-width) solid var(--line-2);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-raised);
+    }
+
+    /* Inside the panel the computer and device are its first part, not a panel of their own. */
+    .shell__status[data-open="true"] .shell__fold .shell__machine {
+      position: static;
+      display: grid;
+      padding: 0;
+      background: none;
+      border: 0;
+      box-shadow: none;
+    }
   }
 }

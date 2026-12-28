@@ -246,6 +246,32 @@ describe("Layout", () => {
     expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
   });
 
+  it("shuts the Device fold with Escape from its button as from inside it, and keeps a server not answering in view on a wide window with large text", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/learn" },
+    );
+    await screen.findByText("mps");
+    const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "Computer and device" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+    // Review of lab-97v: the wide window's fold at large text hid the whole fold, the device
+    // badge's "Server not answering" with it; it hides the fold only when it holds no warning.
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.shell__fold:not\(:has\(\.shell__warning\)\)/);
+    expect(css).not.toMatch(/\.shell__status\[data-open="false"\] \.shell__fold \{/);
+  });
+
   it("closes the phone's Device fold when the person moves to another screen, as the menu does", async () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });

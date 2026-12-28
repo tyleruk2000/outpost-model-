@@ -22,9 +22,9 @@ import { ColdStartLadder } from "./ColdStartLadder";
 import { benchesQuery, benchQuery, overviewQuery, type Bench, type BenchSummary, type EdgeOverview, type VocabToken } from "./edgeApi";
 import { NearOrFar } from "./NearOrFar";
 import { OllamaReference, ReferenceFigures } from "./OllamaReference";
-import { loadRange, longDate, recorded, recordedKey, recordedLabel, type RecordedBenchEntry } from "./recordedEvidence";
+import { inWords, loadRange, longDate, recorded, recordedKey, recordedLabel, recordedSizes, type RecordedBenchEntry, type RecordedRun } from "./recordedEvidence";
 import { ReadIt } from "./ReadIt";
-import { SizeAgainstQuality } from "./SizeAgainstQuality";
+import { runName, SizeAgainstQuality } from "./SizeAgainstQuality";
 import { VariantQuality } from "./VariantQuality";
 import { VariantSpeed } from "./VariantSpeed";
 import { WherePanel } from "./WherePanel";
@@ -51,6 +51,40 @@ function SavedBench({ summary, overview }: { summary: BenchSummary; overview: Ed
   return <BenchView data={bench.data} overview={overview} confirmedPrivate={isPrivate && confirmed} />;
 }
 
+const sizeName = (run: RecordedRun) => `${run.preset[0]!.toUpperCase()}${run.preset.slice(1)}`;
+
+/** "a Small, a Tiny and a Medium GPT, each trained for 500 updates", or each run on its own when they differ. */
+function madeFrom(runs: (RecordedRun | undefined)[]): string {
+  const steps = new Set(runs.map(run => run && Number(run.config.steps)));
+  if (runs.length > 1 && runs.every(run => run) && steps.size === 1) {
+    return `${inWords(runs.map(run => `a ${sizeName(run!)}`))} GPT, each trained for ${formatCount(Number(runs[0]!.config.steps))} updates`;
+  }
+  return inWords(runs.map(run => run ? `a ${sizeName(run)} GPT trained for ${formatCount(Number(run.config.steps))} updates` : "a GPT"));
+}
+
+interface SamplingPlan { train_tokens: number; epochs: number }
+
+/**
+ * For a recorded bench of several runs: what they learned from, how often each went over it
+ * and each run's training against held-back loss, from the record, so a loss that rose with
+ * size is read as these runs on this sample (review of the second record, 28 December 2026).
+ */
+function WhatTheRunsWere({ runs }: { runs: (RecordedRun | undefined)[] }) {
+  const known = runs.filter((run): run is RecordedRun => run !== undefined);
+  const facts = known.map(run => {
+    const trainedOn = run.config.trained_on as { sampling_plan?: SamplingPlan } | undefined;
+    const splits = (run.config.input_evidence as { splits?: { val?: { tokens?: number } } } | undefined)?.splits;
+    return { run, plan: trainedOn?.sampling_plan, held: splits?.val?.tokens, last: run.last_evaluation };
+  });
+  if (runs.length < 2 || known.length !== runs.length || facts.some(fact => !fact.plan || fact.held === undefined || !fact.last
+    || fact.last.train_loss === null) || new Set(facts.map(fact => fact.plan!.train_tokens)).size !== 1
+    || new Set(facts.map(fact => fact.held)).size !== 1 || new Set(known.map(run => Number(run.config.steps))).size !== 1) return null;
+  const bySize = [...facts].sort((a, b) => a.plan!.epochs - b.plan!.epochs);
+  return <p>What these runs were: each learned from the same {formatCount(facts[0]!.plan!.train_tokens)} training tokens of the built-in sample (one token a character), with {formatCount(facts[0]!.held!)} held back. A larger size reads longer windows, so in {formatCount(Number(known[0]!.config.steps))} updates {inWords(bySize.map(({ run, plan }, index) => index === 0
+    ? `the ${sizeName(run)} GPT went over the training text about ${formatCount(Math.round(plan!.epochs))} times`
+    : `the ${sizeName(run)} GPT about ${formatCount(Math.round(plan!.epochs))}`))}. At its last evaluation each run’s loss on the text it trained on, against the text held back, was: {inWords(bySize.map(({ run, last }) => `${sizeName(run)} ${last!.train_loss!.toFixed(3)} against ${last!.val_loss.toFixed(3)}`))}. A loss far lower on the training text than on the held-back text means the run fitted the text it trained on more closely than text it had not seen. These are short runs on one small sample: they show how these runs did, not how a model’s size changes its loss in general.</p>;
+}
+
 /** A bench recorded on the owner's Mac, shown as an example with its machine, date and load. */
 function RecordedBenchView({ entry }: { entry: RecordedBenchEntry }) {
   const { machine } = recorded;
@@ -61,20 +95,23 @@ function RecordedBenchView({ entry }: { entry: RecordedBenchEntry }) {
   return <>
     <section className="edge-section edge-recorded" aria-labelledby="edge-recorded-heading">
       <h2 id="edge-recorded-heading">Recorded on {machine.label}, {longDate(recorded.recorded_on)}</h2>
-      <p>This is not your bench. It was made on {machine.label} ({machine.platform === "darwin" ? "macOS" : machine.platform}, {machine.machine}{cores ? `, ${formatCount(cores)} processor cores` : ""}, Python {machine.python}, PyTorch {machine.torch}) through the lab’s own routes, from {runs.map(run => run ? `a ${run.preset[0]!.toUpperCase()}${run.preset.slice(1)} GPT trained for ${formatCount(Number(run.config.steps))} updates` : "a GPT").join(" and ")} on the built-in sample with the character tokeniser, with the Train screen’s defaults. Its runs are not in this lab, so nothing here can be run again from this page.</p>
+      <p>This is not your bench. It was made on {machine.label} ({machine.platform === "darwin" ? "macOS" : machine.platform}, {machine.machine}{cores ? `, ${formatCount(cores)} processor cores` : ""}, Python {machine.python}, PyTorch {machine.torch}) through the lab’s own routes, from {madeFrom(runs)} on the built-in sample with the character tokeniser, with the Train screen’s defaults. Its runs are not in this lab, so nothing here can be run again from this page.</p>
       <p><strong>{busy ? "The machine was busy." : "Read the load beside the times."}</strong> Its <GlossaryTerm term="Load average">load average</GlossaryTerm> over one minute was {entry.load_before[0]} when the bench started and {entry.load_after[0]} when it ended, and between {load.low} and {load.high} across its processes{cores ? `, on ${formatCount(cores)} cores` : ""}{busy ? ": more work was waiting to run than the processor could do at once, because other programs were running" : ""}. Every time below was taken under that load. They are not this computer’s best times, and this record does not say how much faster a quiet machine would be. Sizes, losses and agreement do not depend on the load.</p>
+      <WhatTheRunsWere runs={runs} />
       <p>Measured: each variant’s file size, quality against the 32-bit model, cold start, first token, later tokens a second and memory{entry.device === "mps" ? ", here on the Mac’s graphics processor (quality is always measured on the CPU)" : ", on the CPU at one thread"}. Not measured: the network, a phone or any other device, other people’s requests, and a quiet machine.</p>
     </section>
-    <BenchView data={entry.bench} overview={undefined} confirmedPrivate={false} recordedVocab={recorded.vocab[entry.bench.runs[0]!.run_id]} />
+    <BenchView data={entry.bench} overview={undefined} confirmedPrivate={false} recordedVocab={recorded.vocab[entry.bench.runs[0]!.run_id]}
+      sizes={recordedSizes(entry)} />
     {entry.device === "cpu" && recorded.ollama && <section className="edge-section" aria-labelledby="edge-recorded-ollama-heading">
       <h2 id="edge-recorded-ollama-heading">The Ollama reference, recorded the same day</h2>
-      <p>One reply from {recorded.ollama.request.model} in the local Ollama, prompt “{recorded.ollama.request.prompt}”, timed once on {machine.label} on {longDate(recorded.ollama.recorded_on)}, with a load average of {recorded.ollama.load_before[0]} before and {recorded.ollama.load_after[0]} after. One reply is one measurement. Its figures are Ollama’s own; there is no quality figure, since its tokeniser and text are not your GPT’s.</p>
+      <p>One reply from {recorded.ollama.request.model} in the local Ollama, prompt “{recorded.ollama.request.prompt}”, timed once on {machine.label} on {longDate(recorded.ollama.recorded_on)}, with a load average of {recorded.ollama.load_before[0]} before and {recorded.ollama.load_after[0]} after. One reply is one measurement. Its figures are Ollama’s own; there is no quality figure, since its tokeniser and text are not your GPT’s. It is another model, run by another program in another number format{recorded.ollama.load_before[0]! > load.high ? ", under a higher load than the bench" : ""}, so its figures are not a speed comparison with the GPT’s above.</p>
       <ReferenceFigures reply={recorded.ollama.reply} />
     </section>}
   </>;
 }
 
-function BenchView({ data, overview, confirmedPrivate, recordedVocab }: { data: Bench; overview: EdgeOverview | undefined; confirmedPrivate: boolean; recordedVocab?: VocabToken[] }) {
+/** `sizes`: for a recorded bench, each run's size as the record names it ("Small"), so its runs read by size. */
+function BenchView({ data, overview, confirmedPrivate, recordedVocab, sizes }: { data: Bench; overview: EdgeOverview | undefined; confirmedPrivate: boolean; recordedVocab?: VocabToken[]; sizes?: (string | null)[] }) {
   const isRecorded = recordedVocab !== undefined;
   const known = new Set(overview?.runs.map(run => run.run_id) ?? []);
   return <div className="edge-bench">
@@ -88,13 +125,13 @@ function BenchView({ data, overview, confirmedPrivate, recordedVocab }: { data: 
         <div><dt>Computer</dt><dd>{data.conditions.platform}, {data.conditions.machine}, Python {data.conditions.python}, PyTorch {data.conditions.torch}</dd></div>
       </dl>
       <ul aria-label="The runs this bench measured">{data.runs.map((run, index) => <li key={run.run_id}>
-        {index === 0 ? "Chosen run" : `Run ${index + 1}`}: {isRecorded ? `run ${run.run_id}` : <Link to={`/runs/${run.run_id}`}>run {run.run_id}</Link>}, step {formatCount(run.step)}, {formatCount(run.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>; its {run.original_kind} is {formatBytes(run.original_file_bytes)}{isRecorded ? " (a run in the lab that made this record, not in this one)" : overview && !known.has(run.run_id) ? ". This run is no longer in the lab; the bench still opens" : ""}.
+        {runName(index, sizes)}: {isRecorded ? `run ${run.run_id}` : <Link to={`/runs/${run.run_id}`}>run {run.run_id}</Link>}, step {formatCount(run.step)}, {formatCount(run.parameters)} <GlossaryTerm term="Parameter">parameters</GlossaryTerm>; its {run.original_kind} is {formatBytes(run.original_file_bytes)}{isRecorded ? " (a run in the lab that made this record, not in this one)" : overview && !known.has(run.run_id) ? ". This run is no longer in the lab; the bench still opens" : ""}.
       </li>)}</ul>
     </section>
     <ColdStartLadder bench={data} />
     <VariantSpeed bench={data} />
     <VariantQuality bench={data} recordedVocab={recordedVocab} />
-    <SizeAgainstQuality bench={data} />
+    <SizeAgainstQuality bench={data} sizes={sizes} />
     <NearOrFar bench={data} confirmedPrivate={confirmedPrivate} recorded={isRecorded} />
     <ReadIt bench={data} recorded={isRecorded} />
   </div>;

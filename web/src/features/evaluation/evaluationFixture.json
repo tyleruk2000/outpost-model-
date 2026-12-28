@@ -89,7 +89,7 @@
   "v": 1,
   "id": "garden",
   "name": "Garden watering",
-  "created": "2026-12-28T09:33:12+00:00",
+  "created": "2026-12-28T11:37:16+00:00",
   "cases": [
    {
     "id": "t001",
@@ -2252,7 +2252,7 @@
  },
  "run_started": {
   "v": 1,
-  "id": "r-20261228-093313197-8819a4",
+  "id": "r-20261228-113716689-a6501b",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2297,10 +2297,10 @@
    "t007"
   ],
   "state": "running",
-  "started": "2026-12-28T09:33:13.197+00:00",
+  "started": "2026-12-28T11:37:16.689+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 51.5,
    "cores": 12
   },
   "load_end": null,
@@ -2317,7 +2317,7 @@
  },
  "run_going": {
   "v": 1,
-  "id": "r-20261228-093313197-8819a4",
+  "id": "r-20261228-113716689-a6501b",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2362,10 +2362,10 @@
    "t007"
   ],
   "state": "running",
-  "started": "2026-12-28T09:33:13.197+00:00",
+  "started": "2026-12-28T11:37:16.689+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 51.5,
    "cores": 12
   },
   "load_end": null,
@@ -2380,7 +2380,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093313197-8819a4",
+   "id": "r-20261228-113716689-a6501b",
    "kind": "score",
    "state": "running",
    "calls": 48,
@@ -2392,7 +2392,7 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 51.5,
     "cores": 12
    },
    "load_end": null,
@@ -2415,8 +2415,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.203+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:16.691+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2451,8 +2451,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.211+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T11:37:16.704+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2487,8 +2487,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.221+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.705+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2523,8 +2523,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.223+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:16.706+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2552,7 +2552,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:12+00:00",
+    "created": "2026-12-28T11:37:16+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -2576,7 +2576,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -2621,10 +2621,10 @@
      "t007"
     ],
     "state": "running",
-    "started": "2026-12-28T09:33:13.197+00:00",
+    "started": "2026-12-28T11:37:16.689+00:00",
     "ended": null,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": null,
@@ -2642,7 +2642,7 @@
   ],
   "running": {
    "v": 1,
-   "id": "r-20261228-093313197-8819a4",
+   "id": "r-20261228-113716689-a6501b",
    "kind": "score",
    "set_id": "garden",
    "spec": {
@@ -2687,10 +2687,10 @@
     "t007"
    ],
    "state": "running",
-   "started": "2026-12-28T09:33:13.197+00:00",
+   "started": "2026-12-28T11:37:16.689+00:00",
    "ended": null,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 51.5,
     "cores": 12
    },
    "load_end": null,
@@ -2805,7 +2805,7 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "r-20261228-093313197-8819a4",
+  "id": "r-20261228-113716689-a6501b",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2850,14 +2850,14 @@
    "t007"
   ],
   "state": "complete",
-  "started": "2026-12-28T09:33:13.197+00:00",
-  "ended": "2026-12-28T09:33:13.586+00:00",
+  "started": "2026-12-28T11:37:16.689+00:00",
+  "ended": "2026-12-28T11:37:17.088+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 51.5,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 51.5,
    "cores": 12
   },
   "resumed_from": null,
@@ -2871,7 +2871,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093313197-8819a4",
+   "id": "r-20261228-113716689-a6501b",
    "kind": "score",
    "state": "complete",
    "calls": 48,
@@ -2883,11 +2883,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 51.5,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 51.5,
     "cores": 12
    },
    "temperature": 0.7,
@@ -2909,8 +2909,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.203+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:16.691+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2945,8 +2945,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.211+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T11:37:16.704+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2981,8 +2981,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.221+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.705+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3017,8 +3017,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.223+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:16.706+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3053,8 +3053,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 84.5,
-    "at": "2026-12-28T09:33:13.229+00:00",
+    "wall_ms": 204.2,
+    "at": "2026-12-28T11:37:16.707+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3089,8 +3089,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.332+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.920+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3125,8 +3125,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:13.343+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.924+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3161,8 +3161,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.346+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.927+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3197,8 +3197,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.348+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.929+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3233,8 +3233,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:13.350+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:16.930+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3269,8 +3269,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.353+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:16.933+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3305,8 +3305,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.355+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:16.936+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3342,7 +3342,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:13.357+00:00",
+    "at": "2026-12-28T11:37:16.939+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3377,8 +3377,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.359+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:16.941+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3413,8 +3413,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.361+00:00",
+    "wall_ms": 1.3,
+    "at": "2026-12-28T11:37:16.945+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3449,8 +3449,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.363+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.949+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3485,8 +3485,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.365+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:16.958+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3521,8 +3521,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 3.3,
-    "at": "2026-12-28T09:33:13.377+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.960+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3557,8 +3557,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.407+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:16.975+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3593,8 +3593,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.417+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:16.987+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3629,8 +3629,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:13.421+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:16.991+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3665,8 +3665,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.434+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:16.994+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3701,8 +3701,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.0,
-    "at": "2026-12-28T09:33:13.438+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.000+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3737,8 +3737,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.443+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.007+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3773,8 +3773,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.446+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.010+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3810,7 +3810,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:13.448+00:00",
+    "at": "2026-12-28T11:37:17.013+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3845,8 +3845,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.449+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.014+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3881,8 +3881,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.451+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.016+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3917,8 +3917,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:13.455+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.019+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3953,8 +3953,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.458+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.020+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3989,8 +3989,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.460+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.021+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4025,8 +4025,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.462+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.022+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4061,8 +4061,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.476+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.023+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4097,8 +4097,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:13.498+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.024+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4133,8 +4133,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:13.512+00:00",
+    "wall_ms": 1.2,
+    "at": "2026-12-28T11:37:17.026+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4169,8 +4169,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.515+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.032+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4205,8 +4205,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.517+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.033+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4241,8 +4241,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.519+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.037+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4277,8 +4277,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.521+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.038+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4313,8 +4313,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.523+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.040+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4349,8 +4349,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:13.524+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.043+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4385,8 +4385,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:13.526+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.049+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4422,7 +4422,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:13.528+00:00",
+    "at": "2026-12-28T11:37:17.058+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4457,8 +4457,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:13.536+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T11:37:17.060+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4493,8 +4493,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:13.572+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.079+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4529,8 +4529,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.576+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.081+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4565,8 +4565,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.579+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.082+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4601,8 +4601,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:13.581+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:17.086+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4639,7 +4639,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "state": "complete",
     "calls": 48,
@@ -4651,11 +4651,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "temperature": 0.7,
@@ -5176,7 +5176,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "state": "complete",
     "calls": 48,
@@ -5188,11 +5188,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "temperature": 0.7,
@@ -9884,7 +9884,7 @@
   ]
  },
  "call": {
-  "run": "r-20261228-093313197-8819a4",
+  "run": "r-20261228-113716689-a6501b",
   "line": {
    "n": 1,
    "kind": "score",
@@ -9899,8 +9899,8 @@
    "source": "sent",
    "ended": "ok",
    "status": 200,
-   "wall_ms": 0.5,
-   "at": "2026-12-28T09:33:13.203+00:00",
+   "wall_ms": 0.7,
+   "at": "2026-12-28T11:37:16.691+00:00",
    "fields": {
     "done_reason": "stop",
     "prompt_eval_count": 40,
@@ -9929,7 +9929,7 @@
  },
  "again": {
   "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
-  "run": "r-20261228-093313197-8819a4",
+  "run": "r-20261228-113716689-a6501b",
   "case": "t002",
   "prompt": "template",
   "model": "qwen3:0.6b",
@@ -9951,7 +9951,7 @@
   "again": {
    "ended": "ok",
    "status": 200,
-   "wall_ms": 0.7,
+   "wall_ms": 0.2,
    "reply": "The plants need water.\nAnswer: <183>",
    "reply_sha256": "45ec68595f2308ce96352502c9bc4232e1895710c26b9e732ed9cc911ba38622",
    "fields": {
@@ -9987,7 +9987,7 @@
   "setting": "qwen3:0.6b|steps|0.7|dddddddddddd",
   "run": {
    "v": 1,
-   "id": "r-20261228-093314043-41cee5",
+   "id": "r-20261228-113717577-52c513",
    "kind": "score",
    "set_id": "garden",
    "spec": {
@@ -10117,10 +10117,10 @@
     "h050"
    ],
    "state": "running",
-   "started": "2026-12-28T09:33:14.043+00:00",
+   "started": "2026-12-28T11:37:17.577+00:00",
    "ended": null,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": null,
@@ -10149,7 +10149,7 @@
  },
  "held_out_run": {
   "v": 1,
-  "id": "r-20261228-093314043-41cee5",
+  "id": "r-20261228-113717577-52c513",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -10279,14 +10279,14 @@
    "h050"
   ],
   "state": "complete",
-  "started": "2026-12-28T09:33:14.043+00:00",
-  "ended": "2026-12-28T09:33:14.829+00:00",
+  "started": "2026-12-28T11:37:17.577+00:00",
+  "ended": "2026-12-28T11:37:17.987+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "resumed_from": null,
@@ -10300,7 +10300,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093314043-41cee5",
+   "id": "r-20261228-113717577-52c513",
    "kind": "score",
    "state": "complete",
    "calls": 100,
@@ -10312,11 +10312,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -10338,8 +10338,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.044+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:17.583+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10368,8 +10368,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.064+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.602+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10398,8 +10398,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.069+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.606+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10428,8 +10428,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.075+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.607+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10458,8 +10458,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.080+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.611+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10488,8 +10488,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.097+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.612+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10518,8 +10518,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.119+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.614+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10548,8 +10548,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.124+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:17.652+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10578,8 +10578,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.126+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:17.657+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10608,8 +10608,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.130+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.660+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10638,8 +10638,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.133+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.662+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10668,8 +10668,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.135+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.663+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10698,8 +10698,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.137+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.664+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10728,8 +10728,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.139+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.665+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10758,8 +10758,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.141+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.667+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10788,8 +10788,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.143+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.675+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10818,8 +10818,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.147+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.681+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10848,8 +10848,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.162+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.685+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10878,8 +10878,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.168+00:00",
+    "wall_ms": 2.3,
+    "at": "2026-12-28T11:37:17.687+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10908,8 +10908,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.1,
-    "at": "2026-12-28T09:33:14.173+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:17.702+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10938,8 +10938,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.177+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.723+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10968,8 +10968,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.180+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.725+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10998,8 +10998,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.185+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.726+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11028,8 +11028,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:14.191+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.727+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11058,8 +11058,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.3,
-    "at": "2026-12-28T09:33:14.194+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.728+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11088,8 +11088,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.199+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.730+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11118,8 +11118,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.204+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.731+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11148,8 +11148,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.210+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.732+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11179,7 +11179,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.226+00:00",
+    "at": "2026-12-28T11:37:17.734+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11208,8 +11208,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.230+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.737+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11238,8 +11238,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.233+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.741+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11269,7 +11269,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.236+00:00",
+    "at": "2026-12-28T11:37:17.763+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11298,8 +11298,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.241+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.767+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11328,8 +11328,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.245+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.768+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11358,8 +11358,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.248+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.770+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11388,8 +11388,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.8,
-    "at": "2026-12-28T09:33:14.251+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.771+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11418,8 +11418,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.267+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.773+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11448,8 +11448,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.2,
-    "at": "2026-12-28T09:33:14.301+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.774+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11478,8 +11478,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.317+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.776+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11508,8 +11508,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.325+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.777+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11538,8 +11538,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.331+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.778+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11568,8 +11568,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:14.352+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.780+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11598,8 +11598,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.396+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.781+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11628,8 +11628,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.406+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.782+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11658,8 +11658,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.409+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.783+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11688,8 +11688,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.411+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.785+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11718,8 +11718,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.424+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.786+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11748,8 +11748,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.434+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.788+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11778,8 +11778,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.5,
-    "at": "2026-12-28T09:33:14.446+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:17.789+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11808,8 +11808,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.451+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.793+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11838,8 +11838,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:14.454+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:17.795+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11868,8 +11868,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.459+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.802+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11898,8 +11898,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.461+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.810+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11928,8 +11928,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:14.464+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:17.815+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11958,8 +11958,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.470+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.837+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11988,8 +11988,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.473+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.839+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12018,8 +12018,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.475+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.846+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12048,8 +12048,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:14.483+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.853+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12078,8 +12078,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.1,
-    "at": "2026-12-28T09:33:14.510+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.854+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12108,8 +12108,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.515+00:00",
+    "wall_ms": 2.9,
+    "at": "2026-12-28T11:37:17.856+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12138,8 +12138,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.519+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.860+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12168,8 +12168,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.521+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.862+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12198,8 +12198,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:14.525+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.863+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12228,8 +12228,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.529+00:00",
+    "wall_ms": 1.4,
+    "at": "2026-12-28T11:37:17.870+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12259,7 +12259,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.535+00:00",
+    "at": "2026-12-28T11:37:17.879+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12288,8 +12288,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.539+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.880+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12318,8 +12318,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.3,
-    "at": "2026-12-28T09:33:14.565+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.882+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12348,8 +12348,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.4,
-    "at": "2026-12-28T09:33:14.573+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.883+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12378,8 +12378,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.577+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.892+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12408,8 +12408,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.579+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.894+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12438,8 +12438,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.582+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.895+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12468,8 +12468,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.586+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.896+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12498,8 +12498,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.591+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.897+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12528,8 +12528,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.594+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.898+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12558,8 +12558,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.596+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.900+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12588,8 +12588,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.599+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.901+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12618,8 +12618,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.601+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.902+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12648,8 +12648,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.638+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.903+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12678,8 +12678,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 5.2,
-    "at": "2026-12-28T09:33:14.663+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.904+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12708,8 +12708,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.679+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.906+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12738,8 +12738,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.681+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.907+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12768,8 +12768,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.688+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.908+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12798,8 +12798,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.691+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.909+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12828,8 +12828,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.697+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.911+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12858,8 +12858,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:14.701+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.912+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12888,8 +12888,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:14.707+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.913+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12918,8 +12918,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.714+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.916+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12949,7 +12949,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.718+00:00",
+    "at": "2026-12-28T11:37:17.925+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12978,8 +12978,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:14.725+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:17.946+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13008,8 +13008,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.746+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.963+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13038,8 +13038,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:14.760+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:17.970+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13068,8 +13068,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.766+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.974+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13098,8 +13098,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:14.772+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.976+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13128,8 +13128,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.775+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.977+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13158,8 +13158,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.777+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.979+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13188,8 +13188,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.783+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.980+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13218,8 +13218,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.788+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.981+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13248,8 +13248,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:14.791+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.983+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13278,8 +13278,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:14.795+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:17.984+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13308,8 +13308,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:14.804+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:17.985+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13385,7 +13385,7 @@
   "kind": "judge",
   "spec": {
    "kind": "judge",
-   "source_run": "r-20261228-093313197-8819a4",
+   "source_run": "r-20261228-113716689-a6501b",
    "model": "qwen3:1.7b",
    "prompts": [
     "with-reference",
@@ -13733,12 +13733,12 @@
  },
  "judge_run": {
   "v": 1,
-  "id": "r-20261228-093315165-b16ebe",
+  "id": "r-20261228-113718313-509b2d",
   "kind": "judge",
   "set_id": "garden",
   "spec": {
    "kind": "judge",
-   "source_run": "r-20261228-093313197-8819a4",
+   "source_run": "r-20261228-113716689-a6501b",
    "model": "qwen3:1.7b",
    "prompts": [
     "with-reference",
@@ -13785,14 +13785,14 @@
    "t003"
   ],
   "state": "complete",
-  "started": "2026-12-28T09:33:15.166+00:00",
-  "ended": "2026-12-28T09:33:15.545+00:00",
+  "started": "2026-12-28T11:37:18.314+00:00",
+  "ended": "2026-12-28T11:37:18.685+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "resumed_from": null,
@@ -13806,7 +13806,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093315165-b16ebe",
+   "id": "r-20261228-113718313-509b2d",
    "kind": "judge",
    "state": "complete",
    "calls": 72,
@@ -13818,11 +13818,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -13846,8 +13846,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:15.170+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.316+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13879,8 +13879,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.178+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.323+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13912,8 +13912,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.181+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.334+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13945,8 +13945,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.193+00:00",
+    "wall_ms": 1.1,
+    "at": "2026-12-28T11:37:18.342+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13978,8 +13978,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.204+00:00",
+    "wall_ms": 4.4,
+    "at": "2026-12-28T11:37:18.350+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14011,8 +14011,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.207+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.368+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14044,8 +14044,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.209+00:00",
+    "wall_ms": 1.0,
+    "at": "2026-12-28T11:37:18.369+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14078,7 +14078,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.214+00:00",
+    "at": "2026-12-28T11:37:18.390+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14110,8 +14110,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.220+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.392+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14143,8 +14143,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:15.228+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.402+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14176,8 +14176,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:15.234+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.406+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14209,8 +14209,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.0,
-    "at": "2026-12-28T09:33:15.240+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.411+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14242,8 +14242,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.250+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.415+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14275,8 +14275,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.252+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.418+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14308,8 +14308,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:15.260+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.430+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14341,8 +14341,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:15.264+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.433+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14374,8 +14374,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.275+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T11:37:18.447+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14408,7 +14408,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.283+00:00",
+    "at": "2026-12-28T11:37:18.452+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14440,8 +14440,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.286+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:18.457+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14473,8 +14473,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.288+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.465+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14506,8 +14506,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 4.6,
-    "at": "2026-12-28T09:33:15.290+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.469+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14539,8 +14539,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.308+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.472+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14572,8 +14572,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.310+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.474+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14605,8 +14605,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.316+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.475+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14638,8 +14638,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.1,
-    "at": "2026-12-28T09:33:15.326+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.476+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14671,8 +14671,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.338+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.478+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14704,8 +14704,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:15.340+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.479+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14737,8 +14737,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.345+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.481+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14770,8 +14770,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.347+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.482+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14803,8 +14803,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.349+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.483+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14840,7 +14840,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.350+00:00",
+    "at": "2026-12-28T11:37:18.485+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14876,8 +14876,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.352+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:18.487+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14913,8 +14913,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.354+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.508+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14950,8 +14950,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.1,
-    "at": "2026-12-28T09:33:15.355+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T11:37:18.532+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14987,8 +14987,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.360+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:18.533+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15024,8 +15024,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T09:33:15.367+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.544+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15058,8 +15058,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.378+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.546+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15091,8 +15091,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.385+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.553+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15124,8 +15124,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.387+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.560+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15157,8 +15157,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.390+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.561+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15190,8 +15190,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.393+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.572+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15223,8 +15223,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.396+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.579+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15256,8 +15256,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.399+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.583+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15290,7 +15290,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.400+00:00",
+    "at": "2026-12-28T11:37:18.588+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15322,8 +15322,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.403+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.589+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15355,8 +15355,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.412+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.590+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15388,8 +15388,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.418+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.592+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15421,8 +15421,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:15.424+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.594+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15454,8 +15454,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.437+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.597+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15487,8 +15487,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.440+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.599+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15520,8 +15520,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.443+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.600+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15553,8 +15553,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.445+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.601+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15586,8 +15586,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.447+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.603+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15619,8 +15619,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.451+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.604+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15652,8 +15652,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.453+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.607+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15686,7 +15686,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.455+00:00",
+    "at": "2026-12-28T11:37:18.618+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15718,8 +15718,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.458+00:00",
+    "wall_ms": 1.9,
+    "at": "2026-12-28T11:37:18.633+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15751,8 +15751,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.461+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.638+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15784,8 +15784,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:15.468+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.639+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15817,8 +15817,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.478+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.649+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15850,8 +15850,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.483+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:18.656+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15883,8 +15883,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.489+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.661+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15916,8 +15916,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.492+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.663+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15949,8 +15949,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.495+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T11:37:18.667+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15983,7 +15983,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.498+00:00",
+    "at": "2026-12-28T11:37:18.670+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16016,7 +16016,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.505+00:00",
+    "at": "2026-12-28T11:37:18.673+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16051,8 +16051,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T09:33:15.508+00:00",
+    "wall_ms": 1.2,
+    "at": "2026-12-28T11:37:18.676+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16088,8 +16088,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.513+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.679+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16125,8 +16125,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.523+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.680+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16162,8 +16162,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T09:33:15.533+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.681+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16199,8 +16199,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.535+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.682+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16236,8 +16236,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T09:33:15.542+00:00",
+    "wall_ms": 0.2,
+    "at": "2026-12-28T11:37:18.684+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16258,7 +16258,7 @@
  },
  "judge_report": {
   "run": {
-   "id": "r-20261228-093315165-b16ebe",
+   "id": "r-20261228-113718313-509b2d",
    "kind": "judge",
    "state": "complete",
    "calls": 72,
@@ -16270,11 +16270,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -16827,7 +16827,7 @@
  },
  "stop": {
   "v": 1,
-  "id": "r-20261228-093315642-d9441b",
+  "id": "r-20261228-113718799-e76c11",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -16865,10 +16865,10 @@
    "t004"
   ],
   "state": "stopping",
-  "started": "2026-12-28T09:33:15.642+00:00",
+  "started": "2026-12-28T11:37:18.799+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": null,
@@ -16885,7 +16885,7 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "r-20261228-093315642-d9441b",
+  "id": "r-20261228-113718799-e76c11",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -16923,14 +16923,14 @@
    "t004"
   ],
   "state": "stopped",
-  "started": "2026-12-28T09:33:15.642+00:00",
-  "ended": "2026-12-28T09:33:15.666+00:00",
+  "started": "2026-12-28T11:37:18.799+00:00",
+  "ended": "2026-12-28T11:37:18.917+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "resumed_from": null,
@@ -16944,7 +16944,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093315642-d9441b",
+   "id": "r-20261228-113718799-e76c11",
    "kind": "score",
    "state": "stopped",
    "calls": 12,
@@ -16956,11 +16956,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -16982,8 +16982,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.643+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.812+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17018,8 +17018,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.647+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.817+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17054,8 +17054,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 4.6,
-    "at": "2026-12-28T09:33:15.650+00:00",
+    "wall_ms": 85.2,
+    "at": "2026-12-28T11:37:18.819+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17080,7 +17080,7 @@
  },
  "run_resumed": {
   "v": 1,
-  "id": "r-20261228-093315734-3e7984",
+  "id": "r-20261228-113718961-1a3e44",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -17118,17 +17118,17 @@
    "t004"
   ],
   "state": "complete",
-  "started": "2026-12-28T09:33:15.734+00:00",
-  "ended": "2026-12-28T09:33:15.791+00:00",
+  "started": "2026-12-28T11:37:18.961+00:00",
+  "ended": "2026-12-28T11:37:19.034+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
-  "resumed_from": "r-20261228-093315642-d9441b",
+  "resumed_from": "r-20261228-113718799-e76c11",
   "error": null,
   "progress": {
    "calls": 12,
@@ -17139,7 +17139,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-093315734-3e7984",
+   "id": "r-20261228-113718961-1a3e44",
    "kind": "score",
    "state": "complete",
    "calls": 12,
@@ -17151,11 +17151,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -17178,7 +17178,7 @@
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T09:33:15.736+00:00",
+    "at": "2026-12-28T11:37:18.962+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17214,7 +17214,7 @@
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T09:33:15.738+00:00",
+    "at": "2026-12-28T11:37:18.966+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17250,7 +17250,7 @@
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T09:33:15.739+00:00",
+    "at": "2026-12-28T11:37:18.967+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17285,8 +17285,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 3.3,
-    "at": "2026-12-28T09:33:15.740+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T11:37:18.970+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17321,8 +17321,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.747+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.973+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17357,8 +17357,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.751+00:00",
+    "wall_ms": 1.5,
+    "at": "2026-12-28T11:37:18.978+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17393,8 +17393,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:15.756+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T11:37:18.990+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17429,8 +17429,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T09:33:15.763+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.995+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17465,8 +17465,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:15.776+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:18.998+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17501,8 +17501,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T09:33:15.780+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:19.001+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17537,8 +17537,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.784+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:19.021+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17573,8 +17573,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T09:33:15.788+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T11:37:19.029+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17599,7 +17599,7 @@
  },
  "run_failed": {
   "v": 1,
-  "id": "r-20261228-093315862-24f036",
+  "id": "r-20261228-113719192-698d8e",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -17637,14 +17637,14 @@
    "t004"
   ],
   "state": "failed",
-  "started": "2026-12-28T09:33:15.862+00:00",
-  "ended": "2026-12-28T09:33:15.877+00:00",
+  "started": "2026-12-28T11:37:19.192+00:00",
+  "ended": "2026-12-28T11:37:19.211+00:00",
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "resumed_from": null,
@@ -17661,7 +17661,7 @@
    "not_ok": 3
   },
   "summary": {
-   "id": "r-20261228-093315862-24f036",
+   "id": "r-20261228-113719192-698d8e",
    "kind": "score",
    "state": "failed",
    "calls": 12,
@@ -17698,11 +17698,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -17727,8 +17727,8 @@
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T09:33:15.866+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T11:37:19.199+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17749,8 +17749,8 @@
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 1.2,
-    "at": "2026-12-28T09:33:15.868+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:19.204+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17771,8 +17771,8 @@
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 1.7,
-    "at": "2026-12-28T09:33:15.873+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T11:37:19.208+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17786,7 +17786,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:12+00:00",
+    "created": "2026-12-28T11:37:16+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -17810,7 +17810,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-093315862-24f036",
+    "id": "r-20261228-113719192-698d8e",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17848,14 +17848,14 @@
      "t004"
     ],
     "state": "failed",
-    "started": "2026-12-28T09:33:15.862+00:00",
-    "ended": "2026-12-28T09:33:15.877+00:00",
+    "started": "2026-12-28T11:37:19.192+00:00",
+    "ended": "2026-12-28T11:37:19.211+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -17874,7 +17874,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315734-3e7984",
+    "id": "r-20261228-113718961-1a3e44",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17912,17 +17912,17 @@
      "t004"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.734+00:00",
-    "ended": "2026-12-28T09:33:15.791+00:00",
+    "started": "2026-12-28T11:37:18.961+00:00",
+    "ended": "2026-12-28T11:37:19.034+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
-    "resumed_from": "r-20261228-093315642-d9441b",
+    "resumed_from": "r-20261228-113718799-e76c11",
     "error": null,
     "progress": {
      "calls": 12,
@@ -17935,7 +17935,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315642-d9441b",
+    "id": "r-20261228-113718799-e76c11",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17973,14 +17973,14 @@
      "t004"
     ],
     "state": "stopped",
-    "started": "2026-12-28T09:33:15.642+00:00",
-    "ended": "2026-12-28T09:33:15.666+00:00",
+    "started": "2026-12-28T11:37:18.799+00:00",
+    "ended": "2026-12-28T11:37:18.917+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -17996,12 +17996,12 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315165-b16ebe",
+    "id": "r-20261228-113718313-509b2d",
     "kind": "judge",
     "set_id": "garden",
     "spec": {
      "kind": "judge",
-     "source_run": "r-20261228-093313197-8819a4",
+     "source_run": "r-20261228-113716689-a6501b",
      "model": "qwen3:1.7b",
      "prompts": [
       "with-reference",
@@ -18048,14 +18048,14 @@
      "t003"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.166+00:00",
-    "ended": "2026-12-28T09:33:15.545+00:00",
+    "started": "2026-12-28T11:37:18.314+00:00",
+    "ended": "2026-12-28T11:37:18.685+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -18071,7 +18071,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093314043-41cee5",
+    "id": "r-20261228-113717577-52c513",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -18201,14 +18201,14 @@
      "h050"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:14.043+00:00",
-    "ended": "2026-12-28T09:33:14.829+00:00",
+    "started": "2026-12-28T11:37:17.577+00:00",
+    "ended": "2026-12-28T11:37:17.987+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -18224,7 +18224,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -18269,14 +18269,14 @@
      "t007"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:13.197+00:00",
-    "ended": "2026-12-28T09:33:13.586+00:00",
+    "started": "2026-12-28T11:37:16.689+00:00",
+    "ended": "2026-12-28T11:37:17.088+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "resumed_from": null,
@@ -18294,7 +18294,7 @@
   "running": null,
   "store": {
    "replies": 232,
-   "bytes": 136811,
+   "bytes": 136813,
    "max_replies": 20000,
    "max_bytes": 209715200
   },
@@ -18384,7 +18384,7 @@
   "v": 1,
   "id": "garden",
   "name": "Garden watering",
-  "created": "2026-12-28T09:33:12+00:00",
+  "created": "2026-12-28T11:37:16+00:00",
   "cases": [
    {
     "id": "t001",
@@ -19688,19 +19688,19 @@
   {
    "id": "set.garden",
    "name": "Evaluation set Garden watering (garden), with its own count of looks at its held-out cases. The lab-wide count of looks at each held-out case is kept: the same cases in another set, or made again after every set is deleted, carry their count; only a data reset removes it",
-   "bytes": 366247,
+   "bytes": 366249,
    "used_by": []
   },
   {
    "id": "replies.garden",
    "name": "Saved replies of set garden's runs that no other set's run names",
-   "bytes": 136811,
+   "bytes": 136813,
    "used_by": []
   },
   {
    "id": "replies",
    "name": "Every saved evaluation reply (232 kept), from every set's runs",
-   "bytes": 136811,
+   "bytes": 136813,
    "used_by": []
   }
  ],
@@ -20534,7 +20534,7 @@
     "name": "Saved evaluation reply 6218e45080a7",
     "path": "evaluation/replies/62/6218e45080a7bb8be9d3183c0607163170bc70eed6be0e166e28e85844d95a5c.json",
     "files": 1,
-    "bytes": 609,
+    "bytes": 610,
     "used_by": []
    },
    {
@@ -20579,7 +20579,7 @@
     "name": "Saved evaluation reply 68f8f5099129",
     "path": "evaluation/replies/68/68f8f509912902f54d36ebfa64cdecf19ef02ee57ca776506471d69f7b380b94.json",
     "files": 1,
-    "bytes": 610,
+    "bytes": 611,
     "used_by": []
    },
    {
@@ -21799,12 +21799,12 @@
    }
   ],
   "files": 232,
-  "bytes": 136811,
+  "bytes": 136813,
   "elsewhere": [],
   "used_by": [],
   "working": null,
   "blocked": false,
-  "token": "1798450396.fd6ae1f66666d1661765fc5f7dd6fefb5741f0986aa713fb9e20b4d9eae03004",
+  "token": "1798457839.609d1639e5affd7c14d22f13b64ef9453ff73f10f7850299ee9d43af59a58f21",
   "expires_in": 600
  },
  "plan_no_digest": {
@@ -21869,11 +21869,11 @@
   "saved": 0,
   "to_send": 0,
   "estimate": {
-   "seconds": 0.1,
+   "seconds": 0.0,
    "known": true,
    "models": {
     "qwen3:0.6b": {
-     "median_ms": 0.55,
+     "median_ms": 0.3,
      "calls": 20,
      "to_send": 100
     }
@@ -21929,7 +21929,7 @@
    "known": true,
    "models": {
     "qwen3:0.6b": {
-     "median_ms": 0.55,
+     "median_ms": 0.3,
      "calls": 20,
      "to_send": 0
     }
@@ -21958,7 +21958,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "state": "complete",
     "calls": 48,
@@ -21970,11 +21970,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "temperature": 0.7,
@@ -22476,7 +22476,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-093315642-d9441b",
+    "id": "r-20261228-113718799-e76c11",
     "kind": "score",
     "state": "stopped",
     "calls": 12,
@@ -22488,11 +22488,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "temperature": 0.7,
@@ -22868,7 +22868,7 @@
    "known": true,
    "models": {
     "qwen3:0.6b": {
-     "median_ms": 0.55,
+     "median_ms": 0.3,
      "calls": 20,
      "to_send": 24
     }
@@ -22923,14 +22923,14 @@
    "t004"
   ],
   "state": "interrupted",
-  "started": "2026-12-28T09:33:15.642+00:00",
+  "started": "2026-12-28T11:37:18.799+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 59.02,
+   "load_1m": 52.26,
    "cores": 12
   },
   "resumed_from": null,
@@ -22956,11 +22956,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 59.02,
+    "load_1m": 52.26,
     "cores": 12
    },
    "temperature": 0.7,
@@ -23007,7 +23007,7 @@
    "known": false,
    "models": {
     "qwen3:0.6b": {
-     "median_ms": 0.55,
+     "median_ms": 0.3,
      "calls": 20,
      "to_send": 1200
     },
@@ -23056,7 +23056,7 @@
    "known": true,
    "models": {
     "qwen3:0.6b": {
-     "median_ms": 0.55,
+     "median_ms": 0.3,
      "calls": 20,
      "to_send": 10
     }
@@ -23076,7 +23076,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:12+00:00",
+    "created": "2026-12-28T11:37:16+00:00",
     "cases": 140,
     "tuning": 41,
     "held_out": 99,
@@ -23100,7 +23100,7 @@
    {
     "id": "garden-2",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:17+00:00",
+    "created": "2026-12-28T11:37:21+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -23121,9 +23121,9 @@
     }
    },
    {
-    "id": "s-55687410",
+    "id": "s-2ec58924",
     "name": "Sixty cases",
-    "created": "2026-12-28T09:33:17+00:00",
+    "created": "2026-12-28T11:37:20+00:00",
     "cases": 60,
     "tuning": 60,
     "held_out": 0,
@@ -23147,7 +23147,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-093315862-24f036",
+    "id": "r-20261228-113719192-698d8e",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23185,14 +23185,14 @@
      "t004"
     ],
     "state": "failed",
-    "started": "2026-12-28T09:33:15.862+00:00",
-    "ended": "2026-12-28T09:33:15.877+00:00",
+    "started": "2026-12-28T11:37:19.192+00:00",
+    "ended": "2026-12-28T11:37:19.211+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23211,7 +23211,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315734-3e7984",
+    "id": "r-20261228-113718961-1a3e44",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23249,17 +23249,17 @@
      "t004"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.734+00:00",
-    "ended": "2026-12-28T09:33:15.791+00:00",
+    "started": "2026-12-28T11:37:18.961+00:00",
+    "ended": "2026-12-28T11:37:19.034+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
-    "resumed_from": "r-20261228-093315642-d9441b",
+    "resumed_from": "r-20261228-113718799-e76c11",
     "error": null,
     "progress": {
      "calls": 12,
@@ -23272,7 +23272,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315642-d9441b",
+    "id": "r-20261228-113718799-e76c11",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23310,14 +23310,14 @@
      "t004"
     ],
     "state": "stopped",
-    "started": "2026-12-28T09:33:15.642+00:00",
-    "ended": "2026-12-28T09:33:15.666+00:00",
+    "started": "2026-12-28T11:37:18.799+00:00",
+    "ended": "2026-12-28T11:37:18.917+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23333,12 +23333,12 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315165-b16ebe",
+    "id": "r-20261228-113718313-509b2d",
     "kind": "judge",
     "set_id": "garden",
     "spec": {
      "kind": "judge",
-     "source_run": "r-20261228-093313197-8819a4",
+     "source_run": "r-20261228-113716689-a6501b",
      "model": "qwen3:1.7b",
      "prompts": [
       "with-reference",
@@ -23385,14 +23385,14 @@
      "t003"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.166+00:00",
-    "ended": "2026-12-28T09:33:15.545+00:00",
+    "started": "2026-12-28T11:37:18.314+00:00",
+    "ended": "2026-12-28T11:37:18.685+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23408,7 +23408,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093314043-41cee5",
+    "id": "r-20261228-113717577-52c513",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23538,14 +23538,14 @@
      "h050"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:14.043+00:00",
-    "ended": "2026-12-28T09:33:14.829+00:00",
+    "started": "2026-12-28T11:37:17.577+00:00",
+    "ended": "2026-12-28T11:37:17.987+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23561,7 +23561,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23606,14 +23606,14 @@
      "t007"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:13.197+00:00",
-    "ended": "2026-12-28T09:33:13.586+00:00",
+    "started": "2026-12-28T11:37:16.689+00:00",
+    "ended": "2026-12-28T11:37:17.088+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "resumed_from": null,
@@ -23667,14 +23667,14 @@
      "t004"
     ],
     "state": "interrupted",
-    "started": "2026-12-28T09:33:15.642+00:00",
+    "started": "2026-12-28T11:37:18.799+00:00",
     "ended": null,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23694,7 +23694,7 @@
   "running": null,
   "store": {
    "replies": 232,
-   "bytes": 136811,
+   "bytes": 136813,
    "max_replies": 20000,
    "max_bytes": 209715200
   },
@@ -23795,7 +23795,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:12+00:00",
+    "created": "2026-12-28T11:37:16+00:00",
     "cases": 140,
     "tuning": 41,
     "held_out": 99,
@@ -23820,7 +23820,7 @@
    {
     "id": "garden-2",
     "name": "Garden watering",
-    "created": "2026-12-28T09:33:17+00:00",
+    "created": "2026-12-28T11:37:21+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -23842,9 +23842,9 @@
     }
    },
    {
-    "id": "s-55687410",
+    "id": "s-2ec58924",
     "name": "Sixty cases",
-    "created": "2026-12-28T09:33:17+00:00",
+    "created": "2026-12-28T11:37:20+00:00",
     "cases": 60,
     "tuning": 60,
     "held_out": 0,
@@ -23869,7 +23869,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-093315862-24f036",
+    "id": "r-20261228-113719192-698d8e",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23907,14 +23907,14 @@
      "t004"
     ],
     "state": "failed",
-    "started": "2026-12-28T09:33:15.862+00:00",
-    "ended": "2026-12-28T09:33:15.877+00:00",
+    "started": "2026-12-28T11:37:19.192+00:00",
+    "ended": "2026-12-28T11:37:19.211+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -23933,7 +23933,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315734-3e7984",
+    "id": "r-20261228-113718961-1a3e44",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -23971,17 +23971,17 @@
      "t004"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.734+00:00",
-    "ended": "2026-12-28T09:33:15.791+00:00",
+    "started": "2026-12-28T11:37:18.961+00:00",
+    "ended": "2026-12-28T11:37:19.034+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
-    "resumed_from": "r-20261228-093315642-d9441b",
+    "resumed_from": "r-20261228-113718799-e76c11",
     "error": null,
     "progress": {
      "calls": 12,
@@ -23994,7 +23994,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315642-d9441b",
+    "id": "r-20261228-113718799-e76c11",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -24032,14 +24032,14 @@
      "t004"
     ],
     "state": "stopped",
-    "started": "2026-12-28T09:33:15.642+00:00",
-    "ended": "2026-12-28T09:33:15.666+00:00",
+    "started": "2026-12-28T11:37:18.799+00:00",
+    "ended": "2026-12-28T11:37:18.917+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -24055,12 +24055,12 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093315165-b16ebe",
+    "id": "r-20261228-113718313-509b2d",
     "kind": "judge",
     "set_id": "garden",
     "spec": {
      "kind": "judge",
-     "source_run": "r-20261228-093313197-8819a4",
+     "source_run": "r-20261228-113716689-a6501b",
      "model": "qwen3:1.7b",
      "prompts": [
       "with-reference",
@@ -24107,14 +24107,14 @@
      "t003"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:15.166+00:00",
-    "ended": "2026-12-28T09:33:15.545+00:00",
+    "started": "2026-12-28T11:37:18.314+00:00",
+    "ended": "2026-12-28T11:37:18.685+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -24130,7 +24130,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093314043-41cee5",
+    "id": "r-20261228-113717577-52c513",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -24260,14 +24260,14 @@
      "h050"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:14.043+00:00",
-    "ended": "2026-12-28T09:33:14.829+00:00",
+    "started": "2026-12-28T11:37:17.577+00:00",
+    "ended": "2026-12-28T11:37:17.987+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -24283,7 +24283,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-093313197-8819a4",
+    "id": "r-20261228-113716689-a6501b",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -24328,14 +24328,14 @@
      "t007"
     ],
     "state": "complete",
-    "started": "2026-12-28T09:33:13.197+00:00",
-    "ended": "2026-12-28T09:33:13.586+00:00",
+    "started": "2026-12-28T11:37:16.689+00:00",
+    "ended": "2026-12-28T11:37:17.088+00:00",
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 51.5,
      "cores": 12
     },
     "resumed_from": null,
@@ -24389,14 +24389,14 @@
      "t004"
     ],
     "state": "interrupted",
-    "started": "2026-12-28T09:33:15.642+00:00",
+    "started": "2026-12-28T11:37:18.799+00:00",
     "ended": null,
     "load_start": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 59.02,
+     "load_1m": 52.26,
      "cores": 12
     },
     "resumed_from": null,
@@ -24416,7 +24416,7 @@
   "running": null,
   "store": {
    "replies": 232,
-   "bytes": 136811,
+   "bytes": 136813,
    "max_replies": 20000,
    "max_bytes": 209715200
   },

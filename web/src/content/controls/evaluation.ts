@@ -447,7 +447,7 @@ export const evaluationControls = {
   "evaluation.score.held_out": {
     kind: "action",
     label: "Check on the held-out cases",
-    does: "Starts a run of the chosen setting on the held-out cases not scored yet, counting no look; once they are scored, shows the held-out pass rate and counts one look against every held-out case it covers, in the lab's count that follows each case's question and expected answer across sets.",
+    does: "Starts a run of the chosen setting on the held-out cases not scored yet, counting no look; once they are scored, shows the held-out pass rate and counts one look against every held-out case it covers, in the lab's count that follows each case's question across sets.",
     undo: LOOK_UNDO,
     connectsOut: "Only when held-out calls are still to be made: the Ollama service on this computer, for those calls.",
     source: "server/modellab/evaluation/routes.py held_out; server/modellab/evaluation/views.py held_out; server/modellab/evaluation/looks.py LookLedger.record",

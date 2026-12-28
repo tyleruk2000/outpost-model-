@@ -11,7 +11,7 @@ import json
 
 from test_evaluation_routes import PAGE, SMALL, lab, local_only, scored, setting_of, wait_for  # noqa: F401
 
-from modellab.evaluation.looks import identity
+from modellab.evaluation.looks import earlier_identity, identity
 
 LOOKED_NOWHERE = {"cases": 100, "looked": 0, "least": 0, "most": 0, "tuning_elsewhere": 0}
 
@@ -78,6 +78,69 @@ def test_a_case_renamed_respaced_and_moved_to_another_set_keeps_its_count(lab):
     summary = summary_of(lab, made.json()["id"])
     assert summary == {"cases": 5, "looked": 3, "least": 0, "most": 1, "tuning_elsewhere": 1}
     assert [identity(c) for c in moved] == [identity(c) for c in held]
+
+
+def test_a_corrected_expected_answer_keeps_the_count_and_a_reworded_question_does_not(lab):
+    """The coordinator's choice after the phase 5 review: a case is its question alone, so
+    correcting its expected answer does not make the problem unseen again."""
+    scored(lab)
+    look(lab, "garden")
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    held = [i for i, c in enumerate(garden["cases"]) if c["part"] == "held-out"]
+    cases = [dict(c) for c in garden["cases"]]
+    cases[held[0]]["expected"] = cases[held[0]]["expected"] + 1  # corrected
+    cases[held[1]]["question"] = "A question reworded so that it is another problem?"
+    edited = lab.client.put("/api/evaluation/sets/garden", json={**garden, "cases": cases})
+    assert edited.status_code == 200, edited.json()
+    assert summary_of(lab, "garden") == {**LOOKED_NOWHERE, "looked": 99, "least": 0, "most": 1}
+
+
+def _version_1(lab, held, tuned):
+    """A count written before a case was its question alone: 3 looks at each case of `held`,
+    and a tuning record of each of `tuned`, by the question and expected answer together."""
+    (lab.data_dir / "evaluation").mkdir(exist_ok=True)
+    (lab.data_dir / "evaluation" / "looks.json").write_text(json.dumps(
+        {"v": 1, "cases": {earlier_identity(c): 3 for c in held}, "tuned": [earlier_identity(c) for c in tuned]}))
+
+
+def test_an_answer_corrected_after_a_version_1_count_keeps_the_count_and_the_tuning_mark(lab):
+    """Review of the change to the question alone: a version 1 entry is found through the
+    answer the case has now, so an answer corrected before the case's next look would lose
+    it (3 to 0) unless the edit carries it to the question's entry first."""
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    held = [c for c in garden["cases"] if c["part"] == "held-out"]
+    tuning = [c for c in garden["cases"] if c["part"] == "tuning"]
+    _version_1(lab, held, tuning[:1])
+    assert summary_of(lab, "garden") == {**LOOKED_NOWHERE, "looked": 100, "least": 3, "most": 3}
+    cases = [{**c, "expected": c["expected"] + 1} if c["id"] in (held[0]["id"], tuning[0]["id"]) else c
+             for c in garden["cases"]]
+    edited = lab.client.put("/api/evaluation/sets/garden", json={**garden, "cases": cases})
+    assert edited.status_code == 200, edited.json()
+    assert summary_of(lab, "garden") == {**LOOKED_NOWHERE, "looked": 100, "least": 3, "most": 3}
+    # The tuning case's mark stays after the set is gone, for its question with any answer.
+    preview = lab.client.get("/api/deletions/evaluation/set.garden").json()
+    assert lab.client.post("/api/deletions/evaluation/set.garden", json={"token": preview["token"]}).status_code == 200
+    made = lab.client.post("/api/evaluation/sets", json={"name": "Again", "prompts": garden["prompts"], "cases": [
+        {"id": "a1", "question": tuning[0]["question"], "expected": tuning[0]["expected"] + 2, "kind": "number",
+         "part": "held-out"}]})
+    assert made.status_code == 201, made.json()
+    assert summary_of(lab, made.json()["id"])["tuning_elsewhere"] == 1
+
+
+def test_a_set_deleted_over_a_version_1_count_keeps_it_for_its_questions_with_any_answer(lab):
+    lab.client.post("/api/evaluation/sets", json={"from": "garden"})
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    held = [c for c in garden["cases"] if c["part"] == "held-out"]
+    _version_1(lab, held, [])
+    preview = lab.client.get("/api/deletions/evaluation/set.garden").json()
+    assert lab.client.post("/api/deletions/evaluation/set.garden", json={"token": preview["token"]}).status_code == 200
+    made = lab.client.post("/api/evaluation/sets", json={"name": "Again", "prompts": garden["prompts"], "cases": [
+        {"id": "a1", "question": held[0]["question"], "expected": held[0]["expected"] + 1, "kind": "number",
+         "part": "held-out"}]})
+    assert made.status_code == 201, made.json()
+    assert summary_of(lab, made.json()["id"]) == {"cases": 1, "looked": 1, "least": 3, "most": 3,
+                                                  "tuning_elsewhere": 0}
 
 
 def test_deleting_a_set_or_every_set_keeps_the_count_and_the_preview_says_so(lab):

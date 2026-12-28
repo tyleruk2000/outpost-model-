@@ -8,8 +8,8 @@ line of a held-out case; a run's own record (`run`) leaves out the scores of its
 lines; Ask again and the call view refuse a held-out case; the judge never samples one.
 So a held-out figure is made only by `held_out`, and each time it makes one the set's
 `held_out_looks` goes up by one (`SetStore.look`), and so does the lab-wide count of each
-held-out case the figure covers (`looks.LookLedger`, by the case's question and expected
-answer, across every set). The set's own count goes with the set; the lab-wide count only
+held-out case the figure covers (`looks.LookLedger`, by the case's question alone,
+across every set). The set's own count goes with the set; the lab-wide count only
 with the data reset. Wherever the page shows held-out cases it is sent `lab_looks`.
 """
 
@@ -62,7 +62,7 @@ def lab_looks(lab: EvaluationLab, case_set: dict, every: list[dict] | None = Non
     count cannot be read, its error instead of the figures (never a 0)."""
     held = [c for c in case_set.get("cases") or [] if isinstance(c, dict) and c.get("part") == "held-out"]
     try:
-        summary = lab.looks.summary([looks.identity(c) for c in held])
+        summary = lab.looks.summary([looks.key(c) for c in held])
     except LabError as error:
         return {"cases": len(held), "error": {"code": error.code, "message": error.message, "hint": error.hint}}
     every = _readable_sets(lab) if every is None else every
@@ -70,7 +70,7 @@ def lab_looks(lab: EvaluationLab, case_set: dict, every: list[dict] | None = Non
               for c in other.get("cases") or [] if isinstance(c, dict) and c.get("part") == "tuning"}
     mine = {looks.identity(c) for c in held}
     try:  # and every case a tuning run has scored, in a set kept now or deleted since
-        tuning |= lab.looks.tuned(list(mine))
+        tuning |= lab.looks.tuned([looks.key(c) for c in held])
     except LabError as error:
         return {"cases": len(held), "error": {"code": error.code, "message": error.message, "hint": error.hint}}
     summary["tuning_elsewhere"] = len(mine & tuning)
@@ -259,7 +259,7 @@ def held_out(lab: EvaluationLab, set_id: str, setting: str, start: bool) -> tupl
     found = next((x for x in full["held_out"] if x["setting"] == setting), None)
     # The lab-wide count first: a look it cannot count is refused, and no figure is answered.
     cases_by_id = {c["id"]: c for c in case_set["cases"]}
-    covered = [looks.identity(cases_by_id[c]) for c in sorted(scored)]
+    covered = [looks.key(cases_by_id[c]) for c in sorted(scored)]
     lab.looks.record(covered)
     count = lab.sets.look(set_id)
     return 200, {"setting": setting, "run": None, "held_out": found, "looks": count, "cases": len(held),

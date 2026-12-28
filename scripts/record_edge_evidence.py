@@ -1,10 +1,10 @@
 """Record the real benches Speed, size and quality shows as its example (lab-4gh.9, phase 6).
 
 Drives a running lab through its own routes only, as a person would through its screens:
-makes the built-in sample dataset and a character tokeniser, trains a Tiny and a Small
-GPT with the Train screen's defaults for each preset, benches the Small run (with the
-Tiny run for the size comparison) on the CPU at one thread and, where the lab offers it,
-the Small run on MPS, reads each run's vocabulary so the replies can be read, and writes
+makes the built-in sample dataset and a character tokeniser, trains a Tiny, a Small and a
+Medium GPT with the Train screen's defaults for each preset (`--presets tiny,small` leaves
+Medium out), benches the Small run (with the Tiny and Medium runs for the size comparison)
+on the CPU at one thread and, where the lab offers it, the Small run on MPS, reads each run's vocabulary so the replies can be read, and writes
 `web/src/features/edge/edgeEvidence.json` with the machine, the date, the load average
 before and after and the exact settings.
 
@@ -36,7 +36,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "web" / "src" / "features" / "edge" / "edgeEvidence.json"
 PAGE = {"x-modellab-page": "1"}
-PRESETS = ("tiny", "small")
+PRESETS = ("tiny", "small", "medium")  # the design's acceptance list; Small is the one benched
 TRAIN_LIMIT_SECONDS = 3600
 BENCH_LIMIT_SECONDS = 3600
 # Absolute paths of the kinds a macOS or Linux machine would write; none may be committed.
@@ -118,6 +118,19 @@ def bench(lab: Lab, run_ids: list[str], device: str) -> dict:
             "load_before": before, "load_after": load(), "bench": record}
 
 
+def presets(text: str) -> tuple[str, ...]:
+    """The presets to train, from `--presets`, in `PRESETS` order: Tiny and Small always."""
+    chosen = {name.strip() for name in text.split(",") if name.strip()}
+    if not {"tiny", "small"} <= chosen or not chosen <= set(PRESETS):
+        raise SystemExit(f"--presets takes tiny and small, and optionally medium, not {text!r}")
+    return tuple(name for name in PRESETS if name in chosen)
+
+
+def cpu_runs(runs: dict) -> list[str]:
+    """The CPU bench's runs: Small first (the one the lesson follows), then the others beside it."""
+    return [runs["small"]["run_id"], *(runs[name]["run_id"] for name in PRESETS if name != "small" and name in runs)]
+
+
 def check_no_paths(value, where="evidence"):
     if isinstance(value, dict):
         for key, item in value.items():
@@ -135,16 +148,16 @@ def write(evidence: dict) -> None:
     print("wrote", OUT.name)
 
 
-def record_benches(lab: Lab, machine: str) -> None:
+def record_benches(lab: Lab, machine: str, chosen: tuple[str, ...] = PRESETS) -> None:
     dataset = lab.post("/api/datasets", {"name": "Sample"})
     tokeniser = lab.post("/api/tokenisers", {"dataset_id": dataset["id"], "type": "char"})
     wait(lambda: (row := lab.get(f"/api/tokenisers/{tokeniser['id']}"))["status"] != "training" and row,
          600, "the tokeniser")
-    runs = {preset: train(lab, dataset["id"], tokeniser["id"], preset) for preset in PRESETS}
+    runs = {preset: train(lab, dataset["id"], tokeniser["id"], preset) for preset in chosen}
     for preset, row in runs.items():
         print(preset, row["run_id"], f"{row['wall_seconds']} s", flush=True)
     overview = lab.get("/api/edge/overview")
-    benches = [bench(lab, [runs["small"]["run_id"], runs["tiny"]["run_id"]], "cpu")]
+    benches = [bench(lab, cpu_runs(runs), "cpu")]
     print("cpu bench", f"{benches[0]['job_seconds']} s", flush=True)
     if "mps" in overview["devices"]:
         benches.append(bench(lab, [runs["small"]["run_id"]], "mps"))
@@ -154,9 +167,10 @@ def record_benches(lab: Lab, machine: str) -> None:
     conditions = benches[0]["bench"]["conditions"]
     write({
         "version": 1,
-        "about": ("Real benches made by the lab's own routes on a disposable lab with its own data folder: a Tiny and "
-                  "a Small GPT trained with the Train screen's defaults on the built-in sample with the character "
-                  "tokeniser, then benched with the lab's own settings. Remake it with scripts/record_edge_evidence.py."),
+        "about": ("Real benches made by the lab's own routes on a disposable lab with its own data folder: "
+                  f"{', '.join(f'a {name.capitalize()}' for name in chosen)} GPT trained with the Train screen's "
+                  "defaults on the built-in sample with the character tokeniser, then benched with the lab's own "
+                  "settings. Remake it with scripts/record_edge_evidence.py."),
         "recorded_on": datetime.now(UTC).date().isoformat(),
         "machine": {"label": machine, "platform": conditions["platform"], "machine": conditions["machine"],
                     "cpu_count": conditions["cpu_count"], "python": conditions["python"], "torch": conditions["torch"]},
@@ -178,6 +192,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--lab", required=True, help="the disposable lab's address, such as http://127.0.0.1:18651")
     parser.add_argument("--machine", default="this computer", help="how the evidence names the machine, in words")
+    parser.add_argument("--presets", default=",".join(PRESETS), help="the GPT sizes to train (tiny and small always)")
     parser.add_argument("--ollama-only", metavar="MODEL", help="add one Ollama reference reply to the existing file")
     args = parser.parse_args()
     if re.search(r":(8321|8399)\b", args.lab):
@@ -186,7 +201,7 @@ def main() -> None:
     if args.ollama_only:
         record_ollama(lab, args.ollama_only)
     else:
-        record_benches(lab, args.machine)
+        record_benches(lab, args.machine, presets(args.presets))
 
 
 if __name__ == "__main__":
