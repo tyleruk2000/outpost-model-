@@ -189,6 +189,86 @@ def test_ragged_rows_match_each_prompt_alone_at_every_step(preset):
         assert tokens == [int(want.argmax()) for want in expected]
 
 
+def test_every_real_position_of_a_ragged_prefill_matches_its_prompt_alone():
+    # Not only the last column: each real column's logits against the same prompt alone
+    # through `GPT.forward`, and the positions the position table is given.
+    model = model_for("tiny")
+    rows = prompts([3, 9, 1])
+    batch = batched.left_pad(rows)
+    seen = []
+    hook = model.pos_emb.register_forward_hook(lambda module, inputs, output: seen.append(inputs[0].clone()))
+    with torch.no_grad():
+        ours = batched.batched_forward(model, batch.idx, batch.positions, batch.key_mask)
+    hook.remove()
+    assert seen[0].tolist() == [[0] * 6 + [0, 1, 2], list(range(9)), [0] * 9]
+    for row, prompt in enumerate(rows):
+        with torch.no_grad():
+            alone, _ = model(torch.tensor([prompt]))
+        real = ours[row, batch.pads[row]:]
+        # Measured by the review: at most 1.2e-6 here (Tiny) and 1.9e-6 on Small.
+        assert (real - alone[0]).abs().max() < 1e-5
+        assert torch.equal(real.argmax(dim=-1), alone[0].argmax(dim=-1))
+
+
+def test_no_real_position_reads_a_pad_bit_for_bit():
+    # What the key mask promises: a pad key's weight is exactly 0, so whatever the pad
+    # columns hold (any ids, any positions), every real column's logits and every real
+    # key and value in the cache are the same to the bit, in the prefill and in the
+    # decode steps after it. The pad columns themselves are computed and do change.
+    model = model_for("tiny")
+    rows = prompts([3, 9, 1])
+    batch = batched.left_pad(rows)
+    generator = torch.Generator().manual_seed(5)
+    idx, positions = batch.idx.clone(), batch.positions.clone()
+    for row, pad in enumerate(batch.pads):
+        idx[row, :pad] = torch.randint(0, VOCAB, (pad,), generator=generator)
+        positions[row, :pad] = torch.randint(0, model.config.block_size, (pad,), generator=generator)
+
+    def run(idx, positions):
+        cache, outputs, key_mask = [], [], batch.key_mask
+        with torch.no_grad():
+            logits = batched.batched_forward(model, idx, positions, key_mask, cache)
+            outputs.append(logits)
+            nxt_position = torch.tensor([[len(prompt)] for prompt in rows])
+            for step in range(3):
+                nxt = torch.tensor([[11 + step]] * len(rows))  # the same new tokens both times
+                key_mask = torch.cat([key_mask, torch.ones(len(rows), 1, dtype=torch.bool)], dim=1)
+                outputs.append(batched.batched_forward(model, nxt, nxt_position + step, key_mask, cache))
+        return outputs, cache
+
+    plain, plain_cache = run(batch.idx, batch.positions)
+    changed, changed_cache = run(idx, positions)
+    for row, pad in enumerate(batch.pads):
+        assert torch.equal(plain[0][row, pad:], changed[0][row, pad:])
+        for step in range(1, 4):
+            assert torch.equal(plain[step][row], changed[step][row])
+        for (k_a, v_a), (k_b, v_b) in zip(plain_cache, changed_cache, strict=True):
+            assert torch.equal(k_a[row, :, pad:], k_b[row, :, pad:]) and torch.equal(v_a[row, :, pad:], v_b[row, :, pad:])
+    assert not torch.equal(plain[0][0, :6], changed[0][0, :6])
+
+
+def test_a_ragged_batch_runs_to_the_edge_of_the_context():
+    # The longest prompt and reply fill the context exactly; a shorter row finishes early.
+    # Each row's every step against its prompt alone without the cache.
+    model = model_for("tiny")  # context 64
+    rows = prompts([3, 9, 1])
+    reply_lengths = [64 - 9, 10, 64 - 9]
+    together = batched.write_together(model, rows, reply_lengths=reply_lengths)
+    assert [len(tokens) for tokens in together.tokens] == reply_lengths
+    assert together.steps[-1]["key_slots"] == 3 * 63
+    for row, prompt in enumerate(rows):
+        sequence = list(prompt)
+        for step, token in enumerate(together.tokens[row]):
+            with torch.no_grad():
+                alone, _ = model(torch.tensor([sequence]))
+            # Measured by the review: at most 7.2e-7.
+            assert (together.logits[row][step] - alone[0, -1]).abs().max() < 1e-5
+            assert int(alone[0, -1].argmax()) == token
+            sequence.append(token)
+    with pytest.raises(ValueError, match="context"):
+        batched.write_together(model, rows, reply_lengths=[64 - 8, 1, 1])
+
+
 def test_a_fully_padded_first_column_gives_no_nan_in_any_layer():
     # Every row is padded at column 0, so in every layer the first column's query sees
     # only itself, and no real query sees its key.
@@ -364,6 +444,30 @@ def test_batching_section_records_everything_and_agrees_with_alone():
     assert len(largest["together"]["first_token_ms"]["median"]) == 4
     # The record is plain JSON and holds no tensors.
     json.dumps(result)
+
+
+def test_a_greedy_pick_that_flips_is_reported_not_hidden(monkeypatch):
+    # Greedy picks together and alone are not guaranteed equal: the logits differ by
+    # rounding, so a near tie can tip one way in the batch and the other alone. Stand in
+    # for that by making one alone run draw a different token at step 2 of reply 1: the
+    # summary must say the tokens parted there, and the gap must still be measured at
+    # every position (the alone run is fed the batch's tokens, so it stays comparable).
+    real_run_reply = batched.run_reply
+
+    def flipping_run_reply(model, ids, **kwargs):
+        reply = real_run_reply(model, ids, **kwargs)
+        if len(ids) == 8:  # reply 1 of the batch of 2 (prompt lengths 2 and 8)
+            reply.rows[2]["drawn"] = (reply.rows[2]["drawn"] + 1) % VOCAB
+        return reply
+
+    monkeypatch.setattr(batched, "run_reply", flipping_run_reply)
+    model = model_for("tiny")
+    result = batched.batching(model, prompts([8] * 2), batch_sizes=[2], prompt_length=8, reply_length=5,
+                              uneven_prompts=True, repetitions=1)
+    same = result["summary"]["by_batch_size"][0]["same"]
+    assert same["tokens_equal"] is False
+    assert same["parted_at"] == 2
+    assert len(same["worst_gap_by_reply"]) == 2 and same["worst_gap"]["gap"] < 1e-5
 
 
 def test_batching_with_too_few_prompts_is_refused():
