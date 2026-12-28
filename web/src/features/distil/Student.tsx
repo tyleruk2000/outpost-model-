@@ -44,8 +44,9 @@ export function TeachSection({ overview, set, student, onChoose }: { overview: O
   });
   const stop = useMutation({ mutationFn: (id: string) => stopStudent(id), onSuccess: refresh });
   const resume = useMutation({ mutationFn: (id: string) => resumeStudent(id), onSuccess: refresh });
-  const error = start.error ?? stop.error ?? resume.error;
-  const focus = useFocusOn(start.data ?? stop.data ?? resume.data ?? error);
+  const startFocus = useFocusOn(start.error);
+  // After Start, focus moves to the new student's status once its record is read; after Stop or Resume, to the status or the refusal.
+  const studentFocus = useFocusOn(stop.data ?? stop.error ?? resume.data ?? resume.error ?? (start.data && student?.id === start.data.id ? student.id : null));
   const armCount = Number(seeds) + (arms === "both" ? 1 : 0);
   const estimate = trainingEstimate(overview.estimates.training, overview.candidates, candidate, Number(steps), armCount, overview.limits);
   const development = RECORDED.development.candidates;
@@ -90,7 +91,7 @@ export function TeachSection({ overview, set, student, onChoose }: { overview: O
           <Explained id="distil.student.arms">
             {control => <label><span>Targets</span>
               <select {...control} value={arms} onChange={event => setArms(event.target.value as "hard" | "both")}>
-                <option value="both">Hard labels, and soft targets on seed 0</option><option value="hard">Hard labels only</option>
+                <option value="both">Hard labels and soft targets</option><option value="hard">Hard labels only</option>
               </select></label>}
           </Explained>
         </div>
@@ -105,8 +106,8 @@ export function TeachSection({ overview, set, student, onChoose }: { overview: O
           {set.state !== "complete" && <span className="dl-caption">This set is {set.state}; a student is trained on a complete set.</span>}
         </div>
       </>}
-    {error && <Refusal ref={focus} error={error} />}
-    {student && <StudentProgress student={student} focusRef={error ? undefined : focus} pending={stop.isPending || resume.isPending}
+    {start.error ? <Refusal ref={startFocus} error={start.error} /> : null}
+    {student && <StudentProgress student={student} focusRef={studentFocus} error={stop.error ?? resume.error} pending={stop.isPending || resume.isPending}
       onStop={() => stop.mutate(student.id)} onResume={() => resume.mutate(student.id)} />}
   </div>;
 }
@@ -126,7 +127,7 @@ function TimeEstimate({ estimate, overview }: { estimate: ReturnType<typeof trai
   </div>;
 }
 
-function StudentProgress({ student, focusRef, pending, onStop, onResume }: { student: StudentRecord; focusRef: React.Ref<HTMLDivElement> | undefined; pending: boolean; onStop: () => void; onResume: () => void }) {
+function StudentProgress({ student, focusRef, error, pending, onStop, onResume }: { student: StudentRecord; focusRef: React.RefObject<HTMLDivElement | null>; error: unknown; pending: boolean; onStop: () => void; onResume: () => void }) {
   const progress = student.progress;
   const going = student.state === "queued" || student.state === "training" || student.state === "stopping";
   const resumable = student.state === "stopped" || student.state === "failed" || student.state === "left_running";
@@ -134,14 +135,14 @@ function StudentProgress({ student, focusRef, pending, onStop, onResume }: { stu
   const run = student.runs.at(-1);
   return <div className="dl-part">
     <h3>Student {student.id}</h3>
-    <Status ref={focusRef}>
+    <Status ref={error ? undefined : focusRef}>
       <span>It is {STUDENT_STATE_WORDS[student.state] ?? student.state}: {planWords(student.plan)}, {formatCount(student.settings.steps)} updates each ({student.candidate}).</span>
       {going && progress?.arm && <span>Now {ARM_WORDS[progress.arm]}, seed {progress.seed}: update {formatCount(progress.step ?? 0)} of {formatCount(progress.steps ?? 0)}; {progress.done ?? 0} of {progress.of ?? student.plan.length} arms done.</span>}
       {going && progress?.steps ? <progress max={progress.steps} value={progress.step ?? 0} aria-label="Updates done in this arm" /> : null}
     </Status>
     <p className="dl-caption">Set {student.set_id}; {formatCount(student.rows.train)} training lines; started {when(student.created)}{run ? `; ${run.threads} threads, ${loadWords(run.load_start)} at the start` : ""}.</p>
     {student.state === "stopping" && <p className="dl-caption">Stopping between updates. The arm in progress is not kept.</p>}
-    {(resumable || student.state === "stopping") && <p className="dl-caption">Resume trains the arms not yet finished. An arm cut short is retrained from its seed, and matches an uninterrupted run at the same thread count.</p>}
+    {(resumable || student.state === "stopping") && <p className="dl-caption">Resume trains the arms not yet finished. An arm cut short is not kept: it is trained again from its seed. In the lesson’s record, a student trained again from its seed at the same thread count came out the same to the last bit; at another thread count it may differ.</p>}
     {student.state === "left_running" && <p className="dl-caption">The lab stopped while this student trained. Finished arms are kept.</p>}
     {student.error && <RecordError error={student.error} />}
     <div className="dl-actions">
@@ -152,6 +153,7 @@ function StudentProgress({ student, focusRef, pending, onStop, onResume }: { stu
         {control => <button type="button" className="button" {...control} disabled={pending} onClick={onResume}>Resume</button>}
       </Explained>}
     </div>
+    {error ? <Refusal ref={focusRef} error={error} /> : null}
     {curve.length > 1 && <>
       <LineChart xLabel="Update" yLabel="Right" height={200} series={[
         { name: `Development right, of ${curve[0]!.dev_n}`, points: curve.map(point => ({ x: point.step, y: point.dev_right })), dots: true },

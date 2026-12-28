@@ -55,7 +55,7 @@ it("leads with what was measured, as recorded, and sends nothing", async () => {
   expect(text).toContain("right on 75 to 79");
   expect(text).toContain("28% of the words in the test queries never occur in the training lines, against 4.6%");
   // The GPT student against the rule is said once, over the seeds, from the paired verdicts.
-  expect(text).toContain("the keyword rule was right more often than the GPT student on each of three seeds");
+  expect(text).toContain("the keyword rule was right more often than the GPT student. That is these cases only; it says nothing about cases of another kind. That held on each of three seeds of one setting");
   expect(text).not.toMatch(/keeps most|retains most|most of the teacher/i);
   // One interval chart with its table twin; every rate through PassRate.
   expect(screen.getAllByRole("figure").length).toBeGreaterThan(0);
@@ -101,7 +101,30 @@ it("works the plan out before anything is sent, then starts it from a press", as
   expectEveryControlExplained();
   await user.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(posted(net, `${B}/sets`)).toEqual({}));
-  expect(await screen.findByText(new RegExp(`Set ${fixture.set_started.id}`))).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: `Set ${fixture.set_started.id}` })).toBeInTheDocument();
+  // Focus moves to the new set's status once its record is read, and its own flow shows the calls written so far.
+  await waitFor(() => expect(screen.getByText(/It is being written/).closest("[role=status]")).toHaveFocus());
+  expect(screen.getByText(`Set ${fixture.set_started.id}, as it is written`)).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: new RegExp(`Set ${fixture.set_started.id}, as it is written`) })).toHaveTextContent("calls written: 4");
+});
+
+it("waits for the plan of the choices on screen before it offers Start", async () => {
+  const user = userEvent.setup();
+  let release: (value: { body: unknown }) => void = () => undefined;
+  mount({ [`POST ${B}/plan`]: init => JSON.parse(String(init?.body)).repeats === 4
+    ? new Promise(resolve => { release = resolve; }) : { body: fixture.plan_default } }, "/distil?section=write");
+  await screen.findByText("336 calls");
+  const start = screen.getByRole("button", { name: "Start" });
+  expect(start).toBeEnabled();
+  const repeats = screen.getByRole("spinbutton", { name: "Repeats" });
+  await user.clear(repeats);
+  await user.type(repeats, "4");
+  // The last plan (336 calls) is still shown while the new one is worked out, but Start waits for it.
+  expect(await screen.findByText(/Working out the plan for these settings/)).toBeInTheDocument();
+  expect(start).toBeDisabled();
+  release({ body: { ...fixture.plan_default, calls: 168, lines_asked: 1680, settings: { ...fixture.plan_default.settings, repeats: 4 } } });
+  expect(await screen.findByText("168 calls")).toBeInTheDocument();
+  await waitFor(() => expect(start).toBeEnabled());
 });
 
 it("shows the plan's refusals in the server's words and does not offer Start", async () => {
@@ -215,4 +238,77 @@ it("says there is nothing kept yet", async () => {
   mount({ [`${B}/sets`]: { body: [] }, [`${B}/students`]: { body: [] } }, "/distil?section=kept");
   expect(await screen.findByText("No sets yet")).toBeInTheDocument();
   expect(screen.getByText("No students yet")).toBeInTheDocument();
+});
+
+// ---- polling: read again while a job goes, and never after it ends, errs or the screen closes ----
+
+const reads = (net: ReturnType<typeof fakeFetch>, path: string) => sent(net).filter(call => call === `GET ${path}`).length;
+
+it("reads a training student again while it trains, and stops when the screen closes", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const busy = fixture.student_training;
+  const path = `${B}/students/${busy.id}`;
+  const net = fakeFetch({ ...base, [`${B}/overview`]: { body: fixture.overview_busy }, [path]: { body: busy } });
+  const { unmount } = renderWithApp(<Routes><Route path="/distil" element={<DistilScreen />} /></Routes>,
+    { path: `/distil?section=teach&set=${SET.id}&student=${busy.id}` });
+  expect(await screen.findByText(/It is training/)).toBeInTheDocument();
+  const first = reads(net, path);
+  await vi.advanceTimersByTimeAsync(3_200);
+  expect(reads(net, path)).toBeGreaterThan(first);
+  unmount();
+  const atClose = reads(net, path);
+  const overviewAtClose = reads(net, `${B}/overview`);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(reads(net, path)).toBe(atClose);
+  expect(reads(net, `${B}/overview`)).toBe(overviewAtClose);
+});
+
+it("reads a set being written again, and stops when the screen closes", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const going = fixture.set_generating;
+  const path = `${B}/sets/${going.id}`;
+  const net = fakeFetch({ ...base, [path]: { body: going } });
+  const { unmount } = renderWithApp(<Routes><Route path="/distil" element={<DistilScreen />} /></Routes>,
+    { path: `/distil?section=write&set=${going.id}` });
+  expect(await screen.findByText(/It is being written/)).toBeInTheDocument();
+  const first = reads(net, path);
+  await vi.advanceTimersByTimeAsync(3_200);
+  expect(reads(net, path)).toBeGreaterThan(first);
+  unmount();
+  const atClose = reads(net, path);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(reads(net, path)).toBe(atClose);
+});
+
+it("stops reading a student once its training ends", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const busy = fixture.student_training;
+  const path = `${B}/students/${busy.id}`;
+  let answers = 0;
+  const net = fakeFetch({ ...base, [path]: () => (answers++ === 0 ? { body: busy } : { body: { ...fixture.student_finished, id: busy.id } }) });
+  renderWithApp(<Routes><Route path="/distil" element={<DistilScreen />} /></Routes>,
+    { path: `/distil?section=teach&set=${SET.id}&student=${busy.id}` });
+  expect(await screen.findByText(/It is trained/)).toBeInTheDocument();
+  const ended = reads(net, path);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(reads(net, path)).toBe(ended);
+});
+
+it("does not read a going student again after its read failed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const busy = fixture.student_training;
+  const path = `${B}/students/${busy.id}`;
+  let answers = 0;
+  const net = fakeFetch({ ...base, [path]: () => (answers++ === 0 ? { body: busy }
+    : { status: 500, body: { error: { code: "broken", message: "The student's record cannot be read.", hint: null } } }) });
+  renderWithApp(<Routes><Route path="/distil" element={<DistilScreen />} /></Routes>,
+    { path: `/distil?section=teach&set=${SET.id}&student=${busy.id}` });
+  expect(await screen.findByText(/It is training/)).toBeInTheDocument();
+  await vi.advanceTimersByTimeAsync(2_000);
+  await waitFor(() => expect(answers).toBeGreaterThanOrEqual(2));
+  // react-query retries a failed read in the background; let those settle, then nothing more is read.
+  await vi.advanceTimersByTimeAsync(30_000);
+  const after = reads(net, path);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(reads(net, path)).toBe(after);
 });

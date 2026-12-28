@@ -17,16 +17,20 @@ import { cleanSet, distilKey, type Funnel, type Label, type Lines, linesQuery, s
 import { funnelFlow } from "./distilFlow";
 import { Refusal, Status, useFocusOn } from "./parts";
 
-/** Measured on planted copies of the 70 development queries (design, "the protect threshold is lowered to 0.6"). */
-export const SYNONYM_MISSED = "Planted copies of the development queries with one word swapped for a synonym passed this step 24 times in 100 at this threshold";
+/**
+ * Measured in phase 2's review on copies planted in the 70 development queries (design, "the protect
+ * threshold is lowered to 0.6"): of the copies with one word swapped for a synonym from a hand-made
+ * list, 24 per cent were missed at 0.6 (60 per cent at 0.7). The test queries were not used.
+ */
+export const SYNONYM_MISSED = "When the lesson was built, copies of the development queries with one word swapped for a synonym from a hand-made list passed this step 24 times in 100 at a three-letter threshold of 0.6";
 
-export function CleanSetSection({ set }: { set: SetRecord | null }) {
+export function CleanSetSection({ set, testN }: { set: SetRecord | null; testN: number }) {
   if (!set) return <Empty title="No set chosen" hint="Write a set in section 4, or choose one under Kept here." />;
   if (!set.funnel) return <p className="dl-caption">Set {set.id} has no funnel yet: it is cleaned once the teacher has written and labelled its lines.</p>;
-  return <CleanedSet set={set} funnel={set.funnel} />;
+  return <CleanedSet set={set} funnel={set.funnel} testN={testN} />;
 }
 
-function CleanedSet({ set, funnel }: { set: SetRecord; funnel: Funnel }) {
+function CleanedSet({ set, funnel, testN }: { set: SetRecord; funnel: Funnel; testN: number }) {
   const record = funnelFlow(set);
   return <div className="dl-stack">
     <p>
@@ -36,7 +40,8 @@ function CleanedSet({ set, funnel }: { set: SetRecord; funnel: Funnel }) {
     {record && <ProcessFlow label={`Set ${set.id}: its cleaning funnel`} record={record} 
       detail={node => { const chosen = funnel.stages.find(entry => entry.id === node.id); return chosen ? <StageDetail stage={chosen} /> : null; }} />}
     <Protect funnel={funnel} />
-    <Coverage funnel={funnel} />
+    <Certainty funnel={funnel} />
+    <Coverage funnel={funnel} testN={testN} />
     <KeptLines set={set} />
     <CleanAgain set={set} funnel={funnel} />
     <SaveDataset set={set} />
@@ -89,15 +94,40 @@ function Protect({ funnel }: { funnel: Funnel }) {
   </div>;
 }
 
-function Coverage({ funnel }: { funnel: Funnel }) {
+/** How often the teacher was unsure of its label, before and after its second labelling: why soft targets may add little here. */
+function Certainty({ funnel }: { funnel: Funnel }) {
+  const { before, after, below } = funnel.certainty;
+  const part = (entry: typeof before) => `${formatCount(entry.uncertain)} of ${formatCount(entry.readable)} readable lines`;
+  return <div className="dl-part">
+    <h3>How sure the teacher was</h3>
+    <p>
+      When the teacher labelled the lines again, {part(before)} had a top probability below {below}; of the lines kept after that step, {part(after)}.
+      {" "}When nearly every label is that sure, <GlossaryTerm term="Soft targets">soft targets</GlossaryTerm> are almost the same targets as <GlossaryTerm term="Hard labels">hard labels</GlossaryTerm>.
+    </p>
+  </div>;
+}
+
+function Coverage({ funnel, testN }: { funnel: Funnel; testN: number }) {
   const coverage = funnel.coverage;
   const found = coverage.test_words_in_training;
+  const own = coverage.own_label_name;
   return <div className="dl-part">
     <h3><GlossaryTerm term="Data coverage">Coverage</GlossaryTerm></h3>
     <p>
       {formatCount(coverage.lines)} lines with {formatCount(coverage.distinct_words)} different words.
-      Of the words in the {formatCount(210)} test queries, {formatCount(found.found)} of {formatCount(found.of)} occur somewhere in these lines (counted on words only; no query is shown).
+      Of the {formatCount(found.of)} different words in the {formatCount(testN)} test queries, {formatCount(found.found)} occur somewhere in these lines (counted on words only; no query is shown).
     </p>
+    <TableScroll label="Lines that contain their own label's name">
+      <table className="data-table teaching-table">
+        <caption>Lines that contain their own label’s name: the teacher’s kept lines against the authored test queries (counts only)</caption>
+        <thead><tr><th scope="col">Label</th><th scope="col">Teacher’s kept lines</th><th scope="col">Authored test queries</th></tr></thead>
+        <tbody>{Object.entries(own.training).map(([label, [k, n]]) => {
+          const test = own.authored_test[label];
+          return <tr key={label}><th scope="row">{label}</th><td className="dl-num">{formatCount(k)} of {formatCount(n)}</td>
+            <td className="dl-num">{test ? `${formatCount(test[0])} of ${formatCount(test[1])}` : "not counted"}</td></tr>;
+        })}</tbody>
+      </table>
+    </TableScroll>
     <TableScroll label="The commonest words for each label">
       <table className="data-table teaching-table">
         <caption>The commonest words in the lines of each label</caption>
@@ -200,12 +230,14 @@ function SaveDataset({ set }: { set: SetRecord }) {
   return <div className="dl-part">
     <h3>Save as a dataset</h3>
     <p>The training lines become a dataset in the Datasets screen, for the lab’s own training runs. The held-back lines are not included.</p>
-    <Explained id="distil.dataset.form">
-      {control => <label><span>Form</span>
-        <select {...control} value={form} onChange={event => setForm(event.target.value as "labelled" | "queries")}>
-          <option value="labelled">Query, then its label</option><option value="queries">Queries only</option>
-        </select></label>}
-    </Explained>
+    <div className="dl-fields">
+      <Explained id="distil.dataset.form">
+        {control => <label><span>Form</span>
+          <select {...control} value={form} onChange={event => setForm(event.target.value as "labelled" | "queries")}>
+            <option value="labelled">Query, then its label</option><option value="queries">Queries only</option>
+          </select></label>}
+      </Explained>
+    </div>
     <div className="dl-actions">
       <Explained action="distil.dataset.save">
         {control => <button type="button" className="button" {...control} disabled={save.isPending || set.state !== "complete"} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save as a dataset"}</button>}

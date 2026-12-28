@@ -73,7 +73,6 @@ export function funnelFlow(set: Pick<SetRecord, "id" | "state" | "funnel">): Flo
   const edges: FlowEdge[] = funnel.stages.slice(1).map((stage, index) => {
     const before = funnel.stages[index]!;
     const edge: FlowEdge = { from: before.id, to: stage.id, taken: stage.state === "done" ? true : null };
-    if (before.id !== "plan") edge.figure = count("lines carried", before.left);
     const words = removedWords(before);
     if (words) edge.label = `removed: ${words}`;
     return edge;
@@ -97,7 +96,7 @@ export function planFlow(plan: Plan): FlowRecord | undefined {
     return node;
   });
   const edges: FlowEdge[] = plan.steps.slice(1).map((step, index) => ({ from: plan.steps[index]!.id, to: step.id, taken: null }));
-  return { mode: "plan", source: "The plan worked out by the lab's code (POST /api/distil/plan); nothing has been sent", nodes, edges };
+  return { mode: "plan", source: "The plan worked out by the lab's code (POST /api/distil/plan); nothing has been sent.", nodes, edges };
 }
 
 /** The recorded pipeline's figures, as `distilRecorded.json` keeps them. */
@@ -112,7 +111,7 @@ export interface RecordedPipeline {
 /** Teacher → lines → cleaning → labels → student → test, from the recorded set and the one read. */
 export function pipelineFlow(recorded: RecordedPipeline): FlowRecord {
   const stage = (id: string) => recorded.set.stages.find(entry => entry.id === id);
-  const generate = stage("generate"), protect = stage("protect"), relabel = stage("relabel"), split = stage("split");
+  const generate = stage("generate"), protect = stage("protect"), relabel = stage("relabel"), balance = stage("balance"), split = stage("split");
   const model = (id: string) => recorded.models.find(entry => entry.id === id)?.test.k ?? null;
   const student = `gpt-hard-seed-${recorded.median_hard_seed}`;
   const nodes: FlowNode[] = [
@@ -122,7 +121,9 @@ export function pipelineFlow(recorded: RecordedPipeline): FlowRecord {
       figures: [count("lines in", generate?.left ?? null), count("lines out", protect?.left ?? null)] },
     { id: "labels", label: "The teacher labels each line again", kind: "model", state: "done",
       figures: [count("lines labelled", relabel?.entered ?? null), count("labels kept", relabel?.left ?? null)] },
-    { id: "split", label: "Balance and split", kind: "code", state: "done",
+    { id: "balance", label: "Balance: each label capped", kind: "code", state: "done",
+      figures: [count("lines in", balance?.entered ?? null), count("lines out", balance?.left ?? null)] },
+    { id: "split", label: "Split", kind: "data", state: "done",
       figures: [count("training lines", recorded.set.counts.train), count("held back", recorded.set.counts.held)] },
     { id: "student", label: "A small student is trained on the labels", kind: "code", state: "done", stateNote: "The lab's GPT, from nothing; and a word counter on the same lines",
       figures: [count("training lines", split ? recorded.set.counts.train : null)] },
@@ -149,7 +150,7 @@ export function loopFlow(arm: ArmRecord | null, candidate: Candidate, batch: num
     { id: "forward", label: "Score the next character after “>”", kind: "code", state, rounds: arm ? steps : undefined },
     { id: "loss", label: arm?.arm === "soft" ? "Loss against the teacher’s probabilities" : "Loss against the teacher’s label", kind: "code", state,
       rounds: arm ? steps : undefined,
-      figures: last?.loss != null ? [{ label: "loss at the last check", value: last.loss, unit: "score", basis: "measured" }] : undefined },
+      figures: last?.loss != null ? [{ label: "loss at the last check", value: last.loss, text: last.loss.toFixed(3), unit: "score", basis: "measured" }] : undefined },
     { id: "update", label: "Update the weights", kind: "code", state, rounds: arm ? steps : undefined,
       figures: [count("updates", steps, basis)] },
     { id: "check", label: "Check on development and held-back lines", kind: "check", state,
@@ -169,6 +170,34 @@ export function loopFlow(arm: ArmRecord | null, candidate: Candidate, batch: num
     source: arm ? `This student's ${arm.arm} arm, seed ${arm.seed}: its record (server/modellab/distil/train.py train)`
       : `The steps server/modellab/distil/train.py train runs, with the ${candidate.name} setting; nothing trained yet`,
     nodes, edges,
-    total: arm ? [{ label: "seconds", value: arm.seconds, unit: "s", basis: "measured" }] : undefined,
+    total: arm ? [{ label: "time training this arm", value: arm.seconds, unit: "s", basis: "measured" }] : undefined,
   };
+}
+
+/**
+ * A set being written before its funnel exists (the teacher still writing): the funnel's own
+ * steps, from the plan's list, with the calls the set's progress counts. Only the steps the job
+ * has reached carry a figure; the cleaning steps run once the writing ends.
+ */
+export function writingFlow(set: Pick<SetRecord, "id" | "state" | "progress">, steps: Plan["steps"]): FlowRecord | undefined {
+  const progress = set.progress;
+  if (!steps.length || !progress) return undefined;
+  const generating: StepState = set.state === "running" || set.state === "stopping" ? "running"
+    : set.state === "failed" ? "failed" : set.state === "complete" ? "done" : "stopped";
+  const nodes: FlowNode[] = steps.map(step => {
+    const node: FlowNode = { id: step.id, label: step.label, kind: KINDS[step.id] ?? "code", state: "not_reached" };
+    if (step.id === "plan") {
+      node.state = "done";
+      node.figures = [count("calls planned", progress.planned)];
+    }
+    if (step.id === "generate") {
+      node.state = generating;
+      node.figures = [count("calls written", progress.generated), count("calls not ok", progress.generation_not_ok)];
+      if (set.state === "stopping") node.stateNote = "Stopping after the call in flight";
+    }
+    if (step.id === "protect") node.highlight = "the evidence the test was not leaked";
+    return node;
+  });
+  const edges: FlowEdge[] = steps.slice(1).map((step, index) => ({ from: steps[index]!.id, to: step.id, taken: index === 0 ? true : null }));
+  return { mode: "live", source: `Set ${set.id}: its progress as the teacher writes (GET /api/distil/sets/${set.id}); the cleaning steps run when the writing ends.`, nodes, edges };
 }

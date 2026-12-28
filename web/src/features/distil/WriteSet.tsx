@@ -14,7 +14,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { distilKey, type Overview, type PlanBody, planSet, resumeSet, type SetRecord, setGoing, startSet, stopSet } from "./distilApi";
-import { planFlow } from "./distilFlow";
+import { funnelFlow, planFlow, writingFlow } from "./distilFlow";
 import { aboutTime, SET_STATE_WORDS } from "./distilWords";
 import { loadWords, RecordError, Refusal, Status, useFocusOn, when } from "./parts";
 
@@ -44,12 +44,13 @@ export function WriteSetSection({ overview, set, onChoose }: { overview: Overvie
   const start = useMutation({ mutationFn: () => startSet(body), onSuccess: record => { onChoose(record.id); refresh(); } });
   const stop = useMutation({ mutationFn: (id: string) => stopSet(id), onSuccess: refresh });
   const resume = useMutation({ mutationFn: (id: string) => resumeSet(id), onSuccess: refresh });
-  const pressed = start.data ?? start.error ?? stop.data ?? stop.error ?? resume.data ?? resume.error;
-  const focus = useFocusOn(pressed);
-  const error = start.error ?? stop.error ?? resume.error;
+  const startFocus = useFocusOn(start.data ?? start.error);
+  const setFocus = useFocusOn(stop.data ?? stop.error ?? resume.data ?? resume.error ?? (start.data && set?.id === start.data.id ? set.id : null));
   const going = overview.busy.set;
   const defaults = overview.plan_defaults;
   const shown = plan.data;
+  // Start waits for the plan of the choices on screen: not the previous choices' plan kept while this one is worked out.
+  const accepted = !!shown && !plan.isPlaceholderData && !plan.isFetching && !plan.isError && shown.refusals.length === 0;
 
   return <div className="dl-stack">
     <p>
@@ -117,31 +118,33 @@ export function WriteSetSection({ overview, set, onChoose }: { overview: Overvie
           </>}
     </div>
 
-    {shown && <ProcessFlow label="The steps this set will go through" record={planFlow(shown)} />}
+    {shown && <ProcessFlow label="The steps a set with these settings will go through" record={planFlow(shown)} />}
 
     <div className="dl-actions">
       <Explained action="distil.set.start">
         {control => <button type="button" className="button button--primary" {...control}
-          disabled={start.isPending || !shown || shown.refusals.length > 0 || !!going}
+          disabled={start.isPending || !accepted || !!going}
           onClick={() => start.mutate()}>{start.isPending ? "Starting…" : "Start"}</button>}
       </Explained>
       {going && <span className="dl-caption">A set is being written now; one at a time.</span>}
+      {!going && shown && !accepted && !plan.isError && shown.refusals.length === 0 && <span className="dl-caption" role="status">Working out the plan for these settings…</span>}
     </div>
-    {error && <Refusal ref={focus} error={error} what="Writing a set" />}
-    {set ? <SetProgressView set={set} focusRef={error ? undefined : focus}
+    {start.error ? <Refusal ref={startFocus} error={start.error} what="Writing a set" /> : null}
+    {set ? <SetProgressView set={set} steps={shown?.steps ?? []} focusRef={setFocus} error={stop.error ?? resume.error}
       onStop={() => stop.mutate(set.id)} onResume={() => resume.mutate(set.id)} pending={stop.isPending || resume.isPending} />
       : <p className="dl-caption">No set chosen yet. Start one, or choose one under Kept here.</p>}
   </div>;
 }
 
-function SetProgressView({ set, focusRef, onStop, onResume, pending }: { set: SetRecord; focusRef: React.Ref<HTMLDivElement> | undefined; onStop: () => void; onResume: () => void; pending: boolean }) {
+function SetProgressView({ set, steps, focusRef, error, onStop, onResume, pending }: { set: SetRecord; steps: { id: string; label: string }[]; focusRef: React.RefObject<HTMLDivElement | null>; error: unknown; onStop: () => void; onResume: () => void; pending: boolean }) {
   const progress = set.progress;
   const going = setGoing(set.state);
   const resumable = set.state === "stopped" || set.state === "failed" || set.state === "left_running";
   const last = set.runs.at(-1);
+  const flow = set.funnel ? (going ? funnelFlow(set) : undefined) : writingFlow(set, steps);
   return <div className="dl-part">
     <h3>Set {set.id}</h3>
-    <Status ref={focusRef}>
+    <Status ref={error ? undefined : focusRef}>
       <span>It is {SET_STATE_WORDS[set.state] ?? set.state}{set.state === "running" ? `, ${progress?.phase === "labelling" ? "the teacher labelling the lines" : "the teacher writing"}` : ""}.</span>
       {progress && <span>
         {formatCount(progress.generated)} of {formatCount(progress.planned)} calls written{progress.generation_not_ok ? ` (${progress.generation_not_ok} not ok)` : ""};
@@ -156,6 +159,7 @@ function SetProgressView({ set, focusRef, onStop, onResume, pending }: { set: Se
     {set.state === "stopping" && <p className="dl-caption">Stopping after the call in flight, which finishes or reaches its limit and is kept.</p>}
     {set.state === "left_running" && <p className="dl-caption">The lab stopped while this set was being written. Every call that finished is in its journal; Resume carries on from there.</p>}
     {set.error && <RecordError error={set.error} />}
+    {flow && <ProcessFlow label={`Set ${set.id}, as it is written`} record={flow} />}
     <div className="dl-actions">
       {going && <Explained action="distil.set.stop">
         {control => <button type="button" className="button" {...control} disabled={pending || set.state === "stopping"} onClick={onStop}>Stop</button>}
@@ -164,5 +168,6 @@ function SetProgressView({ set, focusRef, onStop, onResume, pending }: { set: Se
         {control => <button type="button" className="button" {...control} disabled={pending} onClick={onResume}>Resume</button>}
       </Explained>}
     </div>
+    {error ? <Refusal ref={focusRef} error={error} what="Writing a set" /> : null}
   </div>;
 }

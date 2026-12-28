@@ -3928,7 +3928,7 @@ Training targets that are the teacher's probabilities over all the labels for a 
 
 ### Teacher-written test (held-back teacher lines)
 
-The tenth of a synthetic set held back from training in the distillation lesson and graded against the teacher's own labels. A student does better on it than on the authored test queries, because its lines come from the same writer as the training lines.
+The tenth of a synthetic set held back from training in the distillation lesson and graded against the teacher's own labels. Its lines come from the same writer as the training lines. In the lesson's recorded run the GPT student did much better on it (75 to 79 of 117) than on the authored test queries (61 to 74 of 210), and 28 per cent of the test queries' words never occur in the training lines, against 4.6 per cent of the held-back lines' words.
 
 ### Test-set protection (protect step)
 

@@ -40,7 +40,8 @@ export interface RecordedResult extends RecordedPipeline {
   copied: { model: string; teacher_errors: number; same_wrong_label: number; other_wrong_label: number; right: number; both_wrong: number; expected_same_if_even: number };
   lost: Record<string, Record<string, { other: Rate; mean_top_probability: number }>>;
   trade: {
-    gpt: { parameters: number; bytes_as_32_bit: number; processor: string; ms: { median: number; min: number; max: number }; threads: number };
+    gpt: { parameters: number; bytes_as_32_bit: number; processor: string; ms: { median: number; min: number; max: number }; threads: number;
+      load_before: { load_1m: number; cores: number }; load_after: { load_1m: number; cores: number } };
     word_counts: { vocabulary: number; numbers: number; ms: { median: number; min: number; max: number } };
     teacher: { parameters: number; quantization: string; memory: { size: number; size_vram: number } | null;
       ollama_prompt_and_generation_ms: { median: number; min: number; max: number }; lab_clock_ms: { median: number; min: number; max: number } };
@@ -97,7 +98,7 @@ export function RecordedSection() {
   const date = "28 December 2026";
   return <div className="dl-stack">
     <div className="dl-lead">
-      <p className="dl-recorded-tag">Recorded on {date} on the owner’s Mac with {RECORDED.teacher.model} (Ollama {RECORDED.teacher.version}, digest {RECORDED.teacher.digest.slice(0, 8)}…{RECORDED.teacher.digest.slice(-4)}). Not this computer’s run today: none of it was run here.</p>
+      <p className="dl-recorded-tag">Recorded on {date} on the owner’s Mac with {RECORDED.teacher.model} (Ollama {RECORDED.teacher.version}, digest {RECORDED.teacher.digest.slice(0, 8)}…{RECORDED.teacher.digest.slice(-4)}). Not this computer’s run today: nothing in this section comes from what this lab has done.</p>
       <p>
         On {formatCount(RECORDED.test_n)} search queries written for this lesson, not by the teacher, the <GlossaryTerm term="Teacher model">teacher</GlossaryTerm> was right on {lead.teacher}.
         A <GlossaryTerm term="Keyword rule">keyword rule</GlossaryTerm> was right on {lead.rule}.
@@ -106,7 +107,7 @@ export function RecordedSection() {
       </p>
       <p>
         On {lead.heldN} lines the teacher wrote and labelled itself, held back from training, the same GPT student was right on {lead.heldLow} to {lead.heldHigh}.
-        It learnt the teacher’s lines and did not carry that to queries the teacher never wrote.
+        So it did far better on the teacher’s own kind of line than on queries the teacher never wrote.
         One measured difference between the two: {lead.unseenTest} of the words in the test queries never occur in the training lines, against {lead.unseenHeld} of the words in the held-back lines.
       </p>
       <p className="dl-caption">What this rests on: one teacher, one set of {formatCount(RECORDED.training_rows)} training lines, {RECORDED.test_n} test queries read once, three seeds of one student setting chosen on {RECORDED.dev_n} development queries. Soft against hard rests on one seed.</p>
@@ -169,7 +170,7 @@ function RecordedDetail() {
       The teacher passed <RecordedRate rate={RECORDED.general_requests} /> general requests by the code’s check; the students give a label only, by design.
     </p>
     <p>
-      What it costs: the GPT student has {formatCount(trade.gpt.parameters)} parameters, {formatBytes(trade.gpt.bytes_as_32_bit)} as 32-bit numbers, and took a median of {trade.gpt.ms.median.toFixed(1)} ms a query ({trade.gpt.ms.min.toFixed(1)} to {trade.gpt.ms.max.toFixed(0)}) on {trade.gpt.processor} with {trade.gpt.threads} threads.
+      What it costs: the GPT student has {formatCount(trade.gpt.parameters)} parameters, {formatBytes(trade.gpt.bytes_as_32_bit)} as 32-bit numbers, and took a median of {trade.gpt.ms.median.toFixed(1)} ms a query ({trade.gpt.ms.min.toFixed(1)} to {trade.gpt.ms.max.toFixed(0)}) on the owner’s Mac’s processor, in one Python process with {trade.gpt.threads} threads, at a load average of {Math.round(trade.gpt.load_before.load_1m)} before and {Math.round(trade.gpt.load_after.load_1m)} after on {trade.gpt.load_before.cores} cores.
       The word counter keeps {formatCount(trade.word_counts.numbers)} numbers and took a median of {trade.word_counts.ms.median.toFixed(2)} ms.
       The teacher has {formatCount(trade.teacher.parameters)} parameters ({trade.teacher.quantization}, as Ollama reports), and Ollama reported a median of {Math.round(trade.teacher.ollama_prompt_and_generation_ms.median)} ms a query{trade.teacher.memory && trade.teacher.memory.size_vram === trade.teacher.memory.size ? " on its GPU runner" : ""}; the lab’s clock read {Math.round(trade.teacher.lab_clock_ms.median)} ms.
       They ran on different processors, so no ratio is given.

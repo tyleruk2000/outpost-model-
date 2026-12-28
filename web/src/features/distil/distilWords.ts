@@ -42,10 +42,10 @@ export function overSeeds(verdicts: Record<string, Paired>, a: string, b: string
   const first = verdicts[seeds[0]!]!.verdict;
   const same = seeds.every(seed => verdicts[seed]!.verdict === first);
   if (same && (first === "a-more" || first === "b-more")) {
-    const more = first === "a-more" ? a : b;
-    const less = first === "a-more" ? b : a;
-    const each = seeds.length === 1 ? "on its one seed" : `on each of ${countWord(seeds.length)} seeds`;
-    return `On these queries, ${more} was right more often than ${less} ${each}. That is these seeds of one setting; another seed may differ.`;
+    // The shared sentence for the verdict, then how many seeds it held on.
+    const each = seeds.length === 1 ? "That is its one seed; another may differ."
+      : `That held on each of ${countWord(seeds.length)} seeds of one setting; another seed may differ.`;
+    return `${pairedWords(first, { a, b, unit: "cases", of: OF })} ${each}`;
   }
   return seeds.map(seed => `Seed ${seed}: ${pairedWords(verdicts[seed]!.verdict, { a, b, unit: "cases", of: OF })}`).join(" ");
 }
@@ -127,5 +127,5 @@ export function planWords(plan: StudentRecord["plan"]): string {
 export function readsWords(reads: number | null, students: number | null): string {
   if (reads === null) return "The lab cannot read its count of reads of the test split.";
   if (reads === 0) return "The test split has not been read in this lab yet.";
-  return `The test split has been read ${reads === 1 ? "once" : `${formatCount(reads)} times`} in this lab, by ${formatCount(students ?? 0)} ${students === 1 ? "student" : "students"}.`;
+  return `The test split has been read ${reads === 1 ? "once" : reads === 2 ? "twice" : `${formatCount(reads)} times`} in this lab, by ${formatCount(students ?? 0)} ${students === 1 ? "student" : "students"}.`;
 }
