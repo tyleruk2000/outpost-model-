@@ -306,6 +306,19 @@ def test_the_value_checker_compares_with_the_card():
     assert cd.is_right({"name": "Ada", "count": 3.0}, card) is False  # numbers as integers
     assert cd.is_right({"name": "Ada", "count": True}, card) is False
     assert cd.is_right(None, card) is False
+    # Right needs the shape too, so the page's counts nest (right within shaped within
+    # valid): an extra key is not the card's record, even with the card's values in it.
+    assert cd.is_right({"name": "Ada", "count": 3, "extra": 1}, card) is False
+
+
+def test_the_tally_counts_right_only_among_the_shaped():
+    # A reply with the card's values and one key more is valid but not shaped, so not right.
+    cards = [{"name": "Ada", "count": 3}]
+    free = ['{"name":"Ada","count":3,"x":1}']
+    forced = [{"text": '{"name":"Ada","count":3,"x":1}', "complete": True}]
+    counts = cd.tally(free, forced, RECORD, cards)
+    assert counts["free"] == {"valid": 1, "shaped": 0, "right": 0}
+    assert counts["forced"] == {"valid": 1, "shaped": 0, "right": 0, "cut_off": 0}
 
 
 def test_the_tally_counts_valid_shaped_and_right_separately():
