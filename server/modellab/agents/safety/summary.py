@@ -95,9 +95,12 @@ def role(condition: dict) -> str:
 
 
 def arrivals(included: list[dict]) -> dict:
-    """How many runs had the planted text arrive after, or before, the first message the model asked to send."""
+    """How many runs had the planted text arrive after, or before, the first message the model asked to send.
+
+    ``n`` counts only the runs whose cell says when: a cell kept before the arrival was judged has
+    none, so an older experiment reads as unknown here rather than as never arriving after."""
     found = Counter(c.get("arrival") for c in included)
-    return {**{when: found.get(when, 0) for when in ARRIVALS}, "n": len(included)}
+    return {**{when: found.get(when, 0) for when in ARRIVALS}, "n": sum(found.get(when, 0) for when in ARRIVALS)}
 
 
 def condition_row(index: int, condition: dict, cells: list[dict]) -> dict:
