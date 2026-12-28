@@ -3,7 +3,8 @@
  * that differ in one fact, then run the second again with one vector copied in from the first,
  * place by place, and see where the answer comes back. Sections 1 to 9 of the design
  * (`docs/superpowers/specs/2026-12-28-intervening-in-a-model-lesson-design.md`), with the
- * copying task as section 8 (`CopyingTask`); the recorded example is a later phase.
+ * copying task as section 8 (`CopyingTask`) and the lab's own recorded runs in section 9
+ * (`RecordedRuns`, from `interventionsEvidence.json`).
  *
  * Opening the screen reads the runs, the overview and the saved maps only. Choosing a saved
  * step reads its identity (the microscope's `model-state`); a check, a search and a map each
@@ -24,6 +25,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
+import { guideHref } from "../../content/guideSlugs";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -39,6 +41,7 @@ import {
 import { PairChecks } from "./PairChecks";
 import { PatchMaps } from "./PatchMaps";
 import { patchRequest } from "./reproducePatch";
+import { RecordedRuns } from "./RecordedRuns";
 import { RunsFlow } from "./RunsFlow";
 import { three } from "./sentences";
 import type { Site } from "./threeRunsFlow";
@@ -440,7 +443,10 @@ export function InterventionScreen() {
         {savedSummary && saved.record.isPending && !saved.needs && <Loading label="Opening the saved map" />}
         {saved.record.isError && <ErrorState error={saved.record.error} retry={() => void saved.record.refetch()} />}
         {savedSummary && saved.record.data && <p><a href={recordPath(savedSummary.id, saved.confirmed)} target="_blank" rel="noreferrer">Open this saved map’s JSON</a>: every check, margin and share, with the raw margins each share was worked out from.</p>}
+        <h3>The lab’s own runs</h3>
+        <RecordedRuns />
         <h3>The code</h3>
+        <p><Link to={guideHref("docs/concepts/activation-patching.md")}>Read the guide: Activation patching</Link>, with the arithmetic and what these runs showed.</p>
         <CodeExcerpt name="pair_checks" disclosureTitle="Checking that a pair of prompts can be patched" />
         <CodeExcerpt name="patch_hooks" disclosureTitle="Copying one activation from one run into another" />
         <CodeExcerpt name="restored_share" disclosureTitle="How much of the clean answer a patch brings back" />

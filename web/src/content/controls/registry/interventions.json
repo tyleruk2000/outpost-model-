@@ -158,11 +158,11 @@
   "interventions.map.start": {
    "kind": "action",
    "label": "Patch every place",
-   "does": "Starts one background map of the checked pair: the corrupted prompt run once per site with that one clean vector copied in, for the residual stream, the attention and MLP outputs, every head and every head at each position, then each head switched off.",
-   "technical": "It holds the saved-state slot for the whole map, so the Model microscope's views wait meanwhile; one map runs at a time in the lab. It stops at 75 seconds. A finished map is held for 2 minutes and saved only on request.",
+   "does": "Starts one background map of the checked pair: the corrupted prompt run once per site with that one clean vector copied in, for the residual stream, the attention and MLP outputs, every head and every head at each position, then each head switched off. On a run trained on the lab's copying text, for a pair of the written pairs' shape, it then trains a linear probe at every site of the residual stream, with its control, for section 6.",
+   "technical": "It holds the saved-state slot for the whole map, so the Model microscope's views wait meanwhile; one map runs at a time in the lab. It stops at 75 seconds, or at Average over 50 pairs' limit of 240 seconds when it trains the probe. A finished map is held for 2 minutes and saved only on request.",
    "undo": "Stop ends it and keeps nothing; a finished map that is not saved is forgotten after 2 minutes.",
    "connectsOut": false,
-   "source": "server/modellab/interventions/routes.py start; server/modellab/interventions/jobs.py InterventionJobs.start, DEADLINE_SECONDS, READY_TTL"
+   "source": "server/modellab/interventions/routes.py start; server/modellab/interventions/jobs.py InterventionJobs.start, DEADLINE_SECONDS, AVERAGE_DEADLINE_SECONDS, READY_TTL; server/modellab/interventions/job.py InterventionCalculation._probe_plan"
   },
   "interventions.map.stop": {
    "kind": "action",

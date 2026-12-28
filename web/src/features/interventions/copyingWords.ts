@@ -49,7 +49,17 @@ export function averageWhereSentence(mean: number[][] | null, rows: string[], la
  * exactly one position, and at different positions.
  */
 export function averageMovedSentence(mean: number[][] | null, rows: string[], labels: string[]): string | null {
-  if (!mean) return null;
+  const moved = mean ? movedInside(mean) : null;
+  if (!mean || !moved) return null;
+  const { block, from: p, to: q } = moved;
+  return `${capital(rows[block]!)}, the mean reaches ${MATTERS} only at ${placeName(p, labels)}; ${rows[block + 1]}, only at ${placeName(q, labels)}, where it is ${three(mean[block + 1]![q]!)}. So, averaged over these pairs, inside block ${block} the position where copying brings the answer back moved from ${p} to ${q}.`;
+}
+
+/**
+ * The rule of `averageMovedSentence`: the first block where the row before it and the row after
+ * it each reach `MATTERS` (printed) at exactly one position, and at different positions. Null when none.
+ */
+export function movedInside(mean: number[][]): { block: number; from: number; to: number } | null {
   const only = (row: number[]) => {
     const found = row.flatMap((value, col) => printed(value) >= MATTERS ? [col] : []);
     return found.length === 1 ? found[0]! : null;
@@ -58,7 +68,7 @@ export function averageMovedSentence(mean: number[][] | null, rows: string[], la
     const p = only(mean[k - 1]!);
     const q = only(mean[k]!);
     if (p === null || q === null || p === q) continue;
-    return `${capital(rows[k - 1]!)}, the mean reaches ${MATTERS} only at ${placeName(p, labels)}; ${rows[k]}, only at ${placeName(q, labels)}, where it is ${three(mean[k]![q]!)}. So, averaged over these pairs, inside block ${k - 1} the position where copying brings the answer back moved from ${p} to ${q}.`;
+    return { block: k - 1, from: p, to: q };
   }
   return null;
 }
