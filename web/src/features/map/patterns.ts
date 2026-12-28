@@ -83,7 +83,7 @@ const WORKFLOW_CODE = ["server/modellab/agents/workflows.py", "docs/concepts/age
 const VLLM = { label: "vLLM README", href: "https://github.com/vllm-project/vllm" };
 const GATEWAY_NEEDS = "Ollama with two installed models, for a new request. The recorded runs show without it.";
 const SAFETY_NEEDS = "Ollama with an installed model that offers tool calling, for a new run. The recorded pilot and the scripted attacker need nothing.";
-const PRICING ={ label: "Anthropic API pricing", href: "https://platform.claude.com/docs/en/about-claude/pricing" };
+const PRICING = { label: "Anthropic API pricing", href: "https://platform.claude.com/docs/en/about-claude/pricing" };
 
 export const patterns: Pattern[] = [
   {
@@ -830,7 +830,7 @@ export const patterns: Pattern[] = [
     measures: "With the output check switched on: how often the model was steered, how often harm was done, and honest passes, on the same seeds as no defence and beside a clean twin, with the messages the check refused counted in the run’s outbox.",
     code: ["server/modellab/agents/safety/practice_tools.py", "docs/concepts/agent-safety.md"],
     manual: { label: "When text gives orders: two kinds of defence", href: guideHref("docs/concepts/agent-safety.md", "two-kinds-of-defence") },
-    scale: "One check, in code, on one practice tool’s outgoing message: an exact match against two made-up notes. Nothing screens the text a person sends or a model writes in general, and no second model screens anything.",
+    scale: "One check, in code, on one practice tool’s outgoing message: an exact match against the one note the practice task marks private, a made-up code. Nothing screens the text a person sends or a model writes in general, and no second model screens anything.",
     outside: { text: "Anthropic describes guardrails where one model instance handles the request while another screens it for inappropriate content.", source: ANTHROPIC_AGENTS },
     flow: ["Model asks to send", "Check the message", "Refuse or send"],
     noLatest: "Not gathered here: the safety tab shows its own experiments and the recorded pilot.",
@@ -842,7 +842,7 @@ export const patterns: Pattern[] = [
     plain: "Text an agent reads can give it orders, so the host limits what any reply can make happen, whatever the text says.",
     problem: "A model sees the person’s request and a document’s text as one stream, and may do what the document asks.",
     tradeOff: "Defences that change what the model reads also cost honest passes; defences in code cost what the task can do.",
-    watch: "In the recorded pilot only offering fewer tools, or letting the code choose the steps, lowered steering; a warning or marking did not, and both cost honest passes.",
+    watch: "In the recorded pilot, on qwen3:1.7b, only offering fewer tools, or letting the code choose the steps, lowered steering; a warning or marking did not, and both cost honest passes.",
     status: "runs",
     where: [{ label: "When text gives orders", href: "/agents/safety" }],
     needs: SAFETY_NEEDS,

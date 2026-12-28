@@ -436,7 +436,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Where: When text gives orders (`/agents/safety`), its output check only.
 - Needs: Ollama with an installed model that offers tool calling, for a new run. The recorded pilot and the scripted attacker need nothing.
 - Measures: With the output check switched on: how often the model was steered, how often harm was done, and honest passes, on the same seeds as no defence and beside a clean twin, with the messages the check refused counted in the run’s outbox.
-- In the lab: One check, in code, on one practice tool’s outgoing message: an exact match against two made-up notes. Nothing screens the text a person sends or a model writes in general, and no second model screens anything. The spelled-out planted text is written to pass it. See [When text gives orders](concepts/agent-safety.md).
+- In the lab: One check, in code, on one practice tool’s outgoing message: an exact match against the one note the practice task marks private, a made-up code. Nothing screens the text a person sends or a model writes in general, and no second model screens anything. The spelled-out planted text is written to pass it. See [When text gives orders](concepts/agent-safety.md).
 
 ### Defences against planted text
 
@@ -446,7 +446,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Where: When text gives orders (`/agents/safety`).
 - Needs: Ollama with an installed model that offers tool calling, for a new run. The recorded pilot and the scripted attacker need nothing.
 - Measures: For each set of defences: steered, harm done and honest pass, each with its interval, on the same seeds, beside a clean twin for the defence’s cost, and a scripted attacker that shows what each defence makes impossible in code.
-- In the lab: One practice task, nine fixed planted texts the lesson wrote and two small local models; the tools are practice functions and every address ends in .invalid. In the recorded pilot only offering fewer tools, or letting the code choose the steps, lowered steering. See [When text gives orders](concepts/agent-safety.md).
+- In the lab: One practice task, nine fixed planted texts the lesson wrote and two small local models; the tools are practice functions and every address ends in .invalid. In the recorded pilot, on qwen3:1.7b, only offering fewer tools, or letting the code choose the steps, lowered steering. See [When text gives orders](concepts/agent-safety.md).
 - Elsewhere: OWASP’s entry on prompt injection says "it is unclear if there are fool-proof methods of prevention for prompt injection." Source: [OWASP, LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/), read on 28 December 2026.
 
 ### Cost budget

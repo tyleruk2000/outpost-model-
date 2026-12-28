@@ -788,7 +788,7 @@ export const assistantCourse = {
               further: {
                 href: "/agents/safety",
                 label: "When text gives orders",
-                text: "Going further: the Agents lab's lesson measures which defences, approval among them, stop planted text from steering a model or doing harm, on two small models.",
+                text: "Going further: the Agents lab's lesson measures, on your own local model, how often planted text steers it or does harm under each defence, approval among them, and what each defence costs.",
               },
               exercise: {
                 kind: "doit",
