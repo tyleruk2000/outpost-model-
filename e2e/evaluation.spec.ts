@@ -194,6 +194,16 @@ test("the Noise, Judge and Prompts steps by keyboard, within 390 px, with no hel
   expect(state.elsewhere).toEqual([]);
 });
 
+test("the Score step's link to the held-out check works by keyboard and lands the focus on it", async ({ page, baseURL }) => {
+  await fake(page, baseURL!);
+  await page.goto("/evaluation/score");
+  const link = page.getByRole("link", { name: "Go to the held-out check" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/evaluation\/prompts\?set=garden#ev-held-out$/);
+  await expect(page.getByRole("heading", { name: "Check once on the held-out cases" })).toBeFocused();
+});
+
 test("against the suite's own server: the garden set, its cases, a refused plan and the held-out check, then the set deleted from Storage", async ({ page, baseURL, request }) => {
   test.setTimeout(180_000);
   const origin = new URL(baseURL!).origin;

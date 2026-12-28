@@ -1500,6 +1500,31 @@ Each is one builder and one reviewer, shippable and testable alone.
    would change what the agents, wide-text and MCP specs see (they assert the local Ollama
    address is not answering), and a spec cannot change a running server's environment. The
    phase's browser tests therefore fake `/api/evaluation` from the fixture, as phase 4's do.
+
+   *Review of phase 5 (28 December 2026, a second agent).* Changed: (1) a case's identity
+   drops Unicode format characters (zero-width space, soft hyphen, byte-order mark) and reads
+   compatibility forms as plain (NFKC), so a question that reads the same on the page is the
+   same case; -0 is 0; and answers are normalised at 200 digits, since the default 28 rounded
+   two different 40-digit answers into one. (2) `tuning_elsewhere` counted only tuning cases of
+   sets kept now, so held-out cases copied into another set as tuning cases, scored there and
+   that set deleted (or the tuning case edited) read as never seen. `looks.json` now also keeps
+   `tuned`, the identities (hashes only) of every case a tuning run is started on, written
+   before the run starts (a record that cannot be written refuses the start); only the data
+   reset forgets it, and the page's sentence says "or was in a tuning run's plan in this lab".
+   (3) A judge run resumes only with the judge model's digest and each judge prompt's text as
+   they were (`evaluation_digest_changed`, `evaluation_judge_changed`); before, a resume
+   silently judged with another model or question. (4) The Score step links to the held-out
+   check (`/evaluation/prompts#ev-held-out`), which takes the focus on arrival. (5) The count
+   of prompt texts tried is beside the comparison, with "choosing one of them on these same
+   cases is itself tuning"; the power curve says what it assumes (your pair shares taken as
+   the truth, independent cases) and the meta-phrase "labelled as one" is gone; the coin runs
+   no longer claim to match. (6) The looks sentence names a reworded question as another case.
+   Checked and left: the paired power simulation agrees with the exact multinomial sum to
+   within 0.007 at 10 to 100 cases; the reset gate refuses while a look request is in flight;
+   Storage's evaluation row counts `looks.json`. A scripted Ollama for the end-to-end suite
+   could run in a second lab on a spare port, as `fleet-processes.mjs` `startMachineLab`
+   starts one with its own environment, with a small Node stand-in for `/api/tags` and the
+   streamed `/api/chat`; it is not small, so it is left for phase 6.
 6. **Real runs, evidence and guide** (needs the owner's Mac quiet, Ollama with both models,
    a lab on its own port and data folder). The worked example's runs on both models, the
    judge run with both judges, the repeatability check (each model, 10 calls asked twice),
