@@ -54,6 +54,11 @@ function whenMade(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 }
 
+/** File names as code, separated by commas. */
+function Names({ names }: { names: string[] }) {
+  return <>{names.map((name, index) => <span key={name}>{index ? ", " : ""}<code>{name}</code></span>)}</>;
+}
+
 /** Whether the export's two files still have the size and SHA-256 its report recorded, read back now. */
 function ReadBack({ id }: { id: string }) {
   const query = useQuery(exportReadBackQuery(id));
@@ -62,8 +67,8 @@ function ReadBack({ id }: { id: string }) {
   const { intact, changed, extra } = query.data;
   return <p className={intact ? undefined : "run-elsewhere__band"} role="status">
     {intact ? "Read back now: both files still have the size and SHA-256 recorded when they were written."
-      : <>Read back now: {changed.length ? <>{changed.map(name => <code key={name}>{name} </code>)}no longer {changed.length === 1 ? "has" : "have"} the recorded size and SHA-256. </> : null}
-        {extra.length ? <>The folder also holds {extra.map(name => <code key={name}>{name} </code>)}. </> : null}
+      : <>Read back now: {changed.length ? <><Names names={changed} /> no longer {changed.length === 1 ? "has" : "have"} the recorded size and SHA-256. </> : null}
+        {extra.length ? <>The folder also holds <Names names={extra} />. </> : null}
         This export can no longer be planned or deployed; make a new one.</>}
   </p>;
 }
@@ -106,7 +111,7 @@ function ExportCard({ report, rules }: { report: ExportReport; rules: Rules }) {
   const title = `${source.name ?? source.kind} ${source.id}${source.step === null ? "" : `, step ${source.step}`}`;
   return <li className="run-elsewhere__export">
     <h3>{title}</h3>
-    <p>Exported {whenMade(report.created_at)} for <code>{report.base.model_id}</code>, against the rules recorded on {report.rules.read}. Nothing was sent anywhere.</p>
+    <p>Exported {whenMade(report.created_at)} for <code>{report.base.model_id}</code>, against the rules recorded on {longDate(report.rules.read)}. Nothing was sent anywhere.</p>
     <TableScroll label={`Files of ${title}`}>
       <table className="data-table">
         <caption className="visually-hidden">Files of {title}</caption>
