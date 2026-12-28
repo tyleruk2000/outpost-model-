@@ -10,7 +10,7 @@ import { EdgeScreen } from "./EdgeScreen";
 import fixture from "./edgeFixture.json";
 import type { Bench, BenchSummary, EdgeOverview, EdgePlan } from "./edgeApi";
 import { ladder, median, ms } from "./edgeMath";
-import { longDate, recorded, recordedKey } from "./recordedEvidence";
+import { longDate, recorded, recordedKey, recordedLabel } from "./recordedEvidence";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -211,6 +211,24 @@ it("with no bench saved, opens the recorded example labelled with its machine, d
   // The bench's path as a flow, from the recorded record, one figure a box.
   expect(screen.getAllByText(/^The path 32-bit \(as trained\) took through the bench/).length).toBeGreaterThan(0);
   expectEveryControlExplained();
+});
+
+it("names each recorded run by its size: Small, with Tiny and Medium beside it for the size comparison", async () => {
+  mount({ "/api/edge/benches": { body: [] } });
+  const entry = recorded.benches[0]!;
+  const presets = entry.bench.runs.map(run => recorded.training.find(row => row.run_id === run.run_id)!.preset);
+  expect(presets).toEqual(["small", "tiny", "medium"]);
+  expect(recordedLabel(entry)).toMatch(/^Recorded example: Small with Tiny and Medium on the CPU \(/);
+  const heading = await screen.findByRole("heading", { name: new RegExp(`^Recorded on ${recorded.machine.label}`) });
+  expect(heading.closest("section")!).toHaveTextContent(
+    "from a Small GPT trained for 500 updates, a Tiny GPT trained for 500 updates and a Medium GPT trained for 500 updates on the built-in sample");
+  const runs = screen.getByRole("list", { name: "The runs this bench measured" });
+  expect(within(runs).getAllByRole("listitem").map(item => item.textContent?.split(":")[0])).toEqual(
+    ["Chosen run, the Small GPT", "Run 2, the Tiny GPT", "Run 3, the Medium GPT"]);
+  const table = screen.getByRole("table", { name: /^Size against quality, by run/ });
+  expect(within(table).getAllByRole("rowheader").map(cell => cell.textContent)).toEqual(
+    entry.bench.runs.map((run, index) => `${["Chosen run", "Run 2", "Run 3"][index]}, the ${["Small", "Tiny", "Medium"][index]} GPT (${run.run_id})`));
+  expect(screen.getByRole("img", { name: /^Scatter of each run's 32-bit file size/ })).toHaveTextContent(/Small GPT.*Tiny GPT.*Medium GPT/);
 });
 
 it("lists the recorded examples after the person's own benches and opens one when chosen", async () => {

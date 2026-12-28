@@ -846,8 +846,8 @@ networked session the owner allows; any that cannot be sourced is dropped.
      float32 step off). The bound at another thread count is now `THREAD_TOLERANCE`, 2^-23
      of the loss (every batch one or two steps off in the same direction; 2.4e-7 at 1.98),
      and `test_planted_export_faults_are_found_at_another_thread_count` plants faults the
-     check must find; what it still misses is in `quality.py`. The recorded example keeps
-     the bound its bench stated that day (9.5e-7), as the guide says.
+     check must find; what it still misses is in `quality.py`. The recorded example kept
+     the bound its bench stated that day (9.5e-7) until it was recorded again (below).
    - **The recorded examples.** `web/src/features/edge/edgeEvidence.json` is built into the
      screen. With no bench of the person's own the first recorded example opens, labelled
      with the machine, the date, Python and PyTorch, and the load ("The machine was busy"
@@ -871,7 +871,29 @@ networked session the owner allows; any that cannot be sourced is dropped.
      deprecation warning for the 8-bit compute variant beside the speed table.
    - **Not recorded:** a Medium GPT (the acceptance list above names Tiny, Small and
      Medium for the size comparison; the record has Tiny and Small only), and the
-     worked example followed on a person's own Small run.
+     worked example followed on a person's own Small run. (The Medium GPT was recorded
+     later that day: below.)
+   - **Recorded again under the new bound (28 December 2026, not yet reviewed by a second
+     agent).** The writer now trains Tiny, Small and Medium (`PRESETS`; `--presets
+     tiny,small` leaves Medium out) and benches Small on the CPU with Tiny and Medium beside
+     it (`cpu_runs`, Small first), then Small alone on MPS; a test checks both. Made on a
+     disposable lab on port 18675 with a scratch data folder, holding the model-runs lock.
+     One-minute load when it started 56.1 (12 cores; the rule was to wait above 60), during
+     training 42.6 to 82.1 (before and after each run), the CPU bench 41.32 to 43.96, the
+     MPS bench 37.79 to 42.58, the Ollama reply 73.69 before and after. Training took 131 s
+     (Tiny), 507 s (Small, on the CPU by Auto, under 1,000,000 parameters) and 254 s
+     (Medium, 6,085,152 parameters, which Auto puts on the graphics processor); the benches
+     179 s and 233 s. The evidence now states the bound the lab uses (`recorded_check.tolerance`
+     2.4e-7 at the Small GPT's loss, 1.2e-8 measured), and the guide's sentence about the
+     old bound is gone (`test_edge_evidence.py` checks both). The Tiny and Small GPTs' sizes,
+     losses and agreement came out as in the first record (the same seed and data); every
+     time changed, and 32-bit was ahead of F16 on later tokens a second where the first
+     record had F16 ahead, which the guide now says. On the shared windows Tiny 1.86863,
+     Small 1.97256, Medium 2.19146: each larger model's loss higher after 500 updates, the
+     Medium GPT's training loss 0.794 against 2.518 on validation. The screen names a
+     recorded bench's runs by size ("Chosen run, the Small GPT", the scatter's "Medium GPT")
+     and the picker's label reads "Small with Tiny and Medium". One run of each; nothing
+     here generalises.
 
 Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
 6. Phase 5 can be written without the network, with every outside claim kept off the page.

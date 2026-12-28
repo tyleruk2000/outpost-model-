@@ -221,19 +221,24 @@ With no bench of your own, the screen opens two benches recorded on the owner's 
 (macOS on Apple silicon, 12 processor cores, Python 3.15.2, PyTorch 2.15.0) through the
 lab's own routes by
 [record_edge_evidence.py](../../scripts/record_edge_evidence.py): a Small GPT (817,024
-parameters, vocabulary 57 tokens) and a Tiny GPT, each trained for 500 updates with the
-Train screen's defaults on the built-in sample with the character tokeniser, then benched
-at one thread with the lab's own settings (3 new processes and 5 warm replies a variant),
-once on the CPU and once on MPS. The figures are in
-[edgeEvidence.json](../../web/src/features/edge/edgeEvidence.json).
+parameters, vocabulary 57 tokens), a Tiny GPT and a Medium GPT, each trained for 500
+updates with the Train screen's defaults on the built-in sample with the character
+tokeniser, then benched at one thread with the lab's own settings (3 new processes and 5
+warm replies a variant): the Small GPT on the CPU with the Tiny and Medium GPTs beside it
+for the size comparison, and the Small GPT alone on MPS. The figures are in
+[edgeEvidence.json](../../web/src/features/edge/edgeEvidence.json). It was recorded a second time
+later that day, after the lab's bound on the 32-bit loss changed (below); the sizes,
+losses and agreement of the Tiny and Small GPTs came out as in the first record, and the times
+did not.
 
 **The machine was busy.** Other programs were running, and the one-minute load average
-stayed between 51.18 and 65.48 during the CPU bench and between 44.54 and 58.04 during the
+stayed between 41.32 and 43.96 during the CPU bench and between 37.79 and 42.58 during the
 MPS bench, on 12 cores. Every time below was taken under that load; none is this Mac's
 best, and the record does not say how much faster a quiet machine would be. Sizes, losses
-and agreement do not depend on the load. Read the speed figures as one busy morning's,
-not as a ranking of the variants: on this record 16-bit (F16) made more later tokens a
-second than 32-bit, which a second busy run need not repeat.
+and agreement do not depend on the load. Read the speed figures as one busy hour's,
+not as a ranking of the variants: on this record 32-bit made more later tokens a second
+than 16-bit (F16), the other way round from the first record that day, which is why one busy
+run says nothing about which variant is faster.
 
 Measured on the CPU, from the saved bench (medians of the raw rows, as the screen works
 them out):
@@ -248,15 +253,15 @@ them out):
 | 8-bit compute | 946,139 bytes | 1.98512 | 0.97644 | the same |
 
 For the 32-bit variant on the CPU, a start from nothing was mostly the new process: a
-median of 2,448 ms (1,981 to 3,871 over 3 processes) from just before the process started
+median of 2,155 ms (1,438 to 2,379 over 3 processes) from just before the process started
 to it saying it was ready, which is Python, PyTorch and the lab's code importing, against
-136 ms to build the model and make the first token in it, and 1.17 ms for a warm first
+37.4 ms to build the model and make the first token in it, and 1.17 ms for a warm first
 token. The later tokens are the 63 after the first of each 64-token warm reply, timed on
-the process's own wall clock: a median of 768 a second, from 163 to 1,709 over the 15 warm
-replies. On MPS the new process took a median of 1,713 ms, building and the first token
-546 ms, a warm first token 18.5 ms, and the later tokens a median of 36 a second (23 to 86
-over 15 replies). For this 817,024-parameter model, at one CPU thread, on this busy
-machine that morning, the graphics processor was slower; one bench of one small model
+the process's own wall clock: a median of 1,465 a second, from 498 to 1,544 over the 15
+warm replies. On MPS the new process took a median of 1,242 ms, building and the first
+token 296 ms, a warm first token 12.4 ms, and the later tokens a median of 62 a second (30
+to 72 over 15 replies). For this 817,024-parameter model, at one CPU thread, on this busy
+machine that day, the graphics processor was slower; one bench of one small model
 says nothing about larger models or a quiet machine. The 8-bit compute variant was not
 timed on MPS, since PyTorch's dynamic 8-bit layers run on the CPU only.
 
@@ -264,20 +269,24 @@ The 32-bit held-back loss, 1.98411, differs from the run's own recorded validati
 by 1.2e-8. The run trained at 6 threads (the lab's default on this Mac, half its cores)
 and the bench measures at 1, which adds the same numbers in another order. The loss is the
 mean of 20 batch losses, each a 32-bit float: 1.2e-8 is two of them one rounding step
-apart. The bench that day allowed four rounding steps of the loss (9.5e-7), and the
-recorded example shows that bound. The lab now allows one or two rounding steps on every
-batch (2.4e-7 at this loss): about 20 times the largest difference measured between
-thread counts, and small enough to find a fault such as one weight of the model set to 0
-in an MLP layer. A smaller fault, such as one weight of an attention layer set to 0, can
-move the loss by less and would not be found.
+apart. The bench allows one or two rounding steps on every batch (2.4e-7 at this loss),
+and the recorded example was made under that bound and shows it (2.4e-7). That is about 20
+times the largest difference measured between thread counts, and small enough to find a
+fault such as one weight of the model set to 0 in an MLP layer. A smaller fault, such as one weight of an attention layer
+set to 0, can move the loss by less and would not be found.
 
-After 500 updates the Tiny GPT's loss on the shared windows, 1.86863, was lower than the
-Small GPT's, 1.97256: after the same number of updates at these settings, the larger
-model's loss was higher, so a larger file did not buy a lower loss here. That is one pair of runs, not a rule.
+After 500 updates the three runs' losses on the same shared windows were the Tiny GPT's,
+1.86863 (107,840 parameters, a 433,800-byte 32-bit file), the Small GPT's, 1.97256
+(817,024 parameters, a 3,272,736-byte 32-bit file), and the Medium GPT's, 2.19146
+(6,085,152 parameters, a 24,347,512-byte 32-bit file). After the same number of updates at
+these settings each larger model's loss was higher, so a larger file did not buy a lower
+loss here. The Medium GPT's training loss at its last evaluation was 0.794 against a
+validation loss of 2.518: it fitted the sample's training text far better than text it had
+not seen. That is one set of runs on one small sample, not a rule.
 
-One reply from `qwen3:0.6b` in the local Ollama, timed the same morning (load 47.11
-before, 47.18 after), reported a load time of 1.67 s (Ollama did not list it as loaded
-before the reply), 64 tokens in 0.954 s, `parameter_size` 751.63M and
+One reply from `qwen3:0.6b` in the local Ollama, timed straight after the benches (load 73.69
+before, 73.69 after), reported a load time of 2.25 s (Ollama did not list it as loaded
+before the reply), 64 tokens in 0.852 s, `parameter_size` 751.63M and
 `quantization_level` Q4_K_M. Those are Ollama's own figures for one reply from another
 model, about 900 times the Small GPT's parameters, run by another program in another
 number format. They are not a speed comparison with the GPT's figures above, and there is

@@ -45,8 +45,21 @@ export function loadRange(entry: RecordedBenchEntry): { low: number; high: numbe
   return { low: Math.min(...values), high: Math.max(...values) };
 }
 
+/** "a", "a and b", "a, b and c". */
+export function inWords(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/** Each recorded run's size as the record names it ("Small"), or null for a run it does not name. */
+export function recordedSizes(entry: RecordedBenchEntry, evidence: EdgeEvidence = recorded): (string | null)[] {
+  return entry.bench.runs.map(run => {
+    const preset = evidence.training.find(row => row.run_id === run.run_id)?.preset;
+    return preset ? preset[0]!.toUpperCase() + preset.slice(1) : null;
+  });
+}
+
 export function recordedLabel(entry: RecordedBenchEntry, evidence: EdgeEvidence = recorded): string {
-  const runs = entry.bench.runs.map(run => evidence.training.find(row => row.run_id === run.run_id)?.preset ?? "a GPT");
-  const names = runs.map(name => name[0]!.toUpperCase() + name.slice(1));
-  return `Recorded example: ${names.join(" with ")} on the ${entry.device === "cpu" ? "CPU" : "MPS device"} (${evidence.machine.label}, ${longDate(evidence.recorded_on)})`;
+  const [first, ...others] = recordedSizes(entry, evidence).map(size => size ?? "a GPT");
+  const names = others.length ? `${first} with ${inWords(others)}` : first;
+  return `Recorded example: ${names} on the ${entry.device === "cpu" ? "CPU" : "MPS device"} (${evidence.machine.label}, ${longDate(evidence.recorded_on)})`;
 }
