@@ -216,28 +216,31 @@ class Reply:
     cache: KVCache | None
 
 
-def _sync(device: torch.device) -> None:
-    # MPS queues work and returns at once; waiting for it makes a clock reading true.
+def sync_device(device: torch.device) -> None:
+    """Wait for the device's queued work, so a clock read next covers it.
+
+    MPS queues work and returns at once; on the CPU there is nothing to wait for."""
     if device.type == "mps":
         torch.mps.synchronize()
 
 
-def _elapsed_ms(started: int) -> float:
+def elapsed_ms(started: int) -> float:
+    """Milliseconds since `started`, a reading of `time.perf_counter_ns()`."""
     return (time.perf_counter_ns() - started) / 1e6
 
 
-def _forward(model: GPT, ids: list[int], cache: KVCache | None) -> tuple[Tensor, float]:
+def timed_forward(model: GPT, ids: list[int], cache: KVCache | None) -> tuple[Tensor, float]:
     """Run `ids` through the model (filling `cache` if given): the last position's logits
     (V,) as float32 on the CPU, and the milliseconds from the call to those logits."""
     device = next(model.parameters()).device
     idx = torch.tensor([ids], device=device)  # (1, T)
-    _sync(device)
+    sync_device(device)
     started = time.perf_counter_ns()
     with torch.no_grad():
         logits, _ = model(idx) if cache is None else model(idx, cache=cache)  # (1, T, V)
     last = logits[0, -1].float().cpu()  # (V,)
-    _sync(device)
-    elapsed = _elapsed_ms(started)
+    sync_device(device)
+    elapsed = elapsed_ms(started)
     # On the CPU `last` is a view that keeps all T rows of `logits` alive; a copy of
     # its own (after the clock) lets them go, since every step's row is kept.
     return last.clone(), elapsed
@@ -292,13 +295,13 @@ def run_reply(
         # 1. The forward pass: the new positions only with the cache, the whole text without.
         cached = cache[0][0].shape[2] if cache else 0
         new = sequence[cached:]
-        logits, forward_ms = _forward(model, new, cache)
+        logits, forward_ms = timed_forward(model, new, cache)
 
         # 2. The pick: the lab's own sampler, as `generate` calls it.
         started = time.perf_counter_ns()
         probs = sampling.adjust(logits, temperature, top_k)  # (V,)
         drawn = sampling.sample(probs, generator)
-        pick_ms = _elapsed_ms(started)
+        pick_ms = elapsed_ms(started)
 
         token = feed[index] if feed is not None else drawn
         sequence.append(token)
@@ -511,15 +514,15 @@ def changed_prompt(model: GPT, prompt: list[int], *, position: int, replacement:
     changed[position] = replacement
 
     original_cache: KVCache = []
-    _forward(model, prompt, original_cache)  # (a)
+    timed_forward(model, prompt, original_cache)  # (a)
 
     repetitions_kept, gaps, difference = [], [], None
     for warmup in [True] + [False] * repetitions:
         load_before = load_average()
         rebuilt_cache: KVCache = []
-        rebuilt, rebuild_ms = _forward(model, changed, rebuilt_cache)  # (b)
+        rebuilt, rebuild_ms = timed_forward(model, changed, rebuilt_cache)  # (b)
         load_between = load_average()
-        reused, reuse_ms = _forward(model, changed[position:], keep_first(original_cache, position))  # (c)
+        reused, reuse_ms = timed_forward(model, changed[position:], keep_first(original_cache, position))  # (c)
         load_after = load_average()
         repetitions_kept += [
             {"way": "rebuild", "warmup": warmup, "forward_ms": rebuild_ms, "computed_positions": P,

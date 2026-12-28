@@ -56,8 +56,8 @@ from torch import Tensor
 
 from modellab.edge.host import load_average
 from modellab.inference.cache_lab import (
-    _elapsed_ms,
-    _sync,
+    elapsed_ms,
+    sync_device,
     machine,
     overlap_verdict,
     parted_at,
@@ -262,19 +262,19 @@ def write_together(model: GPT, prompts: list[list[int]], *, reply_lengths: list[
     logits_kept: list[list[Tensor]] = [[] for _ in range(B)]
     steps = []
     for index in range(steps_needed):
-        _sync(device)
+        sync_device(device)
         started = time.perf_counter_ns()
         with torch.no_grad():
             logits = batched_forward(model, idx, positions, key_mask, cache)  # (B, T, V)
         last = logits[:, -1].float().cpu()  # (B, V)
-        _sync(device)
-        forward_ms = _elapsed_ms(started)
+        sync_device(device)
+        forward_ms = elapsed_ms(started)
         # Own copies, after the clock: on the CPU `last` is a view of all T columns.
         rows = [last[row].clone() for row in range(B)]
 
         started = time.perf_counter_ns()
         picks = [sampling.sample(sampling.adjust(row_logits, 0.0, None), generator) for row_logits in rows]
-        pick_ms = _elapsed_ms(started)
+        pick_ms = elapsed_ms(started)
 
         steps.append({
             "index": index,

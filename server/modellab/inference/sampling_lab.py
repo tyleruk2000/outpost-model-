@@ -34,7 +34,7 @@ import torch
 from torch import Tensor
 
 from modellab.edge.host import load_average
-from modellab.inference.cache_lab import _elapsed_ms, _forward, machine, spread
+from modellab.inference.cache_lab import elapsed_ms, timed_forward, machine, spread
 from modellab.model import sampling
 from modellab.model.gpt import GPT, KVCache
 
@@ -216,11 +216,11 @@ def write_reply(model: GPT, ids: list[int], *, max_new_tokens: int, temperature:
     tokens, log_probabilities, forward_ms, pick_ms = [], [], 0.0, 0.0
     for _ in range(max_new_tokens):
         cached = cache[0][0].shape[2] if cache else 0
-        logits, elapsed = _forward(model, sequence[cached:], cache)  # (V,), float32 on the CPU
+        logits, elapsed = timed_forward(model, sequence[cached:], cache)  # (V,), float32 on the CPU
         forward_ms += elapsed
         started = time.perf_counter_ns()
         token = sampling.sample(apply(logits, temperature, top_k, top_p), generator)
-        pick_ms += _elapsed_ms(started)
+        pick_ms += elapsed_ms(started)
         # ln of the model's own probability for the token: softmax at temperature 1, no cuts.
         log_probabilities.append(float(torch.log_softmax(logits.double(), dim=-1)[token]))
         tokens.append(token)
