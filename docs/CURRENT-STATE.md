@@ -66,6 +66,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   held-back text ([the model tree](concepts/model-tree.md)). A tree can be deleted on its
   own, from the screen or from Storage. Which program runs which
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
+- **Inside a reply** (`/inference`, in Look closer). On a saved lab GPT, each section is
+  measured in a process of its own on the CPU at 1 or 4 threads or on MPS, with the load
+  average before and after and a time limit stated before Measure: the first and second step
+  with the key-value cache and without, a whole reply both ways with the gap between their
+  scores, the cache's bytes layer by layer, a changed prompt token (which stored keys and values
+  change, and rebuilding against reusing), static batching against one after another, one
+  next-token distribution under three settings (temperature, top-k and top-p, worked in the
+  browser), many seeds under up to four settings, and replies forced to a JSON shape by the
+  lesson's own grammar beside free ones. Records are kept until deleted on Storage. Section 9
+  can also ask an installed `qwen3:0.6b` or `qwen3:1.7b` the same record cards without and with
+  a schema in Ollama's `format`, only when pressed, kept until the lab stops. Measured on two
+  Small GPTs on the owner's Mac on 28 December 2026 under a load average of 13 to 16
+  ([inside a reply](concepts/inference-internals.md)).
 - **Speed, size and quality.** From any saved step of a lab GPT (the newest run first),
   `/edge` makes up to six variants (32-bit, F16, BF16, 8-bit and 4-bit storage, and
   PyTorch's deprecated 8-bit compute where this PyTorch has an engine for it), writes each

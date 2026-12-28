@@ -1312,6 +1312,53 @@ measured)**.
    dropped). Any sentence the measurements do not support is removed, including any in
    this design.
 
+   **As built (28 December 2026, not yet reviewed).** Built without the owner's runs (the
+   owner's `data/` is not touched) and without a quiet machine:
+   - **Section 9's Ollama row.** `inference/ollama_json.py` (`look`, `request_body`, `check`,
+     `tally`, `run_row`, `OllamaJsonRow`), routes `POST /ollama/look` and `POST /ollama/jobs`
+     (page-only, `hosts.require_page`), `GET /ollama/jobs/{id}`, `POST /ollama/jobs/{id}/stop`,
+     and `ollama` in `GET /setup` (tags, defaults, caps, the instruction, the latest job; Ollama
+     is not asked). Each card is sent twice through `AgentOllama.chat`, plain then with the
+     record's schema in `format`, `stream: false`, `think: false`, `options` seed (the card's
+     index), temperature and `num_predict` (64); the two bodies differ only in `format` (a test
+     holds it). **Decision:** the one user message carries an instruction naming the keys in
+     words before the card, both ways, because a chat model given only the card could not know
+     them without the schema; the page shows the message. **Decision:** both ways are counted by
+     the free replies' rule (`free_value`), so they are counted alike, with "the whole reply one
+     object" (`forced_value`) beside it; shaped and right as section 9's. The digest is read
+     before and after (a change refuses the row). Only the record shape is offered (the cards
+     are records). **Decision:** the row is kept in the server's memory until the lab stops, as
+     the edge lesson's Ollama reference, not saved: no deletion kind, and reset forgets it; a
+     page opened again follows `ollama.latest`. It holds `heavy_gpt_work` and refuses while a
+     section, a bench, a tree, the edge reference, the distillation teacher or student, an
+     evaluation run or other Ollama work runs; a section, a bench, a tree, the edge reference
+     and an evaluation run refuse while it runs. Stop takes effect after the reply being
+     written. Tests: `test_inference_ollama_json.py` against `fakes/ollama.py`; the fixture
+     gains `ollama` (look, look with neither tag, Ollama not running, a completed row, a model
+     that changed, a refused start), answered by the scripted stand-in; the screen's row
+     (`OllamaRow.tsx`) counts through `PassRate` (unit cases, of card); the end-to-end spec
+     asks it by keyboard with the lab's Ollama routes answered from the fixture.
+   - **Real runs.** Two Small GPTs (4 × 4 × 128, context 128) trained for 1,500 updates on the
+     built-in sample in a scratch copy of the lab, one with a character tokeniser (57 tokens),
+     one byte-pair (512); every section at its defaults at 1 thread on the CPU, section 3 also
+     at 4 threads and on MPS. The 1-minute load was 13.4 to 16.3 on 12 hardware threads at every
+     reading, above the design's "half the hardware threads", so the guide quotes no ratio
+     whose ranges overlap and says the load. Not measured: Medium, section 2 to 9 at 4 threads
+     and on MPS beyond section 3; those are still to be taken on a quiet machine. Records,
+     reduced to the summaries the guide quotes, in `server/tests/fixtures/inference/recorded.json`.
+     A trained run's worst gap was larger than the random models': 1.6e-5 cached against
+     uncached (largest score 7.25) and 3.5e-5 together against alone at a batch of 16, tokens
+     equal throughout, above the 1e-5 that the phase 1 and 2 tests assert on random models
+     (those tests are unchanged; the page shows the gap as measured).
+   - **The guide** `docs/concepts/inference-internals.md` (concept 33), from those records only,
+     with `server/tests/test_inference_guide.py` (every number in its prose is in the records or
+     worked out from them; the lead's sentences are rebuilt from them). Excerpt markers
+     `batched_forward`, `top_p`, `json_machine`, `allowed_set` and `mask`; `kv-cache.md` and
+     `sampling.md` link to it; the constrained-decoding Map card's manual is the guide.
+   - **Outside claims: none read** (no network in this run), so none is on the page or in the
+     guide: no sentence about what Ollama's `prompt_eval_cached_count` counts, how libraries
+     order the settings, the nucleus sampling paper, or what production servers do.
+
 ## Risks, and what a reviewer should press on
 
 - **`batched.py` drifting from `gpt.py`.** Press on whether the equality tests cover every

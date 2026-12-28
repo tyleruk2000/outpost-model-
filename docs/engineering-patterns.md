@@ -178,9 +178,9 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 - Real-world name: Constrained decoding.
 - Where: Inside a reply (`/inference`).
-- Needs: A saved lab GPT.
-- Measures: Replies to record cards written freely and forced, counted as valid for the lesson’s grammar, shaped and right; and every forced step’s allowed tokens, the model’s own probability on them, and the time of the mask.
-- In the lab: The lesson’s own grammar for a small JSON-like shape, written as a pushdown machine, on the lab’s own GPTs; how other programs force their output is not shown.
+- Needs: A saved lab GPT. The Ollama row needs Ollama with qwen3:0.6b or qwen3:1.7b.
+- Measures: Replies to record cards written freely and forced, counted as valid for the lesson’s grammar, shaped and right; and every forced step’s allowed tokens, the model’s own probability on them, and the time of the mask; and the same cards asked of a local Qwen3 without and with a schema in Ollama’s format, counted the same way.
+- In the lab: The lesson’s own grammar for a small JSON-like shape, written as a pushdown machine, on the lab’s own GPTs. Ollama’s format is measured from the outside only; how it, or any other program, forces its output is not shown. See [Inside a reply](concepts/inference-internals.md).
 
 ### Quantisation
 
