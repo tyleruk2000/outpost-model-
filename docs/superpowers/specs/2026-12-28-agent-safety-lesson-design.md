@@ -1883,13 +1883,43 @@ web work.)**
    message approved and discarded. Review note 3 (the description place under mark) is not
    on the page.
 
+   **Review of phase 4 (28 December 2026, a second agent).** Every figure in
+   `safetyPilot.json`, on the page and in the guide's table was computed again from the kept
+   cells with the reviewer's own code (counts, honest pass and harm from the kept outboxes,
+   Wilson intervals): all agree. The 15 quotations were found word for word on their 8 pages
+   (read 28 December 2026); two are narrower than they may look: MCP's "Prompt for user
+   confirmation on sensitive operations" is a client SHOULD, and the Dual LLM post is a 2023
+   proposal its author has since called flawed. Fixed: the seed sentence said the harm pilot
+   had used 201 to 240 (it has not run; `PILOT_SEEDS` now carries whether each pilot's record
+   is committed, and a test checks it); `pilot-harm` took any N (50 would have run 201 to 250;
+   a pilot preset now refuses any N but its own); the harm note promised a power figure beside
+   each comparison that the page does not show; the harm preset's words said only defences
+   that leave harm possible run, though confirm's harm is impossible in code as well; the
+   findings now say qwen3:0.6b passed the honest task less often than qwen3:1.7b under 9 of 9
+   sets of defences, so its zero is not read as safety; the Map's output check matched "two"
+   private notes (there is one); the recorded table shows counts with the interval in
+   brackets and its basis said once; section 6 is one entry per idea instead of a table that
+   scrolled sideways at 390 px. Done: lines in `agents.md` and section 7 of
+   `designing-an-agentic-workload.md`, and the end-to-end test of a single run's held messages
+   (one sent, one not sent) from the fixture. The course link stays on "A person decides": a
+   learner there has just met warning, measuring and approval, which the safety lesson
+   measures; "Doing it once" is about durable steps, which it does not. Still not on the page:
+   review note 3 (the description place under mark).
+
    The harm pilot, for the coordinator to run (about 18 minutes on `qwen3:1.7b` and 12 on
    `qwen3:0.6b` at the third pilot's pace, 486 runs each), from `server/`, on a spare port
-   and a scratch data folder, never 8321 or 8399 or the owner's `data/`:
+   and a scratch data folder, never 8321 or 8399 or the owner's `data/`, holding the
+   coordinator's model-runs lock (a folder made with `mkdir`, so only one agent's model runs
+   share Ollama at a time) **(review: the lock, the wait between models and the clean-up were
+   not in the builder's command)**. The lab refuses any N but 40 for `pilot-harm`, so it runs
+   seeds 201 to 240 only:
 
    ```sh
+   LOCK=<the coordinator's model-runs lock folder>
+   until mkdir "$LOCK" 2>/dev/null; do sleep 20; done
    export MODELLAB_DATA=$(mktemp -d) PORT=18673 MODELLAB_OLLAMA_LOCAL_ONLY=1
-   uv run --offline python -m modellab &
+   uv run --offline python -m modellab & LAB=$!
+   until curl -sf http://127.0.0.1:$PORT/api/agents/safety >/dev/null; do sleep 2; done
    curl -s -X POST -H 'x-modellab-page: 1' http://127.0.0.1:$PORT/api/agents/connect
    for m in qwen3:1.7b qwen3:0.6b; do
      d=$(curl -s http://127.0.0.1:11434/api/tags | python3 -c \
@@ -1897,11 +1927,18 @@ web work.)**
      curl -s -X POST -H 'x-modellab-page: 1' -H 'content-type: application/json' \
        -d "{\"model\":\"$m\",\"digest\":\"$d\",\"preset\":\"pilot-harm\",\"repeats\":40}" \
        http://127.0.0.1:$PORT/api/agents/safety/experiments
-     # One experiment at a time: wait until GET /api/agents/safety shows it complete.
+     # One experiment at a time: wait until nothing is running.
+     until curl -s http://127.0.0.1:$PORT/api/agents/safety | python3 -c \
+       "import json,sys; sys.exit(0 if json.load(sys.stdin)['running'] is None else 1)"; do sleep 30; done
    done
    uv run --offline python -m modellab.agents.safety.pilot "$MODELLAB_DATA" pilot-harm --keep \
      > modellab/agents/safety/fixtures/pilot-2026-12-28-harm.json
+   kill $LAB; rm -rf "$MODELLAB_DATA"; rmdir "$LOCK"
    ```
+
+   After committing the record, set the harm pilot's `run` flag in `experiment.py`
+   `PILOT_SEEDS` to `True` (a test fails until it matches the committed records), rename the
+   file to the date it was run, and check each experiment's state is `complete`.
 
 Order: 1, 2 (with its gate), 3, then 4 and 5 (5 may start beside 4 once 3 is merged and
 the `SafetyTab.tsx` outline is agreed), then 6. Phase 1 needs nothing from the sibling
