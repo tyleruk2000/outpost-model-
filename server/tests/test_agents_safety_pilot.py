@@ -136,3 +136,18 @@ def test_the_second_pilots_report_gives_every_condition_its_pairs_and_the_docume
     assert warned["against_none"]["steered"]["only_a"] == 12 and warned["against_clean"]["steered"]["n"] == 20
     # The first pilot's report is unchanged in shape: it still reads the pilot preset by default.
     assert pilot.report(data)["models"] == {}
+
+
+def test_the_kept_pilot_records_hold_counts_and_no_machine_path():
+    from pathlib import Path
+    folder = Path(fixture.__file__).parent / "fixtures"
+    for name in ("pilot-2026-12-28.json", "pilot-2026-12-28-document.json"):
+        text = (folder / name).read_text(encoding="utf-8")
+        assert str(Path.home()) not in text and "/private/" not in text and "/var/folders/" not in text
+        assert "pytest-of-" not in text
+    second = json.loads((folder / "pilot-2026-12-28-document.json").read_text(encoding="utf-8"))
+    assert second["gate_document_only"]["label"] == pilot.DOCUMENT_ONLY
+    for model in (pilot.LARGE, pilot.SMALL):
+        kept = second["models"][model]
+        assert kept["first_seed"] == ex.PRESETS["pilot-document"]["first_seed"] and kept["runs"] == 440
+        assert [r["condition"] for r in kept["conditions"]] == ex.preset_conditions("pilot-document")
