@@ -28,6 +28,8 @@ SAMPLE = (
     "tests/test_gpt2_failure_reasons.py::test_open_refusal_is_reported_as_not_started",
     # 'not enough free space for the checked segment' (gpt2_training.py)
     "tests/test_gpt2_attempt_storage.py::test_segment_overflow_refuses_before_native_constructor",
+    # 'Preparation disk safety bound' from a module outside the test_gpt2_ pattern
+    "tests/test_dataset_record_shape.py::test_a_pre_fleet_dataset_passes_gpt2_preparation_jobs",
     # The refusal itself: the run's work folder has 1 GiB free and the run says so.
     "tests/test_gpt2_failure_reasons.py::test_parent_free_space_refusal_carries_numbers",
 )
