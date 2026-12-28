@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { LineChart } from "./LineChart";
+import { DENSE_DOT_RADIUS, DOT_RADIUS, dotRadius, LineChart } from "./LineChart";
 
 const training = { name: "Training loss", points: [1, 2, 3, 4, 5].map((x) => ({ x, y: 4.6 - x * 0.3 })) };
 const validation = { name: "Validation loss", points: [{ x: 2, y: 4.1 }, { x: 4, y: 3.6 }], dots: true };
@@ -20,6 +20,18 @@ describe("LineChart", () => {
   it("draws dots large enough to find among a few points", () => {
     const { container } = render(<LineChart series={[{ name: "Tokens", points: [{ x: 1, y: 2 }, { x: 2, y: 3 }], dots: true }]} xLabel="Batch" yLabel="Tokens" />);
     for (const dot of container.querySelectorAll("circle.chart__dot")) expect(Number(dot.getAttribute("r"))).toBeGreaterThanOrEqual(4);
+  });
+  it("keeps the small dot where a series' points are close, so a long curve does not smear", () => {
+    // Review of lab-asr.3 phase 6: Train's measured batch loss draws a dot at each of hundreds of steps.
+    expect(dotRadius(400, 900)).toBe(DENSE_DOT_RADIUS);
+    expect(dotRadius(60, 300)).toBe(DENSE_DOT_RADIUS);
+    expect(dotRadius(5, 300)).toBe(DOT_RADIUS);
+    expect(dotRadius(1, 40)).toBe(DOT_RADIUS);
+    const points = Array.from({ length: 300 }, (_, index) => ({ x: index, y: Math.sin(index) }));
+    const { container } = render(<LineChart series={[{ name: "Loss", points, dots: true }]} xLabel="Step" yLabel="Loss" />);
+    const dots = container.querySelectorAll("circle.chart__dot");
+    expect(dots.length).toBeGreaterThan(0);
+    for (const dot of dots) expect(Number(dot.getAttribute("r"))).toBe(DENSE_DOT_RADIUS);
   });
   it("draws two dots at the same step without a key clash", () => {
     // A run's last hardware sample can share its step with the one before it.

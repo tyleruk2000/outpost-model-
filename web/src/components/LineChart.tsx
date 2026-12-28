@@ -82,9 +82,19 @@ export interface LineChartProps {
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
-/** A dot's radius. At 2.5, less the outline that sets it off the panel, a chart of a few
-    repetitions (Inside a reply's batch sizes, 28 December 2026) showed dots hard to find. */
+/** A dot's radius where a series' points are far apart. At 2.5, less the outline that sets it
+    off the panel, a chart of a few repetitions (Inside a reply's batch sizes, 28 December 2026)
+    showed dots hard to find. */
 export const DOT_RADIUS = 4;
+/** A dot's radius where they are close: a loss curve's hundreds of dots at 4 would run together. */
+export const DENSE_DOT_RADIUS = 2.5;
+/**
+ * The radius for a series of `count` drawn points across `plotWidth` pixels: the large dot only
+ * where the points are on average at least four of its radii apart.
+ */
+export function dotRadius(count: number, plotWidth: number): number {
+  return count <= 1 || plotWidth / (count - 1) >= 4 * DOT_RADIUS ? DOT_RADIUS : DENSE_DOT_RADIUS;
+}
 /** The height of one line of a label in the gutter, in pixels: the least distance between two labels. */
 const ASIDE_SPACING = 12;
 /**
@@ -439,7 +449,7 @@ export function LineChart({
                         className="chart__dot"
                         cx={toX(point.x).toFixed(1)}
                         cy={toY(point.y).toFixed(1)}
-                        r={DOT_RADIUS}
+                        r={dotRadius(one.points.length, plotWidth)}
                         style={{ fill: colourOf(one, index) }}
                       />
                     ))
