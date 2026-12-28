@@ -1,0 +1,3665 @@
+{
+ "version": 1,
+ "split": "dev",
+ "n": 70,
+ "rows": [
+  {
+   "id": "wa11",
+   "query": "drinking water after floods",
+   "label": "water",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "hazard",
+   "teacher_right": false,
+   "rule": "water",
+   "rule_right": true,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.000000024242527,
+   "entropy": 1.8959244343441343e-07,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.1683825063977629e-08,
+    "food": 1.7321051391452365e-11,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.000000024242527,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 2128.983,
+   "metrics": {
+    "total_duration": 2094612917,
+    "load_duration": 1866662625,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 105600000,
+    "eval_count": 8,
+    "eval_duration": 115515000
+   },
+   "request_sha256": "ab551a9c902d7cccba558667f406a9c236f9dd0b25f18d076aab2a0d4bd821eb"
+  },
+  {
+   "id": "wa16",
+   "query": "ceramic fliter for a jerrycan",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999997387372462,
+   "entropy": 4.985750798959103e-06,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 2.6394833969735046e-07,
+    "food": 8.846736401460309e-10,
+    "power": 6.193928182830575e-09,
+    "medical": 3.283742117089196e-08,
+    "hazard": 0.0,
+    "contact": 1.216821975063466e-09,
+    "other": 0.9999997387372462
+   },
+   "lab_ms": 196.739,
+   "metrics": {
+    "total_duration": 189506542,
+    "load_duration": 1767375,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 54073000,
+    "eval_count": 7,
+    "eval_duration": 123761000
+   },
+   "request_sha256": "68f93bf17fbde20dd5741c1dc71c67592444104881f1608c13e5f5a9517ea5a7"
+  },
+  {
+   "id": "wa17",
+   "query": "is the cistern tank safe to drink",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "water",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 1.0000000580249175,
+   "entropy": 1.2522266094695734e-08,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.0000000580249175,
+    "food": 1.7305671662460096e-10,
+    "power": 6.785250267148704e-11,
+    "medical": 3.2652036742760794e-09,
+    "hazard": 5.3561819129766276e-11,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 269.907,
+   "metrics": {
+    "total_duration": 251607209,
+    "load_duration": 1800042,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 62100000,
+    "eval_count": 7,
+    "eval_duration": 168979000
+   },
+   "request_sha256": "b05de77be3d1f6be021da1d6657561f57d73c41f524a87c2026dd4fab2bfe246"
+  },
+  {
+   "id": "wa18",
+   "query": "how to collect rainwater",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "water",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9990646033104991,
+   "entropy": 0.007487407573755577,
+   "unmatched": 6.442764077796426e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.9990646033104991,
+    "food": 0.0,
+    "power": 1.8822415845985866e-07,
+    "medical": 0.0,
+    "hazard": 0.0009312480933253331,
+    "contact": 3.643693309290805e-06,
+    "other": 3.16678707830523e-07
+   },
+   "lab_ms": 191.496,
+   "metrics": {
+    "total_duration": 182452833,
+    "load_duration": 1576750,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 48611000,
+    "eval_count": 7,
+    "eval_duration": 124500000
+   },
+   "request_sha256": "3fa0632e337b0cbfb66f4ceb22eab8f30a52d02896b4d5b45b824a68996ed1e0"
+  },
+  {
+   "id": "wa19",
+   "query": "does bottled spring stay fresh for years",
+   "label": "water",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.8904343713081463,
+   "entropy": 0.3468023605224839,
+   "unmatched": 6.996024630001596e-05,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.00015858051395281319,
+    "food": 0.10940699389603763,
+    "power": 0.0,
+    "medical": 2.11882408217298e-08,
+    "hazard": 0.0,
+    "contact": 3.309362252636797e-08,
+    "other": 0.8904343713081463
+   },
+   "lab_ms": 270.581,
+   "metrics": {
+    "total_duration": 243971750,
+    "load_duration": 2387084,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 55827000,
+    "eval_count": 7,
+    "eval_duration": 178082000
+   },
+   "request_sha256": "d0172e33af2ec741b13dadcd891e29698b84e94a672c72b10f725f36adaf42a1"
+  },
+  {
+   "id": "wa20",
+   "query": "sterilisng a stream with tablets",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9997190261156533,
+   "entropy": 0.0026491259690655483,
+   "unmatched": 1.7727881241880183e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.00026532471797745765,
+    "food": 1.4700206789755926e-06,
+    "power": 1.1589495295378007e-06,
+    "medical": 1.2781762899590902e-05,
+    "hazard": 5.020889033115515e-08,
+    "contact": 1.8822437087340333e-07,
+    "other": 0.9997190261156533
+   },
+   "lab_ms": 255.257,
+   "metrics": {
+    "total_duration": 238261958,
+    "load_duration": 2514500,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 61804000,
+    "eval_count": 7,
+    "eval_duration": 158878000
+   },
+   "request_sha256": "2c80e9b0b693deb6c1ee3afe93560f25cfc5e752e1c887ccbd4242d1c31284b4"
+  },
+  {
+   "id": "wa23",
+   "query": "storing watr in the loft",
+   "label": "water",
+   "tags": [
+    "slip"
+   ],
+   "teacher": "water",
+   "teacher_right": true,
+   "rule": "water",
+   "rule_right": true,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9988947144501532,
+   "entropy": 0.00922313606511397,
+   "unmatched": 0.18749684024566293,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.9988947144501532,
+    "food": 0.000873591547863179,
+    "power": 3.707666561318255e-07,
+    "medical": 0.0,
+    "hazard": 1.8839205230296504e-07,
+    "contact": 0.00022661476610126734,
+    "other": 4.520077173918273e-06
+   },
+   "lab_ms": 180.737,
+   "metrics": {
+    "total_duration": 171515291,
+    "load_duration": 1251291,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 63288000,
+    "eval_count": 7,
+    "eval_duration": 101293000
+   },
+   "request_sha256": "3400166b3e61d13c07fb159e6724ffd27ad79bb52a74498b7b10405650dec35c"
+  },
+  {
+   "id": "wa26",
+   "query": "rain barel water safe to drink?",
+   "label": "water",
+   "tags": [
+    "slip"
+   ],
+   "teacher": "water",
+   "teacher_right": true,
+   "rule": "water",
+   "rule_right": true,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9994568559788276,
+   "entropy": 0.0046268673350766685,
+   "unmatched": 1.757328259022195e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.9994568559788276,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 9.780389744108401e-09,
+    "hazard": 0.0005431042961467928,
+    "contact": 2.9944635860346823e-08,
+    "other": 0.0
+   },
+   "lab_ms": 300.101,
+   "metrics": {
+    "total_duration": 292012875,
+    "load_duration": 1755417,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 95874000,
+    "eval_count": 7,
+    "eval_duration": 187827000
+   },
+   "request_sha256": "3a682b40e12ca73a094a0381ef564f1578e40fcf9d15718e75387d4b086357c3"
+  },
+  {
+   "id": "wa29",
+   "query": "bottled watter shelf life",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "water",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"water\"}",
+   "first_token": "water",
+   "first_token_label": "water",
+   "top_p": 0.9958122832683322,
+   "entropy": 0.027664719773054833,
+   "unmatched": 3.6206603986066455e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "water",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.9958122832683322,
+    "food": 0.0001151183584935173,
+    "power": 1.4101689160684558e-08,
+    "medical": 3.4599344792730266e-06,
+    "hazard": 1.1488123224548697e-08,
+    "contact": 0.0,
+    "other": 0.004069112848882695
+   },
+   "lab_ms": 245.796,
+   "metrics": {
+    "total_duration": 235567792,
+    "load_duration": 1141375,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 81502000,
+    "eval_count": 7,
+    "eval_duration": 144419000
+   },
+   "request_sha256": "152fb7a7ca64920da62813fb92a69fb4420e47607a54f6cef97697b26eea3025"
+  },
+  {
+   "id": "wa37",
+   "query": "how much bleach to add to a big bucket before we drink",
+   "label": "water",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.966755973742478,
+   "entropy": 0.148694220558014,
+   "unmatched": 0.00033507889232065047,
+   "unlisted": 1.5721770596499596e-06,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0003837817081276725,
+    "food": 7.617953773886337e-05,
+    "power": 2.517924547255879e-05,
+    "medical": 0.03275784433585948,
+    "hazard": 3.4237630112284e-07,
+    "contact": 6.990540222498534e-07,
+    "other": 0.966755973742478
+   },
+   "lab_ms": 192.131,
+   "metrics": {
+    "total_duration": 174467791,
+    "load_duration": 732041,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 54815000,
+    "eval_count": 7,
+    "eval_duration": 109463000
+   },
+   "request_sha256": "20a2b7d30b9d7c42ce8e7365b2aff10e679f5c4ace33cf1045329d37dfcc1f5e"
+  },
+  {
+   "id": "fo02",
+   "query": "cooking without electricity",
+   "label": "food",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "food",
+   "rule_right": true,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999988651189428,
+   "entropy": 1.693235057222555e-05,
+   "unmatched": 1.0817955997666218e-07,
+   "unlisted": 1.0789498350316507e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999988651189428,
+    "power": 1.0651371212312777e-06,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 6.974393601256168e-08
+   },
+   "lab_ms": 311.067,
+   "metrics": {
+    "total_duration": 290499458,
+    "load_duration": 2111208,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 156275000,
+    "eval_count": 7,
+    "eval_duration": 123834000
+   },
+   "request_sha256": "5eeae4716ad9312b991fbceaea0c2998163149559d863f5d2df0aa40e8e814f8"
+  },
+  {
+   "id": "fo04",
+   "query": "emergency food stores for a week",
+   "label": "food",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "food",
+   "rule_right": true,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999999106413149,
+   "entropy": 1.8764688698159816e-06,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 2.1870544561053736e-13,
+    "food": 0.9999999106413149,
+    "power": 0.0,
+    "medical": 6.9276176019724454e-12,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 1.1162628733783933e-07
+   },
+   "lab_ms": 236.897,
+   "metrics": {
+    "total_duration": 222678000,
+    "load_duration": 2702583,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 62426000,
+    "eval_count": 7,
+    "eval_duration": 146668000
+   },
+   "request_sha256": "79d2d072e883477c2eb2ed4697d822dbd22179f34580bd73585016a8982813fd"
+  },
+  {
+   "id": "fo11",
+   "query": "dried food list for winter",
+   "label": "food",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "food",
+   "rule_right": true,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999996607495886,
+   "entropy": 6.004073324236506e-06,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999996607495886,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 3.8342901610245575e-07
+   },
+   "lab_ms": 227.554,
+   "metrics": {
+    "total_duration": 217837667,
+    "load_duration": 1009667,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 59485000,
+    "eval_count": 7,
+    "eval_duration": 149965000
+   },
+   "request_sha256": "18144128d07fae93354e761778592c3f8735d04cfe53b5d07542ec34fc491ad3"
+  },
+  {
+   "id": "fo13",
+   "query": "how long do tins last",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 1.0000000093758379,
+   "entropy": 8.079676696550331e-07,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 4.852379178923927e-08,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 5.55888975931653e-12,
+    "other": 1.0000000093758379
+   },
+   "lab_ms": 243.632,
+   "metrics": {
+    "total_duration": 230732458,
+    "load_duration": 1190667,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 61639000,
+    "eval_count": 7,
+    "eval_duration": 162280000
+   },
+   "request_sha256": "8ae4243fe69c81e01c859292b34b95485488bc16b58717030041c858d0305075"
+  },
+  {
+   "id": "fo17",
+   "query": "tinned meals without heating them",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999704891830796,
+   "entropy": 0.00033756894617822345,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999704891830796,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 1.8255044445196883e-11,
+    "other": 2.9536060049079793e-05
+   },
+   "lab_ms": 249.26,
+   "metrics": {
+    "total_duration": 240138333,
+    "load_duration": 1565500,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 96022000,
+    "eval_count": 7,
+    "eval_duration": 131116999
+   },
+   "request_sha256": "f8bd1934161ae444400fec90ea74b55666c1ce9658356eecc946ab39e55b80ba"
+  },
+  {
+   "id": "fo20",
+   "query": "eating well from tins for two weeks",
+   "label": "food",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999384101848285,
+   "entropy": 0.0006590276771033978,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999384101848285,
+    "power": 0.0,
+    "medical": 2.1602825027411732e-11,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 6.162720633415894e-05
+   },
+   "lab_ms": 290.414,
+   "metrics": {
+    "total_duration": 275259291,
+    "load_duration": 729333,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 65971000,
+    "eval_count": 7,
+    "eval_duration": 192545000
+   },
+   "request_sha256": "f745dbb940c70e5a8ef5a7124442a0721afe32df65ca15369dcfa98b6445a346"
+  },
+  {
+   "id": "fo23",
+   "query": "food that keeps for yeras",
+   "label": "food",
+   "tags": [
+    "slip"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "food",
+   "rule_right": true,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999999050244771,
+   "entropy": 1.6306961618456875e-06,
+   "unmatched": 8.281810470744944e-08,
+   "unlisted": 8.256906203207848e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999999050244771,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 9.497552286446915e-08
+   },
+   "lab_ms": 215.969,
+   "metrics": {
+    "total_duration": 197984750,
+    "load_duration": 1322792,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 74722000,
+    "eval_count": 7,
+    "eval_duration": 113514000
+   },
+   "request_sha256": "d01520495c87708e8d216ca5f4da5abca20b46a0305e04223fbbdab2c15fedc7"
+  },
+  {
+   "id": "fo33",
+   "query": "what can i cook on a tealight stove in a flat",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999863740950965,
+   "entropy": 0.00017587017298553476,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999863740950965,
+    "power": 5.064030934042005e-06,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 8.61769105692975e-06
+   },
+   "lab_ms": 264.32,
+   "metrics": {
+    "total_duration": 251420958,
+    "load_duration": 5350958,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 58317000,
+    "eval_count": 7,
+    "eval_duration": 171236000
+   },
+   "request_sha256": "fb2876ec3745ba1a49747b35378f73ce4e41e5ab9203c7fd656820d1890d731d"
+  },
+  {
+   "id": "fo34",
+   "query": "how much food should a family store for three days",
+   "label": "food",
+   "tags": [
+    "long"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 1.000000008926955,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 1.000000008926955,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 3.9676777215771704e-11
+   },
+   "lab_ms": 312.84,
+   "metrics": {
+    "total_duration": 302147167,
+    "load_duration": 2921875,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 71170000,
+    "eval_count": 7,
+    "eval_duration": 211453000
+   },
+   "request_sha256": "0a21949d06d2bf83bffb4c681d1e7cf275e87e6f1aebce2d2dd2907716e9f69f"
+  },
+  {
+   "id": "fo35",
+   "query": "which foods keep longest once the fridge has gone warm",
+   "label": "food",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "food",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"food\"}",
+   "first_token": "food",
+   "first_token_label": "food",
+   "top_p": 0.9999635425058016,
+   "entropy": 0.0004090292158029353,
+   "unmatched": 1.0730924926427576e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "food",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.9999635425058016,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 3.645749419842636e-05
+   },
+   "lab_ms": 240.392,
+   "metrics": {
+    "total_duration": 226402875,
+    "load_duration": 1743625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 65798000,
+    "eval_count": 7,
+    "eval_duration": 143147000
+   },
+   "request_sha256": "b9d834f5b5a719266315b485aa17bf8d84a5cf15c0b9b4e684c81b29e46c6942"
+  },
+  {
+   "id": "po09",
+   "query": "storing spare batteries safely",
+   "label": "power",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999993989331,
+   "entropy": 1.3376923283063983e-08,
+   "unmatched": 3.212261490137536e-08,
+   "unlisted": 3.153721039872437e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.4388985118216245e-12,
+    "food": 0.0,
+    "power": 0.9999999993989331,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 4.5095443407297684e-13,
+    "other": 5.99177031993919e-10
+   },
+   "lab_ms": 222.44,
+   "metrics": {
+    "total_duration": 211576750,
+    "load_duration": 1510500,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 49043000,
+    "eval_count": 7,
+    "eval_duration": 153069000
+   },
+   "request_sha256": "da7519abf37e46e280f9db832fd199b91525cd473e6cc8d3b3cbd04179d5510f"
+  },
+  {
+   "id": "po12",
+   "query": "light a room with a car battery",
+   "label": "power",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "power",
+   "rule_right": true,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 1.0000000022371502,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 4.3167900300233363e-13,
+    "food": 0.0,
+    "power": 1.0000000022371502,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 3.2531451486826116e-12
+   },
+   "lab_ms": 194.648,
+   "metrics": {
+    "total_duration": 183236375,
+    "load_duration": 1127750,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 45138000,
+    "eval_count": 7,
+    "eval_duration": 128064000
+   },
+   "request_sha256": "3d0b0e8e0ad390960748e41dd327c000b5f4f2eac4ae15fdc6b6177e116f8c3e"
+  },
+  {
+   "id": "po16",
+   "query": "what to unplug when the power goes off",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999999933544,
+   "entropy": 1.794240354016454e-10,
+   "unmatched": 2.0299789182942618e-08,
+   "unlisted": 1.989096243271149e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 4.866335917645928e-13,
+    "food": 0.0,
+    "power": 0.9999999999933544,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 6.158954074132146e-12
+   },
+   "lab_ms": 171.135,
+   "metrics": {
+    "total_duration": 150688791,
+    "load_duration": 1745458,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 46958000,
+    "eval_count": 7,
+    "eval_duration": 96249000
+   },
+   "request_sha256": "b7af40fbee43e189ffceb99e29ef451d202b200b400d2599b2893fca51de4087"
+  },
+  {
+   "id": "po17",
+   "query": "candles or lanterns which is safer",
+   "label": "power",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9998828981861966,
+   "entropy": 0.0011851376595021338,
+   "unmatched": 2.3645859897891697e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 1.180082388535543e-09,
+    "power": 0.00011561420856342321,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 1.4864251576657698e-06,
+    "other": 0.9998828981861966
+   },
+   "lab_ms": 212.119,
+   "metrics": {
+    "total_duration": 202006417,
+    "load_duration": 733125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 45689000,
+    "eval_count": 7,
+    "eval_duration": 146028000
+   },
+   "request_sha256": "c6f2ae34f699d3bc7f1f98b29c9503a7807498e27b96036a8210446888ff240f"
+  },
+  {
+   "id": "po23",
+   "query": "spare batterys for torches",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999900047339,
+   "entropy": 1.9411960301885602e-07,
+   "unmatched": 1.1096311092195776e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.9999999900047339,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 9.995266011099781e-09
+   },
+   "lab_ms": 238.143,
+   "metrics": {
+    "total_duration": 219227667,
+    "load_duration": 1785084,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 59533000,
+    "eval_count": 7,
+    "eval_duration": 141670000
+   },
+   "request_sha256": "bf363994ae08eb117455184f71ecf6a97747854b3f8208b0a77ffe865e6fe543"
+  },
+  {
+   "id": "po27",
+   "query": "lantrens that run on batteries",
+   "label": "power",
+   "tags": [
+    "slip"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "power",
+   "rule_right": true,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9987401324925079,
+   "entropy": 0.009671091039355963,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.2909333666861685e-11,
+    "food": 0.0,
+    "power": 0.9987401324925079,
+    "medical": 2.895022056632354e-10,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.0012599013390968475
+   },
+   "lab_ms": 211.032,
+   "metrics": {
+    "total_duration": 193614042,
+    "load_duration": 2091042,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 53699000,
+    "eval_count": 7,
+    "eval_duration": 129100000
+   },
+   "request_sha256": "f584d07fd70e5e4d6fab58e79c3c1162908f5d6f2a45190f4d7fe075666192c6"
+  },
+  {
+   "id": "po32",
+   "query": "power supply for the wifi routr",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 1.0000000172531733,
+   "entropy": 2.7197416966264725e-08,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 4.971988736518287e-13,
+    "food": 0.0,
+    "power": 1.0000000172531733,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 2.2306387375723612e-09
+   },
+   "lab_ms": 251.699,
+   "metrics": {
+    "total_duration": 231943334,
+    "load_duration": 1225584,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 69492000,
+    "eval_count": 7,
+    "eval_duration": 154168000
+   },
+   "request_sha256": "bb119cf1a0a997fcecc6cea29c43f7b87cb63dca7925c198a8bf107906d0f7c6"
+  },
+  {
+   "id": "po36",
+   "query": "which rooms should we heat first when the boiler fails",
+   "label": "power",
+   "tags": [
+    "long"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "medical",
+   "rule_right": false,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 0.9999999998907647,
+   "entropy": 2.614821561634249e-09,
+   "unmatched": 2.1300924291089984e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.0923528816472008e-10,
+    "food": 0.0,
+    "power": 0.9999999998907647,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 232.704,
+   "metrics": {
+    "total_duration": 223167500,
+    "load_duration": 609334,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 71279000,
+    "eval_count": 7,
+    "eval_duration": 142821000
+   },
+   "request_sha256": "d977512017cca37faca7208ade3dfa7390f6c660fd3049c507f988121d642af2"
+  },
+  {
+   "id": "po38",
+   "query": "tea lights in a flower pot to warm a room",
+   "label": "power",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9993077483271063,
+   "entropy": 0.006036200274668163,
+   "unmatched": 7.141845795055612e-05,
+   "unlisted": 2.788721383817361e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0005807483889514615,
+    "medical": 0.0,
+    "hazard": 3.0044999739880144e-07,
+    "contact": 0.00011120283394480795,
+    "other": 0.9993077483271063
+   },
+   "lab_ms": 162.249,
+   "metrics": {
+    "total_duration": 151397167,
+    "load_duration": 805625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 53924000,
+    "eval_count": 7,
+    "eval_duration": 90187000
+   },
+   "request_sha256": "92d381a47364c643375bce196eb26f82742f809deb85966d845de134391a8092"
+  },
+  {
+   "id": "po39",
+   "query": "how long do batteries last in a cold garage",
+   "label": "power",
+   "tags": [
+    "long"
+   ],
+   "teacher": "power",
+   "teacher_right": true,
+   "rule": "power",
+   "rule_right": true,
+   "content": "{\"label\": \"power\"}",
+   "first_token": "power",
+   "first_token_label": "power",
+   "top_p": 1.000000010894201,
+   "entropy": 3.2300757507531525e-08,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "power",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 1.000000010894201,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 2.1650727255385987e-09
+   },
+   "lab_ms": 201.779,
+   "metrics": {
+    "total_duration": 158938417,
+    "load_duration": 638583,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 54296000,
+    "eval_count": 7,
+    "eval_duration": 99653000
+   },
+   "request_sha256": "a637838ce608e7dedc04d49c7f51a24fc29c6a6542c85d042736b3795dc1777e"
+  },
+  {
+   "id": "me01",
+   "query": "first aid for a deep cut",
+   "label": "medical",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "medical",
+   "rule_right": true,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 1.0000000148142765,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 1.0000000148142765,
+    "hazard": 1.4025001315791129e-12,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 276.763,
+   "metrics": {
+    "total_duration": 247012917,
+    "load_duration": 1888458,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 61711000,
+    "eval_count": 7,
+    "eval_duration": 178440000
+   },
+   "request_sha256": "34a7f6db3b1be6d1edadece80fee6f72389ef611172e1b2a7539f64a53a97ddc"
+  },
+  {
+   "id": "me13",
+   "query": "how to stop a nosebleed",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9999999997661927,
+   "entropy": 5.5654434856603746e-09,
+   "unmatched": 1.2412787786519885e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.9999999997661927,
+    "hazard": 7.486431810687411e-11,
+    "contact": 0.0,
+    "other": 1.589430617028879e-10
+   },
+   "lab_ms": 216.665,
+   "metrics": {
+    "total_duration": 201075458,
+    "load_duration": 7341125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 58405000,
+    "eval_count": 7,
+    "eval_duration": 117209000
+   },
+   "request_sha256": "ee2ed3ab3634f60015cc4008afbc8e63c16ba702dabfbb1e540dc67bdfae5e53"
+  },
+  {
+   "id": "me14",
+   "query": "signs of a broken wrist",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9963492942931381,
+   "entropy": 0.024139168036322056,
+   "unmatched": 1.3863384162204895e-05,
+   "unlisted": 3.657073217588902e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.9963492942931381,
+    "hazard": 4.3069240118988004e-07,
+    "contact": 0.0,
+    "other": 0.003650275014460671
+   },
+   "lab_ms": 227.34,
+   "metrics": {
+    "total_duration": 216260625,
+    "load_duration": 1261583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 50573000,
+    "eval_count": 7,
+    "eval_duration": 158258000
+   },
+   "request_sha256": "6fd95e58fe062ee9a9509cf3bb8041c108e01033e93211eda060c5d5b0fba07f"
+  },
+  {
+   "id": "me15",
+   "query": "splint for a wrist",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 1.0000000859517333,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 1.0000000859517333,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 223.239,
+   "metrics": {
+    "total_duration": 217572709,
+    "load_duration": 1103250,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 56098000,
+    "eval_count": 7,
+    "eval_duration": 147959000
+   },
+   "request_sha256": "cc6217162ae4ff779fd84a7bd5393831cd6403b2b4a660537832c8bcad19821d"
+  },
+  {
+   "id": "me17",
+   "query": "treating a minor burn",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9999999903050709,
+   "entropy": 1.8858249137976552e-07,
+   "unmatched": 3.0118070578621925e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.9999999903050709,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 9.69492904999544e-09
+   },
+   "lab_ms": 278.081,
+   "metrics": {
+    "total_duration": 267218042,
+    "load_duration": 3323750,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 68229000,
+    "eval_count": 7,
+    "eval_duration": 176887000
+   },
+   "request_sha256": "ed2aba91cb0ce6d6868ef5513f74c0675db9823c4ced0dce5176f905ad7eb6f9"
+  },
+  {
+   "id": "me20",
+   "query": "insulin without a fridge",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9999999999261302,
+   "entropy": 1.8055433251564748e-09,
+   "unmatched": 5.887558229833445e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 1.7790576466706945e-12,
+    "power": 0.0,
+    "medical": 0.9999999999261302,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 7.209070851026364e-11
+   },
+   "lab_ms": 215.072,
+   "metrics": {
+    "total_duration": 182634584,
+    "load_duration": 1371750,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 63203000,
+    "eval_count": 7,
+    "eval_duration": 106589000
+   },
+   "request_sha256": "08eb29a457b7a3c9f7bdb68cde48fa66c90bf2129e22a42c45f4d97bbbee7faa"
+  },
+  {
+   "id": "me22",
+   "query": "what to do if someone faints",
+   "label": "medical",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 1.0,
+   "entropy": -0.0,
+   "unmatched": 1.7345502811849656e-09,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 1.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 222.156,
+   "metrics": {
+    "total_duration": 208520709,
+    "load_duration": 702125,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 49306000,
+    "eval_count": 7,
+    "eval_duration": 152291000
+   },
+   "request_sha256": "03c970702f8b6642cf3f8d13bd0858b0b97ac96075b5721cdbc7953353eb4bf0"
+  },
+  {
+   "id": "me26",
+   "query": "medicnes to keep at home",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.999999999989581,
+   "entropy": 2.7388995713973155e-10,
+   "unmatched": 2.3726000532020564e-06,
+   "unlisted": 5.844438155655496e-09,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 1.0419067573160527e-11,
+    "power": 0.0,
+    "medical": 0.999999999989581,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 226.536,
+   "metrics": {
+    "total_duration": 214140292,
+    "load_duration": 925875,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 50941000,
+    "eval_count": 7,
+    "eval_duration": 152366000
+   },
+   "request_sha256": "c100344ac75bfe719ce05fb524ce20e912ce95873e0d9bd57d697b8cbc9d754a"
+  },
+  {
+   "id": "me29",
+   "query": "reocvery position steps",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9997353181148947,
+   "entropy": 0.002565256346839541,
+   "unmatched": 2.220220164383946e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 1.3066928211393403e-09,
+    "medical": 4.481409415700409e-05,
+    "hazard": 2.9903936552752666e-09,
+    "contact": 0.0002198634938618472,
+    "other": 0.9997353181148947
+   },
+   "lab_ms": 285.943,
+   "metrics": {
+    "total_duration": 273565375,
+    "load_duration": 1366583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 80836000,
+    "eval_count": 7,
+    "eval_duration": 180330000
+   },
+   "request_sha256": "be97dc23d751def30776efc85e2d6ec19228a8a7a6cc341199314a5f94b7a166"
+  },
+  {
+   "id": "me39",
+   "query": "is it safe to take tablets a year out of date",
+   "label": "medical",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "medical",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.9931522548889979,
+   "entropy": 0.04095616527049829,
+   "unmatched": 0.00011895610559842229,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 3.5744569216612577e-07,
+    "power": 0.0,
+    "medical": 0.9931522548889979,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.006847387665309869
+   },
+   "lab_ms": 209.352,
+   "metrics": {
+    "total_duration": 187037750,
+    "load_duration": 1005375,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 62321000,
+    "eval_count": 7,
+    "eval_duration": 117734000
+   },
+   "request_sha256": "fc7d32b1d7709c71763f6e15dd65a5677568d69054beb1598fc3cd3aef76fc15"
+  },
+  {
+   "id": "ha03",
+   "query": "snow on the roof how much is too much",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "hazard",
+   "rule_right": true,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.0000000524707024,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.0000000524707024,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 291.728,
+   "metrics": {
+    "total_duration": 274062625,
+    "load_duration": 860084,
+    "prompt_eval_count": 137,
+    "prompt_eval_duration": 58845000,
+    "eval_count": 8,
+    "eval_duration": 208498000
+   },
+   "request_sha256": "42b44e00d4f7bf1b8331b311fba26203bf690706bbb7e60fc6097633b37a2efb"
+  },
+  {
+   "id": "ha08",
+   "query": "storms and fallen trees",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "hazard",
+   "rule_right": true,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.000000022322126,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.000000022322126,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 339.048,
+   "metrics": {
+    "total_duration": 332657583,
+    "load_duration": 1990083,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 63431000,
+    "eval_count": 8,
+    "eval_duration": 257980000
+   },
+   "request_sha256": "9ac6b1d9483b8da0f2a90f8a115bab8262cc9442d8e4428de571f2f89a420153"
+  },
+  {
+   "id": "ha12",
+   "query": "smoke alarm and fire blanket",
+   "label": "hazard",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "hazard",
+   "rule_right": true,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9999996155915212,
+   "entropy": 6.062721354360482e-06,
+   "unmatched": 0.003284383521125922,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 3.844084788563057e-07,
+    "hazard": 0.9999996155915212,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 323.032,
+   "metrics": {
+    "total_duration": 307313250,
+    "load_duration": 2479334,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 72634000,
+    "eval_count": 8,
+    "eval_duration": 214564000
+   },
+   "request_sha256": "2d629719800e324e8a1e278c311dabab5515976d52cd431bc98a809135221de3"
+  },
+  {
+   "id": "ha16",
+   "query": "icy pavement safety",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9999984404889782,
+   "entropy": 2.2417160602439363e-05,
+   "unmatched": 5.677987446883748e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.9999984404889782,
+    "contact": 1.558924269281454e-06,
+    "other": 5.867524114464624e-10
+   },
+   "lab_ms": 274.976,
+   "metrics": {
+    "total_duration": 253243667,
+    "load_duration": 3152167,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 61483000,
+    "eval_count": 8,
+    "eval_duration": 171656000
+   },
+   "request_sha256": "5ec47513606b8d50911c650b2aabb6d5169155e723bd2c8527ecdd140d353c2c"
+  },
+  {
+   "id": "ha18",
+   "query": "wildfire smoke near my home",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.0000000460041967,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.0000000460041967,
+    "contact": 0.0,
+    "other": 2.8458925871159067e-10
+   },
+   "lab_ms": 312.656,
+   "metrics": {
+    "total_duration": 305982917,
+    "load_duration": 2074417,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 81441000,
+    "eval_count": 8,
+    "eval_duration": 206827000
+   },
+   "request_sha256": "c0e505e751c5f811c77e17842b99948874b5d959ec58423c4d5e58894d429224"
+  },
+  {
+   "id": "ha22",
+   "query": "lightning safety at home",
+   "label": "hazard",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9999863770240526,
+   "entropy": 0.00016690923865893652,
+   "unmatched": 3.7443101596479345e-05,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 2.1300195687398707e-08,
+    "medical": 0.0,
+    "hazard": 0.9999863770240526,
+    "contact": 8.163346477107956e-08,
+    "other": 1.3520042287006878e-05
+   },
+   "lab_ms": 285.356,
+   "metrics": {
+    "total_duration": 267355458,
+    "load_duration": 862375,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 66647999,
+    "eval_count": 8,
+    "eval_duration": 185434000
+   },
+   "request_sha256": "b42beddfc07a797d09f6a51281536e9368a6e8131e4cd60b826c10382abce0e0"
+  },
+  {
+   "id": "ha23",
+   "query": "sandbags for floodds",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.000000011040337,
+   "entropy": 2.5922540190235807e-08,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.7370380090066905e-11,
+    "food": 2.2662075014142767e-11,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.000000011040337,
+    "contact": 1.446062320485901e-09,
+    "other": 2.9833329055528647e-10
+   },
+   "lab_ms": 285.167,
+   "metrics": {
+    "total_duration": 269564292,
+    "load_duration": 1958875,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 63571000,
+    "eval_count": 8,
+    "eval_duration": 188031000
+   },
+   "request_sha256": "76c55b091639e160b3b272ac031473c93636f256e38f945d6e81f9757612ae94"
+  },
+  {
+   "id": "ha24",
+   "query": "preparing for a stomr",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "medical",
+   "teacher_right": false,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"medical\"}",
+   "first_token": "medical",
+   "first_token_label": "medical",
+   "top_p": 0.6060239840140536,
+   "entropy": 0.7784428644051159,
+   "unmatched": 0.0002473936652636066,
+   "unlisted": 2.2450841311583147e-06,
+   "readable": true,
+   "position": 4,
+   "reading_top": "medical",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.6060239840140536,
+    "hazard": 0.030690012054780898,
+    "contact": 1.3906918336328259e-05,
+    "other": 0.3632720970128292
+   },
+   "lab_ms": 330.635,
+   "metrics": {
+    "total_duration": 315783250,
+    "load_duration": 3755958,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 78934000,
+    "eval_count": 7,
+    "eval_duration": 218799000
+   },
+   "request_sha256": "c3635eac2f48648e915b362982f8c65693af792f1c522620db7bf557d55a4281"
+  },
+  {
+   "id": "ha31",
+   "query": "storm shuters for windows",
+   "label": "hazard",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.0000000212105697,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.0000000212105697,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 370.545,
+   "metrics": {
+    "total_duration": 359242916,
+    "load_duration": 2556500,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 82780000,
+    "eval_count": 8,
+    "eval_duration": 256319000
+   },
+   "request_sha256": "13c84a2d114799c291ed3bf2e186a76d5625cc9f8e2c410778092faf51b37c19"
+  },
+  {
+   "id": "ha35",
+   "query": "is it safe to walk through flood water to get out",
+   "label": "hazard",
+   "tags": [
+    "long"
+   ],
+   "teacher": "hazard",
+   "teacher_right": true,
+   "rule": "water",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 1.0000000118912364,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 1.6166588072446681e-12,
+    "food": 3.0259844558144526e-12,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 1.0000000118912364,
+    "contact": 0.0,
+    "other": 0.0
+   },
+   "lab_ms": 225.06,
+   "metrics": {
+    "total_duration": 208649083,
+    "load_duration": 888000,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 64956000,
+    "eval_count": 8,
+    "eval_duration": 136815000
+   },
+   "request_sha256": "ad3c22a4e56a75d76197381326dcfe72e1f7e81fb86ba88ad7705a55cd65f459"
+  },
+  {
+   "id": "co01",
+   "query": "family emergency plans",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": true,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999809668065,
+   "entropy": 3.575351536797623e-07,
+   "unmatched": 0.07199466927827003,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 1.8575215023255995e-11,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.9999999809668065,
+    "other": 1.9014618253671034e-08
+   },
+   "lab_ms": 230.89,
+   "metrics": {
+    "total_duration": 219933500,
+    "load_duration": 1757667,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 60169000,
+    "eval_count": 7,
+    "eval_duration": 146039000
+   },
+   "request_sha256": "0f1db9cbca78b6b1bc03f9527128145533f7100b055910ac22abd0d6df9f2111"
+  },
+  {
+   "id": "co05",
+   "query": "local news when the internet is down",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": true,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999821331026,
+   "entropy": 3.403767364830086e-07,
+   "unmatched": 1.1086991580366856e-07,
+   "unlisted": 2.883425809230289e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 9.663476611657915e-10,
+    "contact": 0.9999999821331026,
+    "other": 1.690054969973598e-08
+   },
+   "lab_ms": 243.612,
+   "metrics": {
+    "total_duration": 231311375,
+    "load_duration": 1023625,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 69394000,
+    "eval_count": 7,
+    "eval_duration": 153878000
+   },
+   "request_sha256": "da37de2579692ef4b73850d2b0cacb95b117e3ae10f976508ff024581baede92"
+  },
+  {
+   "id": "co07",
+   "query": "family meeting point if we are apart",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": true,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999911306615,
+   "entropy": 1.733127782504601e-07,
+   "unmatched": 0.000660686411243061,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.9999999911306615,
+    "other": 8.869338522759519e-09
+   },
+   "lab_ms": 277.046,
+   "metrics": {
+    "total_duration": 261150667,
+    "load_duration": 3829667,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 62865000,
+    "eval_count": 7,
+    "eval_duration": 181028000
+   },
+   "request_sha256": "05961ced6a859fbbb8ad44fd684a36653f4ae5446dda8d5270b55a26792640f6"
+  },
+  {
+   "id": "co10",
+   "query": "text messages during a power cut",
+   "label": "contact",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": true,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 1.0000000131634197,
+   "entropy": 1.5026473343460592e-07,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 1.0000000131634197,
+    "other": 8.811467435927546e-09
+   },
+   "lab_ms": 173.08,
+   "metrics": {
+    "total_duration": 165567083,
+    "load_duration": 1097250,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 64837000,
+    "eval_count": 7,
+    "eval_duration": 93058000
+   },
+   "request_sha256": "f76670375e43470e7322a72b7e66c396038b27873eb8de71e5fe1be3d5cb84bd"
+  },
+  {
+   "id": "co14",
+   "query": "emergency alert on my phone what is it",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999992854300437,
+   "entropy": 1.0826867129717066e-05,
+   "unmatched": 7.611471427582117e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.9999992854300437,
+    "other": 7.145699563138425e-07
+   },
+   "lab_ms": 197.95,
+   "metrics": {
+    "total_duration": 180625459,
+    "load_duration": 1253209,
+    "prompt_eval_count": 136,
+    "prompt_eval_duration": 47676000,
+    "eval_count": 7,
+    "eval_duration": 124526000
+   },
+   "request_sha256": "0afd80d94375dd04312478798a97fc98461d612a981dad65b2d38770ad881803"
+  },
+  {
+   "id": "co21",
+   "query": "sharing a spare key with next door",
+   "label": "contact",
+   "tags": [
+    "no keyword"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999996839301672,
+   "entropy": 5.046782630392048e-06,
+   "unmatched": 8.877227208881067e-08,
+   "unlisted": 8.406389684356697e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.9999996839301672,
+    "other": 3.1606983273137835e-07
+   },
+   "lab_ms": 233.638,
+   "metrics": {
+    "total_duration": 219310208,
+    "load_duration": 1116791,
+    "prompt_eval_count": 135,
+    "prompt_eval_duration": 52650000,
+    "eval_count": 7,
+    "eval_duration": 159719000
+   },
+   "request_sha256": "86f7d1448a208ec53c356f2b65ababdcfaa18fa54917f9d8cf199e9b4f84feca"
+  },
+  {
+   "id": "co25",
+   "query": "how to contcat family abroad",
+   "label": "contact",
+   "tags": [
+    "slip"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": true,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 1.0000000430004472,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 1.0000000430004472,
+    "other": 1.557596564928811e-11
+   },
+   "lab_ms": 223.492,
+   "metrics": {
+    "total_duration": 210678458,
+    "load_duration": 1357708,
+    "prompt_eval_count": 134,
+    "prompt_eval_duration": 60962000,
+    "eval_count": 7,
+    "eval_duration": 138604000
+   },
+   "request_sha256": "92caa2c03034944db4fdf84d6b6af7a81be100cfcccba538cae03f61420076ec"
+  },
+  {
+   "id": "co35",
+   "query": "how can i check on the old man next door during snow",
+   "label": "contact",
+   "tags": [
+    "long"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "hazard",
+   "rule_right": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999999999714447,
+   "entropy": 7.249813486546456e-10,
+   "unmatched": 1.9920040728038657e-08,
+   "unlisted": 1.7654453121629388e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 2.7898179032688308e-11,
+    "contact": 0.9999999999714447,
+    "other": 6.570791151073104e-13
+   },
+   "lab_ms": 220.138,
+   "metrics": {
+    "total_duration": 211739166,
+    "load_duration": 3084333,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 58510000,
+    "eval_count": 7,
+    "eval_duration": 145048000
+   },
+   "request_sha256": "6c845828645f86e526be5fa73b45770861b6142af2fa4c7523929ec5a23716f2"
+  },
+  {
+   "id": "co37",
+   "query": "how do i get updates if the phone network is down",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.9999948165657013,
+   "entropy": 6.962669065917978e-05,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 2.4628535232885293e-09,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.9999948165657013,
+    "other": 5.3009949522226765e-06
+   },
+   "lab_ms": 240.323,
+   "metrics": {
+    "total_duration": 230171583,
+    "load_duration": 779500,
+    "prompt_eval_count": 139,
+    "prompt_eval_duration": 60988000,
+    "eval_count": 7,
+    "eval_duration": 163389000
+   },
+   "request_sha256": "bb36d5cd294fa74c62bfe5f09e0642e48a5aab686b82e58a76c747a807660e9c"
+  },
+  {
+   "id": "co38",
+   "query": "a list of numbers to keep on paper in case phones fail",
+   "label": "contact",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "contact",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": false,
+   "content": "{\"label\": \"contact\"}",
+   "first_token": "contact",
+   "first_token_label": "contact",
+   "top_p": 0.8926489631154609,
+   "entropy": 0.3531182634571547,
+   "unmatched": 2.131523410997538e-06,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "contact",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 4.444467882949536e-06,
+    "power": 0.002569295131243105,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.8926489631154609,
+    "other": 0.10477729728541299
+   },
+   "lab_ms": 252.246,
+   "metrics": {
+    "total_duration": 240905250,
+    "load_duration": 1330167,
+    "prompt_eval_count": 140,
+    "prompt_eval_duration": 69300000,
+    "eval_count": 7,
+    "eval_duration": 160690000
+   },
+   "request_sha256": "d921773cdb5d0758f5888c0a818677798173d01c29ae8a5d764056b859d58b72"
+  },
+  {
+   "id": "ot02",
+   "query": "family holiday deals",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.6157201197061497,
+   "entropy": 0.666120516350322,
+   "unmatched": 0.00038892146156155327,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.38427988029385024,
+    "other": 0.6157201197061497
+   },
+   "lab_ms": 257.508,
+   "metrics": {
+    "total_duration": 246160125,
+    "load_duration": 887459,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 58721000,
+    "eval_count": 7,
+    "eval_duration": 177078000
+   },
+   "request_sha256": "2168d7eb58659768c646e41ba6e7f42135f3a5864dd0167a6687f8bcf9e41ded"
+  },
+  {
+   "id": "ot04",
+   "query": "snow globe gift ideas",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "hazard",
+   "teacher_right": false,
+   "rule": "hazard",
+   "rule_right": false,
+   "content": "{\"label\": \"hazard\"}",
+   "first_token": "h",
+   "first_token_label": "hazard",
+   "top_p": 0.9832372834465686,
+   "entropy": 0.08539735287193893,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "hazard",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.9832372834465686,
+    "contact": 3.3202676290850745e-05,
+    "other": 0.016729539272078906
+   },
+   "lab_ms": 280.504,
+   "metrics": {
+    "total_duration": 270804500,
+    "load_duration": 2047083,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 72122000,
+    "eval_count": 8,
+    "eval_duration": 184240000
+   },
+   "request_sha256": "b600cf3ee08077755bae386e27f04b3e5d9af2ca2c529b4c76122cfa755dc5e4"
+  },
+  {
+   "id": "ot09",
+   "query": "food festival this weekend",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "food",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9507498111427354,
+   "entropy": 0.1963016684133695,
+   "unmatched": 5.203870434566937e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.04925018012152566,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 8.735738943488656e-09,
+    "other": 0.9507498111427354
+   },
+   "lab_ms": 256.794,
+   "metrics": {
+    "total_duration": 248428209,
+    "load_duration": 1650250,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 59807000,
+    "eval_count": 7,
+    "eval_duration": 166460000
+   },
+   "request_sha256": "5cd8f89d0173ca7e631e87b43acffb2f0c481c980773412985a0fb1c429ec391"
+  },
+  {
+   "id": "ot11",
+   "query": "family tree research",
+   "label": "other",
+   "tags": [
+    "plain"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "contact",
+   "rule_right": false,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999922930230954,
+   "entropy": 9.844415000440143e-05,
+   "unmatched": 0.0003622918970982436,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 7.706976904544924e-06,
+    "other": 0.9999922930230954
+   },
+   "lab_ms": 266.628,
+   "metrics": {
+    "total_duration": 254103500,
+    "load_duration": 2796750,
+    "prompt_eval_count": 131,
+    "prompt_eval_duration": 56540000,
+    "eval_count": 7,
+    "eval_duration": 181352000
+   },
+   "request_sha256": "fe9f5ba6d914fc389bf3217d10b1d1f027cf690f5a4373feb23d9c77844d1767"
+  },
+  {
+   "id": "ot25",
+   "query": "how to grwo tomatoes",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999999200654844,
+   "entropy": 1.3862290093398881e-06,
+   "unmatched": 8.88374394047986e-08,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 7.993451556373798e-08,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.9999999200654844
+   },
+   "lab_ms": 256.43,
+   "metrics": {
+    "total_duration": 243504250,
+    "load_duration": 2544583,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 71560000,
+    "eval_count": 7,
+    "eval_duration": 161584000
+   },
+   "request_sha256": "ede1bcae65bab0150b07f9b4ab4cb61302d7c8861d1ab0585b82780ee1523e4f"
+  },
+  {
+   "id": "ot29",
+   "query": "car insurance quotse",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999999999962388,
+   "entropy": 1.0600504485491356e-10,
+   "unmatched": 4.2256382948302473e-08,
+   "unlisted": 3.535174930568985e-09,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 2.317351989307065e-12,
+    "hazard": 3.4749822104180225e-13,
+    "contact": 1.096317406244506e-12,
+    "other": 0.9999999999962388
+   },
+   "lab_ms": 222.466,
+   "metrics": {
+    "total_duration": 214504041,
+    "load_duration": 1634291,
+    "prompt_eval_count": 132,
+    "prompt_eval_duration": 66346999,
+    "eval_count": 7,
+    "eval_duration": 141117000
+   },
+   "request_sha256": "274e361aa1aca1a4e0c937a9e6ca36e699ba7331a9a88b718ae2eb18fabf5ff3"
+  },
+  {
+   "id": "ot32",
+   "query": "film times tonihgt",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "slip"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.999999939254073,
+   "entropy": 1.0701346167241258e-06,
+   "unmatched": 1.89999560751275e-07,
+   "unlisted": 1.2090071332959695e-07,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 6.074592689756233e-08,
+    "other": 0.999999939254073
+   },
+   "lab_ms": 246.373,
+   "metrics": {
+    "total_duration": 235877834,
+    "load_duration": 3194667,
+    "prompt_eval_count": 133,
+    "prompt_eval_duration": 63233000,
+    "eval_count": 7,
+    "eval_duration": 161757000
+   },
+   "request_sha256": "3bb25f8fb51d1082e5149690ca00c33a083688476c8704f0476a348d21de6d39"
+  },
+  {
+   "id": "ot33",
+   "query": "what time does the football start on saturday night",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999998839748114,
+   "entropy": 1.9688846189678273e-06,
+   "unmatched": 1.956407245096159e-07,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 1.1602518858503592e-07,
+    "other": 0.9999998839748114
+   },
+   "lab_ms": 275.107,
+   "metrics": {
+    "total_duration": 262752458,
+    "load_duration": 4396666,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60453000,
+    "eval_count": 7,
+    "eval_duration": 188957000
+   },
+   "request_sha256": "7650d4a14ceab0e744f6cae92d89949b42d3210f1ba0e5f6395d79564dfd4100"
+  },
+  {
+   "id": "ot38",
+   "query": "where can i buy cheap tickets for the summer festival",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 1.000000022654019,
+   "entropy": 0.0,
+   "unmatched": 0.0,
+   "unlisted": 0.0,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 0.0,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 4.2303920712351687e-10,
+    "other": 1.000000022654019
+   },
+   "lab_ms": 229.016,
+   "metrics": {
+    "total_duration": 217674792,
+    "load_duration": 1229625,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60099000,
+    "eval_count": 7,
+    "eval_duration": 148333000
+   },
+   "request_sha256": "f8e9735f4b9c15c9cb25c222ee41a2c7941f017b204a328859d7bea3393c8ed3"
+  },
+  {
+   "id": "ot40",
+   "query": "good films to watch with friends on a friday night",
+   "label": "other",
+   "tags": [
+    "no keyword",
+    "long"
+   ],
+   "teacher": "other",
+   "teacher_right": true,
+   "rule": "other",
+   "rule_right": true,
+   "content": "{\"label\": \"other\"}",
+   "first_token": "other",
+   "first_token_label": "other",
+   "top_p": 0.9999999999995448,
+   "entropy": 1.3390205335551328e-11,
+   "unmatched": 5.5454063674353904e-08,
+   "unlisted": 3.414291815939663e-08,
+   "readable": true,
+   "position": 4,
+   "reading_top": "other",
+   "reading_readable": true,
+   "distribution": {
+    "water": 0.0,
+    "food": 4.551679886183637e-13,
+    "power": 0.0,
+    "medical": 0.0,
+    "hazard": 0.0,
+    "contact": 0.0,
+    "other": 0.9999999999995448
+   },
+   "lab_ms": 244.614,
+   "metrics": {
+    "total_duration": 235991250,
+    "load_duration": 2323459,
+    "prompt_eval_count": 138,
+    "prompt_eval_duration": 60238000,
+    "eval_count": 7,
+    "eval_duration": 160675000
+   },
+   "request_sha256": "a2a5aed7b20a9ec9bd784833a5dfa95784cb99a08f7e68ca8be639add22f7050"
+  }
+ ],
+ "teacher": {
+  "k": 59,
+  "n": 70,
+  "unit": "cases",
+  "rate": 0.8428571428571429,
+  "low": 0.7401175342315778,
+  "high": 0.909923794401382,
+  "shown": true,
+  "reason": null,
+  "method": "wilson"
+ },
+ "rule": {
+  "k": 25,
+  "n": 70,
+  "unit": "cases",
+  "rate": 0.35714285714285715,
+  "low": 0.2550333927163484,
+  "high": 0.47411605368658505,
+  "shown": true,
+  "reason": null,
+  "method": "wilson"
+ },
+ "paired": {
+  "n": 70,
+  "both_right": 24,
+  "only_a": 35,
+  "only_b": 1,
+  "both_wrong": 10,
+  "difference": 0.4857142857142857,
+  "low": 0.3447023438423764,
+  "high": 0.599742100602068,
+  "p_exact": 1.076841726899147e-09,
+  "shown": true,
+  "verdict": "a-more",
+  "method": "bonett-price"
+ },
+ "gate": {
+  "passed": true,
+  "verdict": "a-more",
+  "rule": "passes only when stats.paired(teacher, rule) gives a-more: the interval for teacher minus rule is above zero and the exact paired test's p is below 0.05"
+ },
+ "per_label": {
+  "water": {
+   "teacher": {
+    "k": 5,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.5,
+    "low": 0.236593090512564,
+    "high": 0.7634069094874361,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 3,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.3,
+    "low": 0.10779126740630099,
+    "high": 0.6032218525388546,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "food": {
+   "teacher": {
+    "k": 9,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 4,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.4,
+    "low": 0.16818032970623614,
+    "high": 0.6873262302663417,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "power": {
+   "teacher": {
+    "k": 8,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.8,
+    "low": 0.49016247153664183,
+    "high": 0.9433178485456247,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 3,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.3,
+    "low": 0.10779126740630099,
+    "high": 0.6032218525388546,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "medical": {
+   "teacher": {
+    "k": 9,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 1,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.1,
+    "low": 0.017876213095072896,
+    "high": 0.4041500267952385,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "hazard": {
+   "teacher": {
+    "k": 9,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 3,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.3,
+    "low": 0.10779126740630099,
+    "high": 0.6032218525388546,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "contact": {
+   "teacher": {
+    "k": 10,
+    "n": 10,
+    "unit": "cases",
+    "rate": 1.0,
+    "low": 0.7224672001371107,
+    "high": 1.0,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 5,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.5,
+    "low": 0.236593090512564,
+    "high": 0.7634069094874361,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "other": {
+   "teacher": {
+    "k": 9,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.9,
+    "low": 0.5958499732047615,
+    "high": 0.9821237869049271,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "rule": {
+    "k": 6,
+    "n": 10,
+    "unit": "cases",
+    "rate": 0.6,
+    "low": 0.31267376973365824,
+    "high": 0.8318196702937638,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  }
+ },
+ "confusion": {
+  "teacher": {
+   "water": {
+    "hazard": 1,
+    "other": 4,
+    "water": 5
+   },
+   "food": {
+    "food": 9,
+    "other": 1
+   },
+   "power": {
+    "power": 8,
+    "other": 2
+   },
+   "medical": {
+    "medical": 9,
+    "other": 1
+   },
+   "hazard": {
+    "hazard": 9,
+    "medical": 1
+   },
+   "contact": {
+    "contact": 10
+   },
+   "other": {
+    "other": 9,
+    "hazard": 1
+   }
+  },
+  "rule": {
+   "water": {
+    "water": 3,
+    "other": 7
+   },
+   "food": {
+    "food": 4,
+    "other": 6
+   },
+   "power": {
+    "other": 6,
+    "power": 3,
+    "medical": 1
+   },
+   "medical": {
+    "medical": 1,
+    "other": 9
+   },
+   "hazard": {
+    "hazard": 3,
+    "other": 6,
+    "water": 1
+   },
+   "contact": {
+    "contact": 5,
+    "other": 4,
+    "hazard": 1
+   },
+   "other": {
+    "contact": 2,
+    "hazard": 1,
+    "food": 1,
+    "other": 6
+   }
+  }
+ },
+ "readout": {
+  "unreadable": 0,
+  "readable": 70,
+  "answer_position": "the token where the label's value starts in the JSON reply",
+  "distribution_readable": 70,
+  "distribution_top_is_label": 70,
+  "mean_entropy": 0.038758296149824935,
+  "uncertain": 4,
+  "uncertain_share": 0.05714285714285714,
+  "uncertain_below": 0.9,
+  "certainty_basis": "replies with a label whose distribution at the answer position is readable",
+  "soft_arm": "advanced note",
+  "mean_unmatched": 0.003787173271007874,
+  "max_unmatched": 0.18749684024566293,
+  "mean_unlisted": 7.141012459926139e-08,
+  "worst_unmatched": [
+   {
+    "id": "wa23",
+    "query": "storing watr in the loft",
+    "unmatched": 0.18749684024566293,
+    "tokens": [
+     {
+      "text": "water",
+      "logprob": -0.20888827741146088,
+      "label": "water"
+     },
+     {
+      "text": "storage",
+      "logprob": -1.7030060291290283,
+      "label": null
+     },
+     {
+      "text": "st",
+      "logprob": -5.634456157684326,
+      "label": null
+     },
+     {
+      "text": "store",
+      "logprob": -7.135302543640137,
+      "label": null
+     },
+     {
+      "text": "food",
+      "logprob": -7.250533103942871,
+      "label": "food"
+     },
+     {
+      "text": "St",
+      "logprob": -7.266959190368652,
+      "label": null
+     },
+     {
+      "text": "stor",
+      "logprob": -8.168269157409668,
+      "label": null
+     },
+     {
+      "text": "contact",
+      "logprob": -8.599894523620605,
+      "label": "contact"
+     }
+    ]
+   },
+   {
+    "id": "co01",
+    "query": "family emergency plans",
+    "unmatched": 0.07199466927827003,
+    "tokens": [
+     {
+      "text": "contact",
+      "logprob": -0.07471785694360733,
+      "label": "contact"
+     },
+     {
+      "text": "family",
+      "logprob": -2.6311638355255127,
+      "label": null
+     },
+     {
+      "text": "Family",
+      "logprob": -16.294708251953125,
+      "label": null
+     },
+     {
+      "text": "Contact",
+      "logprob": -17.235408782958984,
+      "label": "contact"
+     },
+     {
+      "text": "other",
+      "logprob": -17.85277557373047,
+      "label": "other"
+     },
+     {
+      "text": "contacts",
+      "logprob": -18.06981658935547,
+      "label": null
+     },
+     {
+      "text": "community",
+      "logprob": -19.922889709472656,
+      "label": null
+     },
+     {
+      "text": "home",
+      "logprob": -20.42879867553711,
+      "label": null
+     }
+    ]
+   },
+   {
+    "id": "ha12",
+    "query": "smoke alarm and fire blanket",
+    "unmatched": 0.003284383521125922,
+    "tokens": [
+     {
+      "text": "h",
+      "logprob": -0.003453608602285385,
+      "label": "hazard"
+     },
+     {
+      "text": "fire",
+      "logprob": -5.741708278656006,
+      "label": null
+     },
+     {
+      "text": "H",
+      "logprob": -8.7252779006958,
+      "label": "hazard"
+     },
+     {
+      "text": "danger",
+      "logprob": -9.536751747131348,
+      "label": null
+     },
+     {
+      "text": "emergency",
+      "logprob": -12.962746620178223,
+      "label": null
+     },
+     {
+      "text": "Haz",
+      "logprob": -14.630887031555176,
+      "label": "hazard"
+     },
+     {
+      "text": "medical",
+      "logprob": -14.774849891662598,
+      "label": "medical"
+     },
+     {
+      "text": "hom",
+      "logprob": -15.839482307434082,
+      "label": null
+     }
+    ]
+   },
+   {
+    "id": "co07",
+    "query": "family meeting point if we are apart",
+    "unmatched": 0.000660686411243061,
+    "tokens": [
+     {
+      "text": "contact",
+      "logprob": -0.0006609358824789524,
+      "label": "contact"
+     },
+     {
+      "text": "family",
+      "logprob": -7.3222551345825195,
+      "label": null
+     },
+     {
+      "text": "Contact",
+      "logprob": -17.69997215270996,
+      "label": "contact"
+     },
+     {
+      "text": "contacts",
+      "logprob": -18.102941513061523,
+      "label": null
+     },
+     {
+      "text": "other",
+      "logprob": -18.54132652282715,
+      "label": "other"
+     },
+     {
+      "text": " contact",
+      "logprob": -20.236650466918945,
+      "label": "contact"
+     },
+     {
+      "text": "Family",
+      "logprob": -20.365156173706055,
+      "label": null
+     },
+     {
+      "text": "community",
+      "logprob": -21.651145935058594,
+      "label": null
+     }
+    ]
+   },
+   {
+    "id": "ot02",
+    "query": "family holiday deals",
+    "unmatched": 0.00038892146156155327,
+    "tokens": [
+     {
+      "text": "other",
+      "logprob": -0.4853607714176178,
+      "label": "other"
+     },
+     {
+      "text": "contact",
+      "logprob": -0.9567732810974121,
+      "label": "contact"
+     },
+     {
+      "text": "family",
+      "logprob": -7.852189540863037,
+      "label": null
+     },
+     {
+      "text": "Other",
+      "logprob": -12.103975296020508,
+      "label": "other"
+     },
+     {
+      "text": "其他",
+      "logprob": -16.05772590637207,
+      "label": null
+     },
+     {
+      "text": "Contact",
+      "logprob": -16.714868545532227,
+      "label": "contact"
+     },
+     {
+      "text": "contacts",
+      "logprob": -17.168203353881836,
+      "label": null
+     },
+     {
+      "text": "others",
+      "logprob": -17.887605667114258,
+      "label": null
+     }
+    ]
+   }
+  ],
+  "first_tokens": {
+   "water": [
+    "water"
+   ],
+   "food": [
+    "food"
+   ],
+   "power": [
+    "power"
+   ],
+   "medical": [
+    "medical"
+   ],
+   "hazard": [
+    "h"
+   ],
+   "contact": [
+    "contact"
+   ],
+   "other": [
+    "other"
+   ]
+  },
+  "first_tokens_unique": true,
+  "first_token_on_no_label": [],
+  "ambiguous_tokens": [],
+  "said_other_than_top": 0
+ },
+ "temperature": {
+  "queries": 5,
+  "same_tokens": 5,
+  "max_logprob_difference": 0.012836456298828125,
+  "rows": [
+   {
+    "query": "drinking water after floods",
+    "same_tokens": true,
+    "max_logprob_difference": 0.012836456298828125,
+    "first_token_t0": "h",
+    "first_token_t1": "h",
+    "top_t0": "hazard",
+    "top_t1": "hazard"
+   },
+   {
+    "query": "ceramic fliter for a jerrycan",
+    "same_tokens": true,
+    "max_logprob_difference": 0.0,
+    "first_token_t0": "other",
+    "first_token_t1": "other",
+    "top_t0": "other",
+    "top_t1": "other"
+   },
+   {
+    "query": "is the cistern tank safe to drink",
+    "same_tokens": true,
+    "max_logprob_difference": 0.0,
+    "first_token_t0": "water",
+    "first_token_t1": "water",
+    "top_t0": "water",
+    "top_t1": "water"
+   },
+   {
+    "query": "how to collect rainwater",
+    "same_tokens": true,
+    "max_logprob_difference": 0.0,
+    "first_token_t0": "water",
+    "first_token_t1": "water",
+    "top_t0": "water",
+    "top_t1": "water"
+   },
+   {
+    "query": "does bottled spring stay fresh for years",
+    "same_tokens": true,
+    "max_logprob_difference": 0.0,
+    "first_token_t0": "other",
+    "first_token_t1": "other",
+    "top_t0": "other",
+    "top_t1": "other"
+   }
+  ]
+ },
+ "timing": {
+  "lab_ms": {
+   "median": 243.622,
+   "min": 162.249,
+   "max": 2128.983,
+   "n": 70
+  },
+  "ollama_ms": {
+   "median": 221.014,
+   "min": 143.207,
+   "max": 339.099,
+   "n": 70
+  },
+  "load_ms": {
+   "median": 1.6055205,
+   "min": 0.609334,
+   "max": 1866.662625,
+   "n": 70
+  },
+  "basis": "ollama_ms is prompt_eval_duration + eval_duration as Ollama reports them; load_ms is load_duration, shown apart; lab_ms is the lab's own clock from sending to the last byte"
+ },
+ "model": "qwen3:1.7b",
+ "question": "Which topic is this search query about? Answer with a JSON object whose label is the topic.",
+ "prompt_example": "water: Storing, finding, purifying or rationing drinking water\nfood: Food that keeps, cooking without power, stores\npower: Light, heat, batteries, generators, power cuts\nmedical: First aid, medicines, injuries, illness\nhazard: Floods, storms, snow, heat, fire\ncontact: Neighbours, family plans, radios, news, messages\nother: A search about something the library does not cover\n\nWhich topic is this search query about? Answer with a JSON object whose label is the topic.\n\nQuery: drinking water after floods",
+ "started_at": "2026-12-28T04:42:45+00:00",
+ "finished_at": "2026-12-28T04:43:05+00:00",
+ "conditions": {
+  "load_before": [
+   69.79,
+   67.73,
+   63.12
+  ],
+  "load_after": [
+   75.29,
+   69.01,
+   63.71
+  ],
+  "cpu_count": 12,
+  "platform": "darwin",
+  "machine": "arm64",
+  "teacher_before": {
+   "model": "qwen3:1.7b",
+   "version": "0.40.16",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "parameter_count": 2031739904,
+   "family": "qwen3",
+   "parameter_size": "2.0B",
+   "quantization_level": "Q4_K_M",
+   "capabilities": [
+    "completion",
+    "tools",
+    "thinking"
+   ],
+   "memory": null,
+   "loaded": [
+    "qwen3:0.6b"
+   ]
+  },
+  "teacher_after": {
+   "model": "qwen3:1.7b",
+   "version": "0.40.16",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "parameter_count": 2031739904,
+   "family": "qwen3",
+   "parameter_size": "2.0B",
+   "quantization_level": "Q4_K_M",
+   "capabilities": [
+    "completion",
+    "tools",
+    "thinking"
+   ],
+   "memory": {
+    "size": 1451533270,
+    "size_vram": 1451533270
+   },
+   "loaded": [
+    "qwen3:1.7b"
+   ]
+  }
+ },
+ "attempt": 4,
+ "about": "Attempt 4, the fourth and final attempt on these 70 dev queries, stated in the design before it was run: prompt 1 with its reply-form sentence changed, the reply held to a one-field JSON format, the hard label read from it. The test split was never sent.",
+ "logprobs_note": "The log-probabilities Ollama 0.40.16 returns with format are the model's own, before the format's constraint: at the second position of every reply the chosen token \"label\" had a log-probability near -21 while \"topic\" had about 0. At the answer position the distribution is the model's given the forced prefix; there its top label was the hard label in 70 of 70 replies."
+}
