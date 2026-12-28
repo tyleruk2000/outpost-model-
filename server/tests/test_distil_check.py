@@ -78,6 +78,7 @@ def test_a_teacher_right_on_every_query_beats_the_rule_through_the_shared_paired
     assert record["paired"]["verdict"] == "a-more"
     assert record["gate"]["passed"] is True
     assert record["split"] == "dev" and record["n"] == 70
+    assert record["question"] == task.QUESTION and record["prompt_example"].endswith(AUTHORED.dev[0].query)
 
 
 def test_a_teacher_that_answers_as_the_rule_does_fails_the_gate(local):

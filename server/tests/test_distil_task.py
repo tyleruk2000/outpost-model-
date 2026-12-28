@@ -43,7 +43,8 @@ def test_the_labelling_prompt_is_the_guide_then_the_question_then_the_query():
     lines = prompt.split("\n")
     assert lines[:7] == [f"{label}: {task.GUIDE[label]}" for label in task.LABELS]
     assert lines[7] == ""
-    assert lines[8] == "Which topic is this search query about? Answer with the topic only."
+    assert lines[8] == ("Which topic is this search query about? "
+                        "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
     assert lines[9] == ""
     assert lines[10] == "Query: tarp over a broken window"
     assert len(lines) == 11

@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from modellab.distil import rule
-from modellab.distil.task import LABELS, Item, load_authored
+from modellab.distil.task import LABELS, QUESTION, Item, labelling_prompt, load_authored
 from modellab.distil.teacher import Call, Teacher, label_of
 from modellab.evaluation import stats
 
@@ -81,7 +81,8 @@ def run(teacher: Teacher, model: str = TEACHER, *, items: tuple[Item, ...] | Non
     repeats = [teacher.label(model, item.query, temperature=1) for item in items[:TEMPERATURE_QUERIES]]
     after = teacher.describe(model)
     record = summarise(items, calls, repeats)
-    record.update(model=model, started_at=started, finished_at=datetime.now(UTC).isoformat(timespec="seconds"))
+    record.update(model=model, question=QUESTION, prompt_example=labelling_prompt(items[0].query) if items else None,
+                  started_at=started, finished_at=datetime.now(UTC).isoformat(timespec="seconds"))
     record["conditions"] = {
         "load_before": load_before, "load_after": _load(), "cpu_count": os.cpu_count(),
         "platform": sys.platform, "machine": platform.machine(),

@@ -41,7 +41,14 @@ SEPARATOR = ">"
 MIN_CHARACTERS = 3
 MAX_CHARACTERS = 60  # with ">" and one label initial, every line fits the Tiny preset's 64 positions
 
-QUESTION = "Which topic is this search query about? Answer with the topic only."
+# Changed once, on the development split only, 28 December 2026. The first question,
+# "Which topic is this search query about? Answer with the topic only.", failed the
+# teacher gate (verdict edge, 37 of 70 against the rule's 25): 23 of the 70 replies
+# echoed words of the query ("family emergency plans", "bottled w") instead of a topic
+# name, because nothing said the answer must be one of the seven. The second names them.
+# The record of the first is `tests/fixtures/distil/teacher_check_dev_first_question.json`.
+QUESTION = ("Which topic is this search query about? "
+            "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
 TOP_LOGPROBS = 20  # the most alternatives the design-time probe asked for and got
 NUM_PREDICT = 4  # a label is one or two tokens; four bounds the reply (design review, 28 December 2026)
 
