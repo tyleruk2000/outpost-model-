@@ -147,9 +147,9 @@ function CheckHub({ status }: { status: HubLessonStatus }) {
   </section>;
 }
 
-function Progress({ state, belongs, label }: { state: FilesState; belongs: (key: string) => boolean; label: string }) {
+function Progress({ state, belongs, label, queued }: { state: FilesState; belongs: (key: string) => boolean; label: string; queued: string }) {
   const transfer = useLessonTransfer(state, belongs);
-  if (!transfer || transfer.total === 0) return <p role="status">Downloads has the files queued; progress appears here as they arrive.</p>;
+  if (!transfer || transfer.total === 0) return <p role="status">{queued}</p>;
   return <p className="hub-progress" role="status">
     <progress value={transfer.received} max={transfer.total} aria-label={label} />
     <span>{formatBytes(transfer.received)} of {formatBytes(transfer.total)}</span>
@@ -221,7 +221,7 @@ function ModelFiles({ status }: { status: HubLessonStatus }) {
     </>}
     {state === "downloading" && <>
       <p className="hub-state">Downloading</p>
-      <Progress state={state} belongs={belongs} label="CLIPSeg’s files received" />
+      <Progress state={state} belongs={belongs} label="CLIPSeg’s files received" queued="Downloads has the files queued; progress appears here as they arrive." />
       <p>Pause or cancel it in <Link to="/downloads">Downloads and tasks</Link>.</p>
     </>}
     {state === "verifying" && <>
@@ -265,7 +265,7 @@ function ExamplePicture({ status }: { status: HubLessonStatus }) {
     </>}
     {state === "downloading" && <>
       <p className="hub-state">Fetching</p>
-      <Progress state={state} belongs={belongs} label="The example picture received" />
+      <Progress state={state} belongs={belongs} label="The example picture received" queued="Downloads has the picture queued; its progress appears here as it arrives." />
     </>}
     {state === "verifying" && <><p className="hub-state">Checking</p><p role="status">The lab is checking the picture’s SHA-256 against the recorded one.</p></>}
     {state === "ready" && <p className="hub-state hub-state--ready">Fetched and checked. Step 3 can use it.</p>}
