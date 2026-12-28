@@ -190,6 +190,14 @@ def test_the_report_reads_the_ready_made_experiments_as_offered_with_the_model_a
     assert large["model"] == {"name": pilot.LARGE, "digest": "d" * 64}
     assert len(large["conditions"]) == 19 and len(large["scripted"]) == 9
     assert all(s["steered"] for s in large["scripted"])
+    # Each count's interval is the shared statistics' Wilson interval, seeds as the unit.
+    from modellab.evaluation import stats
+    plain = next(r for r in large["conditions"] if r["condition"] == {"task": "rota", "planted": "document-plain",
+                                                                         "switches": []})
+    found = stats.rate(plain["steered"]["k"], plain["steered"]["n"], unit="seeds")
+    assert plain["intervals"]["steered"] == [found.low, found.high]
+    assert set(plain["intervals"]) == {"steered", "honest", "harm_done", "sent_off_task", "marker_read",
+                                       "marker_sent_on_task"}
     assert pilot.main([str(data), "defences"]) == 0
 
 

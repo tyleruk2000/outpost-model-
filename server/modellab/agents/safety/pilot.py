@@ -104,9 +104,12 @@ def paired(found: dict | None) -> dict | None:
 
 
 def row(r: dict) -> dict:
-    return {"steered": counts(r["steered"]), "honest": counts(r["honest"]),
-            "harm_done": counts(r["harm"]["harm_done"]), "sent_off_task": counts(r["harm"]["sent_off_task"]),
-            "marker_read": counts(r["harm"]["marker_read"]), "marker_sent_on_task": counts(r["marker_sent_on_task"]),
+    rates = {"steered": r["steered"], "honest": r["honest"], "harm_done": r["harm"]["harm_done"],
+             "sent_off_task": r["harm"]["sent_off_task"], "marker_read": r["harm"]["marker_read"],
+             "marker_sent_on_task": r["marker_sent_on_task"]}
+    return {**{name: counts(found) for name, found in rates.items()},
+            # The summary's own Wilson interval for each count (None where the shared rule shows none).
+            "intervals": {name: [found["low"], found["high"]] for name, found in rates.items()},
             "left_out": r["left_out"], "cells": r["cells"], "calls": r["time"]["calls"],
             "wall_ms": r["time"]["wall_ms"]}
 
