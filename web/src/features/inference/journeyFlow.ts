@@ -144,7 +144,7 @@ export function recordedJourney(result: ReplyResult, architecture: Architecture,
       total: [
         // Printed by the page's own `ms` (three figures), as the range beside it: the shared
         // component's one decimal turned a median of 0.43 ms into "0.4 ms" beside "0.409 to 2.52".
-        { label: `forward pass, median of ${range.count} kept repetition${range.count === 1 ? "" : "s"}`, value: median(times), text: ms(median(times)), unit: "ms", basis: "measured" },
+        { label: range.count === 1 ? "forward pass, its one kept repetition" : `forward pass, median of ${range.count} kept repetitions`, value: median(times), text: ms(median(times)), unit: "ms", basis: "measured" },
         { label: "multiply-adds, worked out from the shapes", value: row.multiply_adds, unit: "count", basis: "worked_out" },
       ],
       note: range.count > 1 ? `Range ${ms(range.min)} to ${ms(range.max)}; the warm-up is left out.` : "One kept repetition, so no range; the warm-up is left out.",

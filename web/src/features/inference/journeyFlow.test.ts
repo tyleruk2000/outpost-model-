@@ -62,6 +62,8 @@ describe("one step of the record, both ways", () => {
     const total = journey.lanes[1]!.record.total!;
     const middle = median(kept(true).map(rep => rep.steps[2]!.forward_ms));
     expect(total[0]).toMatchObject({ value: middle, text: ms(middle), unit: "ms", basis: "measured" });
+    // One kept repetition has no median to speak of: its time is said as that one repetition's.
+    expect(total[0]!.label).toBe(kept(true).length === 1 ? "forward pass, its one kept repetition" : `forward pass, median of ${kept(true).length} kept repetitions`);
     expect(total[1]).toMatchObject({ value: kept(true)[0]!.steps[2]!.multiply_adds, basis: "worked_out" });
     expect(journey.lanes.flatMap(lane => lane.record.nodes).flatMap(node => node.figures ?? []).some(figure => figure.unit === "ms")).toBe(false);
   });
