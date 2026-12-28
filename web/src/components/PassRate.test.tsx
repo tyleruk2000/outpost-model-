@@ -31,6 +31,12 @@ describe("PassRate", () => {
     expect(line()).toHaveTextContent("1 of 5 runs of this task (95% interval 0.04 to 0.62, for this task at these settings; it says nothing about other tasks)");
   });
 
+  it("brief, for a table's row: the range alone, its name still linked", async () => {
+    draw({ right: 1, total: 5, unit: "seeds", of: "run of this task", brief: true });
+    expect(line()).toHaveTextContent(/^1 of 5 runs of this task \(95% interval 0\.04 to 0\.62\)$/);
+    expect(await screen.findByRole("link", { name: "95% interval" })).toHaveAttribute("href", "/evaluation/noise");
+  });
+
   it("the same request repeated: the count only, and why", () => {
     draw({ right: 1, total: 5, unit: "same-request", of: "run", interval: { low: 0.04, high: 0.62, method: "wilson" } });
     expect(line()).toHaveTextContent("1 of 5, the same request repeated: no interval, because nothing says what an interval over repeats of one request would cover");

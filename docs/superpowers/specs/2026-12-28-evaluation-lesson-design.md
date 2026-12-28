@@ -1589,6 +1589,38 @@ Each is one builder and one reviewer, shippable and testable alone.
    Each guide's sentence is corrected to say what the interval does and does not cover,
    and quotes the rule for when none may be shown.
 
+   **As built, phase 6 in part (28 December 2026, not reviewed by a second agent).** Done
+   without a real model: the guide `docs/concepts/evaluation.md` (concept 34), whose test
+   `server/tests/test_evaluation_guide.py` allows only numbers the code, the shipped set, the
+   spike table or the known values give and rebuilds its key sentences; the Map card "Test set
+   scored by code, with intervals" (`patterns.ts`, `docs/engineering-patterns.md`); README,
+   `docs/CURRENT-STATE.md` and a "Try in this lab" line in `docs/real-world/evaluation.md`.
+   The guide says the full runs are not recorded and gives only the spike's figures. Not done,
+   for want of a quiet Mac and a networked session: every real run, `evaluationEvidence.json`
+   and the outside sources; Bonett and Price's paper is still unread. A scripted stand-in for
+   Ollama now covers a whole scoring run end to end: `server/tests/ollama_fake_process.py`
+   runs the server tests' `FakeOllama` behind `ollama_loopback.serve` with
+   `evaluation_script.answer` (moved out of `test_evaluation_routes.py`), steered over stdin
+   (delay, chats, requests); `e2e/fleet-processes.mjs` `startFakeOllama` starts it and
+   `startMachineLab({ fleet: false, environment })` a second lab pointed at it; the last test
+   of `e2e/evaluation.spec.ts` connects, plans, starts, stops, resumes and completes the first
+   look, then runs the held-out check and reads the lab-wide count.
+
+   **As built, phase 7 (28 December 2026, not reviewed by a second agent).** The shared
+   words gained `brief` rows (the range without what it covers; the same request repeated
+   says only "no interval"), `intervalNote(unit, of)` for the sentence said once under a
+   table, and `unitOf(seeds)` (seeds only when every run sent a different seed). Changed: the
+   MCP comparison (`McpCompare.tsx`; `McpTab.tsx` needed nothing, its only count is a run's
+   progress), the Agents batch table (`Evaluation.tsx`, with the rule in its limits), the
+   browser comparison (`BrowserTab.tsx` `browserUnit`: the fixed script is the same program
+   again), the agent that sleeps (`ActorRecorded.tsx`, `ActorTab.tsx`: no interval, same
+   requests), the worked-steps lesson (`StepsLesson.tsx`: a table of each form and seed with
+   its interval over the problems, and `outsideSentence` when another seed lies outside it),
+   and a sentence in each of the four guides. Not done: the embeddings development evaluation
+   and the recorder's comparison, which need the paired interval and exact test; the web has
+   only Wilson, so they need either the server to send `paired_counts`' result or a web copy
+   checked against `known_values.json`, a choice for the reviewer.
+
 ## Glossary entries (when each phase ships)
 
 New: **Test case** (case); **Tuning cases** (development set); **Held-out cases**

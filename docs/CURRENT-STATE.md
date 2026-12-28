@@ -66,6 +66,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   held-back text ([the model tree](concepts/model-tree.md)). A tree can be deleted on its
   own, from the screen or from Storage. Which program runs which
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
+- **Inside a reply** (`/inference`, in Look closer). On a saved lab GPT, each section is
+  measured in a process of its own on the CPU at 1 or 4 threads or on MPS, with the load
+  average before and after and a time limit stated before Measure: the first and second step
+  with the key-value cache and without, a whole reply both ways with the gap between their
+  scores, the cache's bytes layer by layer, a changed prompt token (which stored keys and values
+  change, and rebuilding against reusing), static batching against one after another, one
+  next-token distribution under three settings (temperature, top-k and top-p, worked in the
+  browser), many seeds under up to four settings, and replies forced to a JSON shape by the
+  lesson's own grammar beside free ones. Records are kept until deleted on Storage. Section 9
+  can also ask an installed `qwen3:0.6b` or `qwen3:1.7b` the same record cards without and with
+  a schema in Ollama's `format`, only when pressed, kept until the lab stops. Measured on two
+  Small GPTs on the owner's Mac on 28 December 2026 under a load average of 13 to 16
+  ([inside a reply](concepts/inference-internals.md)).
 - **Speed, size and quality.** From any saved step of a lab GPT (the newest run first),
   `/edge` makes up to six variants (32-bit, F16, BF16, 8-bit and 4-bit storage, and
   PyTorch's deprecated 8-bit compute where this PyTorch has an engine for it), writes each
@@ -187,6 +200,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   **Read it** shows the teacher's 20 tokens for a labelling call, one exact call from the
   journal, the code and read-only commands. A new set needs Ollama with `qwen3:1.7b`
   ([distillation](concepts/distillation.md)).
+- **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
+  tuning and 100 held-out cases generated with exact answers; a person edits, writes and
+  generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama
+  model) and starts, stops and resumes it, with every call already made read from the saved
+  replies. Each reply is scored by four code scorers side by side; each pass rate comes with a
+  Wilson interval under the lab-wide rule for when none is shown; two settings are compared case
+  by case (McNemar's exact test and a paired interval); the Noise step shows a resample, how many
+  cases a difference needs and the run-to-run split; a judge model is measured against the code
+  scorer; the Prompts step compares prompts, lists leaks and holds the one held-out check, whose
+  looks are counted for the whole lab by each case's question. The only real-model figures are
+  the design's scorer table of 28 December 2026 (on a busy Mac); the worked example's full runs
+  have not been recorded. Its end-to-end spec drives a whole run against the server tests'
+  scripted stand-in for Ollama ([is it better?](concepts/evaluation.md)).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
   (`examples/data_tools/airflow/`) writes the lab's build, fit, train and evaluate steps
   as four tasks. Here its plain Python version ran end to end on the sample text, and its

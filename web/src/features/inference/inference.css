@@ -47,3 +47,17 @@
   .inside-section .bar-list--comparing { grid-template-columns: minmax(0, 1fr) auto auto; }
   .inside-section .bar-list .bar-list__label { grid-column: 1 / -1; white-space: normal; }
 }
+
+/* Section 9's two replies tables: on a small screen (--small), or at twice the text size, each
+   reply is one block and each cell is named by its column, so a reply's text is not squeezed
+   into a column a few letters wide (as Storage's retention table does). */
+@media (--small) {
+  .inside-replies { min-inline-size: 0; inline-size: 100%; }
+  .inside-replies thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .inside-replies tbody, .inside-replies tr { display: block; }
+  .inside-replies tr { padding-block: var(--space-2); border-block-end: var(--line-width) solid var(--line-1); }
+  .inside-replies tbody tr > :is(th, td) { display: block; padding-block: var(--space-1); border: 0; }
+  /* A reply keeps its spaces and new lines (.inside-quote); only the short cells may wrap. */
+  .inside-replies tbody tr > :is(th, td):not(.inside-quote) { white-space: normal; }
+  .inside-replies tbody :is(th, td)::before { content: attr(data-label) ": "; color: var(--ink-2); font-family: var(--font-sans); }
+}

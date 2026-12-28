@@ -346,6 +346,8 @@ def reset(body: ResetRequest, request: Request):
             state.model_tree.reset()
             state.edge.reset()
             state.inference.reset()
+            if getattr(state, "inference_ollama", None) is not None:
+                state.inference_ollama.reset()
             if getattr(state, "evaluation", None) is not None:
                 state.evaluation.reset()
             if getattr(state, "distil", None) is not None:

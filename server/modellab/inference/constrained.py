@@ -214,6 +214,7 @@ class Constraint:
             self._explore(state)
         return self._distance.get(state)
 
+    # [excerpt: allowed_set]
     def allowed(self, state: State, steps_left: int) -> dict[int, State]:
         """The budget rule: the tokens allowed from `state` with `steps_left` steps to go,
         each with its next state. A token is kept only if its next state can still reach
@@ -230,6 +231,7 @@ class Constraint:
                 "the feasibility check should have prevented this."
             )
         return allowed
+    # [/excerpt: allowed_set]
 
     def _example_text(self, state: State) -> str:
         """The text of the first token sequence that reached `state` from the start."""
@@ -279,6 +281,7 @@ class Constraint:
         return verdict
 
 
+# [excerpt: mask]
 def mask(allowed_ids: list[int], vocab_size: int) -> Tensor:
     """The mask (V,): 0 for each allowed id, minus infinity for every other. Added to the
     logits, it leaves the allowed tokens' scores as they were and gives the rest a
@@ -288,6 +291,7 @@ def mask(allowed_ids: list[int], vocab_size: int) -> Tensor:
     row = torch.full((vocab_size,), float("-inf"))
     row[torch.tensor(allowed_ids)] = 0.0
     return row
+# [/excerpt: mask]
 
 
 # The loop: forced and free replies

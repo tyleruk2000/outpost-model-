@@ -118,4 +118,6 @@ probabilities the pick was made from (`candidates`, `CANDIDATE_COUNT = 20`).
   seeded `seed + n`, so twenty presses and one Run 20 can write different text; each is
   repeatable on its own.
 
+Top-p, and what each setting did over many seeds on a trained model: [Inside a reply](inference-internals.md).
+
 Next: [The key-value cache](kv-cache.md), how the loop avoids repeating its work.

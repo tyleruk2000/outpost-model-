@@ -142,12 +142,18 @@ export function JudgeTab({ overview, chosen, set, cases, next }: {
   const poll = useRunPoll(runId);
   const view = poll.view;
   const line = useRef<HTMLDivElement>(null);
+  // After Start, Stop or Resume the run's status line takes the focus once it is drawn. Before
+  // the first judge run there is no line until the overview read again lists the run, so the
+  // wish is kept and tried after every render until the line is there, not in the next frame.
+  const wantsFocus = useRef(false);
+  useEffect(() => { if (wantsFocus.current && line.current) { line.current.focus(); wantsFocus.current = false; } });
+  const [, redraw] = useState(0);
+  const focusLine = () => { wantsFocus.current = true; redraw(n => n + 1); };
   const begin = useMutation({ mutationFn: () => start(value!.id, spec), onSuccess: record => {
     setShownRun(record.id);
     void client.invalidateQueries({ queryKey: overviewQuery.queryKey });
-    requestAnimationFrame(() => line.current?.focus());
+    focusLine();
   } });
-  const focusLine = () => requestAnimationFrame(() => line.current?.focus());
   const halt = useMutation({ mutationFn: (id: string) => stop(id), onSuccess: () => { poll.retry(); focusLine(); } });
   const carryOn = useMutation({ mutationFn: (id: string) => resume(id), onSuccess: record => {
     setShownRun(record.id);

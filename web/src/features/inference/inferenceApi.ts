@@ -56,6 +56,60 @@ export interface Setup {
    */
   busy: { section: boolean; job: { id: string; section: JobSection } | null; excluded: string | null };
   runs: SetupRun[];
+  /** Section 9's Ollama row: what it would ask and its most recent job. Ollama is not asked for this. */
+  ollama: {
+    tags: string[]; busy: boolean; latest: { id: string; state: JobState } | null;
+    defaults: { cards: number; temperature: number; num_predict: number };
+    caps: { cards: number; temperature: number; num_predict: number };
+    instruction: string;
+  };
+}
+
+/** `POST /api/inference/ollama/look`: which of the lesson's Qwen3 tags the local Ollama has. */
+export interface OllamaLook {
+  address: string; version: string | null; local_only_attested: boolean; tags: string[];
+  installed: { name: string; digest: string | null; size: number | null; parameter_size: string | null; quantization: string | null }[];
+}
+
+export type OllamaWay = "plain" | "schema";
+export interface OllamaChecks { valid: boolean; whole: boolean; shaped: boolean; right: boolean }
+export interface OllamaReply {
+  content: string; cut: boolean; error: string | null; status: number | null; wall_ms: number | null;
+  done_reason: string | null; eval_count: number | null; prompt_eval_count: number | null;
+  eval_duration: number | null; total_duration: number | null; checks: OllamaChecks;
+}
+export interface OllamaCounts { replies: number; valid: number; whole: number; shaped: number; right: number }
+
+/** The row, as `ollama_json.run_row` returns it. */
+export interface OllamaRowResult {
+  version: 1; made_at: string; started_at: string; seconds: number; address: string;
+  ollama_version: string | null; model: string; digest: string;
+  settings: { model: string; cards: number; temperature: number; num_predict: number };
+  instruction: string; schema: Record<string, unknown>; example_request: Record<string, unknown>;
+  replies: ({ seed: number; prompt: string; values: { name: string; count: number } } & Record<OllamaWay, OllamaReply>)[];
+  tally: Record<OllamaWay, OllamaCounts>;
+  conditions: { load_before: number[] | null; load_after: number[] | null; overlap: Record<string, unknown> };
+}
+
+export interface OllamaStatus {
+  id: string; state: JobState; stage: string; done: number; total: number; elapsed_seconds: number;
+  model: string; result?: OllamaRowResult; error?: ErrorInfo;
+}
+
+/** Asks the local Ollama which tags it has. Only call this from the person's button. */
+export function lookForOllama() {
+  return api.post<OllamaLook>(`${BASE}/ollama/look`, {});
+}
+
+/** Starts the row. Only call this from the person's button. */
+export function askOllama(body: { model: string; cards: number; temperature: number; num_predict: number }) {
+  return api.post<{ job_id: string }>(`${BASE}/ollama/jobs`, body);
+}
+
+/** The row's state; with `stop`, asks it to stop after the reply being written. */
+export function ollamaStatus(id: string, stop = false, signal?: AbortSignal) {
+  const url = `${BASE}/ollama/jobs/${encodeURIComponent(id)}`;
+  return stop ? api.post<OllamaStatus>(`${url}/stop`, {}, { signal }) : api.get<OllamaStatus>(url, { signal });
 }
 
 /** The request a plan and a job take. */

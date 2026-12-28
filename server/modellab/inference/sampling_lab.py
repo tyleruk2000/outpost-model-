@@ -54,6 +54,7 @@ def likeliest_first(probs: Tensor, logits: Tensor) -> Tensor:
     return by_logit[by_prob]
 
 
+# [excerpt: top_p]
 def top_p_keep(probs: Tensor, p: float, logits: Tensor) -> Tensor:
     """Which tokens top-p keeps (V,) of bools: likeliest first, each up to and including
     the one at which the running total of `probs` first reaches `p`. With `p` = 1, all."""
@@ -83,6 +84,7 @@ def _top_p(probs: Tensor, p: float, logits: Tensor) -> Tensor:
         return probs
     cut = torch.where(kept, probs, torch.zeros_like(probs))  # (V,)
     return cut / cut.sum()
+# [/excerpt: top_p]
 
 
 def apply(logits: Tensor, temperature: float, top_k: int | None, top_p: float) -> Tensor:

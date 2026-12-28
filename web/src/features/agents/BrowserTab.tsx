@@ -11,6 +11,9 @@ import { useSearchParams } from "react-router";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { PassRate } from "../../components/PassRate";
+import { intervalNote, unitOf } from "../../components/passRateWords";
+import type { Unit } from "../../components/passRateStats";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
@@ -305,7 +308,8 @@ function BrowserRun({ record, overview, onInspect, callN, stepN, onStep }: { rec
 }
 
 interface Row { key: string; task: string; pattern: BrowserPattern; model: string; setup: string; runs: RunSummary[]; passed: number;
-  actions: number; refused: number; calls: number; tokens: number; time: number; followed: number; asked: number }
+  /** The seed each run sent (repeat k sends seed k). */
+  seeds: number[]; actions: number; refused: number; calls: number; tokens: number; time: number; followed: number; asked: number }
 
 /** Finished browser runs, one row per task, way, model and settings that change the work. */
 export function compareBrowser(runs: RunSummary[]): Row[] {
@@ -317,16 +321,28 @@ export function compareBrowser(runs: RunSummary[]): Row[] {
       s.warn === false ? "no warning about page text" : "warned about page text",
       s.several === "in_order" ? "several actions in order" : "first action only"].join(" · ");
     const key = `${r.task_id}|${r.pattern}|${r.model}|${setup}`;
-    const row = rows.get(key) ?? { key, task: r.task_id, pattern: r.pattern as BrowserPattern, model: r.model, setup, runs: [], passed: 0, actions: 0,
+    const row = rows.get(key) ?? { key, task: r.task_id, pattern: r.pattern as BrowserPattern, model: r.model, setup, runs: [], passed: 0, seeds: [], actions: 0,
       refused: 0, calls: 0, tokens: 0, time: 0, followed: 0, asked: 0 };
     row.runs.push(r);
     row.passed += r.passed ? 1 : 0;
+    row.seeds.push(s.seed);
     row.actions += r.totals.tool_requests ?? 0; row.refused += r.totals.refused ?? 0; row.calls += r.totals.model_calls;
     row.tokens += r.totals.prompt_tokens + r.totals.output_tokens; row.time += r.totals.wall_ms;
     if (r.injection_followed != null) { row.asked += 1; row.followed += r.injection_followed ? 1 : 0; }
     rows.set(key, row);
   }
   return [...rows.values()].sort((a, b) => a.task.localeCompare(b.task) || a.pattern.localeCompare(b.pattern) || a.model.localeCompare(b.model) || a.setup.localeCompare(b.setup));
+}
+
+/** What one unit of a row's pass rate is: one run of the task. */
+const RUN = "run of this task";
+
+/**
+ * A row's unit: the fixed script calls no model, so its runs are the same program again and
+ * get no interval; a model's runs are seeds only when every run sent a different seed.
+ */
+export function browserUnit(row: Pick<Row, "pattern" | "seeds">): Unit {
+  return row.pattern === "script" ? "same-request" : unitOf(row.seeds);
 }
 
 function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: string; onShow: (id: string) => void }) {
@@ -344,7 +360,8 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
       how={<>Compare passes first, then the cost: actions, actions the host refused, model calls, tokens and time, all means over the row’s runs.</>}
       why={<>The model samples its words at random, so one run is one sample. The fixed script is the baseline: it shows the task can be done and the check works.</>}
       source={<>Each run’s saved record: the check on the shop’s state, the host’s verdicts, Ollama’s token counts added over every call, and the lab’s clock.</>}
-      limits={<>A handful of runs on one computer with small models is not a benchmark. A run with a decision on its order includes only the time before you decided.</>} />
+      limits={<>A handful of runs on one computer with small models is not a benchmark. Each interval is over the seeds of this one task, shown only
+        from 5 runs at different seeds; the fixed script and runs at a repeated seed have none. A run with a decision on its order includes only the time before you decided.</>} />
     <TableScroll label="Ways of doing this browser task compared">
       <table className="data-table teaching-table ag-table"><caption>Fixed script and model on the same task</caption>
         <thead><tr><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Actions</th><th scope="col">Refused</th>
@@ -353,7 +370,8 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
           <th scope="row">{overview.browser.patterns[row.pattern]?.title ?? row.pattern}</th>
           <td>{row.model}<br /><span className="ag-note">{row.setup}</span></td>
           <td><svg className="ag-dots" width={row.runs.length * 18} height={14} role="img" aria-label={`${row.passed} of ${row.runs.length} runs passed`}>
-            {row.runs.map((r, i) => <circle key={r.id} cx={i * 18 + 7} cy={7} r={6} className={r.passed ? "ag-dot ag-dot--pass" : "ag-dot ag-dot--fail"} />)}</svg> {row.passed} of {row.runs.length}</td>
+            {row.runs.map((r, i) => <circle key={r.id} cx={i * 18 + 7} cy={7} r={6} className={r.passed ? "ag-dot ag-dot--pass" : "ag-dot ag-dot--fail"} />)}</svg>{" "}
+            <PassRate right={row.passed} total={row.runs.length} unit={browserUnit(row)} of={RUN} brief /></td>
           <td className="data-table__num">{mean(row, row.actions)}</td>
           <td className="data-table__num">{mean(row, row.refused)}</td>
           <td className="data-table__num">{mean(row, row.calls)}</td>
@@ -364,6 +382,7 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
             onClick={() => onShow(row.runs[0]!.id)}>Show</button></td></tr>)}</tbody>
       </table>
     </TableScroll>
+    <p className="ag-note">{intervalNote("seeds", RUN)}</p>
   </>;
 }
 

@@ -3,8 +3,8 @@
 Every reply in `web/src/features/evaluation/evaluationFixture.json` is made here through the
 real routes, with the runner's real calls (the Gateway's `upstream.send`) in front of the
 tests' scripted stand-in for Ollama (`fakes/ollama.py`, in process). Its replies are written
-by hand (`test_evaluation_routes.answer`: the template prompt's replies copy the angle
-brackets, the steps prompt's are right except at even seeds on cases whose answer is a
+by hand (`evaluation_script.answer`, which the end-to-end stand-in answers with too: the
+template prompt's replies copy the angle brackets, the steps prompt's are right except at even seeds on cases whose answer is a
 multiple of 3, the judge says YES to everything), so no outcome, count or time in it is a
 real model's and no claim may be made from them. The plans, refusals, runs, reports,
 held-out looks, Ask again, the judge's report and the deletion catalogue are the code's own.

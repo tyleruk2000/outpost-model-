@@ -114,7 +114,7 @@ number as the seed, so all five runs sent seed 1 for the message and seed 2 for 
 Their requests differed only in the agent's name, the ids Ollama gave the tool calls, the
 timer's due time and the model's own earlier replies; two 1.7b runs whose timer requests
 matched apart from the name did the same thing. So the five runs are close to one run made
-five times, and 1 of 5 is what these runs did, not a pass rate. Every timer was
+five times, and 1 of 5 is what these runs did, not a pass rate. Under the lab's shared rule (see [Is it better?](evaluation.md#the-rule-for-when-no-interval-is-shown)) the same request repeated never gets an interval, so the page shows none. Every timer was
 delivered with the crash point **after the line is written, before the journal records it**,
 and a wake that crashed there was carried on.
 
