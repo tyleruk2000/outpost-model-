@@ -49,6 +49,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from modellab.agents.gateway import upstream as gateway_upstream
@@ -60,6 +61,7 @@ from modellab.knowledge import ollama_transport as ollama
 from . import judge as judges
 from . import plan as plans
 from . import request, scorers
+from .sets import SetStore
 from .store import ReplyStore, folder, reply_fields, reply_text
 
 THREAD = "evaluation-run"
@@ -176,6 +178,10 @@ class EvaluationLab:
         self._thread: threading.Thread | None = None
         self._closed = False  # set by shutdown(): no run starts afterwards
         self._times: dict[str, tuple[str | None, list[tuple[str, float]]]] = {}  # ended runs' sent-call times
+        self._asking = False  # a call being asked again (`again`)
+        self._holding = 0  # deletions holding the lesson's records (`holding`)
+        self.listed: dict[str, str | None] | None = None  # the models Ollama last listed, with digests
+        self.sets = SetStore(data_dir)
         self.recover()
 
     # ---- files ----
@@ -334,12 +340,76 @@ class EvaluationLab:
 
     # ---- start, stop, resume (only these contact Ollama, each by a press) ----
 
-    def start(self, case_set: dict, spec: dict, *, resumed_from: str | None = None) -> dict:
+    def _engaged(self) -> LabError | None:
+        """Why nothing new may start now (called under `_lock`): a run going, a call being
+        asked again, or a deletion of the lesson's records under way."""
+        if self._running is not None:
+            return _refused("evaluation_busy", "An evaluation run is already going.", "Wait for it or stop it.")
+        if self._asking:
+            return _refused("evaluation_busy", "A call is being asked again.", "Wait for its reply, then try again.")
+        if self._holding:
+            return _refused("evaluation_busy", "The lesson's saved records are being deleted.",
+                            "Wait a moment, then try again.")
+        return None
+
+    def busy(self) -> str | None:
+        """What the lesson is doing that uses Ollama or its files now, as a clause, or None."""
+        with self._lock:
+            if self._running is not None:
+                return "An evaluation run is going"
+            if self._asking:
+                return "An evaluation call is being asked again"
+            return None
+
+    @contextmanager
+    def holding(self):
+        """While held, no run starts and no call is asked again, and no set is written: for
+        a deletion of the lesson's records, between its last check and its removal."""
+        with self._lock:
+            self._holding += 1
+        try:
+            with self.sets.lock:
+                yield
+        finally:
+            with self._lock:
+                self._holding -= 1
+
+    def connect(self) -> dict:
+        """List Ollama's models with their digests, by the person's press, and keep the list as
+        the one plans are made with ("the digests last listed")."""
+        found = AgentOllama(self.transport).models()
+        with self._lock:
+            self.listed = {m["name"]: m["digest"] for m in found["models"]}
+        return found
+
+    def reset(self) -> None:
+        """Forget what is kept in memory about the data folder (after a data reset emptied it)."""
+        with self._lock:
+            self._times.clear()
+            self.listed = None
+        self.replies.forget()
+
+    def _digests_now(self, required: dict[str, str | None] | None) -> dict[str, str | None]:
+        listed = AgentOllama(self.transport).models()["models"]  # by the press: the digests now
+        digests = {m["name"]: m["digest"] for m in listed}
+        with self._lock:
+            self.listed = dict(digests)
+        for model, digest in (required or {}).items():
+            if model in digests and digests[model] != digest:
+                raise _refused("evaluation_digest_changed", f"{model} is not the model the earlier calls were made "
+                               f"with: Ollama lists it now with another digest ({str(digests[model])[:12]}, not "
+                               f"{str(digest)[:12]}), so its replies would be another model's.",
+                               "Score the tuning cases again with the model as it is now.")
+        return digests
+
+    def start(self, case_set: dict, spec: dict, *, resumed_from: str | None = None,
+              required: dict[str, str | None] | None = None) -> dict:
         """Check, list the models again, plan with their digests, then run in the background.
 
         Refuses without the local-only statement, while other Ollama work is going, while a
         run is going, with `MAX_RUNS` runs kept, for a model Ollama no longer lists, or when
-        the plan is refused."""
+        the plan is refused. `required` maps a model to the digest it must still have (the
+        held-out check: the setting chosen on the tuning cases)."""
         if self._closed:
             raise _closed()
         ollama.local_only_required()
@@ -348,21 +418,20 @@ class EvaluationLab:
             raise _refused("evaluation_shared", f"Other Ollama work is going ({'; '.join(other)}), and its model "
                            "calls would share Ollama with this run's.", "Wait for it to finish, then start the run.")
         with self._lock:
-            if self._running is not None:
-                raise _refused("evaluation_busy", "An evaluation run is already going.", "Wait for it or stop it.")
+            if (engaged := self._engaged()) is not None:
+                raise engaged
         if len(self._ids()) >= MAX_RUNS:
             raise _refused("evaluation_runs_full", f"The lab keeps at most {MAX_RUNS} evaluation runs.",
                            "Delete some runs first.")
-        listed = AgentOllama(self.transport).models()["models"]  # by the press: the digests now
-        digests = {m["name"]: m["digest"] for m in listed}
+        digests = self._digests_now(required)
         plan = self.plan(case_set, spec, digests)
         if plan.refusals:
             raise _plan_refused(plan)
         with self._lock:
             if self._closed:
                 raise _closed()
-            if self._running is not None:
-                raise _refused("evaluation_busy", "An evaluation run is already going.", "Wait for it or stop it.")
+            if (engaged := self._engaged()) is not None:
+                raise engaged
             stamp = datetime.now(UTC)
             run_id = f"r-{stamp.strftime('%Y%m%d-%H%M%S')}{stamp.microsecond // 1000:03d}-{secrets.token_hex(3)}"
             used = {c.prompt for c in plan.calls}
@@ -401,6 +470,81 @@ class EvaluationLab:
                            "Start a new run instead.")
         spec = {k: v for k, v in record["spec"].items() if k != "digests"}
         return self.start(case_set, spec, resumed_from=run_id)
+
+    def set_runs(self, set_id: str, kind: str = "score") -> list[tuple[dict, list[dict]]]:
+        """Every run of a set of one kind, oldest first, each as (record, results lines)."""
+        found = []
+        for run_id in self._ids():
+            record = self._read(run_id)
+            if record is not None and record.get("set_id") == set_id and record.get("kind") == kind:
+                found.append((record, self.results(run_id)))
+        return found
+
+    def find_call(self, case_set: dict, key: str) -> tuple[dict, dict] | None:
+        """The latest scoring line of the set's runs with this key, with its run's record."""
+        for record, lines in reversed(self.set_runs(case_set.get("id"))):
+            for line in reversed(lines):
+                if line.get("key") == key and line.get("kind") == "score":
+                    return record, line
+        return None
+
+    def again(self, case_set: dict, key: str) -> dict:
+        """Ask one saved scoring call again, bypassing the reply store, and compare the bytes.
+
+        The same request is rebuilt from the set as it is now and sent once, by the person's
+        press; nothing is kept: the reply goes into no run's results and not into the store,
+        so the saved reply stays the record. Refused for a held-out case (it would be a look
+        no counter sees), for a call whose case or prompt changed since, for a model Ollama
+        now lists with another digest, and while a run is going or other Ollama work is."""
+        if self._closed:
+            raise _closed()
+        found = self.find_call(case_set, key) if isinstance(key, str) and len(key) == 64 else None
+        if found is None:
+            raise _refused("evaluation_call_missing", "No run of this set made a call with this key.",
+                           "Refresh the page to see the runs kept now.", 404)
+        record, line = found
+        cases = {c["id"]: c for c in case_set.get("cases") or []}
+        prompts = {p["id"]: p for p in case_set.get("prompts") or []}
+        case = cases.get(line.get("case"))
+        if case is not None and case.get("part") == "held-out":
+            raise _refused("evaluation_held_out", "A held-out case's call is not asked again here: its reply "
+                           "would be a look at the held-out cases that the counter does not see.",
+                           "Check the held-out cases with the setting chosen on the tuning cases instead.")
+        (current,) = plans.with_run(record, [line])
+        if not plans.current(current, cases, prompts):
+            raise _refused("evaluation_call_stale", "This call's case or prompt has changed since it was made, so "
+                           "the set would send another request now.", "Ask again a call of the set as it is now.")
+        ollama.local_only_required()
+        other = self.others()
+        if other:
+            raise _refused("evaluation_shared", f"Other Ollama work is going ({'; '.join(other)}), and its model "
+                           "calls would share Ollama with this call.", "Wait for it to finish, then ask again.")
+        with self._lock:
+            if (engaged := self._engaged()) is not None:
+                raise engaged
+            self._asking = True
+        try:
+            self._digests_now({line["model"]: line.get("digest")})
+            body = request.score_body(line["model"], prompts[line["prompt"]], case, seed=line["seed"],
+                                      temperature=current["temperature"], num_predict=current["num_predict"])
+            attempt = self.upstream(request.body_bytes(body), CALL_SECONDS, self.transport)
+        finally:
+            with self._lock:
+                self._asking = False
+        text = reply_text(attempt.reply) if attempt.ended == "ok" else None
+        saved = self.replies.get(key)
+        sha = hashlib.sha256(text.encode("utf-8")).hexdigest() if text is not None else None
+        return {"key": key, "run": record["id"], "case": line["case"], "prompt": line["prompt"],
+                "model": line["model"], "digest": line.get("digest"), "seed": line["seed"],
+                "temperature": current["temperature"], "num_predict": current["num_predict"],
+                "saved": {"reply": saved["reply"] if saved else None, "reply_sha256": line.get("reply_sha256"),
+                          "kept": saved is not None, "scores": line.get("scores")},
+                "again": {"ended": "bad_reply" if attempt.ended == "ok" and text is None else attempt.ended,
+                          "status": attempt.status, "wall_ms": attempt.wall_ms, "reply": text, "reply_sha256": sha,
+                          "fields": reply_fields(attempt.reply) if text is not None else None,
+                          "scores": scorers.score(text, case["expected"], case["kind"]) if text is not None else None},
+                "same": None if sha is None or not line.get("reply_sha256") else sha == line["reply_sha256"],
+                "kept": False}
 
     def wait(self, seconds: float | None = None) -> None:
         """Wait for the run's thread to end (for tests and for stopping the lab)."""

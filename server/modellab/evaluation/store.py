@@ -217,6 +217,11 @@ class ReplyStore:
                 removed += 1
         return removed
 
+    def forget(self) -> None:
+        """Count the store again from disk at its next use (after the data folder was reset)."""
+        with self._lock:
+            self._sizes = None
+
     def clear(self) -> None:
         """Remove every saved reply (the whole `replies` folder)."""
         with self._lock:

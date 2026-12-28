@@ -1304,3 +1304,7 @@ from modellab import deletion_fleet_kinds  # noqa: E402,F401
 
 # ---------------------------------------------------------------- exports for Workers AI (Train, Run elsewhere)
 from modellab.remote_run import deletion_kind as remote_run_deletion_kind  # noqa: E402,F401
+
+
+# ---------------------------------------------------------------- the evaluation lesson's sets, runs and saved replies
+from modellab.evaluation import deletion_kind as evaluation_deletion_kind  # noqa: E402,F401

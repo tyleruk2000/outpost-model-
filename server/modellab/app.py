@@ -89,6 +89,8 @@ from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.edge import routes as edge_routes
+from modellab.evaluation import routes as evaluation_routes
+from modellab.evaluation.runner import EvaluationLab, ollama_work
 from modellab.edge.ollama_reference import OllamaReference
 from modellab.edge.service import EdgeBenchService
 from modellab.ngram import routes as ngram_routes
@@ -147,7 +149,7 @@ def system(request: Request, response: Response) -> dict:
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
-                or state.hub_runs.busy() or state.mistral_assets.busy())
+                or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None)
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -181,6 +183,9 @@ def _shares_ollama(state) -> str | None:
         return "An agents run is going"
     if state.actors.held() is not None:
         return "An agent that sleeps is awake"
+    evaluation = getattr(state, "evaluation", None)
+    if evaluation is not None and evaluation.busy() is not None:
+        return evaluation.busy()
     return None
 
 
@@ -337,6 +342,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(app.state.actors.shutdown)
+        # No request reaches the routes now: a run going ends after its call in flight, its
+        # thread is waited for, and no run starts afterwards.
+        await stop_owned(app.state.evaluation.shutdown)
         # No further experiment request is sent (one already sent ends at its limit); the
         # cache's hit counts, kept in memory, are written.
         await stop_owned(app.state.gateway_experiments.shutdown)
@@ -458,6 +466,13 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.gateway = Gateway(data_dir, app.state.agents)
     app.state.gateway_experiments = GatewayExperiments(
         app.state.gateway, data_dir, others=lambda: _shares_ollama(app.state))
+    # The evaluation lesson: one lab, which marks a run a stopped lab left going as
+    # interrupted (sends nothing). A run refuses to start while any other feature's Ollama
+    # work is going, each read through that feature's own accessor.
+    app.state.evaluation = EvaluationLab(data_dir, others=lambda: ollama_work(
+        agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
+        experiments=app.state.gateway_experiments, knowledge=app.state.knowledge,
+        outpost_chat=app.state.outpost_chat))
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -583,6 +598,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         model_tree_routes.router,
         remote_run_routes.router,
         edge_routes.router,
+        evaluation_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,
