@@ -10,6 +10,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
+import { formatNumber } from "../../components/format";
 import { glossaryAnchor } from "../../content/guideGlossary";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
@@ -175,10 +176,15 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   const flow = within(card).getByRole("group", { name: /^The steps request g-\d{8}-0002 went through: one tab stop/ });
   expect(within(flow).getByRole("button", { name: /^Check\. Look in the cache\. Done\. Miss\./ })).toBeVisible();
   expect(within(flow).getByRole("button", { name: /^Model call\. Attempt 1, qwen3:1\.7b\. Done\./ })).toHaveAccessibleDescription(/^Went on to: Answer \(answered\)\.$/);
-  // It adds the branch, not the times "Where the time went" shows below it.
-  expect(within(flow).queryByText(/ ms$/)).toBeNull();
+  // One figure a box, each step's own time, the same number "Where the time went" draws below it.
+  const sent = (fixture.requests.requests as unknown as LogLine[]).find(r => r.id === fixture.sends.miss.headers["x-gateway-request"])!;
+  const attempt = sent.attempts[0]!;
+  expect(within(flow).getByRole("button", { name: /Attempt 1/ })).toHaveTextContent(`time: ${formatNumber(attempt.ended_ms - attempt.started_ms, { digits: 1 })} ms`);
+  expect(within(card).getByText(`Attempt 1, qwen3:1.7b: answered, ${formatNumber(attempt.ended_ms - attempt.started_ms, { digits: 1 })} ms`)).toBeVisible();
+  expect(within(flow).getByRole("button", { name: /Look in the cache/ })).toHaveTextContent(`time: ${formatNumber(sent.lookup_ms!, { digits: 1 })} ms`);
+  expect(within(flow).getByRole("button", { name: /Room with Ollama/ })).not.toHaveTextContent(/ ms/);
   await userEvent.click(within(flow).getByRole("button", { name: /Look in the cache/ }));
-  expect(within(card).getByRole("region", { name: "Details of Look in the cache" })).toHaveTextContent("Its time is under Where the time went, below.");
+  expect(within(card).getByRole("region", { name: "Details of Look in the cache" })).toHaveTextContent("Where the time went, below, draws this time on one axis with the others.");
   expect(within(card).getByText(/Time in this browser \(measured by this browser, not saved\)/)).toBeVisible();
   expect(JSON.parse(posted[0]!)).toEqual({ ...routed.example.body, model: "qwen3:1.7b" });
 

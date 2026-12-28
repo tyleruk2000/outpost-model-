@@ -107,20 +107,21 @@ export function AttemptsTable({ line }: { line: LogLine }) {
   </TableScroll>;
 }
 
-/** Where a box's times and counts are shown on the tab: the flow adds the branch taken, not the figures beside it. */
+/** Where the rest of a box's figures are on the tab: the flow carries one per box, the step's time. */
 function whereItsFiguresAre(node: FlowNode, where: "send" | "log"): string | null {
-  if (node.kind === "model") return node.state === "not_reached" ? null : "Its times and Ollama’s counts are in the attempts table below.";
-  if (node.id === "check" || node.id === "cache") return where === "send" ? "Its time is under Where the time went, below." : "Its time is under Check and key, lookup, below.";
+  if (node.kind === "model") return node.state === "not_reached" ? null : "Ollama’s counts and the bytes are in the attempts table below.";
+  if (node.id === "check" || node.id === "cache") return where === "send" ? "Where the time went, below, draws this time on one axis with the others." : "The same time is under Check and key, lookup, below.";
   if (node.id === "limit") return where === "send" ? "The permits before and after are under Caller page’s permits, above." : "The permits before and after are under Permits, below.";
   return null;
 }
 
 /**
  * The steps one request went through, from its log line: which way it went, in boxes (the
- * gateway's order in `core.py`), with the attempts table and the time bars beside it for the figures.
+ * gateway's order in `core.py`), each with its own time; the time bars and the attempts table
+ * beside it give the rest.
  */
 export function GatewayRequestFlow({ line, where }: { line: LogLine; where: "send" | "log" }) {
-  const record = useMemo(() => gatewayFlow(line, { figures: false }), [line]);
+  const record = useMemo(() => gatewayFlow(line, { figures: "time" }), [line]);
   return <ProcessFlow label={`The steps request ${line.id} went through`} record={record}
     detail={node => { const words = whereItsFiguresAre(node, where); return words ? <p className="ag-note">{words}</p> : null; }} />;
 }

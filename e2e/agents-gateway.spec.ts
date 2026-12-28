@@ -202,7 +202,7 @@ test("each request's steps as a flow: a miss then a hit under each sent request 
   await page.keyboard.press("ArrowRight");
   await expect(missFlow.getByRole("button", { name: /Look in the cache/ })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(first.getByRole("region", { name: "Details of Look in the cache" })).toContainText("Its time is under Where the time went, below.");
+  await expect(first.getByRole("region", { name: "Details of Look in the cache" })).toContainText("Where the time went, below, draws this time on one axis with the others.");
   await flowFits(page, "a miss's flow");
 
   await press(page, "Send the same again");

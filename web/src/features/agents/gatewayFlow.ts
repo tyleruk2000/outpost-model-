@@ -11,8 +11,10 @@
  *
  * An attempt's time is `ended_ms − started_ms`, two readings of the gateway's clock: a
  * lab-refused attempt has no `wall_ms` and an injected one a `wall_ms` of 0 never measured.
- * With `figures: false` (the gateway tab, where "Where the time went" and the attempts table
- * already show every time and count) the boxes carry states and words only.
+ * `figures: true` gives every figure the line holds; `"time"` (the gateway tab) one per box,
+ * the step's own time (the permits left, on the limit, which the code does not time), and the
+ * gateway's time as the total, so a hit's flow and a miss's can be compared on the boxes; the
+ * time bars and the attempts table beside it give the rest. `false` gives states and words only.
  */
 import type { Figure, FlowEdge, FlowNode, FlowRecord } from "../../components/processFlow/types";
 import type { LogLine, Outcome } from "./gatewayApi";
@@ -35,7 +37,7 @@ const ms = (label: string, value: number | null, basis: Figure["basis"] = "measu
 /** Rounded as the server's `_ms` rounds (0.1 ms), so a difference of two readings is not shown with float noise. */
 const tenth = (value: number) => Math.round(value * 10) / 10;
 
-export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boolean } = {}): FlowRecord {
+export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boolean | "time" } = {}): FlowRecord {
   const end = END_BOXES[line.outcome];
   const refusedAtCheck = line.outcome === "refused_request";
   const limited = line.outcome === "limited";
@@ -44,11 +46,13 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
   const pastCache = !refusedAtCheck && !limited && !cached;
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
-  const fig = (list: Figure[]) => figures ? list : undefined;
+  const fig = (list: Figure[]) => figures === true ? list : undefined;
+  /** The one figure a box carries on the tab. */
+  const one = (figure: Figure | null) => figures === "time" && figure ? [figure] : undefined;
 
   nodes.push({ id: "check", label: "Check the request", kind: "code", state: refusedAtCheck ? "failed" : "done",
     stateNote: refusedAtCheck ? `${line.status}, ${line.error ?? "refused"}` : undefined,
-    figures: fig([ms("time, from the start to the end of the checks and the key", line.check_ms)]) });
+    figures: fig([ms("time, from the start to the end of the checks and the key", line.check_ms)]) ?? one(ms("time", line.check_ms)) });
 
   const bucket = line.bucket;
   nodes.push({ id: "limit", label: "Rate limit", kind: "check",
@@ -57,13 +61,14 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
       ? (line.retry_after != null ? `429, retry after ${line.retry_after} s` : "429, the gateway keeps no more callers’ buckets")
       : bucket ? undefined : "This experiment takes no permit",
     figures: bucket ? fig([{ label: `permits before (of ${bucket.capacity})`, value: bucket.before, unit: "permits", basis: "measured" },
-      { label: "permits after", value: bucket.after, unit: "permits", basis: "measured" }]) : undefined });
+      { label: "permits after", value: bucket.after, unit: "permits", basis: "measured" }])
+      ?? one({ label: `permits left (of ${bucket.capacity})`, value: bucket.after, unit: "permits", basis: "measured" }) : undefined });
 
   const cacheState = line.cache;
   nodes.push({ id: "cache", label: "Look in the cache", kind: "check",
     state: refusedAtCheck || limited || !cacheState ? "not_reached" : cacheState === "hit" || cacheState === "miss" ? "done" : "skipped",
     stateNote: !cacheState || refusedAtCheck || limited ? undefined : cacheState === "hit" ? "Hit" : cacheState === "miss" ? "Miss" : CACHE_WORDS[cacheState],
-    figures: refusedAtCheck || limited ? undefined : fig([ms("lookup time", line.lookup_ms)]) });
+    figures: refusedAtCheck || limited ? undefined : fig([ms("lookup time", line.lookup_ms)]) ?? one(line.lookup_ms != null ? ms("time", line.lookup_ms) : null) });
 
   nodes.push({ id: "room", label: "Room with Ollama", kind: "check", state: !pastCache ? "not_reached" : full ? "failed" : "done",
     stateNote: !pastCache ? undefined : full ? "503, the gateway is full" : line.other_ollama_work ? "Ollama was also working on something else" : undefined });
@@ -85,7 +90,8 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
     const reported = (label: string, value: number | null | undefined): Figure => ({ label, value: value ?? null, unit: "tokens", basis: "reported" });
     nodes.push({ id, label: `Attempt ${a.n}, ${a.model}`, kind: "model", state: a.ended === "ok" ? "done" : "failed", stateNote: note,
       figures: fig([ms("time", tenth(a.ended_ms - a.started_ms)),
-        reported("tokens read, Ollama’s count", a.usage?.prompt_eval_count), reported("tokens written, Ollama’s count", a.usage?.eval_count)]) });
+        reported("tokens read, Ollama’s count", a.usage?.prompt_eval_count), reported("tokens written, Ollama’s count", a.usage?.eval_count)])
+        ?? one(ms("time", tenth(a.ended_ms - a.started_ms))) });
   }
 
   // Where the request ended, and the end box it reached.
@@ -99,7 +105,7 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
     ["room", "attempt1", "room free"],
   ];
   for (let k = 1; k < attemptIds.length; k++) {
-    chain.push([attemptIds[k - 1]!, attemptIds[k]!, `attempt failed: ${attempts[k - 1]!.ended}, trying the fallback`]);
+    chain.push([attemptIds[k - 1]!, attemptIds[k]!, `${ATTEMPT_WORDS[attempts[k - 1]!.ended].toLowerCase()}: trying the fallback`]);
   }
   const order = ["check", "limit", "cache", "room", ...attemptIds];
   const reached = order.slice(0, order.indexOf(endsAt) + 1);
@@ -117,7 +123,8 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
     if (cached) edges.push({ from: "cache", to: "answer", taken: true, label: "hit" });
     edges.push({ from: attemptIds.at(-1)!, to: "answer", taken: !cached, ...(cached ? {} : { label: "answered" }) });
   } else {
-    const label = endLabel[endsAt] ?? `attempt failed: ${attempts.at(-1)?.ended ?? "none made"}`;
+    const last = attempts.at(-1);
+    const label = endLabel[endsAt] ?? (last ? ATTEMPT_WORDS[last.ended].toLowerCase() : "no attempt made");
     edges.push({ from: endsAt, to: end.id, taken: true, label });
   }
   if (line.check) {
@@ -130,8 +137,8 @@ export function gatewayFlow(line: LogLine, { figures = true }: { figures?: boole
   // The steps before the end were reached; the rest, not.
   for (const n of nodes) if (n.kind !== "end" && n.id !== "answer_check" && !reached.includes(n.id)) n.state = "not_reached";
 
-  const total: Figure[] = [];
-  if (figures) {
+  const total: Figure[] = figures === "time" ? [ms("time in the gateway", line.gateway_ms)] : [];
+  if (figures === true) {
     const steps = (line.check_ms ?? 0) + (line.lookup_ms ?? 0) + attempts.reduce((sum, a) => sum + (a.ended_ms - a.started_ms), 0);
     const left = tenth(line.gateway_ms - steps);
     total.push(ms("time in the gateway", line.gateway_ms), ms("the steps’ times added up", tenth(steps), "worked_out"),

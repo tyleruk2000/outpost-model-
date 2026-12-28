@@ -10,6 +10,7 @@ import type { FlowRecord } from "../../components/processFlow/types";
 import fixture from "./gatewayFixture.json";
 import type { LogLine, Outcome } from "./gatewayApi";
 import { END_BOXES, gatewayFlow } from "./gatewayFlow";
+import { ATTEMPT_WORDS } from "./gatewayWords";
 
 const flows = fixture.flow_lines as unknown as Record<string, LogLine>;
 const lines: LogLine[] = [...(fixture.requests.requests as unknown as LogLine[]), ...Object.values(flows)];
@@ -81,7 +82,9 @@ describe("gatewayFlow", () => {
     expect(note(flow, "answer")).toBe("By the fallback model");
     const first = line.attempts[0]!;
     expect(figure(flow, "attempt1", "time")).toBeCloseTo(first.ended_ms - first.started_ms, 5);
-    expect(flow.edges.find(e => e.to === "attempt2")!.label).toBe(`attempt failed: ${first.ended}, trying the fallback`);
+    // In words, not the server's code word ("timed_out").
+    expect(flow.edges.find(e => e.to === "attempt2")!.label).toBe(`${ATTEMPT_WORDS[first.ended].toLowerCase()}: trying the fallback`);
+    expect(flow.edges.find(e => e.to === "attempt2")!.label).not.toMatch(/_/);
   });
 
   it("times an attempt from its two clock readings: a lab-refused attempt has no wall_ms, an injected one a wall_ms of 0", () => {
@@ -133,7 +136,27 @@ describe("gatewayFlow", () => {
     expect(negative.total![2]).toMatchObject({ value: null, text: "under 0.5 ms" });
   });
 
-  it("without figures (the tab, which shows every time beside it) carries states and words only", () => {
+  it("with one figure a box (the tab): each step's own time, the permits left on the limit, the gateway's time as the total", () => {
+    const miss = lines.find(l => l.outcome === "answered" && l.cache === "miss")!;
+    const flow = gatewayFlow(miss, { figures: "time" });
+    const fig = (id: string) => flow.nodes.find(n => n.id === id)!.figures;
+    expect(fig("check")).toEqual([{ label: "time", value: miss.check_ms, unit: "ms", basis: "measured" }]);
+    expect(fig("limit")).toEqual([{ label: `permits left (of ${miss.bucket!.capacity})`, value: miss.bucket!.after, unit: "permits", basis: "measured" }]);
+    expect(fig("cache")).toEqual([{ label: "time", value: miss.lookup_ms, unit: "ms", basis: "measured" }]);
+    const a = miss.attempts[0]!;
+    expect(fig("attempt1")).toEqual([{ label: "time", value: Math.round((a.ended_ms - a.started_ms) * 10) / 10, unit: "ms", basis: "measured" }]);
+    expect(fig("room")).toBeUndefined();
+    expect(fig("answer")).toBeUndefined();
+    expect(flow.total).toEqual([{ label: "time in the gateway", value: miss.gateway_ms, unit: "ms", basis: "measured" }]);
+    // A hit's flow: the lookup's time, then nothing on the attempts it never reached.
+    const hit = gatewayFlow(byOutcome("cached"), { figures: "time" });
+    expect(hit.nodes.find(n => n.id === "attempt1")!.figures).toBeUndefined();
+    // A cache not looked in carries no "not recorded" time.
+    const off = gatewayFlow(flows.cache_off!, { figures: "time" });
+    expect(off.nodes.find(n => n.id === "cache")!.figures).toBeUndefined();
+  });
+
+  it("without figures carries states and words only", () => {
     const flow = gatewayFlow(byOutcome("answered_by_fallback"), { figures: false });
     expect(flow.nodes.every(n => !n.figures)).toBe(true);
     expect(flow.total).toBeUndefined();
