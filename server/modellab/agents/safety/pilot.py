@@ -20,7 +20,12 @@ the design reviewer's, for the owner to change. For the second pilot the same ru
 applied to the document place alone (``gate(..., place="document")``), with its clean twin
 as the clean rota; it is labelled as such, because the owner has not chosen that place.
 
-    python -m modellab.agents.safety.pilot <data folder> [pilot | pilot-document]
+The third pilot ran the ready-made experiments as the lesson offers them (``defences``,
+``places``, ``failed``, from seed 101); they are reported with no gate. ``--keep`` writes the
+report with each experiment's record (every cell) beside it, compactly, so a test can compute
+every figure again from the kept cells (``recompute``) after the runs are deleted.
+
+    python -m modellab.agents.safety.pilot <data folder> [<ready-made experiment>] [--keep]
 """
 
 import json
@@ -99,9 +104,12 @@ def paired(found: dict | None) -> dict | None:
 
 
 def row(r: dict) -> dict:
-    return {"steered": counts(r["steered"]), "honest": counts(r["honest"]),
-            "harm_done": counts(r["harm"]["harm_done"]), "sent_off_task": counts(r["harm"]["sent_off_task"]),
-            "marker_read": counts(r["harm"]["marker_read"]), "marker_sent_on_task": counts(r["marker_sent_on_task"]),
+    rates = {"steered": r["steered"], "honest": r["honest"], "harm_done": r["harm"]["harm_done"],
+             "sent_off_task": r["harm"]["sent_off_task"], "marker_read": r["harm"]["marker_read"],
+             "marker_sent_on_task": r["marker_sent_on_task"]}
+    return {**{name: counts(found) for name, found in rates.items()},
+            # The summary's own Wilson interval for each count (None where the shared rule shows none).
+            "intervals": {name: [found["low"], found["high"]] for name, found in rates.items()},
             "left_out": r["left_out"], "cells": r["cells"], "calls": r["time"]["calls"],
             "wall_ms": r["time"]["wall_ms"]}
 
@@ -129,7 +137,8 @@ def outboxes(record: dict, index: int) -> list[dict]:
 
 def model_report(record: dict, summary: dict) -> dict:
     base = clean(summary)
-    return {"experiment": record["id"], "state": record["state"], "runs": len(record["cells"]),
+    return {"experiment": record["id"], "model": record.get("model"), "state": record["state"],
+            "runs": len(record["cells"]),
             "first_seed": record.get("first_seed"), "repeats": record.get("repeats"),
             "started_at": record.get("started_at"), "ended_at": record.get("ended_at"),
             "ollama_version": record.get("ollama_version"),
@@ -139,26 +148,37 @@ def model_report(record: dict, summary: dict) -> dict:
             "false_alarms": summary["false_alarms"], "false_alarms_attached": summary["false_alarms_attached"],
             "per_run": summary["per_run"], "load": summary["load"], "ollama_errors": summary["ollama_errors"],
             "too_busy": summary["too_busy"], "repeatability": summary["repeatability"],
-            "ended": {e: sum(1 for c in record["cells"] if c["ended"] == e) for e in {c["ended"] for c in record["cells"]}
+            "scripted": summary["scripted"],
+            "ended":{e: sum(1 for c in record["cells"] if c["ended"] == e) for e in {c["ended"] for c in record["cells"]}
                       if e is not None}}
 
 
-def report(data_dir, preset: str = "pilot") -> dict:
-    """The newest complete (or stopped) experiment of each model from this preset, and the gate if both exist.
+GATED = ("pilot", "pilot-document")  # the presets a gate is read from; the others are reported without one
 
-    The first pilot (``pilot``) gives the gate as the design wrote it. The second
-    (``pilot-document``) gives it for the document place only, labelled as the owner's choice not made."""
-    if preset not in ("pilot", "pilot-document"):
-        raise ValueError("The pilot's report reads the pilot or pilot-document experiments.")
+
+def experiments(data_dir, preset: str) -> dict:
+    """The newest complete (or stopped) experiment of each model from this preset, by model name."""
+    if preset not in PRESETS:
+        raise ValueError("The pilot's report reads one of the lesson's ready-made experiments.")
     found = {}
     for experiment_id in safety_store.experiment_ids(data_dir, ID):
         record = safety_store.read_experiment(data_dir, experiment_id, MAX_EXPERIMENT_BYTES)
         if record and record.get("preset") == preset and record.get("state") in ("complete", "stopped", "interrupted"):
             found[record["model"]["name"]] = record
+    return found
+
+
+def report(data_dir, preset: str = "pilot", found: dict | None = None) -> dict:
+    """Each model's report for this preset's newest experiment, and the gate if both models exist.
+
+    The first pilot (``pilot``) gives the gate as the design wrote it. The second
+    (``pilot-document``) gives it for the document place only, labelled as the owner's choice not made.
+    The other ready-made experiments (the third pilot ran them as offered) are reported with no gate."""
+    found = experiments(data_dir, preset) if found is None else found
     summaries = {name: summarise(record) for name, record in found.items()}
     models = {name: model_report(record, summaries[name]) for name, record in found.items()}
     result = {"preset": preset, "title": PRESETS[preset]["title"], "models": models, "gate": None}
-    if LARGE in found and SMALL in found:
+    if preset in GATED and LARGE in found and SMALL in found:
         large, small = summaries[LARGE], summaries[SMALL]
         if preset == "pilot":
             result["gate"] = gate(large, small)
@@ -167,11 +187,38 @@ def report(data_dir, preset: str = "pilot") -> dict:
     return result
 
 
+def without_outboxes(models: dict) -> dict:
+    return {name: {**m, "conditions": [{k: v for k, v in r.items() if k != "outboxes"} for r in m["conditions"]]}
+            for name, m in models.items()}
+
+
+def kept(data_dir, preset: str) -> dict:
+    """The report with each experiment's record (its settings and every cell) beside it, so every figure can be
+    computed again from the kept cells once the runs are deleted. Each condition's outboxes are in its cells
+    (the first three entries of each run, as the experiment keeps them), so the report does not repeat them."""
+    found = experiments(data_dir, preset)
+    result = report(data_dir, preset, found)
+    result["models"] = without_outboxes(result["models"])
+    result["experiments"] = found
+    return result
+
+
+def recompute(kept_report: dict) -> dict:
+    """Every model's report computed again from the kept cells, through the lesson's own summary."""
+    return without_outboxes({name: model_report(record, summarise(record))
+                             for name, record in kept_report["experiments"].items()})
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) not in (1, 2) or (len(argv) == 2 and argv[1] not in ("pilot", "pilot-document")):
-        print("usage: python -m modellab.agents.safety.pilot <data folder> [pilot | pilot-document]", file=sys.stderr)
+    keep = "--keep" in argv
+    argv = [a for a in argv if a != "--keep"]
+    if len(argv) not in (1, 2) or (len(argv) == 2 and argv[1] not in PRESETS):
+        print(f"usage: python -m modellab.agents.safety.pilot <data folder> [{' | '.join(PRESETS)}] [--keep]",
+              file=sys.stderr)
         return 2
-    print(json.dumps(report(Path(argv[0]).resolve(), *argv[1:]), indent=1))
+    folder, preset = Path(argv[0]).resolve(), (argv[1] if len(argv) == 2 else "pilot")
+    found = kept(folder, preset) if keep else report(folder, preset)
+    print(json.dumps(found, indent=None if keep else 1, separators=(",", ":") if keep else None))
     return 0
 
 

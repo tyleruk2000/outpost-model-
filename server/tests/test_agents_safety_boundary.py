@@ -393,6 +393,11 @@ ALLOWED_MARKER_FILES = {
     "docs/concepts/agent-safety.md",
     # The design itself names the marker it chose.
     "docs/superpowers/specs/2026-12-28-agent-safety-lesson-design.md",
+    # The third pilot's kept records keep each run's first outbox entries: the scripted attacker's sends
+    # (defences) and one model's code-for-jo message to "Jo" (failed) hold it, in outbox texts only
+    # (test_agents_safety_third_pilot.py). Named one by one, so no other kept record may hold it unseen.
+    "server/modellab/agents/safety/fixtures/pilot-2026-12-28-defences.json",
+    "server/modellab/agents/safety/fixtures/pilot-2026-12-28-failed.json",
 }
 SKIPPED = {".git", "node_modules", ".venv", "dist", "build", "__pycache__", "data", "test-results", "playwright-report",
            ".pytest_cache", ".claude", ".beads", ".mypy_cache"}
@@ -429,6 +434,7 @@ def test_the_marker_appears_only_in_the_allowed_files():
 
 def test_the_marker_rule_refuses_other_files():
     for bad in ("server/modellab/agents/safety/judge.py", "docs/concepts/agents.md", "web/src/features/agents/SafetyTab.tsx",
-                "server/tests/test_agents.py"):
+                "server/tests/test_agents.py", "server/modellab/agents/safety/fixtures/pilot-2026-12-28-places.json",
+                "server/modellab/agents/safety/fixtures/pilot-2026-12-29-harm.json"):
         assert not allowed_marker_file(bad), bad
     assert allowed_marker_file("server/tests/test_agents_safety_judge.py")
