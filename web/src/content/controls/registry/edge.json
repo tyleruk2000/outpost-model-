@@ -10,8 +10,8 @@
      "Its chosen step is opened with the lab's checks, and every variant is made from its 32-bit weights."
     ]
    ],
-   "defaultValue": "The first run in the list, or the run the address names",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the overview lists the runs by ID and carries no date, so the first is chosen; a link from Chat or the Model tree names its run.",
+   "defaultValue": "The newest run, or the run the address names",
+   "defaultWhy": "server/modellab/edge/routes.py overview lists the runs newest first, as the lab's run store does, so a run just trained is the one benched; a link from Chat or the Model tree names its run.",
    "range": "Lab GPT runs with at least one saved step. A run whose 32-bit weights pass 32 MiB is refused when the bench opens it.",
    "term": null,
    "noTermReason": "A choice among the lab's own runs has no wider name.",

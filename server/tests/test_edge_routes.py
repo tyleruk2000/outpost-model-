@@ -288,6 +288,25 @@ def test_links_in_the_edge_folder_are_never_followed(lab, tmp_path):
     assert (outside / store.RECORD).read_text() == json.dumps(record)
 
 
+def test_the_overview_lists_the_newest_run_first_so_the_default_is_the_newest(trained_files, tmp_path):
+    """The screen benches the first run listed by default; it must be the newest, not the lowest ID (phase 4 review)."""
+    from conftest import copy_trained_run
+
+    with running_lab(tmp_path / "data") as lab:
+        older = copy_trained_run(trained_files, lab)
+        # A copy of the same run under an ID that sorts last, made later, so an order by
+        # ID and an order by date disagree.
+        newer_id = "ffffffffffff"
+        assert older["id"] < newer_id
+        runs = lab.data_dir / "runs"
+        shutil.copytree(runs / older["id"], runs / newer_id)
+        config = json.loads((runs / newer_id / "config.json").read_text())
+        config.update(id=newer_id, created_at="2999-01-01T00:00:00+00:00")
+        (runs / newer_id / "config.json").write_text(json.dumps(config))
+        listed = [row["run_id"] for row in lab.client.get("/api/edge/overview").json()["runs"]]
+    assert listed == [newer_id, older["id"]]
+
+
 def test_the_lab_stops_a_running_bench_when_it_shuts_down(trained_files, tmp_path, monkeypatch):
     from conftest import copy_trained_run
 

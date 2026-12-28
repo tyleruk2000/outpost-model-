@@ -3,7 +3,7 @@
  * write before anything runs, and start or stop it. The plan is worked out from the shapes
  * by the server (`GET /api/edge/plan`); nothing runs until Start.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
@@ -77,6 +77,12 @@ export function BenchForm({ overview, initialRun, onMade }: { overview: EdgeOver
   const [confirmed, setConfirmed] = useState(false);
   const job = useBenchJob(onMade);
   const stop = useExplained("edge.bench.stop", "action");
+  // Start disables its button and Stop removes its own, so focus moves to the line that
+  // says what happened, once when the bench starts and once when it ends.
+  const statusLine = useRef<HTMLDivElement>(null);
+  const failed = !job.busy && job.error != null;
+  const happened = job.busy ? "running" : failed ? "failed" : job.status?.state ?? "idle";
+  useEffect(() => { if (happened !== "idle") statusLine.current?.focus(); }, [happened]);
   if (!runs.length) return <Empty title="No saved GPT yet"
     hint="The bench measures a GPT you trained. Train one on Train; when it has saved a step, come back."
     action={<Link className="button" to="/train/lesson">Train a GPT</Link>} />;
@@ -142,11 +148,12 @@ export function BenchForm({ overview, initialRun, onMade }: { overview: EdgeOver
       <Explained action="edge.bench.start">{control => <button {...control} className="button button--primary" disabled={blocked}>Start the bench</button>}</Explained>
       {job.busy && <><button type="button" className="button" data-action="edge.bench.stop" aria-describedby={stop.help.describedId} onClick={job.cancel}>Stop the bench</button><ControlHelp {...stop.help} /></>}
     </div>
-    <div role="status" aria-live="polite" className="edge-status">
+    <div role="status" aria-live="polite" className="edge-status" tabIndex={-1} ref={statusLine}>
       {job.busy && !s && "Waiting for the lab…"}
       {s?.state === "running" && <>{STAGES[s.stage] ?? s.stage} · {s.elapsed_seconds.toFixed(0)} s{s.total > 0 && <> · {formatCount(s.done)} of {formatCount(s.total)} <progress value={s.done} max={s.total} aria-label={STAGES[s.stage] ?? s.stage} /></>}</>}
       {s?.state === "completed" && `Measured in ${s.elapsed_seconds.toFixed(0)} s on this computer. The bench is open below.`}
       {s?.state === "cancelled" && "Stopped. Nothing was kept."}
+      {failed && (s?.state === "failed" ? "The bench did not finish. Nothing was kept; the reason is below." : "The bench could not start; the reason is below.")}
     </div>
     {job.error != null && <ErrorState error={job.error} />}
   </form>;

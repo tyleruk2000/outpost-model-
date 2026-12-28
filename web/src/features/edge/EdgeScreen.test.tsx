@@ -177,6 +177,34 @@ it("starts a bench, follows it, opens it, and can stop one", async () => {
   await waitFor(() => expect(sent(net)).toContain("POST /api/edge/jobs/job1/cancel"));
 });
 
+it("moves focus to the line that says what happened after Start and after Stop", async () => {
+  const user = userEvent.setup();
+  mount({
+    "/api/edge/benches": { body: [] },
+    "POST /api/edge/benches": { body: { job_id: "job1" } },
+    "/api/edge/jobs/job1": { body: fixture.job_running },
+    "POST /api/edge/jobs/job1/cancel": { body: { ...fixture.job_running, state: "cancelled" } },
+  });
+  await user.click(await screen.findByRole("button", { name: "Start the bench" }));
+  const line = await screen.findByText(/^Opening the saved steps/);
+  await waitFor(() => expect(line.closest("[role=status]")).toHaveFocus());
+  await user.click(screen.getByRole("button", { name: "Stop the bench" }));
+  const stopped = await screen.findByText("Stopped. Nothing was kept.");
+  await waitFor(() => expect(stopped).toHaveFocus());
+});
+
+it("moves focus to the line that says the bench was measured when it finishes", async () => {
+  const user = userEvent.setup();
+  mount({
+    "/api/edge/benches": { body: [] },
+    "POST /api/edge/benches": { body: { job_id: "job1" } },
+    "/api/edge/jobs/job1": { body: fixture.job_completed },
+  });
+  await user.click(await screen.findByRole("button", { name: "Start the bench" }));
+  const done = await screen.findByText(/^Measured in \d+ s on this computer/);
+  await waitFor(() => expect(done).toHaveFocus());
+});
+
 it("lists Ollama's models and times one reply only when asked, labelled as Ollama reported it", async () => {
   const user = userEvent.setup();
   const net = mount({ "POST /api/agents/connect": { body: fixture.connect }, "POST /api/edge/ollama-reference": { body: fixture.ollama_reference } });
