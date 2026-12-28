@@ -9,8 +9,9 @@ thread (named `evaluation-run`) holds the lab's run from Start until its last ca
 saved, at most one run's 2,000 calls of at most `CALL_SECONDS` each. Before starting it
 asks `others()`, which names the other Ollama work going now (`ollama_work` reads each
 feature's own accessor), and refuses while there is any. It cannot stop them from
-starting while it runs without editing them, so each call records the other work in
-flight when it was sent (`other_ollama_work`), for the grid to mark.
+starting while it runs without editing them, so each sent call records the other work
+going when it was sent or when its reply came (`other_ollama_work`), for the grid and the
+report to mark; work that began and ended inside one call is not seen.
 
 **One call at a time** (decision 7): the next call is sent when the last has finished, so
 each call's wall time is a measurement of that call.
@@ -24,8 +25,11 @@ sent, the wall time, Ollama's counts, `done_reason`, and the outcome under each 
 call that did not end `ok` is recorded and not scored (Resume sends it again).
 
 **Stop** lets the call in flight finish and be saved, then ends the run `stopped`.
-**Three calls in a row** that end `timed_out` or `not_answering` end it `failed`
-("Ollama stopped answering"). **Resume** makes a new run with the same settings, planned
+**Three sent calls in a row** that do not end `ok` end it `failed`: "Ollama stopped
+answering" when all three timed out or found it not answering, otherwise "Ollama refused or
+failed" with the last status (a model removed mid-run answers 404 at once, and without the
+rule such a run went through every call and ended `complete` with nothing scored). A call
+read from the store, or one that ends `ok`, starts the count again. **Resume** makes a new run with the same settings, planned
 again, so its saved calls are read from the store and only the rest are sent. A run left
 `running` or `stopping` by a lab that stopped reads `interrupted` when the lab starts.
 
@@ -60,7 +64,7 @@ from .store import ReplyStore, folder, reply_fields, reply_text
 
 THREAD = "evaluation-run"
 CALL_SECONDS = 120  # each call's time limit, from sending to the last byte
-FAILURES_IN_A_ROW = 3  # calls in a row that time out or find Ollama not answering end the run
+FAILURES_IN_A_ROW = 3  # sent calls in a row that do not end ok end the run
 MAX_RUNS = 200
 MAX_PLAN_BYTES = 256 * 1024
 MAX_LINE_BYTES = 4 * 1024
@@ -115,6 +119,11 @@ def _refused(code: str, message: str, hint: str | None = None, status: int = 409
     return LabError(code, message, hint, status)
 
 
+def _closed() -> LabError:
+    return _refused("evaluation_closed", "The lab is stopping, so no evaluation run can start.",
+                    "Start the lab again, then start the run.", 503)
+
+
 def _unsafe() -> LabError:
     return _refused("evaluation_folder", "The evaluation lesson's folder in the data folder is not a plain folder "
                     "(it may be a link), so the lab wrote nothing there.", "Remove the link or move it away.")
@@ -165,6 +174,7 @@ class EvaluationLab:
         self._progress: dict | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._closed = False  # set by shutdown(): no run starts afterwards
         self.recover()
 
     # ---- files ----
@@ -305,6 +315,8 @@ class EvaluationLab:
         Refuses without the local-only statement, while other Ollama work is going, while a
         run is going, with `MAX_RUNS` runs kept, for a model Ollama no longer lists, or when
         the plan is refused."""
+        if self._closed:
+            raise _closed()
         ollama.local_only_required()
         other = self.others()
         if other:
@@ -322,6 +334,8 @@ class EvaluationLab:
         if plan.refusals:
             raise _plan_refused(plan)
         with self._lock:
+            if self._closed:
+                raise _closed()
             if self._running is not None:
                 raise _refused("evaluation_busy", "An evaluation run is already going.", "Wait for it or stop it.")
             stamp = datetime.now(UTC)
@@ -370,8 +384,10 @@ class EvaluationLab:
             thread.join(seconds)
 
     def shutdown(self) -> None:
-        """Stop the run going, if any, after its call in flight, and wait for it."""
+        """Stop the run going, if any, after its call in flight, wait for its thread, and refuse
+        every start from now on. The lab's `stop_services` calls this."""
         with self._lock:
+            self._closed = True
             if self._running is not None and self._running["state"] == "running":
                 self._running["state"] = "stopping"
             self._stop.set()
@@ -381,7 +397,7 @@ class EvaluationLab:
 
     def _run(self, record: dict, plan: plans.Plan, cases: dict) -> None:
         state, error = "complete", None
-        in_a_row = 0
+        failing: list[dict] = []  # the sent calls in a row that did not end ok
         try:
             for call in plan.calls:
                 if self._stop.is_set():
@@ -391,12 +407,20 @@ class EvaluationLab:
                 self._append(record["id"], line)
                 with self._lock:
                     self._progress = advance(self._progress, line)
-                in_a_row = in_a_row + 1 if line["ended"] in NOT_ANSWERING else 0
-                if in_a_row >= FAILURES_IN_A_ROW:
+                failing = failing + [line] if line["source"] == "sent" and line["ended"] != "ok" else []
+                if len(failing) >= FAILURES_IN_A_ROW:
                     state = "failed"
-                    error = {"code": "evaluation_not_answering",
-                             "message": f"Ollama stopped answering: {FAILURES_IN_A_ROW} calls in a row timed out or "
-                                        "found it not answering. The calls so far are kept; Resume continues."}
+                    if all(f["ended"] in NOT_ANSWERING for f in failing):
+                        error = {"code": "evaluation_not_answering",
+                                 "message": f"Ollama stopped answering: {FAILURES_IN_A_ROW} calls in a row timed out "
+                                            "or found it not answering. The calls so far are kept; Resume continues."}
+                    else:
+                        last = failing[-1]
+                        status = f" (status {last['status']})" if last.get("status") is not None else ""
+                        error = {"code": "evaluation_calls_failing",
+                                 "message": f"Ollama refused or failed {FAILURES_IN_A_ROW} calls in a row; the last "
+                                            f"ended {last['ended']}{status}. The calls so far are kept; Resume "
+                                            "continues."}
                     break
                 if kept == "full":
                     state = "failed"
@@ -429,8 +453,9 @@ class EvaluationLab:
             line.update(source="store", ended="ok", wall_ms=None, fields=fields, reply_sha256=entry["reply_sha256"],
                         cut_off=cut, **outcome(call, case, entry["reply"], cut))
             return line, None
-        line["other_ollama_work"] = self.others()
+        before = self.others()
         attempt = self.upstream(request.body_bytes(call.body), CALL_SECONDS, self.transport)
+        line["other_ollama_work"] = list(dict.fromkeys([*before, *self.others()]))  # at the send and at the reply
         line.update(source="sent", ended=attempt.ended, status=attempt.status, wall_ms=attempt.wall_ms)
         if attempt.ended != "ok":
             return line, None

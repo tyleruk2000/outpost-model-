@@ -285,17 +285,69 @@ def test_the_run_thread_is_named_for_the_lab(data):
     finished(lab, started)
 
 
-def test_each_call_records_the_other_ollama_work_in_flight_when_it_was_sent(data):
-    calls = {"n": 0}
+def test_each_call_records_the_other_ollama_work_in_flight_when_it_was_sent_or_answered(data):
+    """Asked as each call is sent and again when its reply is in (review, 28 December 2026), so
+    work that started while the call was in flight is marked too."""
+    asked = {"n": 0}
 
     def others():
-        calls["n"] += 1
-        return [] if calls["n"] == 1 or calls["n"] % 2 else ["the gateway is handling a request"]
+        asked["n"] += 1
+        # The first ask is Start's. Then two per sent call: work is going at the send of call 2
+        # and at the reply of call 4, and at no other moment.
+        return ["the gateway is handling a request"] if asked["n"] in (4, 9) else []
 
     lab, _ = make(data, others=others)
     record = finished(lab, lab.start(SET, SMALL))
     marked = [line["other_ollama_work"] for line in lab.results(record["id"])]
-    assert marked.count(["the gateway is handling a request"]) == 5 and marked.count([]) == 5
+    assert marked == [[], ["the gateway is handling a request"], [], ["the gateway is handling a request"]] + [[]] * 6
+    again = finished(lab, lab.start(SET, SMALL))  # every call from the saved replies: nothing asked
+    assert all(line["other_ollama_work"] == [] for line in lab.results(again["id"]))
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_three_sent_calls_in_a_row_that_fail_any_way_end_the_run_failed(data, status):
+    """A model removed mid-run (404) or an Ollama that fails every call (500) answers fast:
+    without this the run went through every planned call and ended `complete` with nothing
+    scored (review, 28 December 2026)."""
+    lab, fake = make(data, script=lambda body: httpx.Response(status, json={"error": "no"}))
+    record = finished(lab, lab.start(SET, SMALL))
+    assert record["state"] == "failed" and record["error"]["code"] == "evaluation_calls_failing"
+    assert str(status) in record["error"]["message"]
+    assert len(lab.results(record["id"])) == 3 and len(fake.chats) == 3
+
+
+def test_one_failed_call_between_good_ones_does_not_end_the_run(data):
+    count = {"n": 0}
+
+    def flaky(body):
+        count["n"] += 1
+        return httpx.Response(500, json={"error": "once"}) if count["n"] in (2, 5, 6) else answer(body)
+
+    lab, _ = make(data, script=flaky)
+    record = finished(lab, lab.start(SET, SMALL))
+    assert record["state"] == "complete"
+    assert [line["ended"] for line in lab.results(record["id"])].count("server_error") == 3
+
+
+def test_after_shutdown_no_run_can_start(data):
+    """`shutdown()` is what the lab's `stop_services` calls: it stops the run going after its
+    call in flight, waits for the thread, and refuses any start that arrives afterwards."""
+    gate = Gate(at=2)
+    lab, fake = make(data, script=gate)
+    started = lab.start(SET, SMALL)
+    assert gate.entered.wait(10)
+    closing = threading.Thread(target=lab.shutdown)
+    closing.start()
+    gate.release.set()
+    closing.join(30)
+    assert not closing.is_alive()
+    assert not any(t.name == runner.THREAD for t in threading.enumerate())
+    record = lab.run(started["id"])
+    assert record["state"] == "stopped" and len(lab.results(started["id"])) == 2
+    sent = len(fake.chats)
+    with pytest.raises(LabError) as caught:
+        lab.start(SET, SMALL)
+    assert caught.value.code == "evaluation_closed" and len(fake.chats) == sent
 
 
 def test_ollama_work_reads_each_features_own_accessor(data):
