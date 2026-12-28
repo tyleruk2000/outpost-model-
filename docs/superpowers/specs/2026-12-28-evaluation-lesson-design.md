@@ -1261,7 +1261,7 @@ Each is one builder and one reviewer, shippable and testable alone.
 3. **Routes, deletion, storage, fixture** (server). `routes.py`, `app.py`, deletion kind,
    reset, Storage row, `evaluationFixture.json` and its drift test, the 3.13 suite run.
 
-   **As built (28 December 2026, not yet reviewed).** New: `sets.py` (`SetStore`),
+   **As built (28 December 2026, reviewed the same day; the review's changes are below).** New: `sets.py` (`SetStore`),
    `views.py` (what each route answers), `routes.py`, `deletion_kind.py`; changed:
    `runner.py`, `store.py`, `plan.py`, `judge.py`, `report.py`, `cases.py`, `app.py`,
    `reset_data.py`, `deletion_kinds.py`. Tests: `test_evaluation_sets.py`,
@@ -1348,6 +1348,35 @@ Each is one builder and one reviewer, shippable and testable alone.
    `deletion_preview`. Each is a route's reply; an error entry is `{status, body}`. The
    drift test compares facts (states, counts, refusals, intervals) and every field name;
    `MODELLAB_WRITE_EVALUATION_FIXTURE=1` writes it again.
+
+   *Review (28 December 2026).* Two ways round the look counter were closed. (1) Moving the
+   held-out cases to the tuning part after their run put their saved outcomes in the report
+   uncounted: a case that any scoring run of its set has a line for (or that a run going
+   plans) now keeps its part (`evaluation_part_scored`, 422, naming the cases), and each
+   result line records its case's `part`, so a line planned as held-out is never in the
+   report, the run view, the call view, Ask again or the judge's sample, whatever the set
+   says now (`plan.held_out_line`). (2) A tuning case asking a held-out case's question with
+   the same setting is the same request, so the saved held-out reply answered it: a plan
+   now refuses a tuning call whose key is a held-out line's key in any run of any set
+   (`answered_from_held_out`, field `cases`). The leak rule also refuses a prompt whose
+   system text holds a planned case's question (casefolded, spaces collapsed) and a worked
+   example that is a held-out case's question; a worked example of a tuning case stays the
+   `leaky` lesson, counted apart by the report. Still missed: a question reworded or with
+   other numbers, a copy inside a worked example's reply, an answer written in prose, and
+   any leak through a judge prompt. What the counter does not see: the same cases in a
+   second set (a second garden import, or a set deleted and made again) start their own
+   count at 0, and that set's held-out run is answered from the saved replies; the deletion
+   preview now says a set made again starts at 0. A held-out line's `fields` (token counts,
+   `done_reason`) and the run's `cut_off` count stay visible: no outcome, but not nothing.
+   Also: a set's body is read only up to 512 KiB and a plan's to 64 KiB, refused (413)
+   before parsing; a safety experiment refuses while an evaluation run is going, and an
+   evaluation run names a safety experiment; the Agents lab's batches, agents that sleep,
+   the knowledge-base lab and Recorder comparisons still start during an evaluation run
+   (each such call is marked `other_ollama_work`). The fixture gained `plan_no_digest`,
+   `plan_held_out_settings`, `plan_from_held_out`, `part_scored`, `report_stale`,
+   `report_too_few`, `plan_copied_question` and `run_interrupted`, and a check that it names
+   no machine path. It is imported by nothing in the web app yet, so it is in no bundle
+   (`pnpm build`); phase 4 must import it only from tests, as the edge and gateway fixtures are.
 4. **The screen, first half** (web). Shell, nav, flow diagram (on `lab-e5i`'s component if
    merged), Cases, Score with the first look, the results grid and scorer table, using
    phase 1b's shared display; states, keyboard, 390 px; Vitest and an end-to-end spec on a
