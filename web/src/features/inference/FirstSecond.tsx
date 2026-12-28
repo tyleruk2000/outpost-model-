@@ -11,7 +11,7 @@ import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import type { FirstSecondResult, InferenceRecord } from "./inferenceApi";
-import { timedSeries, tooFew, type Timed } from "./timeSeries";
+import { timedSeries, tooFew, type Timed, wholeTokens } from "./timeSeries";
 import { compareWords, keptOnly, ms, spreadWords } from "./timings";
 
 const formatY = (value: number) => ms(value).replace(" ms", "");
@@ -37,11 +37,11 @@ export function FirstSecond({ record }: { record: InferenceRecord<FirstSecondRes
     <div className="inside-charts">
       <div className="inside-part">
         <h3>The first step’s forward time against the prompt length</h3>
-        <LineChart series={first} xLabel="Prompt length (tokens)" yLabel="Milliseconds" formatY={formatY} />
+        <LineChart series={first} xLabel="Prompt length (tokens)" yLabel="Milliseconds" formatX={wholeTokens} formatY={formatY} />
       </div>
       <div className="inside-part">
         <h3>The second step’s forward time against the prompt length</h3>
-        <LineChart series={second} xLabel="Prompt length (tokens)" yLabel="Milliseconds" formatY={formatY} />
+        <LineChart series={second} xLabel="Prompt length (tokens)" yLabel="Milliseconds" formatX={wholeTokens} formatY={formatY} />
       </div>
     </div>
     <VisualReading what="Each step’s forward time, from just before the model call to the last position’s scores on the processor, at each prompt length."

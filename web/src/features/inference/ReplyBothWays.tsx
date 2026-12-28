@@ -11,7 +11,7 @@ import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import type { InferenceRecord, ReplyResult } from "./inferenceApi";
-import { timedSeries, tooFew } from "./timeSeries";
+import { timedSeries, tooFew, wholeTokens } from "./timeSeries";
 import { bytesWords, compareWords, gap, keptOnly, overlapVerdict, sameWords, spread, spreadWords, stepTimes } from "./timings";
 
 const formatY = (value: number) => (value < 1 ? value.toFixed(3) : value < 10 ? value.toFixed(2) : value.toFixed(1));
@@ -37,7 +37,7 @@ export function ReplyBothWays({ record, tokenText }: { record: InferenceRecord<R
     {few && <p role="note">This record kept fewer than 3 repetitions, so each repetition is drawn as a dot, with no range and no comparison.</p>}
     <div className="inside-part">
       <h3>Each step’s forward time against the tokens it reads</h3>
-      <LineChart series={series} xLabel="Tokens the step reads (prompt and reply so far)" yLabel="Milliseconds" formatY={formatY} />
+      <LineChart series={series} xLabel="Tokens the step reads (prompt and reply so far)" yLabel="Milliseconds" formatX={wholeTokens} formatY={formatY} />
     </div>
     <VisualReading what="Each step’s forward time, from just before the model call to the last position’s scores on the processor, against how many tokens the step reads: the prompt and the reply so far."
       how={few ? "Each dot is one kept repetition." : "The solid line joins the medians; the faint dashed lines of the same colour are the fastest and slowest kept repetition."}
@@ -74,8 +74,8 @@ export function CacheHolds({ record }: { record: InferenceRecord<ReplyResult> })
   const { cache } = record.result;
   const { architecture } = record.run;
   const P = record.result.prompt.length;
-  const first = keptOnly(record.result.repetitions).find(rep => rep.cache);
-  const points = (first?.steps ?? []).map((step, index) => ({ x: P + index, y: step.cache_bytes }));
+  const last = keptOnly(record.result.repetitions).filter(rep => rep.cache).at(-1);
+  const points = (last?.steps ?? []).map((step, index) => ({ x: P + index, y: step.cache_bytes }));
   const equal = cache.bytes_per_token_measured === cache.bytes_per_token_formula;
   return <div className="inside-part">
     <p>After the reply the cache held {formatCount(cache.positions)} positions: one key <GlossaryTerm term="Tensor">tensor</GlossaryTerm> and one value tensor in each of the {architecture.n_layer} layers.</p>
@@ -98,7 +98,7 @@ export function CacheHolds({ record }: { record: InferenceRecord<ReplyResult> })
     <p>Bytes per token, measured from the tensors: <strong>{formatCount(cache.bytes_per_token_measured)}</strong>. Worked out from the shapes as 2 (a key and a value) × {architecture.n_layer} layers × {architecture.n_embd} wide × 4 bytes of <GlossaryTerm term="FP32">float32</GlossaryTerm>, as the Train screen’s memory estimate does: <strong>{formatCount(cache.bytes_per_token_formula)}</strong>.{equal ? " The two are equal." : " The two differ: the record holds both."}</p>
     <div className="inside-part">
       <h3>Bytes the cache held after each step</h3>
-      <LineChart series={[{ name: "Bytes held, measured", points, dots: true }]} xLabel="Positions held" yLabel="Bytes"
+      <LineChart series={[{ name: "Bytes held, measured", points, dots: true }]} xLabel="Positions held" formatX={wholeTokens} yLabel="Bytes" formatY={formatCount}
         references={[{ y: cache.full_context_bytes, label: "At the full context, worked out" }]} />
     </div>
     <VisualReading what="The cache’s bytes after each step of the cached reply, counted from its tensors."

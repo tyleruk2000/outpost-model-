@@ -4,6 +4,7 @@
  * `MIN_TO_COMPARE` kept repetitions, each repetition as a dot with no line and no range.
  */
 import type { ChartSeries } from "../../components/LineChart";
+import { formatCount } from "../../components/format";
 import { median, MIN_TO_COMPARE } from "./timings";
 
 export interface Timed {
@@ -29,3 +30,6 @@ export function timedSeries(name: string, points: Timed[], colour: number): Char
 
 /** Whether any of these points has fewer kept repetitions than a range needs. */
 export const tooFew = (points: Timed[]) => points.some(point => point.values.length > 0 && point.values.length < MIN_TO_COMPARE);
+
+/** An axis of whole tokens or positions: a tick between two whole numbers is left unlabelled. */
+export const wholeTokens = (value: number) => Number.isInteger(value) ? formatCount(value) : "";

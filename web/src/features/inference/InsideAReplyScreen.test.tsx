@@ -100,6 +100,9 @@ it("compares cached and uncached by the gap beside the largest score and the tok
   const four = section("4. What the cache holds");
   expect(within(four).getByText(/^Bytes per token, measured from the tensors/)).toHaveTextContent("The two are equal.");
   expect(within(four).getByRole("table", { name: /The cache after the last cached repetition/ })).toBeInTheDocument();
+  // The chart's reading prints the bytes as the table does, not rounded to three figures.
+  const held = fixture.records["3"].result.repetitions.filter(rep => rep.cache && !rep.warmup).at(-1)!.steps.at(-1)!.cache_bytes!;
+  expect(four.textContent).toContain(`Bytes held, measured ${held.toLocaleString("en-GB")}`);
 });
 
 it("draws one step both ways in section 1 and moves through the steps with Back, Next and the number field", async () => {
