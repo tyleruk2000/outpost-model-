@@ -163,6 +163,76 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   expect(state.elsewhere).toEqual([]);
 });
 
+/** Every check of a flow's state that the design names: 390 px in both themes, wider text, and twice the text size. */
+async function flowFits(page: Page, label: string) {
+  for (const theme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await noPageOverflow(page, 390, `${label}, ${theme}`);
+  }
+  for (const [name, css] of [["wider text", WIDER], ["twice the text size", "html { font-size: 200% !important; }"],
+    ["wider text at twice the size", `${WIDER}\nhtml { font-size: 200% !important; }`]] as const) {
+    const tag = await page.addStyleTag({ content: css });
+    await noPageOverflow(page, 390, `${label}, ${name}`);
+    await tag.evaluate(node => node.remove());
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await noPageOverflow(page, 1440, `${label} at 1440 px`);
+}
+
+test("each request's steps as a flow: a miss then a hit under each sent request and in the log, by keyboard, within 390 px", async ({ page, baseURL }) => {
+  const state = await guard(page, baseURL!, { log: true });
+  await page.goto("/agents/gateway");
+  await press(page, "Connect to local Ollama");
+  await page.getByRole("combobox", { name: "First model", exact: true }).selectOption(`qwen3:1.7b@${"a".repeat(64)}`);
+  const ttl = page.getByRole("combobox", { name: "Time to live", exact: true });
+  await ttl.selectOption((await ttl.inputValue()) === "3600" ? "600" : "3600");
+  await press(page, "Save the gateway’s settings");
+  await expect(page.getByText("Saved. Nothing was sent to Ollama.", { exact: true })).toBeVisible();
+
+  await press(page, "Send through the gateway");
+  const first = page.getByRole("article").filter({ has: page.getByRole("heading", { name: /^Send 1, / }) });
+  const missFlow = first.getByRole("group", { name: /^The steps request g-\d{8}-0002 went through/ });
+  await expect(missFlow.getByRole("button", { name: /^Check\. Look in the cache\. Done\. Miss\./ })).toBeVisible();
+  await expect(missFlow.getByRole("button", { name: /^Model call\. Attempt 1, qwen3:1\.7b\. Done\./ })).toBeVisible();
+  // By keyboard: one tab stop, then the arrow keys in reading order, and Enter shows a step's details.
+  const firstBox = missFlow.getByRole("button", { name: /^Code\. Check the request\./ });
+  await firstBox.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(missFlow.getByRole("button", { name: /Look in the cache/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(first.getByRole("region", { name: "Details of Look in the cache" })).toContainText("Its time is under Where the time went, below.");
+  await flowFits(page, "a miss's flow");
+
+  await press(page, "Send the same again");
+  const second = page.getByRole("article").filter({ has: page.getByRole("heading", { name: /^Send 2, / }) });
+  const hitFlow = second.getByRole("group", { name: /went through: one tab stop/ });
+  await expect(hitFlow.getByRole("button", { name: /^Check\. Look in the cache\. Done\. Hit\./ })).toBeVisible();
+  await expect(hitFlow.getByRole("button", { name: /^Model call\. Attempt 1, .*\. Not reached\./ })).toBeVisible();
+  await expect(hitFlow.getByRole("button", { name: /^End\. Answer\. Done\. From the cache\./ })).toBeVisible();
+  await flowFits(page, "a hit's flow");
+
+  // The same two requests in the log: their details open under the table, not inside its sideways-scrolling box.
+  const table = page.getByRole("table", { name: /^The request log, newest first/ });
+  for (const [id, word] of [[fixture.sends.miss.headers["x-gateway-request"], "Miss"], [fixture.sends.hit.headers["x-gateway-request"], "Hit"]] as const) {
+    await press(page, `Details of ${id}`);
+    const opened = page.getByRole("region", { name: `Details of request ${id}` });
+    await expect(opened).toBeVisible();
+    expect(await opened.evaluate(node => !!node.closest(".table-scroll"))).toBe(false);
+    await expect(table.getByRole("button", { name: `Hide ${id}` })).toHaveAttribute("aria-controls", await opened.getAttribute("id") ?? "");
+    await expect(opened.getByRole("button", { name: new RegExp(`^Check\\. Look in the cache\\. Done\\. ${word}\\.`) })).toBeVisible();
+    if (word === "Hit") await expect(opened.getByRole("button", { name: /^Model call\. Attempt 1, .*\. Not reached\./ })).toBeVisible();
+    await flowFits(page, `the log's details of ${id}`);
+  }
+  // The table twin says the same, in a disclosure.
+  const twin = page.getByRole("region", { name: `Details of request ${fixture.sends.hit.headers["x-gateway-request"]}` });
+  await twin.getByText("The steps as a table", { exact: true }).click();
+  await expect(twin.getByRole("table", { name: /went through, as a table/ }).locator("tr[data-step=attempt1]")).toContainText("Not reached");
+  expect(state.real).toEqual([`PUT ${gw}/settings`]);
+  expect(state.elsewhere).toEqual([]);
+});
+
 test("experiments, what counts as the same and the cost: a burst started by keyboard, the bucket's level drawn and as a table, typed prices, and every kind's view fits", async ({ page, baseURL }) => {
   const state = await guard(page, baseURL!, { log: true, experiments: true });
   await page.goto("/agents/gateway");

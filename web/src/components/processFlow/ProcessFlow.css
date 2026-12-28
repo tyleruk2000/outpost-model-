@@ -86,12 +86,14 @@
 
 /* A channel between two layers: one SVG in column units, and the labels at the receiving columns. */
 .pf-channel {
+  position: relative;
   display: grid;
   grid-template-columns: subgrid;
-  min-block-size: var(--space-6);
+  grid-template-rows: minmax(var(--space-6), auto);
   align-items: center;
 }
-.pf-channel__lines { grid-row: 1; grid-column: 1 / -1; inline-size: 100%; block-size: 100%; min-block-size: var(--space-6); overflow: visible; }
+/* Out of the flow, so the view box's shape never sets the row's height: the labels and the minimum do. */
+.pf-channel__lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
 .pf-channel__label {
   grid-row: 1; z-index: 1; justify-self: center;
   max-inline-size: 100%;
