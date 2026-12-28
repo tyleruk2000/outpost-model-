@@ -107,7 +107,7 @@ function CacheView({ record }: { record: ExperimentRecord }) {
       <div><dt>Each hit, in the gateway (measured)</dt><dd>{hits.length ? hits.map(h => ms(h)).join(", ") : "None"}
         {median != null ? `; median ${ms(median)}` : hits.length ? ` (no median of ${hits.length === 1 ? "one value" : `${hits.length} values`}: the lab gives one only from 5)` : ""}</dd></div>
       {e && <div><dt>What the {formatCount(e.hits)} {e.hits === 1 ? "hit" : "hits"} did not spend (estimated)</dt>
-        <dd>{e.prompt_eval_count == null ? "Not known: the miss reported no counts" : `${formatCount(e.prompt_eval_count)} tokens read, ${formatCount(e.eval_count ?? 0)} written, ${ns(e.total_duration)} of model time`}.
+        <dd>{e.prompt_eval_count == null ? "Not known: the miss reported no counts" : `${formatCount(e.prompt_eval_count)} tokens read, ${e.eval_count == null ? "tokens written not reported" : `${formatCount(e.eval_count)} written`}, ${ns(e.total_duration)} of model time`}.
           {" "}Estimated: it assumes each hit would have cost what the miss did.</dd></div>}
     </dl>
     <p className="ag-note">A hit skipped the model: no tokens read or written, no model time. It returned the first reply again, byte for byte; a model
@@ -120,15 +120,17 @@ function BucketChart({ rows, capacity }: { rows: SummaryRow[]; capacity: number 
   const points = bucketSteps(rows);
   const ordered = [...rows].filter(r => r.bucket && r.offset_ms != null).sort((a, b) => a.offset_ms! - b.offset_ms!);
   return <figure className="ag-figure">
-    <figcaption><strong>Caller burst’s permits as the requests arrived</strong> (measured: the bucket’s own level before and after each request,
-      at its arrival after the first was released; the table below is the same data)</figcaption>
+    <figcaption><strong>Caller burst’s permits as the requests were released</strong> (measured: the bucket’s own level before and after each
+      request, drawn at the moment its thread was released, after the first; the table below is the same data). The lab records when each request
+      was released, not when it reached the bucket, so two released almost together may have reached it in the other order. A step up of about one
+      permit is that, not a refill: in a few milliseconds the bucket gains only a small part of a permit.</figcaption>
     <LineChart series={[{ name: "Permits in caller burst’s bucket", points, dots: true }]} references={[{ y: capacity, label: `Holds ${capacity}` }]}
-      xLabel="Arrival after the first request was released (ms)" yLabel="Permits" formatY={v => formatNumber(v, { digits: 2 })}
+      xLabel="Released after the first request (ms)" yLabel="Permits" formatY={v => formatNumber(v, { digits: 2 })}
       formatX={v => formatNumber(v, { digits: 3 })} height={200} emptyText="No request of this burst took a permit." />
     <TableScroll label="The bucket’s level, as a table">
       <table className="data-table teaching-table ag-table">
         <caption>The bucket’s level, as a table</caption>
-        <thead><tr><th scope="col">Question</th><th scope="col">Arrived at</th><th scope="col">Permits before</th><th scope="col">Permits after</th></tr></thead>
+        <thead><tr><th scope="col">Question</th><th scope="col">Released at</th><th scope="col">Permits before</th><th scope="col">Permits after</th></tr></thead>
         <tbody>{ordered.map(r => <tr key={r.request ?? r.k}>
           <th scope="row">{r.k ?? "—"}</th><td className="data-table__num">{formatNumber(r.offset_ms!, { digits: 3 })} ms</td>
           <td className="data-table__num">{formatNumber(r.bucket!.before, { digits: 3 })}</td><td className="data-table__num">{formatNumber(r.bucket!.after, { digits: 3 })}</td>
@@ -145,6 +147,8 @@ function BurstView({ record }: { record: ExperimentRecord }) {
   const p = s.parallel;
   const working = p?.ollama_working_ns_added == null ? null : p.ollama_working_ns_added / 1e6;
   const together = parallelReading(p?.span_ms ?? null, working);
+  // The reading needs two requests or more with Ollama's times: one request alone cannot overlap another.
+  const timed = s.rows.filter(r => r.attempts.some(a => a.prompt_eval_duration != null || a.eval_duration != null)).length;
   return <div className="ag-stack">
     <p>{formatCount(s.size ?? rows.length)} different questions (48 + k plants, k = 1 to {formatCount(s.size ?? rows.length)}) were released together
       from one caller, burst, whose bucket started full: {formatCount(capacity)} {capacity === 1 ? "permit" : "permits"}, one added every{" "}
@@ -153,8 +157,8 @@ function BurstView({ record }: { record: ExperimentRecord }) {
       the log).</p>
     <TableScroll label="The burst’s requests">
       <table className="data-table teaching-table ag-table ag-gw-wide">
-        <caption>The burst’s requests, in the order they arrived: times measured in the lab’s server</caption>
-        <thead><tr><th scope="col">Question</th><th scope="col">Request</th><th scope="col">Arrived at</th><th scope="col">Permits before, after</th>
+        <caption>The burst’s requests, in the order they were released: times measured in the lab’s server</caption>
+        <thead><tr><th scope="col">Question</th><th scope="col">Request</th><th scope="col">Released at</th><th scope="col">Permits before, after</th>
           <th scope="col">Outcome</th><th scope="col">Retry-After</th><th scope="col">In the gateway</th><th scope="col">The attempt</th><th scope="col">Code check</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.request ?? r.k}>
           <th scope="row">{r.k ?? "—"}</th><td>{r.request ?? "—"}</td><td className="data-table__num">{r.offset_ms == null ? "—" : `${formatNumber(r.offset_ms, { digits: 3 })} ms`}</td>
@@ -170,9 +174,9 @@ function BurstView({ record }: { record: ExperimentRecord }) {
       <div><dt>Each attempt’s time added up (lab’s clock, includes waiting)</dt><dd>{ms(p?.attempt_ms_added)}</dd></div>
       <div><dt>Ollama’s working time added up (its own report)</dt><dd>{working == null ? "Not reported" : ms(working)}</dd></div>
     </dl>
-    <p className="ag-note">{working == null || p?.span_ms == null ? "Fewer than two requests reached the model with Ollama’s times, so whether it worked on them at once is not known."
+    <p className="ag-note">{working == null || p?.span_ms == null || timed < 2 ? "Fewer than two requests reached the model with Ollama’s times, so whether it worked on them at once is not known."
       : together ? "Ollama’s working time added up is longer than the span, so it must have computed some of these requests at the same time."
-        : together === false ? "Ollama’s working time fits inside the span, so these numbers do not show Ollama computing the requests at the same time: they may have waited for each other in Ollama’s queue, and later replies were slower for a reason that is not the gateway’s."
+        : together === false ? "Ollama’s working time fits inside the span, so these numbers do not show Ollama computing the requests at the same time: they may have waited for each other in Ollama’s queue, and if so, later replies were slower for a reason that is not the gateway’s."
           : "Ollama’s working time added up is only slightly longer than the span (by less than a tenth), too close to the lab’s own timing to say."}
       {" "}Ollama decides how many requests one model works on at once (its <code>OLLAMA_NUM_PARALLEL</code> setting); the lab does not know or change it.
       A refused request asked no model and took only the gateway’s own time.</p>
@@ -192,7 +196,7 @@ function FallbackView({ record }: { record: ExperimentRecord }) {
     {s.injected && <p className="note">{s.injected} This is not a real failure: it measures what the fallback itself costs without waiting for a time limit.</p>}
     <p role="note"><strong>{s.fell_back ? `It fell back: ${fallbackName} answered.`
       : s.first_answered_in_time ? `${firstName} answered in time, so there was no fallback.` : "No model answered."}</strong>
-      {s.first_answered_in_time && s.failure === "time" && " A warm model writing 64 tokens can finish inside 1 s. Start the fallback again with the first attempt refused by the lab to see what a fallback costs."}</p>
+      {s.first_answered_in_time && s.failure === "time" && " It finished inside the 1 s limit (the example lets it write at most 64 tokens). Start the fallback again with the first attempt refused by the lab to see what a fallback costs."}</p>
     {main && <AttemptRows rows={[baseline, main].filter((r): r is SummaryRow => !!r)} label="The fallback experiment’s attempts" />}
     <dl className="ag-defs ag-gw-facts">
       <div><dt>Time lost on the first attempt (measured)</dt><dd>{s.time_lost_ms == null ? "None: there was no second attempt" : ms(s.time_lost_ms)}</dd></div>
@@ -254,23 +258,32 @@ function ExperimentView({ record }: { record: ExperimentRecord }) {
   </article>;
 }
 
+function useEndRead(record: ExperimentRecord | undefined, client: ReturnType<typeof useQueryClient>) {
+  const was = useRef<{ id: string; state: ExperimentRecord["state"] } | null>(null);
+  useEffect(() => {
+    const before = was.current;
+    if (before && record && before.id === record.id && isActive(before.state) && !isActive(record.state)) void client.invalidateQueries({ queryKey: gatewayKey });
+    was.current = record ? { id: record.id, state: record.state } : null;
+  }, [record, client]);
+}
+
 export function GatewayExperiments({ gateway, connection, agents }: { gateway: GatewayOverview; connection: Connection | undefined; agents: Active | null }) {
   const client = useQueryClient();
   const list = useGatewayExperiments();
   const [chosen, setChosen] = useState<string | null>(null);
   const [size, setSize] = useState<number>(8);
   const [failure, setFailure] = useState<Failure>("time");
-  const shownId = chosen ?? gateway.experiment?.id ?? list.data?.running?.id ?? list.data?.experiments[0]?.id ?? null;
+  const runningId = gateway.experiment?.id ?? list.data?.running?.id ?? null;
+  const shownId = chosen ?? runningId ?? list.data?.experiments[0]?.id ?? null;
   const shown = useGatewayExperiment(shownId);
+  // The running experiment is read while it runs even when another record is shown, so its end is seen and Stop stays offered.
+  const live = useGatewayExperiment(runningId);
   const record = shown.data;
   const heading = useRef<HTMLDivElement>(null);
 
-  // When the shown experiment stops running, everything it changed is read again: the log, the cache, the overview's lock.
-  const was = useRef(record?.state);
-  useEffect(() => {
-    if (isActive(was.current) && record && !isActive(record.state)) void client.invalidateQueries({ queryKey: gatewayKey });
-    was.current = record?.state;
-  }, [record, client]);
+  // When an experiment stops running, everything it changed is read again: the log, the cache, the overview's lock.
+  useEndRead(record, client);
+  useEndRead(live.data, client);
 
   const start = useMutation({
     mutationFn: startExperiment,
@@ -281,10 +294,11 @@ export function GatewayExperiments({ gateway, connection, agents }: { gateway: G
       heading.current?.focus();
     },
   });
-  const stop = useMutation({ mutationFn: stopExperiment, onSuccess: stopped => client.setQueryData(gatewayExperimentKey(stopped.id), stopped) });
+  // Stop's button is disabled once pressed and goes when the experiment ends, so focus moves to the record shown, as after Start.
+  const stop = useMutation({ mutationFn: stopExperiment, onSuccess: stopped => { client.setQueryData(gatewayExperimentKey(stopped.id), stopped); heading.current?.focus(); } });
   const blocks = startBlocks(gateway, connection, agents);
   const busy = start.isPending || !!blocks.all;
-  const running = record && isActive(record.state) ? record : null;
+  const running = live.data && isActive(live.data.state) ? live.data : record && isActive(record.state) ? record : null;
   const go = (kind: ExperimentKind) => {
     stop.reset();
     start.mutate(kind === "burst" ? { kind, size } : kind === "fallback" ? { kind, failure } : { kind });

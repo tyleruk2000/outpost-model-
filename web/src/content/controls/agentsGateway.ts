@@ -331,7 +331,7 @@ export const agentsGatewayEntries = {
     label: "Start: cache: one miss, then hits",
     does: "Removes the worked example's kept reply, then sends the example five times one after another as caller experiment: one miss sent to the first model, then four hits answered from the cache. Takes no permit. Keeps the experiment's record.",
     undo: "The record, the log lines and the kept reply stay; Delete the gateway's records removes them. Refused while the cache is off or damaged, another experiment runs or an agents run is going.",
-    connectsOut: "Once, for the miss, to the Ollama on this computer at its local address; the hits ask no model.",
+    connectsOut: "Once, for the miss, to the Ollama on this computer at its local address; the hits ask no model. If the miss's reply was not kept (it failed, or was too large to keep), each later request is a miss too and asks the model.",
     source: "web/src/features/agents/gatewayApi.ts startExperiment; server/modellab/agents/gateway/experiments.py Experiments.start, Experiments._run",
   },
   "agents.gateway.experiment_burst": {

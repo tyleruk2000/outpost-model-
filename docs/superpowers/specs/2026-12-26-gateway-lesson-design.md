@@ -822,13 +822,15 @@ Each is one builder and one reviewer.
    variable). On the page, after Connect (1): 2 purpose, 3 settings, 4 send, **5
    Experiments**, **6 What counts as the same**, 7 the log, **8 Cost**, 9 the terminal.
    *Experiments* (`GatewayExperiments.tsx`): the newest kept record is shown on opening, the
-   others listed with Show; a record is read again every 0.7 s only while it runs or stops,
+   others listed with Show; a record is read again every 0.7 s only while it runs or stops (review: the running one even
+   while another is shown, and a failed read ends the reading),
    and when it ends the overview, log and cache are read again. Each Start says why it is
    disabled (no route, an experiment or an agents run going, local-only not attested, the
    cache off or damaged, no fallback); any other refusal (an agent that sleeps is awake) is
    the server's, shown. Every figure comes from the record's server-made summary. The
    burst's bucket chart is the shared `LineChart` (the level before and after each request
-   at its arrival) with a table twin; its parallel reading is the workflows tab's rule
+   at its thread's release, as the record holds no time for reaching the bucket; review: the page says
+   two released together may reach it in the other order) with a table twin; its parallel reading is the workflows tab's rule
    (working time added up over 1.1 times the span). The time limit's probe reading is said
    as an inference, with no threshold. *What counts as the same* (`GatewaySame.tsx`): the
    pairs are each of this tab's sends beside the one before, from the bodies and replies the

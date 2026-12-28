@@ -224,11 +224,11 @@ it("cost: measured, estimated and money only with both prices and the date, for 
   expect(within(row(/^Spent \(measured/)).getAllByRole("cell").map(c => c.textContent).slice(0, 3)).toEqual(["244", "56", "7.16 s"]);
   expect(within(row(/^Not spent by 1 hit \(estimated\)/)).getAllByRole("cell").map(c => c.textContent).slice(0, 3)).toEqual(["61", "14", "1.79 s"]);
   expect(within(cost).getByText(/3 attempts reported no counts/)).toBeVisible();
-  expect(within(row(/^Spent/)).getByText("Type both prices and the date you read them to see this")).toBeVisible();
+  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more) and the date you read them to see this")).toBeVisible();
   await userEvent.type(within(cost).getByRole("spinbutton", { name: "Price per million tokens read" }), "3");
   await userEvent.type(within(cost).getByRole("spinbutton", { name: "Price per million tokens written" }), "15");
   // Still no money without the date.
-  expect(within(row(/^Spent/)).getByText("Type both prices and the date you read them to see this")).toBeVisible();
+  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more) and the date you read them to see this")).toBeVisible();
   await userEvent.type(within(cost).getByLabelText("The date you read the prices"), "2026-12-28");
   expect(within(row(/^Spent/)).getAllByRole("cell")[3]).toHaveTextContent(((244 * 3 + 56 * 15) / 1e6).toLocaleString("en-GB", { maximumSignificantDigits: 4 }));
   expect(within(table).getByRole("columnheader", { name: /prices read 2026-12-28/ })).toBeVisible();
@@ -237,4 +237,52 @@ it("cost: measured, estimated and money only with both prices and the date, for 
   expect(within(one).getByRole("rowheader", { name: /^Not spent by 1 hit/ })).toBeVisible();
   // The price is never sent anywhere.
   expect(calls.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET")).toEqual([]);
+});
+
+it("keeps reading the running experiment while another is shown, so its end frees the Start buttons and Stop stays offered", async () => {
+  // Review: as built, showing an older record stopped every read of the running one, so its end was never seen and Start stayed disabled.
+  const running = changed(records.burst!, r => { r.state = "running"; r.summary = null; r.ended_at = null; r.steps = []; });
+  let ended = false, reads = 0;
+  const calls = fakeFetch(routes({
+    [gw]: () => ({ body: { ...routed, experiment: ended ? null : running } }),
+    [`${gw}/experiments`]: () => ({ body: { experiments: [running, ...list.experiments.filter(e => e.id !== running.id)], running: ended ? null : running } }),
+    [`${gw}/experiments/${running.id}`]: () => { if (++reads >= 3) ended = true; return { body: ended ? records.burst : running }; },
+  }));
+  draw();
+  const experiments = await screen.findByRole("heading", { name: "5. Experiments" }).then(h => h.closest("section")!);
+  expect(await within(experiments).findByRole("button", { name: "Stop the experiment" })).toBeEnabled();
+  await userEvent.click(within(experiments).getByRole("button", { name: `Show ${records.cache!.id}` }));
+  await within(experiments).findByRole("article", { name: new RegExp(records.cache!.id) });
+  expect(within(experiments).getByRole("button", { name: "Stop the experiment" })).toBeEnabled();
+  await waitFor(() => expect(within(experiments).getByRole("button", { name: "Start: a time limit" })).toBeEnabled(), { timeout: 5000 });
+  expect(within(experiments).queryByRole("button", { name: "Stop the experiment" })).toBeNull();
+  expect(calls.mock.calls.filter(([url]) => String(url) === gw).length).toBeGreaterThanOrEqual(2);
+});
+
+it("stops reading a running experiment's record when a read fails, and offers to read it again", async () => {
+  const running = changed(records.burst!, r => { r.state = "running"; r.summary = null; r.ended_at = null; r.steps = []; });
+  let reads = 0;
+  const calls = fakeFetch(routes({
+    [gw]: { body: { ...routed, experiment: running } },
+    [`${gw}/experiments/${running.id}`]: () => ++reads === 1 ? { body: running }
+      : { status: 404, body: { error: { code: "gateway_experiment_missing", message: "There is no such gateway experiment.", hint: null } } },
+  }));
+  draw();
+  const experiments = await screen.findByRole("heading", { name: "5. Experiments" }).then(h => h.closest("section")!);
+  expect(await within(experiments).findByText("There is no such gateway experiment.", {}, { timeout: 4000 })).toBeVisible();
+  const after = calls.mock.calls.filter(([url]) => String(url).endsWith(running.id)).length;
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  expect(calls.mock.calls.filter(([url]) => String(url).endsWith(running.id)).length).toBe(after);
+});
+
+it("a burst with fewer than two requests reaching the model makes no reading of whether Ollama worked on them at once", async () => {
+  const one = changed(records.burst!, r => {
+    let kept = false;
+    for (const row of r.summary!.rows) if (row.attempts.length) { if (kept) { row.attempts = []; row.outcome = "limited"; } kept = true; }
+  });
+  fakeFetch(routes({ [`${gw}/experiments/${one.id}`]: { body: one } }));
+  draw();
+  const view = await show(one.id);
+  expect(view.getByText(/^Fewer than two requests reached the model with Ollama’s times/)).toBeVisible();
+  expect(view.queryByText(/may have waited for each other/)).toBeNull();
 });

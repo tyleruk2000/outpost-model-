@@ -199,7 +199,7 @@ test("experiments, what counts as the same and the cost: a burst started by keyb
   const cost = page.getByRole("table", { name: /^What every request in the log cost/ });
   await page.getByRole("spinbutton", { name: "Price per million tokens read", exact: true }).fill("3");
   await page.getByRole("spinbutton", { name: "Price per million tokens written", exact: true }).fill("15");
-  await expect(cost).toContainText("Type both prices and the date you read them to see this");
+  await expect(cost).toContainText("Type both prices (numbers of zero or more) and the date you read them to see this");
   await page.getByLabel("The date you read the prices", { exact: true }).fill("2026-12-28");
   await expect(cost.getByRole("columnheader", { name: /prices read 2026-12-28/ })).toBeVisible();
   await expect(cost).not.toContainText("Type both prices");

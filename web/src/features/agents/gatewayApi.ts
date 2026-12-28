@@ -136,11 +136,15 @@ export function useGatewayExperiments() {
     queryFn: ({ signal }) => api.get<{ experiments: ExperimentRecord[]; running: ExperimentRecord | null }>(`${gatewayBase}/experiments`, { signal }) });
 }
 
-/** One experiment's record, read again every 0.7 s only while it runs or stops (the page polls nothing otherwise). Reads a file or memory. */
+/**
+ * One experiment's record, read again every 0.7 s only while it runs or stops (the page polls
+ * nothing otherwise). A read that fails ends the reading (the view offers to read it again), so
+ * a stopped lab or a removed record is not asked for again and again. Reads a file or memory.
+ */
 export function useGatewayExperiment(id: string | null) {
   return useQuery({ networkMode: "always", enabled: !!id, queryKey: gatewayExperimentKey(id ?? ""),
     queryFn: ({ signal }) => api.get<ExperimentRecord>(`${gatewayBase}/experiments/${encodeURIComponent(id!)}`, { signal }),
-    refetchInterval: ({ state }) => isActive(state.data?.state) ? 700 : false });
+    refetchInterval: ({ state }) => state.status !== "error" && isActive(state.data?.state) ? 700 : false });
 }
 
 /** Start one experiment: 202 with its record. Contacts Ollama, by the press. */

@@ -149,7 +149,7 @@ export function parallelReading(spanMs: number | null, workingMs: number | null)
   return workingMs > spanMs * 1.1 ? true : workingMs <= spanMs ? false : null;
 }
 
-/** The bucket's level over a burst: at each request's arrival, its permits before and then after, in arrival order. Rows with no bucket are left out. */
+/** The bucket's level over a burst: at each request's release (`offset_ms`), its permits before and then after, in release order. Rows with no bucket are left out. */
 export function bucketSteps(rows: readonly { offset_ms?: number | null; bucket: { before: number; after: number } | null }[]): { x: number; y: number }[] {
   return rows.filter(r => r.bucket && r.offset_ms != null)
     .sort((a, b) => a.offset_ms! - b.offset_ms!)

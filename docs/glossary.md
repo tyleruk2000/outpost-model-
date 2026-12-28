@@ -234,7 +234,7 @@ An agent whose actions are clicks and typing on web pages: it reads the page, ch
 
 ### Burst
 
-Many requests arriving at almost the same moment. The lab's gateway has an experiment for one: 4, 8 or 12 different questions from one caller, released together by threads waiting at one barrier, so each takes a permit from the same [token bucket](#token-bucket-permit) and as many as it holds are let through while the rest are refused with 429 at once. Its record gives each request's arrival, the bucket's level before and after, and whether Ollama worked on the requests let through at the same time (`server/modellab/agents/gateway/experiments.py`).
+Many requests arriving at almost the same moment. The lab's gateway has an experiment for one: 4, 8 or 12 different questions from one caller, released together by threads waiting at one barrier, so each takes a permit from the same [token bucket](#token-bucket-permit) and as many as it holds are let through while the rest are refused with 429 at once. Its record gives when each request was released, the bucket's level before and after, and whether Ollama worked on the requests let through at the same time (`server/modellab/agents/gateway/experiments.py`).
 
 ### Byte
 

@@ -19,7 +19,7 @@ import { EXPERIMENT_WORDS } from "./gatewayWords";
 
 const ALL = "", OUTSIDE = "outside";
 const seconds = (nanoseconds: number) => formatDuration(nanoseconds, "ns", { as: "s", digits: 2 });
-const amount = (value: number | null) => value == null ? "Type both prices and the date you read them to see this"
+const amount = (value: number | null) => value == null ? "Type both prices (numbers of zero or more) and the date you read them to see this"
   : value.toLocaleString("en-GB", { maximumSignificantDigits: 4 });
 
 export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
