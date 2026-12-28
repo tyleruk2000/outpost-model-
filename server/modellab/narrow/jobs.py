@@ -455,12 +455,15 @@ class NarrowLab:
                     dev = self._dev(record)
                     self.store.write_json(run_id, DEV, dev, MAX_DEV_BYTES)
                     return self.get(run_id)
-                return self._read_test(record, body.get("reason"))
+                self.read_test(record, body.get("reason"))
+                return self.get(run_id)
             finally:
                 with self._lock:
                     self._running = None
 
-    def _read_test(self, record: dict, reason) -> dict:
+    def read_test(self, record: dict, reason, *, keep_items: bool = False) -> dict:
+        """Read the authored test once for a complete run; the run keeps counts only, and the result is returned
+        (with each item's offers by every arm only when `keep_items`, for the lesson's committed record)."""
         run_id = record["id"]
         reads = self._reads(run_id)
         reason = reason.strip() if isinstance(reason, str) else ""
@@ -486,15 +489,16 @@ class NarrowLab:
         arms = self._arms(record)
         devs = {name: {"rate": {"k": k}} for name, k in dev["rights"].items()}
         result = scoring.test_scores(arms, items, devs)
-        result.pop("per_item")
+        per_item = result.pop("per_item")
         result["completion"] = scoring.completion(self.listed(), self.split().test,
                                                   scoring.completer_for(self.lines("new").lines, self.listed()))
         result["outpost_slips"] = scoring.outpost_slips(arms)
         result["looks_before"] = before
         result["looks_after"] = self.looks.summary(keys)
         result["read"] = len(reads) + 1
+        result["timing"] = scoring.timing(arms, self.cases(), ("new", 0), self.load)
         self.store.write_json(run_id, TEST, result, MAX_TEST_BYTES)
-        return self.get(run_id)
+        return {**result, "per_item": per_item} if keep_items else result
 
     def answer(self, run_id: str, word) -> dict:
         """Each arm's offer for one typed word (development use; nothing is kept)."""

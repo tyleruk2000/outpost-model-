@@ -120,6 +120,34 @@ def choose(record: dict) -> str:
     return best
 
 
+PASS_RULE = ("Exactly two primary comparisons: the counted model (new-words split) against the rule, and the GPT "
+             "held to the list (new-words split) against the rule. A primary arm is better than the rule only if, "
+             "on the one read over the 260 slip cases, stats.paired gives the verdict a-more for each of seeds 0, 1 "
+             "and 2 (once for the counted model), and on the development cases it was right more often than the "
+             "rule at each of those seeds. Worse is the mirror. Anything else is not shown to be better. The "
+             "verdict is paired's alone; the bootstrap over words is shown beside it and never changes it.")
+
+
+def frozen_configuration(listed: WordList, development_record: dict, *, lines: dict, authored_sha256: str,
+                         ceiling: dict) -> dict:
+    """The settings fixed before the authored test is read, with everything a read depends on."""
+    chosen = next(c for c in CANDIDATES if c["name"] == choose(development_record))
+    medians = {}
+    for candidate in development_record["candidates"]:
+        finals = [run["curve"][-1]["dev_held"] for run in development_record["runs"]
+                  if run["candidate"] == candidate["name"]]
+        medians[candidate["name"]] = statistics.median(finals)
+    return {"lesson": "narrow model phase 3 (lab-6t3)", "candidate": chosen, "settings": candidate_settings(chosen),
+            "seeds": list(SEEDS), "splits": list(examples.SPLITS), "beam": answer.BEAM,
+            "choosing_rule": CHOOSING_RULE, "development_medians": medians,
+            "development_sha256": configuration_sha256(development_record),
+            "pass_rule": PASS_RULE, "counted": "noisy channel and three-gram, add one",
+            "word_list_sha256": listed.sha256(), "split_sha256": examples.split_sha256(examples.split(listed)),
+            "lines": {name: {"n": len(built.lines), "sha256": built.sha256()} for name, built in lines.items()},
+            "authored_sha256": authored_sha256,
+            "ceiling": {key: ceiling[key] for key in ("slips", "beyond_limit", "another_as_near")}}
+
+
 def configuration_sha256(configuration: dict) -> str:
     """The SHA-256 of a configuration as canonical JSON (sorted keys, no spaces)."""
     raw = json.dumps(configuration, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
