@@ -91,6 +91,12 @@ export function OllamaRow({ setup }: { setup: Setup }) {
   const followed = useRef<string | null>(null);
   const reads = useRef(0);
   const acted = useRef(false);
+  // Ask is disabled while the row starts, so the browser drops its focus: the "Asking" line
+  // takes it once drawn, so a keyboard user keeps their place (and can reach Stop from it).
+  const asking = useRef<HTMLParagraphElement>(null);
+  const justAsked = useRef(false);
+  const [started, setStarted] = useState(0);
+  useEffect(() => { if (started) asking.current?.focus(); }, [started]);
   useEffect(() => () => { work.current?.abort(); clearTimeout(timer.current); }, []);
   // The status line takes the focus once the row the person asked or stopped has ended and the line is drawn.
   useEffect(() => { if (ended && acted.current) line.current?.focus(); }, [ended]);
@@ -105,6 +111,7 @@ export function OllamaRow({ setup }: { setup: Setup }) {
       const next = await ollamaStatus(id, stop, controller.signal);
       if (controller.signal.aborted || read !== reads.current) return;
       setStatus(next);
+      if (justAsked.current && next.state === "running") { justAsked.current = false; setStarted(n => n + 1); }
       if (next.state === "running") timer.current = setTimeout(() => void follow(id), POLL_MS);
       else setEnded(n => n + 1);
     } catch (cause) {
@@ -133,6 +140,7 @@ export function OllamaRow({ setup }: { setup: Setup }) {
   async function ask() {
     setStarting(true); setError(null); setStatus(null);
     acted.current = true;
+    justAsked.current = true;
     try {
       const { job_id } = await askOllama({ model, cards: Number(cards), temperature: Number(temperature), num_predict: info.defaults.num_predict });
       await follow(job_id);
@@ -175,7 +183,7 @@ export function OllamaRow({ setup }: { setup: Setup }) {
       </>)}
     {starting && !status && <Loading label="Starting the row" />}
     {status?.state === "running" && <div className="inside-actions">
-      <p role="status" aria-live="polite">Asking {status.model}: {formatCount(status.done)} of {formatCount(status.total || 2 * Number(cards))} replies so far.</p>
+      <p role="status" aria-live="polite" tabIndex={-1} ref={asking}>Asking {status.model}: {formatCount(status.done)} of {formatCount(status.total || 2 * Number(cards))} replies so far.</p>
       <Explained action="inference.ollama.stop">{control => <button {...control} type="button" className="button" onClick={() => { acted.current = true; void follow(status.id, true); }}>Stop</button>}</Explained>
     </div>}
     {status?.state === "cancelled" && <p role="status" tabIndex={-1} ref={line}>The row was stopped after the reply being written; nothing of it is kept.</p>}

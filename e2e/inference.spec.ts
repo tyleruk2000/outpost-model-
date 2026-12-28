@@ -241,6 +241,7 @@ test("looks for Ollama, asks the row by keyboard, follows it to its counts and f
   await fits(page, "the Ollama row's settings");
   await nine.getByRole("button", { name: "Ask Ollama", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await expect(nine.getByText(/^Asking qwen3:0\.6b: /)).toBeFocused();
   const done = nine.getByText(/^The row was asked; it is kept until the lab stops, not saved\./);
   await expect(done).toBeFocused({ timeout: 30_000 });
   await expect(nine.getByText(/measured from the outside, on one model at one version of Ollama/)).toBeVisible();

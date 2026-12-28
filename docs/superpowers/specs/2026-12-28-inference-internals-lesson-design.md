@@ -1374,8 +1374,8 @@ measured)**.
      opened again follows the kept row without taking the focus, and a setup read again starts
      no second chain of reads. Memory is bounded: one row, at most 32 cards × 2 replies of at
      most 2,000 characters. The lab's busy flag is on while it is asked, and a reset is refused
-     then (its thread's name). Not changed: pressing Ask disables the button, so the focus is
-     not moved to the "Asking" line until the row ends.
+     then (its thread's name). Ask is disabled while the row starts, so its "Asking" line now
+     takes the focus, as the ended line does.
    - **Outside claims: none read** (no network in this run), so none is on the page or in the
      guide: no sentence about what Ollama's `prompt_eval_cached_count` counts, how libraries
      order the settings, the nucleus sampling paper, or what production servers do.

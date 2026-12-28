@@ -596,7 +596,9 @@ it("asks the row, follows it, and counts both ways through PassRate with the req
   await user.clear(temperature);
   await user.type(temperature, "0");
   await user.click(screen.getByRole("button", { name: "Ask Ollama" }));
-  expect(await screen.findByText(/^Asking qwen3:0\.6b: 3 of 10 replies so far\./)).toBeInTheDocument();
+  const asking = await screen.findByText(/^Asking qwen3:0\.6b: 3 of 10 replies so far\./);
+  // Ask is disabled while the row starts; its "Asking" line takes the focus.
+  await waitFor(() => expect(asking).toHaveFocus());
   const done = await screen.findByText(/^The row was asked; it is kept until the lab stops, not saved\./, {}, { timeout: 5000 });
   await waitFor(() => expect(done).toHaveFocus());
   const body = JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/ollama/jobs"))![1]!.body));
