@@ -849,6 +849,101 @@ measured)**.
    largest BPE vocabulary the lab allows (8,192) measured, first visit and remembered,
    with the numbers in the test's comment) **(design review, 28 December 2026)**;
    `cards.py`; `ollama_json.py` against the agents lab's fake Ollama.
+
+   **As built (28 December 2026).** `inference/json_grammar.py`, `constrained.py` and
+   `cards.py`, tests in `server/tests/test_inference_json_grammar.py`,
+   `test_inference_constrained.py` and `test_inference_cards.py`. `gpt.py` and
+   `sampling.py` unchanged. **`ollama_json.py` is not built** (the coordinator moved
+   Ollama's `format` to the later black-box phase; nothing calls Ollama). No excerpt
+   markers yet: `json_machine`, `allowed_set` and `mask` need titles in
+   `source/excerpts.py` and go in with the guide. What later phases build on:
+   - `ObjectGrammar` and `ShapeGrammar(fields)`: `start()`, `feed(state, character)` →
+     a `State` (a named tuple: mode, stack, detail) or `DEAD`, `complete`,
+     `shortest_completion`, `describe` (words for a message); `run(grammar, text)` gives the
+     state and the index of the first refused character. Kinds `TEXT`, `WHOLE_NUMBER`,
+     `TRUE_FALSE`; at most 4 keys. **Decision:** in "any object" mode only the depth is
+     bounded (4 containers, the top-level object included); strings and numbers have no
+     length bound there, because the state holds no count (only where the machine is and
+     which containers are open), so its states are finite anyway (494 reachable with an
+     8,192-token vocabulary) and the budget rule closes every reply. Shape mode keeps the
+     design's 40 characters and 9 digits, as counts in the state (72 states for the
+     default record). Both write ASCII only: any other character is refused, even inside a
+     string where JSON allows it; in "any object" strings DEL (0x7F) is allowed raw, as JSON
+     allows. Tested: every prefix of 500 `json.dumps` documents (both spacings, escapes,
+     `\uXXXX` with surrogate pairs, exponents, depth 4) accepted and only the whole
+     complete; 38 hand-picked bad texts (and 15 in shape mode) refused at a stated index; `shortest_completion`
+     always read by `json` as an object and as short as a character-level search finds;
+     against `json` both ways on about 3,000 mutated documents and 20,000 random texts
+     (what the grammar completes `json` reads as an object; what `json` reads as an object
+     the grammar refuses only for its own spacing, depth or ASCII rule, checked by
+     regular expressions, not the grammar).
+   - `Constraint(grammar, token_texts(tokeniser))`: `transitions` (the trie walk,
+     remembered per state, grouped by next state so 8,192 ids × 494 states stay small),
+     `transitions_simple` (every token fed alone), `distance` (breadth-first search
+     backwards over every state reachable from the start; None when none finishes),
+     `allowed(state, steps_left)` (the budget rule; raises `NoAllowedToken` naming the
+     state), `feasibility(N)` (`feasible`, `fewest_tokens`, `stuck_after`, `missing`,
+     `message`: "No token of this vocabulary begins with `{`, so no reply from this model can
+     be JSON."; for a missing key, the furthest text a reply can reach and the character
+     the shortest finish needs that no allowed token there begins with; or "needs at least
+     D tokens; the limit is N"). `mask(ids, V)`. `forced_reply` and `free_reply` (same
+     seed and settings; the mask is added before `sampling.adjust`, so top-k counts among
+     allowed tokens; a model without the causal mask runs uncached; `P + N ≤ block_size`
+     refused; `NotFeasible` before any step). Each forced step records the allowed count,
+     `forced`, `allowed_share` (the model's own temperature-1 probability on allowed
+     tokens) and `removed_share`, `wanted` (the five likeliest overall) and `allowed_top`
+     (the five likeliest allowed after mask and settings, with the model's own
+     probability), `forward_ms`, `mask_ms` (budget rule and mask, remembered sets),
+     `first_visit_ms` (that state's trie walk) and `pick_ms` (mask, settings and draw).
+     Every state's set is first computed while `distance` is worked out, so a job's
+     "first visit" cost is paid once, before the first step. Checkers: `free_value`
+     (leading spaces, tabs and line breaks removed, `raw_decode`, objects only, so "3
+     apples" is not valid), `forced_value` (`json.loads`, objects only), `has_shape` (exact
+     key set in any order; an integer that is not a boolean), `is_right` (equal and of the
+     same type, so 3.0 and true are not 3), `tally`. `cards.py`: 32 seeded cards from fixed
+     lists of 26 names and 31 counts, `Name: Ada. Count: 3.\nJSON: `.
+   - Held by tests: the trie equals the simple method on every reachable state for each
+     tokeniser kind and both grammars, and at four states on an 8,192-token byte-pair
+     vocabulary; `distance` equals a brute-force search over every sequence of up to four
+     tokens and a forward search from every state; every forced reply (character, word and
+     byte-pair, both grammars, budgets from exactly `distance(start)` to the context,
+     greedy and sampled) is complete, passes `json.loads` and the shape checker, and is
+     never cut off; at exactly `distance(start)` it is that long; a word vocabulary that has
+     `name` only as one piece needs 14 tokens for `{"name":"","count":0}`, and one without
+     `count` is refused naming `c` and `count":0}`. A test with the budget rule turned off
+     fails on all six kind-and-grammar pairs (checked once by hand, not kept).
+   - **Mask cost, 8,192-token byte-pair vocabulary** (made from random merges of printable
+     ASCII, at most 12 bytes a token, since training one that size is slow; letters inside
+     a string are the hard case), one state at a time: inside a text value about 7,000
+     tokens allowed, every token fed alone 25 to 41 ms, the trie 22 to 40 ms (inside a
+     string nearly every branch is walked, so the trie saves little), remembered 0.4 ms;
+     after `{` 29 allowed, 6.9 ms against 0.2 ms. Load about 40.
+   - **Measured worst cases, in process, random weights, on the owner's Mac (Mac14,5, 12
+     hardware threads, PyTorch 2.15.0), 28 December 2026, 1-minute load average 40 to 50
+     at one thread and 42 to 60 at four (other agents' work).** Section 9 as the design
+     sets it: 16 cards, a forced and a free reply each, temperature 1, `N` = the context
+     left after the card prompt; tokenisers: character (vocabulary 77), whole-word and
+     byte-pair of 8,192 (random). Wall time of the 16 forced / 16 free replies at one
+     thread; the preparation (every state's allowed set and the distances) is at most
+     1.5 s in every case and is included in nothing else:
+
+     | Model | Character, record | Character, any object | Word 8,192, record | Word 8,192, any object | BPE 8,192, record | BPE 8,192, any object |
+     | --- | --- | --- | --- | --- | --- | --- |
+     | Tiny | 0.3 / 0.2 s | 0.2 / 0.2 s | 1.0 / 0.4 s | 1.2 / 0.4 s | 0.6 / 0.3 s | 2.6 / 0.4 s |
+     | Small | 0.8 / 1.2 s | 0.9 / 1.2 s | 1.2 / 1.7 s | 1.6 / 1.9 s | 0.8 / 1.5 s | 10.2 / 1.8 s |
+     | Medium | 1.8 / 6.8 s | 2.1 / 6.6 s | 1.7 / 8.2 s | 3.8 / 8.4 s | 1.3 / 7.6 s | 20.2 / 7.4 s |
+
+     Medium at four threads: 9.0 / 53.8, 14.2 / 49.7, 7.8 / 64.5, 17.6 / 82.3, 8.3 / 72.2
+     and **114.5 / 73.8 s** (byte-pair, any object: the longest), slower than one thread on
+     this loaded machine, as in phase 1. Per step at one thread on Medium, byte-pair, any
+     object: forward median 1.85 ms, mask median 2.1 ms (largest 24 ms); the rest of a
+     forced step (the sorts and listings of about 7,000 allowed ids) is most of the gap to
+     the free reply. The record shape stops near 30 tokens; "any object" replies inside a
+     string run until the budget closes them. Every forced reply was valid and shaped, no
+     reply was cut off, no free reply was valid, and no reply was right (random weights).
+     **No time limit is fixed** (phase 4 measures in the child). Records are not built in
+     this phase; a forced step carries two lists of five tokens and a state description, so phase 4 should measure section
+     9's record size with the others.
 4. **The child, the service, the store and the routes (server).** `protocol.py`,
    `worker.py`, `host.py` (real children in tests, Stop, limits), `service.py` and its
    wiring in `app.py` with the edge bench and Model tree, `store.py`, `routes.py`, the
