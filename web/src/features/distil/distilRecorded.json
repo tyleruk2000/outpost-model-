@@ -1,0 +1,1385 @@
+{
+ "label": "Recorded on 28 December 2026 on the owner's Mac (the lesson's one read of the authored test split)",
+ "read_at": "2026-12-28T08:55:29+00:00",
+ "reads": 1,
+ "configuration_sha256": "05ecc4c67c70c8a8e806070c5b1d482f2f03f9f065ab68c03535d2bc6d159dd3",
+ "teacher": {
+  "model": "qwen3:1.7b",
+  "version": "0.40.16",
+  "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+ },
+ "student": {
+  "candidate": {
+   "name": "small-1000-dropout-0.2",
+   "preset": "small",
+   "steps": 1000,
+   "dropout": 0.2
+  },
+  "settings": {
+   "preset": "small",
+   "n_layer": 4,
+   "n_head": 4,
+   "n_embd": 128,
+   "block_size": 128,
+   "batch_size": 32,
+   "learning_rate": 0.001,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.2,
+   "steps": 1000
+  }
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "soft_seeds": [
+  0
+ ],
+ "threads": 4,
+ "training_rows": 1067,
+ "held_rows": 117,
+ "test_n": 210,
+ "dev_n": 70,
+ "limits": {
+  "labelling_call": {
+   "read_seconds": 30,
+   "overall_seconds": 120,
+   "max_reply_bytes": 65536,
+   "num_predict": 16
+  },
+  "general_requests": {
+   "sent_under": "the labelling call's limits",
+   "num_predict": 64
+  },
+  "student_seconds": 3000
+ },
+ "models": [
+  {
+   "id": "teacher",
+   "label": "Teacher qwen3:1.7b",
+   "test": {
+    "k": 175,
+    "n": 210,
+    "rate": 0.8333333333333334,
+    "low": 0.7770376291626979,
+    "high": 0.8776530036644468,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": null,
+   "teacher_written": null,
+   "agreement_with_teacher": null
+  },
+  {
+   "id": "rule",
+   "label": "Keyword rule",
+   "test": {
+    "k": 93,
+    "n": 210,
+    "rate": 0.44285714285714284,
+    "low": 0.3772998158886214,
+    "high": 0.5104675041981538,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 88,
+    "only_a": 5,
+    "only_b": 87,
+    "both_wrong": 30,
+    "difference": -0.3904761904761905,
+    "low": -0.4597545078164539,
+    "high": -0.3138303978439235,
+    "p_exact": 2.104348366907826e-20,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 77,
+    "n": 117,
+    "rate": 0.6581196581196581,
+    "low": 0.5683713264826604,
+    "high": 0.7378149804445093,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 103,
+    "n": 210,
+    "rate": 0.49047619047619045,
+    "low": 0.4236441978793475,
+    "high": 0.5576503554684483,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "word-counts-hard",
+   "label": "Word counter, hard",
+   "test": {
+    "k": 126,
+    "n": 210,
+    "rate": 0.6,
+    "low": 0.5325179857434847,
+    "high": 0.6638892041046585,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 111,
+    "only_a": 15,
+    "only_b": 64,
+    "both_wrong": 20,
+    "difference": -0.23333333333333334,
+    "low": -0.3083022084638002,
+    "high": -0.15396194247959605,
+    "p_exact": 2.3034395557043565e-08,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 106,
+    "n": 117,
+    "rate": 0.905982905982906,
+    "low": 0.8394644932391968,
+    "high": 0.9466895380602931,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 120,
+    "n": 210,
+    "rate": 0.5714285714285714,
+    "low": 0.5038053478089644,
+    "high": 0.6364855020825666,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "word-counts-soft",
+   "label": "Word counter, soft",
+   "test": {
+    "k": 127,
+    "n": 210,
+    "rate": 0.6047619047619047,
+    "low": 0.537325414842862,
+    "high": 0.6684344983313834,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 113,
+    "only_a": 14,
+    "only_b": 62,
+    "both_wrong": 21,
+    "difference": -0.22857142857142856,
+    "low": -0.3021641577039663,
+    "high": -0.150666030975279,
+    "p_exact": 2.3236524454068507e-08,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 106,
+    "n": 117,
+    "rate": 0.905982905982906,
+    "low": 0.8394644932391968,
+    "high": 0.9466895380602931,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 122,
+    "n": 210,
+    "rate": 0.580952380952381,
+    "low": 0.5133513124853876,
+    "high": 0.6456449840583477,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "gpt-hard-seed-0",
+   "label": "GPT student, hard, seed 0",
+   "test": {
+    "k": 61,
+    "n": 210,
+    "rate": 0.2904761904761905,
+    "low": 0.23327654277082255,
+    "high": 0.3552036308806866,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 58,
+    "only_a": 3,
+    "only_b": 117,
+    "both_wrong": 32,
+    "difference": -0.5428571428571428,
+    "low": -0.6097635952797361,
+    "high": -0.46570810283347147,
+    "p_exact": 4.334862053968024e-31,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 75,
+    "n": 117,
+    "rate": 0.6410256410256411,
+    "low": 0.5508968902261645,
+    "high": 0.7221881943305005,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 69,
+    "n": 210,
+    "rate": 0.32857142857142857,
+    "low": 0.26862262775387696,
+    "high": 0.39467933250644877,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "gpt-hard-seed-1",
+   "label": "GPT student, hard, seed 1",
+   "test": {
+    "k": 66,
+    "n": 210,
+    "rate": 0.3142857142857143,
+    "low": 0.2553116524198874,
+    "high": 0.3799321378621321,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 59,
+    "only_a": 7,
+    "only_b": 116,
+    "both_wrong": 28,
+    "difference": -0.5190476190476191,
+    "low": -0.5909229925476134,
+    "high": -0.43737889424483956,
+    "p_exact": 1.4200088046486055e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 76,
+    "n": 117,
+    "rate": 0.6495726495726496,
+    "low": 0.5596196597083499,
+    "high": 0.7300160360335676,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 67,
+    "n": 210,
+    "rate": 0.319047619047619,
+    "low": 0.25974133317443704,
+    "high": 0.3848551804336845,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "gpt-hard-seed-2",
+   "label": "GPT student, hard, seed 2",
+   "test": {
+    "k": 74,
+    "n": 210,
+    "rate": 0.3523809523809524,
+    "low": 0.290950158895318,
+    "high": 0.41911541799551805,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 70,
+    "only_a": 4,
+    "only_b": 105,
+    "both_wrong": 31,
+    "difference": -0.48095238095238096,
+    "low": -0.5497271950043113,
+    "high": -0.40310299367493396,
+    "p_exact": 1.7808476387094032e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 79,
+    "n": 117,
+    "rate": 0.6752136752136753,
+    "low": 0.5859633558382507,
+    "high": 0.753324173459424,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 82,
+    "n": 210,
+    "rate": 0.3904761904761905,
+    "low": 0.3270265848084364,
+    "high": 0.4578607786912161,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "gpt-soft-seed-0",
+   "label": "GPT student, soft, seed 0",
+   "test": {
+    "k": 69,
+    "n": 210,
+    "rate": 0.32857142857142857,
+    "low": 0.26862262775387696,
+    "high": 0.39467933250644877,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 62,
+    "only_a": 7,
+    "only_b": 113,
+    "both_wrong": 28,
+    "difference": -0.5047619047619047,
+    "low": -0.5767956773794358,
+    "high": -0.4232043226205641,
+    "p_exact": 9.53025294018093e-26,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 74,
+    "n": 117,
+    "rate": 0.6324786324786325,
+    "low": 0.5422025673100856,
+    "high": 0.7143319060613269,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 70,
+    "n": 210,
+    "rate": 0.3333333333333333,
+    "low": 0.2730740781106294,
+    "high": 0.39958060547579827,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  {
+   "id": "gpt-untrained",
+   "label": "GPT student, untrained (update 0)",
+   "test": {
+    "k": 32,
+    "n": 210,
+    "rate": 0.1523809523809524,
+    "low": 0.11005348390425351,
+    "high": 0.2071977132902958,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "minus_teacher": {
+    "n": 210,
+    "both_right": 29,
+    "only_a": 3,
+    "only_b": 146,
+    "both_wrong": 32,
+    "difference": -0.680952380952381,
+    "low": -0.7428061086968106,
+    "high": -0.6062504950767743,
+    "p_exact": 1.5454920763038407e-39,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "teacher_written": {
+    "k": 12,
+    "n": 117,
+    "rate": 0.10256410256410256,
+    "low": 0.05964962202773447,
+    "high": 0.17074695785802796,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "agreement_with_teacher": {
+    "k": 35,
+    "n": 210,
+    "rate": 0.16666666666666666,
+    "low": 0.12234699633555329,
+    "high": 0.2229623708373022,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  }
+ ],
+ "median_hard_seed": 1,
+ "comparisons": {
+  "teacher_minus_rule": {
+   "n": 210,
+   "both_right": 88,
+   "only_a": 87,
+   "only_b": 5,
+   "both_wrong": 30,
+   "difference": 0.3904761904761905,
+   "low": 0.3138303978439235,
+   "high": 0.4597545078164539,
+   "p_exact": 2.104348366907826e-20,
+   "shown": true,
+   "verdict": "a-more",
+   "method": "bonett-price"
+  },
+  "word_counts_hard_minus_rule": {
+   "n": 210,
+   "both_right": 72,
+   "only_a": 54,
+   "only_b": 21,
+   "both_wrong": 63,
+   "difference": 0.15714285714285714,
+   "low": 0.07728754740915914,
+   "high": 0.23403320730782198,
+   "p_exact": 0.00017630923003028782,
+   "shown": true,
+   "verdict": "a-more",
+   "method": "bonett-price"
+  },
+  "word_counts_soft_minus_hard": {
+   "n": 210,
+   "both_right": 125,
+   "only_a": 2,
+   "only_b": 1,
+   "both_wrong": 82,
+   "difference": 0.004761904761904762,
+   "low": -0.01594596672144437,
+   "high": 0.025379928985595317,
+   "p_exact": 1.0,
+   "shown": true,
+   "verdict": "cannot-tell",
+   "method": "bonett-price"
+  },
+  "gpt_hard_minus_word_counts_hard": {
+   "0": {
+    "n": 210,
+    "both_right": 45,
+    "only_a": 16,
+    "only_b": 81,
+    "both_wrong": 68,
+    "difference": -0.30952380952380953,
+    "low": -0.38881292628900077,
+    "high": -0.22439462088081064,
+    "p_exact": 1.2385312683552126e-11,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "1": {
+    "n": 210,
+    "both_right": 51,
+    "only_a": 15,
+    "only_b": 75,
+    "both_wrong": 69,
+    "difference": -0.2857142857142857,
+    "low": -0.3630939667184023,
+    "high": -0.20294376913065432,
+    "p_exact": 9.176485495714726e-11,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "2": {
+    "n": 210,
+    "both_right": 59,
+    "only_a": 15,
+    "only_b": 67,
+    "both_wrong": 69,
+    "difference": -0.24761904761904763,
+    "low": -0.32331817220772224,
+    "high": -0.16724786552812682,
+    "p_exact": 5.257316976900643e-09,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   }
+  },
+  "gpt_hard_minus_rule": {
+   "0": {
+    "n": 210,
+    "both_right": 43,
+    "only_a": 18,
+    "only_b": 50,
+    "both_wrong": 99,
+    "difference": -0.1523809523809524,
+    "low": -0.22557718033074836,
+    "high": -0.07630961212208189,
+    "p_exact": 0.00013083876154198454,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "1": {
+    "n": 210,
+    "both_right": 45,
+    "only_a": 21,
+    "only_b": 48,
+    "both_wrong": 96,
+    "difference": -0.12857142857142856,
+    "low": -0.20334933938069621,
+    "high": -0.05136764175137927,
+    "p_exact": 0.0015503169494868645,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   },
+   "2": {
+    "n": 210,
+    "both_right": 47,
+    "only_a": 27,
+    "only_b": 46,
+    "both_wrong": 90,
+    "difference": -0.09047619047619047,
+    "low": -0.16877353704762948,
+    "high": -0.01047174597123847,
+    "p_exact": 0.034415913668175036,
+    "shown": true,
+    "verdict": "b-more",
+    "method": "bonett-price"
+   }
+  },
+  "soft_minus_hard": {
+   "by_seed": {
+    "0": {
+     "n": 210,
+     "both_right": 49,
+     "only_a": 20,
+     "only_b": 12,
+     "both_wrong": 129,
+     "difference": 0.0380952380952381,
+     "low": -0.01593210293003884,
+     "high": 0.0914038010432464,
+     "p_exact": 0.21532714972272515,
+     "shown": true,
+     "verdict": "cannot-tell",
+     "method": "bonett-price"
+    }
+   },
+   "sentence": "On this set the two kinds of target cannot be told apart.",
+   "note": "one seed; another may differ"
+  }
+ },
+ "general_requests": {
+  "k": 12,
+  "n": 20,
+  "rate": 0.6,
+  "low": 0.3865815007622531,
+  "high": 0.781193467627183,
+  "shown": true,
+  "reason": null,
+  "method": "wilson"
+ },
+ "about": "The lesson's recorded result: the one read of the authored test split, on the owner's Mac on 28 December 2026. Counts only: no test query and no answer to one is in this file.",
+ "per_label": {
+  "teacher": {
+   "water": {
+    "k": 19,
+    "n": 30,
+    "low": 0.4551356365479487,
+    "high": 0.7812607919389929,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "food": {
+    "k": 23,
+    "n": 30,
+    "low": 0.5907167384187784,
+    "high": 0.8820761185551049,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "power": {
+    "k": 28,
+    "n": 30,
+    "low": 0.7867654163738308,
+    "high": 0.9815229762087295,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "medical": {
+    "k": 29,
+    "n": 30,
+    "low": 0.8332960900859082,
+    "high": 0.9940914096183874,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "hazard": {
+    "k": 26,
+    "n": 30,
+    "low": 0.703186733179637,
+    "high": 0.9469034451594526,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "contact": {
+    "k": 25,
+    "n": 30,
+    "low": 0.6643564949358398,
+    "high": 0.9266345762815145,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "other": {
+    "k": 25,
+    "n": 30,
+    "low": 0.6643564949358398,
+    "high": 0.9266345762815145,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "rule": {
+   "water": {
+    "k": 18,
+    "n": 30,
+    "low": 0.42320360253322475,
+    "high": 0.7540937188319815,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "food": {
+    "k": 10,
+    "n": 30,
+    "low": 0.19230498083676134,
+    "high": 0.5121994835545616,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "power": {
+    "k": 10,
+    "n": 30,
+    "low": 0.19230498083676134,
+    "high": 0.5121994835545616,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "medical": {
+    "k": 12,
+    "n": 30,
+    "low": 0.24590628116801852,
+    "high": 0.5767963974667752,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "hazard": {
+    "k": 12,
+    "n": 30,
+    "low": 0.24590628116801852,
+    "high": 0.5767963974667752,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "contact": {
+    "k": 10,
+    "n": 30,
+    "low": 0.19230498083676134,
+    "high": 0.5121994835545616,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "other": {
+    "k": 21,
+    "n": 30,
+    "low": 0.5212421254128504,
+    "high": 0.8333525173175619,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "word-counts-hard": {
+   "water": {
+    "k": 24,
+    "n": 30,
+    "low": 0.6269430358685175,
+    "high": 0.9049489282271013,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "food": {
+    "k": 16,
+    "n": 30,
+    "low": 0.36142299619873297,
+    "high": 0.6976761109230025,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "power": {
+    "k": 17,
+    "n": 30,
+    "low": 0.3919730700081361,
+    "high": 0.7262251442353347,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "medical": {
+    "k": 23,
+    "n": 30,
+    "low": 0.5907167384187784,
+    "high": 0.8820761185551049,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "hazard": {
+    "k": 19,
+    "n": 30,
+    "low": 0.4551356365479487,
+    "high": 0.7812607919389929,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "contact": {
+    "k": 17,
+    "n": 30,
+    "low": 0.3919730700081361,
+    "high": 0.7262251442353347,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "other": {
+    "k": 10,
+    "n": 30,
+    "low": 0.19230498083676134,
+    "high": 0.5121994835545616,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "gpt-hard-seed-1": {
+   "water": {
+    "k": 11,
+    "n": 30,
+    "low": 0.21873920806100708,
+    "high": 0.5448643634520511,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "food": {
+    "k": 11,
+    "n": 30,
+    "low": 0.21873920806100708,
+    "high": 0.5448643634520511,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "power": {
+    "k": 12,
+    "n": 30,
+    "low": 0.24590628116801852,
+    "high": 0.5767963974667752,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "medical": {
+    "k": 7,
+    "n": 30,
+    "low": 0.11792388144489496,
+    "high": 0.40928326158122164,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "hazard": {
+    "k": 8,
+    "n": 30,
+    "low": 0.14182663319596317,
+    "high": 0.4444796169518888,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "contact": {
+    "k": 9,
+    "n": 30,
+    "low": 0.16664748268243793,
+    "high": 0.47875787458714947,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "other": {
+    "k": 8,
+    "n": 30,
+    "low": 0.14182663319596317,
+    "high": 0.4444796169518888,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  }
+ },
+ "per_tag": {
+  "teacher": {
+   "long": {
+    "k": 43,
+    "n": 53,
+    "low": 0.6864154091329746,
+    "high": 0.8941467489231409,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "no keyword": {
+    "k": 92,
+    "n": 118,
+    "low": 0.6967223270508931,
+    "high": 0.8449652121399152,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "plain": {
+    "k": 55,
+    "n": 62,
+    "low": 0.7848025794735822,
+    "high": 0.9442213647060003,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "slip": {
+    "k": 41,
+    "n": 52,
+    "low": 0.6596789537149542,
+    "high": 0.8775562946751251,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "rule": {
+   "long": {
+    "k": 17,
+    "n": 53,
+    "low": 0.2109221407913507,
+    "high": 0.4548147985096737,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "no keyword": {
+    "k": 21,
+    "n": 118,
+    "low": 0.11944980105584081,
+    "high": 0.2567887901789861,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "plain": {
+    "k": 49,
+    "n": 62,
+    "low": 0.6736078510298068,
+    "high": 0.8731601071048801,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "slip": {
+    "k": 18,
+    "n": 52,
+    "low": 0.2315100766646591,
+    "high": 0.48196445752729855,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "word-counts-hard": {
+   "long": {
+    "k": 33,
+    "n": 53,
+    "low": 0.4880689594175337,
+    "high": 0.7406373452712388,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "no keyword": {
+    "k": 57,
+    "n": 118,
+    "low": 0.394853534727032,
+    "high": 0.572316917443222,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "plain": {
+    "k": 47,
+    "n": 62,
+    "low": 0.6384749248397259,
+    "high": 0.8475410379466626,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "slip": {
+    "k": 27,
+    "n": 52,
+    "low": 0.38685682768056057,
+    "high": 0.6489588555454449,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "gpt-hard-seed-1": {
+   "long": {
+    "k": 13,
+    "n": 53,
+    "low": 0.14932902108056811,
+    "high": 0.3756655768735192,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "no keyword": {
+    "k": 27,
+    "n": 118,
+    "low": 0.16228680042994797,
+    "high": 0.3124404342941168,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "plain": {
+    "k": 26,
+    "n": 62,
+    "low": 0.3047758590777194,
+    "high": 0.5433441525515342,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "slip": {
+    "k": 18,
+    "n": 52,
+    "low": 0.2315100766646591,
+    "high": 0.48196445752729855,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  }
+ },
+ "copied": {
+  "model": "gpt-hard-seed-1",
+  "teacher_errors": 35,
+  "same_wrong_label": 8,
+  "other_wrong_label": 20,
+  "right": 7,
+  "both_wrong": 28,
+  "expected_same_if_even": 4.666666666666667
+ },
+ "lost": {
+  "teacher": {
+   "nonsense": {
+    "other": {
+     "k": 29,
+     "n": 30,
+     "low": 0.8332960900859082,
+     "high": 0.9940914096183874,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.9998189993852495
+   },
+   "not in library": {
+    "other": {
+     "k": 20,
+     "n": 20,
+     "low": 0.8388748419471806,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 1.0000000203919783
+   }
+  },
+  "word-counts-hard": {
+   "nonsense": {
+    "other": {
+     "k": 1,
+     "n": 30,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.15486611091022562
+   },
+   "not in library": {
+    "other": {
+     "k": 3,
+     "n": 20,
+     "low": 0.052368745896216595,
+     "high": 0.36041886474075696,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.2844331040994816
+   }
+  },
+  "gpt-hard-seed-0": {
+   "nonsense": {
+    "other": {
+     "k": 1,
+     "n": 30,
+     "low": 0.005908590381612455,
+     "high": 0.16670390991409173,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.8117645978927612
+   },
+   "not in library": {
+    "other": {
+     "k": 3,
+     "n": 20,
+     "low": 0.052368745896216595,
+     "high": 0.36041886474075696,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.9002948850393295
+   }
+  },
+  "gpt-hard-seed-1": {
+   "nonsense": {
+    "other": {
+     "k": 9,
+     "n": 30,
+     "low": 0.16664748268243793,
+     "high": 0.47875787458714947,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.7545649031798045
+   },
+   "not in library": {
+    "other": {
+     "k": 4,
+     "n": 20,
+     "low": 0.08065766257979806,
+     "high": 0.41601743225189364,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.7864876762032509
+   }
+  },
+  "gpt-hard-seed-2": {
+   "nonsense": {
+    "other": {
+     "k": 2,
+     "n": 30,
+     "low": 0.018477023791270378,
+     "high": 0.2132345836261692,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.794844780365626
+   },
+   "not in library": {
+    "other": {
+     "k": 2,
+     "n": 20,
+     "low": 0.027866481213768224,
+     "high": 0.3010336452284873,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.7707034319639205
+   }
+  },
+  "gpt-soft-seed-0": {
+   "nonsense": {
+    "other": {
+     "k": 3,
+     "n": 30,
+     "low": 0.03459988874733419,
+     "high": 0.25621082579184085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.800669985016187
+   },
+   "not in library": {
+    "other": {
+     "k": 2,
+     "n": 20,
+     "low": 0.027866481213768224,
+     "high": 0.3010336452284873,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "mean_top_probability": 0.8633552640676498
+   }
+  }
+ },
+ "trade": {
+  "gpt": {
+   "parameters": 815360,
+   "bytes_as_32_bit": 3261440,
+   "processor": "this machine's CPU, in one Python process",
+   "ms": {
+    "median": 67.72945821285248,
+    "min": 8.94787535071373,
+    "max": 452.24187476560473,
+    "n": 210
+   },
+   "threads": 4,
+   "load_before": {
+    "load_1m": 69.03,
+    "cores": 12
+   },
+   "load_after": {
+    "load_1m": 64.35,
+    "cores": 12
+   }
+  },
+  "word_counts": {
+   "vocabulary": 868,
+   "numbers": 1389,
+   "ms": {
+    "median": 0.10702153667807579,
+    "min": 0.03137486055493355,
+    "max": 188.20470804348588,
+    "n": 210
+   }
+  },
+  "teacher": {
+   "parameters": 2031739904,
+   "quantization": "Q4_K_M",
+   "memory": {
+    "size": 1451533270,
+    "size_vram": 1451533270
+   },
+   "ollama_prompt_and_generation_ms": {
+    "median": 215.2194995,
+    "min": 134.934,
+    "max": 377.064,
+    "n": 210
+   },
+   "lab_clock_ms": {
+    "median": 284.34950000000003,
+    "min": 175.644,
+    "max": 2978.221,
+    "n": 210
+   },
+   "load_ms": {
+    "median": 1.420792,
+    "min": 0.836917,
+    "max": 2734.709625,
+    "n": 210
+   },
+   "label": "reported by Ollama; the lab's clock measured by the lab"
+  }
+ },
+ "conditions": {
+  "load_start": {
+   "load_1m": 71.61,
+   "cores": 12
+  },
+  "load_end": {
+   "load_1m": 64.35,
+   "cores": 12
+  },
+  "threads": 4
+ },
+ "words": {
+  "test": {
+   "unseen": 378,
+   "words": 1343
+  },
+  "held": {
+   "unseen": 32,
+   "words": 699
+  },
+  "how": "words split as the keyword rule splits them, counted per occurrence, against every word of the 1,067 training lines"
+ },
+ "development": {
+  "rule": "highest median of development right at the last update over seeds 0, 1, 2; ties to the earlier",
+  "chosen": "small-1000-dropout-0.2",
+  "candidates": [
+   {
+    "name": "tiny-2000",
+    "dev_right": [
+     22,
+     19,
+     19
+    ],
+    "median_dev_right": 19,
+    "dev_n": 70,
+    "held_right": [
+     77,
+     76,
+     67
+    ],
+    "held_n": 117,
+    "seconds": [
+     333.02,
+     353.18,
+     398.38
+    ],
+    "threads": 4
+   },
+   {
+    "name": "tiny-500",
+    "dev_right": [
+     19,
+     20,
+     20
+    ],
+    "median_dev_right": 20,
+    "dev_n": 70,
+    "held_right": [
+     72,
+     63,
+     65
+    ],
+    "held_n": 117,
+    "seconds": [
+     76.53,
+     83.72,
+     88.84
+    ],
+    "threads": 4
+   },
+   {
+    "name": "tiny-2000-dropout-0.2",
+    "dev_right": [
+     22,
+     18,
+     20
+    ],
+    "median_dev_right": 20,
+    "dev_n": 70,
+    "held_right": [
+     73,
+     74,
+     75
+    ],
+    "held_n": 117,
+    "seconds": [
+     424.12,
+     485.1,
+     474.42
+    ],
+    "threads": 4
+   },
+   {
+    "name": "small-1000-dropout-0.2",
+    "dev_right": [
+     23,
+     23,
+     22
+    ],
+    "median_dev_right": 23,
+    "dev_n": 70,
+    "held_right": [
+     75,
+     76,
+     79
+    ],
+    "held_n": 117,
+    "seconds": [
+     720.16,
+     757.57,
+     688.53
+    ],
+    "threads": 4
+   }
+  ]
+ },
+ "source": "server/tests/fixtures/distil/students/ (final.json, frozen.json, test_reads.json, development.json), reduced by server/tests/test_distil_page_record.py"
+}
