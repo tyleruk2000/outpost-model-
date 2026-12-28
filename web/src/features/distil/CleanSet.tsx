@@ -30,7 +30,7 @@ function CleanedSet({ set, funnel }: { set: SetRecord; funnel: Funnel }) {
   const record = funnelFlow(set);
   return <div className="dl-stack">
     <p>
-      Code cleans the teacher’s lines before any is used. Each step removes lines for a stated reason; the protect step keeps out anything close to a query held back for choosing or for the final test, so the test is not <GlossaryTerm term="Leak (test-set contamination)">leaked</GlossaryTerm> into training.
+      Code cleans the teacher’s lines before any is used. Each step removes lines for a stated reason; the protect step keeps out anything close to a query held back for choosing or for the final test, so the test is not <GlossaryTerm term="Leak">leaked</GlossaryTerm> into training.
       Choose a step to see what it removed.
     </p>
     {record && <ProcessFlow label={`Set ${set.id}: its cleaning funnel`} record={record} 

@@ -66,6 +66,14 @@ it("draws the funnel in the code's order, protect before the teacher labels agai
   expect(flow.total!.map(figure => figure.value)).toEqual([(set.funnel as Funnel).counts.train, (set.funnel as Funnel).counts.held]);
 });
 
+it("links every glossary term the screen names to an entry", async () => {
+  const { glossaryAnchor } = await import("../../content/guideGlossary");
+  const sources = import.meta.glob<string>("./*.tsx", { query: "?raw", import: "default", eager: true });
+  const terms = Object.values(sources).flatMap(text => [...text.matchAll(/GlossaryTerm term="([^"]+)"/g)].map(match => match[1]!));
+  expect(terms.length).toBeGreaterThan(10);
+  expect(terms.filter(term => !glossaryAnchor(term))).toEqual([]);
+});
+
 it("draws the recorded pipeline and a training loop from their records", () => {
   const pipeline = pipelineFlow(RECORDED);
   expect(pipeline.nodes.map(node => node.id)).toEqual(["teacher", "clean", "labels", "split", "student", "test"]);

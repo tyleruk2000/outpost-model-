@@ -1485,6 +1485,26 @@ None reaches the page until a phase with the owner's permission to connect reads
    as recorded on 28 December 2026.
 4. **The screen** (web). `/distil`, sections 1 to 11, every state, the flow diagram, Map
    cards, nav, settings inventory, glossary entries, `e2e/distil.spec.ts`.
+
+   **As built (28 December 2026, not yet reviewed).** Eight sections, one at a time, named in
+   the address (`?section=`, with `?set=` and `?student=`): 1 What was measured, 2 The job,
+   3 Check the teacher, 4 Write the data, 5 Clean it, 6 Teach the student, 7 Score it once,
+   8 Kept here. The planned eleven were folded: the funnel, kept lines, re-run cleaning and
+   Save as a dataset are all in 5; the training loop flow is in 2 and the curve in 6. Without
+   a set or student in the address the page opens the one going now, else the newest.
+   Two routes were added, both contacting nothing: `POST /api/distil/plan` (the plan's calls,
+   call 1's exact text, the funnel's steps in the code's order, time and disk worked out from
+   the recorded set, `lab.SET_TIMES`) and `GET /api/distil/sets/{id}/lines` (a page of kept
+   lines). Section 1 reads `web/src/features/distil/distilRecorded.json`, counts only,
+   written from phase 3's record by `tests/test_distil_page_record.py` with a drift test
+   (`MODELLAB_WRITE_DISTIL_RECORDED=1`). The fixture gained the states and refusals phase 3b's
+   review named (left running, failed, time limit, scoring stages including waiting for the
+   knowledge-base lab, a reference error, a failed second scoring, damaged records, the
+   overview busy and its read count unreadable, the plan and kept lines). The time estimate
+   scales each measured seed of the same preset to the chosen updates and warns when the
+   slowest passes the 50-minute arm limit. The protect step states its limit from the
+   development measurement above (one-word synonym copies passed 24 in 100 at 0.6). Map
+   cards were not added.
 5. **Recorded runs, guide and sources**. On a quiet machine if the owner can give one: a
    default set, both arms × 3 seeds, full evaluation, `distilEvidence.json`;
    `docs/concepts/distillation.md`; outside claims read and quoted with dates, or left off;

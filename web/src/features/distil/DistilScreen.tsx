@@ -72,7 +72,7 @@ export function DistilScreen() {
   const current = SECTIONS.find(entry => entry.id === section);
 
   return <Page title="Teach a small model"
-    lede={<>A large model labels data and a small one learns from it: <GlossaryTerm term="Distillation (knowledge distillation)">distillation</GlossaryTerm>, measured here on one task, with what it kept and what it lost.</>}>
+    lede={<>A large model labels data and a small one learns from it: <GlossaryTerm term="Distillation">distillation</GlossaryTerm>, measured here on one task, with what it kept and what it lost.</>}>
     <div className="dl">
       <nav className="dl-sections" aria-label="Sections of the lesson">
         {SECTIONS.map(entry => <Link key={entry.id} className="button button--small" to={link(entry.id)} onClick={() => { moved.current = true; }}

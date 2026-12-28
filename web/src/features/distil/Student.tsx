@@ -185,8 +185,10 @@ export function ScoreSection({ overview, student }: { overview: Overview; studen
   });
   const focus = useFocusOn(score.data ?? score.error);
   const split = student?.test_split ?? overview.test_split;
-  const reads = student?.test_reads?.length ?? 0;
   const evaluation = student?.evaluation;
+  const scoring = evaluation?.state === "running";
+  // The reads before this one: a scoring going now has already counted its own read.
+  const reads = Math.max(0, (student?.test_reads?.length ?? 0) - (scoring ? 1 : 0));
   return <div className="dl-stack">
     <p>
       Scoring reads the {formatCount(split.test_n)} authored test queries once: the teacher labels them in this computer’s Ollama, and every model is scored on them.
@@ -205,13 +207,13 @@ export function ScoreSection({ overview, student }: { overview: Overview; studen
             {control => <label className="dl-check"><input {...control} type="checkbox" checked={reference} onChange={event => setReference(event.target.checked)} />
               <span>Also score a smaller model</span></label>}
           </Explained>
-          {reads > 0 && <div className="dl-wide"><Explained id="distil.score.change">
+          {reads > 0 && !scoring && <div className="dl-wide"><Explained id="distil.score.change">
             {control => <label><span>Why read the test split again</span>
               <textarea {...control} rows={2} maxLength={1000} value={change} onChange={event => setChange(event.target.value)} /></label>}
           </Explained></div>}
         </div>
         {reference && <p className="dl-caption">The smaller model is {overview.limits.reference}; it is scored only if it is in this computer’s Ollama.</p>}
-        {reads > 0 && <p className="dl-caption">This student was scored {reads === 1 ? "once" : `${reads} times`} already. Each further read is counted; a result chosen after seeing earlier ones on the same queries says less than the first.</p>}
+        {reads > 0 && !scoring && <p className="dl-caption">This student was scored {reads === 1 ? "once" : `${reads} times`} already. Each further read is counted; a result chosen after seeing earlier ones on the same queries says less than the first.</p>}
         <div className="dl-actions">
           <Explained action="distil.score.run">
             {control => <button type="button" className="button button--primary" {...control}
@@ -230,12 +232,15 @@ export function ScoreSection({ overview, student }: { overview: Overview; studen
   </div>;
 }
 
+/** A model's name in words: the recorded result's label for the same id, else the id. */
+const nameOf = (id: string) => RECORDED.models.find(entry => entry.id === id)?.label ?? id;
+
 function OwnResult({ student }: { student: StudentRecord }) {
   const result = student.result!;
   const models = result.models;
   const seeds = result.gpt_hard_seeds.seeds;
   const rows: IntervalRow[] = Object.entries(models).flatMap(([id, entry]) => {
-    const row = rateRow({ id, label: entry.name, right: entry.test.overall.k, total: entry.test.overall.n, unit: "cases", of: OF, interval: interval(entry.test.overall) });
+    const row = rateRow({ id, label: nameOf(id), right: entry.test.overall.k, total: entry.test.overall.n, unit: "cases", of: OF, interval: interval(entry.test.overall) });
     return row ? [row] : [];
   });
   const sameTeacher = result.teacher.model === RECORDED.teacher.model && result.teacher.digest === RECORDED.teacher.digest;
@@ -243,7 +248,7 @@ function OwnResult({ student }: { student: StudentRecord }) {
     <h3>Your result</h3>
     <p className="dl-recorded-tag">This computer’s run, scored {when(result.made)} with {result.teacher.model}{result.teacher.version ? ` (Ollama ${result.teacher.version})` : ""}{result.change ? `; reason for this read: ${result.change}` : ""}.</p>
     <ul>
-      {Object.entries(models).map(([id, entry]) => <li key={id}>{entry.name}: <PassRate right={entry.test.overall.k} total={entry.test.overall.n} unit="cases" of={OF} interval={interval(entry.test.overall)} />.</li>)}
+      {Object.entries(models).map(([id, entry]) => <li key={id}>{nameOf(id)}: <PassRate right={entry.test.overall.k} total={entry.test.overall.n} unit="cases" of={OF} interval={interval(entry.test.overall)} />.</li>)}
       <li>{pairedWords(result.comparisons.teacher_minus_rule.verdict, { a: "the teacher", b: "the keyword rule", unit: "cases", of: OF })}</li>
       <li>GPT student against the keyword rule: {overSeeds(result.comparisons.gpt_hard_minus_rule, "the GPT student", "the keyword rule")}</li>
       {result.comparisons.soft_against_hard && <li>Soft targets against hard labels: {result.comparisons.soft_against_hard.sentence}</li>}

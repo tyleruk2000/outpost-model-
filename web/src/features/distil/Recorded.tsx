@@ -101,7 +101,7 @@ export function RecordedSection() {
       <p>
         On {formatCount(RECORDED.test_n)} search queries written for this lesson, not by the teacher, the <GlossaryTerm term="Teacher model">teacher</GlossaryTerm> was right on {lead.teacher}.
         A <GlossaryTerm term="Keyword rule">keyword rule</GlossaryTerm> was right on {lead.rule}.
-        A <GlossaryTerm term="Word counter (naive Bayes)">word counter</GlossaryTerm> trained on the teacher’s {formatCount(RECORDED.training_rows)} labelled lines was right on {lead.counterHard} with <GlossaryTerm term="Hard labels (hard targets)">hard labels</GlossaryTerm> and {lead.counterSoft} with <GlossaryTerm term="Soft targets (teacher probabilities)">soft targets</GlossaryTerm>.
+        A <GlossaryTerm term="Word counter">word counter</GlossaryTerm> trained on the teacher’s {formatCount(RECORDED.training_rows)} labelled lines was right on {lead.counterHard} with <GlossaryTerm term="Hard labels">hard labels</GlossaryTerm> and {lead.counterSoft} with <GlossaryTerm term="Soft targets">soft targets</GlossaryTerm>.
         The lab’s small GPT, trained as the <GlossaryTerm term="Student model">student</GlossaryTerm> on the same lines, was right on {listWords(lead.gpt)} over three seeds; untrained, on {lead.untrained}.
       </p>
       <p>
