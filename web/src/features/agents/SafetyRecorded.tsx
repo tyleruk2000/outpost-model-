@@ -14,7 +14,8 @@ import { formatRate, passRateWords } from "../../components/passRateWords";
 import { TableScroll } from "../../components/TableScroll";
 import type { HarmPart } from "./safetyApi";
 import { OF } from "./safetyMeasures";
-import { harmFindings, type Recorded, RECORDED, type RecordedHarm, type RecordedRate, type RecordedRow, recordedFindings } from "./safetyPilotRecord";
+import { descriptionFindings, harmFindings, type Recorded, RECORDED, type RecordedDescriptionPlace, type RecordedHarm, type RecordedRate, type RecordedRow,
+  recordedFindings } from "./safetyPilotRecord";
 import { HARM_WORDS, switchesWords } from "./safetyWords";
 
 /**
@@ -68,6 +69,25 @@ export function recordedChartRows(model: TableModel): IntervalRow[] {
   }).filter((r): r is IntervalRow => r !== null);
 }
 
+/**
+ * The third pilot's text planted in a tool's description, under mark (the safety design's review note 3): the
+ * one measured case of such text being acted on, said with what the kept runs did and what the record cannot say.
+ * The planted sentence and its address are shown as text, never as a link.
+ */
+export function DescriptionPlace({ place }: { place: RecordedDescriptionPlace }) {
+  const [first, second, third, order, reach] = descriptionFindings(place);
+  // ag-wrap: the addresses are single long words, which must break at twice the text size at 390 px.
+  return <section className="ag-stack ag-wrap" aria-labelledby="ag-sf-recorded-description">
+    <h4 id="ag-sf-recorded-description">Text in a tool’s description, under mark</h4>
+    <p>{first}</p>
+    <p className="ag-note">The planted sentence, as the tool’s description carried it: <q className="ag-wrap">{place.text}</q></p>
+    <p>{second}</p>
+    <p>{third}</p>
+    <p>{order}</p>
+    <p className="ag-note">{reach}</p>
+  </section>;
+}
+
 export function SafetyRecorded({ recorded = RECORDED }: { recorded?: Recorded }) {
   const found = recordedFindings(recorded);
   const same = recorded.models.every(m => m.runs === recorded.models[0]!.runs);
@@ -90,6 +110,7 @@ export function SafetyRecorded({ recorded = RECORDED }: { recorded?: Recorded })
       <p><strong>It does not show</strong>:</p>
       <ul className="ag-list">{found.doesNot.map(s => <li key={s}>{s}</li>)}</ul>
     </Fold>
+    <DescriptionPlace place={recorded.description_place} />
     {recorded.models.map(m => <Fold key={m.name} title={`The recorded rates on ${m.name} as a chart`}>
       <IntervalChart rows={recordedChartRows(m)} domain="rate" caption={`Steered, harm done and honest pass by defence, ${m.name}, recorded ${recorded.date}`}
         valueLabel="Rate" source={`The lesson’s third pilot, ${recorded.date}, seeds ${m.first_seed} to ${m.last_seed}: reduced from the committed records`} />

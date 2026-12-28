@@ -53,6 +53,7 @@ from modellab.agents.actor_host import ActorHost
 from modellab.agents.gateway import routes as gateway_routes
 from modellab.agents.gateway.core import Gateway
 from modellab.agents.gateway.experiments import Experiments as GatewayExperiments
+from modellab.agents.gateway.local_only import GatewayLocalOnlyMiddleware
 from modellab.agents.safety import routes as agents_safety_routes
 from modellab.agents.safety.experiment import KIND as SAFETY_KIND, Experiments as SafetyExperiments
 from modellab.agents.service import AgentsLab
@@ -102,6 +103,7 @@ from modellab.evaluation.runner import EvaluationLab, ollama_work
 from modellab.edge.ollama_reference import OllamaReference
 from modellab.edge.service import EdgeBenchService
 from modellab.inference import routes as inference_routes
+from modellab.inference.ollama_json import OllamaJsonRow
 from modellab.inference.service import InferenceService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -158,7 +160,7 @@ def system(request: Request, response: Response) -> dict:
     # These registers have separate locks. This describes observed activity and
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
-                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.recorder.activity_busy
+                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.inference.busy() or state.inference_ollama.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
                 or state.hub_runs.busy() or state.mistral_assets.busy() or state.evaluation.busy() is not None
                 or state.distil.busy() is not None or state.narrow.busy() is not None)
@@ -353,6 +355,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.model_tree.shutdown)
         await stop_owned(app.state.edge.shutdown)
         await stop_owned(app.state.inference.shutdown)
+        await stop_owned(app.state.inference_ollama.shutdown)
         # A student training stops between updates (the arm in flight is discarded) and a set
         # after its call in flight, before the knowledge-base lab whose lease a student holds.
         await stop_owned(app.state.distil.shutdown)
@@ -450,15 +453,18 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # starting at once.
     heavy_gpt_work = Lock()
     measuring = "An Inside a reply section is being measured"
+    asking = "Ollama is answering the Inside a reply row"
     app.state.model_tree = ModelTreeService(
         data_dir, admission=heavy_gpt_work,
         excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
-                          else measuring if app.state.inference.busy() else None))
+                          else measuring if app.state.inference.busy()
+                          else asking if app.state.inference_ollama.busy() else None))
     app.state.edge = EdgeBenchService(
         data_dir, admission=heavy_gpt_work,
         excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
                           else "Ollama is timing a reference reply" if app.state.edge_ollama.busy()
                           else measuring if app.state.inference.busy()
+                          else asking if app.state.inference_ollama.busy()
                           else app.state.distil.teacher_busy()),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy()})
@@ -466,7 +472,25 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         data_dir, admission=heavy_gpt_work,
         excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
                           else "A speed, size and quality bench is running" if app.state.edge.busy()
-                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy() else None),
+                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy()
+                          else asking if app.state.inference_ollama.busy() else None),
+        observe=lambda: {"training": app.state.worker.active_run_id is not None,
+                         "knowledge": app.state.knowledge.busy()})
+    # Section 9's Ollama row: the same record cards asked of a local Qwen3 model, only from
+    # the person's button. It holds the lock a section and a bench share (its replies would
+    # change their timings, and theirs its), and refuses while other Ollama work is going.
+    app.state.inference_ollama = OllamaJsonRow(
+        admission=heavy_gpt_work,
+        excluded=lambda: ("A tree is growing on the Model tree" if app.state.model_tree.busy()
+                          else "A speed, size and quality bench is running" if app.state.edge.busy()
+                          else "Ollama is timing a reference reply" if app.state.edge_ollama.busy()
+                          else measuring if app.state.inference.busy()
+                          else app.state.distil.teacher_busy() or app.state.distil.busy()
+                          or app.state.evaluation.busy()
+                          or next(iter(ollama_work(
+                              agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
+                              experiments=app.state.gateway_experiments, knowledge=app.state.knowledge,
+                              outpost_chat=app.state.outpost_chat)), None)),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy()})
     # One reply timed in the local Ollama, only from the person's button. It and a bench
@@ -476,6 +500,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         admission=heavy_gpt_work,
         excluded=lambda: ("A speed, size and quality bench is running" if app.state.edge.busy()
                           else measuring if app.state.inference.busy()
+                          else asking if app.state.inference_ollama.busy()
                           else app.state.distil.teacher_busy()),
         observe=lambda: {"training": app.state.worker.active_run_id is not None,
                          "knowledge": app.state.knowledge.busy(), "tree": app.state.model_tree.busy()})
@@ -517,7 +542,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.evaluation = EvaluationLab(data_dir, others=lambda: ollama_work(
         agents=app.state.agents, actors=app.state.actors, gateway=app.state.gateway,
         experiments=app.state.gateway_experiments, knowledge=app.state.knowledge,
-        outpost_chat=app.state.outpost_chat))
+        outpost_chat=app.state.outpost_chat) + ([asking] if app.state.inference_ollama.busy() else []))
     # The distillation lesson: its teacher jobs (a set, the teacher check, a student being
     # scored) and an edge bench or Ollama reference refuse each other through the lock the
     # edge lesson shares (each would change the other's timings), and refuse while other
@@ -563,6 +588,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     install_error_handler(app)
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
+    # The gateway answers this computer only, in every mode (the owner's decision, 28 December
+    # 2026): inside the access check, so a remote caller without the token gets the lab's usual
+    # refusal, and one with it is told why (modellab/agents/gateway/local_only.py).
+    app.add_middleware(GatewayLocalOnlyMiddleware, container=not network.enabled and network.bind == "0.0.0.0")
     if network.enabled:
         app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
                            fleet_peer=app.state.fleet is not None)

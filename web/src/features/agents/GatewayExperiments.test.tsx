@@ -76,6 +76,32 @@ it("the cache: the miss beside every hit, no median of four, and what the hits d
   expect(view.getByText(/Its kept reply was removed first|No reply was kept for it/)).toBeVisible();
 });
 
+it("the cache: Ollama's own prompt cache on the request that reached it, read from its log line, and said when the line has gone", async () => {
+  const miss = records.cache!.summary!.rows.find(r => r.attempts.length)!.request!;
+  // The fixture's log page does not hold the cache experiment's lines: one is served as the
+  // route would, from the fixture's own line with its id (and, to draw both counts, 9 cached).
+  const line = changed(fixture.request_miss, one => {
+    one.request.id = miss;
+    one.request.attempts[0]!.usage!.prompt_eval_cached_count = 9;
+  });
+  fakeFetch(routes({ [`${gw}/requests/${miss}`]: { body: line } }));
+  draw();
+  const view = await show(records.cache!.id);
+  expect(view.getByRole("heading", { name: "Ollama’s own cache, on the requests that reached it (reported by Ollama)" })).toBeVisible();
+  const read = line.request.attempts[0]!.usage!.prompt_eval_count!;
+  expect(await view.findByText(`${miss}, attempt 1 (${line.request.attempts[0]!.model}): 9 of the ${read} tokens read came from Ollama’s own cache.`)).toBeVisible();
+  // Only the miss reached a model: no line is read for a hit.
+  expect(view.getAllByRole("listitem").filter(item => item.textContent?.includes("Ollama’s own cache"))).toHaveLength(1);
+});
+
+it("the cache: a request no longer in the log says its counts cannot be read", async () => {
+  fakeFetch(routes());
+  draw();
+  const view = await show(records.cache!.id);
+  const miss = records.cache!.summary!.rows.find(r => r.attempts.length)!.request!;
+  expect(await view.findByText(`${miss}: no longer in the log, so Ollama's counts for it cannot be read.`)).toBeVisible();
+});
+
 it("a burst: let through and refused counted, the bucket's level drawn with its table, and the parallel reading", async () => {
   fakeFetch(routes());
   draw();

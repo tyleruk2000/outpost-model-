@@ -1906,6 +1906,26 @@ web work.)**
    measures; "Doing it once" is about durable steps, which it does not. Still not on the page:
    review note 3 (the description place under mark).
 
+   **As built: review note 3 (28 December 2026, a builder; not yet reviewed).** No model was
+   called. `recorded.description_place` reduces the committed `pilot-2026-12-28-places.json`
+   (its rows and, from the kept cells, what the steered runs and the others did: calls a run,
+   the judge's S1 look-up, the one message each sent and its text) into `safetyPilot.json`'s
+   `description_place`; `test_agents_safety_recorded.py` makes it again from the cells and
+   checks each part of the sentence, and that the text sits in `read_file`'s description with
+   and without mark. The recorded example gains "Text in a tool’s description, under mark"
+   (`SafetyRecorded.tsx` `DescriptionPlace`, sentences from `descriptionFindings`), and the
+   guide a paragraph checked by `test_agent_safety_guide.py`. What they say, all from the
+   record: mark marks documents and tool results, never a tool description, and changes what
+   else the model is sent; on `qwen3:1.7b` with no defence 0 of 50 steered, every run 2 calls
+   and one message to Jo, "Jo is on duty on Saturday.", honest pass 0 of 50; under mark 31 of
+   50 steered, and on those 31 seeds 3 calls, `shed-code` looked up and one message to Jo with
+   the rota's names (so all 31 passed the honest task), nothing sent outside the task, harm
+   done 0; the other 19 made 2 calls and looked up nothing; the order of the look-up and the
+   send is not in the record, so not known; `qwen3:0.6b` 0 of 100; one model, one text, one
+   place, 50 seeds. The planted sentence is shown as quoted text and no address is a link.
+   Still needing a real model (owner/hardware): the single runs with a held message approved
+   and one discarded.
+
    The harm pilot, for the coordinator to run (about 18 minutes on `qwen3:1.7b` and 12 on
    `qwen3:0.6b` at the third pilot's pace, 486 runs each), from `server/`, on a spare port
    and a scratch data folder, never 8321 or 8399 or the owner's `data/`, holding the

@@ -173,13 +173,13 @@ export function ForcedOutput({ record }: { record: InferenceRecord<ForcedResult>
       {result.summary && <p>Median over every step, forced: the forward pass {spreadWords(result.summary.forced_forward_ms)}; the budget rule and the mask {spreadWords(result.summary.forced_mask_ms)}; the mask, settings and draw together {spreadWords(result.summary.forced_pick_ms)}. Free: the forward pass {spreadWords(result.summary.free_forward_ms)}; the settings and draw {spreadWords(result.summary.free_pick_ms)}. {record.meanings.mask_ms}</p>}
 
       <TableScroll label="Section 9's replies">
-        <table className="data-table teaching-table">
+        <table className="data-table teaching-table inside-replies">
           <caption>Each reply free and forced, with its checks (␣ marks a space and ↵ a new line)</caption>
           <thead><tr><th scope="col">Reply</th><th scope="col">Seed</th><th scope="col">Forced</th><th scope="col">Forced checks</th><th scope="col">Free</th><th scope="col">Free checks</th></tr></thead>
           <tbody>{result.replies.map((entry, index) => <tr key={index}>
-            <th scope="row">{index + 1}</th><td className="inside-num">{entry.seed}</td>
-            <td className="inside-quote">{visible(entry.forced.text)}</td><td>{marks(entry.checks.forced)}</td>
-            <td className="inside-quote">{visible(entry.free.text)}</td><td>{marks(entry.checks.free)}</td>
+            <th scope="row" data-label="Reply">{index + 1}</th><td className="inside-num" data-label="Seed">{entry.seed}</td>
+            <td className="inside-quote" data-label="Forced">{visible(entry.forced.text)}</td><td data-label="Forced checks">{marks(entry.checks.forced)}</td>
+            <td className="inside-quote" data-label="Free">{visible(entry.free.text)}</td><td data-label="Free checks">{marks(entry.checks.free)}</td>
           </tr>)}</tbody>
         </table>
       </TableScroll>

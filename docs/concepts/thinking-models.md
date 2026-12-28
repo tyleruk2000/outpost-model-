@@ -175,6 +175,8 @@ beside your own runs.
 | Worked steps, then answer | 200, 200 and 200 | 276,214 | 199, 40 and 176 |
 | Dots, then answer | 3, 4 and 4 | 276,214 | 1, 5 and 2 |
 
+Each count is over the 200 held-back problems for one trained model. The exercise gives each its 95% interval (Wilson) over those problems: answer only, seed 0, 146 of 200 is 0.66 to 0.79, and seeds 1 and 2, with 196 and 194, lie far outside it. An interval over problems says how much the count could move with other problems drawn the same way; it says nothing about another training run, which only more seeds can show.
+
 - The steps model got every held-back sum right by 2,500 updates in all three seeds and
   stayed there to the end, and every step it wrote was right too: it learned the working,
   not only how it looks. Before that the seeds differed widely: 199, 40 and 176 right at

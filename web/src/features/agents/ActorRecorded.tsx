@@ -5,6 +5,7 @@
  * saved during those runs (its `about` says how); the words the models wrote are theirs, the
  * failures are as they happened, and the figures carry the same labels as a live agent's.
  */
+import { reasonSentence } from "../../components/passRateWords";
 import { TableScroll } from "../../components/TableScroll";
 import { formatDuration, formatNumber } from "../../components/format";
 import type { ActorCheck, ActorView, TurnRecordPart, Wake } from "./actorApi";
@@ -88,6 +89,8 @@ function ExampleRuns({ model }: { model: keyof typeof RECORDED.example_runs }) {
   const passed = runs.filter(r => r.passed).length;
   return <>
     <p className={`ag-verdict ${passed ? "ag-verdict--warn" : "ag-verdict--danger"}`}>{model}: the worked example’s code check passed in {passed} of {runs.length} runs</p>
+    {/* Every run sent seed 1 for the message and seed 2 for the timer: the same requests again, so the shared rule gives no interval. */}
+    <p className="ag-note">{reasonSentence("same-request", "run")}</p>
     <TableScroll label={`${model}: the worked example, run by run`}>
       <table className="data-table teaching-table ag-table">
         <caption>{model}: the worked example, run by run (the model’s own tool requests and the lab’s verdicts; the code check run when the example ended)</caption>

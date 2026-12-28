@@ -45,6 +45,15 @@
   background: var(--surface-sunken); border-radius: var(--radius-sm);
   font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-1);
 }
+.run-elsewhere__tool { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.run-elsewhere__tool h4 { font-size: var(--text-md); }
+.run-elsewhere__commands { display: grid; gap: var(--space-3); padding-inline-start: var(--space-5); margin: 0; min-inline-size: 0; }
+.run-elsewhere__commands > li { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.run-elsewhere__cite code { overflow-wrap: anywhere; }
+/* At twice the text size on a phone, file names such as ./adapter_model.safetensors in the notes and
+   the commands' labels were cut at the box's edge: they break anywhere. The commands themselves keep
+   their lines and scroll sideways in their own box, which takes the focus so a keyboard can scroll it. */
+.run-elsewhere__by-hand { overflow-wrap: anywhere; }
 .run-elsewhere__tensors { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 
 .run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked,

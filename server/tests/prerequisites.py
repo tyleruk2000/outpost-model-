@@ -112,6 +112,15 @@ needs_macos_sandbox = pytest.mark.skipif(
     "(examples/standard_tools/.venv) to start a real sandboxed child",
 )
 
+# macOS's disk image tool, used to make a small disposable volume that a test can fill
+# (a real "no space left" without touching any real drive).
+HDIUTIL = Path("/usr/bin/hdiutil")
+
+needs_hdiutil = pytest.mark.skipif(
+    platform.system() != "Darwin" or not HDIUTIL.is_file(),
+    reason="needs macOS hdiutil to make a small disposable disk image that can be filled",
+)
+
 # An already verified local copy of the approved Qwen3-0.6B tokeniser files, named by
 # the same variable the chat-tuning example tests read. Tests open it read-only.
 QWEN_BUNDLE_VARIABLE = "MODELLAB_TEST_QWEN_BUNDLE"

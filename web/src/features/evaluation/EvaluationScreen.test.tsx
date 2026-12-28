@@ -467,6 +467,46 @@ it("the Judge step shows each judge prompt whole, plans without sending and draw
   expectEveryControlExplained();
 });
 
+it("moves the focus to the first judge run's status line even when a frame is drawn before the line is", async () => {
+  // Before the first judge run there is no status line: it is drawn once the lab's overview,
+  // read again after Start, lists the run. Focus set in the next frame found no line.
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 0; });
+  try {
+    const user = userEvent.setup();
+    const judge = { ...fixture.judge_run, state: "running" };
+    let started = false;
+    const without = { ...overview, runs: overview.runs.filter(r => r.kind !== "judge") };
+    mount({
+      ...judgeRoutes,
+      [B]: () => ({ body: started ? { ...without, runs: [...without.runs, { ...overview.runs.find(r => r.kind === "judge")!, state: "running" }] } : without }),
+      [`POST ${B}/runs`]: () => { started = true; return { body: judge }; },
+      [`${B}/runs/${judge.id}`]: { body: judge },
+    }, "/evaluation/judge");
+    const start = await screen.findByRole("button", { name: "Start the judge" });
+    await waitFor(() => expect(start).toBeEnabled());
+    await user.click(start);
+    const line = await screen.findByText(/^Running\./);
+    await waitFor(() => expect(line.closest(".ev-status")).toHaveFocus());
+  } finally {
+    frame.mockRestore();
+  }
+});
+
+it("moves the focus to a scoring run's status line after Start and Stop even when a frame is drawn first", async () => {
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 0; });
+  try {
+    const user = userEvent.setup();
+    const going = fixture.run_going;
+    mount({ [`POST ${B}/runs`]: { body: fixture.run_started }, [`${B}/runs/${going.id}`]: { body: going } }, "/evaluation/score");
+    const start = await screen.findByRole("button", { name: "Start" });
+    await waitFor(() => expect(start).toBeEnabled());
+    await user.click(start);
+    await waitFor(() => expect(screen.getByText(/^Running\./).closest(".ev-status")).toHaveFocus());
+  } finally {
+    frame.mockRestore();
+  }
+});
+
 it("the Judge step reads the agreement with the code scorer and lists every disagreement with what the judge wrote", async () => {
   mount(judgeRoutes, "/evaluation/judge");
   expect(await screen.findByRole("heading", { name: "Prompt with-reference" })).toBeInTheDocument();

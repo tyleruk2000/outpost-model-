@@ -715,6 +715,23 @@ Cloudflare statement in the guide is quoted from `workers_ai_rules.json` (read 2
   now name the Mistral path. Five entries link to the guide.
 - **Not built:** the `curl` and Wrangler commands beside an export (part 3) are still not on
   the page; the guide quotes Cloudflare's own examples only through the screen's record.
+  **Built later (28 December 2026, the leftovers builder; not yet reviewed):** each saved
+  export now has **Upload by hand instead** (closed until opened): Cloudflare's own example
+  commands for `cf` (create, upload each file, list, delete), Wrangler (create with the
+  folder, list) and `curl` (create, upload each file, list), with only the export's model id,
+  the fine-tune name Deploy would use (`plan.finetune_name`) and the file names put in; the
+  account ID, the token and the fine-tune id stay as Cloudflare's page writes them, in its own
+  two styles (`$ACCOUNT_ID`, `{ACCOUNT_ID}`). `remote_run/by_hand.py` writes each command as a
+  template and `test_remote_run_by_hand.py` checks every fixed part of it is in the quotation
+  it names, so no command says more than the page; `GET /api/remote-run/exports` adds
+  `by_hand` to each listed export (the saved report is unchanged). Seven quotations were added
+  to `workers_ai_rules.json` from the saved copy of the LoRA page read on 26 December 2026
+  (its SHA-256 is the record's; the opt-in saved-copy test passed with it): `cli_choice` (use
+  `cf` for new projects), `cli_create`, `cli_asset_config`, `cli_asset_model`, `cli_list`,
+  `wrangler_create`, `wrangler_list`. The design's "Wrangler (`npx wrangler ai finetune
+  create <model> <name> <folder>`)" was a summary; it is now quoted. No command has been run,
+  by the lab or against Cloudflare; the page says so. Glossary: **Wrangler (cf, the
+  Cloudflare command-line tools)**.
 - **The fault:** a damaged export could not be deleted in Storage. A missing or unparseable
   report was already handled. What failed was a report that parses, with the right version
   and id, but whose `source` was not an object, whose `created_at` was missing, or whose

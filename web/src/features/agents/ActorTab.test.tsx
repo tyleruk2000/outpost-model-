@@ -66,6 +66,7 @@ it("shows the real runs recorded on the Mac in their own section, before and aft
   expect(await screen.findByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeVisible();
   const recorded = screen.getByRole("region", { name: "Recorded on the owner’s Mac" });
   expect(within(recorded).getByText(/qwen3:1\.7b: the worked example’s code check passed in 1 of 5 runs/)).toBeVisible();
+  expect(screen.getByText(/qwen3:0\.6b in none\. Those runs were the same requests again, so neither count has an interval\./)).toBeVisible();
   expect(recorded.querySelector(".ag-actor-gbs")?.textContent).toMatch(/19\.972 s awake × 128 MB \/ 1 GB = 2\.556 GB-s/);
   expect(within(recorded).getByText(/not agents in this lab/)).toBeVisible();
   unmount();

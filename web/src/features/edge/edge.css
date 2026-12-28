@@ -18,6 +18,8 @@
 .edge-status, .edge-caption, .edge-label { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .edge-label { font-weight: var(--weight-medium); }
 .edge-figure { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A stage is one short word; it stays whole when the table scrolls sideways at large text. */
+.edge-stage { white-space: nowrap; }
 .edge table td, .edge table th { overflow-wrap: anywhere; }
 
 .edge-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); margin: 0; }

@@ -4,6 +4,8 @@
  * count it is from the route's `labels`. Rows whose settings, model digest or source
  * differ cannot be compared and sit in separate groups, each headed by what it holds.
  */
+import { PassRate } from "../../components/PassRate";
+import { intervalNote, unitOf } from "../../components/passRateWords";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatCount } from "../../components/format";
@@ -43,11 +45,20 @@ function leftOut(row: CompareRow): string {
   return parts.length ? parts.join(", ") : "none";
 }
 
-function passedText(row: CompareRow): string {
+/** What one unit of a row is, for its pass rate: one run of the task at one seed. */
+const RUN = "run of this task";
+
+/**
+ * The Passed cell: the count with its interval under the shared rule (`PassRate`), seeds as the
+ * unit only when every run sent a different seed (two batches repeat seeds 1, 2, …: the same
+ * request again), then the runs not checked and whether every repeat passed.
+ */
+function Passed({ row }: { row: CompareRow }) {
   const checked = row.runs - row.not_checked;
   const every = row.all_passed === true ? "every repeat passed"
     : row.all_passed === false ? (row.left_out_total && row.passed === checked ? "not every repeat ran to its end" : "not every repeat passed") : "no check to apply";
-  return `${row.passed} of ${checked}${row.not_checked ? ` (${row.not_checked} not checked)` : ""}; ${every}`;
+  return <><PassRate right={row.passed} total={checked} unit={unitOf(row.seeds)} of={RUN} brief />
+    {row.not_checked ? ` (${row.not_checked} not checked)` : ""}; {every}</>;
 }
 
 function Header({ id, text, labels }: { id: string; text: string; labels: Compare["labels"] }) {
@@ -61,7 +72,7 @@ function Table({ group, data, overview, onShow }: { group: CompareRow[]; data: C
   const code = group.some(r => r.code_mode);
   const L = data.labels;
   const caption = `${task?.title ?? first.task_id} · ${first.model} (digest ${first.digest ? shortId(first.digest, "digest") : "not recorded"}) · ${first.source === "lab" ? "this lab’s records" : "practice records"}`;
-  return <TableScroll label={caption}>
+  return <><TableScroll label={caption}>
     <table className="data-table teaching-table ag-table mcp-compare">
       <caption>{caption}<br /><span className="ag-note">{settingsWords(first)}</span></caption>
       <thead><tr><th scope="col">Method</th><Header id="runs" text="Runs (seeds)" labels={L} /><th scope="col">Left out</th>
@@ -76,7 +87,7 @@ function Table({ group, data, overview, onShow }: { group: CompareRow[]; data: C
         <th scope="row">{overview.methods[row.method]?.title ?? row.method}</th>
         <td className="data-table__num">{row.runs} ({row.seeds.join(", ")}){row.batches > 1 ? `, from ${row.batches} batches` : ""}</td>
         <td>{leftOut(row)}</td>
-        <td>{passedText(row)}</td>
+        <td><Passed row={row} /></td>
         <td className="data-table__num">{figureText(row.model_calls)}</td>
         <td className="data-table__num">{fewest ? fewest[row.method] : "—"}</td>
         <td className="data-table__num">{figureText(row.mcp_calls)}</td>
@@ -93,7 +104,8 @@ function Table({ group, data, overview, onShow }: { group: CompareRow[]; data: C
           onClick={() => onShow(row.run_ids[0]!)}>Show</button> : "—"}</td>
       </tr>)}</tbody>
     </table>
-  </TableScroll>;
+  </TableScroll>
+  <p className="ag-note">{intervalNote("seeds", RUN)}</p></>;
 }
 
 export function McpCompare({ overview, onShow }: { overview: McpOverview; onShow: (id: string) => void }) {

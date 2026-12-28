@@ -43,6 +43,10 @@ import torch
 from conftest import TINY_RUN_CONFIG, fit_bpe_tokeniser, train_to_completion, wait_until
 from modellab.edge import bench, quality
 from modellab.errors import LabError
+import httpx
+
+from fakes.ollama import FakeOllama, tag
+from modellab.hosts import PAGE_HEADER
 from modellab.inference import host, jobs, limits, sampling_lab, store
 from test_edge_fixture import names
 
@@ -60,7 +64,9 @@ ABOUT = ("Made by the lab's own server code (server/tests/test_inference_fixture
          "not reported; a run said to be private; a child that wrote no result; the run's held-back text said to be "
          "gone; MPS said to be absent; a record limit of 1,000 bytes; the "
          "records' count at its bound; a speed, size and quality bench said to be running; and a plan whose work was "
-         "said to take 10,000 seconds. Remake it with MODELLAB_WRITE_INFERENCE_FIXTURE=1.")
+         "said to take 10,000 seconds. Section 9's Ollama row (`ollama`) was answered by the tests' scripted "
+         "stand-in for Ollama (server/tests/fakes/ollama.py), not by a model: its replies, counts and times are "
+         "the stand-in's. Remake it with MODELLAB_WRITE_INFERENCE_FIXTURE=1.")
 # The design's three columns of section 7: (temperature, top-k, top-p).
 COLUMNS = ((1.0, None, 1.0), (0.7, None, 0.9), (1.5, 20, 1.0))
 TIES = [2.0, 1.0, 1.0, 1.0, 0.5, -1.0]
@@ -194,6 +200,58 @@ def _make(lab, runs: dict, monkeypatch) -> dict:
         _held_back_gone(patch)
         out["distribution_refused"] = {"no_held_back": _error(client.post("/api/inference/distribution",
                                                                           json={"run_id": char}))}
+    out["ollama"] = _ollama(lab, monkeypatch)
+    return out
+
+
+def _scripted(body: dict) -> dict:
+    """The stand-in's reply: with the schema, the card's record; without, the record in a Markdown fence,
+    except for the second card, whose count it gets wrong."""
+    text = body["messages"][0]["content"]
+    name, count = text.split("Name: ")[1].split(".")[0], int(text.split("Count: ")[1].split(".")[0])
+    record = json.dumps({"name": name, "count": count + (1 if body["options"]["seed"] == 1 else 0)})
+    return {"model": body["model"], "message": {"role": "assistant",
+                                                "content": record if "format" in body else f"```json\n{record}\n```"},
+            "done": True, "done_reason": "stop", "eval_count": 12, "prompt_eval_count": 40,
+            "eval_duration": 90_000_000, "total_duration": 150_000_000}
+
+
+def _ollama(lab, monkeypatch) -> dict:
+    """Section 9's Ollama row through its routes, against the scripted stand-in: the look, a row asked,
+    and each way it can end otherwise."""
+    client, service, page = lab.client, lab.app.state.inference_ollama, {PAGE_HEADER: "1"}
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
+    monkeypatch.delenv("MODELLAB_OLLAMA_URL", raising=False)
+    out = {}
+
+    def use(fake):
+        service.transport = httpx.MockTransport(fake)
+
+    def row(body):
+        job_id = client.post("/api/inference/ollama/jobs", json=body, headers=page).json()["job_id"]
+        service.wait(30)
+        return client.get(f"/api/inference/ollama/jobs/{job_id}").json()
+
+    use(FakeOllama(models=["qwen3:0.6b", "qwen3:1.7b", "llama3:8b"], script=_scripted,
+                   show={"capabilities": ["completion", "thinking"]}))
+    out["look"] = client.post("/api/inference/ollama/look", headers=page).json()
+    out["completed"] = row({"model": "qwen3:0.6b", "cards": 5, "temperature": 0.0})
+    use(FakeOllama(models=["llama3:8b"]))
+    out["look_none"] = client.post("/api/inference/ollama/look", headers=page).json()
+    use(FakeOllama(running=False))
+    out["look_refused"] = _error(client.post("/api/inference/ollama/look", headers=page))
+    changing = FakeOllama(show={"capabilities": ["completion"]})
+
+    def swap(body):
+        changing.models = [tag("qwen3:0.6b", digest="e" * 64)]
+        return _scripted(body)
+    changing.script = swap
+    use(changing)
+    out["failed"] = row({"model": "qwen3:0.6b", "cards": 1})
+    with monkeypatch.context() as patch:
+        patch.setattr(lab.app.state.edge, "busy", lambda: True)
+        out["start_refused"] = _error(client.post("/api/inference/ollama/jobs", json={"model": "qwen3:0.6b"},
+                                                  headers=page))
     return out
 
 
@@ -348,6 +406,10 @@ def facts(made: dict) -> dict:
         "devices": (made["setup"]["devices"][0], made["setup_without_mps"]["devices"]),
         "distribution_refused": {name: (reply["status"], reply["error"]["code"])
                                  for name, reply in made["distribution_refused"].items()},
+        "ollama": ([entry["name"] for entry in made["ollama"]["look"]["installed"]],
+                   made["ollama"]["completed"]["state"], made["ollama"]["completed"]["result"]["tally"],
+                   made["ollama"]["look_none"]["installed"], made["ollama"]["look_refused"]["error"]["code"],
+                   made["ollama"]["failed"]["error"]["code"], made["ollama"]["start_refused"]["error"]["code"]),
     }
 
 

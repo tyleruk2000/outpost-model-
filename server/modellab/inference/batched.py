@@ -92,6 +92,7 @@ HANDLED_CONFIG: dict[str, str] = {
 }
 
 
+# [excerpt: batched_forward]
 def batched_forward(
     model: GPT,
     idx: Tensor,
@@ -173,6 +174,7 @@ def batched_forward(
                 cache.append((k, v))
 
     return model.unembed(x)  # (B, T, V)
+# [/excerpt: batched_forward]
 
 
 @dataclass

@@ -680,6 +680,30 @@ could still start an agents run; it would add a refusal without closing anything
 `failure` (`time` or `injected`) are the only experiment options. Phases 3 and 4 read the
 replies' shapes from `web/src/features/agents/gatewayFixture.json`.
 
+**Decided by the owner, 28 December 2026: the gateway answers this computer only.** The
+question the guide left open (whether the front door should refuse the network when no
+token is required) is settled more widely. As built after the decision, every gateway route
+(each `/api/gateway` route above, and the deletion of its records at
+`/api/deletions/agent-gateway` and `/api/deletions/agent-gateway/records`) refuses a socket
+peer that is not a loopback address with 403 and code `gateway_this_computer_only`, in every
+network mode and whatever the bind address, allowed hosts or access token
+(`agents/gateway/local_only.py`, a middleware; review of 28 December: moved inside the access
+check, so a remote caller without the token gets the lab's usual `access_required` and learns
+nothing more, and in container mode the refusal's hint says what a browser on the Docker host
+meets). The peer is the socket's (`access.loopback`, uvicorn runs with
+`proxy_headers=False`), so no header makes another computer this one. The rest of the lab is
+reachable from the network exactly as before. The cost, said on the page and in the guide: in
+network mode the owner's own browser on another computer sees the gateway refused, and in a
+container a request the lab sees arrive from outside it (from the container network's gateway
+address, as `docs/docker.md` says the network's computers do) is refused; not tried in a
+container, so whether the Docker host's own browser is refused there is not measured.
+`test_gateway_local_only.py` reads
+every gateway route from the app's own schema and checks a remote peer is refused with and
+without a token, this computer reaches each one, a forwarded header changes nothing, and a
+route that is not the gateway's is unaffected; `test_access.py`'s route-table test expects
+this refusal on the gateway's routes. Lines in a log kept from before may still say
+`from: network`.
+
 ### Web
 
 `web/src/features/agents/`: `GatewayTab.tsx` (sections 1 to 9), `GatewayDiagram.tsx`,
@@ -858,7 +882,15 @@ Each is one builder and one reviewer.
    the latest earlier line with its key that was a miss answered by the model it asked; a
    hit whose miss has left the log is counted and left out. Not built: Ollama's own prompt
    cache count beside the cache experiment's hits (the summary's attempts do not carry
-   `prompt_eval_cached_count`; Send's attempts table shows it). Glossary: **Burst**, and
+   `prompt_eval_cached_count`; Send's attempts table shows it). **Built later (28 December
+   2026, the leftovers builder; not yet reviewed):** the cache experiment's view now has
+   "Ollama's own cache, on the requests that reached it (reported by Ollama)": for each
+   request of the experiment that reached a model, its log line is read
+   (`GET /api/gateway/requests/{id}`, a file) and each attempt's `prompt_eval_cached_count` is
+   given beside its `prompt_eval_count` ("not reported" when Ollama sent none; a line that has
+   left the log says its counts cannot be read). It is read from the log, not added to the
+   summary, so the recorded evidence, whose saved summaries a test remakes with `summarise`,
+   is unchanged. A hit in the gateway never reaches Ollama and has no line there. Glossary: **Burst**, and
    **Token pricing** no longer says the lab shows no money figure (nor do the Map's cost
    card and `designing-an-agentic-workload.md`); the Map cards themselves are phase 5's.
 5. **Real runs, sources, guide** (needs the owner's Mac, Ollama with both models, and a
@@ -917,7 +949,7 @@ Each is one builder and one reviewer.
    the guide in `test_docs.py`'s concept list; the tab shows no excerpt. The front door's
    answer to the network with no access token is described in the guide (what it can do, and
    that it reaches only the local Ollama with its disk use capped) and left as it is, for the
-   owner. **Review corrections:** the first cache run is labelled "the first of these runs",
+   owner (decided 28 December 2026: this computer only; see "Routes"). **Review corrections:** the first cache run is labelled "the first of these runs",
    not "of the day" (the build takes labels from the plan); the seed pairs, both matching,
    are said to show nothing about the seed; a hit's and a refusal's times are given as
    ranges measured on these runs.

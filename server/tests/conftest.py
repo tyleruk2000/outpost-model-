@@ -159,9 +159,12 @@ class Lab:
 
 
 @contextmanager
-def running_lab(data_dir: Path):
+def running_lab(data_dir: Path, peer: str | None = None):
+    """`peer`: the client's address, as the socket gives it. The default is TestClient's own
+    ("testclient"), which the lab counts as another computer; the gateway's tests pass
+    "127.0.0.1", since the gateway answers this computer only."""
     app = create_app(data_dir, allowed_hosts=TEST_HOSTS)
-    with TestClient(app) as client:
+    with (TestClient(app) if peer is None else TestClient(app, client=(peer, 50000))) as client:
         yield Lab(app=app, client=client, data_dir=data_dir)
 
 

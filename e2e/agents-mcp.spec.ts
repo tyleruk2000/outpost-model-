@@ -18,6 +18,10 @@ const flows = JSON.parse(readFileSync(new URL("../web/src/features/agents/mcpFlo
 const root = "/api/agents";
 const runs: Record<string, { id: string }> = fixture.runs;
 
+// A poll one of this spec's routes is still answering when a test ends would otherwise
+// fail the whole run with "route.fetch: Test ended", and leave the next spec not run.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 type Pair = Record<"tool_loop" | "code_mode", { id: string; pattern: string }>;
 
 /** The pair fixture's runs, and with `live` its code-mode run going now: each read the next the server saved, the last finished. */

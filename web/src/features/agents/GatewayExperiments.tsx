@@ -5,7 +5,9 @@
  * beside the direct call, and the time limit with its probe.
  *
  * Every figure is read from the experiment's record, whose summary the server worked out
- * from the steps' log lines. Opening the section reads the kept records (files); only a
+ * from the steps' log lines; Ollama's own prompt-cache count, which the summary does not
+ * hold, is read from the cache experiment's log lines (a file) when its record is shown.
+ * Opening the section reads the kept records (files); only a
  * Start button contacts Ollama. While one runs its record is read again every 0.7 s; nothing
  * is read on a timer otherwise.
  */
@@ -21,7 +23,7 @@ import { formatCount, formatDuration, formatNumber } from "../../components/form
 import type { Active, Connection } from "./api";
 import {
   type ExperimentKind, type ExperimentRecord, type Failure, gatewayExperimentKey, gatewayKey, type GatewayOverview, isActive,
-  startExperiment, stopExperiment, type SummaryAttempt, type SummaryRow, useGatewayExperiment, useGatewayExperiments,
+  startExperiment, stopExperiment, type SummaryAttempt, type SummaryRow, useGatewayExperiment, useGatewayExperiments, useGatewayRequest,
 } from "./gatewayApi";
 import { bucketSteps, medianShown, parallelReading } from "./gatewayMeasures";
 import { ATTEMPT_WORDS, CACHE_WORDS, EXPERIMENT_WORDS, FAILURE_WORDS, OUTCOME_WORDS, ROLE_WORDS, STATE_WORDS } from "./gatewayWords";
@@ -83,11 +85,30 @@ function AttemptRows({ rows, label }: { rows: SummaryRow[]; label: string }) {
   </TableScroll>;
 }
 
+/** Ollama's own prompt cache for one request that reached a model, read from its log line (the summary does not hold it). */
+function OllamaCacheLine({ id }: { id: string }) {
+  const query = useGatewayRequest(id, true);
+  if (query.isPending) return <li><Loading label={`Reading request ${id} from the log`} /></li>;
+  if (query.isError) {
+    return <li>{query.error instanceof ApiError && query.error.status === 404
+      ? `${id}: no longer in the log, so Ollama's counts for it cannot be read.`
+      : <ErrorState error={query.error} retry={() => void query.refetch()} />}</li>;
+  }
+  return <>{query.data.request.attempts.map(a => {
+    const read = a.usage?.prompt_eval_count;
+    const cached = a.usage?.prompt_eval_cached_count;
+    return <li key={a.n}>{id}, attempt {a.n} ({a.model}): {read == null ? "Ollama reported no tokens read"
+      : cached == null ? `${formatCount(read)} tokens read; Ollama did not report how many came from its own cache`
+        : `${formatCount(cached)} of the ${formatCount(read)} tokens read came from Ollama’s own cache`}.</li>;
+  })}</>;
+}
+
 function CacheView({ record }: { record: ExperimentRecord }) {
   const s = record.summary!;
   const hits = s.hit_ms ?? [];
   const median = medianShown(hits);
   const e = s.estimated_not_spent;
+  const reached = s.rows.filter(r => r.attempts.length && r.request);
   return <div className="ag-stack">
     <p>The worked example was sent five times, one after another, as caller experiment (which takes no permit, so the limit cannot hide what this
       measures). {record.removed_first ? "Its kept reply was removed first, so the first was a miss." : "No reply was kept for it, so the first was a miss."}</p>
@@ -110,6 +131,15 @@ function CacheView({ record }: { record: ExperimentRecord }) {
         <dd>{e.prompt_eval_count == null ? "Not known: the miss reported no counts" : `${formatCount(e.prompt_eval_count)} tokens read, ${e.eval_count == null ? "tokens written not reported" : `${formatCount(e.eval_count)} written`}, ${ns(e.total_duration)} of model time`}.
           {" "}Estimated: it assumes each hit would have cost what the miss did.</dd></div>}
     </dl>
+    <div className="ag-stack">
+      <h4>Ollama’s own cache, on the requests that reached it (reported by Ollama)</h4>
+      <p>A second cache sits inside Ollama: it can reuse its work on the start of a prompt it read before
+        (<GlossaryTerm term="Prompt caching">prompt caching</GlossaryTerm>). It saves reading, not writing: a request it helps still goes to
+        the model. A hit in the gateway never reaches Ollama, so it has no line here.</p>
+      {reached.length
+        ? <ul className="ag-list">{reached.map(r => <OllamaCacheLine key={r.request} id={r.request!} />)}</ul>
+        : <p>No request of this experiment reached a model.</p>}
+    </div>
     <p className="ag-note">A hit skipped the model: no tokens read or written, no model time. It returned the first reply again, byte for byte; a model
       sampling at random might have written another. The hit’s time is the gateway’s own work in the lab’s server; a browser or a program adds its own
       time on top.</p>

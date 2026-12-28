@@ -872,7 +872,30 @@ networked session the owner allows; any that cannot be sourced is dropped.
    - **Not recorded:** a Medium GPT (the acceptance list above names Tiny, Small and
      Medium for the size comparison; the record has Tiny and Small only), and the
      worked example followed on a person's own Small run. (The Medium GPT was recorded
-     later that day: below.)
+     later that day: below.) **Built later (28 December 2026, the leftovers builder; not yet
+     reviewed; no bench was run for it):** a person's own saved bench now opens with **The
+     worked example, on your bench** (`WorkedExample.tsx`, `benchBeside.ts`): the worked
+     example's question, then "Measured the same way?" (each setting the bench records,
+     the same or yours against the recorded one with what the difference changes: shape,
+     device, threads, repetitions and warm replies, reply length and temperature, held-back
+     batches, Python and PyTorch, the computer; and both load ranges), then one table of the
+     stages (parameters; each variant's measured file; from nothing and loaded process for
+     32-bit; warm first token and later tokens a second for 32-bit, 8-bit storage and 8-bit
+     compute; the 32-bit held-back loss; agreement of F16, 8-bit and 4-bit storage), the
+     person's figure beside the recorded bench timed on the same device (the first if none),
+     each through the screen's own `edgeMath` from the raw rows, a missing figure given its
+     reason (not made, not timed, not measured); then what the person's bench says (sizes as
+     shares of the 32-bit file, whether the 32-bit and 8-bit storage warm times overlap in
+     range, where near or far and the decision are). Times are said not to be the same
+     measurement when the device or threads differ. The bench records no text identity, so
+     losses are "the same kind of figure, not a loss on the same text". `edgeEvidence.json`
+     is unchanged. `benchBeside.test.ts` recomputes every stage figure from both benches'
+     raw rows (the one summed figure within a written bound of 8 × 2^-53 of the sum); the
+     section is not drawn inside a recorded example. The coordinator's two earlier
+     leftovers were already on `main` (205cf140): runs listed newest first, and focus moved
+     to the status line after Start, Stop and the end; a test now checks the same status
+     element keeps focus while polls bring new stages. What remains: the acceptance
+     (`lab-sf8`) on a real bench, which needs a real run.
    - **Recorded again under the new bound (28 December 2026, not yet reviewed by a second
      agent).** The writer now trains Tiny, Small and Medium (`PRESETS`; `--presets
      tiny,small` leaves Medium out) and benches Small on the CPU with Tiny and Medium beside

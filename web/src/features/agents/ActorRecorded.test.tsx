@@ -48,6 +48,8 @@ describe("Recorded on the owner’s Mac", () => {
     renderWithApp(<ActorRecorded />);
     expect(screen.getByText("qwen3:1.7b: the worked example’s code check passed in 1 of 5 runs")).toBeVisible();
     expect(screen.getByText("qwen3:0.6b: the worked example’s code check passed in 0 of 5 runs")).toBeVisible();
+    // The same requests again (seed 1 for the message, 2 for the timer): the shared rule gives no interval.
+    expect(screen.getAllByText("No interval: the same request repeated, and nothing says what an interval over its repeats would cover.")).toHaveLength(2);
     const big = screen.getByRole("table", { name: /qwen3:1\.7b: the worked example, run by run/ });
     const rows = within(big).getAllByRole("row").slice(1);
     expect(rows.map(r => r.querySelector("th")?.textContent)).toEqual(

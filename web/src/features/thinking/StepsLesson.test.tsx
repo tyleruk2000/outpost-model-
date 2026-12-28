@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
-import { pct, StepsLesson } from "./StepsLesson";
+import { outsideSentence, pct, StepsLesson } from "./StepsLesson";
 import type { StepsJob, StepsOverview, StepsRecord } from "./stepsApi";
 import fixture from "./stepsTestRecord.json";
 
@@ -66,6 +66,27 @@ it("labels the recorded result with its machine and date", async () => {
   expect(screen.getByRole("button", { name: "Recorded on the lab’s Mac" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Your runs" }));
   expect(screen.getByText("You have not trained it yet")).toBeVisible();
+});
+
+// The recorded run's finals (server/modellab/thinking/steps_recorded.json): answer only 146, 196 and 194 of 200 over seeds 0 to 2.
+const RECORDED_FINALS: Record<string, number[]> = { direct: [146, 196, 194], steps: [200, 200, 200], filler: [3, 4, 4] };
+const withFinals = (from: StepsRecord): StepsRecord => ({ ...from, seeds: [0, 1, 2], arms: (["direct", "steps", "filler"] as const).flatMap(form => {
+  const arm = from.arms.find(a => a.form === form)!;
+  return [0, 1, 2].map(seed => ({ ...arm, seed, final: { ...arm.final, right: RECORDED_FINALS[form]![seed]!, checked: 200 } }));
+}) });
+
+it("gives each trained model's count its interval over the problems, and says when another seed lies outside it", async () => {
+  const finals = withFinals(recorded as StepsRecord);
+  expect(outsideSentence(finals.arms, "direct")).toBe("Answer only: seed 0 was right on 146 of 200, 95% interval 0.66 to 0.79, and seed 1 (196) and seed 2 (194) lie outside it: an interval over these problems says nothing about another training run.");
+  expect(outsideSentence(finals.arms, "filler")).toBeNull();
+  fakeFetch({ [base]: { body: { ...overview, recorded: finals } } });
+  renderWithApp(<StepsLesson />);
+  const table = await screen.findByRole("table", { name: /^Right on the held-back problems, for each way of writing/ });
+  expect(within(table).getAllByRole("row")).toHaveLength(10);
+  expect(table).toHaveTextContent("146 of 200 problems (95% interval 0.66 to 0.79)");
+  expect(table).not.toHaveTextContent("drawn the same way");
+  expect(screen.getByText(/^Each 95% interval \(Wilson\) is for problems drawn the same way; it says nothing about problems of another kind or another training run\./)).toBeVisible();
+  expect(screen.getByText(/^Answer only: seed 0 was right on 146 of 200/)).toBeVisible();
 });
 
 it("shows the error when a saved run cannot be read", async () => {

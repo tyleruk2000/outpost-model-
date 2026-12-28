@@ -192,7 +192,9 @@ export function useOverview() {
 export function useRun(id: string | undefined) {
   return useQuery({ networkMode: "always", retry: false, enabled: !!id, queryKey: ["agents", "run", id],
     queryFn: ({ signal }) => api.get<RunRecord>(`${base}/runs/${id}`, { signal }),
-    refetchInterval: ({ state }) => state.data?.state === "running" ? 700 : false });
+    // A failed read stops the polling (the screens show the error with a retry), even though the last good read
+    // still says running.
+    refetchInterval: ({ state }) => state.status !== "error" && state.data?.state === "running" ? 700 : false });
 }
 
 /**

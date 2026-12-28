@@ -7,7 +7,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
 import type { AgentContext, Overview, RunRecord } from "./api";
-import { compareBrowser } from "./BrowserTab";
+import { browserUnit, compareBrowser } from "./BrowserTab";
 import evidence from "./browserEvidence.json";
 
 const base = "/api/agents";
@@ -137,6 +137,18 @@ it("compares real runs by way, model and settings, kept apart when settings diff
   const agent = agentRows[0]!;
   expect(within(table).getAllByRole("button", { name: `Show the newest run of Model chooses each action, with ${agent.model}` }).length).toBeGreaterThan(0);
   expect(within(table).queryByRole("button", { name: /\bscript with\b/ })).toBeNull();
+  // The fixed script calls no model: its runs are the same program again, so no interval; the rule is said once under the table.
+  const script = rows.find(r => r.pattern === "script")!;
+  expect(browserUnit(script)).toBe("same-request");
+  const scriptRow = within(table).getByRole("rowheader", { name: "Fixed script" }).closest("tr")!;
+  expect(scriptRow).toHaveTextContent(`${script.passed} of ${script.runs.length}, the same request repeated: no interval`);
+  expect(screen.getByText(/^Each 95% interval \(Wilson\) is for this task at these settings, over runs with different seeds/)).toBeVisible();
+});
+
+it("calls a model's runs seeds only when every run sent a different seed", () => {
+  expect(browserUnit({ pattern: "agent", seeds: [1, 2, 3, 4, 5] })).toBe("seeds");
+  expect(browserUnit({ pattern: "agent", seeds: [1, 2, 1] })).toBe("same-request");
+  expect(browserUnit({ pattern: "script", seeds: [1, 2, 3, 4, 5] })).toBe("same-request");
 });
 
 it("deletes the browser run that is shown, after a preview, through the shared agents-run deletion", async () => {

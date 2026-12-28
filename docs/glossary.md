@@ -4019,3 +4019,7 @@ The natural logarithm of the probability a model gave a token: 0 is certain, and
 ### Unmatched mass
 
 In the distillation lesson's read-out of the teacher's 20 likeliest tokens, the probability that counts for no label: tokens that start no label's name (a word such as "health", or "The"), and whatever lies beyond the 20 listed. A reply with more than half its probability unmatched is unreadable and counts as wrong.
+
+### Wrangler (cf, the Cloudflare command-line tools)
+
+Cloudflare's command-line programs for working with an account from a terminal: Wrangler (run with `npx wrangler`) and the newer `cf`, which Cloudflare's LoRA page recommends for new projects. Each can create a Workers AI fine-tune and upload an adapter's two files to it. Train → Run elsewhere shows Cloudflare's own example commands for an export, with the export's model, name and files put in, as text to copy; the lab runs neither program and sends its own requests itself (`server/modellab/remote_run/by_hand.py`). See [run an adapter elsewhere](run-an-adapter-elsewhere.md).

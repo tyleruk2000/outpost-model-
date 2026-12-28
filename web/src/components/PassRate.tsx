@@ -28,13 +28,15 @@ export interface PassRateProps {
   interval?: SentInterval;
   /** Link the interval's name to its explanation (default true). */
   explain?: boolean;
+  /** A table's row: the range without what it covers, which the table's `intervalNote` says once. */
+  brief?: boolean;
 }
 
 /** Where the interval's name leads: the lesson section that builds it from a set's own results. */
 const NOISE = "/evaluation/noise";
 
-export function PassRate({ right, total, unit, of, interval, explain = true }: PassRateProps) {
-  const words = passRateWords(right, total, unit, of, interval);
+export function PassRate({ right, total, unit, of, interval, explain = true, brief = false }: PassRateProps) {
+  const words = passRateWords(right, total, unit, of, interval, { brief });
   if (!words.interval) return <span className="pass-rate">{words.count}{afterCount(words)}</span>;
   const name = explain ? <Link to={NOISE}>{words.interval.name}</Link> : words.interval.name;
   return <span className="pass-rate">{words.count} ({name} {words.interval.range})</span>;

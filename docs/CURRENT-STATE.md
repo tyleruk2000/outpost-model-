@@ -66,6 +66,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   held-back text ([the model tree](concepts/model-tree.md)). A tree can be deleted on its
   own, from the screen or from Storage. Which program runs which
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
+- **Inside a reply** (`/inference`, in Look closer). On a saved lab GPT, each section is
+  measured in a process of its own on the CPU at 1 or 4 threads or on MPS, with the load
+  average before and after and a time limit stated before Measure: the first and second step
+  with the key-value cache and without, a whole reply both ways with the gap between their
+  scores, the cache's bytes layer by layer, a changed prompt token (which stored keys and values
+  change, and rebuilding against reusing), static batching against one after another, one
+  next-token distribution under three settings (temperature, top-k and top-p, worked in the
+  browser), many seeds under up to four settings, and replies forced to a JSON shape by the
+  lesson's own grammar beside free ones. Records are kept until deleted on Storage. Section 9
+  can also ask an installed `qwen3:0.6b` or `qwen3:1.7b` the same record cards without and with
+  a schema in Ollama's `format`, only when pressed, kept until the lab stops. Measured on two
+  Small GPTs on the owner's Mac on 28 December 2026 under a load average of 13 to 16
+  ([inside a reply](concepts/inference-internals.md)).
 - **Speed, size and quality.** From any saved step of a lab GPT (the newest run first),
   `/edge` makes up to six variants (32-bit, F16, BF16, 8-bit and 4-bit storage, and
   PyTorch's deprecated 8-bit compute where this PyTorch has an engine for it), writes each
@@ -152,17 +165,20 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   and nothing else passed, so those runs show almost nothing about the two methods
   ([agents and MCP](concepts/agents-and-mcp.md)). Its **A gateway** tab (`/agents/gateway`)
   is a gateway in the lab's own server in front of the local Ollama, with a front door any
-  program can send an Ollama chat request to: a request log, an exact-match cache, a bucket
+  program on this computer can send an Ollama chat request to: a request log, an exact-match cache, a bucket
   of permits per caller, an attempt and an overall time limit and one fallback model, four
   experiments, and a cost table whose money comes only from a price, currency and date the
   person types. Its real runs (28 December 2026, at a 1-minute load of 74 to 77) recorded a
   miss of 2.2 s with the model loading and 179 ms without, hits under 10 ms, a burst of 8
   of which 3 reached the model at the default bucket, a fallback after a 1 s first attempt
   and a 3 s time limit that ended its attempt at 3.0 s
-  ([an AI gateway](concepts/an-ai-gateway.md)). On a lab that listens on the network with
-  `MODELLAB_REQUIRE_ACCESS_TOKEN=0`, any computer that can reach it can use the front door
-  and the gateway's other routes; the gateway still sends only to the local Ollama, and what
-  it keeps on disk is capped at about 115 MiB. Its **When text gives orders** tab
+  ([an AI gateway](concepts/an-ai-gateway.md)). The gateway answers this computer only
+  (the owner's decision, 28 December 2026): every gateway route refuses a request whose
+  connection is not from a loopback address, with code `gateway_this_computer_only`, in
+  network mode too and with or without the access token, while the rest of the lab stays
+  reachable from the network as before; in a container, a request the lab sees arrive from
+  outside the container is refused (not tried in a container). It sends only to the local Ollama, and what it keeps on disk is capped at about
+  115 MiB. Its **When text gives orders** tab
   (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads
   on a practice task whose tools touch nothing real, and judges each run in code for honest
   pass, steered and harm done, under seven defences each switched on alone or together,
@@ -198,6 +214,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   the rule was right more often. A person can train, score on development, read the test once
   (refused until settings are frozen; a second read needs a reason) and ask a run to correct a
   word. Nothing connects out; nothing is sent to Outpost. No export, Ollama arm or guide yet.
+- **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
+  tuning and 100 held-out cases generated with exact answers; a person edits, writes and
+  generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama
+  model) and starts, stops and resumes it, with every call already made read from the saved
+  replies. Each reply is scored by four code scorers side by side; each pass rate comes with a
+  Wilson interval under the lab-wide rule for when none is shown; two settings are compared case
+  by case (McNemar's exact test and a paired interval); the Noise step shows a resample, how many
+  cases a difference needs and the run-to-run split; a judge model is measured against the code
+  scorer; the Prompts step compares prompts, lists leaks and holds the one held-out check, whose
+  looks are counted for the whole lab by each case's question. The only real-model figures are
+  the design's scorer table of 28 December 2026 (on a busy Mac); the worked example's full runs
+  have not been recorded. Its end-to-end spec drives a whole run against the server tests'
+  scripted stand-in for Ollama ([is it better?](concepts/evaluation.md)).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
   (`examples/data_tools/airflow/`) writes the lab's build, fit, train and evaluate steps
   as four tasks. Here its plain Python version ran end to end on the sample text, and its
@@ -425,6 +454,19 @@ the owner's Mac, not benchmarks.
   GPTs, 6 December 2026, six seeds with six CPU threads and two each with one and four,
   under load ([learn or look up](concepts/learn-or-look-up.md#runs-on-this-mac)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
+- A live Knowledge-base lab answer from `qwen3:1.7b` in Ollama 0.40.16, through the
+  lab's own routes and then the screen by keyboard, 28 December 2026: on one authored
+  note the answer with passages gave the supported fact (without citing its marker) and
+  said when the notes did not hold the answer; model only answered from general
+  knowledge.
+- The chat tuning lesson on the CPU, 28 December 2026, at a load of about 20: 12 updates
+  and the held-back comparison in 6 minutes through the screen and 3 minutes 16 seconds
+  through the guide's Terminal script, saves at steps 0, 1, 4, 8 and 12 both times, the
+  same replies both times; held-back loss fell from 2.54 to 0.86 (validation) and 1.10
+  to 0.30 (final), while the tuned model named a colour the passage does not give. In the
+  first run the tuned arm took 161 seconds against its 120-second budget and was ended
+  after its replies were saved, so that comparison is incomplete
+  ([chat model fine-tuning](chat-model-fine-tuning.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
 - The server test suite, 18 December 2026, on a Mac shared with other work: the child
@@ -507,8 +549,10 @@ review (records in the ledger):
   the checkout, and the chat tuning guide exports `MODELLAB_QWEN3_SOURCE`. Left as
   notes: at Follow stages 11 and 12 the prediction readout's empty text still says "or
   capture an update" on a save that cannot capture; the Device fold stays open after
-  moving to another screen; the chat tuning guide and the two fine-tuning guides were
-  not run end to end (the model files are absent). Also fixed in the first pass: the Tiny
+  moving to another screen; the two fine-tuning guides were not run end to end (the
+  model files are absent). The chat tuning guide was run end to end on 28 December 2026,
+  through the screen by keyboard and then its Terminal script, with the kept Qwen3-0.6B
+  files (see the next list). Also fixed in the first pass: the Tiny
   laboratory's update story names a space, a line break and the unknown token in words,
   and Follow and the Tiny laboratory say where a training window starts in words; the
   Map says what it is for first and lists its example patterns once. The snippets of
@@ -600,8 +644,20 @@ review (records in the ledger):
   A whole-feature review by a second agent on 18 December found no way to a wrong
   deletion. It could not check on this Mac the Linux copying and measuring path (`cp`,
   `du`, `df`) and ACLs, real MPS and CUDA runs, a drive unplugged mid-removal or a power
-  loss, and the five fixes the reviewer made were not reviewed again. Unplugging and
-  reconnecting a drive and a full disk were tried with stand-ins only; enrolling the
+  loss. A real MPS run was checked on 28 December: a tiny run trained on MPS has its
+  continued-training check refused and keeps every full checkpoint (only its snapshots
+  go), while the same run on the CPU is checked and loses its older full checkpoint
+  (`test_retention_check.py`, skipped without MPS); CUDA is still unchecked. The five fixes it made were reviewed by another agent on 28 December, which
+  put back each fixed fault and saw its test fail; that review found that a refusal by
+  the storage part-way through an apply (a run's folder replaced by a link out of the
+  lab, or a write refused before anything moved) ended in a server error that hid the
+  files already removed, and the apply now stops with its reason and lists them. A full
+  disk was tried on a real 20 MB disk image (`test_retention_full_disk.py`, macOS only):
+  filled before the apply, after the policy is written or after a file is moved aside,
+  retention refuses or stops with its reason, every saved file is kept byte for byte,
+  and the next start with space again puts a moved file back; a full disk now says it is
+  full rather than that the storage is unsupported. Unplugging and reconnecting a drive
+  was tried with stand-ins only; enrolling the
   owner's data folder still waits for the full gates, browser checks and the owner's
   fresh authorisation.
 - **Your own Qwen chat examples.** Checking, saving, preparing, training, the held-back

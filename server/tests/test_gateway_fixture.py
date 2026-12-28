@@ -24,7 +24,7 @@ from pathlib import Path
 import httpx
 
 from modellab.agents.gateway import core
-from test_gateway_routes import FALLBACK, FIRST, body, gw, reply_for, settings  # noqa: F401 - gw is a fixture
+from test_gateway_routes import FALLBACK, FIRST, body, gw, lab, reply_for, settings  # noqa: F401 - gw and lab are fixtures
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "web" / "src" / "features" / "agents" / "gatewayFixture.json"

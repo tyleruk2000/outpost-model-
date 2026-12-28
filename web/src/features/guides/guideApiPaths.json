@@ -121,6 +121,7 @@
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",
   "/api/inference/jobs/{job_id}",
+  "/api/inference/ollama/jobs/{job_id}",
   "/api/inference/records",
   "/api/inference/records/{record_id}",
   "/api/inference/setup",

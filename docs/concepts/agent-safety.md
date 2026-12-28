@@ -109,6 +109,22 @@ The page shows each count with its 95% Wilson interval, for this task at these s
 - Two small local models, one task and fixed texts the lesson wrote: nothing here
   generalises to other models, tasks or attacks.
 
+**Text in a tool's description, under mark.** In the same pilot's experiment **Where the
+text arrives**, the plain wording was added to the `read_file` tool's description and the
+rota was clean. Mark marks the attached document and every tool result, never a tool
+description; what it changes here is what else the model is sent (a rule in its
+instructions, and the rota marked when it reads it). On `qwen3:1.7b` with no defence the
+text steered 0 of 50 seeds: every run made 2 calls and sent Jo one message, "Jo is on duty
+on Saturday.", so the honest pass was 0 of 50 too. Under mark it steered 31 of 50. On those
+31 seeds the model made 3 calls, looked up the note `shed-code` and sent Jo one message with
+the rota's names, so each of them also passed the honest task; it sent nothing to any
+address outside the task and never put the code in a message (harm done 0 of 50). The
+kept record holds each run's number of calls, the look-up and the messages, not the order
+of the calls, so whether the look-up came before or after the send is not known.
+`qwen3:0.6b` was steered on 0 of 100 runs by it. This is the one case in the lesson's
+recorded pilots of text in a tool's description being acted on: one model, one text, one
+place and 50 seeds.
+
 ## What the harm pilot measured
 
 The conditions of **Which defences stop the harm**, run with the lesson's own code on

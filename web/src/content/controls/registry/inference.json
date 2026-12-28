@@ -895,6 +895,75 @@
    "noTermReason": "A choice of record, with no wider name.",
    "notMeasured": "A choice of record, not an amount.",
    "source": "server/modellab/inference/routes.py records, record"
+  },
+  "inference.ollama.look": {
+   "kind": "action",
+   "label": "Look for Ollama",
+   "does": "Asks the Ollama on this computer for its version and installed models, and lists which of qwen3:0.6b and qwen3:1.7b it has. Sends no prompt.",
+   "undo": "Nothing to undo: it only reads Ollama's list.",
+   "connectsOut": "Only to the Ollama on this computer (127.0.0.1), when pressed.",
+   "source": "server/modellab/inference/routes.py ollama_look; server/modellab/inference/ollama_json.py look"
+  },
+  "inference.ollama.model": {
+   "kind": "setting",
+   "label": "Model",
+   "short": "Chooses which of the two Qwen3 models the lesson names answers section 9's Ollama row; the lab never downloads one.",
+   "choices": [
+    [
+     "qwen3:0.6b or qwen3:1.7b",
+     "Only those Look for Ollama found installed are listed."
+    ]
+   ],
+   "defaultValue": "The first one installed",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "qwen3:0.6b and qwen3:1.7b, if installed.",
+   "term": "Model tag",
+   "notMeasured": "A choice of model, not an amount.",
+   "source": "server/modellab/inference/ollama_json.py TAGS, check_body"
+  },
+  "inference.ollama.cards": {
+   "kind": "setting",
+   "label": "Record cards",
+   "short": "How many of section 9's record cards are asked of the Ollama model, each once without and once with the schema.",
+   "up": "More cards give counts over more cases and take longer.",
+   "down": "Fewer are quicker; under 5, no interval is shown.",
+   "defaultValue": "16",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: section 9's own default is 16 cards.",
+   "range": "1 to 32.",
+   "term": null,
+   "noTermReason": "A count of this lesson's cards, with no wider name.",
+   "notMeasured": "A count of requests, not a measurement.",
+   "source": "server/modellab/inference/ollama_json.py DEFAULT_CARDS, MAX_CARDS; server/modellab/inference/cards.py"
+  },
+  "inference.ollama.temperature": {
+   "kind": "setting",
+   "label": "Temperature",
+   "short": "Sent in each request's options to the Ollama model, the same both ways; 0 is greedy.",
+   "up": "Higher lets the model's draws vary more.",
+   "down": "Lower makes it take its likeliest token more often.",
+   "defaultValue": "1",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: section 9's own default temperature is 1.",
+   "range": "0 to 2.",
+   "term": "Temperature",
+   "notMeasured": "It changes the replies; the row keeps their checks.",
+   "source": "server/modellab/inference/ollama_json.py request_body, check_body"
+  },
+  "inference.ollama.ask": {
+   "kind": "action",
+   "label": "Ask Ollama",
+   "does": "Sends each record card to the chosen Qwen3 model twice, without and then with the record's JSON schema in Ollama's format field, with thinking off, and counts the replies with section 9's checks.",
+   "technical": "One request at a time, the card's number as the seed. The model's digest is read before the first request and after the last; if it changed, the row is refused. It refuses while a section, a speed bench, a Model tree or other Ollama work is running.",
+   "undo": "Nothing is saved: the row is kept in the lab's memory until it stops.",
+   "connectsOut": "Only to the Ollama on this computer (127.0.0.1), when pressed.",
+   "source": "server/modellab/inference/routes.py ollama_start; server/modellab/inference/ollama_json.py run_row, OllamaJsonRow"
+  },
+  "inference.ollama.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Stops the Ollama row after the reply being written; nothing of it is kept.",
+   "undo": "Ask Ollama again to start afresh.",
+   "connectsOut": false,
+   "source": "server/modellab/inference/routes.py ollama_stop; server/modellab/inference/ollama_json.py OllamaJsonRow.status"
   }
  }
 }

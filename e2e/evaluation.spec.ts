@@ -1,12 +1,21 @@
 /**
  * The Evaluation lab (lab-asr.1 phases 4 and 5) on the real built lab.
  *
- * The last test runs against the suite's own server and data folder: it opens the garden
- * set, edits, writes, deletes and generates cases, plans (refused by the server, because no
- * model was listed), sees the held-out check on the Prompts step wait for a scored setting
- * with the lab-wide count of looks the server keeps, and deletes the set
- * from Storage. The suite's server has no scripted stand-in for Ollama (it would reach the
- * Ollama service on this computer), so Connect is answered here and no run is started.
+ * The test "against the suite's own server" runs against the suite's own server and data
+ * folder: it opens the garden set, edits, writes, deletes and generates cases, plans (refused
+ * by the server, because no model was listed), sees the held-out check on the Prompts step
+ * wait for a scored setting with the lab-wide count of looks the server keeps, and deletes
+ * the set from Storage. The suite's server has no scripted stand-in for Ollama (it would
+ * reach the Ollama service on this computer), so Connect is answered there and no run is
+ * started.
+ *
+ * The last test starts a lab of its own beside the server tests' scripted stand-in for
+ * Ollama (e2e/fleet-processes.mjs `startMachineLab` and `startFakeOllama`, the second
+ * answering with server/tests/evaluation_script.py), each on a spare loopback port with a
+ * new temporary folder, and drives a whole scoring run through that lab's real routes and
+ * runner: Connect, the first look's plan, Start, Stop after the call in flight, Resume from
+ * the saved replies, the grid and the scorer table, then the held-out run and one counted
+ * look. Its replies are the script's, not a real model's.
  *
  * The other tests answer every `/api/evaluation` request with what the lab's own routes
  * answered the tests' scripted stand-in for Ollama (web/src/features/evaluation/
@@ -17,6 +26,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { startFakeOllama, startMachineLab, stopAll } from "./fleet-processes.mjs";
 import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 import { WIDER } from "./widen-text";
@@ -276,4 +286,94 @@ test("against the suite's own server: the garden set, its cases, a refused plan 
   await expect(page.getByText(/^Deleted /).first()).toBeVisible();
   const after = await (await request.get(B)).json() as { sets: { id: string }[] };
   expect(after.sets.map(s => s.id)).not.toContain("garden");
+});
+
+test.afterAll(async () => { await stopAll(); });
+
+test("against a lab of its own with the scripted stand-in for Ollama: the first look scored, stopped and resumed, then one look at the held-out cases", async ({ page }) => {
+  test.setTimeout(420_000);
+  const ollama = await startFakeOllama();
+  const lab = await startMachineLab({ fleet: false, environment: { MODELLAB_OLLAMA_URL: ollama.address, MODELLAB_OLLAMA_LOCAL_ONLY: "1" } });
+  try {
+    const origin = new URL(lab.address).origin;
+    const elsewhere: string[] = [];
+    await page.context().route("**/*", route => {
+      if (new URL(route.request().url()).origin === origin) return route.fallback();
+      elsewhere.push(route.request().url());
+      return route.abort();
+    });
+    const overview = async () => await (await fetch(`${lab.address}/api/evaluation`)).json() as { running: { state: string } | null };
+
+    await page.goto(`${lab.address}/evaluation`);
+    await press(page, "Open the garden set");
+    await expect(page.getByText(/Garden watering: 40 tuning and 100 held-out cases/)).toBeVisible();
+    await page.getByRole("link", { name: "Next: score a model" }).click();
+    await expect(page.getByRole("heading", { name: "The scorer is part of the result" })).toBeVisible();
+    // Opening the steps and the set contacted nothing; Connect lists the models and sends no question.
+    expect(await ollama.requests()).toEqual([]);
+    await press(page, "Connect to local Ollama");
+    await expect(page.getByText("Listed now: qwen3:0.6b, qwen3:1.7b.")).toBeVisible();
+    expect(await ollama.chats()).toEqual([]);
+
+    await press(page, "Plan the first look");
+    await expect(page.getByText(/^10 calls planned \(at most 2,000 a run\): 0 already in the saved replies, 10 to send\./)).toBeVisible();
+    // Each scripted reply waits, so the run is seen going and stopped after its call in flight.
+    await ollama.delay(1.5);
+    await press(page, "Start");
+    const status = page.locator(".ev-status");
+    await expect(status).toContainText("Running.");
+    await expect(status).toBeFocused();
+    await expect.poll(async () => (await ollama.chats()).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await press(page, "Stop");
+    await expect(status).toContainText("Stopped.", { timeout: 60_000 });
+    await expect(status).toBeFocused();
+    const sent = (await ollama.chats()).length;
+    expect(sent).toBeGreaterThan(0);
+    expect(sent).toBeLessThan(10);
+    await expect(status).toContainText(`${sent} of 10 calls; 0 from the saved replies, ${sent} sent.`);
+    await flowFits(page, "a real run stopped");
+
+    // Resume makes a new run of the same plan: the calls already made come from the saved replies.
+    await ollama.delay(0);
+    await press(page, "Resume");
+    await expect(status).toContainText("Complete.", { timeout: 120_000 });
+    // The focus went to the status line on Resume and stays there while the run ends.
+    await expect(status).toBeFocused();
+    await expect(status).toContainText(`10 of 10 calls; ${sent} from the saved replies, ${10 - sent} sent.`);
+    expect((await ollama.chats()).length).toBe(10);
+
+    // The script's template replies copy the angle brackets: every strict line is missing, every tolerant one right.
+    const grid = page.getByRole("table", { name: /Each call’s outcome/ });
+    await expect(grid.getByRole("button")).toHaveCount(10);
+    await grid.getByRole("button").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/The plants need water\./)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Case .*, prompt/ })).toBeFocused();
+    const scorers = page.getByRole("table", { name: /Each setting’s calls on the tuning cases by each scorer/ });
+    await expect(scorers).toContainText("qwen3:0.6b, prompt template, temperature 0.7");
+    await expect(scorers).toContainText("10 replies");
+    await expect(scorers).toContainText(/10 of 10 cases/);
+    await fits(page, "a real run complete");
+
+    // The held-out check: the first press starts the chosen setting's run on the 100 held-out cases, counting no look.
+    await page.getByRole("link", { name: "5. Prompts" }).click();
+    await expect(page.getByText(/None of these 100 held-out cases has been looked at anywhere in this lab\./)).toBeVisible();
+    await press(page, "Check on the held-out cases");
+    await expect(page.getByText(/No look is counted\./)).toBeVisible();
+    await expect(page.getByText(/^Started a run of .* No look is counted\./)).toBeFocused();
+    await expect.poll(async () => (await ollama.chats()).length, { timeout: 180_000 }).toBe(110);
+    await expect.poll(async () => (await overview()).running?.state ?? "ended", { timeout: 60_000 }).toBe("ended");
+    // The second press, once all are scored, shows them and counts one look against every held-out case.
+    await press(page, "Check on the held-out cases");
+    await expect(page.getByRole("heading", { name: /^Look 1 at these held-out cases/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Look 1 at these held-out cases/ })).toBeFocused();
+    await expect(page.getByText(/100 of 100 cases/).first()).toBeVisible();
+    await expect(page.getByText(/All 100 of these held-out cases have been looked at in this lab, counting every set that holds them: each once\./).first()).toBeVisible();
+    await fits(page, "a real look at the held-out cases");
+    expect((await ollama.chats()).filter(chat => chat.judge)).toEqual([]);
+    expect(elsewhere).toEqual([]);
+  } finally {
+    await lab.remove();
+    await ollama.remove();
+  }
 });

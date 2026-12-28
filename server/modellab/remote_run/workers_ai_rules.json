@@ -297,6 +297,48 @@
    "quote": "To remove a fine-tune when you no longer need it, run `cf ai finetunes delete <FINETUNE_ID>`."
   },
   {
+   "id": "cli_choice",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "The following content appears twice: first for the Cloudflare CLI (`cf`), then for Wrangler. Use `cf` for new projects. In an existing project, use the CLI that the project already uses."
+  },
+  {
+   "id": "cli_create",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "cf ai finetunes create --body '{\"model\": \"@cf/mistral/mistral-7b-instruct-v0.2-lora\", \"name\": \"test-lora\", \"description\": \"My LoRA adapter\"}'"
+  },
+  {
+   "id": "cli_asset_config",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "cf ai finetunes assets create <FINETUNE_ID> --file-name adapter_config.json --file ./adapter_config.json"
+  },
+  {
+   "id": "cli_asset_model",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "cf ai finetunes assets create <FINETUNE_ID> --file-name adapter_model.safetensors --file ./adapter_model.safetensors"
+  },
+  {
+   "id": "cli_list",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "cf ai finetunes list"
+  },
+  {
+   "id": "wrangler_create",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "npx wrangler ai finetune create <model_name> <finetune_name> <folder_path>"
+  },
+  {
+   "id": "wrangler_list",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "npx wrangler ai finetune list"
+  },
+  {
    "id": "run_template",
    "topic": "calling",
    "page": "loras",

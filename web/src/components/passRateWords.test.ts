@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import known from "./passRateKnownValues.json";
 import type { PairedVerdict, RateReason, Unit } from "./passRateStats";
 import {
-  formatDifference, formatRate, pairedCounts, pairedWords, passRateText, passRateWords, plural, reasonSentence,
+  formatDifference, formatRate, intervalNote, pairedCounts, pairedWords, passRateText, passRateWords, plural, reasonSentence,
+  unitOf,
 } from "./passRateWords";
 
 const UNITS: Unit[] = ["cases", "seeds", "same-request"];
@@ -22,6 +23,7 @@ function everySentence(): string[] {
     found.push(pairedCounts({ n: 40, only_a: 4, only_b: 1 }, { a: "Prompt A", b: "Prompt B", unit, of: "case" }));
   }
   for (const reason of REASONS) found.push(reasonSentence(reason, "case"));
+  for (const unit of UNITS) found.push(intervalNote(unit, "run of this task"));
   return found;
 }
 
@@ -109,6 +111,34 @@ describe("a pass rate in words, for each unit", () => {
 
   it("says when the counts cannot be a pass rate instead of failing", () => {
     expect(passRateText(6, 5, "cases", "case")).toBe("6 of 5: these counts cannot be a pass rate");
+  });
+});
+
+describe("a table's rows said briefly, with what the intervals cover said once under it", () => {
+  it("leaves out what the interval covers when a row is brief", () => {
+    expect(passRateText(1, 5, "seeds", "run of this task", undefined, { brief: true })).toBe("1 of 5 runs of this task (95% interval 0.04 to 0.62)");
+    expect(passRateText(21, 40, "cases", "case", undefined, { brief: true })).toBe("21 of 40 cases (95% interval 0.37 to 0.67)");
+    // The reasons for no interval are still said in the row.
+    expect(passRateText(3, 4, "seeds", "run of this task", undefined, { brief: true })).toBe("3 of 4 runs of this task; no interval is shown below 5 runs of this task");
+    // The note under the table says why the same request repeated has none.
+    expect(passRateText(1, 5, "same-request", "run of this task", undefined, { brief: true })).toBe("1 of 5, the same request repeated: no interval");
+  });
+
+  it("says once what every interval in the table covers, and the rule for when none is shown", () => {
+    expect(intervalNote("seeds", "run of this task")).toBe(
+      "Each 95% interval (Wilson) is for this task at these settings, over runs with different seeds; it says nothing about other tasks. "
+      + "No interval is shown below 5 runs of this task, or for the same request repeated.");
+    expect(intervalNote("cases", "problem")).toBe(
+      "Each 95% interval (Wilson) is for problems drawn the same way; it says nothing about problems of another kind or another training run. "
+      + "No interval is shown below 5 problems, or for the same request repeated.");
+    expect(intervalNote("same-request", "run")).toBe(
+      "No interval is shown: these are the same request repeated, and nothing says what an interval over its repeats would cover.");
+  });
+
+  it("calls runs seeds only when every run sent a different seed", () => {
+    expect(unitOf([1, 2, 3, 4, 5])).toBe("seeds");
+    expect(unitOf([1, 2, 1, 2])).toBe("same-request");
+    expect(unitOf([])).toBe("seeds");
   });
 });
 
