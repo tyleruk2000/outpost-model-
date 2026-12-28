@@ -154,7 +154,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Forced output to a grammar
 
-**Runs here.** Before each word is picked, rule out every one a grammar would not allow next, so the reply always fits the grammar.
+**Runs here.** Before each word is picked, rule out every one a grammar would not allow next, so the reply can only be text the grammar allows.
 
 - Real-world name: Constrained decoding.
 - Where: Inside a reply (`/inference`).

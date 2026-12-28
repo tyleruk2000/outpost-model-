@@ -289,7 +289,7 @@ export const patterns: Pattern[] = [
     id: "constrained-decoding",
     name: "Forced output to a grammar",
     term: "Constrained decoding",
-    plain: "Before each word is picked, rule out every one a grammar would not allow next, so the reply always fits the grammar.",
+    plain: "Before each word is picked, rule out every one a grammar would not allow next, so the reply can only be text the grammar allows.",
     problem: "A program needs text it can read, from a model that was never sure to write it.",
     tradeOff: "Working out the allowed tokens takes time at every step, and a reply can fit the grammar and still be wrong.",
     watch: "Valid for the grammar is not correct: the model still chooses the values, and the grammar only decides what can be written.",

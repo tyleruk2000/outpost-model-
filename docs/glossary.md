@@ -439,7 +439,7 @@ request sent again. See [evaluation and experiments](real-world/evaluation.md).
 
 ### Constrained decoding (grammar-constrained decoding, forced output)
 
-Before each draw, every token a grammar would not allow next is given a score of minus infinity, so its probability is exactly 0 and it can never be drawn; the model only chooses among what the grammar allows. A forced reply is always valid for the grammar and can still be wrong. On Inside a reply (`/inference`, section 9) the grammar is the lesson's own pushdown machine (`server/modellab/inference/json_grammar.py`) and the mask is `server/modellab/inference/constrained.py`. See also Allowed set.
+Before each draw, every token a grammar would not allow next is given a score of minus infinity, so its probability is exactly 0 and it can never be drawn; the model only chooses among what the grammar allows. A token limit can still cut a forced reply off before it is complete; the lesson's budget rule also takes away any token that would leave too few to finish, so there every forced reply fits the grammar, and can still be wrong. On Inside a reply (`/inference`, section 9) the grammar is the lesson's own pushdown machine (`server/modellab/inference/json_grammar.py`) and the mask is `server/modellab/inference/constrained.py`. See also Allowed set.
 
 ### Container
 
