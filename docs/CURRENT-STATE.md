@@ -166,6 +166,18 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).
+- **Teach a small model** (`/distil`, in Build with models). The local `qwen3:1.7b` writes
+  and labels search queries for seven topics, the lab's code cleans them (each step's lines in
+  and out, and the lines removed as close to a held-back query), and a word counter and the
+  lab's small GPT learn from the result; each student is scored once on 210 authored test
+  queries the teacher never wrote. The recorded run (28 December 2026, on a busy Mac) shows
+  with nothing installed: the teacher right on 175 of 210, the keyword rule 93, the word
+  counter 126 and 127, the GPT student 61, 66 and 74 over three seeds, against 75 to 79 of 117
+  on the teacher's own held-back lines. A person's own scored student shows kept, lost and
+  copied of the teacher and its confusion matrices beside the recorded ones, as counts only;
+  **Read it** shows the teacher's 20 tokens for a labelling call, one exact call from the
+  journal, the code and read-only commands. A new set needs Ollama with `qwen3:1.7b`
+  ([distillation](concepts/distillation.md)).
 - **A pipeline as a graph.** [The Airflow example](airflow-pipeline.md)
   (`examples/data_tools/airflow/`) writes the lab's build, fit, train and evaluate steps
   as four tasks. Here its plain Python version ran end to end on the sample text, and its

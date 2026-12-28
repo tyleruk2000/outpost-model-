@@ -82,6 +82,8 @@ const WORKFLOW_NEEDS = "Ollama with an installed model, for a new run. Saved run
 const WORKFLOW_CODE = ["server/modellab/agents/workflows.py", "docs/concepts/agentic-workflows.md"];
 const VLLM = { label: "vLLM README", href: "https://github.com/vllm-project/vllm" };
 const GATEWAY_NEEDS = "Ollama with two installed models, for a new request. The recorded runs show without it.";
+const DISTIL_NEEDS = "Ollama with qwen3:1.7b, for a new set. The recorded run, saved sets and students open without it.";
+const DISTIL_GUIDE = (anchor: string, label: string): PatternLink => ({ label, href: guideHref("docs/concepts/distillation.md", anchor) });
 const PRICING = { label: "Anthropic API pricing", href: "https://platform.claude.com/docs/en/about-claude/pricing" };
 
 export const patterns: Pattern[] = [
@@ -128,8 +130,8 @@ export const patterns: Pattern[] = [
     tradeOff: "Every model answers every case, so a comparison takes as long as all the replies together.",
     watch: "A model can answer quickly and still be wrong; read the grades as well as the times.",
     status: "runs",
-    where: [{ label: "Compare models", href: "/recorder?view=compare" }],
-    needs: "Ollama with models installed, and Outpost turns recorded first (the recorder needs Docker).",
+    where: [{ label: "Compare models", href: "/recorder?view=compare" }, { label: "Teach a small model", href: "/distil" }],
+    needs: "Ollama with models installed, and Outpost turns recorded first (the recorder needs Docker). Teach a small model shows its recorded scores without either.",
     measures: "For each reply: time to the first byte and total time on the lab’s clock, request and reply sizes, and a grade.",
     code: ["server/modellab/outpost_chat/replay.py", "web/src/features/outpostChat/CompareView.tsx"],
     manual: realWorld("evaluation", "write-cases-and-decide-what-counts", "Write cases and decide what counts"),
@@ -229,6 +231,42 @@ export const patterns: Pattern[] = [
     outside: { text: "GPTCache, an open-source library, describes itself as a project for building a semantic cache that stores model responses.", source: { label: "GPTCache README", href: "https://github.com/zilliztech/GPTCache" } },
     flow: ["Request arrives", "Look for a kept answer", "Found: hand it back", "Not found: run the model and keep it"],
     noLatest: "Not gathered here: the gateway tab shows its own request log and the recorded real runs.",
+  },
+  {
+    id: "synthetic-data",
+    name: "Synthetic training data",
+    term: "Synthetic data",
+    plain: "Have a large model write and label training examples, then clean them with code before anything learns from them.",
+    problem: "A task often has no labelled examples, and writing hundreds by hand is slow.",
+    tradeOff: "Most of what the model writes is thrown away (here 1,067 of 3,236 lines were trained on), and the kept lines share the writer's habits.",
+    watch: "A score on held-back lines the same model wrote says little about real queries: the lab's student scored far higher on those than on queries written separately.",
+    status: "runs",
+    where: [{ label: "Teach a small model", href: "/distil" }],
+    needs: DISTIL_NEEDS,
+    measures: "Lines in and out of each cleaning step with the reason for each removal, the lines removed as close to a held-back query, and the time each call took.",
+    code: ["server/modellab/distil/generate.py", "server/modellab/distil/funnel.py", "server/modellab/distil/topics.py"],
+    manual: DISTIL_GUIDE("cleaning-what-survived-each-step", "Cleaning: what survived each step"),
+    scale: "One local teacher, seven labels, a few thousand lines in about 20 minutes on this computer.",
+    flow: ["Plan the calls", "The teacher writes lines", "Check, de-duplicate, protect", "The teacher labels again", "Balance and split"],
+    noLatest: "Not gathered here: Teach a small model shows each set's own funnel and the recorded one.",
+  },
+  {
+    id: "distillation",
+    name: "Distillation",
+    term: "Distillation",
+    plain: "Train a small, fast model on the answers of a large one, so the small one can do one narrow job.",
+    problem: "A large model may do a job well but be too big or slow to call for every request.",
+    tradeOff: "The student is only as good as the teacher's data allows, and it can lose what the data never showed it.",
+    watch: "Score the student on queries the teacher never wrote, once; in the lab's recorded run the small GPT student scored below a keyword rule.",
+    status: "runs",
+    where: [{ label: "Teach a small model", href: "/distil" }],
+    needs: DISTIL_NEEDS,
+    measures: "Right on the authored test queries with a 95% interval for the teacher, the keyword rule and each student, paired differences, what each kept, lost and copied of the teacher, and its size and time a query.",
+    code: ["server/modellab/distil/train.py", "server/modellab/distil/student_jobs.py", "server/modellab/distil/teacher.py"],
+    manual: DISTIL_GUIDE("the-idea", "Distillation"),
+    scale: "A 2-billion-parameter local teacher and students of under a million parameters, on one seven-label task; one teacher and three seeds.",
+    flow: ["Teacher writes and labels", "Clean the lines", "Train the students", "Score once on held-back queries", "Compare with the teacher"],
+    noLatest: "Not gathered here: Teach a small model shows the recorded result and your own students' scores.",
   },
   {
     id: "gateway",
