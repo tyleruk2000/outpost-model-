@@ -184,3 +184,39 @@ def test_prompts_that_differ_only_in_unknown_tokens_say_so(tokeniser, clean, cor
     assert check.message == (
         "The prompts differ as text but not as tokens: where they differ, this model's tokeniser reads "
         "both as its unknown token. Change a word or character the model knows.")
+
+
+@pytest.mark.parametrize("tokeniser, clean, corrupted, label", [
+    (WORD, "the cat sat", "the zebra sat", "corrupted"),  # "zebra" is not in the vocabulary
+    (WORD, "the zebra sat", "the dog sat", "clean"),
+    (CHAR, "abc", "ab€", "corrupted"),  # nor is "€"
+], ids=["word-corrupted", "word-clean", "char"])
+def test_an_unknown_token_where_the_prompts_differ_is_a_caution_that_says_what_the_map_shows(
+        tokeniser, clean, corrupted, label):
+    # One prompt has a known token where the other has the unknown one: the ids differ, so
+    # the pair can be patched, but the map shows the effect of the unknown token, not of
+    # the word the person typed.
+    pair = tokenise_pair(tokeniser, context=64, clean=clean, corrupted=corrupted)
+    position = 2  # "the", " ", then the changed word; or the third character
+    check = outcome(pair.checks, "unknown_token")
+    assert pair.usable and check.outcome == "caution"
+    assert check.message == (
+        f"The {label} prompt has this model's unknown token at position {position}, where the prompts differ. "
+        "The tokeniser reads every word or character it does not know as that one token, so the map shows "
+        "the effect of the unknown token there, not of the text you typed.")
+    assert check.numbers == {label: [position]}
+
+
+def test_unknown_tokens_in_both_prompts_at_different_positions_are_both_named():
+    pair = tokenise_pair(WORD, context=64, clean="the zebra sat on the mat", corrupted="the cat sat on the yak")
+    check = outcome(pair.checks, "unknown_token")
+    assert check.numbers == {"clean": [2], "corrupted": [10]}
+    assert check.message.startswith("The clean prompt has this model's unknown token at position 2, and the "
+                                    "corrupted prompt at position 10, where the prompts differ.")
+
+
+def test_unknown_tokens_only_where_the_prompts_agree_are_not_flagged():
+    pair = tokenise_pair(WORD, context=64, clean="the zebra sat on the mat", corrupted="the zebra sat on the log")
+    assert pair.usable and all(check.name != "unknown_token" for check in pair.checks)
+    bpe = tokenise_pair(BPE, context=64, clean="the cat sat", corrupted="the dog sat")
+    assert all(check.name != "unknown_token" for check in bpe.checks)  # byte pieces have no unknown token

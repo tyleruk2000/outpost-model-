@@ -113,6 +113,37 @@ def _answer(tokeniser: Tokeniser, label: str, text: str | None) -> tuple[int | N
     return None, Check("two_answers", "failed", message, {"answer": label, "tokens": len(ids)})
 
 
+def _positions(found: list[int]) -> str:
+    words = ", ".join(map(str, found[:-1])) + f" and {found[-1]}" if len(found) > 1 else str(found[0])
+    return f"{'positions' if len(found) > 1 else 'position'} {words}"
+
+
+def _unknown_where_changed(tokeniser: Tokeniser, a: tuple[int, ...], b: tuple[int, ...],
+                           changed: tuple[int, ...]) -> Check | None:
+    """A caution when a prompt has the tokeniser's unknown token where the prompts differ.
+
+    The pair still lines up and differs as ids, so it can be patched; but the model reads
+    the unknown token there, not the word or character the person typed, and the map is
+    the effect of that token. Where both prompts have it, `something_changed` has already
+    said the prompts do not differ there. A tokeniser without an unknown token (byte
+    pieces) never gets this check.
+    """
+    unknown = getattr(tokeniser, "unknown_id", None)
+    if unknown is None:
+        return None
+    found = {label: [p for p in changed if ids[p] == unknown] for label, ids in (("clean", a), ("corrupted", b))}
+    found = {label: where for label, where in found.items() if where}
+    if not found:
+        return None
+    parts = [f"the {label} prompt" + (" has this model's unknown token at " if index == 0 else " at ")
+             + _positions(where) for index, (label, where) in enumerate(found.items())]
+    where = ", and ".join(parts)
+    return Check("unknown_token", "caution",
+                 f"{where[0].upper()}{where[1:]}, where the prompts differ. The tokeniser reads every word or "
+                 "character it does not know as that one token, so the map shows the effect of the unknown token "
+                 "there, not of the text you typed.", found)
+
+
 def tokenise_pair(tokeniser: Tokeniser, *, context: int, clean: str, corrupted: str,
                   clean_answer: str | None = None, corrupted_answer: str | None = None) -> TokenisedPair:
     """Tokenise both prompts and run every check that needs no forward pass.
@@ -179,6 +210,9 @@ def tokenise_pair(tokeniser: Tokeniser, *, context: int, clean: str, corrupted: 
             else:
                 checks.append(Check("one_fact", "passed", f"{_tokens(len(changed))} changed.",
                                     {"changed": len(changed), "limit": MANY_CHANGES}))
+            unknown = _unknown_where_changed(tokeniser, a, b, changed)
+            if unknown is not None:
+                checks.append(unknown)
 
     clean_id, failed_clean = _answer(tokeniser, "clean", clean_answer)
     corrupted_id, failed_corrupted = _answer(tokeniser, "corrupted", corrupted_answer)
