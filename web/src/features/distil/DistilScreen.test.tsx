@@ -312,3 +312,20 @@ it("does not read a going student again after its read failed", async () => {
   await vi.advanceTimersByTimeAsync(10_000);
   expect(reads(net, path)).toBe(after);
 });
+
+it("says in the server's words when the chosen student cannot be read, in the teach section", async () => {
+  mount({ [`${B}/students/${STUDENT.id}`]: { status: 500, body: { error: { code: "distil_student_damaged", message: "The student's record cannot be read.", hint: "Delete it under Kept here." } } } },
+    `/distil?section=teach&set=${SET.id}&student=${STUDENT.id}`);
+  expect(await screen.findByText("The student's record cannot be read.")).toBeInTheDocument();
+  expect(screen.getByText("Delete it under Kept here.")).toBeInTheDocument();
+});
+
+it("names what differs from the recorded result: another teacher by its own name, or only Ollama's version", async () => {
+  const other = { ...STUDENT, result: { ...STUDENT.result, teacher: { ...STUDENT.result.teacher, model: "qwen3:4b", digest: "abcdef0123456789" } } };
+  mount({ [`${B}/students/${STUDENT.id}`]: { body: other } }, `/distil?section=score&student=${STUDENT.id}`);
+  expect(await screen.findByText(/not one measurement repeated/)).toBeInTheDocument();
+  const text = document.body.textContent ?? "";
+  expect(text).toContain("What is not: the teacher (qwen3:4b, digest abcdef01… here; qwen3:1.7b, digest 8f68893c… recorded)");
+  expect(screen.getAllByText(/^Teacher qwen3:4b/).length).toBeGreaterThan(0);
+  expect(text).not.toContain("Teacher qwen3:1.7b:");
+});

@@ -89,6 +89,7 @@ export function DistilScreen() {
                     {section === "job" && <TheJobSection overview={overview.data} arm={student.data ? Object.values(student.data.arms)[0] ?? null : null} />}
                     {section === "teacher" && <TeacherCheckSection overview={overview.data} />}
                     {(section === "write" || section === "clean" || section === "teach") && set.isError && <ErrorState error={set.error} retry={() => void set.refetch()} />}
+                    {section === "teach" && student.isError && <ErrorState error={student.error} retry={() => void student.refetch()} />}
                     {section === "write" && <WriteSetSection overview={overview.data} set={set.data ?? null} onChoose={choose("set")} />}
                     {section === "clean" && (setId && set.isPending ? <Loading label="Reading the set" /> : <CleanSetSection set={set.data ?? null} testN={overview.data.task.authored.test} />)}
                     {section === "teach" && <TeachSection overview={overview.data} set={set.data ?? null} student={student.data ?? null} onChoose={choose("student")} />}

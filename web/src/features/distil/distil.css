@@ -36,7 +36,8 @@
 .dl-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
 .dl-status:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
 .dl-status progress { inline-size: min(100%, 16rem); }
-.dl table td, .dl table th { overflow-wrap: anywhere; }
+/* Long words wrap only when they must; the table scrolls in its own box rather than split "chosen". */
+.dl table td, .dl table th { overflow-wrap: break-word; }
 .dl-list { display: grid; gap: var(--space-3); padding: 0; margin: 0; list-style: none; }
 .dl ul.dl-list { padding-inline-start: 0; }
 .dl-item { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); display: grid; gap: var(--space-2); min-inline-size: 0; }

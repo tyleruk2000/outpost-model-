@@ -24,7 +24,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { type Candidate, distilKey, type Overview, type Rate, resumeStudent, scoreStudent, type SetRecord, startStudent, stopStudent,
   type StudentRecord, studentGoing } from "./distilApi";
 import { RECORDED } from "./Recorded";
-import { ARM_WORDS, OF, overSeeds, planWords, readsWords, STUDENT_STATE_WORDS, timeRange, trainingEstimate } from "./distilWords";
+import { ARM_WORDS, listWords, OF, overSeeds, planWords, readsWords, STUDENT_STATE_WORDS, timeRange, trainingEstimate } from "./distilWords";
 import { loadWords, RecordError, Refusal, Status, useFocusOn, when } from "./parts";
 
 const minutes = (seconds: number) => `${formatCount(Math.round(seconds / 60))} minutes`;
@@ -95,7 +95,7 @@ export function TeachSection({ overview, set, student, onChoose }: { overview: O
               </select></label>}
           </Explained>
         </div>
-        <TimeEstimate estimate={estimate} overview={overview} />
+        <TimeEstimate estimate={estimate} overview={overview} steps={Number(steps)} />
         <div className="dl-actions">
           <Explained action="distil.student.start">
             {control => <button type="button" className="button button--primary" {...control}
@@ -112,14 +112,14 @@ export function TeachSection({ overview, set, student, onChoose }: { overview: O
   </div>;
 }
 
-function TimeEstimate({ estimate, overview }: { estimate: ReturnType<typeof trainingEstimate>; overview: Overview }) {
+function TimeEstimate({ estimate, overview, steps }: { estimate: ReturnType<typeof trainingEstimate>; overview: Overview; steps: number }) {
   const perArm = minutes(overview.limits.student_seconds);
   if (!estimate) return <p className="dl-caption">No training of this preset was measured here, so no time is given.</p>;
   return <div className="dl-summary">
     <p>Time, worked out from measured runs: {timeRange(estimate.low, estimate.high)} for each arm, {timeRange(estimate.jobLow, estimate.jobHigh)} for all {estimate.arms}.</p>
     <p className="dl-caption">Basis: {estimate.basis.map(time => `${time.candidate}, ${time.seconds.map(value => Math.round(value)).join(", ")} s on ${time.threads} threads at load ${time.load_1m.map(value => Math.round(value)).join(" to ")}`).join("; ")}. {overview.estimates.note}</p>
     {estimate.overArmLimit && <p className="dl-warn" role="note">
-      The slowest of these measurements would pass the limit of {perArm} for one arm. An arm that reaches it is stopped and not kept, and Resume retrains that arm from its seed, so it would reach the limit again. Fewer updates, or the tiny preset, stay inside it.
+      The slowest of these measurements would pass the limit of {perArm} for one arm. An arm that reaches it is stopped and not kept, and Resume retrains that arm from its seed, so it would reach the limit again. By the slowest measurement, up to {formatCount(Math.floor(overview.limits.student_seconds / (estimate.high / steps)))} updates of this preset stay inside it.
     </p>}
     {!estimate.overArmLimit && estimate.overJobLimit && <p className="dl-warn" role="note">
       All the arms together may pass the job’s limit of {minutes(overview.limits.training_job_seconds)}; the arms finished by then are kept and Resume trains the rest.
@@ -215,7 +215,7 @@ export function ScoreSection({ overview, student }: { overview: Overview; studen
           </Explained></div>}
         </div>
         {reference && <p className="dl-caption">The smaller model is {overview.limits.reference}; it is scored only if it is in this computer’s Ollama.</p>}
-        {reads > 0 && !scoring && <p className="dl-caption">This student was scored {reads === 1 ? "once" : `${reads} times`} already. Each further read is counted; a result chosen after seeing earlier ones on the same queries says less than the first.</p>}
+        {reads > 0 && !scoring && <p className="dl-caption">This student was scored {reads === 1 ? "once" : reads === 2 ? "twice" : `${reads} times`} already. Each further read is counted; a result chosen after seeing earlier ones on the same queries says less than the first.</p>}
         <div className="dl-actions">
           <Explained action="distil.score.run">
             {control => <button type="button" className="button button--primary" {...control}
@@ -234,26 +234,37 @@ export function ScoreSection({ overview, student }: { overview: Overview; studen
   </div>;
 }
 
-/** A model's name in words: the recorded result's label for the same id, else the id. */
-const nameOf = (id: string) => RECORDED.models.find(entry => entry.id === id)?.label ?? id;
+/** A model's name in words: the recorded result's label for the same id, else the id; the teacher by the model this result used. */
+const nameOf = (id: string, teacher: string) => id === "teacher" ? `Teacher ${teacher}` : RECORDED.models.find(entry => entry.id === id)?.label ?? id;
 
 function OwnResult({ student }: { student: StudentRecord }) {
   const result = student.result!;
+  const name = (id: string) => nameOf(id, result.teacher.model);
   const models = result.models;
   const seeds = result.gpt_hard_seeds.seeds;
   const rows: IntervalRow[] = Object.entries(models).flatMap(([id, entry]) => {
-    const row = rateRow({ id, label: nameOf(id), right: entry.test.overall.k, total: entry.test.overall.n, unit: "cases", of: OF, interval: interval(entry.test.overall) });
+    const row = rateRow({ id, label: name(id), right: entry.test.overall.k, total: entry.test.overall.n, unit: "cases", of: OF, interval: interval(entry.test.overall) });
     return row ? [row] : [];
   });
   const sameTeacher = result.teacher.model === RECORDED.teacher.model && result.teacher.digest === RECORDED.teacher.digest;
+  const sameVersion = result.teacher.version === RECORDED.teacher.version;
+  const sameSetting = student.candidate === RECORDED.student.candidate.name && !student.steps_changed;
+  const differences = [
+    sameTeacher ? (sameVersion ? null : `Ollama’s version (${result.teacher.version ?? "not recorded"} here, ${RECORDED.teacher.version} recorded)`)
+      : `the teacher (${result.teacher.model}${result.teacher.digest ? `, digest ${result.teacher.digest.slice(0, 8)}…` : ""} here; ${RECORDED.teacher.model}, digest ${RECORDED.teacher.digest.slice(0, 8)}… recorded)`,
+    "the set, written by the teacher again with its own randomness",
+    sameSetting ? null : `the student’s setting (${student.candidate}${student.steps_changed ? `, ${formatCount(student.settings.steps)} updates` : ""} here, ${RECORDED.student.candidate.name} recorded)`,
+    seeds.length === RECORDED.seeds.length ? null : `the number of seeds (${seeds.length} here, ${RECORDED.seeds.length} recorded)`,
+    "this computer and its load",
+  ].filter((entry): entry is string => entry !== null);
   return <div className="dl-part">
     <h3>Your result</h3>
     <p className="dl-recorded-tag">This computer’s run, scored {when(result.made)} with {result.teacher.model}{result.teacher.version ? ` (Ollama ${result.teacher.version})` : ""}{result.change ? `; reason for this read: ${result.change}` : ""}.</p>
     <ul>
-      {Object.entries(models).map(([id, entry]) => <li key={id}>{nameOf(id)}: <PassRate right={entry.test.overall.k} total={entry.test.overall.n} unit="cases" of={OF} interval={interval(entry.test.overall)} />.</li>)}
+      {Object.entries(models).map(([id, entry]) => <li key={id}>{name(id)}: <PassRate right={entry.test.overall.k} total={entry.test.overall.n} unit="cases" of={OF} interval={interval(entry.test.overall)} />.</li>)}
       <li>{pairedWords(result.comparisons.teacher_minus_rule.verdict, { a: "the teacher", b: "the keyword rule", unit: "cases", of: OF })}</li>
       <li>GPT student against the keyword rule: {overSeeds(result.comparisons.gpt_hard_minus_rule, "the GPT student", "the keyword rule")}</li>
-      {result.comparisons.soft_against_hard && <li>Soft targets against hard labels: {result.comparisons.soft_against_hard.sentence}</li>}
+      {result.comparisons.soft_against_hard?.sentence ? <li>Soft targets against hard labels: {result.comparisons.soft_against_hard.sentence}{result.comparisons.soft_against_hard.note ? ` (${result.comparisons.soft_against_hard.note}.)` : ""}</li> : null}
     </ul>
     {result.reference_error && <RecordError error={result.reference_error} />}
     <IntervalChart rows={rows} domain="rate" valueLabel="Share right" caption={`Your student: right on ${result.test_n} test queries, each with its 95% interval`}
@@ -262,7 +273,7 @@ function OwnResult({ student }: { student: StudentRecord }) {
       <p><strong>Beside the recorded result</strong> ({RECORDED.test_n} queries, recorded 28 December 2026): the teacher {RECORDED.models.find(entry => entry.id === "teacher")!.test.k}, the GPT student {RECORDED.seeds.map(seed => RECORDED.models.find(entry => entry.id === `gpt-hard-seed-${seed}`)!.test.k).join(", ")}.</p>
       <p>
         What is the same: the {result.test_n === RECORDED.test_n ? `${result.test_n} test queries` : "test queries' source (but not their number)"}, the keyword rule and the way each is scored.
-        {" "}What is not: {sameTeacher ? "" : "the teacher (another model or digest), "}the set, written by the teacher again with its own randomness, {seeds.length === RECORDED.seeds.length ? "" : `the number of seeds (${seeds.length} here, ${RECORDED.seeds.length} recorded), `}and this computer and its load.
+        {" "}What is not: {listWords(differences)}.
         So the two are not one measurement repeated; a difference between them is not a finding about distillation.
       </p>
     </div>

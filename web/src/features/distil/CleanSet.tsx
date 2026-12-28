@@ -200,7 +200,7 @@ function CleanAgain({ set, funnel }: { set: SetRecord; funnel: Funnel }) {
   const busy = (set.students?.length ?? 0) > 0;
   return <div className="dl-part">
     <h3>Clean it again</h3>
-    <p>The same journals, cleaned again with other settings; nothing is sent to the teacher.{busy ? " A student was trained on this set, so its lines cannot change." : ""}</p>
+    <p>The same journals, cleaned again with other settings; nothing is sent to the teacher.{busy ? " A student trained on this set keeps its own copy of the lines it was trained on: cleaning again changes the set’s lines, not the student’s." : ""}</p>
     <div className="dl-fields">
       <Explained id="distil.clean.near_threshold">
         {control => <label><span>Near-duplicate threshold</span>
