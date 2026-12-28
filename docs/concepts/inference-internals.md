@@ -51,9 +51,9 @@ for 1,500 updates on the lab's built-in sample. One has a character tokeniser of
 Every section ran at its defaults in a process of its own, on the processor at 1 thread
 unless said otherwise. The Mac has 12 hardware threads. Its 1-minute load average was between
 13.4 and 16.3 at every reading: more processes were waiting for the processor than it has
-threads, so small differences cannot be read as real. Every comparison below uses the lab's
-rule: when two ways' ranges overlap, it says "no difference this machine could measure", and
-otherwise it gives the ratio of their medians.
+threads, so small differences cannot be read as real. Every comparison of times below uses
+the lab's rule: when two ways' ranges overlap, it says "no difference this machine could
+measure", and otherwise it gives the ratio of their medians.
 
 ### Why the second token is cheaper (sections 2 and 3)
 
@@ -115,9 +115,10 @@ Sixteen seeds, 48 new tokens each, from the same 16-token prompt, on the charact
 | Temperature 1, **top-p** 0.9 | 16 of 16 | 0.315 | 1.205 |
 
 Greedy ignores the seed, so all 16 replies were the same. Raising the temperature spread the
-draws, and the model found its own replies more surprising. Top-p 0.9 kept the likeliest
-tokens until their probability reached 0.9 and drew only from those. That brought both
-figures down from temperature 1 alone. The median **repeated 4-gram share** was 0 for every
+draws: distinct-2 rose, and so did the median surprise, though from temperature 0.7 to 1 the
+seeds' surprise ranges overlapped. Top-p 0.9 kept the likeliest tokens until their
+probability reached 0.9 and drew only from those. That brought both figures down from
+temperature 1 alone, the surprise again with overlapping ranges. The median **repeated 4-gram share** was 0 for every
 setting. On a character model a 4-gram is four characters, so this figure means something
 else for a word or byte-pair tokeniser.
 

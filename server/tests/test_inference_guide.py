@@ -164,3 +164,72 @@ def test_no_sentence_calls_the_two_ways_identical():
     assert "identical" not in _prose(GUIDE.read_text(encoding="utf-8")).replace(
         '"Cached and uncached replies are identical."', "")
     assert "valid JSON" not in _prose(GUIDE.read_text(encoding="utf-8")).replace("Forcing valid JSON", "")
+
+
+def _measured() -> dict[str, str]:
+    """Every measured figure the guide quotes, each worked out from its own record and written as
+    the guide writes it. (The check above lets a number through if it is anywhere in the records,
+    which hold thousands of per-step times, so a figure changed to another recorded value would
+    pass it; this list ties each one to where it comes from.)"""
+    records = _recorded()["records"]
+    out: dict[str, str] = {}
+
+    def put(name, text):
+        out[text] = name
+
+    three = {key: _reply_figures(records[key]) for key in ("char-3-cpu-1", "char-3-cpu-4", "char-3-mps-1")}
+    one = three["char-3-cpu-1"]
+    put("later step, cached", f"{one[True]['later']:.2f}")
+    put("later step, uncached", f"{one[False]['later']:.2f}")
+    for key, figures in three.items():
+        for cache in (True, False):
+            for part in ("total", "low", "high"):
+                put(f"{key} {cache} {part}", f"{figures[cache][part]:.1f}")
+    same = records["char-3-cpu-1"]["result"]["same"]["worst_gap"]
+    put("section 3 worst gap", _forms(same["gap"]).intersection({"1.6e-5"}).pop())
+    put("section 3 largest score", f"{same['largest_logit']:.2f}")
+    two = records["char-2-cpu-1"]["result"]["summary"]
+    longest = next(row for row in two["by_length"] if row["length"] == 126)
+    for part in ("first_cached", "first_uncached", "second_cached", "second_uncached"):
+        put(f"section 2 {part}", f"{longest[part]['median']:.3f}")
+    put("section 2 ratio", f"{longest['second_step']['ratio']:.1f}")
+    put("section 2 fixed", f"{two['fit']['fixed']:.3f}")
+    put("section 2 per position", f"{two['fit']['per_position']:.3f}")
+    four = records["char-3-cpu-1"]["result"]["cache"]
+    for part in ("bytes", "bytes_per_token_formula", "full_context_bytes", "weights_bytes"):
+        put(f"section 4 {part}", f"{four[part]:,}")
+    five = records["char-5-cpu-1"]["result"]["summary"]
+    put("section 5 reuse", f"{five['reuse']['median']:.3f}")
+    put("section 5 rebuild", f"{five['rebuild']['median']:.3f}")
+    batch = {row["batch_size"]: row for row in records["char-6-cpu-1"]["result"]["summary"]["by_batch_size"]}
+    for way in ("together", "alone"):
+        for part in ("median", "min", "max"):
+            put(f"section 6 {way} {part}", f"{batch[16][way]['tokens_per_second'][part]:,.0f}")
+    put("section 6 ratio", f"{batch[16]['comparison']['ratio']:.1f}")
+    put("section 6 step, 16", f"{batch[16]['together']['step_wait_ms']['median']:.2f}")
+    put("section 6 step, 1", f"{batch[1]['together']['step_wait_ms']['median']:.2f}")
+    put("section 6 worst gap", _forms(batch[16]["same"]["worst_gap"]["gap"]).intersection({"3.5e-5"}).pop())
+    for row in records["char-8-cpu-1"]["result"]["by_setting"]:
+        put(f"section 8 distinct-2 {row['settings']}", f"{row['summary']['distinct_2']:.3f}")
+        put(f"section 8 surprise {row['settings']}", f"{row['summary']['mean_surprise_bits']['median']:.3f}")
+    nine = records["bpe-9-cpu-1"]["result"]
+    put("section 9 allowed sets", f"{nine['preparation_ms']:.1f}")
+    put("section 9 mask", f"{nine['summary']['forced_mask_ms']['median']:.3f}")
+    put("section 9 forward", f"{nine['summary']['forced_forward_ms']['median']:.3f}")
+    loads = _loads(_recorded())
+    put("lowest load", f"{min(loads):.1f}")
+    put("highest load", f"{max(loads):.1f}")
+    for key, value in (("char parameters", records["char-3-cpu-1"]), ("bpe parameters", records["bpe-3-cpu-1"])):
+        put(key, f"{value['result']['machine']['parameters']:,}" if "parameters" in value["result"].get("machine", {})
+            else f"{value['run']['parameters']:,}")
+    return out
+
+
+def test_every_measured_figure_in_the_guide_is_worked_out_from_its_own_record():
+    prose = _prose(GUIDE.read_text(encoding="utf-8"))
+    measured = _measured()
+    # A figure with a decimal point or a thousands comma is a measurement (or a size worked out
+    # from one); whole numbers without a comma are settings, counts and dates, checked above.
+    quoted = {number for number in NUMBER.findall(prose) if "." in number or "," in number}
+    settings = {"0.7", "0.9", "1,500"}  # section 8's settings and the updates each model was trained for
+    assert sorted(quoted - set(measured) - settings) == []
