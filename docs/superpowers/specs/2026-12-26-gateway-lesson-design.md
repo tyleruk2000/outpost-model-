@@ -9,7 +9,7 @@ under "Decisions for the owner" with the options, a recommendation and the reaso
 recommendation taken. Phase 1 (the server core) is built; where building it settled or
 corrected something, the section says so in a note marked "phase 1". Phase 2 (the routes,
 the experiments, the deletion kind, the reset and the web fixture) is built too; its notes
-are marked "phase 2". Phases 3 and 4 (the tab) are built; phase 4's notes are under its
+are marked "phase 2". Phases 3 and 4 (the tab) and phase 5 (real runs, sources, guide) are built; their notes are under their
 entry in "Phases".
 
 Every statement about the lab is read from the code at `f1ab4991` (the commit after it on
@@ -785,7 +785,15 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
 ## Real-world comparison (all [not checked])
 
 What the agent believes, for the last phase to read and date or drop. None may be shown in
-this form.
+this form. **Phase 5 (28 December 2026)** read the pages: the page shows only the quotations
+in `web/src/features/agents/gatewaySources.ts`. Read there: exact-match caching with a
+SHA-256 key and a TTL of 60 seconds to a month; rate limits as requests in a time frame,
+fixed or sliding, answered 429; fallbacks on request errors or timeouts; a request timeout
+counted to the first part of the reply; logs with token usage, cost and duration; cost an
+"estimation"; LiteLLM's exact-match caches, fallbacks after retries, rate limits per minute
+and a timeout for the complete response. Not used: whether Cloudflare's rate limit is a
+token bucket (its page describes fixed and sliding windows instead) and anything about
+prices.
 
 - Cloudflare AI Gateway sits between an application and model providers, and is used by
   changing the provider's base address to a gateway address [not checked].
@@ -860,6 +868,53 @@ Each is one builder and one reviewer.
    `docs/real-world/serving.md`, `docs/CURRENT-STATE.md`, README, the Map cards; the
    ledger rows. If no networked session is allowed, section 8 stays hidden and the ticket
    stays open for it.
+
+   **As built in phase 5** (28 December 2026; no route, no setting, no environment
+   variable). *Real runs*: `gateway/evidence.py` has two commands, `record <lab address>
+   <journal>` (drives a lab started for it through its own routes; refuses any address but
+   loopback and the ports 8321 and 8399; presses Connect, saves the settings before each
+   step, starts each experiment and waits, sends to the front door as a program with its
+   own caller name, runs the page's curl command with `-o /dev/null`, and reads the load
+   average before and after each step) and `build <journal> <evidence>` (copies every
+   figure from the routes' answers; `check` refuses a file without the page's shape or one
+   naming `/Users/`, `/home/` or `/private/`). It differs from "made from the saved log and
+   experiments" in reading them through the routes, so the load and settings of each step go
+   with them. Run once, through a lab on port 18651 with a scratch data folder, against
+   Ollama 0.40.16 on an Apple M2 Max, 32 GB, with the gateway's defaults (attempt 20 s,
+   overall 45 s) and the bucket at 8 for the second burst only: all 16 steps took 27 s, at a
+   1-minute load of 74.38 to 76.59. The cache: misses 2,210 ms (1,932 ms of it loading the
+   model) and 179 ms, hits 0.2 to 8.3 ms, 1 of 5 requests reaching the model each time;
+   one space more a miss (267 ms); curl 8.4 ms for a hit the server took 0.6 ms on; both
+   seeded and both unseeded replies the same text (one pair each). The burst of 8: 3
+   admitted and 5 refused (0.1 to 33 ms) at 3 permits; 8 admitted at 8, with the calls'
+   times added up (13.4 s) over the span (3.1 s) and Ollama's working time (3.0 s) under
+   it. Fallback: the 1 s first attempt timed out at 1,013 and 1,017 ms each time (so the
+   risk that it answers in time did not happen here), the whole request 2,354 and 2,174 ms,
+   and the fallback model reported 837 and 844 ms of loading although the direct call had
+   just used it; after the lab's own refusal, about 1.5 ms. The time limit: the attempt
+   ended at 3,007.8 ms; the probe took 94.9 ms (Ollama 63.0 ms). Not done: a cold model
+   was not forced (the first run happened to find no model loaded; the lab sends no unload),
+   so "cold and warm" is the first and second run; each experiment ran once or twice. A
+   server test recomputes every saved summary from its lines with `summarise`; a web test
+   recomputes every page figure from the summaries; a test keeps the guide's tables equal to
+   the file. *The page*: section 6 **Measured on a busy computer** (after Experiments) and
+   section 10 **The same idea elsewhere** (before the terminal), both fixed content that
+   reads nothing from the lab. *Sources*: 20 quotations from Cloudflare AI Gateway's pages
+   (logging, caching, rate limiting, fallbacks, request handling, costs; read in the
+   Markdown its documentation serves at `<page>index.md`) and LiteLLM's (caching, budgets,
+   fallbacks, timeouts; HTML, text taken out), each found word for word with spacing and
+   Markdown marks set aside, read 28 December 2026 with a generic client. LiteLLM's pages
+   read gave nothing quoted for the request log; no price is quoted. *Cost (phase 4's
+   review)*: a currency field, named in the money column's heading, and a date after
+   today on this computer refused with its reason. *Docs*: the guide
+   `docs/concepts/an-ai-gateway.md` (index row 29, the Guides catalogue), a paragraph in
+   `serving.md`, CURRENT-STATE and README, the glossary's **AI gateway** with a dated
+   quotation, the Map's **Response and embedding cache** card now **runs** and a new **AI
+   gateway** card (also in `engineering-patterns.md`), `/agents/gateway` among the guides'
+   lab screens. Not built: the code excerpts `gateway_handle`, `gateway_key` and
+   `gateway_bucket` (so the guide is not in `test_docs.py`'s concept list, which needs
+   them). The front door's answer to the network with no access token is described in the
+   guide and left as it is, for the owner.
 
 Order: 1, 2, then 3 and 4 (4 may start once 2 is merged, beside 3, if they agree the
 shared `GatewayTab.tsx` outline first), then 5.
