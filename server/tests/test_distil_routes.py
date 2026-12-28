@@ -572,6 +572,25 @@ def test_a_scoring_job_waits_for_the_knowledge_base_lab_rather_than_spend_its_re
     assert not knowledge.busy() and connected.app.state.distil.busy() is None
 
 
+@pytest.mark.parametrize("damage", ["a folder", "too large", "not json"])
+def test_a_students_test_reads_that_cannot_be_read_refuse_scoring_and_are_never_written_over(connected, damage):
+    set_id = world.write_set(connected.data_dir, world.small_rows())
+    student_id, _ = trained(connected, set_id)
+    path = connected.data_dir / "distil" / "students" / student_id / students.TEST_READS
+    if damage == "a folder":
+        path.mkdir()
+    else:
+        path.write_bytes(b" " * (students.MAX_TEST_READS_BYTES + 1) if damage == "too large" else b"{")
+    refused = connected.client.post(f"/api/distil/students/{student_id}/evaluate", json={"change": "again"},
+                                    headers=world.PAGE)
+    assert refused.status_code == 409 and error(refused)["code"] == "distil_test_reads_damaged"
+    assert path.is_dir() if damage == "a folder" else path.stat().st_size > 0
+    got = connected.client.get(f"/api/distil/students/{student_id}").json()
+    assert got["test_reads"] is None and got["test_split"]["reads_in_this_lab"] == 0
+    assert connected.client.get("/api/distil/students").json()[0]["test_reads"] is None
+    assert connected.app.state.distil.busy() is None and connected.app.state.distil.gate.busy() is None
+
+
 def test_scoring_is_refused_before_training_ends_and_when_the_teacher_has_changed(connected, fake, monkeypatch):
     set_id = world.write_set(connected.data_dir, world.small_rows())
     student_id, _ = trained(connected, set_id)

@@ -257,7 +257,18 @@ class StudentStore:
         return value if isinstance(value, dict) else None
 
     def read_test_reads(self, student_id: str) -> bytes | None:
+        """The bytes of the student's test reads, or None when there are none or they cannot be read whole."""
         return self._read(student_id, TEST_READS, MAX_TEST_READS_BYTES)
+
+    def has(self, student_id: str, name: str) -> bool:
+        """Whether anything at all (a file, a folder, a link) is kept under `name` in the student's folder."""
+        if not self.valid(student_id):
+            return False
+        try:
+            with self.folder(student_id) as source:
+                return source.lstat(name) is not None
+        except (OSError, UnsafeFile):
+            return False
 
     def write_test_reads(self, student_id: str, raw: bytes) -> None:
         self._write(student_id, TEST_READS, raw, MAX_TEST_READS_BYTES)
@@ -267,7 +278,9 @@ class StudentStore:
     def bytes_of(self, student_id: str) -> int:
         try:
             with self.folder(student_id) as source:
-                return sum(source.size(name) or 0 for name in source.names())
+                # Every entry as it is (a folder or link someone put there counts as itself), so
+                # one such entry does not make the whole student count as nothing.
+                return sum(info.st_size for name in source.names() if (info := source.lstat(name)) is not None)
         except (OSError, UnsafeFile):
             return 0
 

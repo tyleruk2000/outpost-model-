@@ -49,7 +49,7 @@ from modellab.knowledge import ollama_transport as ollama
 
 from . import evaluate, experiment, task, teacher, train
 from .generate import machine_load
-from .students import MAX_STUDENTS, MAX_STUDENTS_BYTES, VERSION, StudentStore, new_id
+from .students import MAX_STUDENTS, MAX_STUDENTS_BYTES, TEST_READS, VERSION, StudentStore, new_id
 
 THREAD = "distil-student"
 # The setting phase 3's rule chose on the development split (`experiment.choose` on
@@ -190,7 +190,7 @@ class StudentJobs:
         with self._lock:
             progress = dict(self._progress or {}) if self._running and self._running["id"] == student_id else None
         evaluation = self.store.evaluation(student_id)
-        reads = self._reads(student_id).reads() if self._readable_reads(student_id) else []
+        reads = self._own_reads(student_id)
         return {**record, "progress": progress, "result": evaluation, "test_reads": reads,
                 "test_split": self.test_split()}
 
@@ -206,7 +206,8 @@ class StudentJobs:
     def summary(self, record: dict) -> dict:
         """What the list shows of one student: its set, setting, state, arms done, scoring and its own test reads."""
         done = [key for key, arm in record["arms"].items() if isinstance(arm, dict)]
-        reads = len(self._reads(record["id"]).reads()) if self._readable_reads(record["id"]) else None
+        own = self._own_reads(record["id"])
+        reads = len(own) if own is not None else None
         return {"id": record["id"], "set_id": record["set_id"], "created": record["created"],
                 "candidate": record.get("candidate"), "state": record["state"], "plan": record["plan"],
                 "arms_done": sorted(done), "evaluation": (record.get("evaluation") or {}).get("state"),
@@ -508,6 +509,12 @@ class StudentJobs:
         return evaluate.TestReads(read=lambda: self.store.read_test_reads(student_id),
                                   write=lambda raw: self.store.write_test_reads(student_id, raw))
 
+    def _own_reads(self, student_id: str) -> list[dict] | None:
+        """This student's own openings of the test split: none yet, or None when its record cannot be read."""
+        if not self.store.has(student_id, TEST_READS):
+            return []
+        return self._reads(student_id).reads() if self._readable_reads(student_id) else None
+
     def _readable_reads(self, student_id: str) -> bool:
         raw = self.store.read_test_reads(student_id)
         if raw is None:
@@ -526,7 +533,7 @@ class StudentJobs:
         self.lab_reads()  # refused, before anything is sent, when the lab's count cannot be read
         change = body.get("change")
         change = change.strip() if isinstance(change, str) and change.strip() else None
-        if self.store.read_test_reads(student_id) is not None:
+        if self.store.has(student_id, TEST_READS):
             if not self._readable_reads(student_id):
                 raise _refused("distil_test_reads_damaged", "This student's record of its test reads cannot be read, so "
                                "the lab cannot tell how often the test split was opened for it.",
@@ -569,7 +576,7 @@ class StudentJobs:
                 # The reply is the state just written, taken before the job opens the test split.
                 reply = {**json.loads(json.dumps(record)), "progress": dict(self._progress),
                          "result": self.store.evaluation(student_id),
-                         "test_reads": self._reads(student_id).reads() if self._readable_reads(student_id) else [],
+                         "test_reads": self._own_reads(student_id),
                          "test_split": self.test_split()}
                 self._thread = threading.Thread(target=self._evaluate,
                                                 args=(record, rows, options, change, facts, token),
