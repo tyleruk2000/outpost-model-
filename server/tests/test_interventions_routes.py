@@ -1,0 +1,392 @@
+"""The "Swap one activation" routes: the pair check, the map job, saved maps, Storage and reset.
+
+Every test copies one small saved run trained in the tests (two layers, two heads, 32
+wide, a character tokeniser) into its own data folder and starts the real app on it. A
+slow step is injected by wrapping the patched pass, never by waiting on the clock: the
+job's clock is replaced where the time limit or the hold for Save is tested.
+"""
+
+import threading
+from shutil import copytree
+
+import pytest
+
+from conftest import running_lab, wait_until
+from modellab.inspect import checkpoint, model_prompt_forward
+from modellab.interventions import job, jobs, records
+from modellab.reset_data import PHRASE
+from test_interventions_job import CLEAN, CORRUPTED, FINAL, no_hooks, slot_free
+from test_model_prompt_forward import pin
+from test_model_targets import make_run
+
+PREFIX = "/api/interventions"
+
+
+@pytest.fixture(scope="module")
+def trained(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("interventions-routes")
+    with running_lab(folder) as lab:
+        run, *_ = make_run(lab, config={
+            "n_layer": 2, "n_head": 2, "n_embd": 32, "batch_size": 8, "steps": FINAL, "learning_rate": 1e-2,
+            "checkpoint_interval": FINAL, "snapshot_interval": 0, "eval_interval": FINAL,
+        })
+        private_run, *_ = make_run(lab, private=True, config={"steps": 3})
+    return folder, run, private_run
+
+
+@pytest.fixture
+def lab(trained, tmp_path):
+    folder = tmp_path / "data"
+    copytree(trained[0], folder)
+    with running_lab(folder) as running:
+        yield running
+
+
+@pytest.fixture
+def models(monkeypatch):
+    """Every model the reader builds, to check that none keeps a hook."""
+    built = []
+
+    def keep(schema, weights):
+        model = model_prompt_forward.materialise_eval(schema, weights)
+        built.append(model)
+        return model
+
+    monkeypatch.setattr(job, "materialise_eval", keep)
+    return built
+
+
+_REVISIONS: dict = {}
+
+
+def body(lab, trained, **fields):
+    # A copied data folder is a new saved file to the reader, so each copy is pinned anew.
+    run = trained[1]
+    if lab.data_dir not in _REVISIONS:
+        _REVISIONS[lab.data_dir] = pin(lab.data_dir, run, FINAL)["expected_revision"]
+    return {"run_id": run, "step": FINAL, "expected_revision": _REVISIONS[lab.data_dir], "clean": CLEAN,
+            "corrupted": CORRUPTED, **fields}
+
+
+def finished(client, ticket):
+    def done():
+        status = client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+        return status if status["state"] not in ("running", "stopping") else None
+    return wait_until(done, 120)
+
+
+_GATES: list = []
+
+
+@pytest.fixture(autouse=True)
+def release_gates():
+    """A failed test must not leave a held job holding the saved-state slot for the next."""
+    yield
+    while _GATES:
+        _GATES.pop().release.set()
+
+
+class Gate:
+    """Hold the job inside its first patched batch until released: an injected slow step."""
+
+    def __init__(self, monkeypatch, then=None):
+        _GATES.append(self)
+        self.entered, self.release = threading.Event(), threading.Event()
+        original = job.patched_logits
+
+        def slow(*args, **kwargs):
+            self.entered.set()
+            self.release.wait(60)
+            if then is not None:
+                then()
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(job, "patched_logits", slow)
+
+
+def test_the_overview_gives_the_limits_and_nothing_is_kept_yet(lab):
+    found = lab.client.get(f"{PREFIX}/overview").json()
+    assert found["limits"]["max_positions"] == 32 and found["limits"]["told_apart"] == 1.0
+    assert found["limits"]["deadline_seconds"] == jobs.DEADLINE_SECONDS == 75.0
+    assert found["limits"]["max_archive_bytes"] == 96 * 1024**2
+    assert found["kept"] == {"maps": 0, "bytes": 0, "max_maps": 100, "max_bytes": 100 * 256 * 1024,
+                             "max_map_bytes": 256 * 1024}
+    assert found["busy"] is False
+
+
+def test_the_check_runs_two_passes_and_says_what_a_map_would_run(lab, trained, models):
+    reply = lab.client.post(f"{PREFIX}/check", json=body(lab, trained))
+    assert reply.status_code == 200, reply.text
+    found = reply.json()
+    assert found["usable"] is True and "maps" not in found
+    assert found["plan"]["runs"] == job.patched_run_count(2, 2, len(CLEAN)) + 2 + 2 * 2 * 2
+    assert found["plan"]["estimate"] is None  # no map drawn in this lab yet
+    assert models and all(no_hooks(model) for model in models) and slot_free()
+    refused = lab.client.post(f"{PREFIX}/check", json=body(lab, trained, corrupted=CLEAN + "a")).json()
+    assert refused["usable"] is False
+    assert next(c for c in refused["checks"] if c["name"] == "same_length")["outcome"] == "failed"
+
+
+def test_the_search_route_answers_with_its_counts(lab, trained):
+    reply = lab.client.post(f"{PREFIX}/suggest", json={key: value for key, value in body(lab, trained).items()
+                                                       if key != "corrupted"})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["suggestion"]["tried"] > 0 and slot_free()
+
+
+@pytest.mark.parametrize("change", [
+    {"clean": ""}, {"step": -1}, {"run_id": "../x"}, {"expected_revision": "f" * 63}, {"extra": 1},
+    {"clean": "a" * 4_001}, {"confirm_private": "yes"},
+])
+def test_bad_bodies_are_refused_in_the_labs_shape(lab, trained, change):
+    reply = lab.client.post(f"{PREFIX}/check", json=body(lab, trained, **change))
+    assert reply.status_code == 422 and reply.json()["error"]["code"] == "invalid_request"
+
+
+def test_a_map_through_the_routes_reports_progress_is_saved_only_on_request_and_reads_back(lab, trained, models):
+    client = lab.client
+    started = client.post(f"{PREFIX}/start", json=body(lab, trained))
+    assert started.status_code == 202, started.text
+    ticket = started.json()["ticket"]
+    assert started.json()["state"] == "running" and started.json()["deadline_seconds"] == 75.0
+    done = finished(client, ticket)
+    assert done["state"] == "ready", done
+    total = job.patched_run_count(2, 2, len(CLEAN))
+    assert (done["done"], done["total"]) == (total, total)
+    assert done["result"]["usable"] is True and set(done["result"]["maps"]) == {"resid", "outputs", "heads",
+                                                                                 "head_by_position"}
+    assert done["holds_saved_state_slot"] is False and slot_free()
+    # A training run is recorded beside the map, not refused.
+    assert done["result"]["conditions"]["training_running"] == {"at_start": False, "at_end": False}
+    assert all(no_hooks(model) for model in models)
+    # Nothing is saved until the person asks.
+    assert client.get(f"{PREFIX}/records").json()["maps"] == []
+    saved = client.post(f"{PREFIX}/save", json={"ticket": ticket})
+    assert saved.status_code == 200, saved.text
+    summary = saved.json()
+    assert summary["run_id"] == trained[1] and summary["step"] == FINAL and summary["private"] is False
+    assert client.post(f"{PREFIX}/save", json={"ticket": ticket}).json() == summary  # once only
+    assert client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()["record"] == summary
+    listed = client.get(f"{PREFIX}/records").json()
+    assert listed["maps"] == [summary] and listed["kept"]["maps"] == 1
+    whole = client.get(f"{PREFIX}/records/{summary['id']}").json()
+    assert whole["version"] == 1 and whole["maps"] == done["result"]["maps"]
+    assert whole["source"]["private"] is False and len(whole["digest"]) == 64
+    # The next check estimates a map's time from this one, labelled with what it came from.
+    estimate = client.post(f"{PREFIX}/check", json=body(lab, trained)).json()["plan"]["estimate"]
+    assert estimate["from_seconds"] == done["result"]["conditions"]["seconds"]
+
+
+def test_a_second_map_or_check_is_refused_while_one_runs_and_stop_keeps_nothing(lab, trained, models, monkeypatch):
+    gate = Gate(monkeypatch)
+    client = lab.client
+    ticket = client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert gate.entered.wait(60)
+    activity = client.get("/api/system").json()["activity"]
+    assert lab.app.state.interventions.occupied and activity["busy"] is True
+    assert activity["inspections"]["interventions"] == 1
+    second = client.post(f"{PREFIX}/start", json=body(lab, trained))
+    assert second.status_code == 409 and second.json()["error"]["code"] == "intervention_busy"
+    check = client.post(f"{PREFIX}/check", json=body(lab, trained))
+    assert check.status_code == 409 and check.json()["error"]["code"] == "intervention_busy"
+    # Another microscope reading is refused too: the job holds the saved-state slot.
+    other = client.post(f"/api/runs/{trained[1]}/model-state", json={"step": FINAL, "confirm_private": True})
+    assert other.status_code == 409 and other.json()["error"]["code"] == "model_state_busy"
+    stopping = client.post(f"{PREFIX}/cancel", json={"ticket": ticket}).json()
+    assert stopping["state"] == "stopping"
+    gate.release.set()
+    stopped = finished(client, ticket)
+    assert stopped["state"] == "stopped" and "result" not in stopped
+    save = client.post(f"{PREFIX}/save", json={"ticket": ticket})
+    assert save.status_code == 409 and save.json()["error"]["code"] == "intervention_nothing_to_save"
+    assert not (lab.data_dir / records.FOLDER).exists()
+    assert models and all(no_hooks(model) for model in models) and slot_free()
+    assert not lab.app.state.interventions.occupied
+
+
+def test_a_map_past_its_time_limit_stops_cleanly_and_frees_the_slot(lab, trained, models, monkeypatch):
+    service = lab.app.state.interventions
+    now = [0.0]
+    monkeypatch.setattr(service, "clock", lambda: now[0])
+
+    def late():
+        now[0] += service.deadline + 1  # the injected slow step: the clock passes the limit
+    gate = Gate(monkeypatch, then=late)
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert gate.entered.wait(60)
+    gate.release.set()
+    service.wait(60)
+    timed_out = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+    assert timed_out["state"] == "timed_out" and "result" not in timed_out
+    assert timed_out["error"] == {
+        "code": "intervention_timeout",
+        "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. "
+                   "Nothing was kept.",
+        "hint": "Use a shorter pair or a smaller saved model, or patch again when the computer is less busy."}
+    assert models and all(no_hooks(model) for model in models) and slot_free()
+    assert not service.occupied
+    # The slot is free for the next reading.
+    assert lab.client.post(f"{PREFIX}/check", json=body(lab, trained)).status_code == 200
+
+
+def test_a_failure_inside_the_map_is_reported_plainly_and_keeps_nothing(lab, trained, models, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("a reading failed at /private/path")
+
+    monkeypatch.setattr(job, "relative_difference", broken)
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    failed = finished(lab.client, ticket)
+    assert failed["state"] == "failed" and failed["error"]["code"] == "intervention_failed"
+    assert "/private/path" not in failed["error"]["message"]
+    assert all(no_hooks(model) for model in models) and slot_free()
+    bad_cell = lab.client.post(f"{PREFIX}/start", json=body(lab, trained, reverse_cells=[[9, 0]]))
+    assert bad_cell.status_code == 202, bad_cell.text
+    bad_cell = bad_cell.json()["ticket"]
+    error = finished(lab.client, bad_cell)["error"]
+    assert error["code"] == "intervention_bad_cell" and error["message"].startswith(
+        "The reverse-patch cell at layer 9, position 0 is not on this map")
+
+
+def test_a_finished_map_is_held_for_two_minutes_then_forgotten(lab, trained, monkeypatch):
+    service = lab.app.state.interventions
+    now = [1_000.0]
+    monkeypatch.setattr(service, "clock", lambda: now[0])
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    service.wait(120)
+    ready = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+    assert ready["state"] == "ready" and ready["kept_seconds"] == jobs.READY_TTL
+    now[0] += jobs.READY_TTL
+    gone = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket})
+    assert gone.status_code == 404 and gone.json()["error"]["code"] == "intervention_job_not_found"
+    assert lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).status_code == 404
+
+
+def test_a_restart_forgets_the_job_but_not_a_saved_map(trained, tmp_path):
+    folder = tmp_path / "data"
+    copytree(trained[0], folder)
+    with running_lab(folder) as lab:
+        ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+        finished(lab.client, ticket)
+        saved = lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).json()
+        second = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    # The lab stopped (and stopped the second job); a new one knows neither ticket.
+    with running_lab(folder) as lab:
+        for ticket in (ticket, second):
+            gone = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket})
+            assert gone.status_code == 404
+            assert gone.json()["error"]["message"].endswith("and no job survives a restart of the lab.")
+        assert [row["id"] for row in lab.client.get(f"{PREFIX}/records").json()["maps"]] == [saved["id"]]
+    assert slot_free()
+
+
+def test_the_lab_stops_a_running_map_when_it_shuts_down(trained, tmp_path, monkeypatch, models):
+    gate = Gate(monkeypatch)
+    folder = tmp_path / "data"
+    copytree(trained[0], folder)
+    with running_lab(folder) as lab:
+        lab.client.post(f"{PREFIX}/start", json=body(lab, trained))
+        assert gate.entered.wait(60)
+        service = lab.app.state.interventions
+        threading.Timer(0.2, gate.release.set).start()
+    assert not service.occupied and slot_free()
+    assert all(no_hooks(model) for model in models)
+    assert not (folder / records.FOLDER).exists()
+
+
+def test_a_private_run_needs_the_persons_confirmation(lab, trained):
+    _, _, private_run = trained
+    revision = pin(lab.data_dir, private_run, 3)["expected_revision"]
+    request = {"run_id": private_run, "step": 3, "expected_revision": revision, "clean": "ab", "corrupted": "ac"}
+    for route in ("check", "start"):
+        refused = lab.client.post(f"{PREFIX}/{route}", json=request)
+        assert refused.status_code == 403 and refused.json()["error"]["code"] == "private_training_data"
+    assert lab.client.post(f"{PREFIX}/check", json={**request, "confirm_private": True}).status_code == 200
+
+
+def test_a_saved_private_map_opens_only_with_confirmation(lab):
+    result = {"source": {"run_id": "0" * 12, "step": 1, "revision": "f" * 64, "format": "checkpoint"},
+              "prompts": {"clean": {"ids": [1, 2]}}, "margins": {"gap": 2.0}, "maps": {}}
+    saved = records.save(lab.data_dir, result, private=True)
+    refused = lab.client.get(f"{PREFIX}/records/{saved['id']}")
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "private_training_data"
+    assert lab.client.get(f"{PREFIX}/records/{saved['id']}", params={"confirm_private": True}).json()["private"]
+
+
+def test_the_lesson_refuses_a_model_or_file_over_its_limits_with_what_would_fit(lab, trained, monkeypatch):
+    request = body(lab, trained)
+    monkeypatch.setattr(checkpoint, "MAX_MODEL_BYTES", 1024)
+    refused = lab.client.post(f"{PREFIX}/start", json=request)
+    assert refused.status_code == 413 and refused.json()["error"]["code"] == "intervention_model_too_large"
+    # Refused before the slot is taken, from the run's shape: with a 1 KiB limit nothing fits.
+    assert "so no step of this run can be read here" in refused.json()["error"]["message"]
+    assert "a vocabulary of up to 0 tokens fits" in refused.json()["error"]["message"]
+    monkeypatch.undo()
+    monkeypatch.setattr(job, "MAX_ARCHIVE_BYTES", 1024)
+    file = lab.client.post(f"{PREFIX}/check", json=request)
+    assert file.status_code == 413 and file.json()["error"]["code"] == "intervention_file_too_large"
+    assert file.json()["error"]["message"].startswith("This saved step's file is ")
+    assert slot_free()
+
+
+def test_saved_maps_are_bounded_in_count(lab, trained, monkeypatch):
+    monkeypatch.setattr(records, "MAX_RECORDS", 1)
+    tickets = []
+    for _ in range(2):
+        ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+        finished(lab.client, ticket)
+        tickets.append(ticket)
+        if len(tickets) == 1:
+            assert lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).status_code == 200
+    full = lab.client.post(f"{PREFIX}/save", json={"ticket": tickets[1]})
+    assert full.status_code == 409 and full.json()["error"]["code"] == "intervention_maps_full"
+    assert full.json()["error"]["hint"] == "Delete saved maps on Storage, then save this one."
+
+
+def test_storage_lists_and_deletes_a_saved_map_and_a_reset_removes_them(lab, trained):
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    finished(lab.client, ticket)
+    saved = lab.client.post(f"{PREFIX}/save", json={"ticket": ticket}).json()
+    listed = lab.client.get("/api/deletions/intervention-map").json()
+    assert [row["id"] for row in listed] == [saved["id"]]
+    assert listed[0]["name"].startswith(f"Patching map of run {trained[1]} step {FINAL}, {len(CLEAN)} positions, ")
+    assert listed[0]["bytes"] == saved["disk_bytes"]
+    preview = lab.client.get(f"/api/deletions/intervention-map/{saved['id']}").json()
+    assert [item["path"] for item in preview["items"]] == [f"interventions/{saved['id']}.json"]
+    done = lab.client.post(f"/api/deletions/intervention-map/{saved['id']}", json={"token": preview["token"]})
+    assert done.status_code == 200, done.text
+    assert lab.client.get("/api/deletions/intervention-map").json() == []
+    assert lab.client.get(f"{PREFIX}/records/{saved['id']}").status_code == 404
+    for bad in ("..", "A" * 32, "f" * 31, "f" * 32):
+        assert lab.client.get(f"/api/deletions/intervention-map/{bad}").status_code == 404, bad
+
+    from modellab.reset_data import COLLECTIONS
+    assert "interventions" in COLLECTIONS
+    records.save(lab.data_dir, {"source": {"run_id": trained[1], "step": FINAL, "revision": "f" * 64,
+                                           "format": "checkpoint"},
+                                "prompts": {"clean": {"ids": [1, 2]}}, "margins": {"gap": 1.0}}, private=False)
+    plan = lab.client.get("/api/settings/reset-preview").json()
+    assert "interventions" in {entry["path"] for entry in plan["entries"]}
+    done = lab.client.post("/api/settings/reset", json={"confirmation": PHRASE, "token": plan["token"]})
+    assert done.status_code == 200, done.text
+    assert not (lab.data_dir / records.FOLDER).exists()
+
+
+def test_a_reset_waits_while_a_map_runs(lab, trained, monkeypatch):
+    gate = Gate(monkeypatch)
+    ticket = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()["ticket"]
+    assert gate.entered.wait(60)
+    plan = lab.client.get("/api/settings/reset-preview").json()
+    busy = lab.client.post("/api/settings/reset", json={"confirmation": PHRASE, "token": plan["token"]})
+    assert busy.status_code == 409 and busy.json()["error"]["code"] == "reset_busy"
+    gate.release.set()
+    assert finished(lab.client, ticket)["state"] == "ready"
+
+
+def test_links_in_the_maps_folder_are_never_followed(lab, tmp_path):
+    outside = tmp_path / "outside.json"
+    outside.write_text("{}")
+    (lab.data_dir / records.FOLDER).mkdir()
+    (lab.data_dir / records.FOLDER / ("7" * 32 + ".json")).symlink_to(outside)
+    assert lab.client.get(f"{PREFIX}/records").json()["maps"] == []
+    assert lab.client.get(f"{PREFIX}/records/{'7' * 32}").status_code in (404, 409)
+    assert outside.read_text() == "{}"

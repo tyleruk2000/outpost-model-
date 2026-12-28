@@ -89,6 +89,8 @@ from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.edge import routes as edge_routes
+from modellab.interventions import routes as interventions_routes
+from modellab.interventions.jobs import InterventionJobs
 from modellab.edge.ollama_reference import OllamaReference
 from modellab.edge.service import EdgeBenchService
 from modellab.ngram import routes as ngram_routes
@@ -131,6 +133,7 @@ def system(request: Request, response: Response) -> dict:
         "debugger": int(state.debugger_jobs.occupied),
         "projections": int(state.projection_jobs.occupied),
         "token_frequencies": int(state.token_frequency_jobs.occupied),
+        "interventions": int(state.interventions.occupied),
         "prompt": int(state.prompt_work.occupied),
         "minilm": active_session_count(state.data_dir),
     }
@@ -329,6 +332,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.debugger_jobs.shutdown)
         await stop_owned(app.state.projection_jobs.shutdown)
         await stop_owned(app.state.token_frequency_jobs.shutdown)
+        await stop_owned(app.state.interventions.shutdown)
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
         await stop_owned(app.state.ngram.shutdown)
         await stop_owned(app.state.classic.shutdown)
@@ -449,6 +453,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
     app.state.token_frequency_jobs = make_frequency_jobs(data_dir)
+    # The "Swap one activation" lesson's map job: one at a time, through the microscope's slot.
+    app.state.interventions = InterventionJobs(data_dir, training=lambda: app.state.worker.work_status()[2])
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     app.state.outpost_chat = OutpostChat(data_dir, app.state.recorder)
     app.state.agents = AgentsLab(data_dir, app.state.recorder)
@@ -583,6 +589,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         model_tree_routes.router,
         remote_run_routes.router,
         edge_routes.router,
+        interventions_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,

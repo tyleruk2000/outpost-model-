@@ -35,6 +35,7 @@ COLLECTIONS = {
     "runs": "Runs, local checkpoints, snapshots and neuron indexes",
     "model_tree": "Model trees: base, fine-tune, adapter, merged, averaged and quantised copies of fine-tuned lab GPTs, and their measurements",
     "edge": "Speed, size and quality benches: each variant's file, its measurements, and any bench a stopped lab left unfinished",
+    "interventions": "Saved patching maps from Swap one activation: both prompts, every patched run's margin and share, the readings and the ablations",
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
@@ -196,7 +197,8 @@ def _assert_idle(state):
             or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or (getattr(state, "mistral_assets", None) is not None and state.mistral_assets.busy())
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.edge.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
-            or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
+            or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied
+            or state.interventions.occupied):
         raise busy()
     # Covers cancelled builds and a failed tokeniser's watcher after deregistration.
     if any(thread.name in WRITER_NAMES or thread.name.startswith(WRITER_PREFIXES) for thread in threading.enumerate()):
@@ -293,7 +295,7 @@ def reset(body: ResetRequest, request: Request):
                 scheduler_stopped = True
             _assert_idle(state)
             if not (state.debugger_jobs.revoke_all() and state.projection_jobs.revoke_all()
-                    and state.token_frequency_jobs.revoke_all()):
+                    and state.token_frequency_jobs.revoke_all() and state.interventions.revoke_all()):
                 raise busy()
             run_root = root / "runs"
             if run_root.is_dir():
