@@ -200,6 +200,8 @@ def write_reply(model: GPT, ids: list[int], *, max_new_tokens: int, temperature:
     """
     if not ids:
         raise ValueError("A reply needs at least one prompt token.")
+    if max_new_tokens < 1:  # a reply of no tokens has no surprise to average
+        raise ValueError("A reply needs at least one new token.")
     if len(ids) + max_new_tokens > model.config.block_size:
         raise ValueError(
             f"{len(ids)} prompt tokens and {max_new_tokens} new ones are more than this model's context of "
@@ -229,17 +231,18 @@ def write_reply(model: GPT, ids: list[int], *, max_new_tokens: int, temperature:
 def summarise_setting(replies: list[dict]) -> dict:
     """One setting's measures over its replies (each with `tokens` and `log_probabilities`).
 
-    Distinct replies and distinct-2 need at least 2 replies, the repeated 4-gram share
-    (median and range over the replies) replies of at least 8 tokens, and the first
-    difference at least 2 replies; otherwise each is None. The mean surprise is the
-    median over the replies of each reply's mean.
+    Distinct replies and distinct-2 need at least 2 replies (distinct-2 also a pair of
+    neighbouring tokens), the repeated 4-gram share (median and range over the replies)
+    replies of at least 8 tokens, and the first difference at least 2 replies; otherwise
+    each is None. The mean surprise is the median over the replies of each reply's mean.
     """
     tokens = [reply["tokens"] for reply in replies]
     several = len(tokens) >= 2
+    pairs = any(len(reply) >= 2 for reply in tokens)
     long_enough = bool(tokens) and min(len(reply) for reply in tokens) >= 8
     return {
         "distinct_replies": distinct_replies(tokens) if several else None,
-        "distinct_2": distinct_2(tokens) if several else None,
+        "distinct_2": distinct_2(tokens) if several and pairs else None,
         "repeated_4gram_share": spread([repeated_4gram_share(reply) for reply in tokens]) if long_enough else None,
         "mean_surprise_bits": spread([mean_surprise_bits(reply["log_probabilities"]) for reply in replies]),
         "first_difference": first_difference(tokens) if several else None,

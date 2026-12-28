@@ -197,6 +197,24 @@ def test_the_summary_leaves_out_what_too_few_values_cannot_show():
     assert one["first_difference"] is None
 
 
+def test_the_summary_of_one_token_replies_has_no_pairs_to_count():
+    # Two replies of one token each: distinct replies and the first difference can be
+    # read, but there is no pair of neighbours for distinct-2, so it is left out (None)
+    # rather than failing the whole summary.
+    summary = sampling_lab.summarise_setting([{"seed": 0, "tokens": [1], "log_probabilities": [math.log(0.5)]},
+                                              {"seed": 1, "tokens": [2], "log_probabilities": [math.log(0.25)]}])
+    assert summary["distinct_replies"] == 2
+    assert summary["distinct_2"] is None
+    assert summary["first_difference"] == 0
+    assert summary["mean_surprise_bits"]["median"] == pytest.approx(1.5)
+
+
+def test_a_reply_needs_at_least_one_new_token():
+    with pytest.raises(ValueError, match="at least one"):
+        sampling_lab.write_reply(model_for(), prompt_ids(), max_new_tokens=0, temperature=1.0, top_k=None,
+                                 top_p=1.0, seed=0)
+
+
 # Replies on a random model
 
 
