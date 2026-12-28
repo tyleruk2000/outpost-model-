@@ -3,8 +3,9 @@
 `fixtures/narrow/final.json` keeps, server-side only, every arm's offer for every triggering
 word of every authored item (`per_item`). From those offers and the authored file this test
 works out again, by its own counting, which items each arm got right and every count the
-record holds; the rule's and the counted corrector's offers are made again by their code and
-must be the same strings. Intervals and tests are recomputed by `modellab.evaluation.stats`,
+record holds; every offer is checked to be one its arm could make (a listed word, within the
+rule's limit for the rule and the counted corrector), with no arm run on the authored items
+again. Intervals and tests are recomputed by `modellab.evaluation.stats`,
 the shared code every lesson uses, from the recounted outcomes.
 
 **Float bound.** A recomputed float is compared within REL = 1e-12 relative (ABS = 1e-15
@@ -28,7 +29,7 @@ from pathlib import Path
 import pytest
 
 from modellab.evaluation import stats
-from modellab.narrow import authored, evaluate, examples, experiment, jobs, record, rule, scoring, words
+from modellab.narrow import authored, evaluate, examples, experiment, record, rule, scoring, words
 from modellab.narrow.words import split
 
 HERE = Path(__file__).parent / "fixtures" / "narrow"
@@ -112,20 +113,25 @@ def test_every_look_was_counted_once_by_the_read(final):
     assert after["looked"] == after["cases"] and after["least"] == 1 and after["most"] == 1
 
 
-def test_the_rule_and_the_counted_offers_are_made_again_by_their_code(final, items, listed, tmp_path):
+def test_every_recorded_offer_is_one_the_arm_could_make(final, items, listed):
+    """Checked by the shared trigger, the word list and the edit distance alone. No arm is run on the authored
+    items here: a test that ran the rule or the counted corrector on them on every push would read the test again,
+    item by item, and would tell whoever changed `rule.py` or `counted.py` whether a test offer moved (review,
+    28 December 2026). That the record was made by the frozen code is checked through the hashes the read kept."""
     per_item = final["test"]["per_item"]
     assert set(per_item) == {item["id"] for item in items}
-    lab = jobs.NarrowLab(tmp_path)
-    channels = {name: scoring.channel_for(lab.lines(name).lines, listed) for name in examples.SPLITS}
+    offerable = set(listed.offerable)
     for item in items:
         offers = per_item[item["id"]]
         triggering = [word for word in dict.fromkeys(split(item["query"])) if listed.triggers(word)]
-        for arm in offers:
-            assert list(offers[arm]) == triggering, (item["id"], arm)
-        for word in triggering:
-            assert offers["rule"][word] == rule.correct(word, listed)
-            for name, channel in channels.items():
-                assert offers[f"counted-{name}"][word] == channel.offer(word)
+        for arm, made in offers.items():
+            assert list(made) == triggering, (item["id"], arm)
+            for typed, offer in made.items():
+                if offer is None or arm.startswith("free-"):
+                    continue
+                assert offer in offerable, (item["id"], arm)
+                if arm == "rule" or arm.startswith("counted-"):
+                    assert rule.distance(typed, offer) <= rule.limit_for(typed), (item["id"], arm)
 
 
 def test_every_count_recomputes_from_the_offers(final, items):
