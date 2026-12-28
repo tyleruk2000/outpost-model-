@@ -795,6 +795,99 @@ None reaches the page until a phase with the owner's permission to connect reads
    what they claim only if the fake's replies are copies of real ones: the recorded
    `logprobs` replies come from the real teacher on dev queries, with the request that
    made them, not written by hand.
+
+   **As built, 28 December 2026 (unreviewed). Outcome: the gate fails; the build stops
+   before phase 2.** Code in `server/modellab/distil/`: `task.py` (labels, guide, alphabet,
+   the labelling prompt and request, the authored sets and their split), `rule.py`,
+   `teacher.py` (labelling call, `describe`, `read_labels`), `check.py` (the teacher check);
+   one new named limit, `DISTIL_LABEL`, in `knowledge/ollama_transport.py` (60 s for the
+   next bytes, 2 minutes in all, 64 KiB; `describe` reuses `EDGE_METADATA`). Tests:
+   `test_distil_task.py`, `test_distil_rule.py`, `test_distil_teacher.py`,
+   `test_distil_check.py`, all on the scripted fake; one opt-in real check
+   (`MODELLAB_TEST_REAL_OLLAMA=1`, skips without `qwen3:1.7b`).
+
+   - **Authored sets** (`authored_test.json`, `outside.json`), written by the building
+     agent and committed (`55af23a9`) before any teacher call on them: 40 queries per
+     label, split by code (`task.split`, seed 20261228) into 10 dev and 30 test per label;
+     every test-split label has each of `plain`, `no keyword`, `slip`, `long` at least five
+     times (the lowest are 5: `power` and `other` long, `water` slip). Seven written rules
+     decide the queries that are ambiguous on purpose; each such query names its rule.
+     `no keyword` and `long` are computed by code and a test checks them. The outside
+     set has the design's 30 nonsense strings, 20 general requests (each with its
+     accepted answers, checked as a whole word) and 20 searches outside the library. **Every
+     label still awaits the reviewer's check**; the file records that, and the sentence the
+     page will show is built from it (`task.authorship_sentence`). One authored query,
+     "splint for a wrist", is the design's own worked example.
+   - **Keyword rule** exactly as the review defined it; its lists, read from the guide, are
+     water: water, storing, finding, purifying, rationing, drinking; food: food, keeps,
+     cooking, stores; power: light, batteries, generators, cuts; medical: medical, first,
+     aid, medicines, injuries, illness; hazard: hazard, floods, storms, snow, fire;
+     contact: contact, neighbours, family, plans, radios, news, messages. It gets 25 of
+     the 70 dev queries right (and 119 of all 280).
+   - **Statistics** from `modellab.evaluation.stats` only (`rate`, `paired` with the
+     teacher as a and the rule as b). Where this design says "paired bootstrap interval"
+     or "shown from n = 1", the shared contract wins: the interval is Bonett and Price's
+     with McNemar's exact p, and the shared rule shows an interval from 5 cases. The gate
+     passes only on the verdict `a-more` (interval above zero and p below 0.05).
+   - **Read-out as built.** Leading spaces and punctuation stripped, lower-cased, a token
+     counts for the one label it is a non-empty start of. `unmatched` is all the mass on no
+     label, the unlisted mass beyond the top 20 included (kept apart as `unlisted`); a
+     reply with unmatched above 0.5, or none on any label, is unreadable and counts as
+     wrong. Entropy and the uncertain share are over readable replies only.
+   - **The gate, on the dev split only** (the test split was never sent), `qwen3:1.7b`
+     (Ollama 0.40.16, digest `8f68893c…30e7`, 2,031,739,904 parameters, Q4_K_M, on the GPU
+     runner: `size_vram` equal to `size`, 1,451,533,270 bytes), load average 41 to 62 with
+     other agents working. Three labelling prompts were tried; each change and its reason
+     is in `task.py` beside `QUESTION`, and the failed records in
+     `tests/fixtures/distil/teacher_check_dev_attempts.json`:
+
+     | Prompt | Teacher | Rule | Both right, only teacher, only rule, both wrong | Teacher minus rule, interval, p | Verdict | Unreadable |
+     | --- | --- | --- | --- | --- | --- | --- |
+     | 1. Guide, "Answer with the topic only.", query | 37 of 70 | 25 of 70 | 14, 23, 11, 22 | +0.171, 0.008 to 0.325, 0.058 | edge | 23 |
+     | 2. As 1, the question naming the seven answers | 23 of 70 | 25 of 70 | 13, 10, 12, 35 | −0.029, −0.161 to 0.105, 0.832 | cannot-tell | 16 |
+     | 3. Library named first, query, then the question (kept) | 23 of 70 | 25 of 70 | 11, 12, 14, 33 | −0.029, −0.172 to 0.116, 0.845 | cannot-tell | 42 |
+
+     Why they fail, from the replies: with prompt 1 the teacher often echoed words of the
+     query ("family emergency plans", "bottled w"); with 2 it gave `other` to 38 of 70
+     (including "how to stop a nosebleed"); with 3, 42 of 70 replies began "The search
+     query", so the first answer position, the only one read, held no label. Prompt 3 was
+     measured twice with the same result (temperature 0 is deterministic here). Its
+     record is `tests/fixtures/distil/teacher_check_dev.json`; per label the teacher got
+     water 1, food 1, power 1, medical 6, hazard 5, contact 2, other 7 of 10. I stopped
+     after the third prompt, as decided before running it, so as not to tune the prompt
+     to 70 queries.
+   - **Read-out figures (prompt 3, 28 readable replies):** mean label entropy 0.021 nats;
+     1 of 28 with top probability below 0.9 (0.036), so by decision 6 the soft arm would
+     be **an advanced note**, though 28 readable replies are a thin basis. Mean unmatched
+     mass 0.60, the worst five all 1.0 (preambles); mean unlisted mass 2×10⁻⁸. First tokens
+     the teacher wrote: the label's whole name for six labels and "h" for hazard; "The"
+     started no label; no listed token started two labels.
+   - **Temperature.** Five dev queries labelled at temperature 1 as well: the same 20
+     tokens in all 15 comparisons (5 per prompt); log-probabilities differed by at most
+     0.142 nats (prompt 1), 0.030 (2) and 0.0 (3). A repeat at temperature 0 (prompt 3)
+     gave identical log-probabilities. Whether the differences under prompts 1 and 2 come
+     from the temperature was **not settled** (no same-temperature repeat was made for
+     them).
+   - **Time per call** (prompt 3): Ollama's prompt and generation time median 106 ms (62 to
+     204); load 1.3 ms median, 2,096 ms once when the teacher was loaded; the lab's clock
+     median 166 ms (98 to 2,318). The 75 calls took 15 seconds.
+   - **Reference `qwen3:0.6b`** (not the gate; 751,632,384 parameters, Q4_K_M), same
+     queries: 15, 15 and 31 of 70 with prompts 1 to 3 (rule 25); verdicts cannot-tell,
+     edge (the rule ahead) and cannot-tell; 0 unreadable with prompt 3.
+   - **Real replies for the fake:** `tests/fixtures/distil/teacher_replies.json`, seven
+     replies from prompt 3 with their exact requests (four readable, three unreadable, one
+     at temperature 1); `read_labels` and the fake are tested against them.
+   - **Not done in phase 1:** the licence (`/api/show` `license`) was not read or recorded,
+     as the brief for this phase said a later phase reads and quotes it, so decision 15
+     is still open. No generation, funnel, trainer, route or screen.
+   - **What it would take to go on (for the owner, decision 4):** the read-out reads only
+     the first answer position, so a teacher that opens with a preamble cannot be read.
+     Options, none tried: (a) constrain the reply with Ollama's `format` (a JSON schema
+     whose one field is an enum of the seven labels) and read the label at the position
+     where the value starts; (b) a few worked examples in the prompt, written apart from
+     the dev and test splits; (c) a stronger teacher, which would need a download; (d) a
+     label set or guide the teacher reads better. Each is another choice made on dev, and
+     the dev split has already chosen among three prompts.
 2. **Generation and the funnel** (server). `journal.py`, `generate.py`, `funnel.py`, the
    `Limits`, `store.py` for sets, the near-duplicate threshold measured on dev pairs; one
    real default set made and timed; the bounds re-set from the timing.
