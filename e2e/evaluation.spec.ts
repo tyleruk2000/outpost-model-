@@ -1,9 +1,10 @@
 /**
- * The Evaluation lab (lab-asr.1 phase 4) on the real built lab.
+ * The Evaluation lab (lab-asr.1 phases 4 and 5) on the real built lab.
  *
  * The last test runs against the suite's own server and data folder: it opens the garden
  * set, edits, writes, deletes and generates cases, plans (refused by the server, because no
- * model was listed), sees the held-out check wait for a scored setting, and deletes the set
+ * model was listed), sees the held-out check on the Prompts step wait for a scored setting
+ * with the lab-wide count of looks the server keeps, and deletes the set
  * from Storage. The suite's server has no scripted stand-in for Ollama (it would reach the
  * Ollama service on this computer), so Connect is answered here and no run is started.
  *
@@ -22,7 +23,8 @@ import { WIDER } from "./widen-text";
 
 const fixture = JSON.parse(readFileSync(new URL("../web/src/features/evaluation/evaluationFixture.json", import.meta.url), "utf-8"));
 const B = "/api/evaluation";
-const unlooked = (overview: { sets: { held_out_looks?: number }[] }) => ({ ...overview, sets: overview.sets.map(s => ({ ...s, held_out_looks: 0 })) });
+const UNLOOKED = fixture.held_out_started.lab_looks;
+const unlooked = (overview: { sets: { held_out_looks?: number }[] }) => ({ ...overview, sets: overview.sets.map(s => ({ ...s, held_out_looks: 0, lab_looks: UNLOOKED })) });
 
 /** Fakes the lesson's routes from the fixture; `empty` starts with no set, `plan` is the plan answered. */
 async function fake(page: Page, baseURL: string, { empty = false, plan = fixture.plan } = {}) {
@@ -47,7 +49,14 @@ async function fake(page: Page, baseURL: string, { empty = false, plan = fixture
     }
     if (method === "POST" && path === `${B}/sets`) { state.made = true; return route.fulfill({ json: fixture.set }); }
     if (path === `${B}/sets/garden`) return route.fulfill({ json: fixture.set });
-    if (path === `${B}/sets/garden/report`) return route.fulfill({ json: fixture.report });
+    if (path === `${B}/sets/garden/report`) {
+      // The Score step reads it without simulations; the Noise and Prompts steps with them.
+      const plain = new URL(req.url()).searchParams.get("simulations") === "false";
+      return route.fulfill({ json: { ...(plain ? fixture.report : fixture.report_focus), lab_looks: UNLOOKED } });
+    }
+    if (path === `${B}/sets/garden/resample`) return route.fulfill({ json: fixture.resample });
+    if (path === `${B}/cases-needed`) return route.fulfill({ json: fixture.cases_needed });
+    if (path === `${B}/runs/${fixture.judge_run.id}/judge`) return route.fulfill({ json: fixture.judge_report });
     if (path.startsWith(`${B}/sets/garden/calls/`)) return route.fulfill({ json: fixture.call });
     if (path === `${B}/plans`) return route.fulfill({ json: plan });
     if (path === `${B}/runs` && method === "POST") { state.started = true; return route.fulfill({ json: fixture.run_started }); }
@@ -145,15 +154,43 @@ test("starts a run by keyboard, follows it to the end, opens a reply from the gr
   expect(Math.abs(axis!.width - track!.width)).toBeLessThan(2);
   expect(Math.abs(axis!.x - track!.x)).toBeLessThan(2);
 
-  await expect(page.getByText(/Looks at the held-out cases of Garden watering so far: 0\./)).toBeVisible();
+  // The held-out check is at the foot of the Prompts step, after the comparison and the leak table.
+  await page.getByRole("link", { name: "5. Prompts" }).click();
+  await expect(page.getByRole("table", { name: /Each prompt of this set and the cases it holds/ })).toBeVisible();
+  await expect(page.getByText(/None of these 100 held-out cases has been looked at anywhere in this lab\./)).toBeVisible();
   await press(page, "Check on the held-out cases");
   await expect(page.getByText(/No look is counted\./)).toBeFocused();
   await expect(page.getByText(/100 of 100 cases/)).toHaveCount(0);
   await fits(page, "the held-out run started");
   await press(page, "Check on the held-out cases");
-  await expect(page.getByRole("heading", { name: /^Look 1 at the held-out cases/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Look 1 at these held-out cases/ })).toBeFocused();
   await expect(page.getByText(/100 of 100 cases/)).toBeVisible();
   await fits(page, "after the look");
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("the Noise, Judge and Prompts steps by keyboard, within 390 px, with no held-out case on them before a look", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const state = await fake(page, baseURL!);
+  await page.goto("/evaluation/noise");
+  await expect(page.getByRole("heading", { name: "Two settings on the same cases" })).toBeVisible();
+  await expect(page.getByText(/this comparison cannot tell .* apart/).first()).toBeVisible();
+  expect(await page.locator("body").innerHTML()).not.toMatch(/\bh\d{3}\b/);
+  await press(page, "Draw one resample");
+  await expect(page.getByText(/^Draw 1 of 2,000 \(seed 0\)/)).toBeFocused();
+  await fits(page, "the Noise step");
+
+  await page.getByRole("link", { name: "Next: the judge" }).click();
+  await expect(page.getByRole("heading", { name: "Prompt with-reference" })).toBeVisible();
+  expect(await page.locator("body").innerHTML()).not.toMatch(/\bh\d{3}\b/);
+  await flowFits(page, "a judge run ended");
+  await page.getByText(/The 5 replies where the judge and the code scorer disagree/).first().click();
+  await fits(page, "the Judge step");
+
+  await page.getByRole("link", { name: "Next: prompts, scored" }).click();
+  await expect(page.getByRole("table", { name: /Each prompt of this set and the cases it holds/ })).toBeVisible();
+  await fits(page, "the Prompts step");
+  expect(state.posts.filter(post => post.endsWith("/runs") || post.includes("/held-out"))).toEqual([]);
   expect(state.elsewhere).toEqual([]);
 });
 
@@ -204,13 +241,16 @@ test("against the suite's own server: the garden set, its cases, a refused plan 
 
   // The Score step: nothing listed by the server, so its plan is refused by name and Start stays off.
   await page.getByRole("link", { name: "Next: score a model" }).click();
-  await expect(page.getByText("Score a setting on the tuning cases first: the check takes a setting chosen there.")).toBeVisible();
   await press(page, "Connect to local Ollama");
   await expect(page.getByText("This plan cannot start:")).toBeVisible();
   await expect(page.getByText(/qwen3:0\.6b is not among the models Ollama listed/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
-  await expect(page.getByText(/Looks at the held-out cases of Garden watering so far: 0\./)).toBeVisible();
   await fits(page, "the real server's refused plan");
+  // The held-out check, on the Prompts step, waits for a scored setting; the lab-wide count is the server's.
+  await page.getByRole("link", { name: "5. Prompts" }).click();
+  await expect(page.getByText("Score a setting on the tuning cases first: the check takes a setting chosen there.")).toBeVisible();
+  await expect(page.getByText(/of these 100 held-out cases|None of these 100 held-out cases/).first()).toBeVisible();
+  await fits(page, "the real server's Prompts step");
   expect(posts.filter(post => post.endsWith("/runs") || post.includes("/held-out"))).toEqual([]);
 
   // Storage lists the set in its own group and deletes it through the shared question.
