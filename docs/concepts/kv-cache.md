@@ -120,4 +120,7 @@ timed.
   shifts, and the cache is useless; this model recomputes from then on.
 - **"The cache saves memory."** It costs memory to save time.
 
+Measured with repetitions, the load beside each one, and the bytes the cache holds layer by
+layer: [Inside a reply](inference-internals.md).
+
 Back to the [concept guides](README.md).

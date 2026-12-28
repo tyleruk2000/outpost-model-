@@ -40,6 +40,7 @@
       "docs/concepts/surprise.md",
       "docs/concepts/sampling.md",
       "docs/concepts/kv-cache.md",
+      "docs/concepts/inference-internals.md",
       "docs/concepts/thinking-models.md",
       "docs/concepts/learn-or-look-up.md",
       "docs/concepts/agents.md",
