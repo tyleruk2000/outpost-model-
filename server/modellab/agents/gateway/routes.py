@@ -5,13 +5,13 @@ or a program did: `POST /api/gateway/chat` (the front door, on a miss) and `POST
 /api/gateway/experiments` (an experiment's press). Every other route reads or writes the
 gateway's files only; opening the page, saving settings and reading the log send nothing.
 
-**Who can reach the front door.** Exactly who can reach the Agents lab's other model-calling
-routes (`POST /api/agents/runs`): every `/api` route is behind the lab's host and origin
-checks (a page on another site cannot send to it, `hosts.py`), the access token when the
-lab requires one (`access.py`, which lets this computer in without it) and the data reset's
-gate. It is not limited to this computer: in network mode the owner's own browser reaches
-the lab at the machine's network address, not at loopback, so a loopback-only door would
-refuse his page while a computer on the network could still start an agents run.
+**Who can reach the gateway.** This computer only (the owner's decision, 28 December 2026):
+every route here, and the deletion of the gateway's records, refuses a socket peer that is
+not a loopback address, whatever the network mode, bind address, allowed hosts or access
+token (`local_only.py`, code `gateway_this_computer_only`). Behind that, as for every `/api`
+route, the lab's host and origin checks (a page on another site cannot send to it,
+`hosts.py`) and the data reset's gate still apply. In network mode a browser on another
+computer, the owner's own included, sees the gateway refused while the rest of the lab works.
 
 **Who the caller is** (each caller has its own bucket of permits):
 

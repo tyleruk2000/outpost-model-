@@ -236,6 +236,12 @@ def test_remote_protection_covers_the_registered_route_table(network, monkeypatc
             path = re.sub(r"{[^}]+}", "sample", full)
             for method in route.methods:
                 result = api.request(method, path)
+                if full.startswith("/api/gateway"):
+                    # The gateway answers this computer only (agents/gateway/local_only.py),
+                    # refused before the token is asked for.
+                    assert result.status_code == 403, (full, method)
+                    assert result.json()["error"]["code"] == "gateway_this_computer_only", (full, method)
+                    continue
                 assert result.status_code == 401, (full, method)
             paths.add(full)
         assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions",

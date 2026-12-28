@@ -53,6 +53,7 @@ from modellab.agents.actor_host import ActorHost
 from modellab.agents.gateway import routes as gateway_routes
 from modellab.agents.gateway.core import Gateway
 from modellab.agents.gateway.experiments import Experiments as GatewayExperiments
+from modellab.agents.gateway.local_only import GatewayLocalOnlyMiddleware
 from modellab.agents.safety import routes as agents_safety_routes
 from modellab.agents.safety.experiment import KIND as SAFETY_KIND, Experiments as SafetyExperiments
 from modellab.agents.service import AgentsLab
@@ -561,6 +562,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.include_router(access.signin_router)
         app.include_router(openai_routes.settings_router)
     app.include_router(access.router)
+    # The gateway answers this computer only, in every mode (the owner's decision, 28 December
+    # 2026): outside the access check, so a remote caller is refused with its own reason, token
+    # or not (modellab/agents/gateway/local_only.py).
+    app.add_middleware(GatewayLocalOnlyMiddleware)
     if app.state.fleet is not None:
         # Between the Host and origin checks (outside) and the access check (inside):
         # the machine API is signed with the fleet key, never the browser's token.

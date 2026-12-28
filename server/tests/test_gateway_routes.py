@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from modellab.agents.gateway import core, experiments, log as log_module, upstream
 from modellab.app import create_app
+from conftest import running_lab
 
 EXAMPLE = experiments.EXAMPLE
 FIRST = {"name": "qwen3:1.7b", "digest": "a" * 64}
@@ -51,6 +52,13 @@ class FakeOllama:
         if isinstance(out, tuple):
             return httpx.Response(out[0], content=out[1])
         return httpx.Response(200, content=out if isinstance(out, bytes) else json.dumps(out).encode())
+
+
+@pytest.fixture
+def lab(tmp_path):
+    """A lab whose client is this computer: the gateway answers nothing else."""
+    with running_lab(tmp_path / "data", peer="127.0.0.1") as app:
+        yield app
 
 
 @pytest.fixture
@@ -195,7 +203,7 @@ def test_a_miss_a_hit_and_one_space_more_whole_replies(gw):
     spaced["messages"][1]["content"] += " "
     assert send(lab, spaced, caller="my-script").headers["x-gateway-cache"] == "miss" and len(fake.seen) == 2
     line = lab.client.get(f"/api/gateway/requests/{miss.headers['x-gateway-request']}").json()["request"]
-    assert (line["caller"], line["source"], line["from"], line["outcome"]) == ("my-script", "front_door", "network",
+    assert (line["caller"], line["source"], line["from"], line["outcome"]) == ("my-script", "front_door", "this computer",
                                                                                  "answered")
 
 
@@ -256,18 +264,19 @@ def test_the_fourth_request_from_one_caller_is_limited_with_retry_after(gw):
     assert send(lab, caller="other").status_code == 200
 
 
-def test_who_the_caller_is_for_the_page_a_program_and_another_computer(gw):
+def test_who_the_caller_is_for_the_page_and_a_program(gw):
+    """Every line is from this computer now: another computer is refused before the door
+    (test_gateway_local_only.py), so `from` reads "network" only on lines kept from before."""
     lab, _ = gw
     routed(lab)
     page = send(lab, page=True, caller="ignored")
     anonymous = send(lab, body(think=True))
-    local = TestClient(lab.app, client=("127.0.0.1", 50123))
-    named = send(lab, body(options={"num_ctx": 4096}), caller="my-script", client=local)
+    named = send(lab, body(options={"num_ctx": 4096}), caller="my-script")
     assert named.status_code == 200
     lines = {x["id"]: x for x in lab.client.get("/api/gateway/requests").json()["requests"]}
     assert [(lines[r.headers["x-gateway-request"]]["caller"], lines[r.headers["x-gateway-request"]]["source"],
              lines[r.headers["x-gateway-request"]]["from"]) for r in (page, anonymous, named)] == [
-        ("page", "page", "network"), ("anonymous", "front_door", "network"), ("my-script", "front_door", "this computer")]
+        ("page", "page", "this computer"), ("anonymous", "front_door", "this computer"), ("my-script", "front_door", "this computer")]
     for name in ("page", "experiment", "burst"):
         refused = send(lab, caller=name)
         assert refused.status_code == 422 and error(refused)["code"] == "gateway_caller"
@@ -810,34 +819,40 @@ def _routed_app(data, **kwargs):
     return app, fake
 
 
-def test_with_a_token_required_another_computer_needs_it_as_for_an_agents_run(network):
+def test_with_a_token_required_another_computer_is_refused_even_with_it_and_this_computer_needs_none(network):
+    """The owner's decision (28 December 2026): the gateway answers this computer only. An
+    agents run from another computer still needs only the token, as before."""
     app, fake = _routed_app(network)
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
         door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
-        run = remote.post("/api/agents/runs", json={})
-        assert door.status_code == run.status_code == 401 and error(door)["code"] == "access_required"
+        assert door.status_code == 403 and error(door)["code"] == "gateway_this_computer_only"
+        assert remote.post("/api/agents/runs", json={}).status_code == 401
         token = (network / "access-token").read_text().strip()
         signed = remote.post("/api/gateway/chat", content=json.dumps(body()),
                              headers={"content-type": "application/json", "x-gateway-caller": "c", "Authorization": f"Bearer {token}"})
-        assert signed.status_code == 200
+        assert signed.status_code == 403 and error(signed)["code"] == "gateway_this_computer_only"
+        assert remote.post("/api/agents/runs", json={}, headers={"Authorization": f"Bearer {token}"}).status_code == 422
     with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
         assert local.post("/api/gateway/chat", content=json.dumps(body(think=True)),
                           headers={"content-type": "application/json", "x-gateway-caller": "c"}).status_code == 200
-    assert len(fake.seen) == 2
+    assert len(fake.seen) == 1
 
 
-def test_with_no_token_another_computer_reaches_it_as_it_reaches_an_agents_run(network, monkeypatch):
+def test_with_no_token_another_computer_is_refused_while_the_agents_lab_still_answers_it(network, monkeypatch):
     monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
     app, fake = _routed_app(network)
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
         door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
-        assert door.status_code == 200
-        line = remote.get(f"/api/gateway/requests/{door.headers['x-gateway-request']}").json()["request"]
-        assert line["from"] == "network"
+        assert door.status_code == 403 and error(door)["code"] == "gateway_this_computer_only"
         assert remote.post("/api/agents/runs", json={}).status_code == 422  # reached, then refused for its body
+    with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
+        door = local.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
+        assert door.status_code == 200
+        line = local.get(f"/api/gateway/requests/{door.headers['x-gateway-request']}").json()["request"]
+        assert line["from"] == "this computer"
         # A page on another site cannot send to it, by Origin or by the browser's own marking.
         for headers in ({"Origin": "http://evil.test"}, {"Sec-Fetch-Site": "cross-site"}, {"Host": "evil.test"}):
-            refused = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c", **headers})
+            refused = local.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c", **headers})
             assert refused.status_code in (400, 403), headers
     assert len(fake.seen) == 1
 
@@ -849,7 +864,7 @@ def test_stopping_the_lab_writes_the_caches_hit_counts(tmp_path, monkeypatch):
     monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     data = tmp_path / "data"
     app, _ = _routed_app(data, allowed_hosts=("testserver",))
-    with TestClient(app) as client:
+    with TestClient(app, client=("127.0.0.1", 50000)) as client:
         for _ in range(2):
             client.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
     index = json.loads((data / "agents/gateway/cache/index.json").read_text())

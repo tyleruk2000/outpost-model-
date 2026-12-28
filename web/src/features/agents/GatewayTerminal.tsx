@@ -49,10 +49,12 @@ export function GatewayTerminal({ gateway, origin }: { gateway: GatewayOverview;
       {door.reply_headers.map(h => <div key={h}><dt><code>{h}</code></dt><dd>{HEADER_WORDS[h] ?? "Set by the gateway."}</dd></div>)}
     </dl>
     <h3>Who can reach the front door</h3>
-    <p>Whoever can reach the Agents lab’s other routes that call a model: the same host and origin checks (a web page on another site cannot send to
-      it), and the <GlossaryTerm term="Access token">access token</GlossaryTerm> when the lab asks for one, which this computer does not need. So it is not limited to this computer. On a lab that
-      listens on the network with no access token, another computer on the network can send chats through it, and can name itself caller page; its
-      lines still say <strong>from: network</strong>, because that is read from the connection, not from anything the sender says. A program on
-      another computer that the lab asks for a token sends it as <code>-H &apos;authorization: Bearer &lt;token&gt;&apos;</code>.</p>
+    <p>This computer only. Every gateway route, this page’s included, refuses a request from another computer with the code{" "}
+      <code>gateway_this_computer_only</code>, whether or not the lab listens on the network and whether or not it sends the{" "}
+      <GlossaryTerm term="Access token">access token</GlossaryTerm>. The lab tells this computer apart by the address the connection comes from, not
+      by anything the sender says. The rest of the lab is reachable from the network as before; the gateway is not, by the owner’s choice. So a
+      browser on another computer sees this tab refused, and in a container a request the lab sees arrive from outside the container is refused
+      too. The host and origin checks still apply: a web page on another site cannot
+      send to it.</p>
   </div>;
 }

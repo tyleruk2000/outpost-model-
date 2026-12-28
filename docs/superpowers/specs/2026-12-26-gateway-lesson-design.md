@@ -680,6 +680,28 @@ could still start an agents run; it would add a refusal without closing anything
 `failure` (`time` or `injected`) are the only experiment options. Phases 3 and 4 read the
 replies' shapes from `web/src/features/agents/gatewayFixture.json`.
 
+**Decided by the owner, 28 December 2026: the gateway answers this computer only.** The
+question the guide left open (whether the front door should refuse the network when no
+token is required) is settled more widely. As built after the decision, every gateway route
+(each `/api/gateway` route above, and the deletion of its records at
+`/api/deletions/agent-gateway` and `/api/deletions/agent-gateway/records`) refuses a socket
+peer that is not a loopback address with 403 and code `gateway_this_computer_only`, in every
+network mode and whatever the bind address, allowed hosts or access token
+(`agents/gateway/local_only.py`, a middleware outside the access check, so the token is never
+asked for first). The peer is the socket's (`access.loopback`, uvicorn runs with
+`proxy_headers=False`), so no header makes another computer this one. The rest of the lab is
+reachable from the network exactly as before. The cost, said on the page and in the guide: in
+network mode the owner's own browser on another computer sees the gateway refused, and in a
+container a request the lab sees arrive from outside it (from the container network's gateway
+address, as `docs/docker.md` says the network's computers do) is refused; not tried in a
+container, so whether the Docker host's own browser is refused there is not measured.
+`test_gateway_local_only.py` reads
+every gateway route from the app's own schema and checks a remote peer is refused with and
+without a token, this computer reaches each one, a forwarded header changes nothing, and a
+route that is not the gateway's is unaffected; `test_access.py`'s route-table test expects
+this refusal on the gateway's routes. Lines in a log kept from before may still say
+`from: network`.
+
 ### Web
 
 `web/src/features/agents/`: `GatewayTab.tsx` (sections 1 to 9), `GatewayDiagram.tsx`,
@@ -925,7 +947,7 @@ Each is one builder and one reviewer.
    the guide in `test_docs.py`'s concept list; the tab shows no excerpt. The front door's
    answer to the network with no access token is described in the guide (what it can do, and
    that it reaches only the local Ollama with its disk use capped) and left as it is, for the
-   owner. **Review corrections:** the first cache run is labelled "the first of these runs",
+   owner (decided 28 December 2026: this computer only; see "Routes"). **Review corrections:** the first cache run is labelled "the first of these runs",
    not "of the day" (the build takes labels from the plan); the seed pairs, both matching,
    are said to show nothing about the seed; a hit's and a refusal's times are given as
    ranges measured on these runs.

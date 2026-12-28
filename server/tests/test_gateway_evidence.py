@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from modellab.agents.gateway import evidence, experiments
-from test_gateway_routes import FALLBACK, FIRST, gw  # noqa: F401 - gw is a fixture
+from test_gateway_routes import FALLBACK, FIRST, gw, lab  # noqa: F401 - gw and lab are fixtures
 
 REPO = Path(__file__).resolve().parents[2]
 SAVED = REPO / "web" / "src" / "features" / "agents" / "gatewayEvidence.json"
