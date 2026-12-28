@@ -685,6 +685,11 @@ def observe(data_dir: Path, sources: tuple[Source, ...],
         return admitted(data_dir, sources, measure)
 
 
+def _mib(size: int) -> str:
+    """A byte limit as people read it: "32 MiB", or the exact bytes when not whole MiB."""
+    return f"{size // 1024**2} MiB" if size % 1024**2 == 0 else f"{size:,}-byte"
+
+
 def _observe_eval(
     data_dir: Path, sources: tuple[Source, ...], *, max_archive_bytes: int,
     prepare: Callable[[Manifest, ReadyTokeniser], P],
@@ -713,7 +718,7 @@ def _observe_eval(
     check_stop()
     with _selected_sources(data_dir, sources) as (store, selected):
         if any(item.version[2] > max_archive_bytes for item in selected):
-            raise LabError("checkpoint_revision_unavailable", "A selected saved file exceeds the 32 MiB prompt limit.",
+            raise LabError("checkpoint_revision_unavailable", f"A selected saved file exceeds the {_mib(max_archive_bytes)} prompt limit.",
                            "Reopen the saved steps and choose a smaller file.", status=413)
         arms = tuple(run_arm(store, item) for item in selected)
         check_stop()
