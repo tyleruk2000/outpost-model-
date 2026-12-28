@@ -232,13 +232,15 @@ class InterventionJobs:
             try:
                 now = self.clock()
                 # The probe beside a map of a written-shape pair on a copying-task run trains as the
-                # average's does, so such a map takes the average's limit.
+                # average's does, so such a map takes the average's limit. This is the guess from the
+                # pair's text; `_planned` sets the limit from the plan once the run's tokeniser is read.
                 probed = request.copying is not None and copying.written_shape(request.clean, request.corrupted)
                 limit = self.average_deadline if request.mode == "average" or probed else self.deadline
                 job = _Job(request, token_urlsafe(24), private, config, now, now + limit,
                            training_at_start=training, limit=limit)
                 calculation = InterventionCalculation(request, progress=lambda done, total, stage:
-                                                      self._progress(job, done, total, stage))
+                                                      self._progress(job, done, total, stage),
+                                                      planned=lambda probe: self._planned(job, probe))
                 worker = threading.Thread(target=self._run, args=(job, calculation, observe, lease),
                                           name="interventions-map", daemon=True)
                 job.worker = worker
@@ -276,6 +278,12 @@ class InterventionJobs:
             raise _Stopped
         if self.clock() >= job.deadline:
             raise _TimedOut
+
+    def _planned(self, job: _Job, probe: bool) -> None:
+        """A map's time limit from its plan: the average's when the probe is drawn beside it, else the map's."""
+        limit = self.average_deadline if probe else self.deadline
+        with self._lock:
+            job.limit, job.deadline = limit, job.started + limit
 
     def _progress(self, job: _Job, done: int, total: int, stage: str) -> None:
         with self._lock:

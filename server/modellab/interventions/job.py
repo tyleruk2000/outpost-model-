@@ -161,7 +161,10 @@ def outlined_cells(differences: list[list[float | None]], shares: list[list[floa
 class InterventionCalculation:
     """The request-local callbacks for `checkpoint.evaluation_admission()`."""
 
-    def __init__(self, request: InterventionRequest, progress: Progress | None = None):
+    def __init__(self, request: InterventionRequest, progress: Progress | None = None,
+                 planned: Callable[[bool], None] | None = None):
+        """`planned(probe)` is told, once `prepare` has read the run's tokeniser, whether a map
+        draws the probe beside it, so a job can set its time limit from what will run."""
         if request.mode not in MODES:
             raise _problem("intervention_bad_request", f"There is no mode {request.mode!r}: the modes are "
                            "check, suggest, patch and average.", "Send one of those modes.", status=422)
@@ -171,6 +174,7 @@ class InterventionCalculation:
                            f"Name {MAX_REVERSE_CELLS} cells or fewer, or none to let the lab choose.", status=422)
         self.request = request
         self._progress = progress or (lambda done, total, stage: None)
+        self._planned = planned or (lambda probe: None)
         self.sources = (Source(request.run_id, StateRequest(
             step=request.step, expected_revision=request.expected_revision, confirm_private=request.confirm_private)),)
 
@@ -182,6 +186,8 @@ class InterventionCalculation:
         pair = tokenise_pair(tokeniser.tokeniser, context=a.block_size, clean=r.clean, corrupted=r.corrupted,
                              clean_answer=r.clean_answer, corrupted_answer=r.corrupted_answer)
         letters, reason = self._probe_plan(tokeniser, pair)
+        if r.mode == "patch":
+            self._planned(letters is not None)
         if pair.usable and r.mode == "patch":
             length = len(pair.clean_ids)
             runs = _runs(manifest, length)

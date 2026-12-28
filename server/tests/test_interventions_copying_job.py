@@ -346,6 +346,96 @@ def test_a_pair_of_another_shape_on_a_copying_run_gets_no_probe_and_says_why(lab
     assert "probe_seconds" not in done["result"]["conditions"]
 
 
+def test_a_written_pair_on_a_copying_run_whose_tokeniser_joins_letters_gets_no_probe_and_the_maps_limit(
+        lab, copying_files, monkeypatch):
+    """The limit follows what the plan decides, not the pair's text alone: a copying run whose
+    tokeniser does not read one letter a token draws no probe, so its map keeps 75 s (review of
+    phase 5: the job took the average's 240 s for it)."""
+    usable_anyway(monkeypatch)
+    monkeypatch.setattr(copying, "letter_ids", lambda tokeniser: None)
+    body = a_pair(lab, copying_files[1])
+    assert lab.client.post(f"{PREFIX}/check", json=body).json()["plan"]["probe"] is False
+    done = finished(lab.client, lab.client.post(f"{PREFIX}/start", json=body).json()["ticket"])
+    assert done["state"] == "ready", done
+    assert done["result"]["readings"]["probe_reason"] == "tokeniser" and done["result"]["readings"]["probe"] is None
+    assert done["deadline_seconds"] == lab.app.state.interventions.deadline
+
+
+class HoldProbe:
+    """Hold the worker inside the probe's training (`copying.probe_accuracies`) until released."""
+
+    def __init__(self, monkeypatch, then=None):
+        self.entered, self.release = threading.Event(), threading.Event()
+        original = copying.probe_accuracies
+
+        def held(*args, **kwargs):
+            self.entered.set()
+            self.release.wait(60)
+            if then is not None:
+                then()
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(copying, "probe_accuracies", held)
+
+
+def test_stopping_a_map_inside_its_probe_keeps_nothing_and_frees_the_slot(lab, copying_files, monkeypatch, models):
+    usable_anyway(monkeypatch)
+    hold = HoldProbe(monkeypatch)
+    ticket = lab.client.post(f"{PREFIX}/start", json=a_pair(lab, copying_files[1])).json()["ticket"]
+    assert hold.entered.wait(120)
+    running = lab.client.post(f"{PREFIX}/status", json={"ticket": ticket}).json()
+    assert running["stage"] == "probe" and running["holds_saved_state_slot"] is True and not slot_free()
+    assert lab.client.post(f"{PREFIX}/cancel", json={"ticket": ticket}).json()["state"] == "stopping"
+    hold.release.set()
+    done = finished(lab.client, ticket)
+    assert done["state"] == "stopped" and "result" not in done and done["holds_saved_state_slot"] is False
+    assert slot_free() and not lab.app.state.interventions.occupied and all(no_hooks(m) for m in models)
+    assert lab.app.state.interventions._last is None  # noqa: SLF001 (nothing kept for the next estimate either)
+
+
+def test_a_map_with_its_probe_runs_past_75_seconds_and_stops_at_240(lab, copying_files, monkeypatch, models):
+    """Past the map's 75 s inside the probe the job carries on; past 240 s it stops, saying 240."""
+    usable_anyway(monkeypatch)
+    real = copying.probe_accuracies
+    service = lab.app.state.interventions
+    now = [0.0]
+    monkeypatch.setattr(service, "clock", lambda: now[0])
+    hold = HoldProbe(monkeypatch, then=lambda: now.__setitem__(0, service.deadline + 1))
+    ticket = lab.client.post(f"{PREFIX}/start", json=a_pair(lab, copying_files[1])).json()["ticket"]
+    assert hold.entered.wait(120)
+    hold.release.set()
+    done = finished(lab.client, ticket)
+    assert done["state"] == "ready" and done["deadline_seconds"] == service.average_deadline, done
+    assert slot_free() and not service.occupied
+
+    monkeypatch.setattr(copying, "probe_accuracies", real)
+    now[0] = 0.0
+    hold = HoldProbe(monkeypatch, then=lambda: now.__setitem__(0, service.average_deadline + 1))
+    ticket = lab.client.post(f"{PREFIX}/start", json=a_pair(lab, copying_files[1])).json()["ticket"]
+    assert hold.entered.wait(120)
+    hold.release.set()
+    done = finished(lab.client, ticket)
+    assert done["state"] == "timed_out" and done["deadline_seconds"] == 240.0 and "result" not in done
+    assert done["error"]["message"].startswith("The map passed this lesson's time limit of 240 seconds after ")
+    assert slot_free() and not service.occupied and all(no_hooks(m) for m in models)
+
+
+def test_the_lab_stops_a_map_inside_its_probe_when_it_shuts_down(copying_files, tmp_path, monkeypatch, models):
+    usable_anyway(monkeypatch)
+    hold = HoldProbe(monkeypatch)
+    folder = tmp_path / "data"
+    copytree(copying_files[0], folder)
+    with running_lab(folder) as lab:
+        started = lab.client.post(f"{PREFIX}/start", json=a_pair(lab, copying_files[1]))
+        assert started.status_code == 202, started.text
+        assert hold.entered.wait(120)
+        service = lab.app.state.interventions
+        assert service.occupied and not slot_free()
+        threading.Timer(0.3, hold.release.set).start()
+    assert not service.occupied and slot_free() and all(no_hooks(m) for m in models)
+    assert service._job.state == "stopped" and service._job.result is None  # noqa: SLF001 (the job, after the app has gone)
+
+
 def test_a_map_on_a_run_not_trained_on_the_copying_text_gets_no_probe(lab, intervention_files, monkeypatch):
     for part in ("runs", "datasets", "tokenisers"):
         copytree(intervention_files[0] / part, lab.data_dir / part, dirs_exist_ok=True)
