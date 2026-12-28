@@ -733,8 +733,10 @@ by it (below).
 **How it was read, contacting nothing.** No Ollama command was run and no request was sent,
 not even to `127.0.0.1`. The manifest of the installed model in the local store,
 `~/.ollama/models/manifests/registry.ollama.ai/library/qwen3/1.7b` (1,022 bytes), lists the
-model's layers; its own digest is `sha256:8f68893c…30e7`, the same digest the recorded run
-names for its teacher (`students/frozen.json`). Its layer of type
+model's layers. The digest the recorded run names for its teacher (`students/frozen.json`),
+`sha256:8f68893c…30e7`, is not the SHA-256 of that 1,022-byte file (which is `0f45bae8…`): it
+is the manifest's last layer, an 859-byte blob that is the same manifest without that layer,
+and whose SHA-256 matches its name (design review, 28 December 2026). Its layer of type
 `application/vnd.ollama.image.license` is `sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12`,
 11,338 bytes. The blob of that name under `~/.ollama/models/blobs/` was read, and its SHA-256
 computed with `shasum -a 256` matched its name. That this layer is what `/api/show` returns as
@@ -753,8 +755,9 @@ occurs twice, neither time about a model ("generated documentation", in the defi
 sentences that bear on the lesson, quoted exactly:
 
 - Definition of "Work": "the work of authorship, whether in Source or Object form, made
-  available under the License". Here that is the files Ollama installed: the weights, the
-  template and the parameters.
+  available under the License". The text does not say which of the files Ollama installed
+  (the weights, the template, the parameters) the notice covers; this note takes it to cover
+  at least the weights.
 - Definition of "Derivative Works": "any work, whether in Source or Object form, that is
   based on (or derived from) the Work and for which the editorial revisions, annotations,
   elaborations, or other modifications represent, as a whole, an original work of authorship."
@@ -771,8 +774,9 @@ sentences that bear on the lesson, quoted exactly:
   redistributing the Work and assume any risks associated with Your exercise of permissions
   under this License."
 
-**A plain reading.** The licence grants rights in the Work and its Derivative Works and puts
-conditions only on redistributing those. It does not say whether text the model writes, or a
+**A plain reading.** The licence grants rights in the Work and its Derivative Works, and its
+conditions (section 4) are on redistributing those; sections 3 and 6 add a patent clause and
+a trademark clause, neither about outputs. It does not say whether text the model writes, or a
 model trained on that text, is a Derivative Work, and it contains no term that forbids using
 the model's outputs to train another model. So decision 15's stop condition ("if it forbids
 training another model on outputs, the lesson stops") is **not met by this text**. Whether a
@@ -795,15 +799,23 @@ they stay **to be read and quoted with a date**.
     settings and Ollama's metrics;
   - `recorded_set/labels.jsonl`: 1,923 labelling calls, each with the generated line, the
     label the teacher gave and its reading over the seven labels (not the raw reply);
-  - `generation_replies.json` (10) and `teacher_replies.json` (7): whole raw replies with the
-    exact requests;
+  - `generation_replies.json` (10: the first generation call of each of the seven labels and
+    three labelling replies) and `teacher_replies.json` (7): whole raw replies with the exact
+    requests;
   - `teacher_check_dev.json`: the teacher's reply and reading on the 70 development queries;
     `teacher_check_dev_attempts.json`: the three failed attempts' rows, trimmed;
   - `students/teacher_test.jsonl` and `students/teacher_test_replies.jsonl.gz`: the teacher's
-    replies on the 210 test queries and the 50 outside-task strings (260 rows), the second
-    file whole, with Ollama's top 20 tokens at each position;
+    replies on the 210 test queries and 50 outside-task strings (the 30 nonsense strings and
+    the 20 searches the library does not cover; 260 rows), the second file whole, with
+    Ollama's top 20 tokens at each position;
+  - `students/final.json` (the teacher's label on each test query) and
+    `students/development.json` (the students' figures on the teacher's held-back lines)
+    (design review, 28 December 2026);
   - `web/src/features/distil/distilFixture.json` and `distilRecorded.json`, reduced from the
-    above by the lab's code.
+    above by the lab's code;
+  - a few of the teacher's lines quoted as examples in documents and code comments (for
+    example "how to cook without electricity" in `distil/funnel.py`'s docstring and in this
+    design).
 
   The queries the teacher was asked about (the authored sets in `server/modellab/distil/`)
   were written for this repository, not by the teacher.
@@ -824,6 +836,14 @@ already designed above ("Licence" under the rules) and stays unbuilt.
    the blob's SHA-256) and that the lines are the model's writing, and a line in
    `THIRD-PARTY.md` (which does not mention them today)? **Recommended: yes**; it costs a
    paragraph and section 4(a) shows the licence's own habit of travelling with the work.
+   `THIRD-PARTY.md`'s "Text" section lists text in the repository and its licence, but every
+   entry there has a licence its source states for that text, which the teacher's lines do
+   not, so the line is not added without this decision. The line proposed for that section
+   (design review, 28 December 2026): "The distillation lesson's recorded run
+   (`server/tests/fixtures/distil/` and the files reduced from it) holds text written by the
+   local model `qwen3:1.7b` (Ollama digest `8f68893c…`), whose local licence text is the
+   Apache License 2.0 (blob `sha256:d18a5cc7…`, read 28 December 2026). That text says nothing
+   about what the model writes; terms published elsewhere were not read."
 3. Let the page name the licence ("Apache License 2.0, as Ollama's local copy reads") ahead
    of phase 2's card? **Recommended: no**, keep to the designed card, which shows the field
    as Ollama reports it and says nothing about what it permits.
