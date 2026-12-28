@@ -76,6 +76,21 @@ def test_predict_holds_the_answer_to_the_labels():
         assert answer.free_is_label == (answer.free in train.INITIALS)
 
 
+def test_predict_scores_with_dropout_off_and_leaves_the_mode_as_it_was():
+    """The chosen student has dropout 0.2: scored in training mode, its answers would change from call to call."""
+    model = train.make_model(train.settings("tiny", dropout=0.5), seed=2).train()
+    queries = [f"query number {n}" for n in range(40)]
+    first = train.predict(model, queries)
+    second = train.predict(model, queries)
+    assert [a.probabilities for a in first] == [a.probabilities for a in second]
+    assert model.training
+    with torch.no_grad():
+        idx, at = train.batch(queries)
+        model.eval()
+        held = torch.softmax(train.answer_logits(model, idx, at)[:, list(train.INITIAL_IDS)], dim=-1)
+    assert [a.probabilities["water"] for a in first] == pytest.approx(held[:, 0].tolist(), abs=1e-6)
+
+
 ROWS = [{"text": text, "label": label, "distribution": {label: 1.0}}
         for text, label in [("boil water", "water"), ("store water", "water"), ("tinned food", "food"),
                             ("cook food", "food"), ("torch batteries", "power"), ("power cut", "power")]]
