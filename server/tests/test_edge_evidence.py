@@ -98,3 +98,138 @@ def test_the_ollama_reference_if_present_is_labelled_and_local():
     assert _load(reference["load_before"]) and _load(reference["load_after"])
     assert reference["reply"]["model"] == reference["request"]["model"]
     assert re.fullmatch(r"[a-z0-9.\-]+:[a-z0-9.\-]+", reference["request"]["model"])
+
+
+# ---------------------------------------------------------------- review of phase 6 (28 December 2026)
+
+GUIDE = (REPO / "docs" / "real-world" / "edge-inference.md").read_text()
+
+
+def _section(heading: str) -> str:
+    start = GUIDE.index(heading)
+    return " ".join(GUIDE[start:GUIDE.index("\n## ", start + 1)].split())
+
+
+def _median(values):
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def _variant(entry, variant_id):
+    return next(variant for variant in entry["bench"]["variants"] if variant["id"] == variant_id)
+
+
+def _load_range(entry):
+    """As the screen works it out (`recordedEvidence.ts` `loadRange`): the bench's and every repetition's."""
+    values = [entry["load_before"][0], entry["load_after"][0]]
+    for variant in entry["bench"]["variants"]:
+        for row in (variant.get("timing") or {}).get("repetitions") or []:
+            values += [row["load_before"][0], row["load_after"][0]]
+    return min(values), max(values)
+
+
+def _short(value):
+    """1.2e-8, as the guide writes it (Python writes 1.2e-08)."""
+    mantissa, exponent = f"{value:.1e}".split("e")
+    return f"{mantissa}e{int(exponent)}"
+
+
+def _ms(value):
+    return f"{value:,.0f} ms" if value >= 100 else f"{value:.3g} ms"
+
+
+def test_the_guides_recorded_figures_are_the_evidences():
+    """Every figure in the guide's "Recorded on the owner's Mac" section, worked out again from
+    edgeEvidence.json (and the worked-out sizes from the lab's own code), so a remade record
+    or a changed figure cannot leave the guide behind."""
+    from modellab.edge import quality as quality_module
+    from modellab.model.gpt import GPTConfig
+
+    text = _section("## Recorded on the owner's Mac")
+    machine = EVIDENCE["machine"]
+    assert f"Python {machine['python']}, PyTorch {machine['torch']}" in text
+    assert f"{machine['cpu_count']} processor cores" in text
+    assert date.fromisoformat(EVIDENCE["recorded_on"]).strftime("%-d %B %Y") in text.split(" With ")[0]
+    cpu, mps = (next(entry for entry in EVIDENCE["benches"] if entry["device"] == device) for device in ("cpu", "mps"))
+    small = cpu["bench"]["runs"][0]
+    assert f"{small['parameters']:,} parameters, vocabulary {small['architecture']['vocab_size']} tokens" in text
+    assert {row["config"]["steps"] for row in EVIDENCE["training"]} == {500} and "trained for 500 updates" in text
+    settings = cpu["bench"]["settings"]
+    assert f"{settings['repetitions']} new processes and {settings['warm_replies']} warm replies a variant" in text
+    for entry, device in ((cpu, "CPU"), (mps, "MPS")):
+        low, high = _load_range(entry)
+        assert f"between {low} and {high} during the {device} bench" in text, device
+
+    # The table: file sizes, losses, agreement and the first difference of the greedy reply.
+    quality = cpu["bench"]["quality"][small["run_id"]]["variants"]
+    names = {"f32": "32-bit", "f16": "F16", "bf16": "BF16", "int8-storage": "8-bit storage",
+             "int4-storage": "4-bit storage", "int8-dynamic": "8-bit compute"}
+    for variant_id, name in names.items():
+        row = quality[variant_id]
+        reply = ("the reference" if variant_id == "f32" else "the same" if row.get("first_difference") is None
+                 else f"first differs at token {row['first_difference']} (from 0)")
+        agreement = f"{row['top_token_agreement']:.6g}"
+        expected = (f"| {name} | {_variant(cpu, variant_id)['file_bytes']:,} bytes | {row['held_back_loss']:.5f} | "
+                    f"{agreement} | {reply} |")
+        assert expected in text, expected
+
+    # The ladder and the later tokens of the 32-bit variant, on the CPU and on MPS.
+    for entry, figures in ((cpu, ("a median of {new} ({low} to {high} over 3 processes)", "{first} to build the model",
+                                  "{warm} for a warm first token", "a median of {rate} a second, from {rate_low} to "
+                                  "{rate_high} over the 15 warm replies")),
+                           (mps, ("the new process took a median of {new}", "building and the first token {first}",
+                                  "a warm first token {warm}", "a median of {rate} a second ({rate_low} to {rate_high} "
+                                  "over 15 replies)"))):
+        rows = _variant(entry, "f32")["timing"]["repetitions"]
+        warm = [reply for row in rows for reply in row["warm"]]
+        assert len(rows) == 3 and len(warm) == 15 and {reply["tokens"] for reply in warm} == {64}
+        news = [row["new_process_ms"] for row in rows]
+        rates = [reply["later_tokens_per_second"] for reply in warm]
+        values = {"new": _ms(_median(news)), "low": f"{min(news):,.0f}", "high": f"{max(news):,.0f}",
+                  "first": _ms(_median([row["model_built_ms"] + row["first_token_ms"] for row in rows])),
+                  "warm": _ms(_median([reply["first_token_ms"] for reply in warm])),
+                  "rate": f"{_median(rates):,.0f}", "rate_low": f"{min(rates):,.0f}", "rate_high": f"{max(rates):,.0f}"}
+        for figure in figures:
+            assert figure.format(**values) in text, (entry["device"], figure.format(**values))
+    assert "not timed on MPS" in text and "unavailable" in _variant(mps, "int8-dynamic")["timing"]
+    cpu_rates = {variant_id: _median([reply["later_tokens_per_second"] for row in _variant(cpu, variant_id)["timing"]
+                                      ["repetitions"] for reply in row["warm"]]) for variant_id in ("f32", "f16")}
+    assert cpu_rates["f16"] > cpu_rates["f32"] and "16-bit (F16) made more later tokens a second than 32-bit" in text
+
+    # The recorded check against the run's own validation loss.
+    check = cpu["bench"]["quality"][small["run_id"]]["recorded_check"]
+    assert f"by {_short(check['difference'])}" in text and f"({_short(check['tolerance'])})" in text
+    # The lab gives PyTorch half the cores (`config.py`); the record does not hold the run's threads.
+    assert f"trained at {machine['cpu_count'] // 2} threads" in text
+    assert f"({_short(quality_module.THREAD_TOLERANCE * check['recorded_validation_loss'])} at this loss)" in text
+    assert check["difference"] <= quality_module.THREAD_TOLERANCE * check["recorded_validation_loss"]
+
+    # The size comparison on shared windows.
+    shared = {row["run_id"]: row["shared_windows_loss"] for row in cpu["bench"]["size_comparison"]["runs"]}
+    tiny = next(row["run_id"] for row in EVIDENCE["training"] if row["preset"] == "tiny")
+    assert f"Tiny GPT's loss on the shared windows, {shared[tiny]:.5f}" in text
+    assert f"Small GPT's, {shared[small['run_id']]:.5f}" in text and shared[tiny] < shared[small["run_id"]]
+
+    # The Ollama reference: Ollama's own figures, with the load beside them.
+    ollama = EVIDENCE["ollama"]
+    metrics, details = ollama["reply"]["metrics"], ollama["reply"]["details"]
+    assert f"(load {ollama['load_before'][0]} before, {ollama['load_after'][0]} after)" in text
+    assert f"load time of {metrics['load_duration'] / 1e9:.3g} s" in text
+    assert f"{metrics['eval_count']} tokens in {metrics['eval_duration'] / 1e9:.3g} s" in text
+    assert f"`parameter_size` {details['parameter_size']}" in text and details["quantization_level"] in text
+    assert ollama["reply"]["loaded_before"] is False and "did not list it as loaded" in text
+    assert round(float(details["parameter_size"].rstrip("M")) * 1e6 / small["parameters"], -2) == 900
+    assert "not a speed comparison" in text
+
+    # The worked-out sizes earlier in the guide are the recorded Small GPT's, from the lab's own code.
+    architecture = {key: value for key, value in small["architecture"].items()}
+    config = GPTConfig(dropout=0.0, **architecture)
+    worked = " ".join(GUIDE[GUIDE.index("For a Small GPT (4 layers"):GUIDE.index("The run's own saved file")].split())
+    assert f"{small['parameters']:,} parameters" in worked and f"with the {config.vocab_size} tokens" in worked
+    for variant_id, rule in (("f32", "4 ×"), ("f16", "2 ×"), ("int8-storage", None), ("int4-storage", None)):
+        bytes_ = variants.worked_out_bytes(config, variant_id)
+        assert bytes_ == _variant(cpu, variant_id)["worked_out_bytes"], variant_id
+        assert f"| {bytes_:,} |" in worked, variant_id
+        if rule:
+            assert f"{rule} {small['parameters']:,}" in worked

@@ -838,7 +838,16 @@ networked session the owner allows; any that cannot be sourced is dropped.
      the same order, but only 1, 4 and 8 had been measured. `quality.exact_threads` now
      requires an exact match only at a measured count and otherwise allows four float32
      rounding steps of the loss, with that basis stated (aefba754). The record was remade
-     on the fixed code.
+     on the fixed code. **Review of phase 6 (28 December 2026):** four steps (9.5e-7 at
+     1.98) were about 80 times the one difference measured and let planted export faults
+     through (one MLP weight or one layer-norm bias set to 0 moved a Small GPT's loss by
+     4.5e-7 to 9.5e-7). Measured at 2 to 12 threads against 1 on a Tiny, a byte-pair Tiny
+     and a Small GPT: 31 of 33 exact, two differing by 1.19e-8 (one batch loss of 20 one
+     float32 step off). The bound at another thread count is now `THREAD_TOLERANCE`, 2^-23
+     of the loss (every batch one or two steps off in the same direction; 2.4e-7 at 1.98),
+     and `test_planted_export_faults_are_found_at_another_thread_count` plants faults the
+     check must find; what it still misses is in `quality.py`. The recorded example keeps
+     the bound its bench stated that day (9.5e-7), as the guide says.
    - **The recorded examples.** `web/src/features/edge/edgeEvidence.json` is built into the
      screen. With no bench of the person's own the first recorded example opens, labelled
      with the machine, the date, Python and PyTorch, and the load ("The machine was busy"
@@ -855,7 +864,14 @@ networked session the owner allows; any that cannot be sourced is dropped.
      column broke "Chosen run" mid-word at twice the size and is now shown only with two
      runs or more; the loopback row of a recorded bench no longer claims a loopback label;
      the flow's heading appeared twice. Figures and load are in the guide's "Recorded on
-     the owner's Mac" section.
+     the owner's Mac" section; `test_edge_evidence.py` works every one of them out again
+     from the record (review of phase 6). The guide's worked-out sizes are now the recorded
+     Small GPT's (vocabulary 57, 817,024 parameters: the character tokeniser made 57 tokens
+     of the sample on 28 December, not the 58 above), and the screen shows PyTorch's own
+     deprecation warning for the 8-bit compute variant beside the speed table.
+   - **Not recorded:** a Medium GPT (the acceptance list above names Tiny, Small and
+     Medium for the size comparison; the record has Tiny and Small only), and the
+     worked example followed on a person's own Small run.
 
 Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
 6. Phase 5 can be written without the network, with every outside claim kept off the page.

@@ -90,17 +90,18 @@ The bench makes up to six variants of the one saved step:
 | 4-bit storage | 4-bit codes, two a byte, with a scale and zero point a row | 32-bit floats |
 | 8-bit compute | PyTorch's packed 8-bit weights | 8-bit matrix products |
 
-For a Small GPT (4 layers, 128 wide, context 128) with a vocabulary of 58 tokens, the
-lab's own code (`worked_out_bytes` in
-[variants.py](../../server/modellab/edge/variants.py)) works out 817,152 parameters and
-these numbers of bytes. A saved file adds its header.
+For a Small GPT (4 layers, 128 wide, context 128) with the 57 tokens the character
+tokeniser made of the built-in sample on 28 December 2026, the lab's own code
+(`worked_out_bytes` in [variants.py](../../server/modellab/edge/variants.py)) works out
+817,024 parameters and these numbers of bytes. A saved file adds its header: the files
+of the Small GPT recorded below are these sizes plus a few thousand bytes.
 
 | Variant | Rule | Bytes of numbers, worked out |
 | ---: | --- | ---: |
-| 32-bit | 4 × 817,152 | 3,268,608 |
-| F16 or BF16 | 2 × 817,152 | 1,634,304 |
-| 8-bit storage | each matrix: rows × columns, plus 5 bytes a row; 1-D tensors at 4 bytes | 861,858 |
-| 4-bit storage | each matrix: rows × half the columns rounded up, plus 5 bytes a row; 1-D tensors at 4 bytes | 456,738 |
+| 32-bit | 4 × 817,024 | 3,268,096 |
+| F16 or BF16 | 2 × 817,024 | 1,634,048 |
+| 8-bit storage | each matrix: rows × columns, plus 5 bytes a row; 1-D tensors at 4 bytes | 861,725 |
+| 4-bit storage | each matrix: rows × half the columns rounded up, plus 5 bytes a row; 1-D tensors at 4 bytes | 456,669 |
 | 8-bit compute | PyTorch's own packed format | measured only |
 
 The run's own saved file is larger than the 32-bit variant when it is a
@@ -123,13 +124,15 @@ keeps the linear layers' weights in 8 bits and does those matrix products in 8 b
 quantisation. The bench measures both on the same model, so you can see whether fewer bits
 changed the speed on your processor rather than assume it.
 
-The 8-bit compute variant uses `torch.ao.quantization`, which PyTorch is moving elsewhere.
-Its documentation says: "please migrate to use torchao eager mode quantize_ API instead"
-and "We plan to delete torch.ao.quantization in 2.10 if there are no blockers, or in the
-earliest PyTorch version until all the blockers are cleared."
+The 8-bit compute variant uses `torch.ao.quantization`. PyTorch's Quantization page for
+version 2.16 (its own date: last updated 28 October 2026; read 28 December 2026) says of
+it: "please migrate to use torchao eager mode quantize_ API instead" and "We plan to
+delete torch.ao.quantization in 2.10 if there are no blockers, or in the earliest PyTorch
+version until all the blockers are cleared."
 ([PyTorch, Quantization](https://docs.pytorch.org/docs/2.16/quantization.html)). The lab's
-locked environment has PyTorch 2.15.0, where it is still present, and no `torchao`; the
-screen labels the variant deprecated. Where PyTorch has no engine for 8-bit matrix
+locked environment has PyTorch 2.15.0, where `torch.ao.quantization` is still present, and
+no `torchao`. The screen labels the variant deprecated and shows the warning PyTorch
+itself gave when the bench made it. Where PyTorch has no engine for 8-bit matrix
 products, the variant says so instead of a blank.
 
 ## Read the cold-start ladder
@@ -245,28 +248,40 @@ them out):
 | 8-bit compute | 946,139 bytes | 1.98512 | 0.97644 | the same |
 
 For the 32-bit variant on the CPU, a start from nothing was mostly the new process: a
-median of 2,448 ms for Python, PyTorch and the lab's code to import, against 136 ms to
-build the model and make the first token in it, and 1.17 ms for a warm first token. On
-MPS the new process took a median of 1,713 ms, building and the first token 546 ms, and a
-warm first token 18.5 ms, with 36 later tokens a second against 768 on the CPU: for a
-model this small the graphics processor was slower on this machine that morning. The
-8-bit compute variant was not timed on MPS, since PyTorch's dynamic 8-bit layers run on
-the CPU only.
+median of 2,448 ms (1,981 to 3,871 over 3 processes) from just before the process started
+to it saying it was ready, which is Python, PyTorch and the lab's code importing, against
+136 ms to build the model and make the first token in it, and 1.17 ms for a warm first
+token. The later tokens are the 63 after the first of each 64-token warm reply, timed on
+the process's own wall clock: a median of 768 a second, from 163 to 1,709 over the 15 warm
+replies. On MPS the new process took a median of 1,713 ms, building and the first token
+546 ms, a warm first token 18.5 ms, and the later tokens a median of 36 a second (23 to 86
+over 15 replies). For this 817,024-parameter model, at one CPU thread, on this busy
+machine that morning, the graphics processor was slower; one bench of one small model
+says nothing about larger models or a quiet machine. The 8-bit compute variant was not
+timed on MPS, since PyTorch's dynamic 8-bit layers run on the CPU only.
 
 The 32-bit held-back loss, 1.98411, differs from the run's own recorded validation loss
-by 1.2e-8. The run trained at 6 threads (the lab's default on this Mac) and the bench
-measures at 1, which adds the same numbers in another order; the screen states the bound
-it allows for that, four float32 rounding steps of the loss.
+by 1.2e-8. The run trained at 6 threads (the lab's default on this Mac, half its cores)
+and the bench measures at 1, which adds the same numbers in another order. The loss is the
+mean of 20 batch losses, each a 32-bit float: 1.2e-8 is two of them one rounding step
+apart. The bench that day allowed four rounding steps of the loss (9.5e-7), and the
+recorded example shows that bound. The lab now allows one or two rounding steps on every
+batch (2.4e-7 at this loss): about 20 times the largest difference measured between
+thread counts, and small enough to find a fault such as one weight of the model set to 0
+in an MLP layer. A smaller fault, such as one weight of an attention layer set to 0, can
+move the loss by less and would not be found.
 
 After 500 updates the Tiny GPT's loss on the shared windows, 1.86863, was lower than the
-Small GPT's, 1.97256: at these settings the larger model had not yet caught up, so a
-larger file did not buy a lower loss here. That is one pair of runs, not a rule.
+Small GPT's, 1.97256: after the same number of updates at these settings, the larger
+model's loss was higher, so a larger file did not buy a lower loss here. That is one pair of runs, not a rule.
 
 One reply from `qwen3:0.6b` in the local Ollama, timed the same morning (load 47.11
 before, 47.18 after), reported a load time of 1.67 s (Ollama did not list it as loaded
 before the reply), 64 tokens in 0.954 s, `parameter_size` 751.63M and
-`quantization_level` Q4_K_M. Those are Ollama's own figures for one reply, beside a GPT
-about 900 times smaller; there is no quality comparison.
+`quantization_level` Q4_K_M. Those are Ollama's own figures for one reply from another
+model, about 900 times the Small GPT's parameters, run by another program in another
+number format. They are not a speed comparison with the GPT's figures above, and there is
+no quality comparison.
 
 ## Sources
 

@@ -75,7 +75,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   after. It measures no network: a round trip the person types is kept in the browser tab
   and added to the measured times. One reply in the local Ollama can be timed for
   reference, only when pressed, and is not saved. A bench is deleted from the screen or
-  Storage ([running a model close to the person](real-world/edge-inference.md)).
+  Storage. With no bench of the person's own, the screen opens benches recorded on the
+  owner's Mac on 28 December 2026 under a load average of 45 to 65, labelled as such
+  ([running a model close to the person](real-world/edge-inference.md)).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
   With the lab's own GPT, two defaults adjust themselves and say so. A reply budget left
