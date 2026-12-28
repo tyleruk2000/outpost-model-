@@ -53,6 +53,16 @@ export function spreadWords(value: Spread | null): string {
   return `median ${ms(value.median)} (${ms(value.min).replace(" ms", "")} to ${ms(value.max)})`;
 }
 
+/** Any spread in words with its own formatter: "median 1,946 tokens a second (1,800 to 2,010)", or one value with its count. */
+export function spreadOf(value: Spread | null, format: (value: number) => string): string {
+  if (!value) return "not measured";
+  if (value.count === 1) return `${format(value.median)} (one repetition)`;
+  return `median ${format(value.median)} (${format(value.min)} to ${format(value.max)})`;
+}
+
+/** Tokens a second, to three significant figures: "1,950 tokens a second". */
+export const perSecond = (value: number) => `${formatNumber(value, { significant: 3 })} tokens a second`;
+
 /** A ratio of two medians: "1.68 times". */
 export function ratio(value: number): string {
   return `${formatNumber(value, { digits: 2 })} times`;

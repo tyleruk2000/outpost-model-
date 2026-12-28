@@ -5,10 +5,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { formatBytes } from "../../components/format";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
-import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
+import { expectGlossaryAtFirstUseSoon, undefinedAtFirstUse } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import fixture from "./inferenceFixture.json";
 import { InsideAReplyScreen } from "./InsideAReplyScreen";
+import { nats, percent, probability } from "./samplingMath";
 
 // Every reply is the server's own (server/tests/test_inference_fixture.py), made on tiny GPTs
 // trained in the tests: none of its numbers is about a real model.
@@ -51,7 +52,7 @@ it("says what to do with no saved GPT, and every Measure waits for one", async (
   expect(await screen.findByText("No saved GPT yet", {}, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Train a GPT" })).toHaveAttribute("href", "/train/lesson");
   expect(screen.getByRole("button", { name: "Measure section 2" })).toBeDisabled();
-  expect(screen.getAllByText("Choose a saved GPT first.").length).toBe(3);
+  expect(screen.getAllByText("Choose a saved GPT first.").length).toBe(7);
 });
 
 it("shows the server's words with a retry when the setup cannot be read", async () => {
@@ -73,7 +74,7 @@ it("says plainly, per section, when there is no measurement yet, and draws secti
 it("opens without running the model: only the setup, records, vocabulary and plans are read", async () => {
   const net = mount();
   await screen.findByText(/^2 layers, 2 heads, 64 wide, context 64, a vocabulary of 57 tokens/, {}, { timeout: 5000 });
-  await waitFor(() => expect(sent(net).filter(call => call === "POST /api/inference/plan").length).toBe(3));
+  await waitFor(() => expect(sent(net).filter(call => call === "POST /api/inference/plan").length).toBe(6));
   expect(sent(net).filter(call => call.startsWith("POST ") && call !== "POST /api/inference/plan")).toEqual([]);
   // The plan before a run: what it will cost and its limit, in the server's numbers.
   expect(screen.getAllByText(/is stopped, and nothing kept, if its measuring passes/)[0]).toHaveTextContent("71 s");
@@ -230,7 +231,7 @@ it("starts nothing from a stale plan: a changed choice waits for its own plan be
   const user = userEvent.setup();
   let release: (() => void) | null = null;
   let plans = 0;
-  const net = mount({ "POST /api/inference/plan": () => (++plans <= 3 ? { body: fixture.plan }
+  const net = mount({ "POST /api/inference/plan": () => (++plans <= 6 ? { body: fixture.plan }
     : new Promise(resolve => { release = () => resolve({ body: { ...fixture.plan, settings: { ...fixture.plan.settings, seed: 7 } } }); })) });
   const three = section("3. Every step of one reply, both ways");
   const measure = await within(three).findByRole("button", { name: "Measure section 3" }, { timeout: 5000 });
@@ -297,7 +298,7 @@ it("asks before opening a private run's records, and sends the confirmation once
   const setup = { ...fixture.setup, runs: fixture.setup.runs.map(run => run.run_id === RUN ? { ...run, private: true } : run) };
   const net = mount({ "/api/inference/setup": { body: setup },
     ...Object.fromEntries(Object.values(fixture.records).map(record => [`/api/inference/records/${record.id}?confirm_private=true`, { body: record }])) });
-  expect((await screen.findAllByText("Confirm the private run above to open its saved measurements.", {}, { timeout: 5000 })).length).toBe(3);
+  expect((await screen.findAllByText("Confirm the private run above to open its saved measurements.", {}, { timeout: 5000 })).length).toBe(5);
   expect(within(section("3. Every step of one reply, both ways")).getByRole("button", { name: "Measure section 3" })).toBeDisabled();
   await user.click(screen.getByRole("checkbox", { name: "Use this run’s private data here" }));
   await waitFor(() => expect(sent(net)).toContain(`GET /api/inference/records/${fixture.records["3"].id}?confirm_private=true`));
@@ -321,4 +322,230 @@ it("says a run's held-back text is gone when its tokens are asked for", async ()
   const five = section("5. Change one token of the prompt");
   await user.click(await within(five).findByRole("button", { name: "Read the prompt’s tokens" }, { timeout: 5000 }));
   expect(await within(five).findByText(refused.error.message)).toBeInTheDocument();
+});
+
+// Sections 6 to 9 (phase 6).
+
+const BPE = fixture.runs.bpe;
+const BPE_STEP = fixture.records["9"].run.step;
+function mountBpe(routes: Replies = {}) {
+  return mount({
+    [`/api/inference/records?run_id=${BPE}&step=${BPE_STEP}`]: { body: fixture.record_list.filter(entry => entry.run_id === BPE) },
+    [`/api/runs/${BPE}/vocab?step=${BPE_STEP}`]: { body: [] },
+    ...routes,
+  }, `/inference?run=${BPE}`);
+}
+
+it("compares batched and alone in section 6 by the gap and the tokens, with no ratio from one repetition, and draws the batch's path", async () => {
+  mount();
+  const six = section("6. Several prompts at once");
+  expect(await within(six).findByText(/^Batch of 4: Every reply written alone drew the same greedy token/, {}, { timeout: 5000 })).toHaveTextContent("where the largest score was");
+  expect(within(six).getByText(/kept fewer than 3 repetitions of each batch size, so each repetition is drawn as a dot/)).toBeInTheDocument();
+  expect(within(six).getByText(/^Batch of 2: not compared: one kept repetition each way/)).toBeInTheDocument();
+  expect(within(six).getByText(/^Batch of 1: one prompt, so nothing is batched or padded, but the two ways run different code .*: not compared: one kept repetition/)).toBeInTheDocument();
+  expect(within(six).getByText(/ Measured on the CPU at 1 thread, PyTorch/)).toHaveTextContent("1 kept repetition of each way, after one warm-up");
+  // The flow: padding on the left, per-row positions and the key mask, each with the record's own count.
+  expect(within(six).getAllByText("Pad the prompts on the left to the longest").length).toBeGreaterThan(0);
+  expect(within(six).getAllByText("Hide every pad key from every query: the key mask").length).toBeGreaterThan(0);
+  const bars = within(six).getByRole("list", { name: "Work no reply reads, batch of 4" });
+  expect(bars).toHaveTextContent("37.5%");
+  expect(within(six).getByText(/ends each reply after its own number of tokens/)).toBeInTheDocument();
+  expect(document.body.textContent?.toLowerCase()).not.toContain("identical");
+});
+
+it("redraws section 6's flow and padding for the batch size chosen", async () => {
+  const user = userEvent.setup();
+  mount();
+  const six = section("6. Several prompts at once");
+  await user.selectOptions(await within(six).findByRole("combobox", { name: "Batch drawn" }, { timeout: 5000 }), "1");
+  expect(within(six).getByRole("list", { name: "Work no reply reads, batch of 1" })).toHaveTextContent("Pad positions in the prefill0%");
+});
+
+it("sends section 6's batch sizes and lengths as chosen, and re-plans when a choice changes", async () => {
+  const user = userEvent.setup();
+  const net = mount({ "POST /api/inference/jobs": { body: { job_id: "job6" } }, "/api/inference/jobs/job6": { body: fixture.job_stages.measuring } });
+  const six = section("6. Several prompts at once");
+  const measure = await within(six).findByRole("button", { name: "Measure section 6" }, { timeout: 5000 });
+  await waitFor(() => expect(measure).toBeEnabled());
+  await user.click(within(six).getByRole("checkbox", { name: "16" }));
+  await user.click(within(six).getByRole("checkbox", { name: "Uneven reply lengths" }));
+  expect(measure).toBeDisabled();
+  await waitFor(() => expect(measure).toBeEnabled(), { timeout: 3000 });
+  await user.click(measure);
+  const started = net.mock.calls.find(([input, init]) => String(input).endsWith("/api/inference/jobs") && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body))).toMatchObject({ section: 6, settings: { batch_sizes: [1, 2, 4, 8], uneven_prompts: false, uneven_replies: true } });
+  expect(within(section("8. A whole reply, many seeds")).getByText("Section 6 is being measured; one section runs at a time.")).toBeInTheDocument();
+});
+
+it("says a timed-out section 6 could not tell whether the machine was busy, in the server's words", async () => {
+  const user = userEvent.setup();
+  mount({ "POST /api/inference/jobs": { body: { job_id: "job7" } }, "/api/inference/jobs/job7": { body: fixture.job_timed_out.load_unknown } });
+  const six = section("6. Several prompts at once");
+  const measure = await within(six).findByRole("button", { name: "Measure section 6" }, { timeout: 5000 });
+  await waitFor(() => expect(measure).toBeEnabled());
+  await user.click(measure);
+  expect(await within(six).findByText(fixture.job_timed_out.load_unknown.error.message)).toBeInTheDocument();
+  expect(within(six).getByText(/^Section 6 did not finish; nothing was kept/)).toHaveFocus();
+});
+
+it("reads one distribution only when asked and shows the server's numbers for the three default settings, step by step", async () => {
+  const user = userEvent.setup();
+  const net = mount({ "POST /api/inference/distribution": { body: fixture.distribution } });
+  const seven = section("7. One distribution, three ways");
+  expect(await within(seven).findByText(/^Nothing read yet/, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(sent(net)).not.toContain("POST /api/inference/distribution");
+  const readButton = () => within(seven).getByRole("button", { name: "Read the next-token scores" });
+  await waitFor(() => expect(readButton()).toBeEnabled(), { timeout: 5000 });
+  await user.click(readButton());
+  const compared = await within(seven).findByRole("table", { name: /^The same scores under three settings/ });
+  const rows = within(compared).getAllByRole("row").slice(1);
+  fixture.sampling_reference.columns.forEach((column, index) => {
+    expect(rows[index]).toHaveTextContent(`${column.tokens_left} of ${fixture.distribution.vocab_size}`);
+    expect(rows[index]).toHaveTextContent(probability(column.top_probability));
+    expect(rows[index]).toHaveTextContent(nats(column.entropy));
+    expect(rows[index]).toHaveTextContent(percent(column.mass_cut));
+  });
+  // Setting B, step by step: top-k off, then the temperature, then top-p's cut.
+  await user.click(within(seven).getByRole("button", { name: "Setting B" }));
+  const steps = within(within(seven).getByRole("region", { name: "Setting B, step by step" })).getByRole("table");
+  expect(within(steps).getByRole("row", { name: /^3\. Top-p/ })).toHaveTextContent(String(fixture.sampling_reference.columns[1]!.tokens_left));
+  expect(within(seven).getByRole("list", { name: "Setting B: the 30 likeliest tokens" })).toBeInTheDocument();
+  expectEveryControlExplained();
+});
+
+it("works section 7 out again when a setting changes, and says why a setting cannot be used", async () => {
+  const user = userEvent.setup();
+  mount({ "POST /api/inference/distribution": { body: fixture.distribution } });
+  const seven = section("7. One distribution, three ways");
+  // The section is drawn afresh once the run's step is known, so the button is found again each time.
+  const readButton = () => within(seven).getByRole("button", { name: "Read the next-token scores" });
+  await waitFor(() => expect(readButton()).toBeEnabled(), { timeout: 5000 });
+  await user.click(readButton());
+  const topK = await within(seven).findByRole("spinbutton", { name: "Top-k" });
+  await user.type(topK, "1");
+  const compared = within(seven).getByRole("table", { name: /^The same scores under three settings/ });
+  expect(within(compared).getAllByRole("row")[1]).toHaveTextContent(`1 of ${fixture.distribution.vocab_size}`);
+  const topP = within(seven).getByRole("spinbutton", { name: "Top-p" });
+  await user.clear(topP);
+  await user.type(topP, "0");
+  expect(within(seven).getByRole("alert")).toHaveTextContent("Top-p must be above 0 and at most 1.");
+});
+
+it("shows section 7's refusal in the server's words", async () => {
+  const user = userEvent.setup();
+  const refused = fixture.distribution_refused.no_held_back;
+  mount({ "POST /api/inference/distribution": { status: refused.status, body: { error: refused.error } } });
+  const seven = section("7. One distribution, three ways");
+  // The section is drawn afresh once the run's step is known, so the button is found again each time.
+  const readButton = () => within(seven).getByRole("button", { name: "Read the next-token scores" });
+  await waitFor(() => expect(readButton()).toBeEnabled(), { timeout: 5000 });
+  await user.click(readButton());
+  expect(await within(seven).findByText(refused.error.message)).toBeInTheDocument();
+  expect(within(seven).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+it("shows section 8's measures with their definitions, and the replies with their seeds", async () => {
+  mount();
+  const eight = section("8. A whole reply, many seeds");
+  const table = await within(eight).findByRole("table", { name: /^Each setting’s measures/ }, { timeout: 5000 });
+  const record = fixture.records["8"].result;
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent(`${record.by_setting[0]!.summary.distinct_replies} of ${record.seeds}`);
+  expect(within(table).getAllByRole("row")[1]).toHaveTextContent("never (greedy ignores the seed)");
+  expect(within(eight).getByText(/the different pairs of neighbouring tokens over all the replies’ pairs/)).toBeInTheDocument();
+  expect(within(eight).getByText(/These are tokens, not words, so the number depends on the/)).toBeInTheDocument();
+  expect(within(eight).getByRole("list", { name: "Mean surprise of each setting, median" })).toBeInTheDocument();
+  const replies = within(eight).getByRole("table", { name: /^The first four replies of each setting/ });
+  expect(within(replies).getAllByRole("row").length).toBe(1 + record.by_setting.length * Math.min(4, record.seeds));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(undefinedAtFirstUse()).toEqual([]);
+});
+
+it("draws each reply as a dot and compares nothing in section 8 with fewer than 3 seeds", async () => {
+  const two = structuredClone(fixture.records["8"]);
+  two.result.seeds = 2;
+  for (const entry of two.result.by_setting) entry.replies = entry.replies.slice(0, 2);
+  mount({ [`/api/inference/records/${two.id}`]: { body: two } });
+  const eight = section("8. A whole reply, many seeds");
+  expect(await within(eight).findByText(/fewer than 3 seeds, so each reply is drawn as a dot, with no median, no range and no comparison/, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(within(eight).getByRole("heading", { name: "Mean surprise, each reply" })).toBeInTheDocument();
+  expect(within(eight).queryByRole("list", { name: "Mean surprise of each setting, median" })).toBeNull();
+});
+
+it("sends section 8's settings as typed, leaving out a row not in use", async () => {
+  const user = userEvent.setup();
+  const net = mount({ "POST /api/inference/jobs": { body: { job_id: "job8" } }, "/api/inference/jobs/job8": { body: fixture.job_stages.measuring } });
+  const eight = section("8. A whole reply, many seeds");
+  const measure = await within(eight).findByRole("button", { name: "Measure section 8" }, { timeout: 5000 });
+  await user.click(within(eight).getAllByRole("checkbox", { name: "Use this setting" })[3]!);
+  await user.type(within(eight).getByRole("spinbutton", { name: "Seeds" }), "4");
+  await waitFor(() => expect(measure).toBeEnabled(), { timeout: 3000 });
+  await user.click(measure);
+  const started = net.mock.calls.find(([input, init]) => String(input).endsWith("/api/inference/jobs") && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body)).settings).toEqual({ seeds: 4, settings: [
+    { temperature: 0, top_k: null, top_p: 1 }, { temperature: 0.7, top_k: null, top_p: 1 }, { temperature: 1, top_k: null, top_p: 1 }] });
+});
+
+it("counts section 9's replies nested, valid for the lesson's grammar, shaped and right, and shows a valid reply that is not correct", async () => {
+  mountBpe();
+  const nine = section("9. Forcing output to a grammar");
+  expect(await within(nine).findByText(/^Valid is not correct\. Reply 1, forced/, {}, { timeout: 5000 })).toBeInTheDocument();
+  const tally = fixture.records["9"].result.tally;
+  const forced = within(nine).getByRole("heading", { name: "Forced" }).parentElement!;
+  expect(forced).toHaveTextContent(`Valid for this lesson’s grammar: ${tally.forced.valid} of ${tally.replies}`);
+  expect(forced).toHaveTextContent(`and right: ${tally.forced.right} of ${tally.replies}`);
+  // Nested: right inside shaped inside valid.
+  const right = within(forced).getByText(/^and right/);
+  expect(right.closest("ul")!.closest("li")).toHaveTextContent(/^and shaped/);
+  expect(document.body.textContent).not.toMatch(/valid JSON/i);
+  expect(within(nine).getByText(/needs at least 20 tokens/)).toBeInTheDocument();
+  expect(within(nine).getByText(/Every shape writes ASCII only/)).toHaveTextContent("one space after a colon or a comma");
+});
+
+it("steps through one forced reply: the allowed set, the budget rule's removals, wanted against allowed", async () => {
+  const user = userEvent.setup();
+  mountBpe();
+  const nine = section("9. Forcing output to a grammar");
+  const field = await within(nine).findByRole("spinbutton", { name: "Step of the reply" }, { timeout: 5000 });
+  expect(within(nine).getByText(/^Step 0: writing the fixed text/)).toHaveTextContent("(forced: only one)");
+  expect(within(nine).getByRole("heading", { name: /^What the model wanted: its five likeliest, temperature 1, no cuts/ })).toBeInTheDocument();
+  expect(within(nine).getByRole("heading", { name: /^What it was allowed: the five likeliest after the mask and the settings/ })).toBeInTheDocument();
+  await user.clear(field);
+  await user.type(field, "19");
+  expect(within(nine).getByText(/^Step 19: /)).toHaveTextContent("the budget rule took away 137 more");
+  await user.click(within(nine).getByRole("button", { name: "Next" }));
+  expect(field).toHaveValue(20);
+  const steps = within(nine).getByRole("table", { name: /^Every step of forced reply 1/ });
+  expect(within(steps).getAllByRole("row").length).toBe(fixture.records["9"].result.replies[0]!.forced.steps.length + 1);
+  expectEveryControlExplained();
+});
+
+it("says plainly when the vocabulary cannot write the shape, in the server's words", async () => {
+  const stuck = structuredClone(fixture.records["9"]) as unknown as { id: string; result: Record<string, unknown> };
+  stuck.result.feasibility = { feasible: false, fewest_tokens: null, stuck_after: null, missing: "{", message: "No token of this vocabulary begins with `{`, so no reply from this model can be JSON." };
+  stuck.result.replies = [];
+  stuck.result.tally = null;
+  mountBpe({ [`/api/inference/records/${stuck.id}`]: { body: stuck } });
+  const nine = section("9. Forcing output to a grammar");
+  expect(await within(nine).findByText(/^This vocabulary cannot write the shape in these tokens, so nothing was written: No token of this vocabulary begins with/, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(within(nine).queryByRole("heading", { name: "Free and forced, counted" })).toBeNull();
+});
+
+it("sends section 9's own keys only with a shape of your own", async () => {
+  const user = userEvent.setup();
+  const net = mountBpe({ "POST /api/inference/jobs": { body: { job_id: "job9" } }, "/api/inference/jobs/job9": { body: fixture.job_stages.measuring } });
+  const nine = section("9. Forcing output to a grammar");
+  const measure = await within(nine).findByRole("button", { name: "Measure section 9" }, { timeout: 5000 });
+  await user.selectOptions(within(nine).getByRole("combobox", { name: "Shape" }), "fields");
+  await user.type(within(nine).getAllByRole("textbox", { name: "Key" })[0]!, "ok");
+  await user.selectOptions(within(nine).getAllByRole("combobox", { name: "Kind" })[0]!, "true or false");
+  await waitFor(() => expect(measure).toBeEnabled(), { timeout: 3000 });
+  await user.click(measure);
+  const started = net.mock.calls.find(([input, init]) => String(input).endsWith("/api/inference/jobs") && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body)).settings).toEqual({ shape: "fields", fields: [{ key: "ok", kind: "true or false" }] });
+});
+
+it("leaves out the closing caption that said sections 6 to 9 were still to come", async () => {
+  mount();
+  await screen.findByText(/^2 layers, 2 heads, 64 wide/, {}, { timeout: 5000 });
+  expect(document.body.textContent).not.toMatch(/still to be built/);
 });

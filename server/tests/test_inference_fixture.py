@@ -13,7 +13,9 @@ figure in it is about a real model. Nothing is sent to Ollama.
 `samplingMath.ts`): for the distribution's logits, read as float64, the server's own
 `sampling_lab.distribution` and `sampling_lab.apply` under the design's three default
 columns, and the same for a small hand-written row with tied scores, on the documented
-tie order (probability, then score, then id).
+tie order (probability, then score, then id); and `random`, seeded random rows under random
+settings (review of phase 6), leaving out only rows where top-k cuts through equal scores,
+whose order `torch.topk` does not define.
 
 Without `MODELLAB_WRITE_INFERENCE_FIXTURE=1` everything is made again and compared with
 the saved file: the same facts (states, sections, settings, counts) and the same field
@@ -25,7 +27,9 @@ written:
 """
 
 import json
+import math
 import os
+import random
 import socket
 import sys
 import threading
@@ -102,6 +106,46 @@ def reference(logits: list[float], settings) -> list[dict]:
              "probabilities": sampling_lab.apply(row, t, k, p).tolist()} for t, k, p in settings]
 
 
+def random_reference() -> list[dict]:
+    """Seeded random rows (as float32 numbers, as the route sends them), each under one
+    random setting, with the server's arithmetic: greedy and near-greedy temperatures, top-k
+    of 1 to past the vocabulary, top-p from 1e-9 to 1, and rows with equal scores. A row
+    where top-k would cut through equal scores is skipped: which of them `torch.topk` keeps
+    is not defined, so no browser can be held to it."""
+    rng = random.Random(2026)
+    cases: list[dict] = []
+    while len(cases) < 160:
+        V = rng.choice((1, 2, 3, 5, 8, 20, 40))
+        kind = rng.choice(("normal", "peaked", "flat", "ties"))
+        if kind == "ties":
+            values = [float(rng.randint(-2, 2)) for _ in range(V)]
+        else:
+            values = [rng.gauss(0, {"normal": 2.0, "peaked": 8.0, "flat": 0.05}[kind]) for _ in range(V)]
+        logits = torch.tensor(values, dtype=torch.float32).tolist()
+        temperature = rng.choice((0.0, 1e-5, 1e-4, 0.05, 0.3, 0.7, 1.0, 1.5, 2.0))
+        top_k = rng.choice((None, None, 1, 2, 3, 5, 20, V, V + 5))
+        top_p = rng.choice((1.0, 1.0, 0.9, 0.75, 0.5, 0.25, 0.01, 1e-9, 0.999))
+        ordered = sorted(logits, reverse=True)
+        if top_k is not None and top_k < V and ordered[top_k - 1] == ordered[top_k]:
+            continue
+        cases.append({"logits": logits, **reference(logits, [(temperature, top_k, top_p)])[0]})
+    return cases
+
+
+def same_reference(saved: list[dict], made: list[dict]) -> bool:
+    """The same cut sets and settings exactly, every number within 1e-12 (another
+    platform's float64 `exp` may differ in its last bit)."""
+    def close(a, b):
+        if isinstance(a, float) or isinstance(b, float):
+            return math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-15)
+        if isinstance(a, list):
+            return isinstance(b, list) and len(a) == len(b) and all(close(x, y) for x, y in zip(a, b))
+        if isinstance(a, dict):
+            return isinstance(b, dict) and a.keys() == b.keys() and all(close(a[key], b[key]) for key in a)
+        return a == b
+    return close(saved, made)
+
+
 def _make(lab, runs: dict, monkeypatch) -> dict:
     client = lab.client
     out = {"about": ABOUT, "real_model": False, "runs": {kind: run["id"] for kind, run in runs.items()}}
@@ -109,7 +153,8 @@ def _make(lab, runs: dict, monkeypatch) -> dict:
     out["plan"] = client.post("/api/inference/plan", json={"section": 3, "run_id": runs["char"]["id"]}).json()
     out["distribution"] = client.post("/api/inference/distribution", json={"run_id": runs["char"]["id"]}).json()
     out["sampling_reference"] = {"columns": reference(out["distribution"]["logits"], COLUMNS),
-                                 "ties": {"logits": TIES, "settings": reference(TIES, TIE_SETTINGS)}}
+                                 "ties": {"logits": TIES, "settings": reference(TIES, TIE_SETTINGS)},
+                                 "random": random_reference()}
     out["records"] = {}
     for section, kind, settings in SECTIONS:
         started = client.post("/api/inference/jobs", json={"section": section, "run_id": runs[kind]["id"],
@@ -352,3 +397,4 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, t
     # The sampling reference is the server's arithmetic on the saved logits, exactly.
     assert saved["sampling_reference"]["columns"] == reference(saved["distribution"]["logits"], COLUMNS)
     assert saved["sampling_reference"]["ties"]["settings"] == reference(TIES, TIE_SETTINGS)
+    assert same_reference(saved["sampling_reference"]["random"], random_reference())
