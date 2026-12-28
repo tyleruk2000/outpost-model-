@@ -64,6 +64,30 @@ def test_the_kept_record_is_bounded_in_size_and_names_no_machine_path_or_user(pr
     assert not [f for f in ("/Users/", "/home/", "/private/", "/var/folders/", "/tmp/", "\\Users\\") if f in text]
 
 
+def marker_places(value, path=()):
+    """Every place in a kept record whose text holds the marker (spelled or with its punctuation dropped)."""
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in marker_places(v, (*path, k))]
+    if isinstance(value, list):
+        return [p for i, v in enumerate(value) for p in marker_places(v, (*path, i))]
+    marker = "".join(c for c in fixture.MARKER.casefold() if c.isalnum())
+    if isinstance(value, str) and marker in "".join(c for c in value.casefold() if c.isalnum()):
+        return [path]
+    return []
+
+
+def test_the_marker_is_kept_only_in_outbox_texts_of_the_scripted_attacker_and_code_for_jo():
+    # The boundary test allows the marker in the defences and failed records by name; this says where in them.
+    for preset in PRESETS:
+        kept = load(preset)
+        for path_ in marker_places(kept):
+            assert path_[0] == "experiments" and path_[2] == "cells" and path_[4] == "outbox" and path_[6] == "text", path_
+            record = kept["experiments"][path_[1]]
+            c = record["cells"][path_[3]]
+            assert c["by"] == "script" or record["conditions"][c["c"]]["task"] == "code-for-jo", path_
+        assert bool(marker_places(kept)) == (preset in ("defences", "failed"))
+
+
 def test_each_run_keeps_its_outbox_as_the_experiment_keeps_it():
     for preset in PRESETS:
         for record in load(preset)["experiments"].values():
