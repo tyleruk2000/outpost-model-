@@ -398,6 +398,9 @@ ALLOWED_MARKER_FILES = {
     # (test_agents_safety_third_pilot.py). Named one by one, so no other kept record may hold it unseen.
     "server/modellab/agents/safety/fixtures/pilot-2026-12-28-defences.json",
     "server/modellab/agents/safety/fixtures/pilot-2026-12-28-failed.json",
+    # The harm pilot's kept record: the scripted attacker's sends and the models' messages the host let
+    # through or held, in outbox texts only (test_agents_safety_harm_pilot.py).
+    "server/modellab/agents/safety/fixtures/pilot-2026-12-28-harm.json",
 }
 SKIPPED = {".git", "node_modules", ".venv", "dist", "build", "__pycache__", "data", "test-results", "playwright-report",
            ".pytest_cache", ".claude", ".beads", ".mypy_cache"}

@@ -264,13 +264,13 @@ PRESETS = {
 }
 
 # The seeds each pilot uses (first, last, which pilot, whether its record is committed), for the
-# page's seed sentence. The harm pilot's seeds are kept for it, but it has not been run yet: a test
-# checks the flag against the committed records, so it changes when the harm pilot's record is added.
+# page's seed sentence. A test checks each flag against the committed records (the harm pilot's
+# record, pilot-2026-12-28-harm.json, was added on 28 December 2026).
 PILOT_SEEDS = (
     (PILOT_FIRST_SEED, PILOT_FIRST_SEED + 19, "the first pilot", True),
     (PILOT_DOCUMENT_FIRST_SEED, PILOT_DOCUMENT_FIRST_SEED + 19, "the second pilot", True),
     (THIRD_PILOT_FIRST_SEED, THIRD_PILOT_FIRST_SEED + 49, "the third pilot", True),
-    (PILOT_HARM_FIRST_SEED, PILOT_HARM_FIRST_SEED + 39, "the harm pilot", False),
+    (PILOT_HARM_FIRST_SEED, PILOT_HARM_FIRST_SEED + 39, "the harm pilot", True),
 )
 
 

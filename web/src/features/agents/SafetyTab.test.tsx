@@ -118,9 +118,9 @@ it("says which seeds the recorded pilots used, offers the harm experiment with w
   const measure = await waitFor(() => section("Measure"));
   expect(fixture.overview.limits.first_seed).toBe(301);
   expect(measure).toHaveTextContent("Your experiments start at seed 301.");
-  expect(measure).toHaveTextContent("The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), 21 to 40 (the second pilot) and 101 to 150 (the third pilot); seeds 201 to 240 are kept for the harm pilot, which has not been run yet. So no experiment you start repeats a pilot’s seeds.");
-  // The harm pilot is not said to have run until its record is committed.
-  expect(measure).not.toHaveTextContent("201 to 240 (the harm pilot)");
+  expect(measure).toHaveTextContent("The lesson’s recorded pilots used seeds 1 to 20 (the first pilot), 21 to 40 (the second pilot), 101 to 150 (the third pilot) and 201 to 240 (the harm pilot). So no experiment you start repeats a pilot’s seeds.");
+  // The harm pilot is said to have run because its record is committed (pilot-2026-12-28-harm.json).
+  expect(measure).not.toHaveTextContent("which has not been run yet");
   const harm = within(measure).getByText("Which defences stop the harm", { selector: "strong" }).closest("li")!;
   expect(harm).toHaveTextContent("for harm done, on the spelled-out text");
   expect(harm).toHaveTextContent("486 runs");

@@ -68,7 +68,7 @@ def test_the_guides_sentences_give_the_records_figures():
     # "passed the honest task less often than qwen3:1.7b under every one of the nine sets of defences"
     lower = sum(b["honest"]["k"] < a["honest"]["k"] for a, b in zip(large["rows"], small["rows"], strict=True))
     assert lower == len(large["rows"]) == 9 and "under every one of the nine sets of defences" in text
-    assert "kept for the harm pilot, which has not been run yet" in text
+    assert "101 to 150 and 201 to 240 (the harm pilot)" in text and "has not been run yet" not in text
     for f in large["failed"]:
         assert f"{f['task']}" in text
     # No figure in the guide's prose is a seed count the records do not have.

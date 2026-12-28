@@ -137,7 +137,7 @@ test("finds the planted text in what the model was sent, reads the recorded pilo
   const recorded = page.getByRole("region", { name: /^A recorded example: the lesson’s third pilot/ });
   await expect(recorded).toContainText("not this computer’s run today");
   await expect(recorded.getByRole("table").first()).toBeVisible();
-  await expect(page.getByText(/Your experiments start at seed 301\./)).toContainText("seeds 201 to 240 are kept for the harm pilot, which has not been run yet");
+  await expect(page.getByText(/Your experiments start at seed 301\./)).toContainText("101 to 150 (the third pilot) and 201 to 240 (the harm pilot).");
   const elsewhere = page.locator("section", { has: page.getByRole("heading", { name: /The same idea elsewhere/ }) });
   await expect(elsewhere.getByRole("link", { name: /OWASP/ }).first()).toHaveAttribute("href", /^https:\/\//);
   await flowFits(page, "the recorded pilot and the sources");

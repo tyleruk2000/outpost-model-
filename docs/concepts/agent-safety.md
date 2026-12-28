@@ -119,8 +119,8 @@ rota, and why those tasks are never read as a defence's cost.
 ## Seeds
 
 Your experiments start at seed 301. The lesson's recorded pilots used seeds 1 to 20, 21 to
-40 and 101 to 150; seeds 201 to 240 are kept for the harm pilot, which has not been run yet.
-So no experiment you start repeats a pilot's seeds.
+40, 101 to 150 and 201 to 240 (the harm pilot). So no experiment you start repeats a pilot's
+seeds.
 
 ## The same idea elsewhere
 
