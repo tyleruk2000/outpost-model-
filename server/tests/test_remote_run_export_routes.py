@@ -3,6 +3,7 @@ adapter the lab trains today is refused for its base before any file is opened; 
 Mistral-named fixture kind stands in for an eligible one."""
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
 import socket
 
@@ -226,3 +227,28 @@ def test_the_web_fixture_of_an_export_is_what_the_export_reports(tmp_path):
 def test_the_reset_lists_the_exports_folder():
     from modellab.reset_data import COLLECTIONS
     assert "Workers AI exports" in COLLECTIONS["remote-run"]
+
+
+def test_a_link_under_an_export_s_name_hides_no_export_and_deleting_it_follows_nothing(lab, eligible, tmp_path):
+    """Review of phase 5: a link named like an export (to another export, or outside the
+    lab) made the exports' list fail (a 500) as it counted their bytes."""
+    kept = lab.client.post(PATH, json={"source": "fixture_mistral", "id": "eeeeeeeeeeee", "step": 8}).json()
+    root = lab.data_dir / "remote-run" / "exports"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "precious").write_text("kept", encoding="utf-8")
+    os.symlink(root / kept["id"], root / ("1" * 32))
+    os.symlink(outside, root / ("2" * 32))
+    listed = lab.client.get(PATH)
+    assert listed.status_code == 200, listed.text[:300]
+    assert [item["id"] for item in listed.json()["exports"]] == [kept["id"]]
+    assert lab.client.get("/api/remote-run/journey").status_code == 200
+    rows = lab.client.get("/api/deletions/remote-run-export")
+    assert rows.status_code == 200, rows.text[:300]
+    for link in ("1" * 32, "2" * 32):
+        preview = lab.client.get(f"/api/deletions/remote-run-export/{link}")
+        if preview.status_code == 200:
+            lab.client.post(f"/api/deletions/remote-run-export/{link}", json={"token": preview.json()["token"]})
+    assert (outside / "precious").read_text(encoding="utf-8") == "kept"
+    assert (root / kept["id"] / "export.json").is_file()
+    assert [item["id"] for item in lab.client.get(PATH).json()["exports"]] == [kept["id"]]

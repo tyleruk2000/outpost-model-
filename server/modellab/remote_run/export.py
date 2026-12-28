@@ -219,8 +219,13 @@ def usage(data_dir) -> dict:
             ids = [name for name in root.names() if ID.fullmatch(name)]
             used = 0
             for name in ids:
-                with root.folder(name) as one:
-                    used += _walk_bytes(one)
+                # A link or a file under an export's name is damage: it holds a place, and
+                # is never followed, so it adds no bytes and hides no other export.
+                try:
+                    with root.folder(name) as one:
+                        used += _walk_bytes(one)
+                except (UnsafeFile, NotADirectoryError, FileNotFoundError):
+                    continue
     except FileNotFoundError:
         ids, used = [], 0
     return dict(count=len(ids), bytes=used, max_count=MAX_EXPORTS, max_bytes=MAX_EXPORT_BYTES)
@@ -407,7 +412,11 @@ def list_exports(data_dir) -> list[dict]:
 
 def _report(root: Folder, export_id: str) -> dict:
     with root.folder(export_id) as folder:
-        report = json.loads(_read_bounded(folder, REPORT, MAX_REPORT_BYTES))
+        raw = _read_bounded(folder, REPORT, MAX_REPORT_BYTES)
+    try:
+        report = json.loads(raw)
+    except RecursionError:
+        raise ValueError("an export report nested too deep to read") from None
     if not isinstance(report, dict) or report.get("version") != REPORT_VERSION or report.get("id") != export_id:
         raise ValueError("not an export report")
     # The fields the list, Storage's names and the screen read: a report that parses but

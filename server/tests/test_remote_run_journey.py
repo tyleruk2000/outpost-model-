@@ -99,3 +99,39 @@ def test_the_route_reads_nothing_it_is_not_asked_for_and_sends_nothing(lab, monk
         raise AssertionError("the journey route made a Cloudflare client")
     monkeypatch.setattr(cloudflare, "real_transport", refuse)
     assert lab.client.get(PATH).status_code == 200
+
+
+DEEP = "[" * 200_000 + "]" * 200_000
+RECORDS = {
+    "an export's report nested too deep to parse": ("exports", "a" * 32, "export.json", DEEP),
+    "a deploy record nested too deep to parse": ("deploys", None, "b" * 32 + ".json", DEEP),
+    "a deploy record with no creation time": ("deploys", None, "c" * 32 + ".json",
+                                              json.dumps(dict(version=1, id="c" * 32, state="failed",
+                                                              finetune_name="modellab-x"))),
+    "a Mistral run's report nested too deep to parse": ("mistral-runs", "d" * 32, "report.json", DEEP),
+    "a Mistral run whose start time is a number": ("mistral-runs", "e" * 32, "report.json", json.dumps(dict(
+        mode="train", finished=True, recipe_version=mistral_runs.RECIPE["version"],
+        model=dict(revision=mistral_assets.REVISION), started_at=5, saves=[]))),
+}
+
+
+@pytest.mark.parametrize("damage", list(RECORDS))
+def test_a_damaged_record_of_any_kind_the_journey_reads_hides_nothing_and_fails_no_list(lab, damage):
+    """Review of phase 5: the export fix covered damaged fields of an export's report only.
+    A record nested too deep for the JSON reader, a deploy record without its creation time
+    and a run whose start time is not text made the journey and their own lists fail (a 500)."""
+    kind, folder, name, text = RECORDS[damage]
+    place = lab.data_dir / "remote-run" / kind
+    if folder:
+        place = place / folder
+    place.mkdir(parents=True)
+    (place / name).write_text(text, encoding="utf-8")
+    kept = lab.data_dir / "remote-run" / "mistral-runs" / ("f" * 32)
+    kept.mkdir(parents=True, exist_ok=True)
+    (kept / "report.json").write_text(json.dumps(dict(
+        mode="train", finished=True, recipe_version=mistral_runs.RECIPE["version"],
+        model=dict(revision=mistral_assets.REVISION), started_at="2026-12-28T00:00:00Z", saves=[])), encoding="utf-8")
+    for path in (PATH, "/api/remote-run/exports", "/api/remote-run/deploys", "/api/remote-run/mistral"):
+        reply = lab.client.get(path)
+        assert reply.status_code == 200, (path, reply.text[:200])
+    assert [run["id"] for run in mistral_runs.list_runs(lab.data_dir)["runs"]] == ["f" * 32]
