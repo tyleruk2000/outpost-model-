@@ -73,6 +73,9 @@ it("says plainly, from another computer, that the gateway answers this computer 
   draw();
   expect(await screen.findByText(refusal.message)).toBeVisible();
   expect(screen.getByText(refusal.hint)).toBeVisible();
+  // Trying again from the same computer cannot help, so there is no Try again; the tab says what it is and where it works.
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(screen.getByText(/^This tab teaches an AI gateway: one place in front of the local model/)).toBeVisible();
 });
 
 it("opens with GET requests only, no chat sent, every empty state, the drawing's twin and every control explained", async () => {
@@ -89,6 +92,8 @@ it("opens with GET requests only, no chat sent, every empty state, the drawing's
   expect(screen.getByRole("button", { name: "Send through the gateway" })).toBeDisabled();
   expect(screen.getByText(/with no route the gateway refuses every request/)).toBeVisible();
   expect(screen.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeInTheDocument();
+  // The drawing is wider than a phone: it scrolls in a labelled frame that the keyboard can reach when it overflows.
+  expect(screen.getByRole("region", { name: "The gateway drawing" })).toContainElement(screen.getByRole("img", { name: /^Three callers/ }));
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s gateway code does, not measured data/)).toBeVisible();
   expect(screen.getByText(/The lab’s other screens call Ollama directly; only requests sent to this gateway go through it\./)).toBeVisible();
@@ -178,7 +183,8 @@ it("sends the example, the same again and one space added: a miss, a hit with no
   await waitFor(() => expect(first).toHaveFocus());
   const card = first.closest("article")!;
   expect(within(card).getByLabelText("Reply text of send 1")).toHaveTextContent("That is 24 litres a day.");
-  expect(within(card).getByText(/^miss: Miss: sent to a model$/)).toBeVisible();
+  // The header's value, then what it means, without saying the word twice.
+  expect(within(card).getByText(/^miss \(sent to a model\)$/)).toBeVisible();
   expect(within(card).getByText(/Code check, by the lab’s code/)).toHaveTextContent(/passed\.$/);
   expect(within(card).getByRole("table", { name: /^Attempts of request/ })).toBeVisible();
   // The flow above the time bars says which way the request went: a miss, through one attempt to the answer.
@@ -245,8 +251,9 @@ it("the log: newest first, where each line came from, network page lines said pl
   expect(within(table).getAllByRole("rowheader").map(h => h.textContent)).toEqual(lines.map(l => l.id));
   const pageRow = within(table).getByRole("rowheader", { name: id }).closest("tr")!;
   expect(within(pageRow).getByText("network")).toBeVisible();
-  expect(within(pageRow).getByText(/^Caller page, from the network, not among this tab’s sends since it was opened\./)).toBeVisible();
-  expect(screen.getByText(/Some lines with caller page came from the network and are not among this tab’s sends since it was opened/)).toBeVisible();
+  // The gateway now refuses every other computer before it writes a line, so a network line can only be one kept from before.
+  expect(within(pageRow).getByText(/^Caller page, from the network: a line kept from before the gateway answered this computer only\./)).toBeVisible();
+  expect(screen.getByText(/Some lines came from the network: they were kept from before the gateway answered this computer only/)).toBeVisible();
   const details = within(pageRow).getByRole("button", { name: `Details of ${id}` });
   details.focus();
   await userEvent.keyboard("{Enter}");
@@ -274,10 +281,10 @@ it("marks only the requests this tab sent as its own", () => {
   expect(local).toMatch(/^Caller page, from this computer, not among this tab’s sends since it was opened/);
   expect(local).toMatch(/this tab before it was reloaded/);
   const network = senderWords({ ...page, from: "network" }, new Set());
-  expect(network).toMatch(/this tab before it was reloaded/);
+  expect(network).toMatch(/kept from before the gateway answered this computer only/);
   expect(network).toMatch(/the gateway cannot tell them apart/);
   for (const words of [local, network]) expect(words).not.toMatch(/not sent from this tab/);
-  expect(senderWords({ ...page, caller: "my-script", source: "front_door", from: "network" }, new Set())).toBe("A program on another computer");
+  expect(senderWords({ ...page, caller: "my-script", source: "front_door", from: "network" }, new Set())).toBe("A program on another computer, in a line kept from before the gateway answered this computer only");
   expect(senderWords({ ...page, caller: "experiment", source: "experiment", from: null }, new Set())).toBe("An experiment of this lab");
 });
 

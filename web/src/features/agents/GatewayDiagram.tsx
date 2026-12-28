@@ -17,7 +17,8 @@ export function GatewayDiagram() {
   const gateTop = 24, gateHeight = 232;
   return <figure className="ag-figure">
     <figcaption><strong>Every model call through one place</strong> (a drawing of what the lab’s gateway code does, not measured data)</figcaption>
-    <div className="br-scroll">
+    {/* Wider than a phone: it scrolls in its own frame, which the keyboard reaches (and arrow keys scroll) while it overflows. */}
+    <TableScroll label="The gateway drawing">
       <svg className="ag-gw-diagram" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
         aria-label={"Three callers, the help page, the support tool and the nightly script, each send their requests to one gateway instead of "
           + "to the models. Inside the gateway, in order: the request is checked and given a line in the log; the caller's bucket must hold a "
@@ -48,7 +49,7 @@ export function GatewayDiagram() {
           <text className="ag-diagram__note" x={RIGHT_X} y={gateTop + 236}>both in Ollama on this computer</text>
         </g>
       </svg>
-    </div>
+    </TableScroll>
     <TableScroll label="The gateway's stages, step by step">
       <table className="data-table teaching-table ag-table">
         <caption>The same drawing as a table</caption>

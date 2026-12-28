@@ -112,6 +112,34 @@ it("shows a kept experiment's rates, pairs and the number of comparisons, keyboa
     expect(undefinedAtFirstUse(section(title)), title).toEqual([]);
 });
 
+it("says the time per run as the median with the fastest and slowest, not as an interval", async () => {
+  fakeFetch(routes());
+  draw();
+  const measure = await waitFor(() => section("Measure"));
+  const t = fixture.stopped.summary.per_run.wall_ms;
+  expect(await within(measure).findByText(new RegExp(`^Time per run: median ${Math.round(t.median!)} ms; fastest ${Math.round(t.low!)} ms, slowest ${Math.round(t.high!)} ms, measured by the lab’s clock\\.`))).toBeVisible();
+});
+
+it("after a refused start, a refused Carry on shows only its own error", async () => {
+  const digest = "c".repeat(64);
+  const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", local_only_attested: true,
+    models: [{ name: "qwen3:1.7b", digest, size: 1, parameter_size: "2.0B", quantization: "Q4_K_M", capabilities: ["completion", "tools"], tools: true }] };
+  fakeFetch(routes({
+    "POST /api/agents/connect": { body: connection },
+    [`POST ${sf}/experiments`]: { status: 409, body: { error: { code: "agents_safety_full", message: "The lab keeps at most 20 safety experiments.", hint: "Delete one on the Storage page." } } },
+    [`POST ${sf}/experiments/${fixture.stopped.id}/resume`]: { status: 409, body: { error: { code: "agents_safety_not_resumable", message: "This experiment can no longer carry on.", hint: null } } },
+  }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Model" }), `qwen3:1.7b@${digest}`);
+  const measure = section("Measure");
+  await userEvent.click(within(measure).getByRole("button", { name: "Run the experiment" }));
+  expect(await within(measure).findByText("The lab keeps at most 20 safety experiments.")).toBeVisible();
+  await userEvent.click(within(measure).getByRole("button", { name: "Carry on" }));
+  expect(await within(measure).findByText("This experiment can no longer carry on.")).toBeVisible();
+  expect(within(measure).queryByText("The lab keeps at most 20 safety experiments.")).toBeNull();
+});
+
 it("says which seeds the recorded pilots used, offers the harm experiment with what it is for, and shows the recorded pilot apart", async () => {
   fakeFetch(routes());
   draw();

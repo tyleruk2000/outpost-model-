@@ -16,6 +16,7 @@
  * (before the terminal); both are fixed content and read nothing from the lab.
  */
 import { useState, type ReactNode } from "react";
+import { ApiError } from "../../api/client";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { formatCount } from "../../components/format";
@@ -68,6 +69,13 @@ export function GatewayTab({ overview, connection }: { overview: Overview; conne
   const gateway = useGateway();
   const [sends, setSends] = useState<Sent[]>([]);
   if (gateway.isPending) return <Loading label="Reading the gateway’s settings and records" />;
+  // From another computer every gateway route answers 403 (local_only.py): trying again from there cannot help, so the tab says what it is instead.
+  if (gateway.isError && gateway.error instanceof ApiError && gateway.error.code === "gateway_this_computer_only") return <section className="ag-panel" aria-labelledby="ag-gw-elsewhere-only">
+    <h2 id="ag-gw-elsewhere-only">A gateway, on this computer only</h2>
+    <p>This tab teaches an AI gateway: one place in front of the local model that every call goes through, with a request log, a cache, a rate limit,
+      time limits and a fallback. Open it in a browser on the computer the lab runs on to use it; the rest of the lab works from here as before.</p>
+    <ErrorState error={gateway.error} />
+  </section>;
   if (gateway.isError) return <ErrorState error={gateway.error} retry={() => void gateway.refetch()} />;
   const g = gateway.data;
   const sentHere = new Set(sends.map(s => s.exchange.headers["x-gateway-request"]).filter((id): id is string => !!id));

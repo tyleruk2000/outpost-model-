@@ -23,6 +23,14 @@ export const CACHE_WORDS: Record<CacheState, string> = {
   damaged: "Not used: the cache's index is damaged",
 };
 
+/** The x-gateway-cache header's value and what it means, as the terminal section says it: "miss (sent to a model)". */
+export function cacheHeaderWords(value: string): string {
+  const words = CACHE_WORDS[value as CacheState];
+  if (!words) return value;
+  const meaning = words.replace(new RegExp(`^${value}: `, "i"), "");
+  return `${value} (${meaning.charAt(0).toLowerCase()}${meaning.slice(1)})`;
+}
+
 export const ATTEMPT_WORDS: Record<AttemptEnd, string> = {
   ok: "Answered",
   timed_out: "Ended at its time limit",
@@ -83,12 +91,13 @@ export const fromWords = (from: From) => from ?? "the lab’s own code";
 export function senderWords(line: Pick<LogLine, "id" | "caller" | "from" | "source">, sentHere: ReadonlySet<string>): string {
   if (sentHere.has(line.id)) return "Sent from this tab";
   if (line.caller === "page") {
+    // The gateway refuses every other computer before it writes a line (local_only.py), so a network line was kept from before that rule.
     return line.from === "network"
-      ? "Caller page, from the network, not among this tab’s sends since it was opened. It may be this page open in a browser on a computer other than the lab’s (this tab before it was reloaded, if it is one), or a program on the network that sent the page’s header; the gateway cannot tell them apart."
+      ? "Caller page, from the network: a line kept from before the gateway answered this computer only. It may have been this page open in a browser on another computer, or a program on the network that sent the page’s header; the gateway cannot tell them apart."
       : "Caller page, from this computer, not among this tab’s sends since it was opened: this tab before it was reloaded, another tab, or a program on this computer sending the page’s header.";
   }
   if (line.source === "experiment") return "An experiment of this lab";
-  return line.from === "network" ? "A program on another computer" : line.from === "this computer" ? "A program on this computer" : "—";
+  return line.from === "network" ? "A program on another computer, in a line kept from before the gateway answered this computer only" : line.from === "this computer" ? "A program on this computer" : "—";
 }
 
 /** The answer in the lab's error shape, if it is one. */

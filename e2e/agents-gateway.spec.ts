@@ -274,10 +274,11 @@ test("the log: where each line came from, page lines from the network said plain
   await page.goto("/agents/gateway");
   const table = page.getByRole("table", { name: /^The request log, newest first/ });
   await expect(table.getByRole("rowheader")).toHaveText(lines.map(l => l.id));
-  await expect(page.getByText(/Some lines with caller page came from the network and are not among this tab’s sends since it was opened/)).toBeVisible();
+  // The fixture's lines say network; the gateway now refuses another computer before writing a line, so they read as kept from before.
+  await expect(page.getByText(/Some lines came from the network: they were kept from before the gateway answered this computer only/)).toBeVisible();
   const id = fixture.request_miss.request.id;
   const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: id, exact: true }) });
-  await expect(row).toContainText("Caller page, from the network, not among this tab’s sends since it was opened.");
+  await expect(row).toContainText("Caller page, from the network: a line kept from before the gateway answered this computer only.");
   await press(page, `Details of ${id}`);
   await press(page, "Show the bytes attempt 1 sent to Ollama");
   await expect(page.getByLabel(`Attempt 1 of ${id}, request, exact bytes`, { exact: true })).toContainText('"model":"qwen3:1.7b"');
@@ -317,4 +318,27 @@ test("the real runs and the same idea elsewhere: dated, with the machine's load,
   // Both sections are fixed content: they send nothing, and nothing outside the lab is fetched.
   expect(state.anyPost).toEqual([]);
   expect(state.elsewhere).toEqual([]);
+});
+
+test("from another computer: every gateway route refused in the server's words, the tab saying what it is, no Try again, within 390 px", async ({ page, baseURL }) => {
+  // The real middleware refuses a peer that is not loopback; this browser is on this computer, so the refusal is made here in the lab's shape.
+  const refusal = { code: "gateway_this_computer_only", message: "The gateway answers this computer only: this request came from another computer on the network.",
+    hint: "Send it from the computer the lab runs on (to 127.0.0.1 or localhost). The rest of the lab is reachable from the network as before; the gateway is not, by the owner's choice." };
+  const origin = new URL(baseURL!).origin;
+  const elsewhere: string[] = [];
+  await page.context().route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    elsewhere.push(route.request().url());
+    return route.abort();
+  });
+  await page.route(url => url.pathname === gw || url.pathname.startsWith(`${gw}/`), route => route.fulfill({ status: 403, json: { error: refusal } }));
+  await page.goto("/agents/gateway");
+  await expect(page.getByRole("heading", { name: "A gateway, on this computer only" })).toBeVisible();
+  await expect(page.getByText(refusal.message)).toBeVisible();
+  await expect(page.getByText(refusal.hint)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  // Connect, above, is not the gateway's and still works.
+  await expect(page.getByRole("button", { name: "Connect to local Ollama", exact: true })).toBeEnabled();
+  await fits(page);
+  expect(elsewhere).toEqual([]);
 });
