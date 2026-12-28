@@ -56,7 +56,7 @@ def frozen() -> dict | None:
         return None
 
 
-def _not_frozen() -> LabError:
+def not_frozen() -> LabError:
     return LabError("narrow_not_frozen", "The authored test is not scored yet: no settings have been frozen for it.",
                     "The lesson freezes its settings on the development words first; this is a fault if you see it "
                     "in a released lab.", 409)
@@ -66,7 +66,7 @@ def authored_for_scoring() -> list[dict]:
     """The authored items and the 30 nonsense strings, for scoring, only once the settings are frozen."""
     configuration = frozen()
     if configuration is None:
-        raise _not_frozen()
+        raise not_frozen()
     if configuration.get("authored_sha256") != authored.file_sha256():
         raise LabError("narrow_authored_changed", "The authored test's file is not the one the frozen settings name "
                        "(its SHA-256 differs), so it is not scored.", "Put the committed authored_test.json back.",

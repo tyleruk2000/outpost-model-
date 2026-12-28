@@ -473,7 +473,9 @@ class NarrowLab:
         if set(record["splits"]) != set(examples.SPLITS) or record["seeds"] != [0, 1, 2]:
             raise _refused("narrow_run_partial", "The authored test is read by a run of both splits at seeds 0, 1 "
                            "and 2, as the pass rule needs.", "Start a run of both splits and three seeds.")
-        items = self.items()  # refused while no frozen configuration exists
+        if evaluate.frozen() is None:  # the gate holds whatever gives the items
+            raise evaluate.not_frozen()
+        items = self.items()  # `authored_for_scoring` checks the frozen configuration again, and the file's hash
         cases = scoring.completion_cases(self.split().test)
         keys = [case_key(item["query"]) for item in items] + [case_key(case["prefix"], "complete") for case in cases]
         before = self.looks.summary(keys)

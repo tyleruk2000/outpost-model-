@@ -1,0 +1,5858 @@
+{
+ "real_model": false,
+ "about": "The web fixture for the narrow-model screen (lab-6t3, phase 4), made by the lab's own server code.",
+ "overview_empty": {
+  "word_list": {
+   "source": "sample",
+   "passages": 82,
+   "words": 1056,
+   "offerable": 430,
+   "rare": 626,
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split": {
+   "test": 130,
+   "dev": 65,
+   "train": 235,
+   "sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+   "pinned": [
+    "battery"
+   ],
+   "test_words_with_another_form_in_training": 24
+  },
+  "kinds": [
+   {
+    "kind": "drop",
+    "name": "One letter dropped",
+    "lines": 770,
+    "dropped": 91
+   },
+   {
+    "kind": "double",
+    "name": "One letter doubled",
+    "lines": 860,
+    "dropped": 1
+   },
+   {
+    "kind": "swap",
+    "name": "Two side by side swapped",
+    "lines": 861,
+    "dropped": 0
+   },
+   {
+    "kind": "near_key",
+    "name": "A key beside it",
+    "lines": 857,
+    "dropped": 4
+   },
+   {
+    "kind": "first_key",
+    "name": "Wrong first key",
+    "lines": 856,
+    "dropped": 5
+   },
+   {
+    "kind": "any_letter",
+    "name": "Any letter replaced",
+    "lines": 849,
+    "dropped": 12
+   },
+   {
+    "kind": "two",
+    "name": "Two slips",
+    "lines": 828,
+    "dropped": 33
+   }
+  ],
+  "lines": {
+   "new": {
+    "lines": 7512,
+    "kinds": {
+     "identity": 861,
+     "drop": 770,
+     "double": 860,
+     "swap": 861,
+     "near_key": 857,
+     "first_key": 856,
+     "any_letter": 849,
+     "two": 828,
+     "nothing": 770
+    },
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "lines": 8358,
+    "kinds": {
+     "identity": 1056,
+     "drop": 780,
+     "double": 993,
+     "swap": 957,
+     "near_key": 971,
+     "first_key": 933,
+     "any_letter": 945,
+     "two": 943,
+     "nothing": 780
+    },
+    "removals": [
+     {
+      "reason": "one edit from a protected slip",
+      "count": 639,
+      "examples": [
+       "acutally>actually.",
+       "addd>add.",
+       "dad>add."
+      ],
+      "pairs": [
+       {
+        "removed": "acutally",
+        "protected": "acutaly",
+        "edits": 1
+       },
+       {
+        "removed": "addd",
+        "protected": "asdd",
+        "edits": 1
+       },
+       {
+        "removed": "dad",
+        "protected": "das",
+        "edits": 1
+       }
+      ]
+     },
+     {
+      "reason": "equal to a protected slip",
+      "count": 49,
+      "examples": [
+       "afternooon>afternoon.",
+       "sid>aid.",
+       "zsk>ask."
+      ],
+      "pairs": [
+       {
+        "removed": "afternooon",
+        "protected": "afternooon",
+        "edits": 0
+       },
+       {
+        "removed": "sid",
+        "protected": "sid",
+        "edits": 0
+       },
+       {
+        "removed": "zsk",
+        "protected": "zsk",
+        "edits": 0
+       }
+      ]
+     }
+    ],
+    "closest": [
+     {
+      "kept": "aagin",
+      "protected": "sgin",
+      "edits": 2
+     },
+     {
+      "kept": "aago",
+      "protected": "alog",
+      "edits": 2
+     },
+     {
+      "kept": "aalso",
+      "protected": "palse",
+      "edits": 2
+     },
+     {
+      "kept": "aant",
+      "protected": "anny",
+      "edits": 2
+     },
+     {
+      "kept": "aar",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "aare",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "aaterproof",
+      "protected": "watreproof",
+      "edits": 2
+     },
+     {
+      "kept": "abel",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "abg",
+      "protected": "alog",
+      "edits": 2
+     },
+     {
+      "kept": "abl",
+      "protected": "anby",
+      "edits": 2
+     }
+    ],
+    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+   }
+  },
+  "first_rows": [
+   {
+    "word": "able",
+    "kind": "drop",
+    "slip": "ale",
+    "line": "ale>able."
+   },
+   {
+    "word": "able",
+    "kind": "double",
+    "slip": "ablle",
+    "line": "ablle>able."
+   },
+   {
+    "word": "able",
+    "kind": "swap",
+    "slip": "abel",
+    "line": "abel>able."
+   },
+   {
+    "word": "able",
+    "kind": "near_key",
+    "slip": "ablr",
+    "line": "ablr>able."
+   },
+   {
+    "word": "able",
+    "kind": "first_key",
+    "slip": "wble",
+    "line": "wble>able."
+   },
+   {
+    "word": "able",
+    "kind": "any_letter",
+    "slip": "yble",
+    "line": "yble>able."
+   },
+   {
+    "word": "able",
+    "kind": "two",
+    "slip": "ayle",
+    "line": "ayle>able."
+   },
+   {
+    "word": "about",
+    "kind": "drop",
+    "slip": "aout",
+    "line": "aout>about."
+   },
+   {
+    "word": "about",
+    "kind": "double",
+    "slip": "abouut",
+    "line": "abouut>about."
+   },
+   {
+    "word": "about",
+    "kind": "swap",
+    "slip": "baout",
+    "line": "baout>about."
+   },
+   {
+    "word": "about",
+    "kind": "near_key",
+    "slip": "abouf",
+    "line": "abouf>about."
+   },
+   {
+    "word": "about",
+    "kind": "first_key",
+    "slip": "sbout",
+    "line": "sbout>about."
+   }
+  ],
+  "dev_cases": 12,
+  "candidates": [
+   {
+    "name": "tiny-2000",
+    "steps": 2000
+   },
+   {
+    "name": "tiny-4000",
+    "steps": 4000
+   },
+   {
+    "name": "tiny-8000",
+    "steps": 8000
+   },
+   {
+    "name": "tiny-8000-batch-64",
+    "steps": 8000,
+    "batch_size": 64
+   }
+  ],
+  "choosing_rule": "The candidate with the highest median over seeds 0, 1 and 2 of the development cases right, held to the list, on the new-words split, at the last update; a tie goes to the candidate earlier in the list. The seeds are not a setting.",
+  "frozen": null,
+  "authored": {
+   "present": true,
+   "sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40",
+   "written_by": "an AI agent (Claude, a sub-agent that had not written or seen the slip generator)",
+   "checked_by": "an AI agent (Claude, a second sub-agent that had not written or seen the slip generator), which read every item and fixed or replaced 10",
+   "written_on": "2026-12-28",
+   "parts": {
+    "slip": 260,
+    "clean_rare": 20,
+    "clean_offerable": 20,
+    "real_word": 20,
+    "nonsense": 30
+   },
+   "kinds": {
+    "drop": 30,
+    "double": 31,
+    "swap": 30,
+    "near_key": 30,
+    "first_key": 30,
+    "any_letter": 30,
+    "two": 29,
+    "outside": 50
+   },
+   "outside": {
+    "extra_letter": 25,
+    "by_sound": 25
+   },
+   "ceiling": {
+    "slips": 260,
+    "beyond_limit": 32,
+    "another_as_near": 84,
+    "about": "Of the 260 authored slips: how many lie beyond the rule's limit (2 edits, 1 for a typed word of 4 letters or fewer), and how many have another offerable word as near as the intended one or nearer. Computed by authored.ceiling before any arm read the test.",
+    "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40"
+   }
+  },
+  "looks": {
+   "readable": true,
+   "authored": {
+    "cases": 350,
+    "looked": 0,
+    "least": 0,
+    "most": 0
+   },
+   "completion": {
+    "cases": 349,
+    "looked": 0,
+    "least": 0,
+    "most": 0
+   }
+  },
+  "limits": {
+   "max_steps": 8000,
+   "max_seeds": 3,
+   "max_runs": 20,
+   "seed_seconds": 1800,
+   "max_words": 20000,
+   "max_typed": 32,
+   "weights_bytes": 428032
+  },
+  "busy": null
+ },
+ "baselines": {
+  "cases": [
+   {
+    "id": "dev-001",
+    "slip": "alog",
+    "word": "along",
+    "kind": "drop",
+    "offers": {
+     "rule": "along",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-002",
+    "slip": "aalong",
+    "word": "along",
+    "kind": "double",
+    "offers": {
+     "rule": "along",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-003",
+    "slip": "aolng",
+    "word": "along",
+    "kind": "swap",
+    "offers": {
+     "rule": "along",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-004",
+    "slip": "apong",
+    "word": "along",
+    "kind": "near_key",
+    "offers": {
+     "rule": "along",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-005",
+    "slip": "qlong",
+    "word": "along",
+    "kind": "first_key",
+    "offers": {
+     "rule": "long",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-006",
+    "slip": "aloog",
+    "word": "along",
+    "kind": "any_letter",
+    "offers": {
+     "rule": "along",
+     "counted-new": "along"
+    }
+   },
+   {
+    "id": "dev-007",
+    "slip": "wong",
+    "word": "along",
+    "kind": "two",
+    "offers": {
+     "rule": "long",
+     "counted-new": "long"
+    }
+   },
+   {
+    "id": "dev-008",
+    "slip": "alays",
+    "word": "always",
+    "kind": "drop",
+    "offers": {
+     "rule": "always",
+     "counted-new": "always"
+    }
+   },
+   {
+    "id": "dev-009",
+    "slip": "alwayss",
+    "word": "always",
+    "kind": "double",
+    "offers": {
+     "rule": "always",
+     "counted-new": "always"
+    }
+   },
+   {
+    "id": "dev-010",
+    "slip": "awlays",
+    "word": "always",
+    "kind": "swap",
+    "offers": {
+     "rule": "always",
+     "counted-new": "always"
+    }
+   },
+   {
+    "id": "dev-011",
+    "slip": "alaays",
+    "word": "always",
+    "kind": "near_key",
+    "offers": {
+     "rule": "always",
+     "counted-new": "always"
+    }
+   },
+   {
+    "id": "dev-012",
+    "slip": "slways",
+    "word": "always",
+    "kind": "first_key",
+    "offers": {
+     "rule": "always",
+     "counted-new": "always"
+    }
+   }
+  ],
+  "arms": {
+   "rule": {
+    "k": 10,
+    "n": 12,
+    "unit": "cases",
+    "rate": 0.8333333333333334,
+    "low": 0.5519691377470266,
+    "high": 0.9530348578161463,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   },
+   "counted-new": {
+    "k": 11,
+    "n": 12,
+    "unit": "cases",
+    "rate": 0.9166666666666666,
+    "low": 0.646120088858883,
+    "high": 0.9851349055950829,
+    "shown": true,
+    "reason": null,
+    "method": "wilson"
+   }
+  },
+  "by_kind": {
+   "rule": {
+    "drop": {
+     "k": 2,
+     "n": 2
+    },
+    "double": {
+     "k": 2,
+     "n": 2
+    },
+    "swap": {
+     "k": 2,
+     "n": 2
+    },
+    "near_key": {
+     "k": 2,
+     "n": 2
+    },
+    "first_key": {
+     "k": 1,
+     "n": 2
+    },
+    "any_letter": {
+     "k": 1,
+     "n": 1
+    },
+    "two": {
+     "k": 0,
+     "n": 1
+    }
+   },
+   "counted-new": {
+    "drop": {
+     "k": 2,
+     "n": 2
+    },
+    "double": {
+     "k": 2,
+     "n": 2
+    },
+    "swap": {
+     "k": 2,
+     "n": 2
+    },
+    "near_key": {
+     "k": 2,
+     "n": 2
+    },
+    "first_key": {
+     "k": 2,
+     "n": 2
+    },
+    "any_letter": {
+     "k": 1,
+     "n": 1
+    },
+    "two": {
+     "k": 0,
+     "n": 1
+    }
+   }
+  }
+ },
+ "runs_empty": [],
+ "run_started": {
+  "v": 1,
+  "id": "nr-20261228-203951543-c35cad",
+  "created": "2026-12-28T20:39:51.544+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 20
+  },
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "splits": [
+   "new",
+   "known"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "n": 8358,
+    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+   }
+  },
+  "state": "queued",
+  "error": null,
+  "trained": {},
+  "stopped": {},
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 23.69,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": null
+  },
+  "started": "2026-12-28T20:39:51.545+00:00",
+  "ended": null,
+  "progress": {
+   "state": "queued",
+   "done": 0,
+   "of": 6
+  }
+ },
+ "run_complete": {
+  "v": 1,
+  "id": "nr-20261228-203951543-c35cad",
+  "created": "2026-12-28T20:39:51.544+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 20
+  },
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "splits": [
+   "new",
+   "known"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "n": 8358,
+    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+   }
+  },
+  "state": "complete",
+  "error": null,
+  "trained": {
+   "new-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.48309,
+      "seconds": 0.98,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.03,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:53.711+00:00",
+    "peak_memory_bytes": 425558016,
+    "weights_bytes": 437327
+   },
+   "new-1": {
+    "seed": 1,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46378,
+      "seconds": 0.89,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 0.91,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:54.635+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "new-2": {
+    "seed": 2,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46434,
+      "seconds": 1.85,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 2.0,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:56.645+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.48717,
+      "seconds": 1.31,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.43,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:58.108+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-1": {
+    "seed": 1,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46315,
+      "seconds": 0.96,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 0.98,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:59.103+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-2": {
+    "seed": 2,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46979,
+      "seconds": 1.63,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.7,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.79,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:40:00.813+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   }
+  },
+  "stopped": {},
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 23.69,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": {
+    "load_1m": 24.79,
+    "cores": 12
+   }
+  },
+  "started": "2026-12-28T20:39:51.545+00:00",
+  "ended": "2026-12-28T20:40:02.207+00:00",
+  "progress": null,
+  "dev": {
+   "arms": {
+    "rule": {
+     "k": 10,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.8333333333333334,
+     "low": 0.5519691377470266,
+     "high": 0.9530348578161463,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "counted-new": {
+     "k": 11,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.9166666666666666,
+     "low": 0.646120088858883,
+     "high": 0.9851349055950829,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "counted-known": {
+     "k": 11,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.9166666666666666,
+     "low": 0.646120088858883,
+     "high": 0.9851349055950829,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "by_kind": {
+    "rule": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 1,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "counted-new": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 2,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "counted-known": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 2,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    }
+   },
+   "cases": [
+    {
+     "id": "dev-001",
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-002",
+     "slip": "aalong",
+     "word": "along",
+     "kind": "double",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-003",
+     "slip": "aolng",
+     "word": "along",
+     "kind": "swap",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-004",
+     "slip": "apong",
+     "word": "along",
+     "kind": "near_key",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-005",
+     "slip": "qlong",
+     "word": "along",
+     "kind": "first_key",
+     "offers": {
+      "rule": "long",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-006",
+     "slip": "aloog",
+     "word": "along",
+     "kind": "any_letter",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-007",
+     "slip": "wong",
+     "word": "along",
+     "kind": "two",
+     "offers": {
+      "rule": "long",
+      "counted-new": "long",
+      "counted-known": "long",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eeeeee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-008",
+     "slip": "alays",
+     "word": "always",
+     "kind": "drop",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-009",
+     "slip": "alwayss",
+     "word": "always",
+     "kind": "double",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "e",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-010",
+     "slip": "awlays",
+     "word": "always",
+     "kind": "swap",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-011",
+     "slip": "alaays",
+     "word": "always",
+     "kind": "near_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-012",
+     "slip": "slways",
+     "word": "always",
+     "kind": "first_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "ee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    }
+   ],
+   "rights": {
+    "rule": 10,
+    "counted-new": 11,
+    "counted-known": 11,
+    "held-known-0": 0,
+    "free-known-0": 0,
+    "held-known-1": 0,
+    "free-known-1": 0,
+    "held-known-2": 0,
+    "free-known-2": 0,
+    "held-new-0": 0,
+    "free-new-0": 0,
+    "held-new-1": 0,
+    "free-new-1": 0,
+    "held-new-2": 0,
+    "free-new-2": 0
+   }
+  },
+  "test": null,
+  "test_reads": []
+ },
+ "refused_not_frozen": {
+  "error": {
+   "code": "narrow_not_frozen",
+   "message": "The authored test is not scored yet: no settings have been frozen for it.",
+   "hint": "The lesson freezes its settings on the development words first; this is a fault if you see it in a released lab."
+  }
+ },
+ "run_scored": {
+  "v": 1,
+  "id": "nr-20261228-203951543-c35cad",
+  "created": "2026-12-28T20:39:51.544+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 20
+  },
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "splits": [
+   "new",
+   "known"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "n": 8358,
+    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+   }
+  },
+  "state": "complete",
+  "error": null,
+  "trained": {
+   "new-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.48309,
+      "seconds": 0.98,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.03,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:53.711+00:00",
+    "peak_memory_bytes": 425558016,
+    "weights_bytes": 437327
+   },
+   "new-1": {
+    "seed": 1,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46378,
+      "seconds": 0.89,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 0.91,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:54.635+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "new-2": {
+    "seed": 2,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46434,
+      "seconds": 1.85,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 2.0,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 23.69,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:56.645+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.48717,
+      "seconds": 1.31,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.43,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:58.108+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-1": {
+    "seed": 1,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46315,
+      "seconds": 0.96,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 0.98,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:39:59.103+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   },
+   "known-2": {
+    "seed": 2,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.46979,
+      "seconds": 1.63,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 1.7,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.52,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 24.79,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:40:00.813+00:00",
+    "peak_memory_bytes": 427819008,
+    "weights_bytes": 437327
+   }
+  },
+  "stopped": {},
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 23.69,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": {
+    "load_1m": 24.79,
+    "cores": 12
+   }
+  },
+  "started": "2026-12-28T20:39:51.545+00:00",
+  "ended": "2026-12-28T20:40:02.207+00:00",
+  "progress": {},
+  "dev": {
+   "arms": {
+    "rule": {
+     "k": 10,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.8333333333333334,
+     "low": 0.5519691377470266,
+     "high": 0.9530348578161463,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "counted-new": {
+     "k": 11,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.9166666666666666,
+     "low": 0.646120088858883,
+     "high": 0.9851349055950829,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "counted-known": {
+     "k": 11,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.9166666666666666,
+     "low": 0.646120088858883,
+     "high": 0.9851349055950829,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-known-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-known-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-1": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-2": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "by_kind": {
+    "rule": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 1,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "counted-new": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 2,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "counted-known": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 2,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-known-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-known-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-1": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-2": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    }
+   },
+   "cases": [
+    {
+     "id": "dev-001",
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-002",
+     "slip": "aalong",
+     "word": "along",
+     "kind": "double",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-003",
+     "slip": "aolng",
+     "word": "along",
+     "kind": "swap",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-004",
+     "slip": "apong",
+     "word": "along",
+     "kind": "near_key",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-005",
+     "slip": "qlong",
+     "word": "along",
+     "kind": "first_key",
+     "offers": {
+      "rule": "long",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-006",
+     "slip": "aloog",
+     "word": "along",
+     "kind": "any_letter",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "counted-known": "along",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-007",
+     "slip": "wong",
+     "word": "along",
+     "kind": "two",
+     "offers": {
+      "rule": "long",
+      "counted-new": "long",
+      "counted-known": "long",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eeeeee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-008",
+     "slip": "alays",
+     "word": "always",
+     "kind": "drop",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-009",
+     "slip": "alwayss",
+     "word": "always",
+     "kind": "double",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "e",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-010",
+     "slip": "awlays",
+     "word": "always",
+     "kind": "swap",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-011",
+     "slip": "alaays",
+     "word": "always",
+     "kind": "near_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "id": "dev-012",
+     "slip": "slways",
+     "word": "always",
+     "kind": "first_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "counted-known": "always",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "ee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    }
+   ],
+   "rights": {
+    "rule": 10,
+    "counted-new": 11,
+    "counted-known": 11,
+    "held-known-0": 0,
+    "free-known-0": 0,
+    "held-known-1": 0,
+    "free-known-1": 0,
+    "held-known-2": 0,
+    "free-known-2": 0,
+    "held-new-0": 0,
+    "free-new-0": 0,
+    "held-new-1": 0,
+    "free-new-1": 0,
+    "held-new-2": 0,
+    "free-new-2": 0
+   }
+  },
+  "test": {
+   "scores": {
+    "rule": {
+     "slips": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 2,
+      "another word": 0,
+      "nothing": 0
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "counted-new": {
+     "slips": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 2,
+      "another word": 0,
+      "nothing": 0
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "counted-known": {
+     "slips": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 1,
+       "n": 1,
+       "unit": "cases",
+       "rate": 1.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 2,
+      "another word": 0,
+      "nothing": 0
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-known-0": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-known-0": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 2,
+      "nothing": 0
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 0,
+      "n": 1,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-known-1": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-known-1": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-known-2": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-known-2": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-new-0": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-new-0": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 2,
+      "nothing": 0
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 0,
+      "n": 1,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-new-1": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-new-1": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "held-new-2": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    },
+    "free-new-2": {
+     "slips": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "generator": {
+      "k": 0,
+      "n": 2,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "outside": {
+      "k": 0,
+      "n": 0,
+      "unit": "cases",
+      "rate": null,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "nothing-scored",
+      "method": "wilson"
+     },
+     "by_kind": {
+      "first_key": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      },
+      "swap": {
+       "k": 0,
+       "n": 1,
+       "unit": "cases",
+       "rate": 0.0,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "too-few",
+       "method": "wilson"
+      }
+     },
+     "said": {
+      "right word": 0,
+      "another word": 0,
+      "nothing": 2
+     },
+     "over_words": null,
+     "clean_rare": {
+      "k": 0,
+      "n": 1,
+      "unit": "cases",
+      "rate": 0.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     },
+     "nonsense": {
+      "rate": {
+       "k": 0,
+       "n": 0,
+       "unit": "cases",
+       "rate": null,
+       "low": null,
+       "high": null,
+       "shown": false,
+       "reason": "nothing-scored",
+       "method": "wilson"
+      },
+      "triggered": 0,
+      "by_construction": 1
+     },
+     "clean_offerable": {
+      "n": 0,
+      "offered": 0
+     },
+     "real_word": {
+      "n": 0,
+      "offered": 0
+     }
+    }
+   },
+   "against_rule": {
+    "counted-new": {
+     "n": 2,
+     "both_right": 2,
+     "only_a": 0,
+     "only_b": 0,
+     "both_wrong": 0,
+     "difference": 0.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "counted-known": {
+     "n": 2,
+     "both_right": 2,
+     "only_a": 0,
+     "only_b": 0,
+     "both_wrong": 0,
+     "difference": 0.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-known-0": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-known-0": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-known-1": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-known-1": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-known-2": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-known-2": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-new-0": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-new-0": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-new-1": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-new-1": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "held-new-2": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    },
+    "free-new-2": {
+     "n": 2,
+     "both_right": 0,
+     "only_a": 0,
+     "only_b": 2,
+     "both_wrong": 0,
+     "difference": -1.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price",
+     "over_words": null
+    }
+   },
+   "verdicts": {
+    "counted-new": {
+     "arms": [
+      "counted-new"
+     ],
+     "verdicts": [
+      "too-few"
+     ],
+     "development_margins": [
+      1
+     ],
+     "conclusion": "not shown",
+     "primary": true
+    },
+    "held-new": {
+     "arms": [
+      "held-new-0",
+      "held-new-1",
+      "held-new-2"
+     ],
+     "verdicts": [
+      "too-few",
+      "too-few",
+      "too-few"
+     ],
+     "development_margins": [
+      -10,
+      -10,
+      -10
+     ],
+     "conclusion": "not shown",
+     "primary": true,
+     "median_seed": 1,
+     "range": [
+      0,
+      0
+     ]
+    },
+    "free-new": {
+     "arms": [
+      "free-new-0",
+      "free-new-1",
+      "free-new-2"
+     ],
+     "verdicts": [
+      "too-few",
+      "too-few",
+      "too-few"
+     ],
+     "development_margins": [
+      -10,
+      -10,
+      -10
+     ],
+     "conclusion": "not shown",
+     "primary": false,
+     "median_seed": 1,
+     "range": [
+      0,
+      0
+     ]
+    },
+    "counted-known": {
+     "arms": [
+      "counted-known"
+     ],
+     "verdicts": [
+      "too-few"
+     ],
+     "development_margins": [
+      1
+     ],
+     "conclusion": "not shown",
+     "primary": false
+    },
+    "held-known": {
+     "arms": [
+      "held-known-0",
+      "held-known-1",
+      "held-known-2"
+     ],
+     "verdicts": [
+      "too-few",
+      "too-few",
+      "too-few"
+     ],
+     "development_margins": [
+      -10,
+      -10,
+      -10
+     ],
+     "conclusion": "not shown",
+     "primary": false,
+     "median_seed": 1,
+     "range": [
+      0,
+      0
+     ]
+    },
+    "free-known": {
+     "arms": [
+      "free-known-0",
+      "free-known-1",
+      "free-known-2"
+     ],
+     "verdicts": [
+      "too-few",
+      "too-few",
+      "too-few"
+     ],
+     "development_margins": [
+      -10,
+      -10,
+      -10
+     ],
+     "conclusion": "not shown",
+     "primary": false,
+     "median_seed": 1,
+     "range": [
+      0,
+      0
+     ]
+    }
+   },
+   "right_beyond_limit": {
+    "held-known-0": 0,
+    "held-known-1": 0,
+    "held-known-2": 0,
+    "held-new-0": 0,
+    "held-new-1": 0,
+    "held-new-2": 0
+   },
+   "completion": {
+    "cases": 427,
+    "words": 130,
+    "arms": {
+     "rule": {
+      "at_1": {
+       "k": 281,
+       "n": 427,
+       "unit": "cases",
+       "rate": 0.65807962529274,
+       "low": 0.611856957482603,
+       "high": 0.701483361180146,
+       "shown": true,
+       "reason": null,
+       "method": "wilson"
+      },
+      "at_3": {
+       "k": 380,
+       "n": 427,
+       "unit": "cases",
+       "rate": 0.8899297423887588,
+       "low": 0.8566962176490655,
+       "high": 0.9162099017190491,
+       "shown": true,
+       "reason": null,
+       "method": "wilson"
+      },
+      "letters_saved": {
+       "mean": 2.1615384615384614,
+       "min": 0,
+       "max": 10,
+       "words_never_first": 13
+      }
+     },
+     "counted-new": {
+      "at_1": {
+       "k": 269,
+       "n": 427,
+       "unit": "cases",
+       "rate": 0.629976580796253,
+       "low": 0.5832133200777707,
+       "high": 0.6744220530449343,
+       "shown": true,
+       "reason": null,
+       "method": "wilson"
+      },
+      "at_3": {
+       "k": 367,
+       "n": 427,
+       "unit": "cases",
+       "rate": 0.8594847775175644,
+       "low": 0.8233085538672024,
+       "high": 0.8892505411658641,
+       "shown": true,
+       "reason": null,
+       "method": "wilson"
+      },
+      "letters_saved": {
+       "mean": 2.0692307692307694,
+       "min": 0,
+       "max": 10,
+       "words_never_first": 11
+      }
+     }
+    }
+   },
+   "outpost_slips": [
+    {
+     "query": "purifiy water",
+     "slip": "purifiy",
+     "meant": "purify",
+     "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+     "meant_listed": 0,
+     "triggers": true,
+     "offers": {
+      "rule": null,
+      "counted-new": null,
+      "counted-known": null,
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "query": "change car vattery",
+     "slip": "vattery",
+     "meant": "battery",
+     "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+     "meant_listed": 2,
+     "triggers": true,
+     "offers": {
+      "rule": "battery",
+      "counted-new": "battery",
+      "counted-known": "battery",
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "eee",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "query": "warfarn",
+     "slip": "warfarn",
+     "meant": "warfarin",
+     "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+     "meant_listed": 0,
+     "triggers": true,
+     "offers": {
+      "rule": null,
+      "counted-new": null,
+      "counted-known": null,
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "e",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "query": "levothyroxin",
+     "slip": "levothyroxin",
+     "meant": "levothyroxine",
+     "source": "Outpost's own tests, written by its developer (as recorded on 25 December)",
+     "meant_listed": 0,
+     "triggers": true,
+     "offers": {
+      "rule": null,
+      "counted-new": null,
+      "counted-known": null,
+      "held-known-0": null,
+      "free-known-0": "eeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": null,
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    },
+    {
+     "query": "how to navigate with a compose",
+     "slip": "compose",
+     "meant": "compass",
+     "source": "the owner's own typing in Outpost (as recorded on 25 December)",
+     "meant_listed": 0,
+     "triggers": true,
+     "offers": {
+      "rule": null,
+      "counted-new": null,
+      "counted-known": null,
+      "held-known-0": null,
+      "free-known-0": "eeeeeeeeeee",
+      "held-known-1": null,
+      "free-known-1": null,
+      "held-known-2": null,
+      "free-known-2": null,
+      "held-new-0": null,
+      "free-new-0": "e",
+      "held-new-1": null,
+      "free-new-1": null,
+      "held-new-2": null,
+      "free-new-2": null
+     }
+    }
+   ],
+   "looks_before": {
+    "cases": 353,
+    "looked": 0,
+    "least": 0,
+    "most": 0
+   },
+   "looks_after": {
+    "cases": 353,
+    "looked": 353,
+    "least": 1,
+    "most": 1
+   },
+   "read": 1,
+   "timing": {
+    "threads": 6,
+    "load_before": {
+     "load_1m": 24.79,
+     "cores": 12
+    },
+    "cases": 12,
+    "warm_up": 5,
+    "arms": {
+     "rule": {
+      "median_ms": 1.203208463266492,
+      "min_ms": 0.5423333495855331,
+      "max_ms": 4.528416320681572,
+      "n": 12
+     },
+     "counted": {
+      "median_ms": 1.2410208582878113,
+      "min_ms": 0.548332929611206,
+      "max_ms": 17.20783393830061,
+      "n": 12
+     },
+     "held": {
+      "median_ms": 14.625271083787084,
+      "min_ms": 6.574083119630814,
+      "max_ms": 36.27037489786744,
+      "n": 12
+     },
+     "free": {
+      "median_ms": 3.918624948710203,
+      "min_ms": 0.8882922120392323,
+      "max_ms": 18.393749836832285,
+      "n": 12
+     }
+    },
+    "load_after": {
+     "load_1m": 24.79,
+     "cores": 12
+    }
+   }
+  },
+  "test_reads": [
+   {
+    "at": "2026-12-28T20:40:02.284+00:00",
+    "frozen_sha256": "0bf9de4460195eb5ed5018ac9459a93d45f9df2838fa357adbe6347ed2636f0f",
+    "cases": 431
+   }
+  ]
+ },
+ "refused_second_read": {
+  "error": {
+   "code": "narrow_second_read",
+   "message": "This run has read the authored test once already; a second read needs a written reason, which is kept beside the first.",
+   "hint": "Write why you read it again."
+  }
+ },
+ "answer": {
+  "word": "vattery",
+  "triggers": true,
+  "count": 0,
+  "offers": {
+   "rule": "battery",
+   "counted-new": "battery",
+   "counted-known": "battery",
+   "held-known-0": null,
+   "free-known-0": "eeeeeeeeeee",
+   "held-known-1": null,
+   "free-known-1": null,
+   "held-known-2": null,
+   "free-known-2": null,
+   "held-new-0": null,
+   "free-new-0": "eee",
+   "held-new-1": null,
+   "free-new-1": null,
+   "held-new-2": null,
+   "free-new-2": null
+  },
+  "beams": {
+   "held-new-0": [
+    [
+     "",
+     -2.608642339706421
+    ],
+    [
+     "eat",
+     -11.082435369491577
+    ],
+    [
+     "eaten",
+     -16.865145921707153
+    ]
+   ],
+   "held-new-1": [
+    [
+     "",
+     -2.443357229232788
+    ],
+    [
+     "eat",
+     -10.718172311782837
+    ],
+    [
+     "eaten",
+     -16.34144163131714
+    ]
+   ],
+   "held-new-2": [
+    [
+     "",
+     -2.4411816596984863
+    ],
+    [
+     "eat",
+     -10.985775470733643
+    ],
+    [
+     "eaten",
+     -16.858867406845093
+    ]
+   ],
+   "held-known-0": [
+    [
+     "",
+     -2.6735358238220215
+    ],
+    [
+     "real",
+     -14.48164701461792
+    ],
+    [
+     "reaches",
+     -23.685810565948486
+    ]
+   ],
+   "held-known-1": [
+    [
+     "",
+     -2.4716949462890625
+    ],
+    [
+     "eat",
+     -10.720451354980469
+    ],
+    [
+     "eaten",
+     -16.461021661758423
+    ]
+   ],
+   "held-known-2": [
+    [
+     "",
+     -2.3765156269073486
+    ],
+    [
+     "eat",
+     -11.010783433914185
+    ],
+    [
+     "eaten",
+     -16.901126623153687
+    ]
+   ]
+  }
+ },
+ "run_training": {
+  "v": 1,
+  "id": "nr-20261228-204004916-69bcb3",
+  "created": "2026-12-28T20:40:04.916+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 8000
+  },
+  "seeds": [
+   0
+  ],
+  "splits": [
+   "new"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   }
+  },
+  "state": "training",
+  "error": null,
+  "trained": {},
+  "stopped": {},
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 24.79,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": null
+  },
+  "started": "2026-12-28T20:40:04.917+00:00",
+  "ended": null,
+  "progress": {
+   "state": "training",
+   "done": 0,
+   "of": 1,
+   "split": "new",
+   "seed": 0,
+   "step": 250,
+   "steps": 8000,
+   "curve": [
+    {
+     "step": 0,
+     "loss": null,
+     "seconds": 0.0,
+     "dev_held": 0,
+     "dev_free": 0,
+     "dev_n": 12
+    },
+    {
+     "step": 250,
+     "loss": 1.18886,
+     "seconds": 9.12,
+     "dev_held": 5,
+     "dev_free": 1,
+     "dev_n": 12
+    }
+   ]
+  },
+  "dev": null,
+  "test": null,
+  "test_reads": []
+ },
+ "refused_busy": {
+  "error": {
+   "code": "narrow_busy",
+   "message": "A narrow-model run is going, and the lesson trains one at a time.",
+   "hint": "Wait for it to finish, or stop it, then try again."
+  }
+ },
+ "run_stopped": {
+  "v": 1,
+  "id": "nr-20261228-204004916-69bcb3",
+  "created": "2026-12-28T20:40:04.916+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 8000
+  },
+  "seeds": [
+   0
+  ],
+  "splits": [
+   "new"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   }
+  },
+  "state": "stopped",
+  "error": null,
+  "trained": {},
+  "stopped": {
+   "new-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 250,
+      "loss": 1.18886,
+      "seconds": 9.12,
+      "dev_held": 5,
+      "dev_free": 1,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 9.24,
+    "steps_done": 252,
+    "ended": "stopped",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 24.79,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 23.36,
+     "cores": 12
+    },
+    "finished": "2026-12-28T20:40:14.168+00:00",
+    "peak_memory_bytes": 427819008
+   }
+  },
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 24.79,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": {
+    "load_1m": 23.36,
+    "cores": 12
+   }
+  },
+  "started": "2026-12-28T20:40:04.917+00:00",
+  "ended": "2026-12-28T20:40:14.169+00:00",
+  "progress": null,
+  "dev": null,
+  "test": null,
+  "test_reads": []
+ },
+ "runs": [
+  {
+   "id": "nr-20261228-204004916-69bcb3",
+   "created": "2026-12-28T20:40:04.916+00:00",
+   "candidate": "tiny-2000",
+   "state": "stopped",
+   "seeds": [
+    0
+   ],
+   "splits": [
+    "new"
+   ],
+   "error": null,
+   "trained": [],
+   "test_reads": 0
+  },
+  {
+   "id": "nr-20261228-203951543-c35cad",
+   "created": "2026-12-28T20:39:51.544+00:00",
+   "candidate": "tiny-2000",
+   "state": "complete",
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "splits": [
+    "new",
+    "known"
+   ],
+   "error": null,
+   "trained": [
+    "known-0",
+    "known-1",
+    "known-2",
+    "new-0",
+    "new-1",
+    "new-2"
+   ],
+   "test_reads": 1
+  }
+ ],
+ "overview": {
+  "word_list": {
+   "source": "sample",
+   "passages": 82,
+   "words": 1056,
+   "offerable": 430,
+   "rare": 626,
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split": {
+   "test": 130,
+   "dev": 65,
+   "train": 235,
+   "sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+   "pinned": [
+    "battery"
+   ],
+   "test_words_with_another_form_in_training": 24
+  },
+  "kinds": [
+   {
+    "kind": "drop",
+    "name": "One letter dropped",
+    "lines": 770,
+    "dropped": 91
+   },
+   {
+    "kind": "double",
+    "name": "One letter doubled",
+    "lines": 860,
+    "dropped": 1
+   },
+   {
+    "kind": "swap",
+    "name": "Two side by side swapped",
+    "lines": 861,
+    "dropped": 0
+   },
+   {
+    "kind": "near_key",
+    "name": "A key beside it",
+    "lines": 857,
+    "dropped": 4
+   },
+   {
+    "kind": "first_key",
+    "name": "Wrong first key",
+    "lines": 856,
+    "dropped": 5
+   },
+   {
+    "kind": "any_letter",
+    "name": "Any letter replaced",
+    "lines": 849,
+    "dropped": 12
+   },
+   {
+    "kind": "two",
+    "name": "Two slips",
+    "lines": 828,
+    "dropped": 33
+   }
+  ],
+  "lines": {
+   "new": {
+    "lines": 7512,
+    "kinds": {
+     "identity": 861,
+     "drop": 770,
+     "double": 860,
+     "swap": 861,
+     "near_key": 857,
+     "first_key": 856,
+     "any_letter": 849,
+     "two": 828,
+     "nothing": 770
+    },
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "lines": 8358,
+    "kinds": {
+     "identity": 1056,
+     "drop": 780,
+     "double": 993,
+     "swap": 957,
+     "near_key": 971,
+     "first_key": 933,
+     "any_letter": 945,
+     "two": 943,
+     "nothing": 780
+    },
+    "removals": [
+     {
+      "reason": "one edit from a protected slip",
+      "count": 639,
+      "examples": [
+       "acutally>actually.",
+       "addd>add.",
+       "dad>add."
+      ],
+      "pairs": [
+       {
+        "removed": "acutally",
+        "protected": "acutaly",
+        "edits": 1
+       },
+       {
+        "removed": "addd",
+        "protected": "asdd",
+        "edits": 1
+       },
+       {
+        "removed": "dad",
+        "protected": "das",
+        "edits": 1
+       }
+      ]
+     },
+     {
+      "reason": "equal to a protected slip",
+      "count": 49,
+      "examples": [
+       "afternooon>afternoon.",
+       "sid>aid.",
+       "zsk>ask."
+      ],
+      "pairs": [
+       {
+        "removed": "afternooon",
+        "protected": "afternooon",
+        "edits": 0
+       },
+       {
+        "removed": "sid",
+        "protected": "sid",
+        "edits": 0
+       },
+       {
+        "removed": "zsk",
+        "protected": "zsk",
+        "edits": 0
+       }
+      ]
+     }
+    ],
+    "closest": [
+     {
+      "kept": "aagin",
+      "protected": "sgin",
+      "edits": 2
+     },
+     {
+      "kept": "aago",
+      "protected": "alog",
+      "edits": 2
+     },
+     {
+      "kept": "aalso",
+      "protected": "palse",
+      "edits": 2
+     },
+     {
+      "kept": "aant",
+      "protected": "anny",
+      "edits": 2
+     },
+     {
+      "kept": "aar",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "aare",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "aaterproof",
+      "protected": "watreproof",
+      "edits": 2
+     },
+     {
+      "kept": "abel",
+      "protected": "ater",
+      "edits": 2
+     },
+     {
+      "kept": "abg",
+      "protected": "alog",
+      "edits": 2
+     },
+     {
+      "kept": "abl",
+      "protected": "anby",
+      "edits": 2
+     }
+    ],
+    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+   }
+  },
+  "first_rows": [
+   {
+    "word": "able",
+    "kind": "drop",
+    "slip": "ale",
+    "line": "ale>able."
+   },
+   {
+    "word": "able",
+    "kind": "double",
+    "slip": "ablle",
+    "line": "ablle>able."
+   },
+   {
+    "word": "able",
+    "kind": "swap",
+    "slip": "abel",
+    "line": "abel>able."
+   },
+   {
+    "word": "able",
+    "kind": "near_key",
+    "slip": "ablr",
+    "line": "ablr>able."
+   },
+   {
+    "word": "able",
+    "kind": "first_key",
+    "slip": "wble",
+    "line": "wble>able."
+   },
+   {
+    "word": "able",
+    "kind": "any_letter",
+    "slip": "yble",
+    "line": "yble>able."
+   },
+   {
+    "word": "able",
+    "kind": "two",
+    "slip": "ayle",
+    "line": "ayle>able."
+   },
+   {
+    "word": "about",
+    "kind": "drop",
+    "slip": "aout",
+    "line": "aout>about."
+   },
+   {
+    "word": "about",
+    "kind": "double",
+    "slip": "abouut",
+    "line": "abouut>about."
+   },
+   {
+    "word": "about",
+    "kind": "swap",
+    "slip": "baout",
+    "line": "baout>about."
+   },
+   {
+    "word": "about",
+    "kind": "near_key",
+    "slip": "abouf",
+    "line": "abouf>about."
+   },
+   {
+    "word": "about",
+    "kind": "first_key",
+    "slip": "sbout",
+    "line": "sbout>about."
+   }
+  ],
+  "dev_cases": 12,
+  "candidates": [
+   {
+    "name": "tiny-2000",
+    "steps": 2000
+   },
+   {
+    "name": "tiny-4000",
+    "steps": 4000
+   },
+   {
+    "name": "tiny-8000",
+    "steps": 8000
+   },
+   {
+    "name": "tiny-8000-batch-64",
+    "steps": 8000,
+    "batch_size": 64
+   }
+  ],
+  "choosing_rule": "The candidate with the highest median over seeds 0, 1 and 2 of the development cases right, held to the list, on the new-words split, at the last update; a tie goes to the candidate earlier in the list. The seeds are not a setting.",
+  "frozen": {
+   "candidate": {
+    "name": "tiny-2000"
+   },
+   "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40"
+  },
+  "authored": {
+   "present": true,
+   "sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40",
+   "written_by": "an AI agent (Claude, a sub-agent that had not written or seen the slip generator)",
+   "checked_by": "an AI agent (Claude, a second sub-agent that had not written or seen the slip generator), which read every item and fixed or replaced 10",
+   "written_on": "2026-12-28",
+   "parts": {
+    "slip": 260,
+    "clean_rare": 20,
+    "clean_offerable": 20,
+    "real_word": 20,
+    "nonsense": 30
+   },
+   "kinds": {
+    "drop": 30,
+    "double": 31,
+    "swap": 30,
+    "near_key": 30,
+    "first_key": 30,
+    "any_letter": 30,
+    "two": 29,
+    "outside": 50
+   },
+   "outside": {
+    "extra_letter": 25,
+    "by_sound": 25
+   },
+   "ceiling": {
+    "slips": 260,
+    "beyond_limit": 32,
+    "another_as_near": 84,
+    "about": "Of the 260 authored slips: how many lie beyond the rule's limit (2 edits, 1 for a typed word of 4 letters or fewer), and how many have another offerable word as near as the intended one or nearer. Computed by authored.ceiling before any arm read the test.",
+    "authored_sha256": "768cac1983276a563845b7277c3861ed082125ce54f50eed2517773aaddf0b40"
+   }
+  },
+  "looks": {
+   "readable": true,
+   "authored": {
+    "cases": 350,
+    "looked": 0,
+    "least": 0,
+    "most": 0
+   },
+   "completion": {
+    "cases": 349,
+    "looked": 349,
+    "least": 1,
+    "most": 1
+   }
+  },
+  "limits": {
+   "max_steps": 8000,
+   "max_seeds": 3,
+   "max_runs": 20,
+   "seed_seconds": 1800,
+   "max_words": 20000,
+   "max_typed": 32,
+   "weights_bytes": 428032
+  },
+  "busy": null
+ }
+}

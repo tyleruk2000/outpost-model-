@@ -155,7 +155,7 @@ def full_run(lab):
 
 def test_the_test_is_refused_before_the_settings_are_frozen_and_no_look_is_counted(lab, narrow, monkeypatch, tmp_path):
     monkeypatch.setattr(evaluate, "FROZEN_FILE", tmp_path / "frozen.json")
-    narrow.items = evaluate.authored_for_scoring
+    narrow.items = lambda: STAND_IN  # the gate holds whatever gives the items
     run_id = full_run(lab)
     reply = lab.client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"})
     assert reply.status_code == 409 and error(reply)["code"] == "narrow_not_frozen"
