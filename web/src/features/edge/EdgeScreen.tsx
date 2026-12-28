@@ -104,7 +104,7 @@ function RecordedBenchView({ entry }: { entry: RecordedBenchEntry }) {
       sizes={recordedSizes(entry)} />
     {entry.device === "cpu" && recorded.ollama && <section className="edge-section" aria-labelledby="edge-recorded-ollama-heading">
       <h2 id="edge-recorded-ollama-heading">The Ollama reference, recorded the same day</h2>
-      <p>One reply from {recorded.ollama.request.model} in the local Ollama, prompt “{recorded.ollama.request.prompt}”, timed once on {machine.label} on {longDate(recorded.ollama.recorded_on)}, with a load average of {recorded.ollama.load_before[0]} before and {recorded.ollama.load_after[0]} after. One reply is one measurement. Its figures are Ollama’s own; there is no quality figure, since its tokeniser and text are not your GPT’s.</p>
+      <p>One reply from {recorded.ollama.request.model} in the local Ollama, prompt “{recorded.ollama.request.prompt}”, timed once on {machine.label} on {longDate(recorded.ollama.recorded_on)}, with a load average of {recorded.ollama.load_before[0]} before and {recorded.ollama.load_after[0]} after. One reply is one measurement. Its figures are Ollama’s own; there is no quality figure, since its tokeniser and text are not your GPT’s. It is another model, run by another program in another number format{recorded.ollama.load_before[0]! > load.high ? ", under a higher load than the bench" : ""}, so its figures are not a speed comparison with the GPT’s above.</p>
       <ReferenceFigures reply={recorded.ollama.reply} />
     </section>}
   </>;

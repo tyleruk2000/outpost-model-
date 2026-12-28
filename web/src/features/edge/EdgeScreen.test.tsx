@@ -236,7 +236,13 @@ it("names each recorded run by its size: Small, with Tiny and Medium beside it f
   const table = screen.getByRole("table", { name: /^Size against quality, by run/ });
   expect(within(table).getAllByRole("rowheader").map(cell => cell.textContent)).toEqual(
     entry.bench.runs.map((run, index) => `${["Chosen run", "Run 2", "Run 3"][index]}, the ${["Small", "Tiny", "Medium"][index]} GPT (${run.run_id})`));
-  expect(screen.getByRole("img", { name: /^Scatter of each run's 32-bit file size/ })).toHaveTextContent(/Small GPT.*Tiny GPT.*Medium GPT/);
+  // The Ollama reply, timed at a load of 73.69 against the bench's 41 to 44, is not set beside the GPT's speeds.
+  const ollama = screen.getByRole("heading", { name: "The Ollama reference, recorded the same day" }).closest("section")!;
+  expect(ollama).toHaveTextContent("It is another model, run by another program in another number format, under a higher load than the bench, so its figures are not a speed comparison with the GPT’s above.");
+  const scatter = screen.getByRole("img", { name: /^Scatter of each run's 32-bit file size/ });
+  expect(scatter).toHaveTextContent(/Small GPT.*Tiny GPT.*Medium GPT/);
+  // The largest file's point is at the right edge: its name is drawn to its left, not cut off.
+  expect(within(scatter).getByText("Medium GPT")).toHaveAttribute("text-anchor", "end");
 });
 
 it("lists the recorded examples after the person's own benches and opens one when chosen", async () => {

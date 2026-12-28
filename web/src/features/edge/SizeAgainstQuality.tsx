@@ -70,7 +70,10 @@ export function SizeAgainstQuality({ bench, sizes }: { bench: Bench; sizes?: (st
           const index = comparison.runs.findIndex(run => run.run_id === point.run_id);
           return <g key={point.run_id}>
             <circle className="edge-scatter__point" cx={px(point.file_bytes)} cy={py(point.shared_windows_loss)} r={6} />
-            <text x={px(point.file_bytes) + 10} y={py(point.shared_windows_loss) - 8}>{pointName(index)}</text>
+            {/* A point in the right half is named to its left, so a long name ("Medium GPT") is not cut at the edge. */}
+            {px(point.file_bytes) > (LEFT + W - RIGHT) / 2
+              ? <text x={px(point.file_bytes) - 10} y={py(point.shared_windows_loss) - 8} textAnchor="end">{pointName(index)}</text>
+              : <text x={px(point.file_bytes) + 10} y={py(point.shared_windows_loss) - 8}>{pointName(index)}</text>}
           </g>;
         })}
       </svg>
