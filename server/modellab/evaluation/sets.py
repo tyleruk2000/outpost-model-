@@ -16,7 +16,7 @@ replies saved for its old text no longer apply to it.
 figure is made for the person (the routes' held-out check is the only place one is). It
 cannot be set or lowered from the page; deleting the set is the only way it goes, as the
 design says. It is the set's own: the lab-wide count of looks at each held-out case, which
-follows the case's question and expected answer across sets and survives deleting them, is
+follows the case's question across sets and survives deleting them, is
 `looks.LookLedger` (phase 5).
 """
 

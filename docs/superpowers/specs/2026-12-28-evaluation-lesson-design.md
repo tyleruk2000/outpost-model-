@@ -1455,7 +1455,8 @@ Each is one builder and one reviewer, shippable and testable alone.
    held-out case that is a tuning case of another kept set is counted and said
    (`tuning_elsewhere`), because that set's report shows its outcome without a look. Not
    caught, and said in `LOOKS_FOLLOW_CASES` and the glossary: a changed expected answer, or a
-   question reworded or with other numbers, is another case. Deleting a set, or every set,
+   question reworded or with other numbers, is another case (the answer part changed later the
+   same day: see "A case is its question alone" below). Deleting a set, or every set,
    or the saved replies keeps the count (the deletion preview says so); only resetting the
    lab's data removes it, so deleting every set and making the garden set again shows its
    cases as looked at. A count that cannot be read (damaged, a link, too large) is never
@@ -1525,6 +1526,29 @@ Each is one builder and one reviewer, shippable and testable alone.
    could run in a second lab on a spare port, as `fleet-processes.mjs` `startMachineLab`
    starts one with its own environment, with a small Node stand-in for `/api/tags` and the
    streamed `/api/chat`; it is not small, so it is left for phase 6.
+
+   *A case is its question alone (28 December 2026, the coordinator's choice on the phase 5
+   reviewer's recommendation; the owner may overrule).* The identity above hashed the question
+   and the expected answer, so correcting a wrong answer started the case's count again at 0,
+   though the person had already seen how the model did on that problem. `looks.identity` now
+   hashes the question alone, compared as before (NFKC, format characters dropped, capitals
+   and runs of spaces folded); the `tuned` record uses the same identity. A reworded question
+   is still another case. `looks.json` is version 2: `cases` and `tuned` by the new identity,
+   and `earlier` and `tuned_earlier`, the version 1 entries (`looks.earlier_identity`, the old
+   hash, unchanged). A version 1 file is read with all its entries as earlier ones. Each case is
+   given to the ledger as `looks.key(case)` (both identities); its count is the larger of its
+   entry and its earlier one, so no count goes down. A look writes one more than that and drops
+   the earlier entry, which can then never be the larger, since an entry only grows; the earlier
+   tuning record is kept as it is. A case whose answer was corrected before the change reads
+   what it read before (the earlier entry for the answer it has now), not the older count,
+   whose hash cannot be found again. Earlier entries count towards the 20,000-case bound; a
+   damaged file of either version still refuses every look. Two held-out cases with the same
+   question are now one case in the counts. The page's sentence (`LOOKS_FOLLOW_CASES`), the
+   glossary's held-out cases entry, Storage's description and the held-out check's control
+   text say a corrected expected answer keeps the count. Tests:
+   `server/tests/test_evaluation_looks.py` (the migration cases) and
+   `test_evaluation_lab_looks.py` (a corrected answer and a reworded question through the
+   routes).
 6. **Real runs, evidence and guide** (needs the owner's Mac quiet, Ollama with both models,
    a lab on its own port and data folder). The worked example's runs on both models, the
    judge run with both judges, the repeatability check (each model, 10 calls asked twice),

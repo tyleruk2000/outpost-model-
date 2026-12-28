@@ -3,7 +3,7 @@
  * step since phase 5): one setting chosen on the tuning cases, checked on the held-out
  * cases. The page shows a held-out figure only from the server's answer to this press, and
  * that answer counts one look against every held-out case it covers, in the lab-wide count
- * that follows each case's question and expected answer across sets (`views.held_out`,
+ * that follows each case's question across sets (`views.held_out`,
  * `looks.LookLedger`); that count is shown wherever the held-out cases are, and a look at
  * cases looked at before is said to be no longer at unseen cases.
  *

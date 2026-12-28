@@ -61,7 +61,7 @@ from modellab.knowledge import ollama_transport as ollama
 from . import judge as judges
 from . import plan as plans
 from . import request, scorers
-from .looks import LookLedger, identity
+from .looks import LookLedger, key
 from .sets import SetStore
 from .store import ReplyStore, folder, reply_fields, reply_text
 
@@ -458,7 +458,7 @@ class EvaluationLab:
                 # Its tuning outcomes reach the report with no look counted: remembered first, by
                 # identity only, so the same cases held out elsewhere are never said to be unseen.
                 parts = {c.get("id"): c for c in case_set.get("cases") or [] if isinstance(c, dict)}
-                self.looks.scored_as_tuning([identity(parts[c]) for c in dict.fromkeys(call.case for call in plan.calls)
+                self.looks.scored_as_tuning([key(parts[c]) for c in dict.fromkeys(call.case for call in plan.calls)
                                              if c in parts and parts[c].get("part") == "tuning"])
             stamp = datetime.now(UTC)
             run_id = f"r-{stamp.strftime('%Y%m%d-%H%M%S')}{stamp.microsecond // 1000:03d}-{secrets.token_hex(3)}"

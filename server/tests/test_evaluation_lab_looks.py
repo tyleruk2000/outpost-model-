@@ -80,6 +80,21 @@ def test_a_case_renamed_respaced_and_moved_to_another_set_keeps_its_count(lab):
     assert [identity(c) for c in moved] == [identity(c) for c in held]
 
 
+def test_a_corrected_expected_answer_keeps_the_count_and_a_reworded_question_does_not(lab):
+    """The coordinator's choice after the phase 5 review: a case is its question alone, so
+    correcting its expected answer does not make the problem unseen again."""
+    scored(lab)
+    look(lab, "garden")
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    held = [i for i, c in enumerate(garden["cases"]) if c["part"] == "held-out"]
+    cases = [dict(c) for c in garden["cases"]]
+    cases[held[0]]["expected"] = cases[held[0]]["expected"] + 1  # corrected
+    cases[held[1]]["question"] = "A question reworded so that it is another problem?"
+    edited = lab.client.put("/api/evaluation/sets/garden", json={**garden, "cases": cases})
+    assert edited.status_code == 200, edited.json()
+    assert summary_of(lab, "garden") == {**LOOKED_NOWHERE, "looked": 99, "least": 0, "most": 1}
+
+
 def test_deleting_a_set_or_every_set_keeps_the_count_and_the_preview_says_so(lab):
     scored(lab)
     copy = lab.client.post("/api/evaluation/sets", json={"from": "garden"}).json()
