@@ -2,6 +2,11 @@
 
 **Draft for the owner. Not approved. Nothing in it is built.**
 
+**Superseded on 28 December 2026** by the [second draft](2026-12-28-narrow-model-for-outpost-design.md),
+written after the distillation lesson measured a small student against a rule. Where they
+differ, the second draft governs; this one is kept as the record of what was read in
+Outpost on 25 December.
+
 Epic `lab-6t3`, "Project 8: A narrow model for Outpost" (programme item 9 in the
 [deeper look design](2026-11-28-deeper-look-design.md)). Its teaching standard is
 `lab-sf8` and the owner's note of 1 December 2026 on the epic. That note is the
