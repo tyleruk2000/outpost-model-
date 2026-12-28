@@ -77,7 +77,8 @@ export interface SectionMeasureProps {
   job: SectionJob;
   /** What Measure will do, before the plan's limit. */
   what: ReactNode;
-  records: { isPending: boolean; isError: boolean; error: unknown; refetch: () => void; data: RecordSummary[] | undefined };
+  /** The run's saved records; `isLoading` only while they are being read (a query with no run chosen is not). */
+  records: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => void; data: RecordSummary[] | undefined };
   chosen: string | null;
   onChoose: (id: string | null) => void;
   /** The newest of this section's records is shown unless another is chosen. */
@@ -120,8 +121,9 @@ export function SectionMeasure({ section, setup, body, blocked, job, what, recor
     </div>
     {error && <ErrorState error={error} />}
     {mine && job.error != null && <ErrorState error={job.error} />}
-    {records.isPending ? <Loading label="Reading this run’s saved measurements" />
+    {records.isLoading ? <Loading label="Reading this run’s saved measurements" />
       : records.isError ? <ErrorState error={records.error} retry={records.refetch} />
+      : !records.data ? null
       : !list.length ? <Empty title={`No measurement of section ${section} yet`} hint="Measure keeps one record for this run and step; it is listed here and on Storage." />
       : <RecordPicker section={section} value={chosen ?? shownId ?? ""} onChange={onChoose} options={list.map((entry, index) => <option key={entry.id} value={entry.id}>{formatDate(entry.made_at)} · {entry.device === "mps" ? "MPS" : `CPU, ${entry.threads} thread${entry.threads === 1 ? "" : "s"}`}{index === 0 ? " (the newest)" : ""}</option>)} />}
   </div>;

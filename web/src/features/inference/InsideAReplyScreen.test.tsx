@@ -53,6 +53,8 @@ it("says what to do with no saved GPT, and every Measure waits for one", async (
   expect(screen.getByRole("link", { name: "Train a GPT" })).toHaveAttribute("href", "/train/lesson");
   expect(screen.getByRole("button", { name: "Measure section 2" })).toBeDisabled();
   expect(screen.getAllByText("Choose a saved GPT first.").length).toBe(7);
+  // With no run there are no measurements to read: no section says it is reading them.
+  expect(screen.queryByText("Reading this run’s saved measurements…")).not.toBeInTheDocument();
 });
 
 it("shows the server's words with a retry when the setup cannot be read", async () => {
