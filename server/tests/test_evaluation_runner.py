@@ -401,3 +401,26 @@ def test_the_estimate_uses_this_machines_last_calls(data):
     plan = lab.plan(SET, spec, {"qwen3:0.6b": DIGEST})
     assert plan.saved == 10 and plan.to_send == 10
     assert plan.estimate["known"] is True and plan.estimate["models"]["qwen3:0.6b"]["calls"] == 10
+
+
+def test_the_estimate_reads_an_ended_runs_results_once(data):
+    """`timings` keeps each ended run's sent-call times, so planning again does not read every
+    run's results file again (phase 2 review); a run started later is seen."""
+    lab, _ = make(data)
+    first = finished(lab, lab.start(SET, SMALL))
+    read = []
+    results = lab.results
+
+    def counted(run_id):
+        read.append(run_id)
+        return results(run_id)
+
+    lab.results = counted
+    assert len(lab.timings("qwen3:0.6b", "score")) == 10 and read == [first["id"]]
+    assert len(lab.timings("qwen3:0.6b", "score")) == 10 and lab.timings("qwen3:1.7b", "score") == []
+    assert read == [first["id"]]
+    second = finished(lab, lab.start(SET, {**SMALL, "seeds": [2]}))  # reading the run reads its results
+    read.clear()
+    assert len(lab.timings("qwen3:0.6b", "score")) == 20 and read == [second["id"]]
+    lab.timings("qwen3:0.6b", "score")
+    assert read == [second["id"]]

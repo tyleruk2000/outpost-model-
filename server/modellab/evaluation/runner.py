@@ -175,6 +175,7 @@ class EvaluationLab:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._closed = False  # set by shutdown(): no run starts afterwards
+        self._times: dict[str, tuple[str | None, list[tuple[str, float]]]] = {}  # ended runs' sent-call times
         self.recover()
 
     # ---- files ----
@@ -279,17 +280,41 @@ class EvaluationLab:
         with self._lock:
             return dict(self._running) if self._running is not None else None
 
+    def _sent_times(self, run_id: str) -> tuple[str | None, list[tuple[str, float]]]:
+        """A run's kind and its sent `ok` calls' (model, wall ms), in order. An ended run's are
+        kept in memory (its results no longer change), so each is read from disk once."""
+        with self._lock:
+            kept = self._times.get(run_id)
+        if kept is not None:
+            return kept
+        record = self._read(run_id)
+        if record is None:
+            return None, []
+        times = [(line["model"], float(line["wall_ms"])) for line in self.results(run_id)
+                 if isinstance(line.get("model"), str) and line.get("source") == "sent" and line.get("ended") == "ok"
+                 and isinstance(line.get("wall_ms"), (int, float)) and not isinstance(line.get("wall_ms"), bool)]
+        found = (record.get("kind"), times)
+        if record.get("state") in ENDED:
+            with self._lock:
+                self._times[run_id] = found
+        return found
+
     def timings(self, model: str, kind: str) -> list[float]:
-        """The wall times in ms of `model`'s last `plans.TIMINGS` sent calls of `kind`, newest first."""
+        """The wall times in ms of `model`'s last `plans.TIMINGS` sent calls of `kind`, newest first.
+
+        Reads each ended run's results once (`_sent_times`); a run going is read each time."""
         found: list[float] = []
-        for run_id in reversed(self._ids()):
-            record = self._read(run_id)
-            if record is None or record.get("kind") != kind:
+        ids = self._ids()
+        with self._lock:
+            for gone in set(self._times) - set(ids):
+                del self._times[gone]
+        for run_id in reversed(ids):
+            run_kind, times = self._sent_times(run_id)
+            if run_kind != kind:
                 continue
-            for line in reversed(self.results(run_id)):
-                if line.get("model") == model and line.get("source") == "sent" and line.get("ended") == "ok" \
-                        and isinstance(line.get("wall_ms"), (int, float)):
-                    found.append(float(line["wall_ms"]))
+            for name, wall_ms in reversed(times):
+                if name == model:
+                    found.append(wall_ms)
                     if len(found) >= plans.TIMINGS:
                         return found
         return found
