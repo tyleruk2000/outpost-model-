@@ -78,8 +78,8 @@ export function compareWords(faster: Spread | null, slower: Spread | null, verdi
   if (count < MIN_TO_COMPARE) return `not compared: ${count === 1 ? "one kept repetition" : `${count} kept repetitions`} each way, fewer than the ${MIN_TO_COMPARE} the page needs to read a range`;
   if (verdict.overlap) return `${NO_MEASURABLE_DIFFERENCE}: the two ranges overlap`;
   const times = verdict.ratio!;
-  return times >= 1 ? `${slowerName} took ${ratio(times)} as long as ${fasterName}; the ranges do not overlap`
-    : `${slowerName} took ${ratio(times)} as long as ${fasterName} (it was quicker); the ranges do not overlap`;
+  return times >= 1 ? `on this run ${slowerName} took ${ratio(times)} as long as ${fasterName}; the ranges do not overlap`
+    : `on this run ${slowerName} took ${ratio(times)} as long as ${fasterName} (it was quicker); the ranges do not overlap`;
 }
 
 /** The repetitions the medians use: the warm-ups are left out. */

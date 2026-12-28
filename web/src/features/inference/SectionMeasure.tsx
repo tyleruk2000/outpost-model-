@@ -17,7 +17,7 @@ import { loadNowWords, loadWords, overlapWords, whereWords } from "./timings";
 
 export type SectionJob = {
   status: JobStatus | undefined; error: unknown; starting: boolean; running: boolean; section: JobSection | null;
-  start: (body: SectionBody) => void; stop: () => void;
+  start: (body: SectionBody) => void; follow: (id: string, section: JobSection) => void; stop: () => void;
 };
 
 /** What the server's stage names mean, as the status line says them. */
@@ -30,11 +30,22 @@ export const STAGES: Record<string, string> = {
 
 const seconds = (value: number) => `${formatNumber(value, { digits: value < 10 ? 1 : 0 })} s`;
 
-/** The plan in words: the limit, what it rests on, and whether a record can be kept. */
-function PlanWords({ body, setup, what }: { body: SectionBody; setup: Setup; what: ReactNode }) {
+/**
+ * The plan for exactly these choices: read again (after a pause while the person types) each
+ * time a choice changes. `ready` only once the plan read is for the choices on the screen now
+ * and the server accepted it, so Measure never starts what a stale or refused plan described.
+ */
+function usePlan(body: SectionBody | null) {
   // Compared as text, so a new object with the same settings is not a change.
-  const debounced = useDebounced(JSON.stringify(body), 300);
-  const plan = useQuery(planQuery(JSON.parse(debounced) as SectionBody));
+  const now = JSON.stringify(body);
+  const debounced = useDebounced(now, 300);
+  const asked = JSON.parse(debounced) as SectionBody | null;
+  const plan = useQuery({ ...planQuery(asked ?? ({} as SectionBody)), enabled: asked !== null });
+  return { plan, ready: body !== null && debounced === now && plan.isSuccess };
+}
+
+/** The plan in words: the limit, what it rests on, and whether a record can be kept. */
+function PlanWords({ plan, setup, what }: { plan: ReturnType<typeof usePlan>["plan"]; setup: Setup; what: ReactNode }) {
   if (plan.isPending) return <Loading label="Working out the section’s time limit" />;
   if (plan.isError) return <ErrorState error={plan.error} />;
   const { data } = plan;
@@ -87,11 +98,12 @@ export function SectionMeasure({ section, setup, body, blocked, job, what, recor
   const reason = !body ? "Choose a saved GPT first." : blocked ?? other;
   const list = (records.data ?? []).filter(entry => entry.section === section);
   const error = s ? jobError(s) : null;
+  const { plan, ready } = usePlan(body && !blocked ? body : null);
   return <div className="inside-part">
-    {body && !blocked ? <PlanWords body={body} setup={setup} what={what} /> : <p>{what}</p>}
+    {body && !blocked ? <PlanWords plan={plan} setup={setup} what={what} /> : <p>{what}</p>}
     <p className="inside-caption">{loadNowWords(setup.load_average, setup.cpu_count)}</p>
     <div className="inside-actions">
-      <MeasureButton section={section} disabled={!!reason || job.running} onPress={() => { if (body) { job.start(body); line.current?.focus(); } }} />
+      <MeasureButton section={section} disabled={!!reason || job.running || !ready} onPress={() => { if (body) { job.start(body); line.current?.focus(); } }} />
       {mine && job.running && s && <><button type="button" className="button" data-action="inference.section.stop" aria-describedby={stop.help.describedId} onClick={() => {
         // The Stop button goes once the job ends: the line that says what happened keeps the focus.
         job.stop();

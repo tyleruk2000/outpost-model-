@@ -4,7 +4,7 @@ import { LIMITS } from "../../components/processFlow/types";
 import fixture from "./inferenceFixture.json";
 import type { InferenceRecord, ReplyResult, SetupRun } from "./inferenceApi";
 import { FOLD_AFTER, journeyBoxes, LANE_TITLES, plannedJourney, recordedJourney } from "./journeyFlow";
-import { median } from "./timings";
+import { median, ms } from "./timings";
 
 // Section 3's record, made by the server's own code on a tiny GPT trained in the tests.
 expect(fixture.real_model).toBe(false);
@@ -42,9 +42,13 @@ describe("one step of the record, both ways", () => {
     expect(without!.find(node => node.id === "embed")!.figures![0]).toEqual({ label: "positions computed", value: P + 3, unit: "count", basis: "measured" });
     expect(withCache!.find(node => node.id === "embed")!.figures![0]!.value).toBe(cachedRow.computed_positions);
     expect(cachedRow.computed_positions).toBe(1);
-    for (const nodes of [without!, withCache!]) {
-      expect(nodes.find(node => node.id === "block-1")!.figures![1]).toEqual({ label: "keys the newest position attends to", value: P + 3, unit: "count", basis: "worked_out" });
-    }
+    // One measured figure a box; the keys attended to are worked out, so they are in the detail.
+    for (const nodes of [without!, withCache!]) for (const node of nodes) expect(node.figures!.length).toBe(1);
+    for (const lane of [0, 1]) expect(journey.details[lane]!["block-1"]).toContain(`${P + 3} keys for the newest`);
+    // Only the cached lane reads the cache, and it reuses every position before the new one.
+    expect(without!.some(node => node.id === "cache")).toBe(false);
+    expect(withCache![0]).toMatchObject({ id: "cache", figures: [{ label: "positions reused", value: P + 2, unit: "count", basis: "measured" }] });
+    expect(cachedRow.reused_positions).toBe(P + 2);
     expect(withCache!.find(node => node.id === "block-0")!.tags).toEqual(["reads stored keys"]);
     expect(without!.find(node => node.id === "block-0")!.tags).toEqual(["recomputes earlier positions"]);
     expect(without!.find(node => node.id === "head")!.figures![0]!.value).toBe(P + 3);
@@ -56,23 +60,27 @@ describe("one step of the record, both ways", () => {
   it("puts the step's median forward time under each drawing, never on a box", () => {
     const journey = recordedJourney(record.result, architecture, 2, text, SOURCE)!;
     const total = journey.lanes[1]!.record.total!;
-    expect(total[0]).toMatchObject({ value: median(kept(true).map(rep => rep.steps[2]!.forward_ms)), unit: "ms", basis: "measured" });
+    const middle = median(kept(true).map(rep => rep.steps[2]!.forward_ms));
+    expect(total[0]).toMatchObject({ value: middle, text: ms(middle), unit: "ms", basis: "measured" });
     expect(total[1]).toMatchObject({ value: kept(true)[0]!.steps[2]!.multiply_adds, basis: "worked_out" });
     expect(journey.lanes.flatMap(lane => lane.record.nodes).flatMap(node => node.figures ?? []).some(figure => figure.unit === "ms")).toBe(false);
   });
 
   it("at the first step, the prefill: both ways send every prompt position and say they do the same work", () => {
     const journey = recordedJourney(record.result, architecture, 0, text, SOURCE)!;
-    expect(journey.lanes.map(lane => lane.record.nodes[0]!.figures![0]!.value)).toEqual([P, P]);
-    expect(journey.lanes[1]!.record.nodes[1]!.tags).toBeUndefined();
+    const embed = (lane: number) => journey.lanes[lane]!.record.nodes.find(node => node.id === "embed")!;
+    expect([embed(0).figures![0]!.value, embed(1).figures![0]!.value]).toEqual([P, P]);
+    expect(journey.lanes[1]!.record.nodes[0]!.figures![0]!.value).toBe(0);
+    expect(journey.lanes[1]!.record.nodes.find(node => node.id === "block-0")!.tags).toBeUndefined();
     expect(journey.summary).toMatch(/^Step 0, the first new token: both ways send all \d+ prompt positions/);
   });
 
-  it("lays out both lanes with boxes that share ids, so the component lines them up, and refuses no record", () => {
+  it("lays out both lanes with boxes that share ids, so the component lines them up, the uncached lane a row lower", () => {
     const journey = recordedJourney(record.result, architecture, 1, text, SOURCE)!;
     const prepared = prepare(journey.lanes, []);
     expect(prepared.ok).toBe(true);
-    expect(journey.lanes[0]!.record.nodes.map(node => node.id)).toEqual(journey.lanes[1]!.record.nodes.map(node => node.id));
+    expect(journey.lanes[0]!.record.nodes.map(node => node.id)).toEqual(journey.lanes[1]!.record.nodes.slice(1).map(node => node.id));
+    if (prepared.ok) expect(prepared.lanes.map(lane => lane.shift)).toEqual([1, 0]);
     expect(recordedJourney(record.result, architecture, 99, text, SOURCE)).toBeNull();
   });
 
@@ -81,6 +89,7 @@ describe("one step of the record, both ways", () => {
     const journey = plannedJourney(run)!;
     expect(journey.lanes.every(lane => lane.record.mode === "plan" && lane.record.nodes.every(node => node.state === "not_started" && !node.figures))).toBe(true);
     expect(journey.lanes[0]!.record.source).toContain("server/modellab/model/gpt.py");
+    expect(journey.lanes[1]!.record.nodes[0]!.id).toBe("cache");
     expect(plannedJourney({ ...run, n_layer: null })).toBeNull();
   });
 });

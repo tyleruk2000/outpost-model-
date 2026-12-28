@@ -10,7 +10,7 @@
  * section's Measure starts one child process for that section; Read the prompt's tokens runs
  * one forward pass in the server. Nothing here contacts anything outside the lab.
  */
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { Explained } from "../../components/ControlHelp";
@@ -19,6 +19,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { runOptionLabel, shortId, useRecordNames } from "../../components/recordNames";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { shownToken } from "./ChangedPrompt";
 import type { RunInfo } from "../../api/types";
 import { ChangedPrompt, ChangePicker, type Picked } from "./ChangedPrompt";
 import { FirstSecond } from "./FirstSecond";
@@ -88,7 +89,8 @@ export function InsideAReplyScreen() {
   const vocab = useQuery({ ...vocabQuery(run?.run_id ?? "", step ?? 0), enabled: !!run && step !== null });
   const tokenText = useMemo(() => {
     const texts = new Map((vocab.data ?? []).map(entry => [entry.id, entry.text]));
-    return (id: number) => texts.get(id) ?? `#${id}`;
+    // Whitespace drawn as the tokeniser screens draw it (␣ a space, ↵ a new line, ⇥ a tab; ∅ an empty token).
+    return (id: number) => { const text = texts.get(id); return text === undefined ? `#${id}` : shownToken(text); };
   }, [vocab.data]);
   const [chosen, setChosen] = useState<Partial<Record<JobSection, string | null>>>({});
   const readable = consented;
@@ -102,6 +104,12 @@ export function InsideAReplyScreen() {
     void client.invalidateQueries({ queryKey: ["storage"] });
     if (status.state === "completed" && status.record_id) setChosen(previous => ({ ...previous, [status.section]: status.record_id }));
   });
+
+  // A section already running when the page opened (or opened again after going elsewhere): follow it.
+  const running = setup.data?.busy.job ?? null;
+  const { follow } = job;
+  // `follow` ignores a job it has already started or followed, so a repeated call does nothing.
+  useEffect(() => { if (running) follow(running.id, running.section); }, [running, follow]);
 
   const [replySettings, setReplySettings] = useState<ReplySettings>(NO_REPLY_SETTINGS);
   const [picked, setPicked] = useState<Picked>({ position: null, replacement: null, length: null });
@@ -156,7 +164,8 @@ export function InsideAReplyScreen() {
           : <ChooseModel setup={setup.data} run={run} step={step!} names={names} device={device} threads={threads} text={text}
             asked={asked} disabled={job.running} confirmed={confirmed === run.run_id} parameters={parameters}
             onRun={id => update({ run: id, step: null })} onStep={value => update({ step: String(value) })}
-            onDevice={setDevice} onThreads={setThreads} onText={setText} onConfirm={yes => setConfirmed(yes ? run.run_id : null)} />}
+            onDevice={setDevice} onThreads={setThreads}
+            onText={value => { setText(value); setPicked({ position: null, replacement: null, length: null }); }} onConfirm={yes => setConfirmed(yes ? run.run_id : null)} />}
         {vocab.isError && <p className="inside-caption">This run’s vocabulary could not be read, so tokens are named by their ids.</p>}
       </Section>
 
@@ -184,7 +193,7 @@ export function InsideAReplyScreen() {
       </Section>
 
       <Section id="inside-changed" number={5} title="Change one token of the prompt">
-        {setup.data && <ChangePicker request={run && step !== null && consented ? { run_id: run.run_id, step, text: prompt, confirm_private: isPrivate } : null}
+        {setup.data && <ChangePicker key={`${run?.run_id}:${step}:${prompt ?? ""}`} request={run && step !== null && consented ? { run_id: run.run_id, step, text: prompt, confirm_private: isPrivate } : null}
           vocab={vocab.data} picked={picked} onPick={setPicked} disabled={job.running || !!blocked} />}
         {setup.data && measure(5, "The original prompt runs with the cache, then the changed prompt runs from nothing and again keeping the cache before the change, five times each after a warm-up.", fiveSettings)}
         {shown<ChangedResult>(five, 5, record => <ChangedPrompt record={record} tokenText={tokenText} />, fiveSettings)}

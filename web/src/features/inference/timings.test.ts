@@ -3,6 +3,15 @@ import fixture from "./inferenceFixture.json";
 import type { ChangedResult, FirstSecondResult, InferenceRecord, ReplyResult } from "./inferenceApi";
 import { compareWords, gap, keptOnly, loadNowWords, loadWords, median, ms, NO_MEASURABLE_DIFFERENCE, overlapVerdict, sameWords, spread, spreadWords, stepTimes, whereWords } from "./timings";
 import { layerWords, positionsWords } from "./ChangedPrompt";
+import { fitWords } from "./FirstSecond";
+
+describe("the straight line through the uncached first step, in words", () => {
+  it("gives the fixed cost and the cost per position only when both are positive", () => {
+    expect(fitWords({ fixed: 0.5, per_position: 0.01 })).toMatch(/gives 0\.5 ms a step whatever its length .* and 0\.01 ms for each more position\.$/);
+    expect(fitWords({ fixed: 0.761, per_position: -0.006 })).toMatch(/does not rise with the prompt length on this run .* no cost per position can be read/);
+    expect(fitWords({ fixed: -0.1, per_position: 0.02 })).toMatch(/gives 0\.02 ms for each more position; its value at no positions, -0\.1 ms, is not a time/);
+  });
+});
 
 // Made by the server's own code on a tiny GPT trained in the tests: none of its numbers is about a real model.
 expect(fixture.real_model).toBe(false);
@@ -49,7 +58,7 @@ describe("the words", () => {
       .toBe("not compared: one kept repetition each way, fewer than the 3 the page needs to read a range");
     const a = { median: 1, min: 0.9, max: 1.1, count: 5 }, b = { median: 2, min: 1.8, max: 2.4, count: 5 };
     expect(compareWords(a, b, { overlap: false, ratio: 2, words: null }, { slowerName: "without the cache it", fasterName: "with it" }))
-      .toBe("without the cache it took 2 times as long as with it; the ranges do not overlap");
+      .toBe("on this run without the cache it took 2 times as long as with it; the ranges do not overlap");
     expect(compareWords(a, { ...b, min: 1 }, { overlap: true, ratio: null, words: NO_MEASURABLE_DIFFERENCE }, { slowerName: "x", fasterName: "y" }))
       .toBe("no difference this machine could measure: the two ranges overlap");
   });

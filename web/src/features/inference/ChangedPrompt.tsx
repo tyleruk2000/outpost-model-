@@ -13,7 +13,7 @@ import { formatCount, formatNumber } from "../../components/format";
 import { Heatmap } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { TokenStrip } from "../../components/TokenStrip";
+import { TokenStrip, visibleText } from "../../components/TokenStrip";
 import { VisualReading } from "../../components/VisualReading";
 import { readDistribution, type ChangedResult, type InferenceRecord } from "./inferenceApi";
 import { compareWords, gap, spreadWords } from "./timings";
@@ -42,6 +42,9 @@ export function layerWords(row: number[], layer: number, position: number): stri
   return `Layer ${layer}: ${where} (largest ${gap(Math.max(...after))})${beforeWords}.`;
 }
 
+/** One token's text as a token box draws it: whitespace visible (␣, ↵, ⇥), an empty token as ∅. */
+export const shownToken = (text: string) => (text === "" ? "∅" : visibleText(text));
+
 export interface Picked { position: number | null; replacement: number | null; length: number | null }
 
 /** Choose the position and the replacement: the prompt's tokens are read only when the person asks. */
@@ -69,10 +72,10 @@ export function ChangePicker({ request, vocab, picked, onPick, disabled }: {
         <Explained id="inference.changed.search">{control => <label>Find a replacement<input {...control} type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>}</Explained>
         <Explained id="inference.changed.replacement">{control => <label>Replacement token<select {...control} value={picked.replacement ?? ""} onChange={event => onPick({ ...picked, length: tokens.length, replacement: event.target.value === "" ? null : Number(event.target.value) })}>
           <option value="">The next token id (the default)</option>
-          {matches.filter(entry => entry.id !== current).map(entry => <option key={entry.id} value={entry.id}>“{entry.text}” (id {entry.id})</option>)}
+          {matches.filter(entry => entry.id !== current).map(entry => <option key={entry.id} value={entry.id}>“{shownToken(entry.text)}” (id {entry.id})</option>)}
         </select></label>}</Explained>
       </div>
-      <p className="inside-caption">{picked.position === null ? `No token chosen: the middle one, position ${Math.floor(tokens.length / 2)}, is changed.` : `Position ${picked.position} (“${tokens[picked.position]?.text ?? "?"}”) is changed.`} {matches.length === 200 ? "The list shows the first 200 matches." : ""}</p>
+      <p className="inside-caption">{picked.position === null ? `No token chosen: the middle one, position ${Math.floor(tokens.length / 2)}, is changed.` : `Position ${picked.position} (“${shownToken(tokens[picked.position]?.text ?? "?")}”) is changed.`} ␣ marks a space and ↵ a new line. {matches.length === 200 ? "The list shows the first 200 matches." : ""}</p>
     </>}
   </div>;
 }
@@ -92,13 +95,14 @@ export function ChangedPrompt({ record, tokenText }: { record: InferenceRecord<C
       {(["keys", "values"] as const).map(name => <button key={name} type="button" className="button button--small" data-no-explain="view" aria-pressed={part === name} onClick={() => setPart(name)}>{name === "keys" ? "Keys" : "Values"}</button>)}
     </div>
     <div className="inside-frame">
-      <Heatmap values={grid} rowLabels={rows} colLabels={columns} selected={{ col: p }} strongest={0}
+      <Heatmap values={grid} rowLabels={rows} colLabels={columns} selected={{ col: p }} strongest={0} curve="sqrt"
+        marks={grid.flatMap((row, layer) => row.flatMap((value, col) => value > 0 ? [{ row: layer, col, symbol: "•", label: "changed: not exactly 0" }] : []))}
         label={`The largest difference between the original and the changed prompt’s stored ${part}, per layer and position; position ${p} is the changed one`}
         formatValue={gap} />
     </div>
     <ul>{grid.map((row, layer) => <li key={layer}>{layerWords(row, layer, p)}</li>)}</ul>
     <VisualReading what={`Per layer and position, the largest difference between the original and the changed prompt’s stored ${part}, over every head and every number each head stores.`}
-      how="Darker is a larger difference; the marked column is the changed position. Exactly 0 is the lightest colour, and the list above says where each layer was exactly 0."
+      how="Darker is a larger difference; a dot marks every cell that is not exactly 0, however small, so a tiny change is not mistaken for none. The outlined column is the changed position. The list above says where each layer was exactly 0."
       why="A position attends only to itself and earlier positions, so nothing before the change can differ; in layer 0 a key depends only on its own token and position."
       source="This record’s rebuilt cache against the original prompt’s cache."
       limits={`“Exactly 0” is said only where the measured difference was 0.0. Measured on ${record.device === "mps" ? "MPS" : "the CPU"}; the server’s tests assert it on the CPU only.`} />

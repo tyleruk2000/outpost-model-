@@ -19,7 +19,8 @@ const vocab = fixture.distribution.token_texts.map((text, id) => ({ id, text }))
 const recordRoutes = Object.fromEntries(Object.values(fixture.records).map(record => [`/api/inference/records/${record.id}`, { body: record }]));
 const noRecords = { [`/api/inference/records?run_id=${RUN}&step=${STEP}`]: { body: [] } };
 
-function mount(routes: Replies = {}, path = "/inference") {
+// The run is named in the address: the setup lists runs by ID, and the fixture's IDs are new each time it is made.
+function mount(routes: Replies = {}, path = `/inference?run=${RUN}`) {
   const net = fakeFetch({
     "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] },
     "/api/inference/setup": { body: fixture.setup },
@@ -103,6 +104,19 @@ it("compares cached and uncached by the gap beside the largest score and the tok
   // The chart's reading prints the bytes as the table does, not rounded to three figures.
   const held = fixture.records["3"].result.repetitions.filter(rep => rep.cache && !rep.warmup).at(-1)!.steps.at(-1)!.cache_bytes!;
   expect(four.textContent).toContain(`Bytes held, measured ${held.toLocaleString("en-GB")}`);
+  // The weights are beside the cache as bars, each labelled measured or worked out.
+  const bars = within(four).getByRole("list", { name: "The cache’s bytes beside the weights’ bytes" });
+  expect(bars).toHaveTextContent(fixture.records["3"].result.cache.weights_bytes.toLocaleString("en-GB"));
+  expect(within(four).getByText(/the weights from the model’s parameters/)).toBeInTheDocument();
+  expect(bars).toHaveTextContent("Weights");
+});
+
+it("draws a space token as ␣, as the tokeniser screens do, never as empty quotes", async () => {
+  mount();
+  const three = section("3. Every step of one reply, both ways");
+  const table = await within(three).findByRole("table", { name: /^Each step/ }, { timeout: 5000 });
+  expect(within(table).getAllByText("“␣”").length).toBeGreaterThan(0);
+  expect(within(table).queryByText("“ ”")).toBeNull();
 });
 
 it("draws one step both ways in section 1 and moves through the steps with Back, Next and the number field", async () => {
@@ -207,6 +221,41 @@ it("shows a refused plan in the server's words and offers no Measure; a plan wit
   const three = section("3. Every step of one reply, both ways");
   expect(await within(three).findByText(refusal.error.message, {}, { timeout: 5000 })).toBeInTheDocument();
   expect(within(three).getByText(refusal.error.hint)).toBeInTheDocument();
+  expect(within(three).getByRole("button", { name: "Measure section 3" })).toBeDisabled();
+});
+
+it("starts nothing from a stale plan: a changed choice waits for its own plan before Measure", async () => {
+  const user = userEvent.setup();
+  let release: (() => void) | null = null;
+  let plans = 0;
+  const net = mount({ "POST /api/inference/plan": () => (++plans <= 3 ? { body: fixture.plan }
+    : new Promise(resolve => { release = () => resolve({ body: { ...fixture.plan, settings: { ...fixture.plan.settings, seed: 7 } } }); })) });
+  const three = section("3. Every step of one reply, both ways");
+  const measure = await within(three).findByRole("button", { name: "Measure section 3" }, { timeout: 5000 });
+  await waitFor(() => expect(measure).toBeEnabled());
+  await user.type(within(three).getByRole("spinbutton", { name: "Seed" }), "7");
+  // The choice changed: the plan on screen is for the old one, so Measure waits.
+  expect(measure).toBeDisabled();
+  await waitFor(() => expect(release).not.toBeNull(), { timeout: 3000 });
+  expect(measure).toBeDisabled();
+  release!();
+  await waitFor(() => expect(measure).toBeEnabled());
+  await user.click(measure);
+  const started = net.mock.calls.find(([input, init]) => String(input).endsWith("/api/inference/jobs") && init?.method === "POST");
+  expect(JSON.parse(String(started?.[1]?.body)).settings).toEqual({ seed: 7 });
+});
+
+it("follows a section that was already running when the page opened, with its stage and Stop", async () => {
+  let reads = 0;
+  mount({
+    "/api/inference/setup": { body: { ...fixture.setup, busy: { section: true, job: { id: "jobR", section: 3 }, excluded: null } } },
+    "/api/inference/jobs/jobR": () => ({ body: reads++ < 2 ? fixture.job_stages.measuring : { ...fixture.job_completed, section: 3, record_id: fixture.records["3"].id } }),
+  });
+  const three = section("3. Every step of one reply, both ways");
+  expect(await within(three).findByText(/^Measuring in a process of its own/, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(within(three).getByRole("button", { name: "Stop" })).toBeInTheDocument();
+  expect(within(section("2. The first token and the second")).getByText("Section 3 is being measured; one section runs at a time.")).toBeInTheDocument();
+  expect(await within(three).findByText(/^Section 3 was measured and saved in/, {}, { timeout: 5000 })).toHaveFocus();
 });
 
 it("says no record can be kept when the plan's room names the oldest", async () => {

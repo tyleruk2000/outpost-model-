@@ -50,8 +50,11 @@ export interface Setup {
   sections: Record<string, SectionInfo>;
   limits: { startup_seconds: number; base_seconds: number; margin: number; max_limit_seconds: number; max_prompt_characters: number };
   kept: Kept;
-  /** `excluded`: the server's sentence naming other timed work that is running, or null. */
-  busy: { section: boolean; excluded: string | null };
+  /**
+   * `job`: the running section's job ID and number, or null, so a page opened while it runs
+   * follows it. `excluded`: the server's sentence naming other timed work that is running, or null.
+   */
+  busy: { section: boolean; job: { id: string; section: JobSection } | null; excluded: string | null };
   runs: SetupRun[];
 }
 
@@ -272,6 +275,7 @@ export function useSectionJob(onDone: (status: JobStatus) => void) {
   const work = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const jobId = useRef("");
+  const seen = useRef(new Set<string>());
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => () => { work.current?.abort(); clearTimeout(timer.current); }, []);
@@ -295,6 +299,21 @@ export function useSectionJob(onDone: (status: JobStatus) => void) {
     }
   }
 
+  /**
+   * Follow a section that is already running (the setup's `busy.job`): this page was opened,
+   * or opened again, while it ran. A job this hook has started or followed is not followed again.
+   */
+  function follow(id: string, followed: JobSection) {
+    if (starting || jobId.current || seen.current.has(id)) return;
+    seen.current.add(id);
+    work.current?.abort();
+    clearTimeout(timer.current);
+    work.current = new AbortController();
+    setStatus(undefined); setError(undefined); setSection(followed);
+    jobId.current = id;
+    void read(false);
+  }
+
   async function start(body: SectionBody) {
     if (starting || jobId.current) return;
     work.current?.abort();
@@ -306,6 +325,7 @@ export function useSectionJob(onDone: (status: JobStatus) => void) {
       const { job_id } = await api.post<{ job_id: string }>(`${BASE}/jobs`, body, { signal: controller.signal });
       if (controller.signal.aborted) return;
       jobId.current = job_id;
+      seen.current.add(job_id);
       await read(false);
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause);
@@ -315,7 +335,7 @@ export function useSectionJob(onDone: (status: JobStatus) => void) {
   }
 
   const running = starting || status?.state === "running";
-  return { status, error, starting, running, section, start, stop: () => void read(true) };
+  return { status, error, starting, running, section, start, follow, stop: () => void read(true) };
 }
 
 /** A job's failure as an error the shared error view shows: the server's words. */

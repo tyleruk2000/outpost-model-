@@ -16,6 +16,18 @@ import { compareWords, keptOnly, ms, spreadWords } from "./timings";
 
 const formatY = (value: number) => ms(value).replace(" ms", "");
 
+/**
+ * The straight line through the uncached first step's medians, in words. On a busy machine
+ * the medians can fall as the prompt grows; then the line's slope or its value at 0 is not a
+ * cost, and the page says so instead of printing a negative time.
+ */
+export function fitWords(fit: { fixed: number; per_position: number }): string {
+  const line = "Worked out from the measured points: a straight line through the uncached first step’s medians";
+  if (fit.per_position <= 0) return `${line} does not rise with the prompt length on this run (its slope is ${ms(fit.per_position)} a position), so no cost per position can be read from these times: the other work on the computer moved them more than the prompt did.`;
+  if (fit.fixed <= 0) return `${line} gives ${ms(fit.per_position)} for each more position; its value at no positions, ${ms(fit.fixed)}, is not a time, so no fixed cost of a step can be read from these times.`;
+  return `${line} gives ${ms(fit.fixed)} a step whatever its length (the fixed cost of a step on this machine: Python and the many small operations of a forward pass) and ${ms(fit.per_position)} for each more position.`;
+}
+
 export function FirstSecond({ record }: { record: InferenceRecord<FirstSecondResult> }) {
   const { result } = record;
   const kept = keptOnly(result.rows);
@@ -52,7 +64,7 @@ export function FirstSecond({ record }: { record: InferenceRecord<FirstSecondRes
     <ul>
       {result.summary.by_length.map(entry => <li key={entry.length}>At {entry.length} tokens, the second step: {compareWords(entry.second_cached, entry.second_uncached, entry.second_step, { slowerName: "without the cache it", fasterName: "with it" })}.</li>)}
     </ul>
-    {fit && <p>Worked out from the measured points: a straight line through the uncached first step’s medians gives <strong>{ms(fit.fixed)}</strong> a step whatever its length (the fixed cost of a step on this machine: Python and the many small operations of a forward pass) and <strong>{ms(fit.per_position)}</strong> for each more position.{longest?.second_cached ? ` The cached second step at ${longest.length} tokens took ${spreadWords(longest.second_cached)}, beside the line’s ${ms(fit.fixed + fit.per_position)} for one position.` : ""}</p>}
+    {fit && <p>{fitWords(fit)}{longest?.second_cached && fit.per_position > 0 && fit.fixed > 0 ? ` The cached second step at ${longest.length} tokens took ${spreadWords(longest.second_cached)}, beside the line’s ${ms(fit.fixed + fit.per_position)} for one position.` : ""}</p>}
     <TableScroll label="Section 2 by prompt length">
       <table className="data-table teaching-table">
         <caption>Positions computed, multiply-adds worked out from the shapes, and forward times at each prompt length (median, and the range of the kept repetitions)</caption>

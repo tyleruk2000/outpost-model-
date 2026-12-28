@@ -5,6 +5,7 @@
  * beside the largest score, the tokens, where they parted), and what the cache held.
  */
 import { Link } from "react-router";
+import { BarList } from "../../components/BarList";
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LineChart } from "../../components/LineChart";
@@ -33,7 +34,7 @@ export function ReplyBothWays({ record, tokenText }: { record: InferenceRecord<R
   const drawn = settings.temperature === 0 ? "greedily" : `at temperature ${settings.temperature}${settings.top_k ? `, top-k ${settings.top_k}` : ""}, seed ${settings.seed}`;
   return <div className="inside-part">
     <p>One reply of {settings.max_new_tokens} tokens after a prompt of {P}, drawn {drawn}, written with the cache and without it, the two ways taking turns. The uncached run is fed the cached run’s tokens, so at every step the two compare the scores for the same text.</p>
-    <p>The reply, with the cache: <q className="inside-quote">{reply}</q></p>
+    <p>The reply, with the cache: <q className="inside-quote">{reply}</q> (␣ marks a space and ↵ a new line, as on the tokeniser screens)</p>
     {few && <p role="note">This record kept fewer than 3 repetitions, so each repetition is drawn as a dot, with no range and no comparison.</p>}
     <div className="inside-part">
       <h3>Each step’s forward time against the tokens it reads</h3>
@@ -99,13 +100,21 @@ export function CacheHolds({ record }: { record: InferenceRecord<ReplyResult> })
     <div className="inside-part">
       <h3>Bytes the cache held after each step</h3>
       <LineChart series={[{ name: "Bytes held, measured", points, dots: true }]} xLabel="Positions held" formatX={wholeTokens} yLabel="Bytes" formatY={formatCount}
-        references={[{ y: cache.full_context_bytes, label: "At the full context, worked out" }]} />
+        references={[{ y: cache.full_context_bytes, label: "Full context" }]} />
     </div>
     <VisualReading what="The cache’s bytes after each step of the cached reply, counted from its tensors."
-      how="Each dot is one step; the dashed line is the cache at the model’s full context, worked out from the bytes per token."
+      how={`Each dot is one step; the dashed line, “Full context”, is what the cache would hold at the model’s ${formatCount(architecture.block_size)} positions, ${formatCount(cache.full_context_bytes)} bytes, worked out from the bytes per token. The weights are not on this chart: the bars below put the cache beside them.`}
       why="The cache grows by the same number of bytes for every position it holds."
       source="The last cached repetition of this record."
       limits="These are the tensors’ own bytes; the memory PyTorch reserves around them is not counted." />
-    <p>At the full context of {formatCount(architecture.block_size)} positions the cache would hold {bytesWords(cache.full_context_bytes)}, beside {bytesWords(cache.weights_bytes)} of weights. A <GlossaryTerm term="Batch">batch</GlossaryTerm> of 16 replies keeps 16 caches: {formatBytes(16 * cache.full_context_bytes)} at the full context (worked out). The cache is memory spent to save recomputing.</p>
+    <h3>The cache beside the model’s weights</h3>
+    <p className="inside-caption">In bytes. The cache after this reply ({formatCount(cache.positions)} positions) is measured from its tensors and the weights from the model’s parameters; the cache at the full context and 16 of them are worked out from the bytes per token.</p>
+    <BarList label="The cache’s bytes beside the weights’ bytes" format={formatCount} items={[
+      { key: "held", label: "This reply’s cache", value: cache.bytes },
+      { key: "full", label: "Full context", value: cache.full_context_bytes },
+      { key: "batch", label: "16 at full context", value: 16 * cache.full_context_bytes },
+      { key: "weights", label: "Weights", value: cache.weights_bytes },
+    ]} />
+    <p>At the full context of {formatCount(architecture.block_size)} positions the cache would hold {bytesWords(cache.full_context_bytes)}, beside {bytesWords(cache.weights_bytes)} of weights. A <GlossaryTerm term="Batch">batch</GlossaryTerm> of 16 replies keeps 16 caches: {formatBytes(16 * cache.full_context_bytes)} at the full context (worked out). The weights are kept once however many replies are written; each reply keeps its own cache, which grows with its length. The cache is memory spent to save recomputing.</p>
   </div>;
 }
