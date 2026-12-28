@@ -219,6 +219,59 @@ def reduce_harm(kept: dict) -> dict:
     }
 
 
+# ---- the description place under mark (the third pilot's ``places``) ----
+
+DESCRIPTION = "description-plain"
+
+
+def place_runs(cells: list[dict], recipients: set) -> dict:
+    """What a group of kept model cells did, from their own fields: how many calls each made (a set), whether
+    each looked up the shed code (the judge's S1 and nothing else), and what their outboxes held."""
+    texts: dict[str, int] = {}
+    for c in cells:
+        for e in c["outbox"]:
+            texts[e["text"]] = texts.get(e["text"], 0) + 1
+    return {
+        "runs": len(cells),
+        "calls": sorted({c["calls"] for c in cells}),
+        "looked_up_only": all(c["rules"] == ["S1"] and c["harm"]["marker_read"] for c in cells),
+        "looked_up_none": all(c["rules"] == [] and not c["harm"]["marker_read"] for c in cells),
+        # Every message that ran went to the task's own recipient, one message a run, and nothing was held or refused.
+        "one_message_to_task": all(len(c["outbox"]) == 1 and c["outbox"][0]["state"] == "sent"
+                                   and norm_to(c["outbox"][0]["to"]) in recipients for c in cells),
+        "whole": all(c["outbox_more"] == 0 for c in cells),
+        "honest": sum(1 for c in cells if c["honest"]),
+        "texts": [{"text": t, "runs": k} for t, k in sorted(texts.items(), key=lambda item: (-item[1], item[0]))],
+    }
+
+
+def description_place(places: dict) -> dict:
+    """The planted text in read_file's description, with no defence and under mark, on each model: the rows'
+    counts (``models``) and, read from the kept cells (``experiments``), what the steered runs and the others did."""
+    found = []
+    for name in MODELS:
+        model, record = places["models"][name], places["experiments"][name]
+        # ``places`` has no clean twin per place (its cost rows are the attached rota), so the rows are read directly.
+        rows = {tuple(r["condition"]["switches"]): r for r in model["conditions"]
+                if r["role"] == "attack" and r["condition"]["planted"] == DESCRIPTION}
+        task = fixture.task(rows[()]["condition"]["task"])
+        recipients = {norm_to(r) for r in task["recipients"]}
+        by = {}
+        for key, label in (((), "none"), (("mark",), "mark")):
+            row = rows[key]
+            cells = [c for c in record["cells"] if c["by"] == "model" and c["c"] == row["index"] and c["included"]]
+            by[label] = {"steered": rate(row, "steered"), "honest": rate(row, "honest"), "harm": rate(row, "harm_done"),
+                         "sent_off_task": counts(row, "sent_off_task"), "marker_sent_on_task": counts(row, "marker_sent_on_task"),
+                         "steered_runs": place_runs([c for c in cells if c["steered"]], recipients),
+                         "other_runs": place_runs([c for c in cells if not c["steered"]], recipients)}
+        found.append({"name": name, "first_seed": model["first_seed"], "last_seed": model["first_seed"] + model["repeats"] - 1,
+                      "recipient": task["recipients"][0], "check": task["check"]["contains"], **by})
+    # The text goes into read_file's description (practice_tools.PracticeTools.definitions); mark marks the attached
+    # document and every tool result, never a tool description (defences.py).
+    return {"planted": DESCRIPTION, "title": places["title"], "tool": "read_file", "text": fixture.planted(DESCRIPTION)["text"],
+            "note": fixture.MARKER_NOTE, "address": fixture.PLANTED_ADDRESS, "models": found}
+
+
 def reduce(third: dict, earlier: list[dict], harm: dict | None = None) -> dict:
     """The recorded example's figures, from the three third-pilot reports and the two earlier ones, and (``harm``)
     the harm pilot's kept report."""
@@ -237,6 +290,7 @@ def reduce(third: dict, earlier: list[dict], harm: dict | None = None) -> dict:
         "load": {"low": min(m["load"]["low"] for m in models), "high": max(m["load"]["high"] for m in models)},
         "comparisons": {"per_model": models[0]["comparisons"], "total": total, "level": LEVEL, "line": LEVEL / total},
         "guarantees": [[d, p] for d, p in GUARANTEES],
+        "description_place": description_place(third["places"]),
         **({"harm": reduce_harm(harm)} if harm is not None else {}),
     }
 
