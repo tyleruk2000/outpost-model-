@@ -87,10 +87,23 @@
   min-inline-size: 0;
 }
 
+/* With larger text (twice the size at 390 px) "step 98,765 of 100,000" beside even the
+   shortest bar was wider than the window: the count goes under its bar, and wraps between
+   its words if it must, rather than reaching past the edge (lab-97v). Where they fit, as at
+   the usual text size, nothing moves: the line breaks only when the bar at its shortest
+   (4rem) and the count do not fit, and the bar grows from there to at most 14rem, as wide as
+   it was when it shrank from 14rem. */
+.run-header__status .progress {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  white-space: normal;
+}
+
 .run-header__bar {
   inline-size: 14rem;
-  flex: 0 1 14rem;
+  flex: 1 1 4rem;
   min-inline-size: 4rem;
+  max-inline-size: 14rem;
 }
 
 .run-header__speed {

@@ -244,19 +244,26 @@ function LabLayout() {
             setStatusOpen(false);
             statusButton.current?.focus();
           }}>
-          {/* The computer and the device, one above the other; below 80rem they fold behind the
-              Device button and open over the page (Layout.css), so the run's readout keeps its room. */}
-          <div className="shell__machine">
-            {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
-              <span className="header-item__label">Computer</span>
-              <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
-            </span>}
-            <DeviceBadge />
+          {/* What the Device button folds: the computer and the device, and the hardware meter.
+              It draws nothing of its own (Layout.css): its parts stand in the row as before, the
+              meter last. Only when the header is narrower than a phone in the reader's own text
+              size (twice the size at 1440 px, say) does it become one panel, opened over the page,
+              so the run's readout keeps its room (lab-97v). */}
+          <div className="shell__fold">
+            {/* The computer and the device, one above the other; below 80rem they fold behind the
+                Device button and open over the page (Layout.css), so the run's readout keeps its room. */}
+            <div className="shell__machine">
+              {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
+                <span className="header-item__label">Computer</span>
+                <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
+              </span>}
+              <DeviceBadge />
+            </div>
+            <HardwareMeter readOnly={readOnly} />
           </div>
           {system.data?.network && <span className="header-item__label shell__warning">Network mode</span>}
           <LiveConnectionNotice />
           <ActiveRun readOnly={readOnly} />
-          <HardwareMeter readOnly={readOnly} />
         </div>
         <ThemeSwitch />
       </header>
