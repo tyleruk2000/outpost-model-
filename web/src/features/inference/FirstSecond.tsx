@@ -64,7 +64,8 @@ export function FirstSecond({ record }: { record: InferenceRecord<FirstSecondRes
     <ul>
       {result.summary.by_length.map(entry => <li key={entry.length}>At {entry.length} tokens, the second step: {compareWords(entry.second_cached, entry.second_uncached, entry.second_step, { slowerName: "without the cache it", fasterName: "with it" })}.</li>)}
     </ul>
-    {fit && <p>{fitWords(fit)}{longest?.second_cached && fit.per_position > 0 && fit.fixed > 0 ? ` The cached second step at ${longest.length} tokens took ${spreadWords(longest.second_cached)}, beside the line’s ${ms(fit.fixed + fit.per_position)} for one position.` : ""}</p>}
+    {fit && few && <p>No straight line is fitted: with fewer than 3 kept repetitions at each length a median is one or two runs, too few to read a fixed cost or a cost per position from.</p>}
+    {fit && !few && <p>{fitWords(fit)}{longest?.second_cached && fit.per_position > 0 && fit.fixed > 0 ? ` The cached second step at ${longest.length} tokens took ${spreadWords(longest.second_cached)}, beside the line’s ${ms(fit.fixed + fit.per_position)} for one position.` : ""}</p>}
     <TableScroll label="Section 2 by prompt length">
       <table className="data-table teaching-table">
         <caption>Positions computed, multiply-adds worked out from the shapes, and forward times at each prompt length (median, and the range of the kept repetitions)</caption>

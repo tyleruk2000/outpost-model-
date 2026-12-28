@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
+import { formatBytes } from "../../components/format";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
@@ -87,7 +88,8 @@ it("shows each saved record with its device, threads, repetitions, load, and nev
   expect(within(two).getByText(/^The 1-minute load average was/)).toBeInTheDocument();
   expect(within(two).getByText(/kept fewer than 3 repetitions at each length, so each repetition is drawn as a dot/)).toBeInTheDocument();
   expect(within(two).getAllByText(/the second step: not compared: one kept repetition each way/).length).toBe(fixture.records["2"].result.lengths.length);
-  expect(within(two).getByText(/^Worked out from the measured points: a straight line/)).toBeInTheDocument();
+  // The fixture keeps one repetition: no line is fitted through it.
+  expect(within(two).getByText(/^No straight line is fitted: with fewer than 3 kept repetitions/)).toBeInTheDocument();
   expect(within(two).getByRole("link", { name: "Open this record’s JSON" })).toHaveAttribute("href", `/api/inference/records/${fixture.records["2"].id}`);
 });
 
@@ -106,7 +108,7 @@ it("compares cached and uncached by the gap beside the largest score and the tok
   expect(four.textContent).toContain(`Bytes held, measured ${held.toLocaleString("en-GB")}`);
   // The weights are beside the cache as bars, each labelled measured or worked out.
   const bars = within(four).getByRole("list", { name: "The cache’s bytes beside the weights’ bytes" });
-  expect(bars).toHaveTextContent(fixture.records["3"].result.cache.weights_bytes.toLocaleString("en-GB"));
+  expect(bars).toHaveTextContent(formatBytes(fixture.records["3"].result.cache.weights_bytes));
   expect(within(four).getByText(/the weights from the model’s parameters/)).toBeInTheDocument();
   expect(bars).toHaveTextContent("Weights");
 });

@@ -34,7 +34,7 @@ export function ReplyBothWays({ record, tokenText }: { record: InferenceRecord<R
   const drawn = settings.temperature === 0 ? "greedily" : `at temperature ${settings.temperature}${settings.top_k ? `, top-k ${settings.top_k}` : ""}, seed ${settings.seed}`;
   return <div className="inside-part">
     <p>One reply of {settings.max_new_tokens} tokens after a prompt of {P}, drawn {drawn}, written with the cache and without it, the two ways taking turns. The uncached run is fed the cached run’s tokens, so at every step the two compare the scores for the same text.</p>
-    <p>The reply, with the cache: <q className="inside-quote">{reply}</q> (␣ marks a space and ↵ a new line, as on the tokeniser screens)</p>
+    <p>The reply, with the cache: <q className="inside-quote">{reply}</q> (␣ marks a space and ↵ a new line)</p>
     {few && <p role="note">This record kept fewer than 3 repetitions, so each repetition is drawn as a dot, with no range and no comparison.</p>}
     <div className="inside-part">
       <h3>Each step’s forward time against the tokens it reads</h3>
@@ -108,8 +108,8 @@ export function CacheHolds({ record }: { record: InferenceRecord<ReplyResult> })
       source="The last cached repetition of this record."
       limits="These are the tensors’ own bytes; the memory PyTorch reserves around them is not counted." />
     <h3>The cache beside the model’s weights</h3>
-    <p className="inside-caption">In bytes. The cache after this reply ({formatCount(cache.positions)} positions) is measured from its tensors and the weights from the model’s parameters; the cache at the full context and 16 of them are worked out from the bytes per token.</p>
-    <BarList label="The cache’s bytes beside the weights’ bytes" format={formatCount} items={[
+    <p className="inside-caption">The cache after this reply ({formatCount(cache.positions)} positions) is measured from its tensors and the weights from the model’s parameters; the cache at the full context and 16 of them are worked out from the bytes per token.</p>
+    <BarList label="The cache’s bytes beside the weights’ bytes" format={formatBytes} items={[
       { key: "held", label: "This reply’s cache", value: cache.bytes },
       { key: "full", label: "Full context", value: cache.full_context_bytes },
       { key: "batch", label: "16 at full context", value: 16 * cache.full_context_bytes },
