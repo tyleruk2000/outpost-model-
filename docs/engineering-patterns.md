@@ -153,6 +153,15 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: Right on the authored test queries with a 95% interval for the teacher, the keyword rule and each student, paired differences, what each kept, lost and copied of the teacher, and its size and time a query.
 - In the lab: A 2-billion-parameter local teacher and students of under a million parameters, on one seven-label task; one teacher and three seeds. See [Distillation](concepts/distillation.md).
 
+### Narrow model
+
+**Runs here.** Train a small model for one job with one checkable answer, such as correcting a typed word, and judge it only on that job.
+
+- Real-world name: Narrow model.
+- Where: A narrow model for a search box (`/narrow`).
+- Measures: Right on the authored slips with a 95% interval for the rule, a counted corrector and the GPT held to the word list and free, each against the rule, by kind of slip; completion; size and time an answer.
+- In the lab: The built-in sample's 1,056 words, a GPT of 107,008 parameters, three seeds on two splits, trained in about 4 minutes on the owner’s Mac. In the recorded read the rule was right on 204 of 260 authored slips and the GPT on 145 to 158. See the [glossary](glossary.md#narrow-model).
+
 ### Training in batches
 
 **Runs here.** Train on several pieces of text at once instead of one at a time, so each update is steadier and the computer stays busy.

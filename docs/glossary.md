@@ -178,6 +178,10 @@ other batches with that seed. See [loss and gradients](concepts/loss-and-gradien
 steadier direction and a slower step. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Beam (beam search)
+
+A way for a model that writes one character at a time to keep several answers going at once. In the narrow-model lesson the GPT held to the word list keeps the 3 likeliest answers so far at each step, scored by the sum of their characters' log-probabilities, and may write only characters that keep a listed word, or nothing, possible (`server/modellab/narrow/answer.py`, `BEAM = 3`). It returns the likeliest finished answer. See the lesson A narrow model for a search box (Build with models).
+
 ### Bearer token
 
 A secret a program sends with each request, in the header `Authorization: Bearer <token>`, to show it may use a service: whoever holds ("bears") it is let in. In network mode the lab's [access token](#access-token) works this way for `/api`, `/v1` and the MCP server at `/mcp`; the MCP server accepts it only in this header, never as the browser's sign-in cookie (`server/modellab/access.py`). The MCP specification's own authorisation is OAuth 2.1, which hands out such tokens; the lab's fixed token is not that.
@@ -492,6 +496,14 @@ A text the lab writes for Swap one activation (`server/modellab/interventions/co
 
 A small classifier, one weight matrix and a bias, trained to name a fact from a model's activations at one site. On Swap one activation a probe at every site of the residual stream names the changed letter of a copying-task prompt; it is trained on one set of prompts and scored on others, beside a control trained on shuffled labels. A probe that names the fact shows it is linearly readable there, not that the model uses it there.
 
+### Correct at k (correct at 1, correct at 3)
+
+Whether the right answer is among the first k a method offers. The narrow-model lesson scores completion this way: for each beginning of a test word, is the word itself first (correct at 1), or among the first three (correct at 3)? See the lesson A narrow model for a search box (Build with models).
+
+### Counted corrector
+
+The narrow-model lesson's counted arm for correcting a word: it takes the rule's candidates and scores each by how common the word is (its passage count, add one) and how often the training slips show each edit that turns the word into what was typed (each letter dropped, doubled, swapped or replaced, add one), then offers the best (`server/modellab/narrow/counted.py`). It learns only by counting; nothing is trained by gradient. See the lesson A narrow model for a search box (Build with models).
+
 ### Cosine similarity
 
 How alike two nonzero vectors’ directions are: 1 for the same, 0 for
@@ -655,6 +667,10 @@ module with `weight_type=QuantType.QInt8` and its `per_channel` argument
 ### Element grounding (grounding)
 
 Tying a model's action to a real thing on the page: the element it names must exist on the page it was shown. In the lab the model names an element by its number, and the host refuses a number that is not on the page now. See [browser agents](concepts/browser-agents.md).
+
+### Edit distance (Damerau–Levenshtein)
+
+The fewest edits that turn one word into another, where an edit adds, drops or changes one letter, or swaps two letters side by side. "vattery" is 1 edit from "battery"; "sizzers" is 4 from "scissors". The narrow-model lesson's rule (`server/modellab/narrow/rule.py`) counts this way, in the form that never edits the same letters twice, and gives up past its limit. "Damerau–Levenshtein" is the name Outpost's own code gives its distance, as this repository records it (`suggest.ts`, 25 December 2026). See the lesson A narrow model for a search box (Build with models).
 
 ### Embedding
 
@@ -1352,6 +1368,10 @@ penalty over a named set of actual next tokens. A matched comparison fixes
 the vocabulary, targets and preceding tokens. One nat is about 1.443 bits.
 See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Narrow model
+
+A model trained for one job with one small, checkable answer, and judged only on that job, such as correcting one typed word. The narrow-model lesson asks whether a small GPT does that job better than a rule and a counted model, on a test written by hand and read once. See the lesson A narrow model for a search box (Build with models).
+
 ### Nearest neighbours
 
 The tokens whose embedding rows point most nearly the same way as a chosen token's, by
@@ -1613,6 +1633,10 @@ spent" (<https://docs.python.org/3/library/profile.html>, read 18 December 2026)
 run: it times each step's data, transfer, forward, backward, optimiser, evaluation and
 saving phases and shows them on the run's page. See
 [storage and timing](storage-and-timing.md).
+
+### Prefix index
+
+A word list kept in alphabetical order, so the words that start with what was typed lie together and are found at once. The narrow-model lesson's rule completes the last word from one: of the words in 2 or more passages that start with the typed beginning and are longer than it, it offers the three in the most passages, then in alphabetical order (`server/modellab/narrow/rule.py`, `PrefixIndex`). See the lesson A narrow model for a search box (Build with models).
 
 ### Prompt
 
@@ -2918,6 +2942,10 @@ source version and steps that produced it. See [the data workflow](real-world/da
 
 Producing search text from a user's question and optional context while
 preserving the intended subject and constraints. See [chat with evidence](real-world/rag.md).
+
+### Real-word error
+
+A slip that makes another real word, such as "compose" typed for "compass". A rule that only asks about words missing from the library cannot see it, because the typed word is there. The narrow-model lesson's authored test holds some, shown but not scored. See the lesson A narrow model for a search box (Build with models).
 
 ### Recall at k
 

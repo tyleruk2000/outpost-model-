@@ -710,6 +710,73 @@ Later, each owner-approved and with its own design: the export phase above; a wo
 the person's own Outpost library as the default; Outpost's own search sets read from the
 checkout; the owner's own typing as a second test with its own read count.
 
+### As built, phase 1 (28 December 2026, not yet reviewed by a second agent)
+
+- `server/modellab/narrow/`: `words.py`, `rule.py`, `slips.py`, `examples.py` (with
+  `split.json`), `counted.py`, `authored.py`, `evaluate.py`. The sample gives 1,056 words of 3
+  or more letters, 430 offerable and 626 in one passage; the split is 130 test, 65 development
+  and 235 training words, with "battery" pinned to the test words.
+- The distance is the optimal-string-alignment form of Damerau–Levenshtein (no letter edited
+  twice), so "sizzers" is 4 from "scissors". `rule.py` was written from the 25 December
+  record, not from Outpost's code.
+- The authored test (`authored_test.json`, 320 items, with the distillation lesson's 30
+  nonsense strings: 350) was written by one sub-agent (Claude) that had not seen the slip
+  generator, from a brief, and checked item by item by a second that had not either, which
+  rewrote or replaced 10. The builder did not write it. The brief's total was first given as
+  360 by mistake and corrected to 320; its example of an extra letter, "bastery", is a changed
+  letter, so the brief used "basttery". Its ceiling (`ceiling.json`: 260 slips, 32 beyond the
+  rule's limit, 84 with another offerable word as near) was committed before any arm read it.
+- "filter water with sand" offers "and" for "sand" on the sample ("sand" is in fewer than 2
+  of its lines, and "and" is one edit away), so that Outpost case is tested on a hand-made
+  list instead.
+
+### As built, phase 2 (28 December 2026, not yet reviewed)
+
+- `train.py`, `answer.py`, `store.py`, `jobs.py`, `routes.py`, `deletion_kind.py`, Storage and
+  reset wiring (`narrow-run`), `experiment.py`. The GPT is Tiny (107,008 parameters) on the
+  distillation alphabet, loss on the answer and full stop only; held decoding is a beam of 3
+  over the offerable words or nothing.
+- The candidates were written down after one timing run (500 updates: held 208 and the rule
+  362 of the 444 development cases) and before any other: tiny-2000, tiny-4000, tiny-8000,
+  tiny-8000-batch-64. Development (`server/tests/fixtures/narrow/development.json`, 8 threads,
+  load average 12 to 50 on 12 cores, checks included), held to the list, of 444: tiny-2000 251,
+  253, 264 (74 to 127 s a seed); tiny-4000 226, 234, 251 (176 to 301 s); tiny-8000 219, 201, 203
+  (156 to 309 s); tiny-8000-batch-64 193, 196, 204 (165 to 248 s). The rule: 362. More updates
+  gave fewer right. The choosing rule picked tiny-2000; `frozen.json` was committed on its own
+  (commit "the settings frozen before the one read"). A seed's limit stays 30 minutes: 8,000
+  updates at the slowest rate this repository records for the model (0.2 s an update) is about
+  1,590 s.
+- The overview at first listed the known-words removals with the authored slip each was near,
+  and the committed fixture held some authored slip strings before the read; it now shows a
+  pair only when the slip it was near is a development slip, with a test. The stand-in read
+  of the web fixture at first scored completion on the test words, so the builder saw the
+  rule's completion count before the one read (no setting of either completion arm is chosen
+  on anything); stand-in reads now use training words, with a test.
+
+### As built, phase 3 (28 December 2026, not yet reviewed)
+
+- `record.py` trained the frozen setting (both splits, seeds 0, 1, 2) through `NarrowLab.start`
+  in a lab of its own and read the authored test once (`fixtures/narrow/final.json`,
+  `test_reads.json`; `test_narrow_final_record.py` recounts every figure). 8 threads, load
+  average 8.6 to 25 on 12 cores, 227 s for six models, peak resident memory of the process
+  1.30 GB. The development figures of the new-words seeds came out as in phase 2 to the case.
+- On the 260 authored slips: the rule 204; the counted corrector 207 (new words) and 205 (known
+  words); the GPT held to the list 158, 156, 145 (new words) and 175, 177, 175 (known words);
+  free 33, 34, 29 and 45, 48, 40. Counted against the rule: cannot tell apart, so not shown to be
+  better. The GPT held to the list against the rule: the rule right more often at every seed,
+  and behind on development at every seed, so worse by the pass rule. The rule wins this test.
+
+### As built, phase 4 (28 December 2026, not yet reviewed)
+
+- `web/src/features/narrow/`: nine sections (the recorded read first), `narrowFixture.json`
+  made by the routes (`test_narrow_fixture.py`), `narrowRecorded.json` (counts only), the
+  controls registry, navigation beside the distillation lesson, Storage, a Map card and
+  glossary entries. "Counted corrector" is the glossary's name for the counted arm: the outside
+  name for it could not be checked against a source offline.
+- Not built: the distance table for one pair, the character-by-character view of one held
+  answer, and code excerpts (section 9 names the files and the Terminal command instead); a
+  word list from the person's own dataset; the GPT is not trained for completion.
+
 ## Decisions taken, for the owner to overrule
 
 Most consequential first. Each can be answered in a line. (Design review, 28 December 2026:
