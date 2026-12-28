@@ -1251,6 +1251,45 @@ session the owner allows and quotes it with the date; any that cannot be sourced
 6. **Sources** (docs). The outside claims read in a session the owner allows and quoted
    with dates, or dropped; the mechanism names kept or removed accordingly.
 
+**As built, phase 5 (28 December 2026, not yet reviewed by a second agent):**
+
+- *Section 6's third map.* A map (Patch every place) on a run whose record says it trained on
+  the copying text, of a pair with the written pairs' shape (`copying.written_shape`), trains
+  the probe and its control after the patched runs (stage `probe`, 600 steps) and returns it
+  in `readings.probe`; otherwise `readings.probe_reason` says why not (`not_copying`,
+  `tokeniser`, `other_shape`) and the page says it. The probe's work counts against the map's
+  size limit; such a map gets the average's 240 s limit, any other keeps 75 s, and the next
+  estimate leaves the probe's seconds out. The check's plan says whether a probe will run.
+  On the trained fixture (fixed form, seed 0) the probe took 8.4 of 8.4 s at load 58.
+- *Recorded runs.* `server/tests/test_interventions_evidence.py` (`-m slow`, written with
+  `MODELLAB_WRITE_INTERVENTIONS_EVIDENCE=1`) trains through Train in a scratch lab on the
+  processor: both forms, seeds 0 to 2, the suggestion; each averaged, probed and its check pair
+  mapped; and a Small run on the built-in sample (Train's defaults, character tokeniser),
+  three hand-written pairs checked and searched, the first offer mapped. With the trained-fixture writer it took 23 minutes at
+  loads 13 to 54. The Small run is the lab's own, not one of the owner's: the owner's `data/`
+  was out of bounds.
+- *What the runs showed.* Varying form, all three seeds: the one position restoring 0.5 or more
+  moves from 4 to 12 inside block 1; block 1 head 1 restores about 1.0 on average. Fixed form
+  differs by seed: seed 0 moves inside block 0 (block 0 head 1, 1.003); seeds 1 and 2 restore
+  at no single position after block 0 (largest 0.243 and 0.289, over letter 8 to copy 2) and
+  their largest head is block 1 head 1. The probe read the changed letter at its own position at
+  every site in every run; control at most 0.058. On the Small run none of the three
+  hand-written pairs passed (one led to the same answer, two had gaps 0.877 and 0.837); every
+  offer changed the last token, so its map restores 1.000 only there, by construction. The
+  page and the guide say each of these, built from the record by the same rules.
+- *Section 9* shows these runs as tables and sentences (`RecordedRuns`, `recordedEvidence.ts`),
+  labelled as other models; one run is one run. The guide `docs/concepts/activation-patching.md`
+  leads with them; `server/tests/test_activation_patching_guide.py` rebuilds its sentences and
+  table rows from the record and allows only numbers the record or the code holds. Catalogue
+  row 32, the Map card, the section in `attribution-and-ablation.md`, README and current-state
+  lines, and a link from the microscope's architecture layers to this page are in.
+- *Corrections.* The evidence test first expected every fixed seed to look like seed 0; the
+  record showed otherwise and the test now names each seed's grid. The adapter is
+  `recordedEvidence.ts`, not `recordedRuns.ts`: beside `RecordedRuns.tsx` the import resolved
+  to the wrong file on the Mac's case-insensitive disk.
+- *Not done.* Phase 6 (no outside source read: nothing may connect out); the acceptance review
+  by a second agent; a quiet-machine rerun of the evidence.
+
 Order: 1, 2, then 3 and 4 in either order (3 needs only 2's fixture), then 5, then 6.
 Phase 6 can be skipped and the lesson stands on measurements alone. **Outside order
 (design review, 28 December 2026):** phase 3 needs the flow design's phase 1 (the
