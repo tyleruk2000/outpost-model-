@@ -173,11 +173,11 @@ function PairResult({ pinned, pair, setPair, check, checkError, checking, onChec
 function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNullable<NonNullable<SuggestReply["suggestion"]>["best"]>) => void }) {
   const found = reply.suggestion;
   if (!found) return null;
-  const counts = `The lab tried ${formatCount(found.tried)} one-token changes (the ${found.candidates} highest-scoring tokens at each position); ${formatCount(found.changed_top)} changed the top token`;
+  const counts = `The lab tried ${formatCount(found.tried)} one-token changes (up to the ${found.candidates} highest-scoring tokens at each position); ${formatCount(found.changed_top)} changed the top token`;
   if (!found.best) return <p role="status">{counts}{found.largest_gap === null ? "." : `; the largest gap was ${three(found.largest_gap)}, under the threshold of ${found.threshold}.`} No corrupted prompt is offered.</p>;
   const best = found.best;
   return <div className="intervene-part" role="status">
-    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {found.seconds.toFixed(2)} s with {found.threads} threads.</p>
+    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {found.seconds < 0.01 ? "under 0.01" : found.seconds.toFixed(2)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
     <div className="intervene-actions">
       <Explained action="interventions.pair.use_suggestion">{control => <button {...control} type="button" className="button" onClick={() => onUse(best)}>Use this corrupted prompt</button>}</Explained>
     </div>

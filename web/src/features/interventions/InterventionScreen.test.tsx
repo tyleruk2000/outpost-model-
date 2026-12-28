@@ -172,7 +172,9 @@ it("refuses a pair of different lengths in the server's words, keeps Patch disab
 
   await user.click(screen.getByRole("button", { name: "Suggest a corrupted prompt" }));
   expect(body(net, "/api/interventions/suggest")).toEqual({ run_id: RUN, step: 40, expected_revision: source.revision, confirm_private: false, clean: "ab cab a" });
-  expect(await screen.findByText(/^The lab tried 35 one-token changes \(the 20 highest-scoring tokens at each position\); 5 changed the top token; the largest gap was 31\.348, found by changing position 7\./)).toBeInTheDocument();
+  expect(await screen.findByText(/^The lab tried 35 one-token changes \(up to the 20 highest-scoring tokens at each position\); 5 changed the top token; the largest gap was 31\.348, found by changing position 7\./)).toBeInTheDocument();
+  // A search under a hundredth of a second is not "0.00 s"; one thread is not "1 threads".
+  expect(screen.getByText(/Took under 0\.01 s with 6 threads\.$/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Use this corrupted prompt" }));
   expect(screen.getByRole("textbox", { name: "Corrupted" })).toHaveValue("ab cab  ");
   expect(screen.getByRole("textbox", { name: "Clean answer" })).toHaveValue("b");
