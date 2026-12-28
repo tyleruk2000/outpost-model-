@@ -12,7 +12,7 @@ import { Heatmap, type HeatMark } from "../../components/Heatmap";
 import { TableScroll } from "../../components/TableScroll";
 import type { MapResult } from "./interventionsApi";
 import { positionLabels } from "./PatchMaps";
-import { differsSentence, DIFFERS, DOES_NOT_MATTER, MATTERS, mattersCells, noDiffersSentence, positionName, three } from "./sentences";
+import { asPrinted, differsSentence, DIFFERS, DOES_NOT_MATTER, MATTERS, mattersCells, noDiffersSentence, positionName, three } from "./sentences";
 
 export const OUTLINE = { differs: "◇", matters: "◆" } as const;
 
@@ -43,7 +43,7 @@ export function DiffersOrMatters({ result }: { result: MapResult }) {
       <section className="intervene-map" aria-labelledby="intervene-matters-heading">
         <h3 id="intervene-matters-heading">How much patching restores</h3>
         <div className="intervene-frame">
-          <Heatmap values={resid.restored} rowLabels={resid.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
+          <Heatmap values={asPrinted(resid.restored)} rowLabels={resid.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
             label="How much copying the clean residual stream restores" formatValue={three} marks={marks}
             legendCaption={`share of the gap restored; ${OUTLINE.differs} and ${OUTLINE.matters} as above`} />
         </div>

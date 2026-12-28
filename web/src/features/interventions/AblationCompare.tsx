@@ -18,9 +18,9 @@ export function AblationCompare({ result }: { result: MapResult }) {
   if (!rows.length) return <p>This map holds no head ablations.</p>;
   return <div className="intervene-part">
     <p><GlossaryTerm term="Ablation">Switching a head off</GlossaryTerm> on the clean prompt asks whether the answer needs it at all. Patching it from the clean run into the corrupted run asks whether it carries what differs between the two prompts. Zero replaces the head’s output with zeros; mean replaces it with its average over this prompt’s own positions, so a mean ablation can use later positions’ outputs. The clean margin is {signed(clean)}.</p>
-    <SignedBars items={rows.map(row => ({ key: `${row.layer}-${row.head}`, label: `block ${row.layer}, head ${row.head}`, value: row.change }))}
+    <TableScroll label="How much each head’s mean ablation changes the clean margin, as bars"><SignedBars items={rows.map(row => ({ key: `${row.layer}-${row.head}`, label: `block ${row.layer}, head ${row.head}`, value: row.change }))}
       label="How much each head’s mean ablation changes the clean margin" format={three}
-      negativeName="lowers the clean margin" positiveName="raises the clean margin" />
+      negativeName="lowers the clean margin" positiveName="raises the clean margin" /></TableScroll>
     <TableScroll label="Each head switched off and patched">
       <table className="data-table teaching-table">
         <caption>Each head: patched from the clean run, and switched off on the clean prompt</caption>

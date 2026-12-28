@@ -10,7 +10,7 @@ import { Heatmap, type HeatMark } from "../../components/Heatmap";
 import { TableScroll } from "../../components/TableScroll";
 import type { MapResult, PatchTable } from "./interventionsApi";
 import {
-  ABOVE_ONE, BELOW_ZERO, belowZero, beyondDomain, DO_NOT_ADD, headByPositionTable, movedSentence, nothingLocalisedSentence,
+  ABOVE_ONE, asPrinted, BELOW_ZERO, belowZero, beyondDomain, DO_NOT_ADD, headByPositionTable, movedSentence, nothingLocalisedSentence,
   signed, three, type Cell,
 } from "./sentences";
 import type { MapKind, Site } from "./threeRunsFlow";
@@ -91,7 +91,7 @@ function OneMap({ kind, table, labels, what, extra, site, onSelect }: OneMapProp
     <h3 id={id}>{MAP_TITLES[kind]}</h3>
     <p>{what}</p>
     <div className="intervene-frame">
-      <Heatmap values={table.restored} rowLabels={table.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
+      <Heatmap values={asPrinted(table.restored)} rowLabels={table.rows} colLabels={labels} scale="diverging" onlyZeroNeutral domain={[-1, 1]}
         label={`${MAP_TITLES[kind]}: the share of the clean answer restored`} formatValue={three} marks={mapMarks(table)}
         legendCaption={`share of the gap restored; ${SYMBOLS.above} above 1, ${SYMBOLS.below} below −1, ${SYMBOLS.flip} top token is the clean answer`}
         selected={chosen ? { row: chosen.row, col: chosen.col } : undefined}

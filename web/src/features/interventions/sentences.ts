@@ -27,6 +27,15 @@ export function three(value: number): string {
   return value < 0 && text !== "0.000" ? `${MINUS}${text}` : text;
 }
 
+/**
+ * A map's shares as printed, three decimals, for colouring: a share that prints as 0.000
+ * (a rounding error of a patch that changed nothing) is drawn in the neutral colour, not
+ * the faintest red or blue.
+ */
+export function asPrinted(rows: readonly (readonly number[])[]): number[][] {
+  return rows.map(row => row.map(value => Number(value.toFixed(3)) || 0));
+}
+
 /** A margin with three decimals and its sign: "+9.822", "−9.268". */
 export function signed(value: number): string {
   const text = Math.abs(value).toFixed(3);
