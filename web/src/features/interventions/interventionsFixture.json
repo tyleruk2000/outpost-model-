@@ -29,9 +29,9 @@
  },
  "check": {
   "source": {
-   "run_id": "78c88b11a32c",
+   "run_id": "7a4ef74853bf",
    "step": 40,
-   "revision": "55de184db266828cfdcbe39473bcfdd1fd905fff76e8b5a98b2f7c3b543bc3a5",
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -222,9 +222,9 @@
  },
  "check_refused": {
   "source": {
-   "run_id": "78c88b11a32c",
+   "run_id": "7a4ef74853bf",
    "step": 40,
-   "revision": "55de184db266828cfdcbe39473bcfdd1fd905fff76e8b5a98b2f7c3b543bc3a5",
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -345,9 +345,9 @@
  },
  "suggest": {
   "source": {
-   "run_id": "78c88b11a32c",
+   "run_id": "7a4ef74853bf",
    "step": 40,
-   "revision": "55de184db266828cfdcbe39473bcfdd1fd905fff76e8b5a98b2f7c3b543bc3a5",
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
    "format": "checkpoint"
   },
   "architecture": {
@@ -438,7 +438,7 @@
    },
    "candidates": 20,
    "threshold": 1.0,
-   "seconds": 0.09056733408942819,
+   "seconds": 0.2653756248764694,
    "threads": 6
   }
  },
@@ -448,7 +448,7 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.15440679108723998,
+  "elapsed_seconds": 0.27428341610357165,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": true
  },
@@ -465,15 +465,15 @@
   "stage": "one head by position",
   "done": 92,
   "total": 92,
-  "elapsed_seconds": 0.2598201250657439,
+  "elapsed_seconds": 1.289545999839902,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.99758566729724,
+  "kept_seconds": 119.96938624978065,
   "result": {
    "source": {
-    "run_id": "78c88b11a32c",
+    "run_id": "7a4ef74853bf",
     "step": 40,
-    "revision": "55de184db266828cfdcbe39473bcfdd1fd905fff76e8b5a98b2f7c3b543bc3a5",
+    "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
     "format": "checkpoint"
    },
    "architecture": {
@@ -1173,9 +1173,9 @@
    ],
    "conditions": {
     "threads": 6,
-    "load_before": 51.4150390625,
-    "load_after": 51.4150390625,
-    "seconds": 0.2212296249344945,
+    "load_before": 75.92919921875,
+    "load_after": 75.92919921875,
+    "seconds": 1.1557398750446737,
     "torch": "2.15.0",
     "training_running": {
      "at_start": false,
@@ -1185,15 +1185,15 @@
   }
  },
  "saved": {
-  "id": "177874ed9bda47098d606dfa1bf4b5fd",
-  "made_at": "2026-12-28T05:08:40.106+00:00",
+  "id": "7518870ee7c94f459d9576e3d47c1cc7",
+  "made_at": "2026-12-28T05:28:51.777+00:00",
   "private": false,
-  "run_id": "78c88b11a32c",
+  "run_id": "7a4ef74853bf",
   "step": 40,
   "format": "checkpoint",
   "positions": 8,
   "gap": 19.089929580688477,
-  "disk_bytes": 7063
+  "disk_bytes": 7065
  },
  "job_saved": {
   "ticket": "fixture-ticket-job_saved",
@@ -1201,39 +1201,39 @@
   "stage": "one head by position",
   "done": 92,
   "total": 92,
-  "elapsed_seconds": 0.2598201250657439,
+  "elapsed_seconds": 1.289545999839902,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.98887308407575,
+  "kept_seconds": 119.86522308411077,
   "record": {
-   "id": "177874ed9bda47098d606dfa1bf4b5fd",
-   "made_at": "2026-12-28T05:08:40.106+00:00",
+   "id": "7518870ee7c94f459d9576e3d47c1cc7",
+   "made_at": "2026-12-28T05:28:51.777+00:00",
    "private": false,
-   "run_id": "78c88b11a32c",
+   "run_id": "7a4ef74853bf",
    "step": 40,
    "format": "checkpoint",
    "positions": 8,
    "gap": 19.089929580688477,
-   "disk_bytes": 7063
+   "disk_bytes": 7065
   }
  },
  "records": {
   "maps": [
    {
-    "id": "177874ed9bda47098d606dfa1bf4b5fd",
-    "made_at": "2026-12-28T05:08:40.106+00:00",
+    "id": "7518870ee7c94f459d9576e3d47c1cc7",
+    "made_at": "2026-12-28T05:28:51.777+00:00",
     "private": false,
-    "run_id": "78c88b11a32c",
+    "run_id": "7a4ef74853bf",
     "step": 40,
     "format": "checkpoint",
     "positions": 8,
     "gap": 19.089929580688477,
-    "disk_bytes": 7063
+    "disk_bytes": 7065
    }
   ],
   "kept": {
    "maps": 1,
-   "bytes": 7063,
+   "bytes": 7065,
    "max_maps": 100,
    "max_bytes": 26214400,
    "max_map_bytes": 262144
@@ -1382,9 +1382,9 @@
    }
   ],
   "conditions": {
-   "load_after": 51.4150390625,
-   "load_before": 51.4150390625,
-   "seconds": 0.2212296249344945,
+   "load_after": 75.92919921875,
+   "load_before": 75.92919921875,
+   "seconds": 1.1557398750446737,
    "threads": 6,
    "torch": "2.15.0",
    "training_running": {
@@ -1392,8 +1392,8 @@
     "at_start": false
    }
   },
-  "id": "177874ed9bda47098d606dfa1bf4b5fd",
-  "made_at": "2026-12-28T05:08:40.106+00:00",
+  "id": "7518870ee7c94f459d9576e3d47c1cc7",
+  "made_at": "2026-12-28T05:28:51.777+00:00",
   "maps": {
    "head_by_position": [
     {
@@ -1943,8 +1943,8 @@
   "source": {
    "format": "checkpoint",
    "private": false,
-   "revision": "55de184db266828cfdcbe39473bcfdd1fd905fff76e8b5a98b2f7c3b543bc3a5",
-   "run_id": "78c88b11a32c",
+   "revision": "7955577b2b6ca2609fd40f04d81d1d7c6c18e43696c720ca6b1a940b88663e5c",
+   "run_id": "7a4ef74853bf",
    "step": 40
   },
   "tokeniser": {
@@ -1957,13 +1957,13 @@
   ],
   "usable": true,
   "version": 1,
-  "digest": "a8c1e0ddc0734898bb584eccc97f0829fa36dc6e3c30c665f807be4a01a816f7"
+  "digest": "1d1d81ed0753687bfc2c56700deac9217750e4dc9ffc367b6193f115e9e410fa"
  },
  "storage": [
   {
-   "id": "177874ed9bda47098d606dfa1bf4b5fd",
-   "name": "Patching map of run 78c88b11a32c step 40, 8 positions, 2026-12-28 05:08",
-   "bytes": 7063,
+   "id": "7518870ee7c94f459d9576e3d47c1cc7",
+   "name": "Patching map of run 7a4ef74853bf step 40, 8 positions, 2026-12-28 05:28",
+   "bytes": 7065,
    "used_by": []
   }
  ],
@@ -1986,7 +1986,7 @@
   },
   "kept": {
    "maps": 1,
-   "bytes": 7063,
+   "bytes": 7065,
    "max_maps": 100,
    "max_bytes": 26214400,
    "max_map_bytes": 262144
@@ -1999,7 +1999,7 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.16236466728150845,
+  "elapsed_seconds": 0.1577847497537732,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": true
  },
@@ -2009,16 +2009,50 @@
   "stage": "residual stream",
   "done": 0,
   "total": 92,
-  "elapsed_seconds": 0.17838666727766395,
+  "elapsed_seconds": 0.16152887511998415,
   "deadline_seconds": 75.0,
   "holds_saved_state_slot": false,
-  "kept_seconds": 119.98499933304265
+  "kept_seconds": 119.99617333430797
  },
  "job_not_found": {
   "error": {
    "code": "intervention_job_not_found",
    "message": "This patching job is not kept here. A finished map is kept for 2 minutes, or until a newer job starts, and no job survives a restart of the lab.",
    "hint": "Patch again."
+  }
+ },
+ "job_timed_out": {
+  "ticket": "fixture-ticket-job_timed_out",
+  "state": "timed_out",
+  "stage": "residual stream",
+  "done": 0,
+  "total": 92,
+  "elapsed_seconds": 76.0,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 120.0,
+  "load_at_end": 73.2919921875,
+  "cores": 12,
+  "error": {
+   "code": "intervention_timeout",
+   "message": "The map passed this lesson's time limit of 75 seconds after 76.0 seconds, so it stopped. Nothing was kept. When it stopped, the computer's load average was 73.3 on 12 cores. That is more work waiting to run than the computer has cores, so the map shared them with other work.",
+   "hint": "Patch again when the computer is less busy, or use a shorter pair or a smaller saved model."
+  }
+ },
+ "job_failed": {
+  "ticket": "fixture-ticket-job_failed",
+  "state": "failed",
+  "stage": "one head by position",
+  "done": 92,
+  "total": 92,
+  "elapsed_seconds": 0.6030238340608776,
+  "deadline_seconds": 75.0,
+  "holds_saved_state_slot": false,
+  "kept_seconds": 119.98345254221931,
+  "error": {
+   "code": "intervention_failed",
+   "message": "The patching map could not be finished.",
+   "hint": "Try again with the same save, or choose another saved step."
   }
  }
 }
