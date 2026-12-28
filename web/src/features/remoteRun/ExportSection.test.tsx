@@ -6,7 +6,8 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
-import type { ExportReport, RemoteRunAdapters, RemoteRunExports } from "./api";
+import type { ByHand, ExportReport, RemoteRunAdapters, RemoteRunExports } from "./api";
+import exportByHand from "./fixtures/export-by-hand.json";
 import exportReport from "./fixtures/export-report.json";
 import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
@@ -15,10 +16,12 @@ import { RunElsewhere } from "./RunElsewhere";
 
 // Each fixture is tied to the server: fresh.json and exports-empty.json are the routes'
 // whole replies on a fresh lab, export-report.json what an export of the tests' fixture
-// adapter writes (server/tests/test_remote_run_routes.py, test_remote_run_export_routes.py).
+// adapter writes (server/tests/test_remote_run_routes.py, test_remote_run_export_routes.py), and
+// export-by-hand.json the commands the exports list shows for it (test_remote_run_by_hand.py).
 const adapters = fresh as unknown as RemoteRunAdapters;
 const noExports = exportsEmpty as unknown as RemoteRunExports;
 const report = exportReport as unknown as ExportReport;
+const byHand = exportByHand as unknown as ByHand;
 const ADAPTERS = "/api/remote-run/adapters";
 const EXPORTS = "/api/remote-run/exports";
 
@@ -151,4 +154,33 @@ it("shows a refused export's message and every check it made", async () => {
   expect(await screen.findByText("This adapter was not exported: it fails rank.")).toBeVisible();
   const table = screen.getByRole("table", { name: "Checks of 11111111-1111-4111-8111-111111111111" });
   expect(within(table).getByRole("rowheader", { name: "Rank" }).closest("tr")).toHaveTextContent("Does not meet the rule64");
+});
+
+it("shows Cloudflare's own commands for an upload by hand, filled in for this export, and runs none", async () => {
+  const user = userEvent.setup();
+  const listed = { ...report, by_hand: byHand };
+  const net = mount({ [EXPORTS]: { body: { ...noExports, exports: [listed], usage: { ...noExports.usage, count: 1, bytes: 9_000 } } } });
+  const card = (await screen.findByRole("heading", { name: "Fixture Mistral adapter ffffffffffff, step 12" })).closest("li")!;
+  await user.click(within(card).getByText("Upload by hand instead"));
+  expect(card).toHaveTextContent(`fine-tune name ${byHand.finetune_name} put in`);
+  for (const note of byHand.notes) expect(card).toHaveTextContent(note);
+  const name = "Fixture Mistral adapter ffffffffffff, step 12";
+  const wrangler = within(card).getByRole("list", { name: `Wrangler: commands for ${name}` });
+  expect(within(wrangler).getByText(`npx wrangler ai finetune create @cf/mistral/mistral-7b-instruct-v0.2-lora ${byHand.finetune_name} .`)).toBeVisible();
+  for (const group of byHand.groups) {
+    const list = within(card).getByRole("list", { name: `${group.title}: commands for ${name}` });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(group.commands.length);
+  }
+  // Cloudflare's advice on which tool to use, quoted, and where every command came from.
+  expect(card).toHaveTextContent("Use `cf` for new projects.");
+  expect(card).toHaveTextContent("From Using LoRA adapters, https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/");
+  expect(card).toHaveTextContent("read 26 December 2026.");
+  // Nothing is sent to show them: the only requests are to the lab's own routes.
+  expect(net.mock.calls.every(([url]) => String(url).startsWith("/api/"))).toBe(true);
+});
+
+it("shows no upload by hand for a report that carries no commands", async () => {
+  mount({ [EXPORTS]: { body: { ...noExports, exports: [report], usage: { ...noExports.usage, count: 1, bytes: 9_000 } } } });
+  const card = (await screen.findByRole("heading", { name: "Fixture Mistral adapter ffffffffffff, step 12" })).closest("li")!;
+  expect(within(card).queryByText("Upload by hand instead")).not.toBeInTheDocument();
 });

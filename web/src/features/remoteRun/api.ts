@@ -76,6 +76,8 @@ export interface ExportReport {
   checks_before: ExportCheck[]; checks_after: ExportCheck[]; round_trip: RoundTrip;
   whole_model_round_trip: { run: boolean; why: string };
   sent_anywhere: false;
+  /** Only in the exports list: the commands for an upload by hand (`remote_run/by_hand.py`). */
+  by_hand?: ByHand;
 }
 /** `GET /api/remote-run/exports`. */
 export interface RemoteRunExports {
@@ -83,6 +85,12 @@ export interface RemoteRunExports {
   usage: { count: number; bytes: number; max_count: number; max_bytes: number };
   format: { file_names: string[]; number_type: string; naming: string; unverified: string; folder: string };
   writing: boolean;
+}
+
+/** Cloudflare's own example commands with this export's model, fine-tune name and files put in; the lab runs none. */
+export interface ByHand {
+  finetune_name: string; model_id: string; notes: string[];
+  groups: { tool: "cf" | "wrangler" | "curl"; title: string; facts: string[]; commands: { does: string; text: string; facts: string[] }[] }[];
 }
 
 export const remoteRunExportsQuery = {

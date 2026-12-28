@@ -16,8 +16,8 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import {
-  type ExportCheck, type ExportReport, type RemoteRunAdapters, type RemoteRunExports, type SavedAdapter,
-  exportReadBackQuery, remoteRunExportsQuery, remoteRunJourneyQuery, startExport,
+  type ByHand, type ExportCheck, type ExportReport, type RemoteRunAdapters, type RemoteRunExports, type Rules, type SavedAdapter,
+  exportReadBackQuery, longDate, remoteRunExportsQuery, remoteRunJourneyQuery, startExport,
 } from "./api";
 
 const OUTCOMES: Record<ExportCheck["outcome"], string> = {
@@ -68,7 +68,37 @@ function ReadBack({ id }: { id: string }) {
   </p>;
 }
 
-function ExportCard({ report }: { report: ExportReport }) {
+/** The commands a person could run by hand instead of Deploy: Cloudflare's own examples, filled in. */
+function UploadByHand({ shown, rules, title }: { shown: ByHand; rules: Rules; title: string }) {
+  const quote = (id: string) => rules.facts.find(fact => fact.id === id)?.quote ?? "";
+  const cited = shown.groups.flatMap(group => [...group.facts, ...group.commands.flatMap(command => command.facts)]);
+  const pages = [...new Set(cited.map(id => rules.facts.find(fact => fact.id === id)?.page))]
+    .flatMap(id => id && rules.pages[id] ? [rules.pages[id]] : []);
+  return <details className="run-elsewhere__by-hand">
+    <summary>Upload by hand instead</summary>
+    <p>
+      The same upload as Deploy, as commands to run yourself: Cloudflare's own examples, with this export's model{" "}
+      <code>{shown.model_id}</code> and fine-tune name <code>{shown.finetune_name}</code> put in.
+    </p>
+    <ul className="run-elsewhere__notes">{shown.notes.map(note => <li key={note}>{note}</li>)}</ul>
+    {shown.groups.map(group => <div key={group.tool} className="run-elsewhere__tool">
+      <h4>{group.title}</h4>
+      {group.facts.map(id => <blockquote key={id} className="run-elsewhere__quote">{quote(id)}</blockquote>)}
+      <ol className="run-elsewhere__commands" aria-label={`${group.title}: commands for ${title}`}>
+        {group.commands.map(command => <li key={command.does}>
+          <p>{command.does}</p>
+          <pre className="run-elsewhere__code">{command.text}</pre>
+        </li>)}
+      </ol>
+    </div>)}
+    <p className="run-elsewhere__cite">
+      From {pages.map((page, index) => <span key={page.address}>{index ? "; " : ""}{page.title}, <code>{page.address}</code></span>)},
+      read {longDate(rules.read)}.
+    </p>
+  </details>;
+}
+
+function ExportCard({ report, rules }: { report: ExportReport; rules: Rules }) {
   const trip = report.round_trip;
   const source = report.source;
   const title = `${source.name ?? source.kind} ${source.id}${source.step === null ? "" : `, step ${source.step}`}`;
@@ -115,6 +145,7 @@ function ExportCard({ report }: { report: ExportReport }) {
       <summary><code>adapter_config.json</code> in full</summary>
       <pre className="run-elsewhere__code">{JSON.stringify(report.config, null, 2)}</pre>
     </details>
+    {report.by_hand ? <UploadByHand shown={report.by_hand} rules={rules} title={title} /> : null}
     <details>
       <summary>The {report.tensors.length} tensors</summary>
       <ul className="run-elsewhere__tensors">
@@ -209,7 +240,7 @@ export function ExportSection({ data }: { data: RemoteRunAdapters }) {
               {" "}<span className="num">{formatBytes(query.data.usage.bytes)}</span> of <span className="num">{formatBytes(query.data.usage.max_bytes)}</span>.
               Delete one in <Link to="/storage">Storage</Link>, under Other saved records.
             </p>
-            <ul className="run-elsewhere__exports">{query.data.exports.map(report => <ExportCard key={report.id} report={report} />)}</ul>
+            <ul className="run-elsewhere__exports">{query.data.exports.map(report => <ExportCard key={report.id} report={report} rules={data.rules} />)}</ul>
           </>}
       </div>
     </> : null}

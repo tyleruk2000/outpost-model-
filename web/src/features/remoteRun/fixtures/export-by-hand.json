@@ -1,0 +1,116 @@
+{
+ "finetune_name": "modellab-ffffffffffff-step-12-aaaaaaaa",
+ "model_id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+ "groups": [
+  {
+   "tool": "cf",
+   "title": "Cloudflare's command-line tool, cf",
+   "facts": [
+    "cli_choice"
+   ],
+   "commands": [
+    {
+     "does": "Create the fine-tune",
+     "text": "cf ai finetunes create --body '{\"model\": \"@cf/mistral/mistral-7b-instruct-v0.2-lora\", \"name\": \"modellab-ffffffffffff-step-12-aaaaaaaa\"}'",
+     "facts": [
+      "cli_create",
+      "api_create_body"
+     ]
+    },
+    {
+     "does": "Upload adapter_config.json",
+     "text": "cf ai finetunes assets create <FINETUNE_ID> --file-name adapter_config.json --file ./adapter_config.json",
+     "facts": [
+      "cli_asset_config"
+     ]
+    },
+    {
+     "does": "Upload adapter_model.safetensors",
+     "text": "cf ai finetunes assets create <FINETUNE_ID> --file-name adapter_model.safetensors --file ./adapter_model.safetensors",
+     "facts": [
+      "cli_asset_model"
+     ]
+    },
+    {
+     "does": "List the fine-tunes on the account",
+     "text": "cf ai finetunes list",
+     "facts": [
+      "cli_list"
+     ]
+    },
+    {
+     "does": "Delete the fine-tune",
+     "text": "cf ai finetunes delete <FINETUNE_ID>",
+     "facts": [
+      "cli_delete"
+     ]
+    }
+   ]
+  },
+  {
+   "tool": "wrangler",
+   "title": "Wrangler",
+   "facts": [],
+   "commands": [
+    {
+     "does": "Create the fine-tune and upload both files",
+     "text": "npx wrangler ai finetune create @cf/mistral/mistral-7b-instruct-v0.2-lora modellab-ffffffffffff-step-12-aaaaaaaa .",
+     "facts": [
+      "wrangler_create"
+     ]
+    },
+    {
+     "does": "List the fine-tunes on the account",
+     "text": "npx wrangler ai finetune list",
+     "facts": [
+      "wrangler_list"
+     ]
+    }
+   ]
+  },
+  {
+   "tool": "curl",
+   "title": "curl, through the REST API",
+   "facts": [
+    "rest_upload_each",
+    "rest_token_edit"
+   ],
+   "commands": [
+    {
+     "does": "Create the fine-tune",
+     "text": "curl \"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/ai/finetunes\" \\\n\t--request POST \\\n\t--header \"Authorization: Bearer $CLOUDFLARE_API_TOKEN\" \\\n\t--json '{\"model\": \"@cf/mistral/mistral-7b-instruct-v0.2-lora\", \"name\": \"modellab-ffffffffffff-step-12-aaaaaaaa\"}'",
+     "facts": [
+      "rest_create",
+      "api_create_body"
+     ]
+    },
+    {
+     "does": "Upload adapter_config.json",
+     "text": "curl -X POST https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/finetunes/{FINETUNE_ID}/finetune-assets/ \\\n    -H 'Authorization: Bearer {API_TOKEN}' \\\n    -H 'Content-Type: multipart/form-data' \\\n    -F 'file_name=adapter_config.json' \\\n    -F 'file=@./adapter_config.json'",
+     "facts": [
+      "rest_upload"
+     ]
+    },
+    {
+     "does": "Upload adapter_model.safetensors",
+     "text": "curl -X POST https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/finetunes/{FINETUNE_ID}/finetune-assets/ \\\n    -H 'Authorization: Bearer {API_TOKEN}' \\\n    -H 'Content-Type: multipart/form-data' \\\n    -F 'file_name=adapter_model.safetensors' \\\n    -F 'file=@./adapter_model.safetensors'",
+     "facts": [
+      "rest_upload"
+     ]
+    },
+    {
+     "does": "List the fine-tunes on the account",
+     "text": "curl \"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/ai/finetunes\" \\\n\t--request GET \\\n\t--header \"Authorization: Bearer $CLOUDFLARE_API_TOKEN\"",
+     "facts": [
+      "rest_list"
+     ]
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "Run them in the export's folder: each names the two files as ./adapter_config.json and ./adapter_model.safetensors, and Wrangler's folder is \".\".",
+  "Filled in by the lab: the model's id, the fine-tune's name (the one Deploy would use) and the file names. Left as Cloudflare's page writes them: the account ID, the token ($ACCOUNT_ID, {ACCOUNT_ID}, $CLOUDFLARE_API_TOKEN, {API_TOKEN}) and the fine-tune's id (<FINETUNE_ID>, {FINETUNE_ID}), which the create request returns. The lab never holds your token, so it cannot put it in.",
+  "The lab has not run any of these commands, and none of them has been tried against Cloudflare from this lab."
+ ]
+}
