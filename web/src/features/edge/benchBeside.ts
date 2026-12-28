@@ -24,7 +24,7 @@ export interface SameWay {
 const shapeKeys = ["n_layer", "n_head", "n_embd", "block_size", "vocab_size"] as const;
 const shapeText = (bench: Bench) => {
   const a = bench.runs[0]!.architecture;
-  return `${a.n_layer} layers, ${a.n_head} heads, ${a.n_embd} wide, context ${a.block_size}, vocabulary ${a.vocab_size}`;
+  return `${a.n_layer} ${a.n_layer === 1 ? "layer" : "layers"}, ${a.n_head} ${a.n_head === 1 ? "head" : "heads"}, ${a.n_embd} wide, context ${a.block_size}, vocabulary ${a.vocab_size}`;
 };
 const deviceText = (device: string) => device === "cpu" ? "CPU" : "MPS (the Mac’s graphics processor)";
 

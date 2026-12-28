@@ -35,6 +35,9 @@ it("says each way the two benches were measured differently, and what that chang
   // The fixture's runs are a smaller shape with cut repetitions; device and threads match.
   expect(checks.shape!.same).toBe(false);
   expect(checks.shape!.differs).toMatch(/^Another shape has other parameters/);
+  // One layer or one head reads in the singular (state review, 28 December 2026).
+  const one = { ...bench, runs: [{ ...bench.runs[0]!, architecture: { ...bench.runs[0]!.architecture, n_layer: 1, n_head: 1 } }] } as Bench;
+  expect(Object.fromEntries(sameWay(one, entry).map(check => [check.id, check])).shape!.yours).toMatch(/^1 layer, 1 head, /);
   expect(checks.repetitions!.yours).toBe(`${bench.settings.repetitions}, ${bench.settings.warm_replies}`);
   expect(checks.repetitions!.same).toBe(false);
   expect(checks.device!.same).toBe(true);
