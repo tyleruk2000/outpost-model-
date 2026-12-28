@@ -87,6 +87,12 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
   const [look, setLook] = useState<HeldOutAnswer | null>(null);
   const [resumed, setResumed] = useState<RunRecord | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
+  // The line that says a run started or resumed takes the focus once it is drawn. The press's
+  // button is disabled while the request is out, so the browser has dropped its focus by then;
+  // focusing in an effect after the line's render, not in the next frame, keeps the place of a
+  // person using the keyboard even when a frame comes before that render (a slow machine).
+  const [focusLine, setFocusLine] = useState(0);
+  useEffect(() => { if (focusLine) line.current?.focus(); }, [focusLine]);
   const check = useMutation({
     mutationFn: () => heldOut(set.id, chosen!.id, true),
     onSuccess: answer => {
@@ -96,7 +102,7 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
       setLook(null);
       setStarted(answer);
       if (answer.run) onRun(answer.run.id);
-      requestAnimationFrame(() => line.current?.focus());
+      setFocusLine(n => n + 1);
     },
   });
   const partial = useMutation({
@@ -111,7 +117,7 @@ export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; o
       setStarted(null);
       setLook(null);
       onRun(record.id);
-      requestAnimationFrame(() => line.current?.focus());
+      setFocusLine(n => n + 1);
     },
   });
   const heldCount = set.cases.filter(c => c.part === "held-out").length;
