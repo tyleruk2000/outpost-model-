@@ -549,3 +549,90 @@ it("leaves out the closing caption that said sections 6 to 9 were still to come"
   await screen.findByText(/^2 layers, 2 heads, 64 wide/, {}, { timeout: 5000 });
   expect(document.body.textContent).not.toMatch(/still to be built/);
 });
+
+// Section 9's Ollama row (phase 7). The fixture's replies are the tests' scripted stand-in for
+// Ollama (server/tests/fakes/ollama.py), not a model's.
+const ROW = fixture.ollama.completed;
+const rowRegion = () => screen.getByRole("region", { name: /^9\. / });
+
+it("asks Ollama nothing on opening, and nothing but its list on Look for Ollama", async () => {
+  const user = userEvent.setup();
+  const net = mount({ "POST /api/inference/ollama/look": { body: fixture.ollama.look } });
+  const look = await screen.findByRole("button", { name: "Look for Ollama" }, { timeout: 5000 });
+  expect(sent(net).some(call => call.includes("/ollama/"))).toBe(false);
+  await user.click(look);
+  expect(await within(rowRegion()).findByText(/has qwen3:0\.6b and qwen3:1\.7b\./)).toBeInTheDocument();
+  expect(sent(net).filter(call => call.includes("/ollama/"))).toEqual(["POST /api/inference/ollama/look"]);
+  expect(within(rowRegion()).getByRole("combobox", { name: "Model" })).toHaveValue("qwen3:0.6b");
+});
+
+it("says when neither Qwen3 tag is installed, and shows Ollama's refusal with a retry", async () => {
+  const user = userEvent.setup();
+  let refused = false;
+  mount({ "POST /api/inference/ollama/look": () => refused ? { status: 502, body: fixture.ollama.look_refused } : { body: fixture.ollama.look_none } });
+  await user.click(await screen.findByRole("button", { name: "Look for Ollama" }, { timeout: 5000 }));
+  expect(await screen.findByText(/has neither qwen3:0\.6b nor qwen3:1\.7b installed/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Ask Ollama" })).toBeNull();
+  refused = true;
+  await user.click(screen.getByRole("button", { name: "Look for Ollama" }));
+  expect(await screen.findByText(fixture.ollama.look_refused.error.message)).toBeInTheDocument();
+  expect(within(rowRegion()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+it("asks the row, follows it, and counts both ways through PassRate with the request it sent", async () => {
+  const user = userEvent.setup();
+  let reads = 0;
+  const running = { ...ROW, state: "running", stage: "asking", done: 3, total: 10, result: undefined };
+  const net = mount({
+    "POST /api/inference/ollama/look": { body: fixture.ollama.look },
+    "POST /api/inference/ollama/jobs": { body: { job_id: ROW.id } },
+    [`/api/inference/ollama/jobs/${ROW.id}`]: () => ({ body: (reads += 1) < 2 ? running : ROW }),
+  });
+  await user.click(await screen.findByRole("button", { name: "Look for Ollama" }, { timeout: 5000 }));
+  const cards = await within(rowRegion()).findByRole("spinbutton", { name: "Record cards" });
+  await user.clear(cards);
+  await user.type(cards, "5");
+  const temperature = within(rowRegion()).getAllByRole("spinbutton", { name: "Temperature" }).at(-1)!;
+  await user.clear(temperature);
+  await user.type(temperature, "0");
+  await user.click(screen.getByRole("button", { name: "Ask Ollama" }));
+  expect(await screen.findByText(/^Asking qwen3:0\.6b: 3 of 10 replies so far\./)).toBeInTheDocument();
+  const done = await screen.findByText(/^The row was asked; it is kept until the lab stops, not saved\./, {}, { timeout: 5000 });
+  await waitFor(() => expect(done).toHaveFocus());
+  const body = JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/ollama/jobs"))![1]!.body));
+  expect(body).toEqual({ model: "qwen3:0.6b", cards: 5, temperature: 0, num_predict: 64 });
+  const region = rowRegion();
+  expect(within(region).getByText(/measured from the outside, on one model at one version of Ollama/)).toBeInTheDocument();
+  // Each way's counts, as the server tallied them.
+  const tally = ROW.result!.tally;
+  expect(within(region).getAllByText(new RegExp(`^${tally.schema.right} of ${tally.schema.replies} card`)).length).toBeGreaterThan(0);
+  expect(within(region).getAllByText(new RegExp(`^${tally.plain.valid} of ${tally.plain.replies} card`)).length).toBeGreaterThan(0);
+  expect(within(region).getByLabelText("The schema sent in format")).toHaveTextContent('"additionalProperties": false');
+  expect(within(region).getByRole("table", { name: /Each card’s reply without and with the schema/ })).toBeInTheDocument();
+  expect(region.textContent!.toLowerCase()).not.toContain("identical");
+});
+
+it("names a row that failed in the server's words, and one refused before it started", async () => {
+  const user = userEvent.setup();
+  let refuse = true;
+  mount({
+    "POST /api/inference/ollama/look": { body: fixture.ollama.look },
+    "POST /api/inference/ollama/jobs": () => refuse ? { status: 409, body: fixture.ollama.start_refused } : { body: { job_id: fixture.ollama.failed.id } },
+    [`/api/inference/ollama/jobs/${fixture.ollama.failed.id}`]: { body: fixture.ollama.failed },
+  });
+  await user.click(await screen.findByRole("button", { name: "Look for Ollama" }, { timeout: 5000 }));
+  await user.click(await screen.findByRole("button", { name: "Ask Ollama" }));
+  expect(await screen.findByText(fixture.ollama.start_refused.error.message)).toBeInTheDocument();
+  refuse = false;
+  await user.click(screen.getByRole("button", { name: "Ask Ollama" }));
+  expect(await screen.findByText(fixture.ollama.failed.error!.message)).toBeInTheDocument();
+  expect(screen.getByText(/^The row did not finish, and nothing of it is kept\./)).toBeInTheDocument();
+});
+
+it("follows the row the server keeps when the page is opened again", async () => {
+  mount({
+    "/api/inference/setup": { body: { ...fixture.setup, ollama: { ...fixture.setup.ollama, latest: { id: ROW.id, state: "completed" } } } },
+    [`/api/inference/ollama/jobs/${ROW.id}`]: { body: ROW },
+  });
+  expect(await screen.findByText(/^The row was asked; it is kept until the lab stops/, {}, { timeout: 5000 })).toBeInTheDocument();
+});

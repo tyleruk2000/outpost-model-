@@ -26,6 +26,7 @@ import type { RunInfo } from "../../api/types";
 import { ChangedPrompt, ChangePicker, type Picked } from "./ChangedPrompt";
 import { Batching } from "./Batching";
 import { FirstSecond } from "./FirstSecond";
+import { OllamaRow } from "./OllamaRow";
 import { ForcedFieldsForm, forcedSettings, ForcedOutput, NO_FORCED_FIELDS, type ForcedFields } from "./ForcedOutput";
 import { recordQuery, recordsQuery, setupQuery, useSectionJob, vocabQuery, type BatchingResult, type ChangedResult, type Device, type FirstSecondResult,
   type ForcedResult, type InferenceRecord, type JobSection, type JobStatus, type ReplyResult, type SectionBody, type SeedsResult, type Setup, type SetupRun } from "./inferenceApi";
@@ -236,6 +237,7 @@ export function InsideAReplyScreen() {
         {setup.data && <ForcedFieldsForm fields={forcedFields} onChange={setForcedFields} caps={setup.data.sections["9"]?.caps ?? {}} disabled={job.running} />}
         {setup.data && measure(9, <>For each record card (or your prompt, once per seed) the model writes one reply freely and one forced to the shape by the lesson’s grammar, with the same seed and settings. The section first works out whether this vocabulary can write the shape at all.</>, nineSettings)}
         {shown<ForcedResult>(nine, 9, record => <ForcedOutput record={record} />, nineSettings)}
+        {setup.data && <OllamaRow setup={setup.data} />}
       </Section>
 
       <p className="inside-caption">Every record is listed on <Link to="/storage">Storage</Link>, where it can be deleted.</p>

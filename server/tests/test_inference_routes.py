@@ -16,7 +16,7 @@ import torch
 
 from conftest import running_lab, wait_until
 from modellab.edge import bench
-from modellab.inference import host, jobs, routes, store
+from modellab.inference import host, jobs, ollama_json, routes, store
 from modellab.kinds.gpt_kind import load_verified_gpt
 from modellab.training.runs import RunStore
 from test_reset_data import PHRASE
@@ -81,6 +81,11 @@ def test_the_setup_says_what_can_be_measured_and_starts_nothing(trained_run, tra
         "limits": {"startup_seconds": 120, "base_seconds": jobs.BASE_SECONDS, "margin": jobs.MARGIN,
                    "max_limit_seconds": 1800.0, "max_prompt_characters": 2000},
         "kept": store.kept(trained_lab.data_dir), "busy": {"section": False, "job": None, "excluded": None},
+        # Section 9's Ollama row: what it would ask, read without asking Ollama anything.
+        "ollama": {"tags": ["qwen3:0.6b", "qwen3:1.7b"], "busy": False, "latest": None,
+                   "defaults": {"cards": 16, "temperature": 1.0, "num_predict": 64},
+                   "caps": {"cards": 32, "temperature": 2.0, "num_predict": 256},
+                   "instruction": ollama_json.INSTRUCTION},
     }
 
 

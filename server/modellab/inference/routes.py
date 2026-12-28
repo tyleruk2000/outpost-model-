@@ -1,7 +1,10 @@
 """The Inside a reply lesson's routes: what can be measured, a section's plan, one distribution, the job, saved records.
 
-Nothing here contacts anything outside the lab. Only `POST /jobs` starts a process (one
-child for one section); `POST /distribution` runs one forward pass in the server on the
+Only the two Ollama row routes that start something, `POST /ollama/look` and `POST
+/ollama/jobs`, contact another program (the local Ollama, through the agents lab's guarded
+client, only on the person's press and only from the lab's own page); nothing else here
+contacts anything outside the lab. Only `POST /jobs` starts a process (one child for one
+section); `POST /distribution` runs one forward pass in the server on the
 CPU, as Explore's next-token odds do, and saves nothing. The setup and the plan read the
 runs' records and the inference folder only. A record is deleted from Storage (the
 `inference-record` deletion kind).
@@ -12,13 +15,14 @@ import threading
 from typing import Annotated, Any, Literal
 
 import torch
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.edge import bench
 from modellab.edge.host import STARTUP_SECONDS, load_average
 from modellab.errors import LabError
-from modellab.inference import jobs, store
+from modellab.hosts import require_page
+from modellab.inference import jobs, ollama_json, store
 from modellab.training.runs import RunStore
 
 router = APIRouter(prefix="/api/inference")
@@ -104,6 +108,14 @@ def setup(request: Request):
         "busy": {"section": state.inference.busy(), "job": state.inference.running(),
                  "excluded": state.inference.excluded()},
         "runs": sorted(runs, key=lambda row: row["run_id"]),
+        # Section 9's Ollama row: what it would ask, and its most recent job. Ollama is not asked here.
+        "ollama": {"tags": list(ollama_json.TAGS), "busy": state.inference_ollama.busy(),
+                   "latest": state.inference_ollama.latest(),
+                   "defaults": {"cards": ollama_json.DEFAULT_CARDS, "temperature": ollama_json.DEFAULT_TEMPERATURE,
+                                "num_predict": ollama_json.DEFAULT_NUM_PREDICT},
+                   "caps": {"cards": ollama_json.MAX_CARDS, "temperature": ollama_json.MAX_TEMPERATURE,
+                            "num_predict": ollama_json.MAX_NUM_PREDICT},
+                   "instruction": ollama_json.INSTRUCTION},
     }
 
 
@@ -170,6 +182,42 @@ def job_status(job_id: str, request: Request):
 def stop(job_id: str, request: Request):
     """Ask the running section to stop: its child is killed and nothing is kept."""
     return request.app.state.inference.status(job_id, stop=True)
+
+
+@router.post("/ollama/look", dependencies=[Depends(require_page)])
+def ollama_look(request: Request):
+    """Which of the lesson's two Qwen3 tags the local Ollama has installed. Asks Ollama, so only on the person's press.
+
+    It connects to another program, so only the lab's own page may ask (`hosts.require_page`)."""
+    return request.app.state.inference_ollama.look()
+
+
+class OllamaRow(BaseModel):
+    """Section 9's Ollama row: the model, how many record cards, the temperature and Ollama's token limit."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    model: str = Field(max_length=64)
+    cards: int = ollama_json.DEFAULT_CARDS
+    temperature: float = ollama_json.DEFAULT_TEMPERATURE
+    num_predict: int = ollama_json.DEFAULT_NUM_PREDICT
+
+
+@router.post("/ollama/jobs", dependencies=[Depends(require_page)])
+def ollama_start(body: OllamaRow, request: Request):
+    """Ask the chosen Qwen3 model about each card, without and with the record's schema; returns the job's ID."""
+    return {"job_id": request.app.state.inference_ollama.start(body.model_dump())}
+
+
+@router.get("/ollama/jobs/{job_id}")
+def ollama_status(job_id: str, request: Request):
+    """The row's state and progress, with its result once it has finished. Asks Ollama nothing."""
+    return request.app.state.inference_ollama.status(job_id)
+
+
+@router.post("/ollama/jobs/{job_id}/stop")
+def ollama_stop(job_id: str, request: Request):
+    """Ask the row to stop after the reply being written; nothing of it is kept."""
+    return request.app.state.inference_ollama.status(job_id, stop=True)
 
 
 @router.get("/records")
