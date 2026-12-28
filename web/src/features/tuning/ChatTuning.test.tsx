@@ -61,6 +61,21 @@ it('compares unavailable and wrong replies distinctly',async()=>{
  await screen.findByText('No reply was produced.');expect(screen.getByText('fact supported: fail')).toBeVisible();expect(screen.getByText('No reply to assess.')).toBeVisible();expect(screen.getByLabelText('Held-back case')).toHaveValue(c.id);
  expectEveryControlExplained();
 });
+it('says when an arm ended early although every saved reply completed',async()=>{
+ // Seen on 28 December 2026: the tuned arm's child was ended after its six replies were saved,
+ // so every case read "complete" while the run's comparison status was incomplete.
+ const reason='The tuned arm ended unavailable; inspect the retained observations.';
+ setup({[root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[0,1],comparison_status:'incomplete',comparison_reason:reason}},
+  [`${root}/runs/${id}/comparison`]:{body:f.comparison_available}},`?run=${id}&step=1&mode=learn`);
+ await screen.findByLabelText('Held-back case');
+ expect(screen.getByText(`Comparison incomplete: ${reason}`)).toBeVisible();
+});
+it('says nothing extra when the comparison completed',async()=>{
+ setup({[root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[0,1],comparison_status:'complete',comparison_reason:null}},
+  [`${root}/runs/${id}/comparison`]:{body:f.comparison_available}},`?run=${id}&step=1&mode=learn`);
+ await screen.findByLabelText('Held-back case');
+ expect(screen.queryByText(/^Comparison incomplete/)).toBeNull();
+});
 it('invalid run and step selections remain visible and make no evidence requests',async()=>{
  const {fetch}=setup({},'?run=ABC&step=1.5&mode=inspect');await screen.findByText(/Invalid lesson selection/);
  expect(fetch.mock.calls.some(([url])=>String(url).includes('/runs/'))).toBe(false);expect(writes(fetch)).toHaveLength(0);

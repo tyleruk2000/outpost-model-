@@ -440,6 +440,19 @@ the owner's Mac, not benchmarks.
   GPTs, 6 December 2026, six seeds with six CPU threads and two each with one and four,
   under load ([learn or look up](concepts/learn-or-look-up.md#runs-on-this-mac)).
 - The guided experiments' recorded results ([experiments](experiments.md)).
+- A live Knowledge-base lab answer from `qwen3:1.7b` in Ollama 0.40.16, through the
+  lab's own routes and then the screen by keyboard, 28 December 2026: on one authored
+  note the answer with passages gave the supported fact (without citing its marker) and
+  said when the notes did not hold the answer; model only answered from general
+  knowledge.
+- The chat tuning lesson on the CPU, 28 December 2026, at a load of about 20: 12 updates
+  and the held-back comparison in 6 minutes through the screen and 3 minutes 16 seconds
+  through the guide's Terminal script, saves at steps 0, 1, 4, 8 and 12 both times, the
+  same replies both times; held-back loss fell from 2.54 to 0.86 (validation) and 1.10
+  to 0.30 (final), while the tuned model named a colour the passage does not give. In the
+  first run the tuned arm took 161 seconds against its 120-second budget and was ended
+  after its replies were saved, so that comparison is incomplete
+  ([chat model fine-tuning](chat-model-fine-tuning.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
 - The server test suite, 18 December 2026, on a Mac shared with other work: the child
@@ -522,8 +535,10 @@ review (records in the ledger):
   the checkout, and the chat tuning guide exports `MODELLAB_QWEN3_SOURCE`. Left as
   notes: at Follow stages 11 and 12 the prediction readout's empty text still says "or
   capture an update" on a save that cannot capture; the Device fold stays open after
-  moving to another screen; the chat tuning guide and the two fine-tuning guides were
-  not run end to end (the model files are absent). Also fixed in the first pass: the Tiny
+  moving to another screen; the two fine-tuning guides were not run end to end (the
+  model files are absent). The chat tuning guide was run end to end on 28 December 2026,
+  through the screen by keyboard and then its Terminal script, with the kept Qwen3-0.6B
+  files (see the next list). Also fixed in the first pass: the Tiny
   laboratory's update story names a space, a line break and the unknown token in words,
   and Follow and the Tiny laboratory say where a training window starts in words; the
   Map says what it is for first and lists its example patterns once. The snippets of

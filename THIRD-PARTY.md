@@ -129,6 +129,21 @@ repository and is under its MIT licence. Outpost's guides, which the README sugg
 training text, are not part of this repository; they stay under their own licence in
 their own checkout.
 
+The distillation lesson's recorded run holds text written by the local model `qwen3:1.7b`
+as installed through Ollama (digest
+`sha256:8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`): the files under
+`server/tests/fixtures/distil/` (`recorded_set/generation.jsonl` and `labels.jsonl`,
+`generation_replies.json`, `teacher_replies.json`, `teacher_check_dev.json`,
+`teacher_check_dev_attempts.json`, and `students/teacher_test.jsonl`,
+`teacher_test_replies.jsonl.gz`, `final.json` and `development.json`), the files reduced
+from them (`web/src/features/distil/distilFixture.json` and `distilRecorded.json`), and a
+few of its lines quoted in documents and code comments. No weights are committed. This is
+a record of what was read, not legal advice: the model's local licence file (blob
+`sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12`), read on
+28 December 2026, is the Apache License 2.0 with the notice "Copyright 2024 Alibaba Cloud",
+and says nothing about what the model writes. The model's published terms were not read.
+The queries the model was asked were written for this repository.
+
 The public texts a dataset can download (`PUBLIC_TEXTS` in
 `server/modellab/datasets/sources.py`) are not part of this repository either: the lab
 fetches one from its source only when a person asks for it, and shows its licence
