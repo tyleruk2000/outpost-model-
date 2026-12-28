@@ -27,13 +27,16 @@ written:
 import json
 import os
 import socket
+import sys
+import threading
 from pathlib import Path
 
 import pytest
 import torch
 
 from conftest import TINY_RUN_CONFIG, fit_bpe_tokeniser, train_to_completion, wait_until
-from modellab.inference import jobs, sampling_lab
+from modellab.edge import bench
+from modellab.inference import host, jobs, limits, sampling_lab, store
 from test_edge_fixture import names
 
 REPO = Path(__file__).resolve().parents[2]
@@ -44,8 +47,12 @@ ABOUT = ("Made by the lab's own server code (server/tests/test_inference_fixture
          "character tokeniser, and a byte-pair tokeniser of 300 tokens for section 9), with one repetition after "
          "the warm-up instead of the lab's 5 (3 for section 6) and small settings, to keep the test short. Every "
          "time and load average is what the code measured on the machine that made this file, under whatever else "
-         "it was doing; none is a figure about a real model. Nothing was sent to Ollama. Remake it with "
-         "MODELLAB_WRITE_INFERENCE_FIXTURE=1.")
+         "it was doing; none is a figure about a real model. Nothing was sent to Ollama. The other states are the "
+         "routes' own replies with one thing made to happen by the test: each stage held until its status was read; "
+         "Stop pressed while measuring; a child stopped after 0.05 seconds, with the load average read as 99, 0.5 or "
+         "not reported; a run said to be private; a child that wrote no result; a record limit of 1,000 bytes; the "
+         "records' count at its bound; a speed, size and quality bench said to be running; and a plan whose work was "
+         "said to take 10,000 seconds. Remake it with MODELLAB_WRITE_INFERENCE_FIXTURE=1.")
 # The design's three columns of section 7: (temperature, top-k, top-p).
 COLUMNS = ((1.0, None, 1.0), (0.7, None, 0.9), (1.5, 20, 1.0))
 TIES = [2.0, 1.0, 1.0, 1.0, 0.5, -1.0]
@@ -93,7 +100,7 @@ def reference(logits: list[float], settings) -> list[dict]:
              "probabilities": sampling_lab.apply(row, t, k, p).tolist()} for t, k, p in settings]
 
 
-def _make(lab, runs: dict) -> dict:
+def _make(lab, runs: dict, monkeypatch) -> dict:
     client = lab.client
     out = {"about": ABOUT, "real_model": False, "runs": {kind: run["id"] for kind, run in runs.items()}}
     out["setup"] = client.get("/api/inference/setup").json()
@@ -107,8 +114,6 @@ def _make(lab, runs: dict) -> dict:
                                                             "settings": settings})
         assert started.status_code == 200, started.text
         job_id = started.json()["job_id"]
-        if section == 2:
-            out["job_running"] = client.get(f"/api/inference/jobs/{job_id}").json()
         status = _wait(client, job_id)
         assert status["state"] == "completed", status
         if section == 2:
@@ -116,6 +121,128 @@ def _make(lab, runs: dict) -> dict:
         out["records"][str(section)] = client.get(f"/api/inference/records/{status['record_id']}").json()
     out["record_list"] = client.get("/api/inference/records").json()
     out["storage"] = client.get("/api/deletions/inference-record").json()
+    char = runs["char"]["id"]
+    out["plan_refused"] = _plan_refusals(lab, char, monkeypatch)
+    out["job_stages"], out["job_stopped"], out["start_refused"], out["setup_while_measuring"] = _stages(
+        lab, char, monkeypatch)
+    # A running job's status, read while its child measures (the stage held, so it is the same on every machine).
+    out["job_running"] = out["job_stages"]["measuring"]
+    out["job_timed_out"] = _timeouts(lab, char, monkeypatch)
+    out["job_failed"] = _failures(lab, char, monkeypatch)
+    return out
+
+
+def _error(reply) -> dict:
+    assert reply.status_code >= 400, reply.text
+    return {"status": reply.status_code, **reply.json()}
+
+
+def _plan_refusals(lab, run_id: str, monkeypatch) -> dict:
+    """The plan's refusals, one for each reason a page can meet, and a plan with no room left."""
+    client = lab.client
+
+    def plan(body):
+        return client.post("/api/inference/plan", json={"run_id": run_id, **body})
+
+    refused = {
+        "bad_setting": _error(plan({"section": 8, "settings": {"seeds": 99}})),
+        "unknown_setting": _error(plan({"section": 3, "settings": {"beam": 2}})),
+        "unknown_field": _error(plan({"section": 3, "beams": 2})),
+        "top_k_past_vocabulary": _error(plan({"section": 3, "settings": {"top_k": 100000}})),
+        "past_the_context": _error(plan({"section": 3, "settings": {"prompt_length": 64}})),
+        "prompt_too_short": _error(plan({"section": 2, "text": "ab"})),
+        "step_not_saved": _error(plan({"section": 3, "step": 999999})),
+        "run_not_in_lab": _error(client.post("/api/inference/plan", json={"section": 3, "run_id": "f" * 12})),
+        "section_without_a_job": _error(plan({"section": 7})),
+    }
+    with monkeypatch.context() as patch:
+        patch.setattr(limits, "predicted_seconds", lambda *args: 10000.0)
+        refused["limit_past_the_ceiling"] = _error(plan({"section": 6}))
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "MAX_RECORDS", store.kept(lab.data_dir)["records"])
+        no_room = plan({"section": 3})
+        assert no_room.status_code == 200 and no_room.json()["room"], no_room.text
+        refused["no_room"] = no_room.json()
+    return refused
+
+
+def _hold(patch, module, name: str):
+    """Hold `module.name` until released: returns (reached, release)."""
+    reached, release = threading.Event(), threading.Event()
+    original = getattr(module, name)
+
+    def held(*args, **kwargs):
+        reached.set()
+        assert release.wait(120), f"{name} was never released"
+        return original(*args, **kwargs)
+
+    patch.setattr(module, name, held)
+    return reached, release
+
+
+def _stages(lab, run_id: str, monkeypatch):
+    """A section's status at each stage while it runs, Stop pressed while measuring, and the refusals meanwhile."""
+    client = lab.client
+    stages, refused = {}, {}
+    with monkeypatch.context() as patch:
+        holds = {"opening": _hold(patch, jobs, "open_step"),
+                 "reading held-back text": _hold(patch, jobs, "held_back_rows"),
+                 "measuring": _hold(patch, host, "run_section")}
+        job_id = client.post("/api/inference/jobs", json={"section": 3, "run_id": run_id}).json()["job_id"]
+        for stage, (reached, release) in holds.items():
+            assert reached.wait(120), stage
+            stages[stage] = client.get(f"/api/inference/jobs/{job_id}").json()
+            assert stages[stage]["stage"] == stage and stages[stage]["state"] == "running"
+            if stage == "measuring":
+                refused["busy"] = _error(client.post("/api/inference/jobs", json={"section": 5, "run_id": run_id}))
+                setup = client.get("/api/inference/setup").json()
+                stopped = client.post(f"/api/inference/jobs/{job_id}/stop")
+                assert stopped.status_code == 200
+            release.set()
+        status = _wait(client, job_id)
+    assert status["state"] == "cancelled", status
+    with monkeypatch.context() as patch:
+        patch.setattr(lab.app.state.edge, "busy", lambda: True)
+        refused["excluded"] = _error(client.post("/api/inference/jobs", json={"section": 5, "run_id": run_id}))
+        refused["excluded_setup"] = client.get("/api/inference/setup").json()["busy"]
+    return stages, status, refused, {"busy": setup["busy"]}
+
+
+def _timeouts(lab, run_id: str, monkeypatch) -> dict:
+    """A section stopped at its limit, with the machine busy, not busy, and not reporting its load."""
+    original = host.run_section
+    out = {}
+    for name, load in (("busy", [99.0, 80.0, 70.0]), ("not_busy", [0.5, 0.4, 0.3]), ("load_unknown", None)):
+        with monkeypatch.context() as patch:
+            patch.setattr(host, "run_section", lambda *args, **kwargs: original(*args, **{**kwargs, "timeout": 0.05}))
+            patch.setattr(jobs, "load_average", lambda load=load: load)
+            started = lab.client.post("/api/inference/jobs", json={"section": 6, "run_id": run_id})
+            out[name] = _wait(lab.client, started.json()["job_id"])
+        assert out[name]["state"] == "failed" and out[name]["error"]["code"] == "inference_timeout", out[name]
+    return out
+
+
+NO_RESULT = "import sys\nsys.stdout.buffer.write(b'I'); sys.stdout.buffer.flush(); sys.stdin.buffer.read()\n"
+
+
+def _failures(lab, run_id: str, monkeypatch) -> dict:
+    """A section that failed, for each kind of reason: the person's data, the child, the record's bounds."""
+    original = host.run_section
+    cases = {
+        "private_unconfirmed": lambda patch: patch.setattr(bench, "is_private", lambda run: True),
+        "child_wrote_no_result": lambda patch: patch.setattr(
+            host, "run_section", lambda *args, **kwargs: original(*args, **kwargs,
+                                                                   program=[sys.executable, "-c", NO_RESULT])),
+        "record_too_large": lambda patch: patch.setattr(store, "MAX_RECORD_BYTES", 1000),
+        "no_room": lambda patch: patch.setattr(store, "MAX_RECORDS", store.kept(lab.data_dir)["records"]),
+    }
+    out = {}
+    for name, arrange in cases.items():
+        with monkeypatch.context() as patch:
+            arrange(patch)
+            started = lab.client.post("/api/inference/jobs", json={"section": 5, "run_id": run_id})
+            out[name] = _wait(lab.client, started.json()["job_id"])
+        assert out[name]["state"] == "failed", out[name]
     return out
 
 
@@ -134,6 +261,14 @@ def facts(made: dict) -> dict:
                          len(made["distribution"]["logits"])),
         "feasible": nine["feasibility"]["feasible"], "tally": nine["tally"],
         "records": len(made["record_list"]), "storage": len(made["storage"]),
+        "plan_refused": {name: (reply.get("status"), reply.get("error", {}).get("code"), reply.get("room") is not None)
+                         for name, reply in made["plan_refused"].items()},
+        "stages": {name: (status["state"], status["stage"]) for name, status in made["job_stages"].items()},
+        "stopped": made["job_stopped"]["state"],
+        "start_refused": {name: reply.get("error", {}).get("code") for name, reply in made["start_refused"].items()},
+        "timed_out": {name: (status["state"], status["error"]["code"])
+                      for name, status in made["job_timed_out"].items()},
+        "failed": {name: (status["state"], status["error"]["code"]) for name, status in made["job_failed"].items()},
     }
 
 
@@ -142,15 +277,41 @@ def fields(made: dict) -> dict:
     return {key: names(value) for key, value in made.items() if key not in ("about", "runs")}
 
 
-def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, trained_lab):
+def test_the_web_fixture_is_made_by_the_server_through_its_routes(trained_run, trained_lab, monkeypatch):
     runs = {"char": trained_run, "bpe": _bpe_run(trained_run, trained_lab)}
-    made = _make(trained_lab, runs)
+    made = _make(trained_lab, runs, monkeypatch)
     found = facts(made)
     assert found["job"] == ("completed", "saving", 2)
     assert found["feasible"] is True and found["tally"]["forced"]["cut_off"] == 0
     assert found["tally"]["forced"]["valid"] == found["tally"]["replies"] == 2
+    assert found["stages"] == {stage: ("running", stage) for stage in ("opening", "reading held-back text",
+                                                                        "measuring")}
+    assert found["stopped"] == "cancelled"
+    assert found["start_refused"] == {"busy": "inference_busy", "excluded": "inference_excluded",
+                                      "excluded_setup": None}
+    assert made["start_refused"]["excluded_setup"] == {"section": False,
+                                                       "excluded": "A speed, size and quality bench is running"}
+    assert made["setup_while_measuring"] == {"busy": {"section": True, "excluded": None}}
+    assert "The machine was busy" in made["job_timed_out"]["busy"]["error"]["message"]
+    assert "The machine was not busy" in made["job_timed_out"]["not_busy"]["error"]["message"]
+    assert "does not report its load" in made["job_timed_out"]["load_unknown"]["error"]["message"]
+    assert found["failed"] == {"private_unconfirmed": ("failed", "private_training_data"),
+                               "child_wrote_no_result": ("failed", "inference_failed"),
+                               "record_too_large": ("failed", "inference_record_too_large"),
+                               "no_room": ("failed", "inference_no_room")}
+    assert {name: code for name, (_status, code, _room) in found["plan_refused"].items()} == {
+        "bad_setting": "inference_bad_request", "unknown_setting": "inference_bad_request",
+        "unknown_field": "invalid_request", "top_k_past_vocabulary": "inference_bad_request",
+        "past_the_context": "inference_too_long", "prompt_too_short": "inference_prompt_too_short",
+        "step_not_saved": "inference_step_unavailable", "run_not_in_lab": "inference_run_unavailable",
+        "section_without_a_job": "inference_bad_request", "limit_past_the_ceiling": "inference_too_long",
+        "no_room": None}
+    assert "minutes a section may take" in made["plan_refused"]["limit_past_the_ceiling"]["error"]["message"]
     text = json.dumps(made)
     assert "valid JSON" not in text and "identical" not in text.lower()
+    # No machine path: the test's scratch folders name the machine and its user.
+    assert "pytest-of-" not in text and str(Path.home()) not in text and "/var/folders/" not in text
+    assert str(trained_lab.data_dir) not in text and str(trained_lab.data_dir.parent.name) not in text
     if os.environ.get("MODELLAB_WRITE_INFERENCE_FIXTURE") == "1":
         FIXTURE.parent.mkdir(parents=True, exist_ok=True)
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

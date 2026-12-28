@@ -1114,8 +1114,15 @@ measured)**.
      (`MAX_LIMIT_SECONDS`) is refused before the child starts, naming what to make
      smaller. No case measured on its own device reaches it (the longest is 1,586 s,
      section 6 on Medium on MPS, which took 226 s), but larger runs do: for example
-     section 6 at its caps on Medium with 8,192 tokens at four threads (about 31
-     minutes; measured only at one thread, 454 s). A stopped section keeps nothing, frees the slot and says
+     section 3 at its caps with the prompt filling a 1,024-token context on twelve
+     layers. (Medium with 8,192 tokens, measured on random models, cannot open in the
+     lesson: its weights pass 32 MiB; Medium opens with at most 8,055 tokens.) Review:
+     every section's defaults plan under the ceiling on every preset at every vocabulary
+     a run of it can have and still open, on the CPU at one and four threads and on MPS
+     (`test_inference_limits.py`); MPS section 9's rate was refitted as a fixed cost a
+     pick (73.5 s for 2,304 picks on Tiny), since the mask is built on the CPU: the first
+     fit put it all on mask entries, measured only at 100 tokens, and refused section 9's
+     defaults on MPS for any vocabulary of 2,000 tokens or more. A stopped section keeps nothing, frees the slot and says
      the load average read then against the hardware threads, and whether the machine
      was busy (load above the hardware threads).
    - **Records.** `data/inference/<id>/record.json`, at most 40 and 64 MiB, each at
@@ -1148,7 +1155,8 @@ measured)**.
      reference refuse each other, each saying which is running; `/api/system` counts a
      section as busy; Storage and reset refuse while one runs. Unlike edge, progress is
      by stage (opening, reading held-back text, measuring with its limit, saving), since
-     the child reports once.
+     the child reports once. A job's status names its `run_id`; deleting that run, or its
+     snapshots, waits while its section is measured (review), so no record outlives its run.
    - **Deletion.** Storage kind `inference-record` ("Inside a reply measurements"),
      unfinished staging folders listed as `unfinished-<id>`; deleting a run deletes its
      records with it, and deleting a run's snapshots deletes the records of the steps
@@ -1161,7 +1169,13 @@ measured)**.
      `probabilities`; `ties`: the same for a hand-written row with tied scores),
      `records` (keyed `"2"`, `"3"`, `"5"`, `"6"`, `"8"`, `"9"`: one whole record each,
      one repetition after the warm-up and small settings), `job_running`,
-     `job_completed`, `record_list`, `storage`. Tiny GPTs trained in the tests (a
+     `job_completed`, `record_list`, `storage`; and (review) `plan_refused` (each reason
+     a plan is refused, and `no_room`, a plan whose `room` names the oldest record),
+     `job_stages` (`opening`, `reading held-back text`, `measuring`), `job_stopped`,
+     `start_refused` (`busy`, `excluded`, `excluded_setup`), `setup_while_measuring`,
+     `job_timed_out` (`busy`, `not_busy`, `load_unknown`) and `job_failed`
+     (`private_unconfirmed`, `child_wrote_no_result`, `record_too_large`, `no_room`),
+     each the routes' reply with one thing made to happen by the test, as `about` says. Tiny GPTs trained in the tests (a
      character tokeniser, and a 300-token byte-pair one for section 9); every time in
      it is this machine's. Without `MODELLAB_WRITE_INFERENCE_FIXTURE=1` the test makes
      it again and compares facts and field names, and recomputes the sampling
