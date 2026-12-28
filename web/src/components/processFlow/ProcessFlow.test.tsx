@@ -52,10 +52,18 @@ describe("states and words", () => {
     expect(table()).toHaveTextContent("a fourth: 1");
   });
 
-  it("says a measured time under 0.05 ms as under 0.1 ms, never 0 ms", () => {
+  it("says a measured time under 0.05 ms as under 0.1 ms and a share under 0.05% as under 0.1%, never 0", () => {
     render(<ProcessFlow label="Short" record={recorded([node("a", { figures: [
-      { label: "time", value: 0.03, unit: "ms", basis: "measured" }, { label: "zero", value: 0, unit: "ms", basis: "measured" }] })], [])} />);
-    expect(screen.getByRole("button", { name: /Step a/ })).toHaveAccessibleName(/time: under 0\.1 ms; zero: 0 ms\./);
+      { label: "time", value: 0.03, unit: "ms", basis: "measured" }, { label: "zero", value: 0, unit: "ms", basis: "measured" },
+      { label: "share", value: 0.0002, unit: "share", basis: "worked_out" }] })], [])} />);
+    expect(screen.getByRole("button", { name: /Step a/ })).toHaveAccessibleName(/time: under 0\.1 ms; zero: 0 ms; share: under 0\.1% \(worked out\)\./);
+  });
+
+  it("says what follows a box with no arrow out in its own words when it has them, else that the run ended there", () => {
+    render(<ProcessFlow label="Side" record={recorded([node("a"), node("b", { after: "Then the next step" }), node("c")],
+      [edge("a", "b"), edge("a", "c")])} />);
+    expect(table()).toHaveTextContent("Then the next step.");
+    expect(table()).toHaveTextContent("The run ended here.");
   });
 
   it("says a score (a logit, a margin) with its sign and two places", () => {

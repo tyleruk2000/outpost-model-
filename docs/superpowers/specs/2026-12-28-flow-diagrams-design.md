@@ -913,6 +913,65 @@ against a stand-in Ollama).
    `WhereTimeGoes`; Vitest against the runs fixtures; one end-to-end step on the e2e
    suite's tiny run.
 
+   **As built (28 December 2026, branch of lab-e5i; not yet reviewed).**
+   - *No server change.* `training/loop.py`, `timing.py` and `routes.py` are not locked
+     (`worker.py` is), but nothing needed changing: the run, its `/metrics` (a step row every
+     step with its loss, the evaluation rows, `saved`: every checkpoint and snapshot the run
+     recorded, removed ones included) and its `/phases` already hold every box's state, count
+     and figure. The order is `train_gpt`'s, read in the code.
+   - *Files.* `features/runs/trainingFlow.ts` and its test; `TrainingLoopFlow.tsx` and its
+     test; on the run page a section "The training loop" (GPT runs, not encoders) under the
+     loss chart and the tiles, with the page's explanation link for the training loop. It
+     takes the page's metrics as they are (live rows gathered and redrawn every 150 ms,
+     `metrics.ts` FLUSH_MS) and the phase timings from the query "Where the time goes" uses,
+     read only when the run measured them: no request or redraw of its own. Nothing the page
+     showed is moved or removed; "Where the time goes" keeps its chart and tables.
+   - *Boxes (decisions 9 and 10).* "Save the starting weights" when a checkpoint at step 0
+     is recorded; the five parts of a step once, named as "Where the time goes" names them,
+     each with `rounds` = steps done; one arrow back from the update, "the next step", with
+     `times` = steps − 1; evaluation, checkpoints and snapshots as side steps off the update,
+     each labelled with its interval and counted from the records (a lesson run's evaluation
+     "with each checkpoint"; snapshots "Off for this run", skipped, at interval 0). What
+     follows evaluation ("then a save, if one is due on that step, then the next step") and a
+     snapshot ("then the next step") is said in words, not drawn (an arrow back from each drew
+     three more brackets and squeezed the boxes to half their width); in a live run an
+     arrow to a side step not yet run is undecided, not "not taken"; then the end: Finished or Stopped (reached from the
+     checkpoint, which `is_last` and Stop both save), Failed or Interrupted (reached from the
+     step, "after step n was recorded" with the record's message: the record does not say
+     which part of the next step failed). A queued run is a plan. Live (running, paused):
+     the five parts are running or waiting, the end "not started", counts and figures grow;
+     ids and arrows never change, so nothing refolds mid-run.
+   - *Figures.* The latest step's loss on "Making predictions" and the latest held-back loss on
+     "Evaluating progress" (measured; shown to three places through the figure's `text`, as
+     the shared units have no loss); with phase timing on, each box's share of the measured
+     time (worked out, as "Where the time goes" adds it). The total: steps done of those
+     planned and, timed, the measured time a step; the note gives "other step work"'s share,
+     or says phase timing was off.
+   - *Fixture.* `server/tests/test_training_flow_fixture.py` trains tiny GPT runs through the
+     routes and reads them back as the page does: finished and timed, untimed, one long run
+     read while running, paused and stopped, and a failed run (its eighth batch made to raise
+     `OSError` in the test, standing for a token file that went away). Drift test on shapes.
+     `MODELLAB_WRITE_TRAINING_FLOW_FIXTURE` is described in `scripts/environment_variables.py`.
+   - *Shared component (small, additive).* `words.ts`: a share above 0 and below 0.05% reads
+     "under 0.1%"; `types.ts`: an optional `FlowNode.after`, words for what follows a box
+     with no arrow out, used in place of "The run ended here". Each has a component test.
+   - *Found by screenshots.* A side step's detail said "The run ended here": `after`.
+     "Moving to the device: 0%" for a time that was not 0: "under 0.1%". A queued run's
+     total said "steps done: 0" and its note "phase timing was off" for a run that will time
+     its phases: a plan's total is its planned steps, and the note says when the shares will
+     appear. The checkpoints' share includes the starting save (timed as a checkpoint), and
+     says so.
+   - *Fixed on the way (existing).* At twice the text size at 390 px the "Where the time
+     goes" chart and its breakdown table pushed the page sideways: its grid columns are
+     `minmax(0, 1fr)` and the table sits in `TableScroll`. The run page's header progress
+     and the loss chart's legend still reach past 390 px at twice the size (not part of this
+     phase), so the run page's check there is of the loop itself.
+   - *Tests.* `trainingFlow.test.ts` (8), `TrainingLoopFlow.test.tsx` (3); `e2e/lab.spec.ts`:
+     the timed run's loop by keyboard and its sizes (`loopFits`: flowFits's checks, with
+     the loop alone at twice the text size), and the live run's "Making
+     predictions" keeping focus while its count grows. The run screen's existing tests pass;
+     the flow is not shown a second error when the metrics cannot be read at all.
+
 Order: 1, then 2, then 3 to 7 in any order (each touches one feature). The five lessons
 adopt it in their own phases once 1 is merged (and lanes once 4 is).
 

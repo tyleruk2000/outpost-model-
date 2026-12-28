@@ -32,6 +32,7 @@ import { isEncoderRun, miniLMInput } from "../embeddings/index.minilm";
 import { MiniLMPreparation, prepareEvidencePath, FitSummary } from "../embeddings";
 import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
+import { TrainingLoopFlow } from "./TrainingLoopFlow";
 import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { useRunMetrics } from "./metrics";
@@ -304,6 +305,12 @@ export function RunView() {
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
       {refetchError}
       {body}
+      {/* When the metrics cannot be read at all, the error above says so once; the loop waits for them. */}
+      {info.kind === "gpt" && !encoder && !(metrics.isError && metrics.data === undefined) && <RunSection title="The training loop" topic="training_loop">
+        <h2 className="section__title">The training loop</h2>
+        <p className="run-chart__note">Every step runs the same five parts in this order, so they are drawn once, with how many times the loop went round. Evaluating and saving run only on the steps their intervals pick.</p>
+        <TrainingLoopFlow run={info} metrics={metrics.data} />
+      </RunSection>}
       {/* After the loss curve, so the run's picture comes first, on a phone too. */}
       {info.kind === "gpt" && !archiveOffline(info) && (anchor !== undefined ? <>
         <p className="run-chart__note"><Link to={`/microscope?${microscopeSearch({
