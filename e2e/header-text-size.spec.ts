@@ -82,3 +82,53 @@ test("the theme switch and its help work by keyboard at twice the text size at 3
     await expect(help).toHaveAttribute("aria-expanded", "false");
   }
 });
+
+// The computer's name is the host's own (`socket.gethostname()`), so its length depends on
+// the machine. A long one, with spaces and with none, at 390 px and twice the text size: the
+// opened Device fold keeps it within the window, wrapped onto more lines rather than cut short
+// (a cut name could be read whole only by hovering over its title, which a keyboard or touch
+// cannot do). With wider text at twice the size the name reached 411 px: its limit, 16rem, is
+// 512 px at that size (lab-2qa).
+const longNames = {
+  "with spaces": "The long computer in the back room by the window",
+  "with no spaces": `modellab-${"w".repeat(54)}`,
+};
+
+test("the Device fold keeps a long computer name within 390 px at twice the text size, shown whole", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [kind, machine] of Object.entries(longNames)) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.route("**/api/system", async route => {
+      const real = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...real, machine } });
+    });
+    for (const theme of ["light", "dark"] as const) {
+      await page.goto("/");
+      await page.evaluate(choice => localStorage.setItem("modellab.theme", choice), theme);
+      for (const [size, css] of Object.entries(sizes)) {
+        await page.goto("/guides");
+        await expect(page.getByRole("main")).toBeVisible();
+        await page.addStyleTag({ content: css });
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const label = `a name ${kind}, ${theme}, ${size}`;
+        // The fold opens by keyboard, as before, and shuts again.
+        const device = page.getByRole("button", { name: "Computer and device", exact: true });
+        await device.focus();
+        await page.keyboard.press("Enter");
+        await expect(device).toHaveAttribute("aria-expanded", "true");
+        const name = page.getByRole("banner").locator(".machine-name");
+        await expect(name).toBeVisible();
+        await expect(name).toHaveText(machine);
+        await expect(name).toHaveAttribute("title", machine);
+        // Shown whole: none of it is hidden by the name's overflow.
+        await expect.poll(() => name.evaluate(element => element.scrollWidth - element.clientWidth),
+          { message: `${label}: the name cut short` }).toBeLessThanOrEqual(0);
+        await headerWithinWindow(page, label);
+        await noPageOverflow(page, 390, label);
+        await page.keyboard.press("Enter");
+        await expect(device).toHaveAttribute("aria-expanded", "false");
+        await expect(device).toBeFocused();
+      }
+    }
+  }
+});
