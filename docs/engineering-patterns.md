@@ -150,7 +150,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Where: Inside a reply (`/inference`).
 - Needs: A saved lab GPT.
 - Measures: For each batch size, tokens a second together and one after another over repeated runs with the load, each reply’s time to its first token, the wait between tokens, the padding’s shares, and the gap between a reply’s scores in the batch and alone.
-- In the lab: Static batching of one measurement’s prompts in one process: every reply starts together and the batch runs until the longest ends. Continuous batching, where a request joins a running batch, is not built; nothing groups requests from different people.
+- In the lab: Static batching of one measurement’s prompts in one process: every reply starts together and the batch runs until the longest ends. The lab measures a batch; it does not serve requests in batches. Continuous batching, where a request joins a running batch, is not built; nothing groups requests from different people.
 
 ### Forced output to a grammar
 
