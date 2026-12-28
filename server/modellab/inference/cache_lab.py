@@ -237,7 +237,10 @@ def _forward(model: GPT, ids: list[int], cache: KVCache | None) -> tuple[Tensor,
         logits, _ = model(idx) if cache is None else model(idx, cache=cache)  # (1, T, V)
     last = logits[0, -1].float().cpu()  # (V,)
     _sync(device)
-    return last, _elapsed_ms(started)
+    elapsed = _elapsed_ms(started)
+    # On the CPU `last` is a view that keeps all T rows of `logits` alive; a copy of
+    # its own (after the clock) lets them go, since every step's row is kept.
+    return last.clone(), elapsed
 
 
 def _refuse_without_mask(model: GPT) -> None:

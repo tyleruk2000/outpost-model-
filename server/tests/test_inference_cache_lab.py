@@ -248,6 +248,16 @@ def test_a_reply_row_holds_times_positions_bytes_and_work():
     assert uncached.rows[1]["multiply_adds"] == cache_lab.multiply_adds(model.config, new_positions=6, keys=6)["total"]
 
 
+@pytest.mark.parametrize("use_cache", [True, False])
+def test_a_reply_keeps_only_the_last_positions_logits(use_cache):
+    # A view of the last row would keep every step's whole (1, T, V) logits alive: for an
+    # uncached Medium reply over the full context with a vocabulary of 8,192, about 1 GB.
+    model = model_for("tiny")
+    reply = cache_lab.run_reply(model, prompt(10), max_new_tokens=5, use_cache=use_cache)
+    V = model.config.vocab_size
+    assert [row.untyped_storage().nbytes() for row in reply.logits] == [V * 4] * 5
+
+
 def test_a_fed_reply_draws_its_own_tokens_but_reads_the_fed_ones():
     model = model_for("tiny")
     ids = prompt(5)
