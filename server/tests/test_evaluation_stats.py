@@ -40,6 +40,7 @@ from modellab.evaluation.stats import (
     paired_bootstrap,
     paired_counts,
     paired_power,
+    paired_shared,
     rate,
     variance_split,
     wilson,
@@ -207,6 +208,20 @@ def test_wilson_least_coverage(row):
     assert abs(got - row["least"]) <= 0.0005
     reference = _reference_least_coverage(row["n"], row["low"], row["high"])
     assert abs(got - reference) < 1e-6
+
+
+def test_wilson_least_coverage_at_every_size_from_5_to_40():
+    # What the page may say about every set of 5 to 40 cases, not only 5, 20 and 40: over
+    # all pass rates the least is 0.8315 (at 5 cases) and never below 0.83; over 0.1 to 0.9
+    # it is never below 0.891, and from 20 to 40 cases never below 0.919 (at 35 cases), so
+    # "above 92 in 100" is true at 20 cases but not at every size above it.
+    over_all = {n: wilson_least_coverage(n) for n in range(5, 41)}
+    middle = {n: wilson_least_coverage(n, 0.1, 0.9) for n in range(5, 41)}
+    assert min(over_all.values()) == pytest.approx(0.8315, abs=0.0001) == over_all[5]
+    assert min(middle.values()) == pytest.approx(0.8914, abs=0.0001) == middle[5]
+    from_20 = min(middle[n] for n in range(20, 41))
+    assert from_20 == pytest.approx(0.9191, abs=0.0001) == middle[35]
+    assert middle[20] > 0.92 and from_20 < 0.92
 
 
 def test_wilson_coverage_at_one_rate_worked_by_hand():
@@ -495,6 +510,18 @@ def test_paired_same_request_and_too_few_show_no_interval():
     assert (seeds.verdict, seeds.shown) == ("edge", True)
 
 
+def test_paired_shared_pairs_only_the_units_both_settings_scored():
+    # Agent safety pairs conditions over shared seeds; a seed whose run failed in one
+    # condition is left out of both.
+    no_defence = {1: True, 2: True, 3: True, 4: True, 5: True, 6: True, 7: False}
+    defence = {2: False, 3: False, 4: False, 5: False, 6: False, 7: False, 8: True}
+    got = paired_shared(no_defence, defence, unit="seeds")
+    assert (got.n, got.only_a, got.only_b, got.both_wrong) == (6, 5, 0, 1)
+    assert got == paired([True] * 5 + [False], [False] * 6, unit="seeds")
+    assert paired_shared({1: True}, {2: True}).verdict == "too-few"
+    assert paired_shared({}, {}).n == 0
+
+
 def test_paired_agreed_on_every_case_has_p_one():
     got = paired([True, False] * 10, [True, False] * 10)
     assert (got.p_exact, got.difference, got.verdict) == (1.0, 0.0, "cannot-tell")
@@ -685,7 +712,10 @@ def test_variance_split_rules():
     # σ²_case is never negative: all cases mixed the same way.
     flat = variance_split([[True, False]] * 12)
     assert flat.case_to_case == 0.0 and flat.run_to_run == pytest.approx(0.5)
-    assert variance_split([]).reason == "one-seed"
+    # Nothing scored is too few cases, not one seed.
+    empty = variance_split([])
+    assert (empty.reason, empty.shown, empty.cases, empty.seeds, empty.rate) == ("too-few", False, 0, 0, None)
+    assert variance_split([[], []]).reason == "too-few"
 
 
 # --- Agreement and kappa --------------------------------------------------------------

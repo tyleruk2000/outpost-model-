@@ -21,7 +21,7 @@ Rules fixed here so two builders get the same number:
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
 from typing import Literal
@@ -312,6 +312,17 @@ def paired(a: Sequence[bool], b: Sequence[bool], *, unit: Unit = "cases",
         unit=unit, level=level)
 
 
+def paired_shared(a: Mapping[Hashable, bool], b: Mapping[Hashable, bool], *, unit: Unit = "cases",
+                  level: float = 0.95) -> Paired:
+    """`paired` over the units both settings scored, matched by key (a seed, a case id).
+
+    For two settings whose runs do not cover the same units, such as a condition whose run
+    at one seed failed: a unit only one of them has is left out, so `Paired.n` is the
+    number shared (the caller counts the rest as `len(a) - n` and `len(b) - n`)."""
+    shared = [key for key in a if key in b]
+    return paired([a[key] for key in shared], [b[key] for key in shared], unit=unit, level=level)
+
+
 def newcombe(k1: int, n1: int, k2: int, n2: int, level: float = 0.95) -> tuple[float, float, float]:
     """Unpaired difference p1 − p2 and its interval from the two Wilson intervals.
 
@@ -505,10 +516,15 @@ def variance_split(outcomes: Sequence[Sequence[bool]]) -> VarianceSplit:
     σ²_run = W·r/(r − 1), σ²_case = max(0, B − σ²_run/r), and
     SE(N, r) = √(σ²_case/N + σ²_run/(N·r)); now = SE(N, r), which is √(B/N) unless the
     clamp at 0 applied; unlimited seeds = √(σ²_case/N); twice the cases = SE(2N, r).
-    Computed from one complete case; shown from `SPLIT_MIN_CASES`. reason "one-seed" when
-    r < 2 (run-to-run variation was not measured), "too-few" below 10 complete cases."""
+    Computed from one complete case; shown from `SPLIT_MIN_CASES`. reason "too-few" when
+    nothing was scored, "one-seed" when r < 2 (run-to-run variation was not measured), and
+    "too-few" below 10 complete cases."""
     cases = [[_outcome(x) for x in case] for case in outcomes]
     r = max((len(case) for case in cases), default=0)
+    if not any(cases):  # nothing scored: too few cases, not "one seed"
+        return VarianceSplit(seeds=0, cases=0, always=0, sometimes=0, never=0, rate=None, between=None,
+                             within=None, run_to_run=None, case_to_case=None, se_now=None,
+                             se_unlimited_seeds=None, se_twice_cases=None, shown=False, reason="too-few")
     complete = [case for case in cases if len(case) == r] if r else []
     always = sum(1 for case in complete if all(case))
     never = sum(1 for case in complete if not any(case))
