@@ -45,6 +45,10 @@ MAX_CALLS = 60
 class Run:
     """The shared state of one run: its record, its budget and the evidence it saves."""
 
+    # Set on a run whose record a screen polls (the agents lab's batches): the record is also
+    # saved when a call is sent, so the call shows running. A sleeping agent's wake does not.
+    save_sent = False
+
     def __init__(self, data_dir, client, record: dict, stop: threading.Event, *, records=store):
         """``records`` saves the record and each call's bytes (``save_record``, ``save_call``):
         ``store`` (under ``agents/runs/``) unless a lesson keeps its runs in a folder of its own."""
@@ -104,6 +108,9 @@ class Run:
             entry = {"n": number, "role": role, "model": body["model"], "started_ms": self.clock(), "ended_ms": None,
                      "messages": len(messages), "tools": len(tool_list or []), "state": "sent"}
             self.record["calls"].append(entry)
+        if self.save_sent:
+            # Saved as sent, so a screen reading the record while the call is out shows it running.
+            self.save()
         try:
             result = self.client.chat(body)
         except Exception:
