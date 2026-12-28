@@ -41,12 +41,20 @@ SEPARATOR = ">"
 MIN_CHARACTERS = 3
 MAX_CHARACTERS = 60  # with ">" and one label initial, every line fits the Tiny preset's 64 positions
 
-# Changed once, on the development split only, 28 December 2026. The first question,
-# "Which topic is this search query about? Answer with the topic only.", failed the
-# teacher gate (verdict edge, 37 of 70 against the rule's 25): 23 of the 70 replies
-# echoed words of the query ("family emergency plans", "bottled w") instead of a topic
-# name, because nothing said the answer must be one of the seven. The second names them.
-# The record of the first is `tests/fixtures/distil/teacher_check_dev_first_question.json`.
+# Changed on the development split only, 28 December 2026, after the teacher gate failed
+# (the test split was never sent). Each try is kept in
+# `tests/fixtures/distil/teacher_check_dev_attempts.json`:
+# 1. Guide, then "Which topic is this search query about? Answer with the topic only.",
+#    then "Query: ...": verdict edge, teacher 37 of 70 against the rule's 25. 23 replies
+#    echoed words of the query ("family emergency plans") instead of a topic name, as
+#    nothing said the answer must be one of the seven.
+# 2. The same with the question below, which names the seven: verdict cannot-tell, 23
+#    against 25. 38 of 70 labelled other, 16 replies began "The search query ...".
+# 3. (this one) The question kept, with two changes: the first line says what the library
+#    is (the design's task is about a home emergency library, and the guide's line for
+#    `other` refers to "the library", which the prompt had never named), and the query
+#    comes before the question, so the instruction is the last thing the model reads.
+LIBRARY = "A home emergency library sorts what it holds into these topics:"
 QUESTION = ("Which topic is this search query about? "
             "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
 TOP_LOGPROBS = 20  # the most alternatives the design-time probe asked for and got
@@ -70,9 +78,9 @@ def fits(query: str) -> bool:
 
 
 def labelling_prompt(query: str) -> str:
-    """The fixed labelling prompt: the guide, one label a line, then the question, then the query."""
+    """The fixed labelling prompt: what the library is, the guide one label a line, the query, the question."""
     guide = "\n".join(f"{label}: {GUIDE[label]}" for label in LABELS)
-    return f"{guide}\n\n{QUESTION}\n\nQuery: {query}"
+    return f"{LIBRARY}\n{guide}\n\nA person typed this into the library's search box: {query}\n\n{QUESTION}"
 
 
 def labelling_request(model: str, query: str, *, temperature: float = 0) -> dict:

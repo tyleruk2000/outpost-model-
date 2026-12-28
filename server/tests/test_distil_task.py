@@ -38,16 +38,17 @@ def test_fits_checks_the_alphabet_and_length():
     assert not task.fits("water>food")  # ">" separates the query from the label
 
 
-def test_the_labelling_prompt_is_the_guide_then_the_question_then_the_query():
+def test_the_labelling_prompt_is_the_library_the_guide_the_query_then_the_question():
     prompt = task.labelling_prompt("tarp over a broken window")
     lines = prompt.split("\n")
-    assert lines[:7] == [f"{label}: {task.GUIDE[label]}" for label in task.LABELS]
-    assert lines[7] == ""
-    assert lines[8] == ("Which topic is this search query about? "
-                        "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
-    assert lines[9] == ""
-    assert lines[10] == "Query: tarp over a broken window"
-    assert len(lines) == 11
+    assert lines[0] == "A home emergency library sorts what it holds into these topics:"
+    assert lines[1:8] == [f"{label}: {task.GUIDE[label]}" for label in task.LABELS]
+    assert lines[8] == ""
+    assert lines[9] == "A person typed this into the library's search box: tarp over a broken window"
+    assert lines[10] == ""
+    assert lines[11] == ("Which topic is this search query about? "
+                         "Answer with one topic name only: water, food, power, medical, hazard, contact or other.")
+    assert len(lines) == 12
 
 
 def test_the_labelling_request_asks_for_four_tokens_and_twenty_alternatives():
