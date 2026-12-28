@@ -12,6 +12,7 @@ import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
+import { LOOKS_ARE_THIS_SETS } from "./evaluationWords";
 import { changeSet, generate, makeGarden, makeGenerated, type Case, type CaseSet, type Overview, type Part, type SetSummary } from "./evaluationApi";
 
 const PART_WORDS: Record<Part, string> = { tuning: "tuning", "held-out": "held-out" };
@@ -198,6 +199,7 @@ export function CasesTab({ overview, chosen, set, onChoose, next }: {
       : set.isError ? <ErrorState error={set.error} retry={() => void set.refetch()} />
         : value && <div className="ev-part">
           <p className="ev-summary">{value.name}: {formatCount(chosen.tuning ?? 0)} tuning and {formatCount(chosen.held_out ?? 0)} held-out cases, {value.prompts.length} prompts. Looks at the held-out cases so far: {formatCount(value.held_out_looks)}.</p>
+          <p className="ev-caption">{LOOKS_ARE_THIS_SETS}</p>
           {message && <p role="status" tabIndex={-1} ref={line} className="ev-caption">{message}</p>}
           {editing && <CaseEditor key={editing.id} set={value} editing={editing} onDone={done} />}
           <div className="ev-actions">

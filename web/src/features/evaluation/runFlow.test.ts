@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { layoutFlow } from "../../components/processFlow/layout";
 import { prepare } from "../../components/processFlow/prepare";
 import type { FlowRecord } from "../../components/processFlow/types";
-import { STATE_WORDS } from "../../components/processFlow/words";
+import { fanOutWords, STATE_WORDS } from "../../components/processFlow/words";
 import type { PlanSummary, Report, RunView } from "./evaluationApi";
 import fixture from "./evaluationFixture.json";
 import { BOX_IDS, finishedCases, planFlow, runFlow } from "./runFlow";
@@ -100,5 +100,16 @@ describe("runFlow", () => {
         if (n.stateNote) expect(n.stateNote.toLowerCase(), `${name} ${n.id}`).not.toBe(STATE_WORDS[n.state].word.toLowerCase());
       }
     }
+  });
+});
+
+describe("the saved replies' branch in a run", () => {
+  it("never says one branch was chosen for the whole run: a resumed run took both", () => {
+    const flow = runFlow(run("run_resumed"));
+    expect(flow.edges.filter(e => e.from === "saved").every(e => e.taken)).toBe(true);
+    expect(fanOutWords(node(flow, "saved"), flow, id => id)).toBeNull();
+    // Before anything is sent, each call takes one of the two.
+    const plan = planFlow(fixture.plan as unknown as PlanSummary);
+    expect(fanOutWords(node(plan, "saved"), plan, id => id)).toBe("One of these is chosen");
   });
 });

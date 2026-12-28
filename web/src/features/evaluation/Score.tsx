@@ -147,15 +147,17 @@ function PlanForm({ set, overview, models, form, setForm, disabled }: {
   </div>;
 }
 
-function PlanResult({ query }: { query: UseQueryResult<Awaited<ReturnType<typeof makePlan>>> }) {
-  if (query.isPending && query.fetchStatus === "idle") return <p className="ev-caption">Choose at least one model, prompt and seed to see the plan.</p>;
+function PlanResult({ query, ready }: { query: UseQueryResult<Awaited<ReturnType<typeof makePlan>>>; ready: boolean }) {
+  if (!ready) return <p className="ev-caption">Choose at least one model, prompt and seed to see the plan.</p>;
   if (query.isPending) return <Loading label="Making the plan" />;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   const p = query.data;
   const estimate = p.estimate.known && p.estimate.seconds != null ? `${minutes(p.estimate.seconds)}, from the median time of this computer’s last calls of each model times the calls to send (an estimate, not a measurement)`
     : "not known until the first calls of each model finish";
   return <div className="ev-part" aria-live="polite">
-    <p className="ev-summary">{formatCount(p.calls)} {p.calls === 1 ? "call" : "calls"} planned (at most {formatCount(p.max_calls)} a run): {formatCount(p.saved)} already in the saved replies, {formatCount(p.to_send)} to send. Time: {estimate}.</p>
+    <p className="ev-summary">{formatCount(p.calls)} {p.calls === 1 ? "call" : "calls"} planned (at most {formatCount(p.max_calls)} a run){p.refusals.length
+      ? "; refused, so nothing is looked up or sent."
+      : <>: {formatCount(p.saved)} already in the saved replies, {formatCount(p.to_send)} to send. Time: {estimate}.</>}</p>
     {p.refusals.length > 0 && <div className="ev-refusals" role="alert">
       <p>This plan cannot start:</p>
       <ul>{p.refusals.map(r => <li key={`${r.field}-${r.message}`}><code>{r.field}</code>: {r.message}.</li>)}</ul>
@@ -268,7 +270,7 @@ export function ScoreTab({ overview, chosen, set, cases }: {
       <h2 id="ev-plan">Plan a run of {value.name}</h2>
       <p>Every model × prompt × seed on each chosen tuning case is one call, sent one at a time. A call whose request is already in the saved replies is not sent again: its saved reply is used. The plan says how many calls each part takes before anything is sent.</p>
       <PlanForm set={value} overview={overview} models={listed} form={form} setForm={setForm} disabled={false} />
-      <PlanResult query={planned} />
+      <PlanResult query={planned} ready={ready} />
       {going && going.set_id !== value.id && <p role="status">A run of set {going.set_id} is going; a new run starts when it has ended.</p>}
       {overview.others.length > 0 && <p role="status">Other lab work is using Ollama now ({overview.others.join(", ")}), so Start is refused until it ends: its calls would share Ollama with this run’s.</p>}
       <div className="ev-actions">
@@ -304,9 +306,9 @@ export function ScoreTab({ overview, chosen, set, cases }: {
 
     <section className="ev-section" aria-labelledby="ev-scorers">
       <h2 id="ev-scorers">The scorers side by side</h2>
-      <ScorerTable set={value} hasRuns={runs.length > 0} going={!!view && isGoing(view.state)} />
+      <ScorerTable set={value} hasRuns={runs.length > 0} going={!!view && isGoing(view.state)} heldOutRuns={runs.filter(r => r.spec.cases === "held-out").map(r => r.id)} />
     </section>
 
-    <HeldOutCheck set={value} onRun={showRun} going={!!going} />
+    <HeldOutCheck set={value} onRun={showRun} going={!!going} runs={runs} />
   </div>;
 }

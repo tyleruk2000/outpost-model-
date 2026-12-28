@@ -2,9 +2,10 @@
 .ev, .ev-stack, .ev-section, .ev-part, .ev-editor, .ev-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
 :is(.ev, .ev-stack, .ev-section, .ev-part, .ev-editor, .ev-detail) > * { min-inline-size: 0; }
 .ev-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
-.ev :is(h2, h3, p, ul, dl) { margin: 0; }
-.ev :where(p, li, dd) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
-.ev ul { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+/* The screen's own text only: the shared charts and the flow (each a figure) keep their own layout. */
+.ev :is(h2, h3, p, ul, dl):not(figure *) { margin: 0; }
+.ev :where(p, li, dd):not(figure *) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.ev ul:not(figure *) { padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
 .ev-tabs { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 
 .ev-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); min-inline-size: 0; }

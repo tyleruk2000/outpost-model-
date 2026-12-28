@@ -7,8 +7,12 @@
  *
  * When held-out calls of the setting are still to be made, the press starts that run (one
  * setting, its first tuning seed; only unsaved calls are sent) and counts no look; pressing
- * again once it has ended looks. The figures are not kept on the page: seeing them again is
- * another look. The comparison of prompts and the leak table that come before the choice are
+ * again once it has ended looks. A held-out run of the setting that stopped, failed or was
+ * interrupted is resumed rather than started again (the same plan, its calls held so far read
+ * from the saved replies), and nothing of it is shown until a counted look. After a held-out run
+ * whose calls did not all end ok, a counted look at the scored cases only is offered, and it
+ * says how many of the held-out cases it covers. The figures are not kept on the page: seeing
+ * them again is another look. The comparison of prompts and the leak table that come before the choice are
  * the Prompts step's (the design's phase 5).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,9 +23,9 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { PassRate } from "../../components/PassRate";
 import { formatDifference, formatRate } from "../../components/passRateWords";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { heldOut, reportQuery, type CaseSet, type HeldOutAnswer } from "./evaluationApi";
+import { heldOut, reportQuery, resume, type CaseSet, type HeldOutAnswer, type RunRecord, type SettingReport } from "./evaluationApi";
 import { sentInterval } from "./ScorerTable";
-import { settingLabel } from "./evaluationWords";
+import { LOOKS_ARE_THIS_SETS, runLabel, settingLabel } from "./evaluationWords";
 
 function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -37,6 +41,7 @@ function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
       <li>Tuning cases: <PassRate right={found.tuning.k} total={found.tuning.n} unit="cases" of="case" interval={sentInterval(found.tuning)} /></li>
       <li>Held-out cases: <PassRate right={found.held_out.k} total={found.held_out.n} unit="cases" of="case" interval={sentInterval(found.held_out)} /></li>
     </ul>
+    {answer.scored < answer.cases && <p role="note">This look covers only the {formatCount(answer.scored)} of the {formatCount(answer.cases)} held-out cases scored: the calls of the other {formatCount(answer.cases - answer.scored)} did not end ok or were not made, so the held-out pass rate is over the scored cases alone, which may not be a random part of them.</p>}
     <p>Both at seed {answer.seed}, by the tolerant scorer; {formatCount(answer.scored)} of the {formatCount(answer.cases)} held-out cases are scored.{d.shown && d.difference != null && d.low != null && d.high != null
       ? ` Tuning minus held-out: ${formatDifference(d.difference)} (95% interval ${formatDifference(d.low)} to ${formatDifference(d.high)}). The two parts are different cases, so this interval is unpaired.`
       : found.held_out.rate != null ? ` Held-out pass rate ${formatRate(found.held_out.rate)}; no interval for the difference: too few cases.` : ""}</p>
@@ -44,30 +49,63 @@ function Looked({ answer, label }: { answer: HeldOutAnswer; label: string }) {
   </section>;
 }
 
-export function HeldOutCheck({ set, onRun, going }: { set: CaseSet; onRun: (id: string) => void; going: boolean }) {
+/** The newest held-out run of this setting, from the runs the overview lists newest first. */
+function heldOutRunOf(runs: readonly RunRecord[], setting: SettingReport | undefined): RunRecord | undefined {
+  if (!setting) return undefined;
+  return runs.find(r => r.spec.cases === "held-out" && r.spec.models[0] === setting.model && r.spec.prompts[0] === setting.prompt
+    && r.spec.temperature === setting.temperature && (r.spec.num_predict ?? setting.num_predict) === setting.num_predict
+    && (!setting.digest || !r.spec.digests?.[setting.model] || r.spec.digests[setting.model] === setting.digest));
+}
+
+const ENDED_EARLY = new Set(["stopped", "failed", "interrupted"]);
+
+export function HeldOutCheck({ set, onRun, going, runs = [] }: { set: CaseSet; onRun: (id: string) => void; going: boolean; runs?: readonly RunRecord[] }) {
   const client = useQueryClient();
   const report = useQuery(reportQuery(set.id, "tolerant"));
   const settings = (report.data?.settings ?? []).filter(s => s.rate.n > 0);
   const [setting, setSetting] = useState("");
   const chosen = settings.find(s => s.id === setting) ?? settings[0];
   const [started, setStarted] = useState<HeldOutAnswer | null>(null);
+  const [look, setLook] = useState<HeldOutAnswer | null>(null);
+  const [resumed, setResumed] = useState<RunRecord | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const check = useMutation({
     mutationFn: () => heldOut(set.id, chosen!.id, true),
     onSuccess: answer => {
       void client.invalidateQueries({ queryKey: ["evaluation"] });
-      if (answer.held_out) { setStarted(null); return; }
+      setResumed(null);
+      if (answer.held_out) { setStarted(null); setLook(answer); return; }
+      setLook(null);
       setStarted(answer);
       if (answer.run) onRun(answer.run.id);
       requestAnimationFrame(() => line.current?.focus());
     },
   });
+  const partial = useMutation({
+    mutationFn: () => heldOut(set.id, chosen!.id, false),
+    onSuccess: answer => { void client.invalidateQueries({ queryKey: ["evaluation"] }); setStarted(null); setResumed(null); setLook(answer.held_out ? answer : null); },
+  });
+  const carryOn = useMutation({
+    mutationFn: (id: string) => resume(id),
+    onSuccess: record => {
+      void client.invalidateQueries({ queryKey: ["evaluation"] });
+      setResumed(record);
+      setStarted(null);
+      setLook(null);
+      onRun(record.id);
+      requestAnimationFrame(() => line.current?.focus());
+    },
+  });
   const heldCount = set.cases.filter(c => c.part === "held-out").length;
-  const answer = check.data?.held_out ? check.data : null;
+  const latest = heldOutRunOf(runs, chosen);
+  const toResume = latest && ENDED_EARLY.has(latest.state) ? latest : undefined;
+  const notOk = latest?.state === "complete" ? latest.progress?.not_ok ?? 0 : 0;
+  const answer = look;
   return <section className="ev-section" aria-labelledby="ev-held-out">
     <h2 id="ev-held-out">Check once on the held-out cases</h2>
     <p>The <GlossaryTerm term="Held-out cases">held-out cases</GlossaryTerm> are kept for one look at the end, with one setting only: the one you chose on the tuning cases. Their outcomes are never in the grid, the scorer table or a reply. Each time the page shows them, the set’s count of looks goes up by one; only deleting the set removes it.</p>
     <p className="ev-summary">Looks at the held-out cases of {set.name} so far: {formatCount(set.held_out_looks)}.{set.held_out_looks > 0 ? " They have been seen, so they are no longer unseen cases." : ""}</p>
+    <p className="ev-caption">{LOOKS_ARE_THIS_SETS}</p>
     {!heldCount ? <p>This set has no held-out cases. Move some cases there, or generate some, on the Cases step.</p>
       : report.isPending ? <Loading label="Reading the settings scored on the tuning cases" />
         : report.isError ? <ErrorState error={report.error} retry={() => void report.refetch()} />
@@ -78,14 +116,31 @@ export function HeldOutCheck({ set, onRun, going }: { set: CaseSet; onRun: (id: 
                   {settings.map(s => <option key={s.id} value={s.id}>{settingLabel(s)}</option>)}
                 </select></label>}</Explained>
               </div>
-              <p>Pressing Check either starts a run of this one setting on the {formatCount(heldCount)} held-out cases not scored yet (no look is counted, and nothing held-out is shown), or, once every one is scored, shows the held-out pass rate and counts one look.</p>
-              <div className="ev-actions">
-                <Explained action="evaluation.score.held_out">{control => <button {...control} type="button" className="button" disabled={check.isPending || going} onClick={() => check.mutate()}>Check on the held-out cases</button>}</Explained>
-                {going && <span className="ev-caption">A run is going; check when it has ended.</span>}
-              </div>
+              {toResume ? <>
+                <p>The held-out run of this setting {toResume.state === "failed" ? "failed" : toResume.state === "interrupted" ? "was interrupted" : "stopped"} after {formatCount(toResume.progress?.held ?? 0)} of its {formatCount(toResume.calls)} calls ({runLabel(toResume)}). Nothing of it is shown until the look: resume it to finish the held-out cases, its calls so far read from the saved replies. Resuming counts no look.</p>
+                <div className="ev-actions">
+                  <Explained action="evaluation.score.held_out_resume">{control => <button {...control} type="button" className="button" disabled={carryOn.isPending || going} onClick={() => carryOn.mutate(toResume.id)}>Resume the held-out run</button>}</Explained>
+                  {going && <span className="ev-caption">A run is going; resume when it has ended.</span>}
+                </div>
+              </> : <>
+                <p>Pressing Check either starts a run of this one setting on the {formatCount(heldCount)} held-out cases not scored yet (no look is counted, and nothing held-out is shown), or, once every one is scored, shows the held-out pass rate and counts one look.</p>
+                <div className="ev-actions">
+                  <Explained action="evaluation.score.held_out">{control => <button {...control} type="button" className="button" disabled={check.isPending || going} onClick={() => check.mutate()}>Check on the held-out cases</button>}</Explained>
+                  {going && <span className="ev-caption">A run is going; check when it has ended.</span>}
+                </div>
+                {notOk > 0 && !going && <>
+                  <p>The last held-out run of this setting ended with {formatCount(notOk)} {notOk === 1 ? "call" : "calls"} not ok. Check sends {notOk === 1 ? "it" : "them"} again; or look now at the cases scored, which counts one look and covers only those cases.</p>
+                  <div className="ev-actions">
+                    <Explained action="evaluation.score.held_out_partial">{control => <button {...control} type="button" className="button" disabled={partial.isPending} onClick={() => partial.mutate()}>Look at the scored held-out cases only</button>}</Explained>
+                  </div>
+                </>}
+              </>}
             </>}
-    {check.isPending && <Loading label="Asking the lab for the held-out check" />}
+    {(check.isPending || partial.isPending || carryOn.isPending) && <Loading label="Asking the lab for the held-out check" />}
     {check.isError && <ErrorState error={check.error} />}
+    {partial.isError && <ErrorState error={partial.error} />}
+    {carryOn.isError && <ErrorState error={carryOn.error} />}
+    {resumed && !started && !answer && <p role="status" tabIndex={-1} ref={line}>Resumed the held-out run of {chosen ? settingLabel(chosen) : "the setting"}: {formatCount(resumed.calls)} calls, {formatCount(resumed.saved_at_start)} of them already in the saved replies. No look is counted, and nothing held-out is shown. It is the run shown above; press Check once it has ended to look.</p>}
     {started && !answer && <p role="status" tabIndex={-1} ref={line}>Started a run of {chosen ? settingLabel(chosen) : "the setting"} on the held-out cases: {formatCount(started.run?.calls ?? 0)} calls, {formatCount(started.scored)} of {formatCount(started.cases)} cases scored already. No look is counted. It is the run shown above; press Check again once it has ended to look.</p>}
     {answer && <Looked answer={answer} label={chosen ? settingLabel(chosen) : answer.setting} />}
   </section>;

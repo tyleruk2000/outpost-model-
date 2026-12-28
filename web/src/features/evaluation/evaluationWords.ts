@@ -38,6 +38,13 @@ export const STATE_WORDS: Record<RunState, string> = {
   interrupted: "Interrupted: the lab stopped while this run was going",
 };
 
+/**
+ * Where the count of looks at the held-out cases is shown: what it does not see. The count is
+ * kept in the set's own file (`SetStore.look`), so the same cases in another set start their
+ * own count (the phase 3 review, "What the counter does not see").
+ */
+export const LOOKS_ARE_THIS_SETS = "The count is this set’s own: another set holding the same cases (a second copy of the garden set, or this set made again after it was deleted) starts its own count at 0, and its held-out run is answered from the saved replies.";
+
 /** How a call ended, in words (the Gateway's `upstream.send` outcomes). */
 export const ENDED_WORDS: Record<Ended, string> = {
   ok: "answered",

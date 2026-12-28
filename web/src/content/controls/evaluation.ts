@@ -427,6 +427,22 @@ export const evaluationControls = {
     notMeasured: "A choice of setting, not an amount.",
     source: "server/modellab/evaluation/views.py held_out",
   },
+  "evaluation.score.held_out_resume": {
+    kind: "action",
+    label: "Resume the held-out run",
+    does: "Resumes the chosen setting's held-out run that stopped, failed or was interrupted: a new run of the same plan, its calls held so far answered from the saved replies. It shows no held-out figure and counts no look.",
+    undo: "Stop it. A look is counted only by Check, once the held-out cases are scored.",
+    connectsOut: "Yes: the Ollama service on this computer, for the held-out calls not saved.",
+    source: "server/modellab/evaluation/routes.py resume; server/modellab/evaluation/runner.py EvaluationLab.resume",
+  },
+  "evaluation.score.held_out_partial": {
+    kind: "action",
+    label: "Look at the scored held-out cases only",
+    does: "Shows the held-out pass rate over the held-out cases scored so far, saying how many of them it covers, and counts one look. Offered after a held-out run whose calls did not all end ok.",
+    undo: "A look cannot be taken back: only deleting the set removes its count.",
+    connectsOut: "No: it reads the saved results only.",
+    source: "server/modellab/evaluation/routes.py held_out; server/modellab/evaluation/views.py held_out; server/modellab/evaluation/sets.py SetStore.look",
+  },
   "evaluation.score.held_out": {
     kind: "action",
     label: "Check on the held-out cases",

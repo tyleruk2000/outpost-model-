@@ -21,7 +21,9 @@ interface Cell { text: string; tone: "right" | "wrong" | "none" | "other"; marks
 
 function cellOf(line: Line | undefined, scorer: ScorerId, kind: "number" | "text"): Cell {
   if (!line) return { text: "not yet run", tone: "other", marks: [], line: null };
-  const marks = [line.source === "store" ? "saved" : "", line.cut_off ? "cut off" : "", line.other_ollama_work?.length ? "shared" : ""].filter(Boolean);
+  // A held-out call's cut-off is said nowhere here: a reply cut short is likely to have no
+  // answer line, so it would hint at the outcome the counted look alone may show.
+  const marks = [line.source === "store" ? "saved" : "", line.cut_off && line.part !== "held-out" ? "cut off" : "", line.other_ollama_work?.length ? "shared" : ""].filter(Boolean);
   if (line.ended !== "ok") return { text: line.ended ? ENDED_WORDS[line.ended] : "in flight", tone: "other", marks, line };
   if (!line.scores) return { text: "held out", tone: "other", marks, line };
   const outcome = line.scores[kind === "text" ? "exact-text" : scorer];

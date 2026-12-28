@@ -108,6 +108,8 @@ it.each([
   const list = box.parentElement!;
   for (const r of refused.refusals) expect(within(list).getByText(new RegExp(r.message.slice(0, 30).replace(/[()]/g, ".")))).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  // A refused plan sends nothing, so it is not said to have nothing to send.
+  expect(screen.queryByText(/to send\. Time:/)).toBeNull();
 });
 
 it("starts a run from a press, moves the focus to its status line and reads it again while it goes", async () => {
@@ -198,11 +200,29 @@ it("says why a pass rate has no interval when too few cases are finished", async
   expect(screen.getAllByText(/no interval is shown below 5 cases/).length).toBeGreaterThan(0);
 });
 
+it("counts calls not ok, and the load, of the tuning runs only: a held-out run's are not the scorer table's", async () => {
+  const held = fixture.held_out_run;
+  const withHeld = { ...fixture.report, runs: [...fixture.report.runs, { ...held.summary, id: held.id, state: held.state,
+    not_ok: [{ n: 1, case: "h001", prompt: "steps", model: "qwen3:0.6b", seed: 1, ended: "timed_out" }] }] };
+  mount({ [report("tolerant")]: { body: withHeld } }, `/evaluation/score?run=${COMPLETE.id}`);
+  expect(await screen.findByText("Every call held ended ok, so none is left out.")).toBeInTheDocument();
+  expect(screen.queryByText(new RegExp(`Run …${held.id.slice(-6)}`))).toBeNull();
+});
+
 it("never shows a held-out outcome in the grid: a held-out run's cells say only held out", async () => {
   mount({}, `/evaluation/score?run=${fixture.held_out_run.id}`);
   const grid = await screen.findByRole("table", { name: /Each call’s outcome/ });
   const texts = within(grid).getAllByRole("button").map(cell => cell.textContent);
   expect(texts.every(text => text?.startsWith("held out"))).toBe(true);
+});
+
+it("says nothing of a held-out reply cut off, and says where the count of looks is the set's own", async () => {
+  const held = fixture.held_out_run;
+  const cut = { ...held, lines: held.lines.map(line => ({ ...line, cut_off: true })) };
+  mount({ [`${B}/runs/${held.id}`]: { body: cut } }, `/evaluation/score?run=${held.id}`);
+  const grid = await screen.findByRole("table", { name: /Each call’s outcome/ });
+  expect(within(grid).queryByText(/cut off/)).toBeNull();
+  expect(screen.getByText(/The count is this set’s own: another set holding the same cases/)).toBeInTheDocument();
 });
 
 it("starts the held-out run without counting a look, then looks once, counts it and moves the focus there", async () => {
@@ -225,6 +245,44 @@ it("starts the held-out run without counting a look, then looks once, counts it 
   expect(screen.getByText(/100 of 100 cases/)).toBeInTheDocument();
   const body = JSON.parse(String(net.mock.calls.filter(([input]) => String(input).endsWith("/held-out"))[0]![1]!.body));
   expect(body).toEqual({ setting: fixture.report.settings[0]!.id, start: true });
+});
+
+/** The overview with the held-out run in another state (its record as the overview lists it). */
+const withHeldRun = (change: Record<string, unknown>) => ({ ...overview, runs: overview.runs.map(r => r.id === fixture.held_out_run.id ? { ...r, ...change } : r) });
+
+it("resumes a stopped held-out run instead of starting another, counts no look and shows no held-out figure", async () => {
+  const user = userEvent.setup();
+  const held = fixture.held_out_run;
+  const stopped = { ...held, state: "stopped", progress: { ...held.progress!, held: 37, ok: 37, sent: 37 } };
+  const net = mount({
+    [B]: { body: withHeldRun({ state: "stopped", progress: stopped.progress }) },
+    [`${B}/runs/${held.id}`]: { body: { ...stopped, summary: { ...held.summary, state: "stopped", held: 37, scored: 37, sent: 37 } } },
+    [`POST ${B}/runs/${held.id}/resume`]: { body: { ...fixture.held_out_started.run, resumed_from: held.id } },
+  }, `/evaluation/score?run=${COMPLETE.id}`);
+  expect(await screen.findByText(/The held-out run of this setting stopped after 37 of its 100 calls/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check on the held-out cases" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Resume the held-out run" }));
+  await waitFor(() => expect(sent(net)).toContain(`POST ${B}/runs/${held.id}/resume`));
+  expect(sent(net).some(call => call.endsWith("/held-out"))).toBe(false);
+  const line = await screen.findByText(/^Resumed the held-out run of .* No look is counted, and nothing held-out is shown\./);
+  await waitFor(() => expect(line).toHaveFocus());
+  expect(screen.queryByText(/Held-out cases:/)).toBeNull();
+});
+
+it("after a held-out run whose calls did not all end ok, offers a counted look at the scored cases only and says how many it covers", async () => {
+  const user = userEvent.setup();
+  const held = fixture.held_out_run;
+  const partial = { ...fixture.held_out_look, scored: 97, held_out: { ...fixture.held_out_look.held_out!, held_out: { ...fixture.held_out_look.held_out!.held_out, n: 97 } } };
+  const net = mount({
+    [B]: { body: withHeldRun({ progress: { ...held.progress!, ok: 97, not_ok: 3 } }) },
+    [`POST ${B}/sets/garden/held-out`]: { body: partial },
+  }, `/evaluation/score?run=${COMPLETE.id}`);
+  await user.click(await screen.findByRole("button", { name: "Look at the scored held-out cases only" }));
+  const heading = await screen.findByRole("heading", { name: /^Look 1 at the held-out cases/ });
+  expect(heading).toHaveFocus();
+  expect(screen.getByText(/covers only the 97 of the 100 held-out cases scored/)).toBeInTheDocument();
+  const body = JSON.parse(String(net.mock.calls.find(([input]) => String(input).endsWith("/held-out"))![1]!.body));
+  expect(body.start).toBe(false);
 });
 
 it("says a second look is no longer at unseen cases", async () => {

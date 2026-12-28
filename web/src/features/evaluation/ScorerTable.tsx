@@ -24,7 +24,7 @@ function Counts({ counts }: { counts: SettingReport["scorers"][ScorerId] }) {
   return <span className="ev-counts">{(["right", "wrong-answer", "no-answer"] as const).map(o => <span key={o}>{formatCount(counts[o])} {OUTCOME_WORDS[o]}</span>)}</span>;
 }
 
-export function ScorerTable({ set, hasRuns, going }: { set: CaseSet; hasRuns: boolean; going: boolean }) {
+export function ScorerTable({ set, hasRuns, going, heldOutRuns = [] }: { set: CaseSet; hasRuns: boolean; going: boolean; heldOutRuns?: readonly string[] }) {
   const [scorer, setScorer] = useState<ScorerId>("tolerant");
   const report = useQuery({ ...reportQuery(set.id, scorer), enabled: hasRuns });
   if (!hasRuns) return <p>Nothing scored yet: the table fills in when a run of this set has scored some calls.</p>;
@@ -36,12 +36,14 @@ export function ScorerTable({ set, hasRuns, going }: { set: CaseSet; hasRuns: bo
   if (!r.settings.length) return <Empty title="Nothing scored on the tuning cases yet" hint="A run that has scored some tuning calls fills this table; a held-out run never does." />;
   const rows = r.settings.map(s => rateRow({ id: s.id, label: settingLabel(s), right: s.rate.k, total: s.rate.n, unit: "cases", of: "case", interval: sentInterval(s.rate) }))
     .filter((row): row is IntervalRow => row !== null);
-  const notOk = r.runs.reduce((sum, run) => sum + run.not_ok.length, 0);
+  // The report lists every scoring run of the set; its held-out runs are not this table's.
+  const tuningRuns = r.runs.filter(run => !heldOutRuns.includes(run.id));
+  const notOk = tuningRuns.reduce((sum, run) => sum + run.not_ok.length, 0);
   const shared = r.settings.reduce((sum, s) => sum + s.other_ollama_work, 0);
   const cutOff = r.settings.reduce((sum, s) => sum + s.cut_off, 0);
-  const stale = r.runs.reduce((sum, run) => sum + (run.stale ?? 0), 0);
+  const stale = tuningRuns.reduce((sum, run) => sum + (run.stale ?? 0), 0);
   const seeds = [...new Set(r.settings.map(s => s.first_seed).filter((n): n is number => n != null))];
-  const loads = r.runs.map(run => ({ id: run.id, words: loadSentence(run.load_start, run.load_end) })).filter(entry => entry.words?.includes("above the core count"));
+  const loads = tuningRuns.map(run => ({ id: run.id, words: loadSentence(run.load_start, run.load_end) })).filter(entry => entry.words?.includes("above the core count"));
   return <div className="ev-part">
     {going && <p role="status">A run is going: this table is the report as it was when it was last read, and it is read again when the run ends.</p>}
     <div className="ev-fields">

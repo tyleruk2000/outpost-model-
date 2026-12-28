@@ -92,7 +92,8 @@ export function runFlow(run: RunView): FlowRecord {
   const reportState: StepState = heldOut ? "skipped" : live ? "not_started" : "done";
   const nodes: FlowNode[] = [
     { id: "plan", label: LABELS.plan, kind: "code", state: "done", figures: count("calls planned", run.calls, "planned") },
-    { id: "saved", label: LABELS.saved, kind: "data", state: going, fanOut: "one",
+    // No fanOut: each call takes one branch, but a run's calls may take both.
+    { id: "saved", label: LABELS.saved, kind: "data", state: going,
       figures: count("answered from the saved replies", summary.from_store, "measured") },
     { id: "send", label: LABELS.send, kind: "model", state: run.state === "failed" ? "failed" : going,
       ...(sendNote ? { stateNote: sendNote } : {}), figures: count("calls sent", summary.sent, "measured") },
