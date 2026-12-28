@@ -911,10 +911,16 @@ Each is one builder and one reviewer.
    `serving.md`, CURRENT-STATE and README, the glossary's **AI gateway** with a dated
    quotation, the Map's **Response and embedding cache** card now **runs** and a new **AI
    gateway** card (also in `engineering-patterns.md`), `/agents/gateway` among the guides'
-   lab screens. Not built: the code excerpts `gateway_handle`, `gateway_key` and
-   `gateway_bucket` (so the guide is not in `test_docs.py`'s concept list, which needs
-   them). The front door's answer to the network with no access token is described in the
-   guide and left as it is, for the owner.
+   lab screens. The builder left out the code excerpts; **the review** added `gateway_key`
+   (`request.py`), `gateway_bucket` (`bucket.py`) and `gateway_handle` (`core.py`, the permit
+   and the cache), the guide's See it, Read it and Common misunderstandings sections, and put
+   the guide in `test_docs.py`'s concept list; the tab shows no excerpt. The front door's
+   answer to the network with no access token is described in the guide (what it can do, and
+   that it reaches only the local Ollama with its disk use capped) and left as it is, for the
+   owner. **Review corrections:** the first cache run is labelled "the first of these runs",
+   not "of the day" (the build takes labels from the plan); the seed pairs, both matching,
+   are said to show nothing about the seed; a hit's and a refusal's times are given as
+   ranges measured on these runs.
 
 Order: 1, 2, then 3 and 4 (4 may start once 2 is merged, beside 3, if they agree the
 shared `GatewayTab.tsx` outline first), then 5.

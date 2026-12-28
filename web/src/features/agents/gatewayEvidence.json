@@ -34,7 +34,7 @@
  "steps": [
   {
    "name": "cache-1",
-   "label": "Cache: one miss, then four hits (the first run of the day)",
+   "label": "Cache: one miss, then four hits (the first of these runs)",
    "kind": "experiment",
    "what": {
     "kind": "cache"

@@ -81,13 +81,14 @@ The system updates that reading every few seconds, so steps close together share
 
 | Run | Miss, ms | Model loading in the miss, ms | Each hit, ms | Reached the model | Load (1 min) |
 | --- | --- | --- | --- | --- | --- |
-| Cache: one miss, then four hits (the first run of the day) | 2,210.2 | 1,932.4 | 0.3, 8.3, 0.3, 0.2 | 1 of 5 | 76.43 to 75.03 |
+| Cache: one miss, then four hits (the first of these runs) | 2,210.2 | 1,932.4 | 0.3, 8.3, 0.3, 0.2 | 1 of 5 | 76.43 to 75.03 |
 | Cache: one miss, then four hits (run again straight after) | 179.2 | 1.1 | 0.5, 0.7, 0.6, 0.5 | 1 of 5 | 75.03 |
 
 The model-loading column is Ollama's own figure, part of the miss's time: the first miss
-loaded `qwen3:1.7b` into memory, the second found it loaded. A hit skipped the model, so it
-cost a fraction of a millisecond in the lab's server, and it also returned the first reply
-again, whatever the model might have written the second time. The cache experiment
+loaded `qwen3:1.7b` into memory, the second found it loaded, so "first run" and "second
+run" here are a miss with the model loading and one without. A hit skipped the model: on
+these two runs the eight hits took 0.2 to 8.3 ms in the lab's server. It also returned the
+first reply again, whatever the model might have written the second time. The cache experiment
 removes its own kept reply first, so each run starts with a miss.
 
 Straight after, requests were sent to the front door as a program sends them:
@@ -106,7 +107,9 @@ A different caller shares the cache, because the caller is not in the key; one s
 a miss. curl measured 8.4 ms in all for its hit, against 0.6 ms in the server: the rest is
 the connection and the reply's journey. Both seeded replies had the same text, and so did
 both unseeded ones. That is one pair each, of a one-sentence reply, on this machine and
-this Ollama: it does not show that a model with no seed always repeats itself.
+this Ollama. Because the pair with no seed matched as well, this check shows nothing about
+what the seed did: it does not show that a seed makes a reply repeat, nor that a model
+with no seed always repeats itself.
 
 ### A burst
 
@@ -117,12 +120,13 @@ Eight different questions released together from one caller, the cache skipped:
 | 3 permits | 3 | 5 | 3 | 1,046.6 | 1,865.1 | 965.7 | 75.03 to 76.55 |
 | 8 permits | 8 | 0 | 8 | 3,142.8 | 13,402.2 | 3,025.6 | 76.55 |
 
-With the default bucket the limit kept five of the eight requests away from the model,
-and refused them at once. With eight permits all eight reached the model. The calls'
+With the default bucket the limit kept five of the eight requests away from the model:
+each was refused without waiting for a permit, in 0.1 to 33.0 ms in the lab's server on
+this run. With eight permits all eight reached the model. The calls'
 times added up are more than the time from the first call to the last reply, so calls were
 in flight at the same time; Ollama's own working time added up is less than that span, so
-much of each call's time was spent outside Ollama's work on it, which includes waiting in
-its queue. The lab does not know how many requests this Ollama works on at once.
+much of each call's time was spent outside Ollama's work on it, which includes any waiting
+in its queue. The lab does not know how many requests this Ollama works on at once.
 
 ### Fallback
 
@@ -191,15 +195,27 @@ model. By default the lab listens on this computer only, so only programs on thi
 computer can reach it. With `MODELLAB_NETWORK=1` the lab listens on the network, and then
 the access token decides: with `MODELLAB_REQUIRE_ACCESS_TOKEN` left at `1`, another
 computer must present the token the lab prints (this computer does not need it); with
-`0`, any computer that can reach the lab can send chats through the front door, which uses
-this computer's Ollama, name itself caller `page` and so spend the page's permits, read
-the log and the kept bytes, and start experiments. Its lines still say `from: network`,
-because that is read from the connection, not from anything the sender says. The host and
-origin checks still stop a web page on another site from sending to it. Whether the front
-door should refuse the network when no token is required is a question for the owner; the
-code does what this paragraph says.
+`0`, any computer that can reach the lab can use the gateway as this computer's page can.
+It can send chats through the front door, name itself caller `page` and so spend the
+page's permits, give itself a new caller name and so a full bucket, read the log and the
+kept bytes, change the gateway's settings, empty the cache, start experiments and delete
+the gateway's records. Its lines still say `from: network`, because that is read from the
+connection, not from anything the sender says. The host and origin checks still stop a
+web page on another site from sending to it.
 
-## Try it
+What such a computer cannot do follows from the code too. The gateway sends only to the
+Ollama this lab is set to, which must be a loopback address on this computer, and only to
+the models named in its settings (the settings check a name's form, not that Connect listed
+it, so whoever can change them can name any model that Ollama has); it connects to nothing
+else and spends no money, only this computer's time. At most 8
+requests are with Ollama at once, and a request may take at most 180 s. What it can make
+the gateway keep on disk is bounded: the log at 2,000 lines of at most 16 KiB each, the
+kept bytes at 64 MiB for the newest 200 requests, the cache at 64 replies of at most
+256 KiB, and 50 experiment records of at most 64 KiB, so about 115 MiB in all. Whether the
+front door should refuse the network when no token is required is a question for the
+owner; the code does what these paragraphs say.
+
+## See it
 
 Open **Agents lab → A gateway**, press **Connect**, choose the models and save the
 settings. Press **Send through the gateway**, then **Send the same again** and **Send with
@@ -207,3 +223,23 @@ one space added**, and watch the result card and the log. Start **Cache: one mis
 hits**, then **A burst**. Copy the curl command from **Try it from a terminal** and run it
 twice. See the [glossary](../glossary.md) for the terms, and
 [Serving](../real-world/serving.md) for where a gateway sits when a model is served.
+
+## Read it
+
+- [`server/modellab/agents/gateway/request.py`](../../server/modellab/agents/gateway/request.py), excerpt `gateway_key`: the cache key, the SHA-256 of everything that can change the reply, written in one fixed form.
+- [`server/modellab/agents/gateway/bucket.py`](../../server/modellab/agents/gateway/bucket.py), excerpt `gateway_bucket`: a caller's bucket of permits, refilled with time, and the whole seconds a refused caller is told to wait.
+- [`server/modellab/agents/gateway/core.py`](../../server/modellab/agents/gateway/core.py), excerpt `gateway_handle`: one request takes a permit, then is answered from the cache or goes on to the models.
+
+## Common misunderstandings
+
+- **"A cache hit is free."** It skipped the model, but it took a permit, and it returned the
+  first reply again, whatever the model might have written the second time.
+- **"Two questions that mean the same are one cache entry."** This is an exact-match cache:
+  one space more is another key, and nothing matches by meaning.
+- **"A rate limit's tokens are the model's tokens."** The bucket here holds permits, one
+  per request, whatever its length.
+- **"A fallback costs only the second model's answer."** In these runs a fallback after a
+  timed-out attempt also cost the second that attempt was given.
+- **"A time limit stops the model."** It ends the gateway's wait and closes the connection.
+  Ollama does not report whether it stopped writing; the probe after it is all the lab
+  shows.

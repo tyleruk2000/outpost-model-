@@ -43,6 +43,8 @@ it("shows each run's figures from the evidence, with its own load beside them", 
 it("says what was not measured and does not claim more than one pair shows about seeds", () => {
   draw();
   expect(screen.getByText(/^Not measured: the same runs on a quiet machine/)).toBeVisible();
-  expect(screen.getByText(/it does not show that an unseeded model always repeats itself/)).toBeVisible();
+  // Both pairs matched, the unseeded one too, so the page says the check shows nothing about the seed.
+  const seeds = screen.getByText(/Two pairs were sent with the cache skipped/);
+  expect(seeds).toHaveTextContent("this check shows nothing about what the seed did: it does not show that a seed makes a reply repeat, nor that a model with no seed always repeats itself.");
   expect(screen.getByText(/the lab does not know how many requests this Ollama works on at once|The lab does not know how many requests this Ollama works on at once/)).toBeVisible();
 });

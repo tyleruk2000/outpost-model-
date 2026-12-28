@@ -53,7 +53,7 @@ SETTINGS = {"v": 1, "cache": {"on": True, "ttl_seconds": 600}, "limit": {"capaci
 # What the design's "Real runs on the Mac" lists, in the order they are run. Each is
 # (name, what it is, kind, what it sends, settings changed for it).
 PLAN = (
-    ("cache-1", "Cache: one miss, then four hits (the first run of the day)", "experiment", {"kind": "cache"}, None),
+    ("cache-1", "Cache: one miss, then four hits (the first of these runs)", "experiment", {"kind": "cache"}, None),
     ("cache-2", "Cache: one miss, then four hits (run again straight after)", "experiment", {"kind": "cache"}, None),
     ("same-again", "The worked example sent again from a program, straight after the cache runs", "send",
      {"caller": "evidence-same", "change": None}, None),
@@ -78,6 +78,7 @@ PLAN = (
      {"kind": "fallback", "failure": "injected"}, None),
     ("time-limit", "A time limit: a long answer with 3 s, then a one-token probe", "experiment", {"kind": "time_limit"}, None),
 )
+LABELS = {name: label for name, label, *_ in PLAN}
 STEP_KINDS = ("experiment", "send", "curl")
 PATH_MARKS = ("/Users/", "/home/", "/private/")
 
@@ -290,6 +291,10 @@ def build(journal: dict) -> dict:
     }
     for step in journal["steps"]:
         out = {k: step[k] for k in ("name", "label", "kind", "what", "settings", "at", "load_before", "load_after")}
+        # A step's label is words, not a figure: the plan's own, so a label corrected after the
+        # runs (the first cache run is "the first of these runs", not "of the day", which the
+        # recorder could not know) needs no change to the journal.
+        out["label"] = LABELS.get(step["name"], step["label"])
         if step["kind"] == "experiment":
             record = step["experiment"]
             out.update({"experiment": {k: record.get(k) for k in ("id", "kind", "options", "state", "started_at", "ended_at",

@@ -76,7 +76,9 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
       && "The same request again was a hit; one space added made a different key, so it was a miss and went to the model. "}Two pairs were sent with the cache skipped,
       to see whether the model repeats itself: with seed 1 the two replies’ text was the same: {yes(evidence.seed.seeded?.same_text)}; with no seed
       it was the same: {yes(evidence.seed.unseeded?.same_text)}. That is one pair each, of a reply of a few words, on this machine and this
-      Ollama: it does not show that an unseeded model always repeats itself.</p>
+      Ollama. {evidence.seed.seeded?.same_text && evidence.seed.unseeded?.same_text
+        ? "Because the pair with no seed matched as well, this check shows nothing about what the seed did: it does not show that a seed makes a reply repeat, nor that a model with no seed always repeats itself."
+        : "One pair each cannot show what the seed does on its own."}</p>
 
     <h3>A burst: what the rate limit refuses</h3>
     <TableScroll label="Burst runs">
@@ -95,7 +97,7 @@ export function GatewayRecorded({ evidence = EVIDENCE }: { evidence?: Evidence }
     </TableScroll>
     <ul className="ag-list">
       {bursts.map(run => <li key={run.step.name}>With {run.capacity} permits, {formatCount(run.reachedModel)} of {formatCount(run.size)} requests
-        reached the model{run.refused ? `; the other ${formatCount(run.refused)} were refused at once, without waiting for a permit` : ""}.
+        reached the model{run.refused ? `; the other ${formatCount(run.refused)} were refused without waiting for a permit, in the times the table gives` : ""}.
         {run.spanMs != null && run.attemptMsAdded > run.spanMs && ` The calls’ times added up (${ms(run.attemptMsAdded)}) were more than the time from the first call sent to the last reply (${ms(run.spanMs)}), so calls were in flight at the same time.`}
         {run.spanMs != null && run.workingNsAdded / 1e6 < run.spanMs && ` Ollama’s own working time added up (${ns(run.workingNsAdded)}) was less than that span, so much of each call’s time was spent outside Ollama’s work on it, which includes any waiting in its queue.`}</li>)}
     </ul>

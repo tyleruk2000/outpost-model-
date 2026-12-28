@@ -146,8 +146,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   miss of 2.2 s with the model loading and 179 ms without, hits under 10 ms, a burst of 8
   of which 3 reached the model at the default bucket, a fallback after a 1 s first attempt
   and a 3 s time limit that ended its attempt at 3.0 s
-  ([an AI gateway](concepts/an-ai-gateway.md)). With no access token on a lab that listens on
-  the network, any computer that can reach it can use the front door. Any saved run, of any tab, can be deleted beside
+  ([an AI gateway](concepts/an-ai-gateway.md)). On a lab that listens on the network with
+  `MODELLAB_REQUIRE_ACCESS_TOKEN=0`, any computer that can reach it can use the front door
+  and the gateway's other routes; the gateway still sends only to the local Ollama, and what
+  it keeps on disk is capped at about 115 MiB. Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).

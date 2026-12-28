@@ -123,9 +123,12 @@ def test_the_saved_evidence_has_the_shape_the_page_reads_and_names_no_folder():
     text = SAVED.read_text(encoding="utf-8")
     for mark in ("/Users/", "/private/", "/home/"):
         assert mark not in text
+    # Nor the address of the lab the runs went through (a loopback address and a port).
+    assert "http://" not in text and "127.0.0.1" not in text and "localhost" not in text
     saved = json.loads(text)
     evidence.check(saved)
     assert [s["name"] for s in saved["steps"]] == [p[0] for p in evidence.PLAN]
+    assert [s["label"] for s in saved["steps"]] == [p[1] for p in evidence.PLAN]
     assert {m["name"] for m in saved["about"]["models"]} == {"qwen3:1.7b", "qwen3:0.6b"}
 
 
@@ -231,3 +234,12 @@ def test_the_guide_gives_the_date_machine_load_and_time_limit_of_the_saved_runs(
     limit = next(s for s in saved["steps"] if s["name"] == "time-limit")["experiment"]["summary"]
     assert f"ended at {_ms(limit['ended_ms'])} ms" in text
     assert f"took {_ms(limit['probe_wall_ms'])} ms" in text
+    # The figures the prose gives: the hits of the cache runs, the burst's refusals, curl's time.
+    runs = [s for s in saved["steps"] if s["kind"] == "experiment"]
+    hits = [line["gateway_ms"] for s in runs if s["experiment"]["kind"] == "cache" for line in _of(s, "hit")]
+    assert f"the {len(hits)} hits took {_ms(min(hits))} to {_ms(max(hits))} ms" in text.replace("eight", "8")
+    refused = [line["gateway_ms"] for s in runs if s["experiment"]["kind"] == "burst" for line in s["lines"]
+               if line["outcome"] == "limited"]
+    assert f"in {_ms(min(refused))} to {_ms(max(refused))} ms" in text
+    curl = next(s for s in saved["steps"] if s["kind"] == "curl")
+    assert f"curl measured {curl['time_total_s'] * 1000:.1f} ms in all for its hit, against {_ms(curl['line']['gateway_ms'])} ms" in text
