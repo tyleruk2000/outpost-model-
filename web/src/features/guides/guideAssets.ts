@@ -30,6 +30,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/recorder/{capture,model_assets,protocol,proxy,routes,service}.py",
   "../../../../server/tests/test_recorder_proxy.py",
   "../../../../server/modellab/chat/{routes,measurements}.py",
+  "../../../../server/modellab/edge/{variants,bench,worker}.py",
   "../../../../examples/embeddings/minilm/{assets.py,export-toolchain/wheels-macos-arm64-cp313.json}",
   "../../../../server/modellab/knowledge/{dense,lexical,projection,prompts,routes,source,retrieval,native,service,ollama,workflow}.py",
   "../../../../server/modellab/datasets/{build_report,builds,store}.py",
@@ -59,7 +60,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
 ], { query: "?raw", import: "default" });
 
 // Client files resolve relative to this folder after Vite normalises their paths.
-const CLIENT_SOURCE_LOADERS = import.meta.glob<string>(["../chat/portableReply.ts"], { query: "?raw", import: "default" });
+const CLIENT_SOURCE_LOADERS = import.meta.glob<string>(["../chat/portableReply.ts", "../edge/edgeSources.json"], { query: "?raw", import: "default" });
 
 const IMAGE_URLS = import.meta.glob<string>("../../../../docs/screenshots/*.{png,jpg,jpeg,webp,gif}", {
   eager: true, query: "?url", import: "default",

@@ -791,7 +791,33 @@ networked session the owner allows; any that cannot be sourced is dropped.
 5. **The guide and the sources** (docs). `docs/real-world/edge-inference.md` in the Guides
    group "Real-world AI systems" (the industry track's place for it), any further glossary entries the guide needs,
    `docs/CURRENT-STATE.md`, the guide catalogue; outside claims read and quoted with dates
-   in a networked session the owner allows, or left off the page.
+   in a networked session the owner allows, or left off the page. As built (28 December
+   2026), not yet reviewed by a second agent:
+   - **The guide** `docs/real-world/edge-inference.md`, chapter 12 of Real-world AI
+     systems (catalogue, the group's README table), linked from `/edge`'s first section,
+     from the Map card `edge-inference` (which until now pointed at the serving guide) and
+     from `docs/CURRENT-STATE.md`. It follows the screen's sections in words, with the
+     Small sizes worked out by `variants.worked_out_bytes` (817,152 parameters at
+     vocabulary 58; the figures in "Worked out before measuring" above, recomputed).
+   - **Sources**, read on 28 December 2026 with a plain request under a generic client
+     name: Cloudflare's How Workers works and Workers AI, PyTorch's ExecuTorch overview and
+     Quantization page (2.16; the stable address redirected there), the safetensors
+     README, Ollama's FAQ. They are recorded as the remote-run lesson records Cloudflare's
+     (`workers_ai_rules.json`): `web/src/features/edge/edgeSources.json` gives each page's
+     address, its own date where it states one, and the SHA-256 and length of the copy each
+     quotation was checked against; `server/tests/test_edge_sources.py` checks that every
+     quotation is in the guide word for word and that the guide links outside the lab only
+     to listed pages. The screen itself quotes no outside page.
+   - **Claims of the "Outside claims" list, settled.** Cloudflare's network and Workers AI:
+     quoted (its own words, nothing measured). Ollama's keep-alive: quoted (5 minutes by
+     default; `keep_alive` 0 unloads), and the lab still never sends it. torch.ao's
+     deprecation: now quoted from PyTorch's own page as well as the installed warning.
+     safetensors' `F16`: quoted from the README's header example. **Left off:** light in
+     fibre (no page read; no distance figure anywhere), the macOS cache command, any
+     platform's cold-start time, any phone's or browser's speed, any vendor figure; the
+     file's `not_checked` says so.
+   - Glossary: **Keep-alive (Ollama keep_alive)** new; **Edge inference** now quotes one
+     provider with its date.
 6. **Real runs and acceptance**. The runs listed above on the owner's Mac, `edgeEvidence.json`,
    the ledger rows, the second agent's learner-journey review.
 

@@ -66,6 +66,16 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   held-back text ([the model tree](concepts/model-tree.md)). A tree can be deleted on its
   own, from the screen or from Storage. Which program runs which
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
+- **Speed, size and quality.** From any saved step of a lab GPT (the newest run first),
+  `/edge` makes up to six variants (32-bit, F16, BF16, 8-bit and 4-bit storage, and
+  PyTorch's deprecated 8-bit compute where this PyTorch has an engine for it), writes each
+  as a file, and measures each in new processes on this computer: quality against the
+  32-bit model on the run's own held-back windows, and a cold start in three rungs, time
+  to first token, later tokens a second and peak memory, with the load average before and
+  after. It measures no network: a round trip the person types is kept in the browser tab
+  and added to the measured times. One reply in the local Ollama can be timed for
+  reference, only when pressed, and is not saved. A bench is deleted from the screen or
+  Storage ([running a model close to the person](real-world/edge-inference.md)).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
   With the lab's own GPT, two defaults adjust themselves and say so. A reply budget left

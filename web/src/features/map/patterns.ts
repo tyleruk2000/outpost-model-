@@ -380,7 +380,7 @@ export const patterns: Pattern[] = [
     needs: "A saved lab GPT. The Ollama reference row needs Ollama with a model already installed.",
     measures: "A saved GPT’s cold start in three rungs, time to first token and later tokens a second, peak memory, file sizes and quality, in six number formats, each in new processes on this computer; your own round-trip figure added to them, labelled as yours.",
     code: ["server/modellab/edge/bench.py", "server/modellab/edge/worker.py", "web/src/features/edge/EdgeScreen.tsx"],
-    manual: realWorld("serving", "measure-a-request-from-both-ends", "Measure a request from both ends"),
+    manual: realWorld("edge-inference", "", "Running a model close to the person"),
     scale: "One small GPT on this computer, one request at a time; the network part is not measured, and the cold start is this lab’s Python and PyTorch, not any platform’s.",
     flow: ["Choose a saved model", "Make each number format", "Time each from a new process", "Compare with the 32-bit model"],
     noLatest: "Each bench is saved on its own: open Speed, size and quality to read one.",
