@@ -17,6 +17,7 @@ file; with it the file is written:
 """
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -135,7 +136,37 @@ def test_the_page_record_is_made_from_phase_3s_record_and_matches_the_saved_file
     text = json.dumps(made, ensure_ascii=False, indent=1) + "\n"
     if os.environ.get("MODELLAB_WRITE_DISTIL_RECORDED") == "1":
         RECORDED.write_text(text, encoding="utf-8")
-    assert json.loads(RECORDED.read_text(encoding="utf-8")) == json.loads(text)
+    assert same_record(json.loads(text), json.loads(RECORDED.read_text(encoding="utf-8")))
+
+
+def same_record(made, kept) -> bool:
+    """Every field exactly, except floats, which agree within 1e-12 relative or 1e-14 absolute.
+
+    `twenty_tokens` holds `math.exp` of each log-probability and the reading `read_labels` makes from them with
+    `math.exp` and `math.log`. Those call the platform's C library, and the Mac's and Linux's agree to within one
+    unit in the last place, not always to it, so GitHub's Linux run can differ from the committed file in the last
+    bit (`test_distil_final_record.py`'s `same_call` derives the bound for the same readings: each platform within
+    about 30 units of 2**-53 of the exact value, so the two within 7e-15 of each other). The same bound, a hundred
+    times that, is used here; every other float in the record is copied or worked out with correctly rounded steps
+    and agrees exactly anyway."""
+    if isinstance(made, float) or isinstance(kept, float):
+        return (isinstance(made, (int, float)) and isinstance(kept, (int, float))
+                and not isinstance(made, bool) and not isinstance(kept, bool)
+                and math.isclose(made, kept, rel_tol=1e-12, abs_tol=1e-14))
+    if isinstance(made, dict):
+        return isinstance(kept, dict) and made.keys() == kept.keys() and all(same_record(made[k], kept[k]) for k in made)
+    if isinstance(made, list):
+        return isinstance(kept, list) and len(made) == len(kept) and all(same_record(a, b) for a, b in zip(made, kept))
+    return made == kept
+
+
+def test_same_record_holds_everything_but_the_last_bits_of_a_float():
+    kept = {"top": "hazard", "k": 175, "p": [0.41570322140367993, 8.236157056362714e-08]}
+    assert same_record({**kept, "p": [0.41570322140367999, 8.236157056362715e-08]}, kept)
+    assert not same_record({**kept, "p": [0.4157032214, 8.236157056362714e-08]}, kept)
+    assert not same_record({**kept, "p": [0.41570322140367993, 8.3e-08]}, kept)
+    assert not same_record({**kept, "k": 176}, kept)
+    assert not same_record({**kept, "top": "water"}, kept)
 
 
 def test_the_page_record_holds_no_test_query_and_no_per_query_answer():
