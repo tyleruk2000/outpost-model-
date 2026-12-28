@@ -186,6 +186,7 @@ TEST_ONLY = {
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES": "`1` makes the pass-rate known-values test copy `server/modellab/evaluation/known_values.json` over `web/src/components/passRateKnownValues.json`, byte for byte.",
     "MODELLAB_WRITE_SAFETY_FIXTURE": "`1` makes the safety web fixture test rewrite `web/src/features/agents/safetyFixture.json` from the safety lesson's own routes, run against a scripted stand-in for Ollama.",
+    "MODELLAB_WRITE_SAFETY_PILOT": "`1` makes the safety recorded-pilot test rewrite `web/src/features/agents/safetyPilot.json` from the committed third pilot's kept cells, reduced by `modellab.agents.safety.recorded`.",
     "MODELLAB_WRITE_PATTERN_FIXTURE": "`1` makes the agent patterns fixture test rewrite `web/src/features/agents/patternFixture.json` from runs of each pattern against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_SEARCH_FIXTURE": "`1` makes the knowledge search fixture test rewrite `web/src/features/knowledge/searchFixture.json` from the search route's own receipts (a word search and a scratch encoder trained in the test for one step).",
     "MODELLAB_WRITE_TRAINING_FLOW_FIXTURE": "`1` makes the training flow fixture test rewrite `web/src/features/runs/trainingFlowFixture.json` from tiny GPT runs trained through the routes and read back as the run page reads them.",
