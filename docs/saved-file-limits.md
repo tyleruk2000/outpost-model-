@@ -244,7 +244,9 @@ every save.
 
 - The removal steps were tested on this Mac's APFS disk. Linux filesystems and their
   access-control lists have not been tested here.
-- No real MPS or CUDA run was checked; the refusal is tested with recorded devices.
+- A real MPS run was checked on a Mac: its check is refused and every full checkpoint is
+  kept, while a CPU run is checked and thinned. No real CUDA run was checked; there the
+  refusal is tested with recorded devices.
 - Unplugging a real external drive mid-removal was not tried; tests detach a temporary location.
 - Power loss: tests kill a child process with SIGKILL at each step of a removal, which
   does not prove that data written with `fsync` survives a power cut.

@@ -19,11 +19,11 @@ from test_runs_api import start, wait_for_status
 
 
 @contextmanager
-def stopped_with_older_full(root, tmp_path, monkeypatch, placement):
+def stopped_with_older_full(root, tmp_path, monkeypatch, placement, device="cpu"):
     with running_lab(root) as lab:
         worker = lab.app.state.worker
         destination = location(lab, tmp_path / "weights") if placement == "named" else "local"
-        config = small_config(lab, device="cpu", dropout=0.35, steps=6, checkpoint_location_id=destination)
+        config = small_config(lab, device=device, dropout=0.35, steps=6, checkpoint_location_id=destination)
         checkpoint_written, release = Event(), Event()
         report = worker._report
 

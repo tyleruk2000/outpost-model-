@@ -589,7 +589,10 @@ review (records in the ledger):
   A whole-feature review by a second agent on 18 December found no way to a wrong
   deletion. It could not check on this Mac the Linux copying and measuring path (`cp`,
   `du`, `df`) and ACLs, real MPS and CUDA runs, a drive unplugged mid-removal or a power
-  loss. The five fixes it made were reviewed by another agent on 28 December, which
+  loss. A real MPS run was checked on 28 December: a tiny run trained on MPS has its
+  continued-training check refused and keeps every full checkpoint (only its snapshots
+  go), while the same run on the CPU is checked and loses its older full checkpoint
+  (`test_retention_check.py`, skipped without MPS); CUDA is still unchecked. The five fixes it made were reviewed by another agent on 28 December, which
   put back each fixed fault and saw its test fail; that review found that a refusal by
   the storage part-way through an apply (a run's folder replaced by a link out of the
   lab, or a write refused before anything moved) ended in a server error that hid the
