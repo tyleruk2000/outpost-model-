@@ -9,8 +9,9 @@
  * - Not spent by hits: estimated. Each hit is costed as the miss that kept its reply: the
  *   latest earlier line with the same cache key that went to a model as a miss and was
  *   answered by the model it asked. It assumes a repeat would have cost what the first did.
- * - Money: tokens times the person's price per million, only with both prices and the date
- *   they read them. The lab ships no price.
+ * - Money: tokens times the person's price per million, only with both prices, the currency
+ *   their price list gives and the date they read them (not after today). The lab ships no
+ *   price.
  */
 import type { LogLine } from "./gatewayApi";
 
@@ -86,8 +87,14 @@ export function medianShown(values: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-/** What the person typed: a price per million input and output tokens, and the date they read them. Kept in this tab only. */
-export interface Price { input: string; output: string; date: string }
+/**
+ * What the person typed: a price per million input and output tokens, the currency their
+ * price list gives them in, and the date they read them. Kept in this tab only.
+ */
+export interface Price { input: string; output: string; currency: string; date: string }
+
+export const MAX_CURRENCY = 24;
+export const PRICE_MISSING = "Type both prices (numbers of zero or more), their currency and the date you read them to see this";
 
 const priceOf = (text: string) => {
   if (!text.trim()) return null;
@@ -95,11 +102,38 @@ const priceOf = (text: string) => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-export const priceReady = (price: Price) => priceOf(price.input) != null && priceOf(price.output) != null && price.date.trim() !== "";
+/** Today in this computer's own time zone, written as a date field writes it (yyyy-mm-dd). */
+export function localToday(now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
 
-/** Money, in the person's own currency: tokens times their price per million. Null unless both prices and the date are given. */
-export function money(inputTokens: number, outputTokens: number, price: Price): number | null {
-  if (!priceReady(price)) return null;
+const realDate = (text: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return false;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+};
+
+/**
+ * Why no money figure can be shown for this price, or null when one can. A date after
+ * `today` is refused: nobody has read a price on a day still to come.
+ */
+export function priceProblem(price: Price, today: string): string | null {
+  if (priceOf(price.input) == null || priceOf(price.output) == null || !price.currency.trim() || !price.date.trim()) return PRICE_MISSING;
+  if (price.currency.trim().length > MAX_CURRENCY) return `Give the currency as the price list writes it, in at most ${MAX_CURRENCY} characters.`;
+  if (!realDate(price.date)) return "Give the date you read the prices as a real date.";
+  // Both are yyyy-mm-dd, so comparing the text compares the days.
+  if (price.date > today) return `The date you read the prices is after today, ${today}: give the day you read them.`;
+  return null;
+}
+
+export const priceReady = (price: Price, today: string) => priceProblem(price, today) == null;
+
+/** Money, in the currency the person named: tokens times their price per million. Null unless `priceReady`. */
+export function money(inputTokens: number, outputTokens: number, price: Price, today: string): number | null {
+  if (!priceReady(price, today)) return null;
   return (inputTokens * priceOf(price.input)! + outputTokens * priceOf(price.output)!) / 1e6;
 }
 

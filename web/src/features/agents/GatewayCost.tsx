@@ -1,7 +1,7 @@
 /**
  * Cost, shown honestly: what Ollama reported spending (measured), what the cache's hits did
  * not spend (estimated from each hit's own first miss), and money only from a price the
- * person types with the date they read it. The price is kept in this tab's memory only and
+ * person types with its currency and the date they read it (not after today). The price is kept in this tab's memory only and
  * never saved or sent (the design's decision 7); the lab ships no price.
  *
  * The figures are worked out in gatewayMeasures.ts from the whole log as kept, read 200
@@ -14,19 +14,22 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatCount, formatDuration } from "../../components/format";
 import { type GatewayOverview, type LogLine, useGatewayExperiments, useWholeLog } from "./gatewayApi";
-import { money, notSpentByHits, type Price, priceReady, spentOver } from "./gatewayMeasures";
+import { localToday, MAX_CURRENCY, money, notSpentByHits, type Price, priceProblem, spentOver } from "./gatewayMeasures";
 import { EXPERIMENT_WORDS } from "./gatewayWords";
 
 const ALL = "", OUTSIDE = "outside";
 const seconds = (nanoseconds: number) => formatDuration(nanoseconds, "ns", { as: "s", digits: 2 });
-const amount = (value: number | null) => value == null ? "Type both prices (numbers of zero or more) and the date you read them to see this"
-  : value.toLocaleString("en-GB", { maximumSignificantDigits: 4 });
 
 export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
   const log = useWholeLog(gateway.limits.log_lines);
   const experiments = useGatewayExperiments();
   const [scope, setScope] = useState(ALL);
-  const [price, setPrice] = useState<Price>({ input: "", output: "", date: "" });
+  const [price, setPrice] = useState<Price>({ input: "", output: "", currency: "", date: "" });
+  // Read on every draw, so a tab left open past midnight takes the new day.
+  const today = localToday();
+  const problem = priceProblem(price, today);
+  const ready = problem == null;
+  const amount = (value: number | null) => value == null ? problem : value.toLocaleString("en-GB", { maximumSignificantDigits: 4 });
   const all = log.data?.lines ?? [];
   const ids = [...new Set(all.map(l => l.experiment).filter((id): id is string => !!id))].reverse();
   const named = new Map((experiments.data?.experiments ?? []).map(e => [e.id, EXPERIMENT_WORDS[e.kind]]));
@@ -34,7 +37,6 @@ export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
   const lines: LogLine[] = chosen === ALL ? all : chosen === OUTSIDE ? all.filter(l => !l.experiment) : all.filter(l => l.experiment === chosen);
   const spent = spentOver(lines);
   const saved = notSpentByHits(lines, all);
-  const ready = priceReady(price);
   const field = (name: keyof Price) => (event: { target: { value: string } }) => setPrice(old => ({ ...old, [name]: event.target.value }));
 
   return <div className="ag-stack">
@@ -59,12 +61,18 @@ export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
         {control => <label className="field"><span className="field__label">Price per million tokens written</span>
           <input {...control} type="number" min={0} step="any" inputMode="decimal" value={price.output} onChange={field("output")} /></label>}
       </Explained>
+      <Explained id="agents.gateway.price_currency">
+        {control => <label className="field"><span className="field__label">Currency of the prices</span>
+          <input {...control} type="text" maxLength={MAX_CURRENCY} autoComplete="off" spellCheck={false} value={price.currency}
+            onChange={field("currency")} placeholder="as the price list writes it" /></label>}
+      </Explained>
       <Explained id="agents.gateway.price_date">
         {control => <label className="field"><span className="field__label">The date you read the prices</span>
-          <input {...control} type="date" value={price.date} onChange={field("date")} /></label>}
+          <input {...control} type="date" max={today} value={price.date} onChange={field("date")} /></label>}
       </Explained>
     </div>
-    <p className="ag-note">The prices are kept in this tab only: they are not saved and not sent anywhere, and a reload forgets them.</p>
+    <p className="ag-note">The money is in the currency you name, as your price list gives it: the lab converts nothing. The prices are kept in this
+      tab only: they are not saved and not sent anywhere, and a reload forgets them.</p>
     {log.isPending ? <Loading label="Reading the whole request log" />
       : log.isError ? <ErrorState error={log.error} retry={() => void log.refetch()} />
         : !all.length ? <Empty title="No requests yet: nothing has been spent" hint="Send one request or start an experiment above; its tokens and model time are added up here." />
@@ -74,14 +82,14 @@ export function GatewayCost({ gateway }: { gateway: GatewayOverview }) {
                 <caption>What {chosen === ALL ? "every request in the log" : chosen === OUTSIDE ? "the requests not sent by an experiment" : `experiment ${chosen}’s requests`} cost
                   ({formatCount(spent.requests)} {spent.requests === 1 ? "request" : "requests"})</caption>
                 <thead><tr><th scope="col">Figure</th><th scope="col">Tokens read</th><th scope="col">Tokens written</th><th scope="col">Model time (Ollama’s total)</th>
-                  <th scope="col">Money (your figure{ready ? `, prices read ${price.date}` : ""})</th></tr></thead>
+                  <th scope="col">Money (your figure{ready ? `, in ${price.currency.trim()}, prices read ${price.date}` : ""})</th></tr></thead>
                 <tbody>
                   <tr><th scope="row">Spent (measured: Ollama’s counts over {formatCount(spent.reported)} {spent.reported === 1 ? "attempt" : "attempts"})</th>
                     <td className="data-table__num">{formatCount(spent.promptTokens)}</td><td className="data-table__num">{formatCount(spent.outputTokens)}</td>
-                    <td className="data-table__num">{seconds(spent.modelNs)}</td><td>{amount(money(spent.promptTokens, spent.outputTokens, price))}</td></tr>
+                    <td className="data-table__num">{seconds(spent.modelNs)}</td><td>{amount(money(spent.promptTokens, spent.outputTokens, price, today))}</td></tr>
                   <tr><th scope="row">Not spent by {formatCount(saved.matched)} {saved.matched === 1 ? "hit" : "hits"} (estimated)</th>
                     <td className="data-table__num">{formatCount(saved.promptTokens)}</td><td className="data-table__num">{formatCount(saved.outputTokens)}</td>
-                    <td className="data-table__num">{seconds(saved.modelNs)}</td><td>{amount(money(saved.promptTokens, saved.outputTokens, price))}</td></tr>
+                    <td className="data-table__num">{seconds(saved.modelNs)}</td><td>{amount(money(saved.promptTokens, saved.outputTokens, price, today))}</td></tr>
                 </tbody>
               </table>
             </TableScroll>

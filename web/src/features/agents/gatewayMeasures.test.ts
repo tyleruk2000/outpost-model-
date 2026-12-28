@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "./gatewayFixture.json";
 import type { LogLine } from "./gatewayApi";
-import { bucketSteps, byId, differences, medianShown, money, notSpentByHits, parallelReading, priceReady, spentOver } from "./gatewayMeasures";
+import { bucketSteps, byId, differences, localToday, medianShown, money, notSpentByHits, parallelReading, priceProblem, priceReady, spentOver } from "./gatewayMeasures";
 
 const lines = fixture.requests.requests as unknown as LogLine[];
 /** A fixture line by its number of the day ("0009"): the ids carry the day the fixture was made. */
@@ -77,17 +77,35 @@ describe("medianShown", () => {
 });
 
 describe("money", () => {
-  const price = { input: "3", output: "15", date: "2026-12-28" };
-  it("is the tokens times the person's price per million, only with both prices and the date", () => {
-    expect(priceReady(price)).toBe(true);
-    expect(money(1_000_000, 200_000, price)).toBeCloseTo(3 + 3, 10);
-    expect(money(61, 14, price)).toBeCloseTo((61 * 3 + 14 * 15) / 1e6, 15);
+  const today = "2026-12-28";
+  const price = { input: "3", output: "15", currency: "USD", date: "2026-12-28" };
+  it("is the tokens times the person's price per million, only with both prices, the currency and the date", () => {
+    expect(priceReady(price, today)).toBe(true);
+    expect(priceProblem(price, today)).toBeNull();
+    expect(money(1_000_000, 200_000, price, today)).toBeCloseTo(3 + 3, 10);
+    expect(money(61, 14, price, today)).toBeCloseTo((61 * 3 + 14 * 15) / 1e6, 15);
+    expect(priceReady({ ...price, date: "2025-01-31" }, today)).toBe(true);
   });
-  it("is null with a price or the date missing, or a price that is not a number of zero or more", () => {
-    for (const p of [{ ...price, date: "" }, { ...price, input: "" }, { ...price, output: " " }, { ...price, input: "-1" }, { ...price, output: "abc" }]) {
-      expect(priceReady(p)).toBe(false);
-      expect(money(10, 10, p)).toBeNull();
+  it("is null with a price, the currency or the date missing, or a price that is not a number of zero or more", () => {
+    for (const p of [{ ...price, date: "" }, { ...price, input: "" }, { ...price, output: " " }, { ...price, input: "-1" }, { ...price, output: "abc" },
+      { ...price, currency: "" }, { ...price, currency: "  " }]) {
+      expect(priceReady(p, today)).toBe(false);
+      expect(money(10, 10, p, today)).toBeNull();
     }
+  });
+  it("refuses a date after today, and says why", () => {
+    const later = { ...price, date: "2026-12-29" };
+    expect(priceReady(later, today)).toBe(false);
+    expect(money(10, 10, later, today)).toBeNull();
+    expect(priceProblem(later, today)).toBe("The date you read the prices is after today, 2026-12-28: give the day you read them.");
+    expect(priceProblem({ ...price, date: "2026-13-01" }, today)).toBe("Give the date you read the prices as a real date.");
+  });
+  it("says what is missing before anything else, and names a currency too long to be a price list's", () => {
+    expect(priceProblem({ input: "", output: "", currency: "", date: "" }, today)).toBe("Type both prices (numbers of zero or more), their currency and the date you read them to see this");
+    expect(priceProblem({ ...price, currency: "x".repeat(25) }, today)).toBe("Give the currency as the price list writes it, in at most 24 characters.");
+  });
+  it("is today's date in this computer's own time zone, as the date field writes it", () => {
+    expect(localToday(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
   });
 });
 

@@ -216,7 +216,7 @@ it("sends with no seed when ticked, so the body has none", async () => {
   expect(JSON.parse(posted[0]!).options).toEqual({ num_ctx: 2048, num_predict: 64 });
 });
 
-it("cost: measured, estimated and money only with both prices and the date, for the whole log or one experiment", async () => {
+it("cost: measured, estimated and money only with both prices, a currency and a date not after today, for the whole log or one experiment", async () => {
   // Two of the fixture's lines are marked as an experiment's, to draw the per-experiment choice.
   const id = records.cache!.id;
   const marked = { ...fixture.requests, requests: lines.map(l => l.id === `${day}0002` || l.id === `${day}0003` ? { ...l, experiment: id } : l) };
@@ -228,14 +228,19 @@ it("cost: measured, estimated and money only with both prices and the date, for 
   expect(within(row(/^Spent \(measured/)).getAllByRole("cell").map(c => c.textContent).slice(0, 3)).toEqual(["244", "56", "7.16 s"]);
   expect(within(row(/^Not spent by 1 hit \(estimated\)/)).getAllByRole("cell").map(c => c.textContent).slice(0, 3)).toEqual(["61", "14", "1.79 s"]);
   expect(within(cost).getByText(/3 attempts reported no counts/)).toBeVisible();
-  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more) and the date you read them to see this")).toBeVisible();
+  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more), their currency and the date you read them to see this")).toBeVisible();
   await userEvent.type(within(cost).getByRole("spinbutton", { name: "Price per million tokens read" }), "3");
   await userEvent.type(within(cost).getByRole("spinbutton", { name: "Price per million tokens written" }), "15");
-  // Still no money without the date.
-  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more) and the date you read them to see this")).toBeVisible();
+  // Still no money without the currency and the date.
+  expect(within(row(/^Spent/)).getByText("Type both prices (numbers of zero or more), their currency and the date you read them to see this")).toBeVisible();
+  await userEvent.type(within(cost).getByRole("textbox", { name: "Currency of the prices" }), "USD");
+  // A date still to come is refused (phase 4's review): nobody read a price then.
+  await userEvent.type(within(cost).getByLabelText("The date you read the prices"), "2999-01-01");
+  expect(within(row(/^Spent/)).getByText(/^The date you read the prices is after today, /)).toBeVisible();
+  await userEvent.clear(within(cost).getByLabelText("The date you read the prices"));
   await userEvent.type(within(cost).getByLabelText("The date you read the prices"), "2026-12-28");
   expect(within(row(/^Spent/)).getAllByRole("cell")[3]).toHaveTextContent(((244 * 3 + 56 * 15) / 1e6).toLocaleString("en-GB", { maximumSignificantDigits: 4 }));
-  expect(within(table).getByRole("columnheader", { name: /prices read 2026-12-28/ })).toBeVisible();
+  expect(within(table).getByRole("columnheader", { name: /^Money \(your figure, in USD, prices read 2026-12-28\)$/ })).toBeVisible();
   await userEvent.selectOptions(within(cost).getByRole("combobox", { name: "Which requests" }), id);
   const one = await within(cost).findByRole("table", { name: new RegExp(`^What experiment ${id}’s requests cost \\(2 requests\\)`) });
   expect(within(one).getByRole("rowheader", { name: /^Not spent by 1 hit/ })).toBeVisible();
