@@ -52,6 +52,7 @@ DETAILS = ("family", "parameter_size", "quantization_level")
 
 
 def sha256(data: bytes) -> str:
+    """The SHA-256 of the bytes, in hex."""
     return hashlib.sha256(data).hexdigest()
 
 
@@ -65,6 +66,8 @@ def encode(request: dict) -> bytes:
 
 @dataclass(frozen=True)
 class Reading:
+    """The teacher's probabilities over the labels at the token where the label starts, and how much of it was read."""
+
     raw: dict[str, float]  # probability on each label, summed over the tokens that start it
     listed: float  # the probability the 20 listed tokens cover
     unlisted: float  # 1 - listed: beyond the top 20
@@ -144,6 +147,8 @@ def read_labels(first: dict, labels: tuple[str, ...] = LABELS) -> Reading:
 
 @dataclass(frozen=True)
 class Call:
+    """One labelling call: the exact request and reply, the label read from it, the reading and the times."""
+
     query: str
     temperature: float
     request: bytes  # the exact body sent
@@ -270,6 +275,7 @@ class Teacher:
         self.transport = transport
 
     def label(self, model: str, query: str, *, temperature: float = 0) -> Call:
+        """Send one labelling request (refused unless Ollama is attested local-only) and read the reply as a `Call`."""
         local_only_required()
         body = encode(labelling_request(model, query, temperature=temperature))
         received = bytearray()

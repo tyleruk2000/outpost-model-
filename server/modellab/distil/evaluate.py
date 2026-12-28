@@ -62,6 +62,7 @@ def accuracy(items, answers: dict) -> dict:
 
 
 def outcomes(items, answers: dict) -> dict:
+    """Each item's id mapped to whether its answer equals its label."""
     return {item.id: answers.get(item.id) == item.label for item in items}
 
 
@@ -71,6 +72,7 @@ def paired(items, a: dict, b: dict) -> dict:
 
 
 def agreement(items, student: dict, teacher: dict) -> dict:
+    """The rate at which the student's label equals the teacher's, over the items both answered."""
     shared = [item for item in items if student.get(item.id) is not None and teacher.get(item.id) is not None]
     return _rate(sum(student[item.id] == teacher[item.id] for item in shared), len(shared))
 
@@ -146,6 +148,7 @@ def soft_against_hard(items, soft: dict, hard: dict) -> dict:
 
 
 def spread(values: list[float]) -> dict | None:
+    """The median, minimum, maximum and count of the values, or None when there are none."""
     if not values:
         return None
     return {"median": statistics.median(values), "min": min(values), "max": max(values), "n": len(values)}
@@ -180,19 +183,29 @@ class TestReads:
     SHA-256. A later read with the same configuration is allowed and recorded as a repeat
     (the scores are the same computation). A read with another configuration is refused
     (`TestReadRefused`) unless `change` gives the reason, which is recorded with it, so
-    any second look at the test with a changed choice is visible in the record."""
+    any second look at the test with a changed choice is visible in the record. A reason
+    given for a repeat is recorded with it too.
+
+    The file is a path, or (for a student's own folder, kept through `safefs`) a `read()`
+    giving its bytes or None and a `write(raw)`."""
 
     __test__ = False
 
-    def __init__(self, path: Path):
-        self.path = Path(path)
+    def __init__(self, path: Path | None = None, *, read=None, write=None):
+        self.path = Path(path) if path is not None else None
+        self._read = read or (lambda: self.path.read_bytes() if self.path.exists() else None)
+        self._write = write or (lambda raw: self.path.write_bytes(raw))
 
     def reads(self) -> list[dict]:
-        if not self.path.exists():
+        """Every recorded read, oldest first; empty when the file does not exist yet."""
+        raw = self._read()
+        if raw is None:
             return []
-        return json.loads(self.path.read_text(encoding="utf-8"))["reads"]
+        return json.loads(raw)["reads"]
 
     def open(self, configuration: dict, *, change: str | None = None, items=None):
+        """Record this read and give the test items (`items` if given); refused if the configuration differs from
+        the last read's and no `change` is given."""
         digest = configuration_sha256(configuration)
         reads = self.reads()
         entry = {"configuration_sha256": digest, "at": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -200,12 +213,14 @@ class TestReads:
             last = reads[-1]["configuration_sha256"]
             if last == digest:
                 entry["repeat"] = True
+                if change is not None and change.strip():
+                    entry["change"] = change.strip()
             elif change is None or not change.strip():
                 raise TestReadRefused(last, digest)
             else:
                 entry["change"] = change.strip()
         reads.append(entry)
-        self.path.write_text(json.dumps({"about": "Each time the authored test split was opened for the "
-                                                  "distillation lesson's final scores.", "reads": reads},
-                                        indent=1) + "\n", encoding="utf-8")
+        self._write((json.dumps({"about": "Each time the authored test split was opened for the "
+                                          "distillation lesson's final scores.", "reads": reads},
+                                indent=1) + "\n").encode("utf-8"))
         return task.load_authored().test if items is None else items

@@ -27,7 +27,7 @@ def _explain_text() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in parts)
 
 # The code a learner reads; every public function and class in it has a docstring.
-TEACHING_PACKAGES = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation"]
+TEACHING_PACKAGES = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation", "distil"]
 
 CONCEPTS = [
     "tokens",
@@ -328,7 +328,7 @@ def test_the_black_box_check_finds_each_forbidden_name():
     assert sorted({entry.split(":")[0] for entry in _black_boxes(source)}) == ["2", "3", "4", "5", "6", "7"]
 
 
-TEACHING_CODE = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation"]
+TEACHING_CODE = ["model", "tokenisers", "training", "classic", "model_tree", "inference", "evaluation", "distil"]
 
 
 def test_the_teaching_code_uses_no_black_boxes():

@@ -29,6 +29,7 @@ class EntryTooLarge(Exception):
 
 
 def encode(entry: dict) -> bytes:
+    """The entry as compact JSON in UTF-8, without a newline."""
     return json.dumps(entry, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -42,6 +43,7 @@ class Journal:
         self.max_line_bytes = max_line_bytes
 
     def size(self) -> int:
+        """The journal file's size in bytes, 0 if it does not exist."""
         try:
             with self.open_folder() as folder:
                 return folder.size(self.name) or 0

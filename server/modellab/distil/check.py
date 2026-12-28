@@ -43,6 +43,8 @@ WORST = 5
 
 @dataclass(frozen=True)
 class Result:
+    """The check's summary record, the teacher's calls on each item and its repeat calls at temperature 1."""
+
     record: dict
     calls: list[Call]
     temperature_calls: list[Call]

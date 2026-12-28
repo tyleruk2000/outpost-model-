@@ -94,6 +94,7 @@ def machine_load() -> dict:
 
 
 def sha256(data: bytes) -> str:
+    """The SHA-256 of `data`, in hex."""
     return hashlib.sha256(data).hexdigest()
 
 
@@ -104,6 +105,8 @@ def encode(body: dict) -> bytes:
 
 @dataclass(frozen=True)
 class PlannedCall:
+    """One call of a set's plan: its number, its prompt and the pipeline's own facts about it."""
+
     number: int  # from 1, in the order the calls are sent
     prompt: str
     meta: dict = field(default_factory=dict)  # the pipeline's own facts about the call (a label, a style)
@@ -159,6 +162,8 @@ def metrics(raw: bytes) -> dict:
 
 @dataclass(frozen=True)
 class Sent:
+    """How one call ended: the HTTP status, the reply's bytes, the lab's milliseconds and any error in words."""
+
     ended: str  # ok, refused, bad_reply, too_large, timed_out, not_answering
     status: int | None
     reply: bytes
@@ -215,13 +220,18 @@ class SetJobs:
     and plan, the request bodies, which lines need a label, and the funnel. `describe(model)`
     reads Ollama's version and the model's digest (`teacher.Teacher.describe`); `transport`
     is a test's `httpx.MockTransport`; `others()` names other Ollama work going now; `clock`
-    is the monotonic clock the time limit is read on."""
+    is the monotonic clock the time limit is read on; `admission` is a lock shared with
+    other work that refuses a set (held while the check is made again and the job marked
+    running)."""
 
     def __init__(self, data_dir, pipeline, *, describe: Callable[[str], dict], transport=None,
                  others: Callable[[], list[str]] = lambda: [], load: Callable[[], dict] = machine_load,
                  clock: Callable[[], float] = time.monotonic, max_seconds: float = MAX_JOB_SECONDS,
-                 store: SetStore | None = None):
+                 store: SetStore | None = None, admission=None):
         self.store = store or SetStore(data_dir)
+        # Held while `others()` is asked again and the job is marked running, so work that
+        # shares the same lock (the edge bench, the Ollama reference) cannot start between.
+        self.admission = admission or threading.Lock()
         self.pipeline = pipeline
         self.describe = describe
         self.transport = transport
@@ -240,9 +250,11 @@ class SetJobs:
     # ---- files ----
 
     def journal(self, set_id: str):
+        """The set's generation journal, `journal.jsonl`."""
         return self.store.journal(set_id, "journal.jsonl", max_bytes=MAX_JOURNAL_BYTES, max_line_bytes=MAX_LINE_BYTES)
 
     def relabels(self, set_id: str):
+        """The set's labelling journal, `relabel.jsonl`."""
         return self.store.journal(set_id, "relabel.jsonl", max_bytes=MAX_RELABEL_BYTES, max_line_bytes=MAX_LINE_BYTES)
 
     def recover(self) -> None:
@@ -259,6 +271,7 @@ class SetJobs:
     # ---- reading (contacts nothing) ----
 
     def get(self, set_id: str) -> dict:
+        """The set's plan with its progress (live for the set being written, else counted from its journals)."""
         with self._lock:
             if self._running is not None and self._running["id"] == set_id:
                 return {**json.loads(json.dumps(self._running)), "progress": dict(self._progress or {})}
@@ -268,6 +281,7 @@ class SetJobs:
         return {**record, "progress": self._counted(record)}
 
     def sets(self) -> list[dict]:
+        """Every set that can be read, newest first; one that cannot is left out."""
         found = []
         for set_id in reversed(self.store.ids()):
             try:
@@ -277,13 +291,16 @@ class SetJobs:
         return found
 
     def running(self) -> dict | None:
+        """A copy of the plan of the set being written now, or None."""
         with self._lock:
             return dict(self._running) if self._running is not None else None
 
     def funnel(self, set_id: str) -> dict | None:
+        """The set's `funnel.json`, or None when there is none or it cannot be read."""
         return self.store.read_json(set_id, "funnel.json", limit=8 * 1024 * 1024)
 
     def rows(self, set_id: str) -> list[dict]:
+        """The set's kept lines (`set.jsonl`) with their labels and split."""
         return self.store.read_rows(set_id, "set.jsonl")
 
     def _counted(self, record: dict) -> dict:
@@ -328,6 +345,7 @@ class SetJobs:
         return self._launch(record)
 
     def resume(self, set_id: str) -> dict:
+        """Resume a stopped, failed or left-running set in the background; refused when the teacher has changed."""
         record = self.store.read_plan(set_id) if self.store.valid(set_id) else None
         if record is None:
             raise _missing()
@@ -345,6 +363,14 @@ class SetJobs:
         return self._launch(record)
 
     def _launch(self, record: dict) -> dict:
+        with self.admission:
+            other = self.others()
+            if other:
+                raise _refused("distil_shared", f"Other Ollama work is going ({'; '.join(other)}), and its calls would "
+                               "share Ollama with this set's.", "Wait for it to finish, then start the set.")
+            return self._mark_running(record)
+
+    def _mark_running(self, record: dict) -> dict:
         with self._lock:
             if self._closed:
                 raise _closed()
@@ -369,6 +395,7 @@ class SetJobs:
         return self.get(set_id)
 
     def wait(self, seconds: float | None = None) -> None:
+        """Wait for the job's thread to end, for at most `seconds` (None: for as long as it takes)."""
         thread = self._thread
         if thread is not None:
             thread.join(seconds)
@@ -385,6 +412,9 @@ class SetJobs:
     # ---- re-run cleaning (contacts nothing) ----
 
     def clean(self, set_id: str, cleaning: dict | None = None) -> dict:
+        """Run the funnel again on the set's journals with other switches and write its record and lines.
+
+        Refused while the set is being written; contacts nothing."""
         record = self.store.read_plan(set_id) if self.store.valid(set_id) else None
         if record is None:
             raise _missing()

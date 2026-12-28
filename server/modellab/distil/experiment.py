@@ -31,7 +31,7 @@ from types import SimpleNamespace
 import torch
 
 from modellab.evaluation import stats
-from modellab.knowledge.ollama_transport import DISTIL_LABEL, local_only_required
+from modellab.knowledge.ollama_transport import DISTIL_GENERAL, local_only_required
 
 from . import counts, evaluate, generate, rule, task, teacher, train
 
@@ -67,22 +67,26 @@ def readings_of(labels: list[dict]) -> dict:
 
 
 def rows_sha256(rows: list[dict]) -> str:
+    """The SHA-256 of each row's text, label, split and distribution, in order, as canonical JSON."""
     raw = json.dumps([[row["text"], row["label"], row["split"], row["distribution"]] for row in rows],
                      sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
 
 
 def candidate_settings(candidate: dict) -> dict:
+    """The training settings for a candidate: its preset with its other keys (but `name`) as overrides."""
     extra = {key: value for key, value in candidate.items() if key not in ("name", "preset")}
     return train.settings(candidate["preset"], **extra)
 
 
-def _right(model, items) -> int:
+def right(model, items) -> int:
+    """How many of the authored `items` the student labels right (held to the labels)."""
     answers = train.predict(model, [item.query for item in items])
     return sum(answer.label == item.label for answer, item in zip(answers, items))
 
 
-def _right_rows(model, rows) -> int:
+def right_rows(model, rows) -> int:
+    """How many of the set's `rows` the student gives the teacher's label."""
     answers = train.predict(model, [row["text"] for row in rows])
     return sum(answer.label == row["label"] for answer, row in zip(answers, rows))
 
@@ -96,8 +100,8 @@ def development(rows: list[dict], dev_items, candidate: dict, seeds=SEEDS) -> di
     runs = []
     for seed in seeds:
         trained = train.train(training, "hard", seed, chosen,
-                              check=lambda model: {"dev_right": _right(model, dev_items),
-                                                   "held_right": _right_rows(model, held)})
+                              check=lambda model: {"dev_right": right(model, dev_items),
+                                                   "held_right": right_rows(model, held)})
         runs.append(trained.record())
     return {"candidate": candidate, "settings": chosen, "dev_n": len(dev_items), "held_n": len(held),
             "runs": runs, "final_dev_right": [run["curve"][-1]["dev_right"] for run in runs],
@@ -176,6 +180,7 @@ def compact(call) -> dict:
 
 
 def student_answers(model, items) -> tuple[dict, dict]:
+    """The student's label for each item, and its full `Answer`, both keyed by item id."""
     answers = train.predict(model, [item.query for item in items])
     return ({item.id: answer.label for item, answer in zip(items, answers)},
             {item.id: answer for item, answer in zip(items, answers)})
@@ -196,6 +201,8 @@ def time_per_query(predict_one, queries: list[str], warm: int = 5) -> dict:
 
 
 def score_all(name: str, items, answers: dict, *, teacher_answers: dict | None, held=None) -> dict:
+    """One answer set's test accuracy, with its difference from, agreement with and copied mistakes of the teacher
+    when `teacher_answers` is given, and `held` kept as `teacher_written`."""
     out = {"name": name, "test": evaluate.accuracy(items, answers)}
     if teacher_answers is not None:
         out["minus_teacher"] = evaluate.paired(items, answers, teacher_answers)
@@ -207,6 +214,7 @@ def score_all(name: str, items, answers: dict, *, teacher_answers: dict | None, 
 
 
 def rule_answers(items) -> dict:
+    """The keyword rule's label for each item, keyed by item id."""
     return {item.id: rule.classify(item.query) for item in items}
 
 
@@ -222,15 +230,19 @@ def general_request(model: str, query: str) -> dict:
 
 
 class GeneralTeacher:
-    """The teacher's free reply to a general request, through the lab's guarded local transport."""
+    """The teacher's free reply to a general request, through the lab's guarded local transport.
+
+    Sent under `DISTIL_GENERAL` (a 64-token reply); phase 3's one read sent them under
+    `DISTIL_LABEL`, and all 20 fitted."""
 
     def __init__(self, transport=None):
         self.transport = transport
 
     def reply(self, model: str, query: str) -> dict:
+        """Send the request (refused unless Ollama is attested local-only); the reply, its hashes and times."""
         local_only_required()
         body = generate.encode(general_request(model, query))
-        sent = generate.send(body, DISTIL_LABEL, self.transport)
+        sent = generate.send(body, DISTIL_GENERAL, self.transport)
         content = generate.reply_content({"ended": sent.ended, "reply": sent.reply.decode("utf-8", "replace")})
         return {"text": query, "ended": sent.ended, "content": content, "request_sha256": generate.sha256(body),
                 "reply_sha256": generate.sha256(sent.reply), "reply_bytes": len(sent.reply),

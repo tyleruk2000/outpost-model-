@@ -49,6 +49,7 @@ lines per style. Reading the test split's words here chooses nothing and sends n
 """
 
 import random
+import re
 import statistics
 from collections import Counter
 from dataclasses import dataclass
@@ -125,6 +126,8 @@ def settings(spec: dict) -> tuple[dict, list[str]]:
             refusals.append(f"the prompt must contain {', '.join(missing)}")
         if len(template.encode("utf-8")) > task.MAX_TEMPLATE_BYTES:
             refusals.append(f"the prompt may be at most {task.MAX_TEMPLATE_BYTES:,} bytes")
+        elif _holds_test_query(template):
+            refusals.append("the prompt holds a query of the authored test split, which is never sent to a model")
     if _whole(chosen["repeats"]) and chosen["repeats"] >= 1:
         calls = len(task.LABELS) * len(task.STYLES) * chosen["repeats"]
         if calls > MAX_CALLS:
@@ -135,7 +138,18 @@ def settings(spec: dict) -> tuple[dict, list[str]]:
     return chosen, refusals
 
 
+def _words_of(text: str) -> str:
+    return " " + " ".join(re.findall(r"[a-z0-9']+", task.normalise(text))) + " "
+
+
+def _holds_test_query(template: str) -> bool:
+    """Whether the prompt holds an authored test query as whole words (case, accents and spacing ignored)."""
+    words = _words_of(template)
+    return any(_words_of(query) in words for query in _TEST_QUERIES)
+
+
 def planned_calls(settings: dict) -> list[PlannedCall]:
+    """One generation call per repeat, label and style, numbered from 1, each with its prompt."""
     calls = []
     for repeat in range(1, settings["repeats"] + 1):
         for label in task.LABELS:
@@ -148,6 +162,7 @@ def planned_calls(settings: dict) -> list[PlannedCall]:
 
 
 def generation_body(settings: dict, call: PlannedCall) -> dict:
+    """The chat body of one planned call, its seed the settings' seed plus the call's number."""
     return chat_body(settings["model"], call.prompt, temperature=settings["temperature"], top_p=settings["top_p"],
                      seed=settings["seed"] + call.number, num_predict=settings["num_predict"])
 
@@ -163,6 +178,7 @@ def labelling_body(model: str, text: str) -> dict:
 
 
 def protected() -> list[funnel.Protected]:
+    """The authored development and test queries and the outside strings, each marked with its set."""
     authored = task.load_authored()
     return ([funnel.Protected(item.query, "dev") for item in authored.dev]
             + [funnel.Protected(item.query, "test") for item in authored.test]
@@ -174,6 +190,8 @@ def protected() -> list[funnel.Protected]:
 
 @dataclass(frozen=True)
 class Labelled:
+    """A line the teacher labelled: where it came from, the label it was written for and the teacher's reading."""
+
     text: str
     written_for: str  # the label the generation prompt asked for
     call: int
@@ -186,6 +204,7 @@ class Labelled:
 
     @property
     def group(self) -> str:
+        """The teacher's label, by which the later steps count lines."""
         return self.label
 
 
@@ -278,6 +297,8 @@ def label_calls(model: str, entries: list[dict]) -> dict:
 
 
 def balance(entering: list[Labelled], factor: float = CAP_FACTOR) -> tuple[list[Labelled], Step]:
+    """Keep at most the smallest present label's count times `factor` lines of each label, the earliest by call
+    and place."""
     counts = Counter(line.label for line in entering)
     present = [counts[label] for label in task.LABELS if counts[label]]
     cap = int(min(present) * factor) if present else 0
@@ -297,6 +318,7 @@ def balance(entering: list[Labelled], factor: float = CAP_FACTOR) -> tuple[list[
 
 
 def split(entering: list[Labelled], seed: int) -> tuple[list[Labelled], list[Labelled], Step]:
+    """Per label, shuffle the lines with `seed` and hold out `HELD_SHARE` of them: training, held and the step."""
     rng = random.Random(seed)
     held_ids = set()
     for label in task.LABELS:
@@ -318,6 +340,8 @@ def _has_name(text: str, label: str) -> bool:
 
 
 def coverage(lines: list[Labelled], styles: dict, test_items) -> dict:
+    """What the lines cover: distinct words, lengths, each label's top words, how often a line names its own label
+    (beside the test items), how many test words appear in training, and lines by style."""
     words = [rule.words(line.text) for line in lines]
     trained_words = {word for these in words for word in these}
     lengths = Counter((len(line.text) // 5) * 5 for line in lines)
@@ -390,9 +414,11 @@ def _cleaning(cleaning: dict) -> dict:
     chosen = {**CLEANING, **{k: v for k, v in (cleaning or {}).items() if k in CLEANING}}
     threshold = chosen["near_threshold"]
     if not _number(threshold) or not 0 < threshold <= 1:
-        raise LabError("distil_cleaning", "The near-duplicate threshold must be above 0 and at most 1.", status=422)
+        raise LabError("distil_cleaning", "The near-duplicate threshold must be above 0 and at most 1.",
+                       "Choose a threshold such as 0.7, the one the lesson starts with.", status=422)
     if not isinstance(chosen["relabel_filter"], bool):
-        raise LabError("distil_cleaning", "The relabel filter is on or off.", status=422)
+        raise LabError("distil_cleaning", "The relabel filter is on or off.",
+                       "Send true or false for relabel_filter.", status=422)
     return chosen
 
 
@@ -447,4 +473,5 @@ class Pipeline:
 
     @staticmethod
     def limits(key: str):
+        """The transport limits for a job: labelling for `labelled`, generation otherwise."""
         return DISTIL_LABEL if key == "labelled" else DISTIL_GENERATE
