@@ -22,6 +22,7 @@ The machine's load average is read before and after, the overlap flags while the
 runs (the edge bench's: a training run, the knowledge-base lab), and both go in the record.
 """
 
+import math
 import os
 import platform
 import sys
@@ -77,8 +78,11 @@ MARGIN = 3.0
 # has a limit under it on the device it was measured on (the longest, 1,586 s, is
 # section 6 on Medium on MPS, which measured 226 s; `limits.RATES`), so it refuses only
 # what is larger than anything measured there, where the rates would be guesses: for
-# example section 6 at its caps on Medium with 8,192 tokens at four threads (about 31
-# minutes; measured only at one thread, 454 s).
+# example section 3 at its caps with the prompt filling a 1,024-token context on twelve
+# layers. Every section's defaults plan under it on every preset at every vocabulary a
+# run of it can have and still open here, on the CPU at one and four threads and on MPS
+# (a test holds this); the longest is section 6 on MPS, 1,586 s. (Medium with 8,192
+# tokens, measured on random models, cannot open here: its weights pass 32 MiB.)
 MAX_LIMIT_SECONDS = 1800.0
 SMALLER = {2: "a run with a smaller context", 3: "a shorter reply", 5: "a shorter prompt",
            6: "fewer or smaller batch sizes, or shorter prompts and replies",
@@ -160,8 +164,8 @@ def _top_p(value, default: float = 1.0) -> float:
 def _keys(settings: dict, allowed: set[str]) -> None:
     unknown = set(settings) - allowed
     if unknown:
-        raise _refuse("inference_bad_request", f"Section settings it does not take: {', '.join(sorted(unknown))}.",
-                      "Leave them out.")
+        raise _refuse("inference_bad_request",
+                      f"This section does not take these settings: {', '.join(sorted(unknown))}.", "Leave them out.")
 
 
 def check_body(body: dict) -> dict:
@@ -314,7 +318,8 @@ def prepare(request: dict, config: GPTConfig, tokeniser, rows: Rows | None) -> t
 
     def fits(total: int, what: str) -> None:
         if total > block:
-            raise _refuse("inference_too_long", f"{what} is {total} tokens, more than this model's context of {block}.",
+            raise _refuse("inference_too_long",
+                          f"{what} would take {total} tokens, more than this model's context of {block}.",
                           "Choose a shorter prompt or reply.")
 
     if settings.get("top_k") is not None and settings["top_k"] > vocab:
@@ -385,8 +390,11 @@ def prepare(request: dict, config: GPTConfig, tokeniser, rows: Rows | None) -> t
     longest = max(len(prompt) for prompt in prompts)
     room = block - longest
     if room < 1:
-        raise _refuse("inference_too_long", f"The prompt is {longest} tokens, the whole of this model's context.",
-                      "Type a shorter prompt.")
+        what = "The prompt" if request["text"] is not None else "The longest record card"
+        raise _refuse("inference_too_long", f"{what} is {longest} tokens, which leaves no room for a reply in this "
+                                            f"model's context of {block}.",
+                      "Type a shorter prompt." if request["text"] is not None
+                      else "Choose a run with a longer context, or type a shorter prompt.")
     settings["max_new_tokens"] = min(settings["max_new_tokens"] or MAX_REPLY_9, room)
     fields = grammar_fields(settings)
     grammar = {"kind": "any"} if fields is None else {"kind": "shape", "fields": [list(field) for field in fields]}
@@ -405,7 +413,7 @@ def limit_seconds(section: int, config: GPTConfig, inputs: dict, device: str, th
     if limit > MAX_LIMIT_SECONDS:
         where = "MPS" if device == "mps" else f"the CPU at {threads} thread{'s' if threads > 1 else ''}"
         raise _refuse("inference_too_long",
-                      f"These settings would need a time limit of about {limit / 60:.0f} minutes on {where} "
+                      f"These settings would need a time limit of about {math.ceil(limit / 60)} minutes on {where} "
                       f"with this model, more than the {MAX_LIMIT_SECONDS / 60:.0f} minutes a section may take.",
                       f"Choose {SMALLER[section]}.")
     return limit, counted

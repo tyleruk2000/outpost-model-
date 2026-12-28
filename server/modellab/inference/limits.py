@@ -160,7 +160,12 @@ RATES = {
         5: {"forward_calls": 0.0594, "block_calls": 0.0, "multiply_adds": 0.0, "picks": 0.0, "pick_entries": 0.0, "mask_entries": 0.0},
         6: {"forward_calls": 0.0552, "block_calls": 0.0, "multiply_adds": 0.0, "picks": 0.0, "pick_entries": 0.0, "mask_entries": 0.0},
         8: {"forward_calls": 0.0, "block_calls": 0.0, "multiply_adds": 0.0, "picks": 0.0297, "pick_entries": 0.0, "mask_entries": 0.0},
-        9: {"forward_calls": 0.0, "block_calls": 0.0, "multiply_adds": 0.0, "picks": 0.0, "pick_entries": 0.0, "mask_entries": 0.000639},
+        # A fixed cost a pick, as section 8's: the mask is built on the CPU from scores
+        # moved there (`constrained._forward`), so its cost a vocabulary entry is the
+        # one thread's, which `predicted_seconds` also takes. (A first fit put the whole
+        # cost on mask entries, measured only at 100 tokens, which refused section 9's
+        # defaults on MPS for any vocabulary of 2,000 tokens or more.)
+        9: {"forward_calls": 0.0, "block_calls": 0.0, "multiply_adds": 0.0, "picks": 0.0320, "pick_entries": 0.0, "mask_entries": 0.0},
     },
 }
 

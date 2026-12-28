@@ -174,3 +174,57 @@ def test_a_stop_at_the_limit_says_whether_the_machine_was_busy(monkeypatch):
                                   "section needs more time than its limit allows here.")
     unknown = jobs.timeout_error(8, 90.0, None)
     assert "does not report its load" in unknown.message
+
+
+class _CardTokeniser:
+    """`vocab_size` tokens, writing each character of a record card as one token (the longest prompts)."""
+
+    def __init__(self, vocab_size: int):
+        self.inner = CharTokeniser.train(TEXT + "".join(card["prompt"] for card in cards.cards(count=32)))
+        self.vocab_size, self.unknown_id = vocab_size, None
+
+    def encode(self, text: str) -> list[int]:
+        return self.inner.encode(text)
+
+    def token_text(self, index: int) -> str:
+        return "x"
+
+
+def _largest_vocabulary(preset: str) -> int:
+    """The most tokens a model of `preset` may have and still open in the lesson (32 MiB of 32-bit weights)."""
+    from modellab.edge.protocol import MAX_WEIGHT_BYTES
+
+    def parameters(vocab: int) -> int:
+        return GPT(GPTConfig(vocab_size=vocab, dropout=0.0, **PRESETS[preset])).parameter_count()
+
+    per_token = parameters(3) - parameters(2)
+    return min(8192, (MAX_WEIGHT_BYTES // 4 - parameters(2)) // per_token + 2)
+
+
+@pytest.mark.parametrize("preset", sorted(PRESETS))
+def test_every_sections_defaults_fit_under_the_ceiling_for_every_preset_and_vocabulary(preset):
+    # A default the lab refuses is a fault: with no setting changed, every section must
+    # plan on every preset, at every vocabulary size a run of it can have and still open
+    # here (the tokenisers allow up to 8,192 tokens), on the CPU at one and four threads
+    # and on MPS.
+    for vocab in sorted({60, 300, 2000, 4096, _largest_vocabulary(preset)}):
+        config = GPTConfig(vocab_size=vocab, dropout=0.0, **PRESETS[preset])
+        rows = jobs.Rows("held-back text", [[1] * (config.block_size + 1)] * 16)
+        for device, threads in (("cpu", 1), ("cpu", 4), ("mps", 1)):
+            for section in limits.SECTIONS:
+                request = jobs.check_body({"section": section, "run_id": "0" * 12, "threads": threads})
+                inputs, _settings, _prompt = jobs.prepare(request, config, _CardTokeniser(vocab),
+                                                          None if section == 9 else rows)
+                limit, _ = jobs.limit_seconds(section, config, inputs, device, threads)
+                assert limit <= jobs.MAX_LIMIT_SECONDS, (preset, vocab, device, threads, section)
+
+
+def test_a_context_too_short_for_a_record_card_is_refused_saying_so():
+    config = GPTConfig(vocab_size=60, dropout=0.0, **{**PRESETS["tiny"], "block_size": 16})
+    request = jobs.check_body({"section": 9, "run_id": "0" * 12})
+    with pytest.raises(jobs.LabError) as refused:
+        jobs.prepare(request, config, _CardTokeniser(60), None)
+    assert refused.value.code == "inference_too_long"
+    assert refused.value.message.startswith("The longest record card is ")
+    assert refused.value.message.endswith("tokens, which leaves no room for a reply in this model's context of 16.")
+    assert refused.value.hint == "Choose a run with a longer context, or type a shorter prompt."
