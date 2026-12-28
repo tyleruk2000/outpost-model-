@@ -177,6 +177,7 @@ TEST_ONLY = {
     "MODELLAB_WRITE_ACTOR_FIXTURE": "`1` makes the actor process test rewrite `web/src/features/agents/actorFixture.json` from runs against the scripted stand-in for Ollama (about two minutes: it waits for a real timer).",
     "MODELLAB_WRITE_EDGE_FIXTURE": "`1` makes the edge fixture test rewrite `web/src/features/edge/edgeFixture.json` from a real bench of two tiny test runs, measured on this machine, and a scripted stand-in for Ollama.",
     "MODELLAB_WRITE_GATEWAY_FIXTURE": "`1` makes the gateway fixture test rewrite `web/src/features/agents/gatewayFixture.json` from the gateway's own replies to a scripted stand-in for Ollama.",
+    "MODELLAB_WRITE_INFERENCE_FIXTURE": "`1` makes the Inside a reply fixture test rewrite `web/src/features/inference/inferenceFixture.json` from one record of each measured section, run in real child processes on two tiny test runs on this machine.",
     "MODELLAB_WRITE_MCP_FIXTURE": "`1` makes the MCP fixture test rewrite `web/src/features/agents/mcpFixture.json` from runs against the scripted stand-in for Ollama.",
     "MODELLAB_WRITE_PASS_RATE_KNOWN_VALUES": "`1` makes the pass-rate known-values test copy `server/modellab/evaluation/known_values.json` over `web/src/components/passRateKnownValues.json`, byte for byte.",
     "MODELLAB_WRITE_SAMPLE_WALK": "`1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset.",
