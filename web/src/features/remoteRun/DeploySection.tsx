@@ -156,7 +156,8 @@ function useSecrets(): Secrets & TokenField {
 function Failure({ failure, error }: { failure?: SendFailure | null; error?: unknown }) {
   const fields = error instanceof ApiError ? error.fields : {};
   const found = failure ?? (fields["failure"] as SendFailure | undefined) ?? null;
-  return <div className="run-elsewhere__failure" role="alert">
+  // ErrorState is an alert itself, so the wrapper is one only when it says the failure in its own words.
+  return <div className="run-elsewhere__failure" role={error ? undefined : "alert"}>
     {error ? <ErrorState error={error} /> : <p>{found?.message}</p>}
     {found ? <p>
       {found.request ? `Request ${found.request}` : "The action"}{found.status ? `, Cloudflare's status ${found.status}` : ""}.
@@ -190,15 +191,20 @@ function onAccount(record: DeployRecord): string {
   return "Nothing was created on your account.";
 }
 
-function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets: Secrets; rules: Rules }) {
+function RecordCard({ record, secrets, rules, onForgotten }: {
+  record: DeployRecord; secrets: Secrets; rules: Rules; onForgotten: () => void;
+}) {
   const client = useQueryClient();
   const [asking, setAsking] = useState<"delete" | "forget" | null>(null);
+  // The question's button goes when it is answered, so focus moves to something still drawn:
+  // this record's heading, which says the outcome, or the deploy records once it is forgotten.
+  const heading = useRef<HTMLHeadingElement>(null);
   const refresh = () => void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey });
   const remove = useMutation({
     mutationFn: () => deleteDeploy(record.id, secrets.account, secrets.takeToken()),
     onSettled: refresh,
   });
-  const forget = useMutation({ mutationFn: () => forgetDeploy(record.id), onSuccess: refresh });
+  const forget = useMutation({ mutationFn: () => forgetDeploy(record.id), onSuccess: () => { refresh(); onForgotten(); } });
   const stop = useMutation({ mutationFn: () => stopDeploy(record.id) });
   // While a deploy sends, its record is read again every half second until it ends.
   const live = useQuery({ ...deployQuery(record.id), enabled: record.live,
@@ -216,7 +222,7 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
   const gone = shown.state === "deleted" || shown.state === "not_found";
   const canDelete = !shown.live && !gone && ACCOUNT.test(secrets.account) && secrets.hasToken;
   return <li className="run-elsewhere__export">
-    <h4><code>{shown.finetune_name}</code>: {STATES[shown.state]}{shown.stand_in ? " (stand-in, not Cloudflare)" : ""}</h4>
+    <h4 tabIndex={-1} ref={heading}><code>{shown.finetune_name}</code>: {STATES[shown.state]}{shown.stand_in ? " (stand-in, not Cloudflare)" : ""}</h4>
     <p>
       Made {new Date(shown.created_at).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC
       {" "}for <code>{shown.model_id}</code>. {onAccount(shown)}
@@ -247,7 +253,7 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
     {asking === "delete" ? <AskFirst title="Delete this fine-tune on Cloudflare?" keepLabel="Keep it" onKeep={() => setAsking(null)}
       confirm={<Explained action="remoteRun.deploy.delete_confirm">
         {control => <button type="button" className="button button--danger" {...control}
-          onClick={() => { setAsking(null); remove.mutate(); }}>Delete it on Cloudflare</button>}
+          onClick={() => { setAsking(null); heading.current?.focus(); remove.mutate(); }}>Delete it on Cloudflare</button>}
       </Explained>}>
       <p>Two requests to <code>api.cloudflare.com</code>: list your fine-tunes, then delete <code>{shown.finetune_name}</code>.
         Any request still using it will fail.</p>
@@ -261,7 +267,7 @@ function RecordCard({ record, secrets, rules }: { record: DeployRecord; secrets:
     {asking === "forget" ? <AskFirst title="Forget this deploy record?" keepLabel="Keep it" onKeep={() => setAsking(null)}
       confirm={<Explained action="remoteRun.deploy.forget_confirm">
         {control => <button type="button" className="button button--danger" {...control}
-          onClick={() => { setAsking(null); forget.mutate(); }}>Forget it</button>}
+          onClick={() => { setAsking(null); heading.current?.focus(); forget.mutate(); }}>Forget it</button>}
       </Explained>}>
       <p>{gone ? "The lab's record goes; nothing is on your account." :
         "The lab's record goes, and with it the lab's way to find and delete this fine-tune. It stays on your account: delete it there by hand."}</p>
@@ -402,11 +408,19 @@ function Deploy({ reports, rules, secrets }: { reports: ExportReport[]; rules: R
   const tokenId = useId();
   const report = reports.find(item => item.id === chosen) ?? reports[0]!;
   const deploys = useQuery(remoteRunDeploysQuery);
+  // Send to Cloudflare goes with its question, and Deploy is disabled while it sends: focus moves to
+  // the line that says how the send went, then to the deploy records when it was accepted.
+  const outcome = useRef<HTMLDivElement>(null);
+  const recordsHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { setPlan(null); setAsking(false); }, [chosen, secrets.account]);
   const make = useMutation({ mutationFn: () => showPlan(report.id, secrets.account), onSuccess: setPlan });
   const send = useMutation({
     mutationFn: () => startDeploy(report.id, plan!.sha256, secrets.takeToken()),
-    onSuccess: () => { setPlan(null); void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey }); },
+    onSuccess: () => {
+      setPlan(null);
+      void client.invalidateQueries({ queryKey: remoteRunDeploysQuery.queryKey });
+      recordsHeading.current?.focus();
+    },
   });
   const accountOk = ACCOUNT.test(secrets.account);
   const records = deploys.data?.deploys ?? [];
@@ -459,21 +473,24 @@ function Deploy({ reports, rules, secrets }: { reports: ExportReport[]; rules: R
     {asking && plan ? <AskFirst title="Send this plan to Cloudflare?" keepLabel="Not now" onKeep={() => setAsking(false)}
       confirm={<Explained action="remoteRun.deploy.confirm">
         {control => <button type="button" className="button button--primary" {...control}
-          onClick={() => { setAsking(false); send.mutate(); }}>Send to Cloudflare</button>}
+          onClick={() => { setAsking(false); outcome.current?.focus(); send.mutate(); }}>Send to Cloudflare</button>}
       </Explained>}>
       <p>{plan.requests.length} requests to <code>{plan.host}</code>, {bytes(plan.total_bytes)} of bodies, creating a fine-tune named
         {" "}<code>{plan.finetune_name}</code> on your account. A request already sent cannot be taken back.</p>
     </AskFirst> : null}
-    {send.isPending ? <Loading label="Starting the deploy" /> : null}
-    {send.isError ? <Failure error={send.error} /> : null}
+    <div ref={outcome} tabIndex={-1}>
+      {send.isPending ? <Loading label="Starting the deploy" /> : null}
+      {send.isError ? <Failure error={send.error} /> : null}
+    </div>
     <div className="run-elsewhere__source">
-      <h3>Deploys</h3>
+      <h3 tabIndex={-1} ref={recordsHeading}>Deploys</h3>
       {deploys.isPending ? <Loading label="Reading the deploy records" /> : null}
       {deploys.isError ? <ErrorState error={deploys.error} retry={() => void deploys.refetch()} /> : null}
       {deploys.data && records.length === 0 ? <Empty title="No deploys yet"
         hint="A deploy is listed here with each request's status, kept without your token or account ID, so it can be deleted later, even after a restart." /> : null}
       {records.length ? <ul className="run-elsewhere__exports">
-        {records.map(record => <RecordCard key={record.id} record={record} secrets={secrets} rules={rules} />)}
+        {records.map(record => <RecordCard key={record.id} record={record} secrets={secrets} rules={rules}
+          onForgotten={() => recordsHeading.current?.focus()} />)}
       </ul> : null}
     </div>
     <Compare report={report} deployed={deployed} secrets={secrets} rules={rules} />
