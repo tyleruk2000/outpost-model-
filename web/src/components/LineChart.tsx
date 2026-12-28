@@ -82,6 +82,9 @@ export interface LineChartProps {
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
+/** A dot's radius. At 2.5, less the outline that sets it off the panel, a chart of a few
+    repetitions (Inside a reply's batch sizes, 28 December 2026) showed dots hard to find. */
+export const DOT_RADIUS = 4;
 /** The height of one line of a label in the gutter, in pixels: the least distance between two labels. */
 const ASIDE_SPACING = 12;
 /**
@@ -436,7 +439,7 @@ export function LineChart({
                         className="chart__dot"
                         cx={toX(point.x).toFixed(1)}
                         cy={toY(point.y).toFixed(1)}
-                        r={2.5}
+                        r={DOT_RADIUS}
                         style={{ fill: colourOf(one, index) }}
                       />
                     ))

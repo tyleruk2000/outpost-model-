@@ -17,6 +17,10 @@ describe("LineChart", () => {
     const { container } = render(<LineChart series={[{ name: "Processor use", points: [{ x: 24, y: 1.6 }] }]} xLabel="Step" yLabel="CPU" />);
     expect(container.querySelectorAll("circle.chart__dot")).toHaveLength(1);
   });
+  it("draws dots large enough to find among a few points", () => {
+    const { container } = render(<LineChart series={[{ name: "Tokens", points: [{ x: 1, y: 2 }, { x: 2, y: 3 }], dots: true }]} xLabel="Batch" yLabel="Tokens" />);
+    for (const dot of container.querySelectorAll("circle.chart__dot")) expect(Number(dot.getAttribute("r"))).toBeGreaterThanOrEqual(4);
+  });
   it("draws two dots at the same step without a key clash", () => {
     // A run's last hardware sample can share its step with the one before it.
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
