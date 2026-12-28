@@ -45,7 +45,7 @@ export function SafetyElsewhere({ sources = SOURCES }: { sources?: readonly Sour
         </table>
       </TableScroll>}
     <p className="ag-note">Each page was read on {READ} as its site served it, with nothing sent but its address, and each quotation was found in
-      its text word for word, with spacing set aside. What any of these sources says beyond the words quoted was not checked. This lab leaves out a
-      guard model (a second model that screens text): here it would be one small local model judging another.</p>
+      its text word for word, with spacing set aside. What any of these sources says beyond the words quoted was not checked. This lab leaves out a{" "}
+      <GlossaryTerm term="Guard model">guard model</GlossaryTerm> (a second model that screens text): here it would be one small local model judging another.</p>
   </div>;
 }
