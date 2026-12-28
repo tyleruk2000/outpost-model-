@@ -760,7 +760,7 @@
   "inference.forced.temperature": {
    "kind": "setting",
    "label": "Temperature",
-   "short": "Divides the scores after the mask, before each draw of section 9's free and forced replies; 0 is greedy.",
+   "short": "Divides the scores before each draw of section 9's free and forced replies (in a forced reply, after the mask); 0 is greedy.",
    "up": "Higher spreads the draws over more of the allowed tokens.",
    "down": "Lower takes the likeliest allowed token more often; at 0 always.",
    "defaultValue": "1",

@@ -66,7 +66,15 @@ export function SeedFieldsForm({ fields, onChange, caps, disabled }: { fields: S
 }
 
 const share = (value: number) => formatPercent(value, { digits: 1 });
-const bits = (value: number) => `${formatNumber(value, { digits: 2, minDigits: 2 })} bits`;
+// Three decimals: the replies of one setting differed in the third on a small trained run, and
+// a dot chart's marks must not sit apart while their printed numbers read the same.
+const bits = (value: number) => `${formatNumber(value, { digits: 3, minDigits: 3 })} bits`;
+
+/** When every reply has the same value, a sentence instead of a dot chart (a flat chart's axis would run below 0). */
+function sameEverywhere(values: number[], format: (value: number) => string) {
+  return values.length && values.every(value => value === values[0])
+    ? <p>Every reply: {format(values[0]!)}.</p> : null;
+}
 
 /** The first step where any two replies part, in words. */
 export function firstDifferenceWords(value: number | null, setting: SamplingSetting, replies: number): string {
@@ -86,7 +94,7 @@ export function ManySeeds({ record, tokenText }: { record: InferenceRecord<Seeds
     surprise: entry.replies.map(reply => meanSurpriseBits(reply.log_probabilities)),
   }));
   const dots = (values: (row: typeof rows[number]) => number[] | null, name: string) =>
-    timedSeries(name, rows.map(row => ({ x: row.index + 1, values: values(row) ?? [] })), 1);
+    timedSeries(name, rows.map(row => ({ x: row.index + 1, values: values(row) ?? [] })), 1, { each: "one dot a reply" });
   return <div className="inside-part">
     <p>The model wrote {formatCount(S)} replies of {formatCount(result.max_new_tokens)} tokens for each setting, after the same prompt of {formatCount(result.prompt.length)} tokens, one <GlossaryTerm term="Seed">seed</GlossaryTerm> each (0 to {S - 1}), with the cache. The server draws in 32-bit numbers.</p>
     <ul className="inside-caption">
@@ -112,11 +120,13 @@ export function ManySeeds({ record, tokenText }: { record: InferenceRecord<Seeds
       {few ? <>
         {rows[0]!.shares && <div className="inside-part">
           <h3>Repeated 4-gram share, each reply</h3>
-          <LineChart series={dots(row => row.shares, "Each reply")} xLabel="Setting" yLabel="Share" formatX={wholeTokens} formatY={share} />
+          {sameEverywhere(rows.flatMap(row => row.shares ?? []), share)
+            ?? <LineChart series={dots(row => row.shares, "Repeated 4-gram share")} xLabel="Setting" yLabel="Share" formatX={wholeTokens} formatY={share} />}
         </div>}
         <div className="inside-part">
           <h3>Mean surprise, each reply</h3>
-          <LineChart series={dots(row => row.surprise, "Each reply")} xLabel="Setting" yLabel="Bits a token" formatX={wholeTokens} formatY={value => formatNumber(value, { digits: 2 })} />
+          {sameEverywhere(rows.flatMap(row => row.surprise), bits)
+            ?? <LineChart series={dots(row => row.surprise, "Mean surprise")} xLabel="Setting" yLabel="Bits a token" formatX={wholeTokens} formatY={value => formatNumber(value, { digits: 3 })} />}
         </div>
       </> : <>
         {rows[0]!.shares && <div className="inside-part">

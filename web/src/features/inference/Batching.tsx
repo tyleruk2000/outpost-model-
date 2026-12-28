@@ -23,6 +23,8 @@ import { compareWords, gap, keptOnly, median, MIN_TO_COMPARE, ms, perSecond, spr
 
 const formatMs = (value: number) => ms(value).replace(" ms", "");
 const share = (value: number) => formatPercent(value, { digits: 1 });
+/** Tokens a second: the lowest kept repetition is the slowest one. */
+const RATE = { low: "lowest", high: "highest" };
 
 /** Whether each reply alone drew the batch's tokens, and the gap beside the largest score, in words. Never "identical". */
 export function batchSameWords(same: BatchSize["same"], size: number): string {
@@ -32,10 +34,20 @@ export function batchSameWords(same: BatchSize["same"], size: number): string {
   return `Batch of ${size}: ${tokens} The largest gap between a reply’s scores in the batch and alone, for the same token at the same step, was ${gap(worst.gap)}, at step ${worst.step}, where the largest score was ${formatNumber(worst.largest_logit, { digits: 3 })}.`;
 }
 
-/** The lesson's rule on the two ways' measured time for one batch size, in words. */
+/**
+ * The lesson's rule on the two ways' measured time for one batch size, in words, naming first the
+ * way that took longer. A batch of 1 has nothing to batch, but its two ways run different code
+ * (the lesson's batched forward pass against the model's own), so it is compared like the rest.
+ */
 export function batchCompareWords(entry: BatchSize): string {
-  if (entry.batch_size === 1) return "one prompt is the same work both ways, so there is nothing to compare";
-  return compareWords(entry.together.total_ms, entry.alone.total_ms, entry.comparison, { slowerName: "writing the replies one after another", fasterName: "writing them together" });
+  const together = "writing them together", alone = "writing the replies one after another";
+  const { ratio } = entry.comparison;
+  const words = ratio !== null && ratio < 1
+    ? compareWords(entry.alone.total_ms, entry.together.total_ms, { ...entry.comparison, ratio: 1 / ratio }, { slowerName: together, fasterName: "writing them one after another" })
+    : compareWords(entry.together.total_ms, entry.alone.total_ms, entry.comparison, { slowerName: alone, fasterName: together });
+  return entry.batch_size === 1
+    ? `one prompt, so nothing is batched or padded, but the two ways run different code (the lesson’s batched forward pass, and the model’s own with the cache): ${words}`
+    : words;
 }
 
 export function Batching({ record }: { record: InferenceRecord<BatchingResult> }) {
@@ -72,18 +84,18 @@ export function Batching({ record }: { record: InferenceRecord<BatchingResult> }
     <div className="inside-charts">
       <div className="inside-part">
         <h3>Tokens a second, in total, against the batch size</h3>
-        <LineChart series={[...timedSeries("Together", throughput("together"), 1), ...timedSeries("One after another", throughput("alone"), 2)]}
+        <LineChart series={[...timedSeries("Together", throughput("together"), 1, RATE), ...timedSeries("One after another", throughput("alone"), 2, RATE)]}
           xLabel="Prompts in the batch" yLabel="Tokens a second" formatX={wholeTokens} formatY={value => formatNumber(value, { significant: 3 })} />
       </div>
       <div className="inside-part">
         <h3>Milliseconds each person waits between tokens, together</h3>
-        <LineChart series={timedSeries("Together, each repetition’s median decode step", waits, 1)}
+        <LineChart series={timedSeries("Together, the median decode step", waits, 1)}
           xLabel="Prompts in the batch" yLabel="Milliseconds" formatX={wholeTokens} formatY={formatMs}
           emptyText="No decode steps: each reply is one token long." />
       </div>
     </div>
     <VisualReading what="Left: the tokens the replies keep over the measured time (each step’s forward pass and pick, summed), together and one after another. Right: the wait between two tokens of a reply in the batch, each repetition’s median over its decode steps."
-      how={few ? "Each dot is one kept repetition." : "The solid line joins the medians; the faint dashed lines of the same colour are the fastest and slowest kept repetition."}
+      how={few ? "Each dot is one kept repetition." : "The solid line joins the medians; the faint dashed lines of the same colour are the lowest and highest kept repetition."}
       why="Together, one call serves every row, so the machine can write more tokens a second in total; each call is larger, so each person may wait longer between tokens."
       source={`This record’s ${formatCount(kept.length)} kept repetitions; the warm-ups are in the record and left out here.`}
       limits="Times on a shared computer include other work; read a difference only where the ranges do not overlap. The tokens counted are those the replies keep, not the row-steps computed after a reply ended." />

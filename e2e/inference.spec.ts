@@ -156,8 +156,17 @@ test("measures sections 6, 8 and 9 of a small GPT, reads one distribution for se
   await sixRegion.getByRole("spinbutton", { name: "Reply length", exact: true }).fill("8");
   await sixRegion.getByRole("checkbox", { name: "Uneven prompt lengths", exact: true }).check();
   const six = await measure(page, 6);
-  await expect(six.getByText(/^Batch of 4: /).first()).toBeVisible();
-  await expect(six.getByText(/^Batch of 1: one prompt is the same work both ways/)).toBeVisible();
+  // The page's words against the saved record, as the route gives it.
+  const saved = async <R,>(section: number) => {
+    const list = await (await request.get(`/api/inference/records?run_id=${run.id}&step=40`)).json() as { id: string; section: number }[];
+    const newest = list.find(entry => entry.section === section)!;
+    return await (await request.get(`/api/inference/records/${newest.id}`)).json() as { result: R };
+  };
+  const sixRecord = await saved<{ summary: { by_batch_size: { batch_size: number; same: { tokens_equal: boolean; parted_at: number | null } }[] } }>(6);
+  const four = sixRecord.result.summary.by_batch_size.find(entry => entry.batch_size === 4)!;
+  await expect(six.getByText(four.same.tokens_equal ? /^Batch of 4: Every reply written alone drew the same greedy token/
+    : new RegExp(`^Batch of 4: A reply written alone first drew a different token from the batch at step ${four.same.parted_at}\\.`))).toBeVisible();
+  await expect(six.getByText(/^Batch of 1: one prompt, so nothing is batched or padded, but the two ways run different code/)).toBeVisible();
   await expect(six.getByRole("list", { name: "Work no reply reads, batch of 4", exact: true })).toBeVisible();
   expect((await main.textContent())!.toLowerCase()).not.toContain("identical");
   await fits(page, "sections 6 and 7");
@@ -167,7 +176,12 @@ test("measures sections 6, 8 and 9 of a small GPT, reads one distribution for se
   await eightRegion.getByRole("spinbutton", { name: "Seeds", exact: true }).fill("4");
   await eightRegion.getByRole("spinbutton", { name: "Reply length", exact: true }).fill("12");
   const eight = await measure(page, 8);
-  await expect(eight.getByRole("table", { name: /^Each setting’s measures/ })).toBeVisible();
+  const measures = eight.getByRole("table", { name: /^Each setting’s measures/ });
+  await expect(measures).toBeVisible();
+  const eightRecord = await saved<{ seeds: number; by_setting: { summary: { distinct_replies: number } }[] }>(8);
+  for (const [index, entry] of eightRecord.result.by_setting.entries()) {
+    await expect(measures.getByRole("row").nth(index + 1)).toContainText(`${entry.summary.distinct_replies} of ${eightRecord.result.seeds}`);
+  }
   await expect(eight.getByText(/^Distinct-2/).first()).toBeVisible();
 
   // Section 9, small: four record cards each way.
@@ -177,6 +191,12 @@ test("measures sections 6, 8 and 9 of a small GPT, reads one distribution for se
   await expect(nine.getByRole("heading", { name: "Forced", exact: true })).toBeVisible();
   // A forced reply always fits the grammar; whether its values are right is the model's.
   await expect(nine.getByRole("heading", { name: "Forced", exact: true }).locator("..")).toContainText("Valid for this lesson’s grammar: 4 of 4");
+  const nineRecord = await saved<{ tally: Record<"free" | "forced", { valid: number; shaped: number }> }>(9);
+  for (const [way, heading] of [["forced", "Forced"], ["free", "Free"]] as const) {
+    const tally = nine.getByRole("heading", { name: heading, exact: true }).locator("..");
+    await expect(tally).toContainText(`Valid for this lesson’s grammar: ${nineRecord.result.tally[way].valid} of 4`);
+    await expect(tally).toContainText(`and shaped: ${nineRecord.result.tally[way].shaped} of 4`);
+  }
   expect(await main.textContent()).not.toMatch(/valid JSON/i);
   const step = nine.getByRole("spinbutton", { name: "Step of the reply", exact: true });
   await nine.getByRole("button", { name: "Next", exact: true }).press("Enter");

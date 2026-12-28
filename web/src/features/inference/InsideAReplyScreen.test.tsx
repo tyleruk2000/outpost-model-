@@ -342,7 +342,7 @@ it("compares batched and alone in section 6 by the gap and the tokens, with no r
   expect(await within(six).findByText(/^Batch of 4: Every reply written alone drew the same greedy token/, {}, { timeout: 5000 })).toHaveTextContent("where the largest score was");
   expect(within(six).getByText(/kept fewer than 3 repetitions of each batch size, so each repetition is drawn as a dot/)).toBeInTheDocument();
   expect(within(six).getByText(/^Batch of 2: not compared: one kept repetition each way/)).toBeInTheDocument();
-  expect(within(six).getByText(/^Batch of 1: one prompt is the same work both ways/)).toBeInTheDocument();
+  expect(within(six).getByText(/^Batch of 1: one prompt, so nothing is batched or padded, but the two ways run different code .*: not compared: one kept repetition/)).toBeInTheDocument();
   expect(within(six).getByText(/ Measured on the CPU at 1 thread, PyTorch/)).toHaveTextContent("1 kept repetition of each way, after one warm-up");
   // The flow: padding on the left, per-row positions and the key mask, each with the record's own count.
   expect(within(six).getAllByText("Pad the prompts on the left to the longest").length).toBeGreaterThan(0);

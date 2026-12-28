@@ -130,6 +130,9 @@ export function ForcedOutput({ record }: { record: InferenceRecord<ForcedResult>
         <Explained id="inference.forced.reply">{control => <label>Reply<select {...control} value={replyIndex} onChange={event => { setReply(Number(event.target.value)); setStep(0); }}>
           {result.replies.map((entry, index) => <option key={index} value={index}>Reply {index + 1}, seed {entry.seed}</option>)}
         </select></label>}</Explained>
+      </div>
+      {/* Back, the step and Next stay together on one line, as section 1's are. */}
+      <div className="inside-stepper">
         <button type="button" className="button button--small" data-no-explain="view" disabled={stepIndex <= 0} onClick={() => setStep(stepIndex - 1)}>Back</button>
         <Explained id="inference.forced.step">{control => <label>Step of the reply<input {...control} type="number" min={0} max={steps.length - 1} value={stepIndex} onChange={event => setStep(Number(event.target.value))} /></label>}</Explained>
         <button type="button" className="button button--small" data-no-explain="view" disabled={stepIndex >= steps.length - 1} onClick={() => setStep(stepIndex + 1)}>Next</button>
