@@ -72,6 +72,35 @@ TRAINING_TIMES = [
 TRAINING_TIMES_NOTE = ("Seconds to train one seed on the owner's Mac (12 cores) on 28 December 2026, while another "
                        "project kept its load average between 54 and 70. Each is one measurement on one busy "
                        "machine; the 6-thread run was slower than the 4-thread ones under a higher load.")
+# The one real default set, phase 2 (`tests/fixtures/distil/recorded_set/summary.json`; a test
+# checks these against it): 336 generation calls, then one labelling call for each line the
+# funnel kept before that step, on the owner's Mac with other agents working. A plan's time is
+# worked out from these medians and shown with them as its basis, never as a promise.
+SET_TIMES = {
+    "set_id": "s-20261228-051601177-fa4217", "made": "2026-12-28", "model": "qwen3:1.7b", "version": "0.40.16",
+    "calls": 336, "generation_seconds": 731.99, "generation_call_ms": {"median": 1862.5, "min": 360.1, "max": 11813.2},
+    "tokens_per_second": 37.8, "labelling_calls": 1923, "labelling_seconds": 597.86,
+    "labelling_call_ms": {"median": 306.6, "min": 177.6, "max": 906.4},
+    "labelled_per_line_asked": round(1923 / 3360, 4), "load_1m": {"min": 52.81, "max": 85.39}, "cores": 12,
+    "bytes": 22912597,
+}
+SET_TIMES_NOTE = ("Worked out from the one real default set (28 December 2026, qwen3:1.7b on the owner's Mac, load "
+                  "average 53 to 85 on 12 cores with other programs working): its median time per generation call, "
+                  "and per labelling call times the share of lines asked for that reached the labelling step. "
+                  "Your computer, your teacher and how busy both are will change it; loading the teacher again "
+                  "after another model adds seconds each time.")
+
+
+def plan_estimate(settings: dict, calls: int) -> dict:
+    """A plan's time and disk, worked out from the recorded set (`SET_TIMES`), with that basis."""
+    lines = calls * settings["count"]
+    labelling = round(lines * SET_TIMES["labelled_per_line_asked"])
+    generation_s = calls * SET_TIMES["generation_call_ms"]["median"] / 1000
+    labelling_s = labelling * SET_TIMES["labelling_call_ms"]["median"] / 1000
+    per_line = SET_TIMES["bytes"] / (SET_TIMES["calls"] * 10)
+    return {"generation_seconds": round(generation_s), "labelling_calls": labelling,
+            "labelling_seconds": round(labelling_s), "seconds": round(generation_s + labelling_s),
+            "bytes": round(lines * per_line), "basis": SET_TIMES, "note": SET_TIMES_NOTE}
 
 
 def authored_test() -> tuple:
@@ -323,6 +352,37 @@ class DistilLab:
         record = self.sets.get(set_id)
         return {**record, "funnel": self.sets.funnel(set_id), "datasets": self.saved_datasets(set_id),
                 "students": self.students.students_of(set_id)}
+
+    def plan(self, spec: dict) -> dict:
+        """What a set with these settings would do, before anything is sent: its calls, the exact text of call 1,
+        the time and disk worked out from the recorded set, and every reason it cannot run. Contacts nothing."""
+        settings, refusals = topics.settings(spec if isinstance(spec, dict) else {})
+        calls = len(task.LABELS) * len(task.STYLES) * settings["repeats"] if isinstance(settings["repeats"], int) \
+            and not isinstance(settings["repeats"], bool) and settings["repeats"] >= 1 else 0
+        first = None
+        if not refusals:
+            call = topics.planned_calls({**settings, "repeats": 1})[0]
+            first = {"number": call.number, **call.meta, "prompt": call.prompt,
+                     "body": topics.generation_body(settings, call)}
+        return {"settings": settings, "refusals": refusals, "calls": calls,
+                "lines_asked": calls * settings["count"] if not refusals else None,
+                "first_call": first, "estimate": plan_estimate(settings, calls) if not refusals else None,
+                "kept": {"sets": len(self.sets.store.ids()), "max_sets": MAX_SETS,
+                         "bytes": self.sets.store.total_bytes(), "max_bytes": MAX_SETS_BYTES},
+                "contacts": "nothing: a plan is worked out by the lab's own code"}
+
+    def lines(self, set_id: str, *, split: str, label: str | None, offset: int, limit: int) -> dict:
+        """A page of the set's kept lines (`set.jsonl`): each line, its label for training, the label it was written
+        for, its split, call and style, and the teacher's top probability. Generated lines only, so no authored
+        query is among them. Contacts nothing."""
+        self.sets.get(set_id)  # refused for a set that is not kept
+        rows = self.sets.rows(set_id)
+        chosen = [row for row in rows if (split == "all" or row.get("split") == split)
+                  and (label is None or row.get("label") == label)]
+        fields = ("text", "label", "written_for", "split", "call", "style", "top_p")
+        return {"set_id": set_id, "split": split, "label": label, "total": len(chosen), "kept": len(rows),
+                "offset": offset, "limit": limit,
+                "lines": [{key: row.get(key) for key in fields} for row in chosen[offset:offset + limit]]}
 
     def start_set(self, spec: dict) -> dict:
         """Start a set (`SetJobs.start`) unless the lab is stopping."""

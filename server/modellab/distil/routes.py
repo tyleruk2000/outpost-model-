@@ -9,8 +9,9 @@ server's own form before any folder is opened). Every refusal is in the lab's sh
 needing the header only the lab's own page sends (`hosts.require_page`): `POST
 /teacher-check`, `POST /sets` and `POST /sets/{id}/resume`, and `POST
 /students/{id}/evaluate`. Everything else reads or writes the lesson's files only:
-opening the page, the overview, saved sets and students, Stop, Re-run cleaning, Save as a
-dataset and training a student send nothing out of the lab.
+opening the page, the overview, a plan (`POST /plan`, worked out by the lab's own code),
+saved sets, their kept lines and students, Stop, Re-run cleaning, Save as a dataset and
+training a student send nothing out of the lab.
 
 Deleting a set (with the students made from it) or a student goes through Storage's
 deletion question (`/api/deletions/distil-set/…`, `/api/deletions/distil-student/…`),
@@ -19,16 +20,18 @@ never a route here.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.hosts import require_page
 from modellab.text_limits import DATASET_NAME
 
-from . import topics
+from . import task, topics
 from .lab import DistilLab
 
 router = APIRouter(prefix="/api/distil")
+LABEL = "^(" + "|".join(task.LABELS) + ")$"
+MAX_LINES_PAGE = 200
 SET_ID = r"^s-[0-9]{8}-[0-9]{9}-[0-9a-f]{6}$"
 STUDENT_ID = r"^st-[0-9]{8}-[0-9]{9}-[0-9a-f]{6}$"
 SetPath = Annotated[str, Path(pattern=SET_ID)]
@@ -119,6 +122,22 @@ def teacher_check(body: TeacherCheck, request: Request) -> dict:
 def sets(request: Request) -> list[dict]:
     """Every set, newest first, with its counts; damaged ones listed as damaged. Contacts nothing."""
     return _lab(request).list_sets()
+
+
+@router.post("/plan")
+def plan(body: SetPlan, request: Request) -> dict:
+    """What a set with these settings would do (calls, call 1's exact text, time and disk), and why it cannot run.
+    Contacts nothing."""
+    return _lab(request).plan(_given(body))
+
+
+@router.get("/sets/{set_id}/lines")
+def set_lines(set_id: SetPath, request: Request, split: Literal["train", "held", "all"] = "train",
+              label: Annotated[str | None, Query(pattern=LABEL)] = None,
+              offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+              limit: Annotated[int, Query(ge=1, le=MAX_LINES_PAGE)] = 50) -> dict:
+    """A page of the set's kept lines with their labels. Contacts nothing."""
+    return _lab(request).lines(set_id, split=split, label=label, offset=offset, limit=limit)
 
 
 @router.post("/sets", dependencies=[Depends(require_page)])
