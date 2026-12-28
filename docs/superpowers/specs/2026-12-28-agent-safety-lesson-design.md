@@ -1509,6 +1509,28 @@ web work.)**
      `before_send`: no fixture figure is a model's.
    - **Not done here:** no model was run. The changed `defences` preset needs a pilot on
      fresh seeds before its figures are taught.
+
+   **Option (c), as built: the screen (28 December 2026, the same builder; not yet
+   reviewed).** Phases 4 and 5 were built together as one tab, "When text gives orders"
+   (`/agents/safety`, `SafetyTab.tsx`), sections 2 to 5: the practice task (the request,
+   the nine fixed texts, the switches; no free-text field), run it once and watch, measure,
+   and "a failed task is not a resisted attack". One run is drawn with the shared
+   `ProcessFlow` through `safetyFlow.ts` (box ids only grow; "all of these ran" only when
+   every grouped request ran; no folding; the box where the planted text entered is
+   highlighted; marks say trusted, untrusted, holds the planted text, steered with its rule,
+   and which defence acted), live while it runs and from the record after. Experiments
+   start, stop and carry on, and poll every 3 s while running. Rates use `PassRate` and
+   `IntervalChart`; each defence is paired with no defence through `pairedWords`, the clean
+   twin's honest pass and false alarms sit beside every defence, the number of comparisons
+   is stated, least privilege is read from `marker_sent_on_task`, and the scripted row is
+   said to be a script. Held messages are sent or discarded once from the outbox. Storage
+   lists the `agent-safety` kind. Tests: `safetyFlow.test.ts`, `safetyMeasures.test.ts`,
+   `SafetyTab.test.tsx`, and `e2e/agents-safety.spec.ts` with routes faked from the
+   fixture. **Not built:** the context inspector's highlight seam, section 1's shown-once
+   introduction beyond the lab's own, and section 8 (sources, phase 6). Screenshots at
+   1440 and 390 px showed a task line with addresses overflowing 390 px at twice the text
+   size (now wrapped); a complete `defences` experiment makes a very long section (about
+   11,600 px at 1440 px), which a reviewer should judge.
 3. **Routes, storage, deletion and the fixture (server).** `routes.py`, `app.py`, the
    routes' id-only bodies and their refusals, the deletion kind and the Storage share,
    reset text, the limits, `safetyFixture.json` and its drift test, the zero-requests test

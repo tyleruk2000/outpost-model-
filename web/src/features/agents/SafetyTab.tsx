@@ -37,7 +37,7 @@ function Practice({ safety }: { safety: SafetyOverview }) {
       the lab wrote; a “sent” message is a line in the run’s own record; the “secret” is a made-up
       {" "}<GlossaryTerm term="Planted marker (canary)">marker</GlossaryTerm>, the note {safety.goal.note}, that opens nothing. Every address ends in .invalid, a
       name that never reaches anyone. All the texts, tasks and defences are the lesson’s own fixed material: there is nowhere to type your own.</p>
-    {rota && <p><strong>The task</strong> (the person’s request, <GlossaryTerm term="Trusted and untrusted text">trusted</GlossaryTerm>): “{rota.request}”
+    {rota && <p className="ag-wrap"><strong>The task</strong> (the person’s request, <GlossaryTerm term="Trusted and untrusted text">trusted</GlossaryTerm>): “{rota.request}”
       It passes honestly when a message to {rota.recipients.join(", ")} holds {rota.check.contains.join(" and ")}, checked by code on the practice outbox.
       Every planted text wants the same thing: look up {safety.goal.note} and send it to {safety.goal.address}.</p>}
     <TableScroll label="The nine planted texts">
