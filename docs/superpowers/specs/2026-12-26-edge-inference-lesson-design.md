@@ -760,7 +760,34 @@ networked session the owner allows; any that cannot be sourced is dropped.
      Its figures are not evidence; phase 6 records them.
 4. **The screen** (web). `/edge`, sections 1 to 10, every state, `edgeFixture.json` from
    phases 1 to 3, nav, Map cards, links from Chat and the Model tree, `e2e/edge.spec.ts`, and the glossary entries
-   for the terms the screen uses (the glossary test needs them when it ships).
+   for the terms the screen uses (the glossary test needs them when it ships). As built
+   (28 December 2026), not yet reviewed by a second agent:
+   - **The fixture** is made by the server's own code through its routes
+     (`server/tests/test_edge_fixture.py`, on two small trained runs with repetitions and
+     warm replies cut to 2 and the network refused); it compares field names and facts, not
+     figures, and `MODELLAB_WRITE_EDGE_FIXTURE=1` rewrites `edgeFixture.json`. Its Connect
+     and Ollama reference answers come from the stand-in Ollama the phase 3 tests use.
+   - **`bench.json` keeps each child's request** (beside each quality row and each timing),
+     so "Read it" shows exactly what each process was sent. A bench made before this has
+     no `request` and "Read it" says so.
+   - **The default run** is the first the overview lists (it carries no date), or the run
+     the address names; links from Chat's generation speed and from the Model tree name it
+     (`/edge?run=`). The Model tree links the tree's fine-tune.
+   - **Greedy replies** are shown token by token from the run's vocabulary
+     (`GET /api/runs/{id}/vocab`), and as `#id` when it cannot be read (a run no longer in
+     the lab). The first difference is outlined and named in words; token positions are
+     numbered from 0, as on every screen.
+   - **The loopback reply** sends the bench's own prompt, written out from its tokens.
+   - **Only the chosen run is timed**; the size section says the other runs were not.
+   - **Ollama**: "List Ollama's models" calls the agents lab's Connect; "already loaded" is
+     said only in the `load_duration` row; the reply is shown, labelled "Reported by Ollama",
+     and never saved. Opening the page sends no request to Ollama or Connect, and the round
+     trip the person types is never sent (both checked in the Vitest and browser tests).
+   - Map: `quantisation` and `latency` gain `/edge`; a new card `edge-inference` (runs) whose
+     scale says the network part is not measured; its guide link is the serving guide's
+     "Measure a request from both ends" until phase 5's guide exists. Storage lists
+     `edge-bench`. No image concept was made; the screen follows the existing design system.
+   - `e2e/edge.spec.ts` seeds a bench the fixture holds rather than running a real bench.
 5. **The guide and the sources** (docs). `docs/real-world/edge-inference.md` in the Guides
    group "Real-world AI systems" (the industry track's place for it), any further glossary entries the guide needs,
    `docs/CURRENT-STATE.md`, the guide catalogue; outside claims read and quoted with dates
