@@ -70,6 +70,38 @@ def load() -> dict:
     return json.loads(AUTHORED_FILE.read_text(encoding="utf-8"))
 
 
+def protected_slips() -> list[str]:
+    """Every authored slip, which the known-words split keeps out of its training lines (no outcome is read)."""
+    if not AUTHORED_FILE.exists():
+        return []
+    return [entry["slip"] for entry in load()["items"] if entry.get("part") == "slip"]
+
+
+def queries() -> list[str]:
+    """Every query the authored test's read counts a look at: the 320 authored items and the 30 nonsense strings."""
+    if not AUTHORED_FILE.exists():
+        return []
+    return [entry["query"] for entry in (*load()["items"], *nonsense())]
+
+
+def summary() -> dict:
+    """What the page may show of the authored test: who wrote and checked it, counts by part and kind, the
+    ceiling; never an item's text."""
+    if not AUTHORED_FILE.exists():
+        return {"present": False}
+    data = load()
+    items = data["items"]
+    slipped = [entry for entry in items if entry.get("part") == "slip"]
+    committed = json.loads(CEILING_FILE.read_text(encoding="utf-8")) if CEILING_FILE.exists() else None
+    return {"present": True, "sha256": file_sha256(), "written_by": data.get("written_by"),
+            "checked_by": data.get("checked_by"), "written_on": data.get("written_on"),
+            "parts": {part: sum(1 for entry in items if entry.get("part") == part) for part in PARTS}
+            | {"nonsense": len(nonsense())},
+            "kinds": {kind: sum(1 for entry in slipped if entry.get("kind") == kind) for kind in (*slips.KINDS, "outside")},
+            "outside": {sort: sum(1 for entry in slipped if entry.get("outside") == sort) for sort in OUTSIDE},
+            "ceiling": committed}
+
+
 def nonsense() -> list[dict]:
     """The distillation lesson's 30 nonsense strings, as items of the part `nonsense`."""
     found = json.loads(OUTSIDE_FILE.read_text(encoding="utf-8"))["items"]

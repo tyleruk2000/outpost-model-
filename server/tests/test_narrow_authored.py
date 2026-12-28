@@ -115,3 +115,26 @@ def test_no_code_path_reads_the_authored_items_but_through_the_frozen_gate():
     assert callers == ["evaluate.py"]
     source = Path(evaluate.__file__).read_text(encoding="utf-8")
     assert source.count("authored.load(") == 1
+
+
+# ---------------------------------------------------------------- the committed file
+
+
+def test_every_committed_item_passes_the_checks_by_code():
+    from modellab.narrow import examples
+    data = authored.load()
+    listed = words.sample()
+    test_words = examples.split(listed).test
+    assert authored.item_problems(data["items"], listed, test_words) == {}
+    assert authored.set_problems(data["items"], test_words) == []
+    assert authored.totals_problems(data["items"]) == []
+    assert data["written_by"] and data["checked_by"] and data["written_on"] == "2026-12-28"
+    assert len(authored.nonsense()) == 30
+    assert len(authored.queries()) == 350
+
+
+def test_the_committed_ceiling_recomputes_and_names_the_file():
+    kept = json.loads(authored.CEILING_FILE.read_text(encoding="utf-8"))
+    made = authored.ceiling(authored.load()["items"], words.sample())
+    assert {key: kept[key] for key in made} == made
+    assert kept["authored_sha256"] == authored.file_sha256()
