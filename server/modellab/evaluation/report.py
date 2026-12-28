@@ -99,7 +99,7 @@ def _merge(runs, cases_by_id: dict, prompts: dict, held_out: bool = True) -> tup
         for line in plans.with_run(record, lines):
             if line.get("kind") != "score":
                 continue
-            if not held_out and cases_by_id.get(line.get("case"), {}).get("part") == "held-out":
+            if not held_out and plans.held_out_line(line, cases_by_id):
                 continue
             if not plans.current(line, cases_by_id, prompts):
                 count += 1

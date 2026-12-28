@@ -22,6 +22,7 @@ import json
 import re
 import secrets
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from modellab.downloads.safefs import UnsafeFile
@@ -67,8 +68,9 @@ def _whole(value: object) -> bool:
 class SetStore:
     """The kept sets, read from and written to disk each time; one lock for every change."""
 
-    def __init__(self, data_dir):
+    def __init__(self, data_dir, scored: Callable[[str], set[str]] = lambda set_id: set()):
         self.data_dir = data_dir
+        self.scored = scored  # the set's cases a scoring run has scored (or is scoring)
         self.lock = threading.RLock()
 
     # ---- reading ----
@@ -236,7 +238,29 @@ class SetStore:
             value.update(name=body.get("name"), cases=self._cases(body.get("cases"), kept), prompts=body.get("prompts"))
             if body.get("judge_prompts") is not None:
                 value["judge_prompts"] = body["judge_prompts"]
+            self._parts_kept(kept, value["cases"])
             return self._write(value)
+
+    def _parts_kept(self, kept: dict, sent: object) -> None:
+        """Refuse moving a scored case to the other part. A held-out case moved to the tuning
+        cases would show its saved outcome in the report without a look being counted; a
+        tuning case moved to the held-out cases would be one whose outcome was already seen."""
+        if not isinstance(sent, list):
+            return
+        before = {c["id"]: c["part"] for c in kept["cases"]}
+        moved = [c["id"] for c in sent if isinstance(c, dict) and c.get("id") in before
+                 and c.get("part") in case_sets.PARTS and c.get("part") != before[c["id"]]]
+        if not moved:
+            return
+        scored = sorted(set(moved) & self.scored(kept["id"]))
+        if scored:
+            shown = ", ".join(scored[:SHOWN_REFUSALS]) + (f" (and {len(scored) - SHOWN_REFUSALS} more)"
+                                                          if len(scored) > SHOWN_REFUSALS else "")
+            raise LabError("evaluation_part_scored", f"Case{'s' if len(scored) > 1 else ''} {shown} "
+                           f"{'have' if len(scored) > 1 else 'has'} been scored, so {'they keep their' if len(scored) > 1 else 'it keeps its'} "
+                           "part: a held-out case moved to the tuning cases would show its outcome without a look "
+                           "being counted, and a tuning case moved to the held-out cases has an outcome already seen.",
+                           "Leave the part as it is, or add a new case with another question to the other part.", 422)
 
     def generate(self, set_id: str, template: object, seed: object, count: object, part: object) -> dict:
         """Add `count` cases drawn from a template with `seed` to the set's `part`, with new ids

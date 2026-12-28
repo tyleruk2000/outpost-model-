@@ -83,7 +83,8 @@ def _listing(state, item_id: str) -> list[Item]:
     mine = [run_id for run_id, _ in runs.get(set_id, [])]
     return [*replies, *(Item("evaluation run", run_id, f"Evaluation run {run_id} of set {set_id}",
                              (ROOT, "runs", run_id)) for run_id in mine),
-            Item("evaluation set", set_id, f"Evaluation set {name} ({set_id}), with its held-out look count",
+            Item("evaluation set", set_id, f"Evaluation set {name} ({set_id}), with its count of looks at the held-out cases "
+                 "(a set made again from the same cases starts that count at 0)",
                  (ROOT, "sets", f"{set_id}.json"))]
 
 

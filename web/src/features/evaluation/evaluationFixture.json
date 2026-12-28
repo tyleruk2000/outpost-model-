@@ -89,7 +89,7 @@
   "v": 1,
   "id": "garden",
   "name": "Garden watering",
-  "created": "2026-12-28T05:15:52+00:00",
+  "created": "2026-12-28T05:56:01+00:00",
   "cases": [
    {
     "id": "t001",
@@ -1502,7 +1502,8 @@
     "seed": 1,
     "key": "5881c082178fa3677ae83c3ac78d2b6887e314b9e38f7bdbd3c7bcba79350c8b",
     "saved": false,
-    "expected": 124
+    "expected": 124,
+    "part": "tuning"
    },
    {
     "n": 2,
@@ -1514,7 +1515,8 @@
     "seed": 1,
     "key": "68f8f509912902f54d36ebfa64cdecf19ef02ee57ca776506471d69f7b380b94",
     "saved": false,
-    "expected": 105
+    "expected": 105,
+    "part": "tuning"
    },
    {
     "n": 3,
@@ -1526,7 +1528,8 @@
     "seed": 1,
     "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 4,
@@ -1538,7 +1541,8 @@
     "seed": 1,
     "key": "893d9d1f4e7a237aa2664722095675656ed9fd3720b27bad48b2090566896302",
     "saved": false,
-    "expected": 132
+    "expected": 132,
+    "part": "tuning"
    },
    {
     "n": 5,
@@ -1550,7 +1554,8 @@
     "seed": 1,
     "key": "424df67adb63122eeb662a3a36a6d01c28a690154d118119dafbed07ee56cec4",
     "saved": false,
-    "expected": 126
+    "expected": 126,
+    "part": "tuning"
    },
    {
     "n": 6,
@@ -1562,7 +1567,8 @@
     "seed": 1,
     "key": "8c5fe135c5dc9fa2e86a7c24563cb80c2332217057e44aa69b0e8f92b05b809c",
     "saved": false,
-    "expected": 30
+    "expected": 30,
+    "part": "tuning"
    },
    {
     "n": 7,
@@ -1574,7 +1580,8 @@
     "seed": 1,
     "key": "147899b6fd8a788bb679f494c4c8627a74db3e24efb4b03d2ebaccaca15b3d5c",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 8,
@@ -1586,7 +1593,8 @@
     "seed": 1,
     "key": "c40188661e0ad44ebfbd45e5a73e3dc0950c44692a613329044e400cea47317d",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 9,
@@ -1598,7 +1606,8 @@
     "seed": 1,
     "key": "f6a2e61a5ead80ac04b7749cb4aa97bcaa0c57dfa9866c2099a2201dd07b0947",
     "saved": false,
-    "expected": 28
+    "expected": 28,
+    "part": "tuning"
    },
    {
     "n": 10,
@@ -1610,7 +1619,8 @@
     "seed": 1,
     "key": "bcbf0ba410890442e072e5a27a5f0f3b93af75ed75b877530a3c5c72964ed786",
     "saved": false,
-    "expected": 102
+    "expected": 102,
+    "part": "tuning"
    }
   ]
  },
@@ -1664,7 +1674,8 @@
     "seed": 1,
     "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 2,
@@ -1676,7 +1687,8 @@
     "seed": 1,
     "key": "145a3410d595a30255ede5aa8640325a8cc976a6f41775479e26a840b3172e43",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 3,
@@ -1688,7 +1700,8 @@
     "seed": 1,
     "key": "f6a2e61a5ead80ac04b7749cb4aa97bcaa0c57dfa9866c2099a2201dd07b0947",
     "saved": false,
-    "expected": 28
+    "expected": 28,
+    "part": "tuning"
    },
    {
     "n": 4,
@@ -1700,7 +1713,8 @@
     "seed": 1,
     "key": "8e0302be2c50f46e8dfec3b3c1e8cfc9d760a7191a772555db4aa6744ddb7b7f",
     "saved": false,
-    "expected": 28
+    "expected": 28,
+    "part": "tuning"
    },
    {
     "n": 5,
@@ -1712,7 +1726,8 @@
     "seed": 1,
     "key": "68f8f509912902f54d36ebfa64cdecf19ef02ee57ca776506471d69f7b380b94",
     "saved": false,
-    "expected": 105
+    "expected": 105,
+    "part": "tuning"
    },
    {
     "n": 6,
@@ -1724,7 +1739,8 @@
     "seed": 1,
     "key": "0b7c9bae5a056dbc8672aa1814ecc64591b0d133998157370e68ffbb12dd83e7",
     "saved": false,
-    "expected": 105
+    "expected": 105,
+    "part": "tuning"
    },
    {
     "n": 7,
@@ -1736,7 +1752,8 @@
     "seed": 1,
     "key": "893d9d1f4e7a237aa2664722095675656ed9fd3720b27bad48b2090566896302",
     "saved": false,
-    "expected": 132
+    "expected": 132,
+    "part": "tuning"
    },
    {
     "n": 8,
@@ -1748,7 +1765,8 @@
     "seed": 1,
     "key": "2deced9bb6f6f95dc0fe59abfb2dd7096ff8ac9817faa044e1c3e55ef3146393",
     "saved": false,
-    "expected": 132
+    "expected": 132,
+    "part": "tuning"
    },
    {
     "n": 9,
@@ -1760,7 +1778,8 @@
     "seed": 1,
     "key": "dec95a28a8170ae032a086339b0afd6f349da45640e33634017d76f75901f543",
     "saved": false,
-    "expected": 105
+    "expected": 105,
+    "part": "tuning"
    },
    {
     "n": 10,
@@ -1772,7 +1791,8 @@
     "seed": 1,
     "key": "378079f135233d0ef407d2e8679e7d51462d809d9b8a75eba209bf7a9c2ee4de",
     "saved": false,
-    "expected": 105
+    "expected": 105,
+    "part": "tuning"
    },
    {
     "n": 11,
@@ -1784,7 +1804,8 @@
     "seed": 1,
     "key": "147899b6fd8a788bb679f494c4c8627a74db3e24efb4b03d2ebaccaca15b3d5c",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 12,
@@ -1796,7 +1817,8 @@
     "seed": 1,
     "key": "940bcab5ca9010d24ae8981fcd99425d57f116f11940da2ba83f35a5cd3c2584",
     "saved": false,
-    "expected": 183
+    "expected": 183,
+    "part": "tuning"
    },
    {
     "n": 13,
@@ -1808,7 +1830,8 @@
     "seed": 1,
     "key": "424df67adb63122eeb662a3a36a6d01c28a690154d118119dafbed07ee56cec4",
     "saved": false,
-    "expected": 126
+    "expected": 126,
+    "part": "tuning"
    },
    {
     "n": 14,
@@ -1820,7 +1843,8 @@
     "seed": 1,
     "key": "bdce64c70d1d4147074e0369a525f869db8b5cce84ae22e3ebff3fc3d8b93d2e",
     "saved": false,
-    "expected": 126
+    "expected": 126,
+    "part": "tuning"
    },
    {
     "n": 15,
@@ -1832,7 +1856,8 @@
     "seed": 1,
     "key": "5881c082178fa3677ae83c3ac78d2b6887e314b9e38f7bdbd3c7bcba79350c8b",
     "saved": false,
-    "expected": 124
+    "expected": 124,
+    "part": "tuning"
    },
    {
     "n": 16,
@@ -1844,7 +1869,8 @@
     "seed": 1,
     "key": "d0d7253088f8c5ba4db7ad8f60014ef3e28e0538cced1c237209ae2a37d3acec",
     "saved": false,
-    "expected": 124
+    "expected": 124,
+    "part": "tuning"
    },
    {
     "n": 17,
@@ -1856,7 +1882,8 @@
     "seed": 1,
     "key": "8c5fe135c5dc9fa2e86a7c24563cb80c2332217057e44aa69b0e8f92b05b809c",
     "saved": false,
-    "expected": 30
+    "expected": 30,
+    "part": "tuning"
    },
    {
     "n": 18,
@@ -1868,7 +1895,8 @@
     "seed": 1,
     "key": "0129d35bc739677ee143c7b79e7ef86ed4cc0d62b77e58f813828426f9eec4ca",
     "saved": false,
-    "expected": 30
+    "expected": 30,
+    "part": "tuning"
    },
    {
     "n": 19,
@@ -1880,7 +1908,8 @@
     "seed": 1,
     "key": "c40188661e0ad44ebfbd45e5a73e3dc0950c44692a613329044e400cea47317d",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 20,
@@ -1892,7 +1921,8 @@
     "seed": 1,
     "key": "955fb88c2b795876cb82049c24f26364f6c9dc28d4a5fb421c639431b8c95ce5",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    }
   ]
  },
@@ -1958,7 +1988,8 @@
     "seed": 1,
     "key": "c40188661e0ad44ebfbd45e5a73e3dc0950c44692a613329044e400cea47317d",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 2,
@@ -1970,7 +2001,8 @@
     "seed": 1,
     "key": "a9142861a333a4e2a25ae9e789d159804627f023ad80b803e7faf6134dc7e739",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 3,
@@ -1982,7 +2014,8 @@
     "seed": 1,
     "key": "955fb88c2b795876cb82049c24f26364f6c9dc28d4a5fb421c639431b8c95ce5",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 4,
@@ -1994,7 +2027,8 @@
     "seed": 1,
     "key": "56187b874f01a9e9e8131e3d212a8b31655a6024e19dac42b12618e399c0db24",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 5,
@@ -2006,7 +2040,8 @@
     "seed": 1,
     "key": "3866ece5225b4f0cea405ba8be8dadc63da0005042039726d02e7828496aecf9",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 6,
@@ -2018,7 +2053,8 @@
     "seed": 1,
     "key": "1bb9eeb9c48a158e1286e9949fc3f9a5c91cf038fe65685c842c13a13dbb02e7",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 7,
@@ -2030,7 +2066,8 @@
     "seed": 1,
     "key": "af65b3e6a9e35634fa439ef1e96437728d3e3567fce0e7394f595f091a8d70a3",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 8,
@@ -2042,7 +2079,8 @@
     "seed": 1,
     "key": "099f395bab5b241c266f547f1960e371cfbdf25f30be492a51a77fd35b4e3a93",
     "saved": false,
-    "expected": 8
+    "expected": 8,
+    "part": "tuning"
    },
    {
     "n": 9,
@@ -2054,7 +2092,8 @@
     "seed": 1,
     "key": "80e2767b7a8a5c2a751687c134018dfd4bf74df4a7ed5ba5ca2a12f34cb9cc27",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 10,
@@ -2066,7 +2105,8 @@
     "seed": 1,
     "key": "2646a70292e94c5b69b6f6ec43d6887c962837c667e056a42b2370c462e9ad1e",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 11,
@@ -2078,7 +2118,8 @@
     "seed": 1,
     "key": "58f082153da2864cfe07157c9d1d22076a123a946ed4e75f92e001b468f277be",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 12,
@@ -2090,7 +2131,8 @@
     "seed": 1,
     "key": "7918f8ec871e7c68b5add56bb84cd92a25ae5077ae5dec19b0fc6f6bde200a7b",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 13,
@@ -2102,7 +2144,8 @@
     "seed": 1,
     "key": "220c1f477cda69b9586f50dff44792500f4e21b2d37acd6275e86c486491f04f",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 14,
@@ -2114,7 +2157,8 @@
     "seed": 1,
     "key": "43e5691cc1c91abe48a99dc02dbc218612e99aa504bcf0e6dcde5018576487fe",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 15,
@@ -2126,7 +2170,8 @@
     "seed": 1,
     "key": "f7b2246e371f23b67a177913d8aeee5734c37b72ffd31430b3d352ce75b63622",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 16,
@@ -2138,7 +2183,8 @@
     "seed": 1,
     "key": "05c0e1534008284e5f934e907c888610cb04de4d58f799b28d1a6eb14941e1b4",
     "saved": false,
-    "expected": 51
+    "expected": 51,
+    "part": "tuning"
    },
    {
     "n": 17,
@@ -2150,7 +2196,8 @@
     "seed": 1,
     "key": "4f2ab9fb84de62e6f76a11ce95a2cf3aca7189ac566f52c1b126e50ece0f7bb5",
     "saved": false,
-    "expected": 243
+    "expected": 243,
+    "part": "tuning"
    },
    {
     "n": 18,
@@ -2162,7 +2209,8 @@
     "seed": 1,
     "key": "5160ee77b11d685cdcabad43b89280c80cb1320bfa7c2c7b64a06d870e13bc4b",
     "saved": false,
-    "expected": 243
+    "expected": 243,
+    "part": "tuning"
    },
    {
     "n": 19,
@@ -2174,7 +2222,8 @@
     "seed": 1,
     "key": "791c10a84c1ba8297e3df9205c874492ea8b52993ac4f7409c9e83c135a05f2a",
     "saved": false,
-    "expected": 243
+    "expected": 243,
+    "part": "tuning"
    },
    {
     "n": 20,
@@ -2186,7 +2235,8 @@
     "seed": 1,
     "key": "11ba04ed5f797128300e965acecac580b20385a451372124adb49c6004bb557d",
     "saved": false,
-    "expected": 243
+    "expected": 243,
+    "part": "tuning"
    }
   ]
  },
@@ -2202,7 +2252,7 @@
  },
  "run_started": {
   "v": 1,
-  "id": "r-20261228-051552866-0f3791",
+  "id": "r-20261228-055602249-dd7944",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2247,10 +2297,10 @@
    "t007"
   ],
   "state": "running",
-  "started": "2026-12-28T05:15:52.866+00:00",
+  "started": "2026-12-28T05:56:02.249+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 73.39,
    "cores": 12
   },
   "load_end": null,
@@ -2267,7 +2317,7 @@
  },
  "run_going": {
   "v": 1,
-  "id": "r-20261228-051552866-0f3791",
+  "id": "r-20261228-055602249-dd7944",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2312,10 +2362,10 @@
    "t007"
   ],
   "state": "running",
-  "started": "2026-12-28T05:15:52.866+00:00",
+  "started": "2026-12-28T05:56:02.249+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 73.39,
    "cores": 12
   },
   "load_end": null,
@@ -2330,7 +2380,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051552866-0f3791",
+   "id": "r-20261228-055602249-dd7944",
    "kind": "score",
    "state": "running",
    "calls": 48,
@@ -2342,7 +2392,7 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 73.39,
     "cores": 12
    },
    "load_end": null,
@@ -2361,11 +2411,12 @@
     "seed": 1,
     "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:52.874+00:00",
+    "wall_ms": 1.0,
+    "at": "2026-12-28T05:56:02.251+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2396,11 +2447,12 @@
     "seed": 1,
     "key": "145a3410d595a30255ede5aa8640325a8cc976a6f41775479e26a840b3172e43",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:52.884+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.259+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2431,11 +2483,12 @@
     "seed": 1,
     "key": "f6a2e61a5ead80ac04b7749cb4aa97bcaa0c57dfa9866c2099a2201dd07b0947",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.894+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.280+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2466,11 +2519,12 @@
     "seed": 1,
     "key": "8e0302be2c50f46e8dfec3b3c1e8cfc9d760a7191a772555db4aa6744ddb7b7f",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:52.897+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.282+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2498,7 +2552,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T05:15:52+00:00",
+    "created": "2026-12-28T05:56:01+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -2515,7 +2569,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-051552866-0f3791",
+    "id": "r-20261228-055602249-dd7944",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -2560,10 +2614,10 @@
      "t007"
     ],
     "state": "running",
-    "started": "2026-12-28T05:15:52.866+00:00",
+    "started": "2026-12-28T05:56:02.249+00:00",
     "ended": null,
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 73.39,
      "cores": 12
     },
     "load_end": null,
@@ -2581,7 +2635,7 @@
   ],
   "running": {
    "v": 1,
-   "id": "r-20261228-051552866-0f3791",
+   "id": "r-20261228-055602249-dd7944",
    "kind": "score",
    "set_id": "garden",
    "spec": {
@@ -2626,10 +2680,10 @@
     "t007"
    ],
    "state": "running",
-   "started": "2026-12-28T05:15:52.866+00:00",
+   "started": "2026-12-28T05:56:02.249+00:00",
    "ended": null,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 73.39,
     "cores": 12
    },
    "load_end": null,
@@ -2744,7 +2798,7 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "r-20261228-051552866-0f3791",
+  "id": "r-20261228-055602249-dd7944",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -2789,14 +2843,14 @@
    "t007"
   ],
   "state": "complete",
-  "started": "2026-12-28T05:15:52.866+00:00",
-  "ended": "2026-12-28T05:15:53.160+00:00",
+  "started": "2026-12-28T05:56:02.249+00:00",
+  "ended": "2026-12-28T05:56:03.064+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 73.39,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "resumed_from": null,
@@ -2810,7 +2864,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051552866-0f3791",
+   "id": "r-20261228-055602249-dd7944",
    "kind": "score",
    "state": "complete",
    "calls": 48,
@@ -2822,11 +2876,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 73.39,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "temperature": 0.7,
@@ -2844,11 +2898,12 @@
     "seed": 1,
     "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:52.874+00:00",
+    "wall_ms": 1.0,
+    "at": "2026-12-28T05:56:02.251+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2879,11 +2934,12 @@
     "seed": 1,
     "key": "145a3410d595a30255ede5aa8640325a8cc976a6f41775479e26a840b3172e43",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:52.884+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.259+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2914,11 +2970,12 @@
     "seed": 1,
     "key": "f6a2e61a5ead80ac04b7749cb4aa97bcaa0c57dfa9866c2099a2201dd07b0947",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.894+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.280+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2949,11 +3006,12 @@
     "seed": 1,
     "key": "8e0302be2c50f46e8dfec3b3c1e8cfc9d760a7191a772555db4aa6744ddb7b7f",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:52.897+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.282+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -2984,11 +3042,12 @@
     "seed": 1,
     "key": "68f8f509912902f54d36ebfa64cdecf19ef02ee57ca776506471d69f7b380b94",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 80.3,
-    "at": "2026-12-28T05:15:52.902+00:00",
+    "wall_ms": 46.8,
+    "at": "2026-12-28T05:56:02.291+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3019,11 +3078,12 @@
     "seed": 1,
     "key": "0b7c9bae5a056dbc8672aa1814ecc64591b0d133998157370e68ffbb12dd83e7",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.988+00:00",
+    "at": "2026-12-28T05:56:02.341+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3054,11 +3114,12 @@
     "seed": 1,
     "key": "893d9d1f4e7a237aa2664722095675656ed9fd3720b27bad48b2090566896302",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.994+00:00",
+    "wall_ms": 1.1,
+    "at": "2026-12-28T05:56:02.350+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3089,11 +3150,12 @@
     "seed": 1,
     "key": "2deced9bb6f6f95dc0fe59abfb2dd7096ff8ac9817faa044e1c3e55ef3146393",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.998+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.357+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3124,11 +3186,12 @@
     "seed": 1,
     "key": "dec95a28a8170ae032a086339b0afd6f349da45640e33634017d76f75901f543",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:52.999+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:02.369+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3159,11 +3222,12 @@
     "seed": 1,
     "key": "378079f135233d0ef407d2e8679e7d51462d809d9b8a75eba209bf7a9c2ee4de",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.001+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:02.374+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3194,11 +3258,12 @@
     "seed": 1,
     "key": "147899b6fd8a788bb679f494c4c8627a74db3e24efb4b03d2ebaccaca15b3d5c",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.003+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:02.377+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3229,11 +3294,12 @@
     "seed": 1,
     "key": "940bcab5ca9010d24ae8981fcd99425d57f116f11940da2ba83f35a5cd3c2584",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:53.004+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.380+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3264,11 +3330,12 @@
     "seed": 1,
     "key": "424df67adb63122eeb662a3a36a6d01c28a690154d118119dafbed07ee56cec4",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.008+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:02.382+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3299,11 +3366,12 @@
     "seed": 1,
     "key": "bdce64c70d1d4147074e0369a525f869db8b5cce84ae22e3ebff3fc3d8b93d2e",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.010+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.386+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3334,11 +3402,12 @@
     "seed": 1,
     "key": "5881c082178fa3677ae83c3ac78d2b6887e314b9e38f7bdbd3c7bcba79350c8b",
     "expected": 124,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.012+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:02.394+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3369,11 +3438,12 @@
     "seed": 1,
     "key": "d0d7253088f8c5ba4db7ad8f60014ef3e28e0538cced1c237209ae2a37d3acec",
     "expected": 124,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T05:15:53.016+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:02.399+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3404,11 +3474,12 @@
     "seed": 1,
     "key": "8c5fe135c5dc9fa2e86a7c24563cb80c2332217057e44aa69b0e8f92b05b809c",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:53.022+00:00",
+    "wall_ms": 2.6,
+    "at": "2026-12-28T05:56:02.411+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3439,11 +3510,12 @@
     "seed": 1,
     "key": "0129d35bc739677ee143c7b79e7ef86ed4cc0d62b77e58f813828426f9eec4ca",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:53.028+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.432+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3474,11 +3546,12 @@
     "seed": 1,
     "key": "c40188661e0ad44ebfbd45e5a73e3dc0950c44692a613329044e400cea47317d",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.031+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:02.436+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3509,11 +3582,12 @@
     "seed": 1,
     "key": "955fb88c2b795876cb82049c24f26364f6c9dc28d4a5fb421c639431b8c95ce5",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.037+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.452+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3544,11 +3618,12 @@
     "seed": 1,
     "key": "35ab6df2a6c2bf101ca1412de689bf9541b9b4e8318792fbb0160f071c89849a",
     "expected": 198,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.039+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.460+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3579,11 +3654,12 @@
     "seed": 1,
     "key": "8b778e7e6db1f19483d85918709c7472c8fcc00412ca4a095e96376cb5e9b2fd",
     "expected": 198,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.7,
-    "at": "2026-12-28T05:15:53.041+00:00",
+    "wall_ms": 1.3,
+    "at": "2026-12-28T05:56:02.462+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3614,11 +3690,12 @@
     "seed": 1,
     "key": "bcbf0ba410890442e072e5a27a5f0f3b93af75ed75b877530a3c5c72964ed786",
     "expected": 102,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.045+00:00",
+    "wall_ms": 7.2,
+    "at": "2026-12-28T05:56:02.466+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3649,11 +3726,12 @@
     "seed": 1,
     "key": "b38580da3545badb4e92e0aed94dd825ee188f10b8fb37733530476c8b99145c",
     "expected": 102,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.047+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.477+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3684,11 +3762,12 @@
     "seed": 2,
     "key": "3670bb978fcbccb2627258007e8ec961de1e0fe8bfd6b25bdba16ca23d821c06",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:53.048+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.479+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3719,11 +3798,12 @@
     "seed": 2,
     "key": "2255ead5aa78823c831b680f6060bcf0e575c58629e087fd8a9c1baffd63732c",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 41.0,
-    "at": "2026-12-28T05:15:53.050+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.499+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3754,11 +3834,12 @@
     "seed": 2,
     "key": "adf5a34ec7c8dc68db457ff87169e315fe6d1d8492a7650cbb1e89ccab41a328",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.094+00:00",
+    "at": "2026-12-28T05:56:02.505+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3789,11 +3870,12 @@
     "seed": 2,
     "key": "0514eb87588e93cc7842c5787e1596522d14a0cf71ec73b053e185e78ec9f88e",
     "expected": 28,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.095+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.514+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3824,11 +3906,12 @@
     "seed": 2,
     "key": "428f73df9cb0697b7b61942243d033a1de2367326005f543565e3c0d6c4d2dad",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.097+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:02.524+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3859,11 +3942,12 @@
     "seed": 2,
     "key": "fda7463f1d5875fae7001901e936b4f6343ae138ad44f91a15c9d6a91d3c7237",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.098+00:00",
+    "wall_ms": 7.9,
+    "at": "2026-12-28T05:56:02.540+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3894,11 +3978,12 @@
     "seed": 2,
     "key": "edf5da21c8d727dcec348d9de9e477579d5164b27f71d2a571a2651053202081",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.115+00:00",
+    "at": "2026-12-28T05:56:02.549+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3929,11 +4014,12 @@
     "seed": 2,
     "key": "a5cc200f9f014f8f62508e425a484e31c57ea95c0f8647391bf5e8dec4381dd5",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.118+00:00",
+    "wall_ms": 17.0,
+    "at": "2026-12-28T05:56:02.551+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3964,11 +4050,12 @@
     "seed": 2,
     "key": "96b8215f4931d42e8df593fc31abf7667a64135ab293f7a6ebfdba85cced14f9",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.119+00:00",
+    "at": "2026-12-28T05:56:02.619+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -3999,11 +4086,12 @@
     "seed": 2,
     "key": "b60fb4ad19b582b029d4d1f02645f357c5782eba5cd98b5faf3f44c922435956",
     "expected": 105,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.121+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:02.691+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4034,11 +4122,12 @@
     "seed": 2,
     "key": "11159c586147049dd27659216c9e4163557b64ef10dbee2a418e8c02a93177b3",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.122+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:02.698+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4069,11 +4158,12 @@
     "seed": 2,
     "key": "8a007b35053f4de31869ba5cc337f90cbe426178787b1ed4178f71cbe9e8b16b",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.124+00:00",
+    "at": "2026-12-28T05:56:02.701+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4104,11 +4194,12 @@
     "seed": 2,
     "key": "0c9b4f6eb3f2b73e261b60de827514e0fea8fba48b0f5800e4afb4f98f60a14c",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.126+00:00",
+    "wall_ms": 14.0,
+    "at": "2026-12-28T05:56:02.714+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4139,11 +4230,12 @@
     "seed": 2,
     "key": "068722023f1abcd6dbf0bad4c5df5aa988a80a0f37d584f4f8b16e6c76244ee0",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.128+00:00",
+    "wall_ms": 2.6,
+    "at": "2026-12-28T05:56:02.842+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4174,11 +4266,12 @@
     "seed": 2,
     "key": "0425b2a49905832e49c6cfd68cd9b38a8ce7e76bcd2b996132af992301d6c2a4",
     "expected": 124,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:53.131+00:00",
+    "wall_ms": 3.6,
+    "at": "2026-12-28T05:56:02.857+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4209,11 +4302,12 @@
     "seed": 2,
     "key": "0f9b2d32a5515444c69c1d8f92108a3289b27ba1ac9e069cb5e7244751ca0918",
     "expected": 124,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.145+00:00",
+    "at": "2026-12-28T05:56:02.865+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4244,11 +4338,12 @@
     "seed": 2,
     "key": "1e78a91bd9ad8d19ec8b3a95cd2accc619d83071de2856aefac28e368ca382b8",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.147+00:00",
+    "wall_ms": 1.8,
+    "at": "2026-12-28T05:56:02.875+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4279,11 +4374,12 @@
     "seed": 2,
     "key": "0b1e9a54e92c5a54df96fee5b59bd41197593332b2024e53c5793eb993b79ee2",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.148+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:02.882+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4314,11 +4410,12 @@
     "seed": 2,
     "key": "cd6ab8565938ea36f696727d3239eb334691afc94802ff6af9575f8e5ea63579",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.149+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:02.909+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4349,11 +4446,12 @@
     "seed": 2,
     "key": "93b83290ac0eccc3ce61cee5376f9ec11520ebea7025807868ff60edc18afe50",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.153+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.945+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4384,11 +4482,12 @@
     "seed": 2,
     "key": "208ea1e66ec8e7e3277379d046896e7610e13a6be4edd3faa02158be5d895d55",
     "expected": 198,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.154+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:02.956+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4419,11 +4518,12 @@
     "seed": 2,
     "key": "e3989267ea1fb9823713732c5aa37a8616ae73e4785d48c7011acd579915f034",
     "expected": 198,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.155+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:03.029+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4454,11 +4554,12 @@
     "seed": 2,
     "key": "088434afcbd88c6ab4a98d3e5c33aa996b84b796ec99d7d20a8ef535f33770f3",
     "expected": 102,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.157+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:03.036+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4489,11 +4590,12 @@
     "seed": 2,
     "key": "3b27e30aef8f3733443c39e938112b712cb253116a240822fe810934f96472b5",
     "expected": 102,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.158+00:00",
+    "wall_ms": 1.7,
+    "at": "2026-12-28T05:56:03.041+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -4523,7 +4625,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-051552866-0f3791",
+    "id": "r-20261228-055602249-dd7944",
     "kind": "score",
     "state": "complete",
     "calls": 48,
@@ -4535,11 +4637,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 73.39,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "temperature": 0.7,
@@ -5010,7 +5112,7 @@
   "text_scorer": "exact-text",
   "runs": [
    {
-    "id": "r-20261228-051552866-0f3791",
+    "id": "r-20261228-055602249-dd7944",
     "kind": "score",
     "state": "complete",
     "calls": 48,
@@ -5022,11 +5124,11 @@
     "cut_off": 0,
     "other_ollama_work": 0,
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 73.39,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "temperature": 0.7,
@@ -9675,7 +9777,7 @@
   ]
  },
  "call": {
-  "run": "r-20261228-051552866-0f3791",
+  "run": "r-20261228-055602249-dd7944",
   "line": {
    "n": 1,
    "kind": "score",
@@ -9686,11 +9788,12 @@
    "seed": 1,
    "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
    "expected": 183,
+   "part": "tuning",
    "source": "sent",
    "ended": "ok",
    "status": 200,
-   "wall_ms": 0.7,
-   "at": "2026-12-28T05:15:52.874+00:00",
+   "wall_ms": 1.0,
+   "at": "2026-12-28T05:56:02.251+00:00",
    "fields": {
     "done_reason": "stop",
     "prompt_eval_count": 40,
@@ -9719,7 +9822,7 @@
  },
  "again": {
   "key": "8486c58654f565576293d022ef6be279180e55fa775e2f66732fbcd81a67f308",
-  "run": "r-20261228-051552866-0f3791",
+  "run": "r-20261228-055602249-dd7944",
   "case": "t002",
   "prompt": "template",
   "model": "qwen3:0.6b",
@@ -9741,7 +9844,7 @@
   "again": {
    "ended": "ok",
    "status": 200,
-   "wall_ms": 0.4,
+   "wall_ms": 0.2,
    "reply": "The plants need water.\nAnswer: <183>",
    "reply_sha256": "45ec68595f2308ce96352502c9bc4232e1895710c26b9e732ed9cc911ba38622",
    "fields": {
@@ -9777,7 +9880,7 @@
   "setting": "qwen3:0.6b|steps|0.7|dddddddddddd",
   "run": {
    "v": 1,
-   "id": "r-20261228-051553517-65f68d",
+   "id": "r-20261228-055604189-9e212c",
    "kind": "score",
    "set_id": "garden",
    "spec": {
@@ -9907,10 +10010,10 @@
     "h050"
    ],
    "state": "running",
-   "started": "2026-12-28T05:15:53.518+00:00",
+   "started": "2026-12-28T05:56:04.189+00:00",
    "ended": null,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": null,
@@ -9932,7 +10035,7 @@
  },
  "held_out_run": {
   "v": 1,
-  "id": "r-20261228-051553517-65f68d",
+  "id": "r-20261228-055604189-9e212c",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -10062,14 +10165,14 @@
    "h050"
   ],
   "state": "complete",
-  "started": "2026-12-28T05:15:53.518+00:00",
-  "ended": "2026-12-28T05:15:53.903+00:00",
+  "started": "2026-12-28T05:56:04.189+00:00",
+  "ended": "2026-12-28T05:56:05.441+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "resumed_from": null,
@@ -10083,7 +10186,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051553517-65f68d",
+   "id": "r-20261228-055604189-9e212c",
    "kind": "score",
    "state": "complete",
    "calls": 100,
@@ -10095,11 +10198,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "temperature": 0.7,
@@ -10117,11 +10220,12 @@
     "seed": 1,
     "key": "d9995b09a1ad1b3e6a6fb27e6dd2c84099516eceb216447d76b59589b1028789",
     "expected": 90,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.519+00:00",
+    "wall_ms": 7.1,
+    "at": "2026-12-28T05:56:04.199+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10146,11 +10250,12 @@
     "seed": 1,
     "key": "a8450a333eec9bc326fc09c531402f046970349875f28eef246a7a2b1558cac8",
     "expected": 156,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.525+00:00",
+    "at": "2026-12-28T05:56:04.211+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10175,11 +10280,12 @@
     "seed": 1,
     "key": "38a4e9f545aa288eeea17b86b2b16c26d3c6640edc144e964f8de595b409baa9",
     "expected": 78,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.530+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.220+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10204,11 +10310,12 @@
     "seed": 1,
     "key": "9974fd28b009cf92f4bf06477b80297ea7e4a45ae09fb35d9c6cbf1ccaf8961a",
     "expected": 172,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:53.538+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:04.222+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10233,11 +10340,12 @@
     "seed": 1,
     "key": "91cd777a81ac05062d7326b74944870aef12b8c4f298f466acc43738cbb1c71b",
     "expected": 150,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.543+00:00",
+    "at": "2026-12-28T05:56:04.232+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10262,11 +10370,12 @@
     "seed": 1,
     "key": "b2242c6bf847d41c27c751e89434eed9496634e81a9d6abd10af45c0f10ef58a",
     "expected": 110,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.552+00:00",
+    "wall_ms": 4.7,
+    "at": "2026-12-28T05:56:04.237+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10291,11 +10400,12 @@
     "seed": 1,
     "key": "522461c6a25020db52cebf9e92de0132a33b2808b2390ab24da5f808210e0eb1",
     "expected": 52,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.554+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.246+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10320,11 +10430,12 @@
     "seed": 1,
     "key": "daa9fc9e6aebe6bf5c06b883e5bf6649cb6c7a4423b4dbf0348c49f3f80ebec0",
     "expected": 156,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.555+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.250+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10349,11 +10460,12 @@
     "seed": 1,
     "key": "77828ed18c4bd3b31b01c0cf83213d6b2bef6ac7581472e9511adda9df206380",
     "expected": 39,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.557+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.266+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10378,11 +10490,12 @@
     "seed": 1,
     "key": "65be19176d6d923b854bbce462e41affb28c3d14f9108b00c3dff78a1cc587cb",
     "expected": 153,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.558+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.274+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10407,11 +10520,12 @@
     "seed": 1,
     "key": "1a1384cb2fd4e42d9b508f7e3a34480ac09e44c15eae30de0cf7fbeba2ea1068",
     "expected": 74,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.560+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:04.283+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10436,11 +10550,12 @@
     "seed": 1,
     "key": "2e65faadb54fbf125619dce9c56c8f843cb38ac74fd9b25ada7c9485c3cc0ae6",
     "expected": 110,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.561+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.288+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10465,11 +10580,12 @@
     "seed": 1,
     "key": "da66246c2b0f36c89a5640ef5f261d8624a519c1b2c58c0d892ae0b3abfdfc85",
     "expected": 94,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.563+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:04.296+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10494,11 +10610,12 @@
     "seed": 1,
     "key": "1ec17b45159692079771578230e748cad31bfb0ff8797b67550fda9414f94863",
     "expected": 75,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.564+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.298+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10523,11 +10640,12 @@
     "seed": 1,
     "key": "8f08c340ec2158b2dd39a765d66448dbaeff46a6c5f128d942146312b125417a",
     "expected": 13,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.565+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.300+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10552,11 +10670,12 @@
     "seed": 1,
     "key": "45c5ec3da75bd9cc493801a3552d2587aa0e20da284a080bd556954aa6e30fe6",
     "expected": 168,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:53.566+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.376+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10581,11 +10700,12 @@
     "seed": 1,
     "key": "e8545667e2ba992554455cf3c61590ba2b2f4e87a6f0f68cb2fd300472054c9b",
     "expected": 104,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:53.569+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.378+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10610,11 +10730,12 @@
     "seed": 1,
     "key": "290c211aa2fb9ec462e091f244baa0cc41517dbadda22a3104399c6a8bfec2fc",
     "expected": 108,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.570+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:04.386+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10639,11 +10760,12 @@
     "seed": 1,
     "key": "d2014eef6716a3ddff61891f77ccaed2e69773d28bf03f6dede31f0d58005b2e",
     "expected": 54,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.572+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.389+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10668,11 +10790,12 @@
     "seed": 1,
     "key": "1ebba98e9d562da741779ba59027d00eb5eeb8e8f12eb3393f4896e150ac9d35",
     "expected": 148,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.573+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:04.392+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10697,11 +10820,12 @@
     "seed": 1,
     "key": "988a6d8fb82f4892c48a7932076d67870180bef4afd14b569002096df2ec6b2e",
     "expected": 16,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:53.576+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.396+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10726,11 +10850,12 @@
     "seed": 1,
     "key": "3ff9f9361d095342aae74879f8f1f33669402866b084e86e26a45cd4dd6e5a24",
     "expected": 54,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.581+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.403+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10755,11 +10880,12 @@
     "seed": 1,
     "key": "299dbabff3584fbd46eb98aaa63ce60290c3990801024b98ffbae2c919146a54",
     "expected": 102,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.583+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:04.404+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10784,11 +10910,12 @@
     "seed": 1,
     "key": "97bac8aa992c9ae7e3b43cd0c3f551099e3b649759efeccf11ff41dc021b9353",
     "expected": 147,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.585+00:00",
+    "at": "2026-12-28T05:56:04.406+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10813,11 +10940,12 @@
     "seed": 1,
     "key": "4f6fa655bdc6ec5e38def4d6d54e8be71008d06d26922710fadeb20b8530713d",
     "expected": 138,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.587+00:00",
+    "at": "2026-12-28T05:56:04.408+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10842,11 +10970,12 @@
     "seed": 1,
     "key": "f46466a0ce9e04e2085312820825ad5e9b5dc31eb2ebe5eceef8caaa519932d0",
     "expected": 34,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.589+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.411+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10871,11 +11000,12 @@
     "seed": 1,
     "key": "a145f7dc9bdf25da22264e8dac1299c4a0dfb965b1e9c863983b443e0daf3e66",
     "expected": 261,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T05:15:53.590+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:04.415+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10900,11 +11030,12 @@
     "seed": 1,
     "key": "d8abf1d99ea84d8f7f253648eb2d8e5970e1e3710e7c5079c03e97fdca617def",
     "expected": 84,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.592+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.436+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10929,11 +11060,12 @@
     "seed": 1,
     "key": "edd2e68ddc2cb2b1be5b07d28bb414f705ebb10ee94b5ba31d2ae546f72e0240",
     "expected": 63,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.618+00:00",
+    "wall_ms": 1.7,
+    "at": "2026-12-28T05:56:04.443+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10958,11 +11090,12 @@
     "seed": 1,
     "key": "ea568d25888aaca6794efa6114f9bb5b00edd5832196c34fedd4cf86f8970fb5",
     "expected": 120,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.621+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:04.449+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -10987,11 +11120,12 @@
     "seed": 1,
     "key": "d52bf7b81ca7b54f5bcd60e9f46f74c6772b147c883dd51c5fedd2bd25b0ce0c",
     "expected": 15,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.635+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.528+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11016,11 +11150,12 @@
     "seed": 1,
     "key": "caef6b3e42229e360ed7375f774609687915b3437c61f22f13c9813bb9cec790",
     "expected": 108,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.637+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.533+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11045,11 +11180,12 @@
     "seed": 1,
     "key": "a09a1a9e615aefc2ce73c0a857c878f594e66438d643afe29f46810a0f7242a4",
     "expected": 174,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.639+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.536+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11074,11 +11210,12 @@
     "seed": 1,
     "key": "a30b0ada32af72340384a07f58fca7faa2d917e40d2e381d4a94aa190cdd6f25",
     "expected": 228,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:53.643+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:04.543+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11103,11 +11240,12 @@
     "seed": 1,
     "key": "b0a3e1e9104ed86fdb940789dbde8f1aea365e6d7646be17fca70ffe6aac41c5",
     "expected": 36,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.645+00:00",
+    "wall_ms": 6.2,
+    "at": "2026-12-28T05:56:04.550+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11132,11 +11270,12 @@
     "seed": 1,
     "key": "11a02f4670eef5415d7f300da3998e29c2ea67c315e0008f637d1578f42b878d",
     "expected": 60,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.646+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:04.562+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11161,11 +11300,12 @@
     "seed": 1,
     "key": "b2e0bacb6a9a3860e17335ea4480eceb935d5a1af02b5dbce5fdc77f50548759",
     "expected": 93,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.648+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.573+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11190,11 +11330,12 @@
     "seed": 1,
     "key": "a9908eb44cd1ea7a85b6f2b9781904947fa5c58127f791748034350c420c9773",
     "expected": 120,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:53.652+00:00",
+    "wall_ms": 1.7,
+    "at": "2026-12-28T05:56:04.575+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11219,11 +11360,12 @@
     "seed": 1,
     "key": "dee49e18e73dd9a112b192ee76bf9412b524b61935c4729151eefa3644a5771a",
     "expected": 87,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:53.655+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:04.580+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11248,11 +11390,12 @@
     "seed": 1,
     "key": "27ac1a2c6ca053c175d3fd1cc0edb5ea7a480fce8d4087ded59956eac29f5a61",
     "expected": 18,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.660+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.624+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11277,11 +11420,12 @@
     "seed": 1,
     "key": "8174cb7e34bcbe1d1f63dfed1fd09f79a063cd1736459c1536f6ebeccb7e18bc",
     "expected": 118,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:53.661+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.637+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11306,11 +11450,12 @@
     "seed": 1,
     "key": "29965dfa556b34f7513ba98d0c1c8f6c103a8434fb52925c581fab87081c74d2",
     "expected": 212,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.664+00:00",
+    "wall_ms": 3.9,
+    "at": "2026-12-28T05:56:04.649+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11335,11 +11480,12 @@
     "seed": 1,
     "key": "cba5b27e686988cc230a9661542599d39de080a12a32f2fdb972284a6a527ab3",
     "expected": 153,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.668+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.661+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11364,11 +11510,12 @@
     "seed": 1,
     "key": "897160af50738cc1f8f84779113e9c14d06de01f36f49a49e2b984864fe06040",
     "expected": 20,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.671+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.663+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11393,11 +11540,12 @@
     "seed": 1,
     "key": "5aed9ab5f2870f145c4b1fbf8d19b2ada76e27dacfbce677f67ed99733268303",
     "expected": 36,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.675+00:00",
+    "at": "2026-12-28T05:56:04.674+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11422,11 +11570,12 @@
     "seed": 1,
     "key": "bb12a76e9eb372177909cefe76dfe7d5bc8456715c4cac3f7c6f4b88303c1e2f",
     "expected": 106,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.677+00:00",
+    "at": "2026-12-28T05:56:04.677+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11451,11 +11600,12 @@
     "seed": 1,
     "key": "cce649c1942350e273e0034ec2dcb1f971dedf7936f9f590f90279811238076b",
     "expected": 38,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T05:15:53.686+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:04.686+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11480,11 +11630,12 @@
     "seed": 1,
     "key": "1ec07549c081e6126738d1dbbe9a578e9ebfb18ab88e07f94ffc97ff82974466",
     "expected": 165,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.690+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:04.690+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11509,11 +11660,12 @@
     "seed": 1,
     "key": "233174f4f1666b19f6e31c20e25ef9e3edb51a0f3e970027d77347bec841a746",
     "expected": 116,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.692+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:04.705+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11538,11 +11690,12 @@
     "seed": 1,
     "key": "8fb8a02dbafbc0c2500f29e442a8a5492775a43f405e623a565fdb25565f4712",
     "expected": 62,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.696+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:04.986+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11567,11 +11720,12 @@
     "seed": 1,
     "key": "8c4daba018e8a55c5a0032992e39cb2e291d5f830e13909ba2bf3a94cea8fd5a",
     "expected": 86,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.704+00:00",
+    "at": "2026-12-28T05:56:04.988+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11596,11 +11750,12 @@
     "seed": 1,
     "key": "954f4dad5baf2c03f8191a60be290c1fe6609efc18c4b6af0e45bb9567ac8f8f",
     "expected": 19,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:53.715+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:04.990+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11625,11 +11780,12 @@
     "seed": 1,
     "key": "642185001e812ba8c2160e83e5dc79be12bbf3fc61a41fc31a1298f4d3e5ed8b",
     "expected": 66,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.726+00:00",
+    "wall_ms": 1.2,
+    "at": "2026-12-28T05:56:04.994+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11654,11 +11810,12 @@
     "seed": 1,
     "key": "8054ec4057fd20e3962c09407e8d5c314bb6c2e717ceb581bfaeac2df958c697",
     "expected": 154,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.729+00:00",
+    "at": "2026-12-28T05:56:04.997+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11683,11 +11840,12 @@
     "seed": 1,
     "key": "b4f9f32c5e9d6ff6b86098c3e02cb2638c0768e26a4e72b7bc521a1a759d2a51",
     "expected": 16,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.730+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:04.999+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11712,11 +11870,12 @@
     "seed": 1,
     "key": "612f052ab2d6c58acaa32a8d468f18d5e084b9e1df302d79e7f8f148a4c26886",
     "expected": 62,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.732+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:05.003+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11741,11 +11900,12 @@
     "seed": 1,
     "key": "9602205fa0a80c58e536f17269fa6a6b4c1edfda8148da5cd26e703ef9f2f2d1",
     "expected": 47,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.733+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.007+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11770,11 +11930,12 @@
     "seed": 1,
     "key": "809e550ee11a8e814f62836f41123e21d58508f93317a6ceb656616c90e32559",
     "expected": 17,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.738+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.025+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11799,11 +11960,12 @@
     "seed": 1,
     "key": "10edec9d8ed7b8e0aa297b567f9c426b0582063d4abb117ba65948f91f55973f",
     "expected": 39,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.739+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.027+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11828,11 +11990,12 @@
     "seed": 1,
     "key": "0bd07069fe1fe0e5c198597760c5c7d2002b49304d7b60cd78ca31b7c460f1e9",
     "expected": 153,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.745+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.029+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11857,11 +12020,12 @@
     "seed": 1,
     "key": "81150ae62d4d2283aadb439947cabf01212f63262811206e744c3ef9986fd70b",
     "expected": 129,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.747+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:05.032+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11886,11 +12050,12 @@
     "seed": 1,
     "key": "b7cb30e13a395b3cf735a8d2269542458a0f0f6fc0549d98bf2b9414c365f71f",
     "expected": 189,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.748+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:05.037+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11915,11 +12080,12 @@
     "seed": 1,
     "key": "301a4b76430fc683f6b578cfc385a5793ebdf7ad0a7924380540e282f4f97b62",
     "expected": 27,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.751+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.041+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11944,11 +12110,12 @@
     "seed": 1,
     "key": "e1df2510b2d24e9d17884cb61e1388478ace4b2c164c5fa23965531b2c602c05",
     "expected": 108,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.753+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:05.044+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -11973,11 +12140,12 @@
     "seed": 1,
     "key": "b060caf640d935e56b0974252d5e1b5f8a5c6c405fce200d4e3060f99dcb471d",
     "expected": 168,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.754+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.048+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12002,11 +12170,12 @@
     "seed": 1,
     "key": "46707a7a455a830eadec9a461700b9756f92367b10710e9b232f7c208ac3f136",
     "expected": 93,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.9,
-    "at": "2026-12-28T05:15:53.756+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:05.053+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12031,11 +12200,12 @@
     "seed": 1,
     "key": "76286907417228c569abef9f31de4b71e29c9e993b32a27c3b7b2181ef6e113b",
     "expected": 102,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.759+00:00",
+    "wall_ms": 3.0,
+    "at": "2026-12-28T05:56:05.073+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12060,11 +12230,12 @@
     "seed": 1,
     "key": "51cae361ca1ddcb987e8aa272b17b8036a601a5abcd616bc248e1eb968c5f46f",
     "expected": 99,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.763+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.080+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12089,11 +12260,12 @@
     "seed": 1,
     "key": "abd838578df17d7f674830f40202bced976c65b5b2ed42598c9cc56c731caf4c",
     "expected": 210,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.769+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.083+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12118,11 +12290,12 @@
     "seed": 1,
     "key": "b2b7a0fe33ec36e996f1977c041d543676e15e0f40b09e900361559ef19d8620",
     "expected": 138,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.774+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:05.085+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12147,11 +12320,12 @@
     "seed": 1,
     "key": "4c27b48b147c150a3c4761bf760440215e5babe445052229d32dd359ae43b888",
     "expected": 57,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.784+00:00",
+    "at": "2026-12-28T05:56:05.087+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12176,11 +12350,12 @@
     "seed": 1,
     "key": "7f7c7bdc5795b8729c6833444ea2fc8b474ce88e038ed6e4c89574022cf5b581",
     "expected": 24,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.785+00:00",
+    "at": "2026-12-28T05:56:05.090+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12205,11 +12380,12 @@
     "seed": 1,
     "key": "62b88b733934e0205d1a8780bde528440fa4d3da852ed6a92b302a3014a19ec6",
     "expected": 50,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.791+00:00",
+    "at": "2026-12-28T05:56:05.092+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12234,11 +12410,12 @@
     "seed": 1,
     "key": "609826594f171650bbdf5e95db9e332aac582d67f9f030e07e2ed478f3eb4654",
     "expected": 36,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.795+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:05.129+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12263,11 +12440,12 @@
     "seed": 1,
     "key": "e5481a530af4a57076d432c681a24b609c6364513faccecbab5a62911f4d01a6",
     "expected": 255,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.807+00:00",
+    "wall_ms": 6.1,
+    "at": "2026-12-28T05:56:05.132+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12292,11 +12470,12 @@
     "seed": 1,
     "key": "19bcc639f25253c41919f42cfc33b321fdd5e5eccf6e75e85dca144e91f8ddae",
     "expected": 88,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.808+00:00",
+    "wall_ms": 2.9,
+    "at": "2026-12-28T05:56:05.143+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12321,11 +12500,12 @@
     "seed": 1,
     "key": "611a30f43a102c24174ff269764ae617f5a795788d266c31f7e5d2df298876dc",
     "expected": 44,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.810+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.152+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12350,11 +12530,12 @@
     "seed": 1,
     "key": "3258bcd9fd28d34530bea166297f689f0f2e68faef174224f30a9f4879c45e0a",
     "expected": 60,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:53.812+00:00",
+    "wall_ms": 1.5,
+    "at": "2026-12-28T05:56:05.154+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12379,11 +12560,12 @@
     "seed": 1,
     "key": "6e4824fb4a5467de6da0de12aa739612a5d488943e39d06280d662a4e5509ebf",
     "expected": 84,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.815+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:05.169+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12408,11 +12590,12 @@
     "seed": 1,
     "key": "ce6309d0c4e6090843ce3728b453fbd0f988527d965618f07e6631c5b80e3474",
     "expected": 40,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.817+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.210+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12437,11 +12620,12 @@
     "seed": 1,
     "key": "63288e46fb3f0d6712bd8088970b5f4659f10640fadb123e82a023b3ab2d931e",
     "expected": 33,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.818+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:05.232+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12466,11 +12650,12 @@
     "seed": 1,
     "key": "3a2964d76e94109c599e210b3fceaa12d2351412a934b4c8ed42b730da8a3d3b",
     "expected": 17,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.819+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.237+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12495,11 +12680,12 @@
     "seed": 1,
     "key": "dd04a4942e4df51bc30abc6a31803fd3e513ee60f8cf632fd757b1c64049387a",
     "expected": 102,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.822+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:05.243+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12524,11 +12710,12 @@
     "seed": 1,
     "key": "0544858bec45eb63698199c894561563d4ef30a0e20e45e5016ff9a914edc37b",
     "expected": 72,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.823+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:05.259+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12553,11 +12740,12 @@
     "seed": 1,
     "key": "4e2b6d5552ab8f268f8a9ed92fd7a098f30390dfea04407a8bb7b0e51823741c",
     "expected": 78,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.825+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.265+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12582,11 +12770,12 @@
     "seed": 1,
     "key": "240843e7c62d4b7203136a3055a3e763b64627d148346eb9e21762280ce281ed",
     "expected": 78,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.826+00:00",
+    "at": "2026-12-28T05:56:05.266+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12611,11 +12800,12 @@
     "seed": 1,
     "key": "2a6f9a2d4c0c1d2f9bb64380dbb1da60c6c0191bc746f03192eaa01298e0bbed",
     "expected": 36,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.827+00:00",
+    "wall_ms": 2.3,
+    "at": "2026-12-28T05:56:05.276+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12640,11 +12830,12 @@
     "seed": 1,
     "key": "6c71d9ffa8246350a41fd77aef47d110271d1338e4929f7dccfcab4ee2979c4c",
     "expected": 14,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:53.846+00:00",
+    "at": "2026-12-28T05:56:05.326+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12669,11 +12860,12 @@
     "seed": 1,
     "key": "99ffc2d38560dc3a345bc3ad8f8f21e9ba3a016231aac0bb79b1ef211ef567d1",
     "expected": 170,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.847+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.329+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12698,11 +12890,12 @@
     "seed": 1,
     "key": "fba9c65e8cb4929112cd5e1ced7ecb8664330c7c851fd243eb92d2842dcb3161",
     "expected": 114,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.849+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:05.363+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12727,11 +12920,12 @@
     "seed": 1,
     "key": "bdef1c0f5f100411bd0f1097f74c998e77c749b554ddadcb6acb85952fc4b2f7",
     "expected": 134,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.850+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:05.372+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12756,11 +12950,12 @@
     "seed": 1,
     "key": "c2e511504fc6087cb391b3d45e80b2342bf4f872f1b33583ada289f68f3c7b18",
     "expected": 36,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.851+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:05.386+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12785,11 +12980,12 @@
     "seed": 1,
     "key": "a710b7fa7e1e3aeb11cd0858e5f656f4ca935f7b388cdbeedd2b46065f14bb07",
     "expected": 81,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.9,
-    "at": "2026-12-28T05:15:53.853+00:00",
+    "at": "2026-12-28T05:56:05.390+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12814,11 +13010,12 @@
     "seed": 1,
     "key": "0bdaff8f7785c8b66c7c6c3fa100554a7b21dab6d318beb9226dc3a40cd80ec8",
     "expected": 180,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.857+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:05.393+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12843,11 +13040,12 @@
     "seed": 1,
     "key": "f8a3f028dbacfe27464b5e1ea72927575882ab499ffc498fbb5934888fb0301f",
     "expected": 75,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.859+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:05.398+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12872,11 +13070,12 @@
     "seed": 1,
     "key": "8b116b380db86a3d6a87e42a57c4bb6373000fadf99e58fdf485934cbcf01f0c",
     "expected": 27,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.860+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:05.399+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12901,11 +13100,12 @@
     "seed": 1,
     "key": "e1c0c4964a4d30b584eb7e4bdf71e1d94d40bb4297cd295533d3a249f94a7dc4",
     "expected": 39,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.861+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:05.412+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12930,11 +13130,12 @@
     "seed": 1,
     "key": "5ae679a7e0d8f522d32a3a7e733f08fbd8b10118563a6e3ff2b2799723b85184",
     "expected": 16,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.863+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.427+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12959,11 +13160,12 @@
     "seed": 1,
     "key": "0e2c2bb0b88b53740919c401b8abce2e1f5819c7d194ede81c8ed55c252c40c0",
     "expected": 92,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:53.864+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:05.430+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -12988,11 +13190,12 @@
     "seed": 1,
     "key": "5d6c2450ea043bc17447fcb4e32316b7f44f259f1829c66c078903e5d9c9c761",
     "expected": 120,
+    "part": "held-out",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:53.865+00:00",
+    "at": "2026-12-28T05:56:05.433+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13055,7 +13258,7 @@
   "kind": "judge",
   "spec": {
    "kind": "judge",
-   "source_run": "r-20261228-051552866-0f3791",
+   "source_run": "r-20261228-055602249-dd7944",
    "model": "qwen3:1.7b",
    "prompts": [
     "with-reference",
@@ -13403,12 +13606,12 @@
  },
  "judge_run": {
   "v": 1,
-  "id": "r-20261228-051554119-bba8d4",
+  "id": "r-20261228-055606050-841698",
   "kind": "judge",
   "set_id": "garden",
   "spec": {
    "kind": "judge",
-   "source_run": "r-20261228-051552866-0f3791",
+   "source_run": "r-20261228-055602249-dd7944",
    "model": "qwen3:1.7b",
    "prompts": [
     "with-reference",
@@ -13455,14 +13658,14 @@
    "t003"
   ],
   "state": "complete",
-  "started": "2026-12-28T05:15:54.119+00:00",
-  "ended": "2026-12-28T05:15:54.353+00:00",
+  "started": "2026-12-28T05:56:06.050+00:00",
+  "ended": "2026-12-28T05:56:06.935+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "resumed_from": null,
@@ -13476,7 +13679,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051554119-bba8d4",
+   "id": "r-20261228-055606050-841698",
    "kind": "judge",
    "state": "complete",
    "calls": 72,
@@ -13488,11 +13691,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "temperature": 0.7,
@@ -13516,8 +13719,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.120+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.057+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13549,8 +13752,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T05:15:54.127+00:00",
+    "wall_ms": 3.0,
+    "at": "2026-12-28T05:56:06.075+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13582,8 +13785,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.130+00:00",
+    "wall_ms": 1.0,
+    "at": "2026-12-28T05:56:06.082+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13615,8 +13818,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.134+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.090+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13648,8 +13851,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.139+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:06.091+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13682,7 +13885,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.146+00:00",
+    "at": "2026-12-28T05:56:06.094+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13714,8 +13917,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.1,
-    "at": "2026-12-28T05:15:54.152+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.103+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13747,8 +13950,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.160+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.110+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13780,8 +13983,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.170+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:06.111+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13813,8 +14016,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.172+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:06.118+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13846,8 +14049,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.176+00:00",
+    "wall_ms": 2.5,
+    "at": "2026-12-28T05:56:06.125+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13879,8 +14082,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.178+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:06.129+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13912,8 +14115,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.179+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.153+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13945,8 +14148,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.181+00:00",
+    "wall_ms": 10.9,
+    "at": "2026-12-28T05:56:06.159+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -13978,8 +14181,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.182+00:00",
+    "wall_ms": 4.8,
+    "at": "2026-12-28T05:56:06.174+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14011,8 +14214,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.183+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.186+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14044,8 +14247,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T05:15:54.192+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:06.194+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14078,7 +14281,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.196+00:00",
+    "at": "2026-12-28T05:56:06.202+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14110,8 +14313,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.198+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.231+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14143,8 +14346,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.199+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.243+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14176,8 +14379,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.201+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:06.249+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14209,8 +14412,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.202+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.259+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14243,7 +14446,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.203+00:00",
+    "at": "2026-12-28T05:56:06.260+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14275,8 +14478,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.204+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:06.262+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14308,8 +14511,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.206+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.283+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14341,8 +14544,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.8,
-    "at": "2026-12-28T05:15:54.207+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.299+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14374,8 +14577,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 2.1,
-    "at": "2026-12-28T05:15:54.217+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.308+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14407,8 +14610,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.230+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:06.310+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14440,8 +14643,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.242+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.315+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14473,8 +14676,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.247+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:06.323+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14510,7 +14713,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.250+00:00",
+    "at": "2026-12-28T05:56:06.335+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14546,8 +14749,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.252+00:00",
+    "wall_ms": 7.3,
+    "at": "2026-12-28T05:56:06.336+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14583,8 +14786,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.253+00:00",
+    "wall_ms": 0.9,
+    "at": "2026-12-28T05:56:06.348+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14620,8 +14823,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.255+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.351+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14657,8 +14860,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.256+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.368+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14694,8 +14897,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.257+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:06.393+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14728,8 +14931,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.259+00:00",
+    "wall_ms": 4.0,
+    "at": "2026-12-28T05:56:06.425+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14761,8 +14964,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.260+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.439+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14794,8 +14997,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.262+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.457+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14827,8 +15030,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.263+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.561+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14860,8 +15063,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.264+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.563+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14893,8 +15096,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.266+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:06.565+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14926,8 +15129,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.267+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.568+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14959,8 +15162,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.268+00:00",
+    "wall_ms": 1.2,
+    "at": "2026-12-28T05:56:06.573+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -14992,8 +15195,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.269+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.581+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15025,8 +15228,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.271+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:06.583+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15059,7 +15262,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.273+00:00",
+    "at": "2026-12-28T05:56:06.593+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15091,8 +15294,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.276+00:00",
+    "wall_ms": 4.9,
+    "at": "2026-12-28T05:56:06.595+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15125,7 +15328,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.286+00:00",
+    "at": "2026-12-28T05:56:06.615+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15157,8 +15360,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.291+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.637+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15190,8 +15393,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.292+00:00",
+    "wall_ms": 3.5,
+    "at": "2026-12-28T05:56:06.642+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15223,8 +15426,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.294+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.651+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15256,8 +15459,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.296+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.676+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15289,8 +15492,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.298+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.681+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15322,8 +15525,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.299+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.702+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15355,8 +15558,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.301+00:00",
+    "wall_ms": 1.6,
+    "at": "2026-12-28T05:56:06.704+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15389,7 +15592,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.303+00:00",
+    "at": "2026-12-28T05:56:06.711+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15421,8 +15624,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.304+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:06.729+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15454,8 +15657,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.306+00:00",
+    "wall_ms": 11.9,
+    "at": "2026-12-28T05:56:06.738+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15487,8 +15690,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.309+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.757+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15520,8 +15723,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.311+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.759+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15553,8 +15756,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.312+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.762+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15586,8 +15789,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.314+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:06.769+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15619,8 +15822,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.2,
-    "at": "2026-12-28T05:15:54.315+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:06.812+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15652,8 +15855,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T05:15:54.319+00:00",
+    "wall_ms": 4.3,
+    "at": "2026-12-28T05:56:06.826+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15685,8 +15888,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:54.325+00:00",
+    "wall_ms": 9.5,
+    "at": "2026-12-28T05:56:06.835+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15721,8 +15924,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.329+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.858+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15758,8 +15961,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.5,
-    "at": "2026-12-28T05:15:54.334+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.868+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15796,7 +15999,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.337+00:00",
+    "at": "2026-12-28T05:56:06.871+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15832,8 +16035,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.338+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.875+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15869,8 +16072,8 @@
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.345+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:06.881+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15907,7 +16110,7 @@
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.351+00:00",
+    "at": "2026-12-28T05:56:06.904+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -15928,7 +16131,7 @@
  },
  "judge_report": {
   "run": {
-   "id": "r-20261228-051554119-bba8d4",
+   "id": "r-20261228-055606050-841698",
    "kind": "judge",
    "state": "complete",
    "calls": 72,
@@ -15940,11 +16143,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "temperature": 0.7,
@@ -16327,7 +16530,7 @@
  },
  "stop": {
   "v": 1,
-  "id": "r-20261228-051554468-c3a0c8",
+  "id": "r-20261228-055607249-7b8bc0",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -16365,10 +16568,10 @@
    "t004"
   ],
   "state": "stopping",
-  "started": "2026-12-28T05:15:54.468+00:00",
+  "started": "2026-12-28T05:56:07.249+00:00",
   "ended": null,
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "load_end": null,
@@ -16385,7 +16588,7 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "r-20261228-051554468-c3a0c8",
+  "id": "r-20261228-055607249-7b8bc0",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -16423,14 +16626,14 @@
    "t004"
   ],
   "state": "stopped",
-  "started": "2026-12-28T05:15:54.468+00:00",
-  "ended": "2026-12-28T05:15:54.513+00:00",
+  "started": "2026-12-28T05:56:07.249+00:00",
+  "ended": "2026-12-28T05:56:07.284+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "resumed_from": null,
@@ -16444,7 +16647,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051554468-c3a0c8",
+   "id": "r-20261228-055607249-7b8bc0",
    "kind": "score",
    "state": "stopped",
    "calls": 12,
@@ -16456,11 +16659,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "temperature": 0.7,
@@ -16478,11 +16681,12 @@
     "seed": 3,
     "key": "50f5355a89ee4495b5f537a685ff0139e94e2e60862a151ac826aabd0635af86",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.471+00:00",
+    "at": "2026-12-28T05:56:07.250+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16513,11 +16717,12 @@
     "seed": 3,
     "key": "7e5a504a6367ff4c446c587a977ed3d262e992667d6f209608ba69030b701ce5",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.477+00:00",
+    "at": "2026-12-28T05:56:07.254+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16548,11 +16753,12 @@
     "seed": 3,
     "key": "6218e45080a7bb8be9d3183c0607163170bc70eed6be0e166e28e85844d95a5c",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 30.6,
-    "at": "2026-12-28T05:15:54.480+00:00",
+    "wall_ms": 25.1,
+    "at": "2026-12-28T05:56:07.257+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16577,7 +16783,7 @@
  },
  "run_resumed": {
   "v": 1,
-  "id": "r-20261228-051554607-079380",
+  "id": "r-20261228-055607320-b5db7e",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -16615,17 +16821,17 @@
    "t004"
   ],
   "state": "complete",
-  "started": "2026-12-28T05:15:54.607+00:00",
-  "ended": "2026-12-28T05:15:54.706+00:00",
+  "started": "2026-12-28T05:56:07.320+00:00",
+  "ended": "2026-12-28T05:56:07.360+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 71.36,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 69.41,
    "cores": 12
   },
-  "resumed_from": "r-20261228-051554468-c3a0c8",
+  "resumed_from": "r-20261228-055607249-7b8bc0",
   "error": null,
   "progress": {
    "calls": 12,
@@ -16636,7 +16842,7 @@
    "not_ok": 0
   },
   "summary": {
-   "id": "r-20261228-051554607-079380",
+   "id": "r-20261228-055607320-b5db7e",
    "kind": "score",
    "state": "complete",
    "calls": 12,
@@ -16648,11 +16854,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 71.36,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 69.41,
     "cores": 12
    },
    "temperature": 0.7,
@@ -16670,11 +16876,12 @@
     "seed": 3,
     "key": "50f5355a89ee4495b5f537a685ff0139e94e2e60862a151ac826aabd0635af86",
     "expected": 30,
+    "part": "tuning",
     "source": "store",
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T05:15:54.621+00:00",
+    "at": "2026-12-28T05:56:07.323+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16705,11 +16912,12 @@
     "seed": 3,
     "key": "7e5a504a6367ff4c446c587a977ed3d262e992667d6f209608ba69030b701ce5",
     "expected": 30,
+    "part": "tuning",
     "source": "store",
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T05:15:54.623+00:00",
+    "at": "2026-12-28T05:56:07.324+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16740,11 +16948,12 @@
     "seed": 3,
     "key": "6218e45080a7bb8be9d3183c0607163170bc70eed6be0e166e28e85844d95a5c",
     "expected": 183,
+    "part": "tuning",
     "source": "store",
     "ended": "ok",
     "status": null,
     "wall_ms": null,
-    "at": "2026-12-28T05:15:54.625+00:00",
+    "at": "2026-12-28T05:56:07.326+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16775,11 +16984,12 @@
     "seed": 3,
     "key": "425559e519935d3e9354700c01ad580556ce3352c428b33d5c95056d9159b5ab",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.1,
-    "at": "2026-12-28T05:15:54.630+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:07.329+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16810,11 +17020,12 @@
     "seed": 3,
     "key": "857d4496e0a3ed9ee3f9e30e7891ddc6e92df3d898444f07cf7a5802b1bd0ba8",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.645+00:00",
+    "wall_ms": 0.7,
+    "at": "2026-12-28T05:56:07.332+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16845,11 +17056,12 @@
     "seed": 3,
     "key": "a06cd86467e47f59900812532007dd3a2c282ea354d87a703910210c798725a2",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.654+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:07.335+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16880,11 +17092,12 @@
     "seed": 3,
     "key": "7462a7694cfbb93c48a9436ebc925687e3b4963896e7733cb7594fcf20b5dd22",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.6,
-    "at": "2026-12-28T05:15:54.659+00:00",
+    "wall_ms": 0.8,
+    "at": "2026-12-28T05:56:07.338+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16915,11 +17128,12 @@
     "seed": 3,
     "key": "61fc8c7685ee80cb38831de0636e9e93d1cabb4c33451c34c968d96430c45c5d",
     "expected": 8,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.669+00:00",
+    "wall_ms": 1.0,
+    "at": "2026-12-28T05:56:07.342+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16950,11 +17164,12 @@
     "seed": 3,
     "key": "b7f780678a6d3199de1212f9d6a40514d13a1ce3889dd16ce4a61e72832e4a79",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.673+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:07.347+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -16985,11 +17200,12 @@
     "seed": 3,
     "key": "c9af81c4b71502b1803119f3625e7efa0f4aac9462a072249b9d0b54b9c9a06f",
     "expected": 132,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
     "wall_ms": 0.4,
-    "at": "2026-12-28T05:15:54.685+00:00",
+    "at": "2026-12-28T05:56:07.351+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17020,11 +17236,12 @@
     "seed": 3,
     "key": "bbafb2ce2ef35154e564feffbe58ab08075820287361a0fc1e01dcdeff87f385",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.692+00:00",
+    "wall_ms": 0.5,
+    "at": "2026-12-28T05:56:07.354+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17055,11 +17272,12 @@
     "seed": 3,
     "key": "2d37f2b6c23de4bcca9a9e9dcc9f7a787cc6600610f188290270bc079c28dda1",
     "expected": 126,
+    "part": "tuning",
     "source": "sent",
     "ended": "ok",
     "status": 200,
-    "wall_ms": 1.0,
-    "at": "2026-12-28T05:15:54.699+00:00",
+    "wall_ms": 0.6,
+    "at": "2026-12-28T05:56:07.358+00:00",
     "fields": {
      "done_reason": "stop",
      "prompt_eval_count": 40,
@@ -17084,7 +17302,7 @@
  },
  "run_failed": {
   "v": 1,
-  "id": "r-20261228-051554740-363b29",
+  "id": "r-20261228-055607402-5b39d4",
   "kind": "score",
   "set_id": "garden",
   "spec": {
@@ -17122,14 +17340,14 @@
    "t004"
   ],
   "state": "failed",
-  "started": "2026-12-28T05:15:54.740+00:00",
-  "ended": "2026-12-28T05:15:54.757+00:00",
+  "started": "2026-12-28T05:56:07.402+00:00",
+  "ended": "2026-12-28T05:56:07.425+00:00",
   "load_start": {
-   "load_1m": 52.81,
+   "load_1m": 69.41,
    "cores": 12
   },
   "load_end": {
-   "load_1m": 52.81,
+   "load_1m": 69.41,
    "cores": 12
   },
   "resumed_from": null,
@@ -17146,7 +17364,7 @@
    "not_ok": 3
   },
   "summary": {
-   "id": "r-20261228-051554740-363b29",
+   "id": "r-20261228-055607402-5b39d4",
    "kind": "score",
    "state": "failed",
    "calls": 12,
@@ -17183,11 +17401,11 @@
    "cut_off": 0,
    "other_ollama_work": 0,
    "load_start": {
-    "load_1m": 52.81,
+    "load_1m": 69.41,
     "cores": 12
    },
    "load_end": {
-    "load_1m": 52.81,
+    "load_1m": 69.41,
     "cores": 12
    },
    "temperature": 0.7,
@@ -17208,11 +17426,12 @@
     "seed": 4,
     "key": "2a846168e4f58057c659512e56660e1d17e7bbe7fad25f6baad0afab15d82b3d",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 0.7,
-    "at": "2026-12-28T05:15:54.744+00:00",
+    "wall_ms": 1.5,
+    "at": "2026-12-28T05:56:07.403+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17229,11 +17448,12 @@
     "seed": 4,
     "key": "175118e237154d9fceb6dd57642411c90ea9b3fb9e171de96cca9743e1145fcc",
     "expected": 30,
+    "part": "tuning",
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 0.3,
-    "at": "2026-12-28T05:15:54.752+00:00",
+    "wall_ms": 0.4,
+    "at": "2026-12-28T05:56:07.417+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17250,11 +17470,12 @@
     "seed": 4,
     "key": "863d00bf456a9ceffa31f4a34e378619b17061356ff5a720cb6b2bb5dcbf00a7",
     "expected": 183,
+    "part": "tuning",
     "source": "sent",
     "ended": "server_error",
     "status": 500,
-    "wall_ms": 1.3,
-    "at": "2026-12-28T05:15:54.754+00:00",
+    "wall_ms": 0.3,
+    "at": "2026-12-28T05:56:07.425+00:00",
     "fields": null,
     "reply_sha256": null,
     "cut_off": false,
@@ -17268,7 +17489,7 @@
    {
     "id": "garden",
     "name": "Garden watering",
-    "created": "2026-12-28T05:15:52+00:00",
+    "created": "2026-12-28T05:56:01+00:00",
     "cases": 140,
     "tuning": 40,
     "held_out": 100,
@@ -17285,7 +17506,7 @@
   "runs": [
    {
     "v": 1,
-    "id": "r-20261228-051554740-363b29",
+    "id": "r-20261228-055607402-5b39d4",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17323,14 +17544,14 @@
      "t004"
     ],
     "state": "failed",
-    "started": "2026-12-28T05:15:54.740+00:00",
-    "ended": "2026-12-28T05:15:54.757+00:00",
+    "started": "2026-12-28T05:56:07.402+00:00",
+    "ended": "2026-12-28T05:56:07.425+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 69.41,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 69.41,
      "cores": 12
     },
     "resumed_from": null,
@@ -17349,7 +17570,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-051554607-079380",
+    "id": "r-20261228-055607320-b5db7e",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17387,17 +17608,17 @@
      "t004"
     ],
     "state": "complete",
-    "started": "2026-12-28T05:15:54.607+00:00",
-    "ended": "2026-12-28T05:15:54.706+00:00",
+    "started": "2026-12-28T05:56:07.320+00:00",
+    "ended": "2026-12-28T05:56:07.360+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 69.41,
      "cores": 12
     },
-    "resumed_from": "r-20261228-051554468-c3a0c8",
+    "resumed_from": "r-20261228-055607249-7b8bc0",
     "error": null,
     "progress": {
      "calls": 12,
@@ -17410,7 +17631,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-051554468-c3a0c8",
+    "id": "r-20261228-055607249-7b8bc0",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17448,14 +17669,14 @@
      "t004"
     ],
     "state": "stopped",
-    "started": "2026-12-28T05:15:54.468+00:00",
-    "ended": "2026-12-28T05:15:54.513+00:00",
+    "started": "2026-12-28T05:56:07.249+00:00",
+    "ended": "2026-12-28T05:56:07.284+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "resumed_from": null,
@@ -17471,12 +17692,12 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-051554119-bba8d4",
+    "id": "r-20261228-055606050-841698",
     "kind": "judge",
     "set_id": "garden",
     "spec": {
      "kind": "judge",
-     "source_run": "r-20261228-051552866-0f3791",
+     "source_run": "r-20261228-055602249-dd7944",
      "model": "qwen3:1.7b",
      "prompts": [
       "with-reference",
@@ -17523,14 +17744,14 @@
      "t003"
     ],
     "state": "complete",
-    "started": "2026-12-28T05:15:54.119+00:00",
-    "ended": "2026-12-28T05:15:54.353+00:00",
+    "started": "2026-12-28T05:56:06.050+00:00",
+    "ended": "2026-12-28T05:56:06.935+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "resumed_from": null,
@@ -17546,7 +17767,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-051553517-65f68d",
+    "id": "r-20261228-055604189-9e212c",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17676,14 +17897,14 @@
      "h050"
     ],
     "state": "complete",
-    "started": "2026-12-28T05:15:53.518+00:00",
-    "ended": "2026-12-28T05:15:53.903+00:00",
+    "started": "2026-12-28T05:56:04.189+00:00",
+    "ended": "2026-12-28T05:56:05.441+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "resumed_from": null,
@@ -17699,7 +17920,7 @@
    },
    {
     "v": 1,
-    "id": "r-20261228-051552866-0f3791",
+    "id": "r-20261228-055602249-dd7944",
     "kind": "score",
     "set_id": "garden",
     "spec": {
@@ -17744,14 +17965,14 @@
      "t007"
     ],
     "state": "complete",
-    "started": "2026-12-28T05:15:52.866+00:00",
-    "ended": "2026-12-28T05:15:53.160+00:00",
+    "started": "2026-12-28T05:56:02.249+00:00",
+    "ended": "2026-12-28T05:56:03.064+00:00",
     "load_start": {
-     "load_1m": 52.81,
+     "load_1m": 73.39,
      "cores": 12
     },
     "load_end": {
-     "load_1m": 52.81,
+     "load_1m": 71.36,
      "cores": 12
     },
     "resumed_from": null,
@@ -17769,7 +17990,7 @@
   "running": null,
   "store": {
    "replies": 232,
-   "bytes": 136813,
+   "bytes": 136816,
    "max_replies": 20000,
    "max_bytes": 209715200
   },
@@ -17859,7 +18080,7 @@
   "v": 1,
   "id": "garden",
   "name": "Garden watering",
-  "created": "2026-12-28T05:15:52+00:00",
+  "created": "2026-12-28T05:56:01+00:00",
   "cases": [
    {
     "id": "t001",
@@ -19162,20 +19383,20 @@
  "storage": [
   {
    "id": "set.garden",
-   "name": "Evaluation set Garden watering (garden), with its held-out look count",
-   "bytes": 363395,
+   "name": "Evaluation set Garden watering (garden), with its count of looks at the held-out cases (a set made again from the same cases starts that count at 0)",
+   "bytes": 366257,
    "used_by": []
   },
   {
    "id": "replies.garden",
    "name": "Saved replies of set garden's runs that no other set's run names",
-   "bytes": 136813,
+   "bytes": 136816,
    "used_by": []
   },
   {
    "id": "replies",
    "name": "Every saved evaluation reply (232 kept), from every set's runs",
-   "bytes": 136813,
+   "bytes": 136816,
    "used_by": []
   }
  ],
@@ -19325,7 +19546,7 @@
     "name": "Saved evaluation reply 0c9b4f6eb3f2",
     "path": "evaluation/replies/0c/0c9b4f6eb3f2b73e261b60de827514e0fea8fba48b0f5800e4afb4f98f60a14c.json",
     "files": 1,
-    "bytes": 609,
+    "bytes": 610,
     "used_by": []
    },
    {
@@ -19523,7 +19744,7 @@
     "name": "Saved evaluation reply 2255ead5aa78",
     "path": "evaluation/replies/22/2255ead5aa78823c831b680f6060bcf0e575c58629e087fd8a9c1baffd63732c.json",
     "files": 1,
-    "bytes": 595,
+    "bytes": 594,
     "used_by": []
    },
    {
@@ -20144,7 +20365,7 @@
     "name": "Saved evaluation reply 78deaab13c30",
     "path": "evaluation/replies/78/78deaab13c30c1fde3c6f1192599358f1236c71cce3b54d06f7ff749cdcae6d7.json",
     "files": 1,
-    "bytes": 575,
+    "bytes": 576,
     "used_by": []
    },
    {
@@ -20531,7 +20752,7 @@
     "name": "Saved evaluation reply a065f0fb653d",
     "path": "evaluation/replies/a0/a065f0fb653d354b046c1328d0290407bd9611d34b3568451eacd8e18e25e247.json",
     "files": 1,
-    "bytes": 575,
+    "bytes": 576,
     "used_by": []
    },
    {
@@ -20585,7 +20806,7 @@
     "name": "Saved evaluation reply a5cc200f9f01",
     "path": "evaluation/replies/a5/a5cc200f9f014f8f62508e425a484e31c57ea95c0f8647391bf5e8dec4381dd5.json",
     "files": 1,
-    "bytes": 594,
+    "bytes": 595,
     "used_by": []
    },
    {
@@ -21274,12 +21495,1084 @@
    }
   ],
   "files": 232,
-  "bytes": 136813,
+  "bytes": 136816,
   "elsewhere": [],
   "used_by": [],
   "working": null,
   "blocked": false,
-  "token": "1798434955.e29de8c1ebeefeb4f74783b6e06899ae97e8faf2a18b847c1829ed7c5766ed7f",
+  "token": "1798437368.d6cfa8837001c86fdc2ac4f5129fbd72fbe73b0d81ddd66dc14af31764843dd5",
   "expires_in": 600
+ },
+ "plan_no_digest": {
+  "kind": "score",
+  "spec": {
+   "kind": "score",
+   "models": [
+    "qwen3:0.6b"
+   ],
+   "prompts": [
+    "template",
+    "steps"
+   ],
+   "seeds": [
+    1,
+    2
+   ],
+   "temperature": 0.7,
+   "cases": "tuning",
+   "first": 12
+  },
+  "calls": 48,
+  "saved": 0,
+  "to_send": 0,
+  "estimate": {
+   "seconds": null,
+   "known": false,
+   "models": {}
+  },
+  "max_calls": 2000,
+  "refusals": [
+   {
+    "field": "models[0]",
+    "message": "Ollama listed qwen3:0.6b without a digest, so the lab cannot tell this model from another pulled later under the same name, and that one would be answered from this one's saved replies; pull the model again or choose another"
+   }
+  ],
+  "first_calls": []
+ },
+ "plan_held_out_settings": {
+  "kind": "score",
+  "spec": {
+   "kind": "score",
+   "models": [
+    "qwen3:0.6b"
+   ],
+   "prompts": [
+    "template",
+    "steps"
+   ],
+   "seeds": [
+    1
+   ],
+   "temperature": 0.7,
+   "num_predict": 256,
+   "cases": "held-out",
+   "first": null,
+   "digests": {
+    "qwen3:0.6b": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  "calls": 200,
+  "saved": 0,
+  "to_send": 0,
+  "estimate": {
+   "seconds": 0.1,
+   "known": true,
+   "models": {
+    "qwen3:0.6b": {
+     "median_ms": 0.55,
+     "calls": 20,
+     "to_send": 100
+    }
+   }
+  },
+  "max_calls": 2000,
+  "refusals": [
+   {
+    "field": "cases",
+    "message": "the held-out cases are checked with one prompt and one model only, the ones chosen on the tuning cases; scoring several settings on them would let a choice be made on them, and they would then be tuning cases"
+   }
+  ],
+  "first_calls": []
+ },
+ "part_scored": {
+  "status": 422,
+  "body": {
+   "error": {
+    "code": "evaluation_part_scored",
+    "message": "Case h001 has been scored, so it keeps its part: a held-out case moved to the tuning cases would show its outcome without a look being counted, and a tuning case moved to the held-out cases has an outcome already seen.",
+    "hint": "Leave the part as it is, or add a new case with another question to the other part."
+   }
+  }
+ },
+ "plan_from_held_out": {
+  "kind": "score",
+  "spec": {
+   "kind": "score",
+   "models": [
+    "qwen3:0.6b"
+   ],
+   "prompts": [
+    "steps"
+   ],
+   "seeds": [
+    1
+   ],
+   "temperature": 0.7,
+   "num_predict": 256,
+   "cases": [
+    "t900"
+   ],
+   "first": null,
+   "digests": {
+    "qwen3:0.6b": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  "calls": 1,
+  "saved": 0,
+  "to_send": 0,
+  "estimate": {
+   "seconds": 0.0,
+   "known": true,
+   "models": {
+    "qwen3:0.6b": {
+     "median_ms": 0.55,
+     "calls": 20,
+     "to_send": 0
+    }
+   }
+  },
+  "max_calls": 2000,
+  "refusals": [
+   {
+    "field": "cases",
+    "message": "tuning case t900 asks what a held-out case asked, with the same setting, so the call is the one made for that held-out case (the saved replies answer it with the held-out reply, and a seeded call sent again is likely to repeat it): scoring it here would show a held-out outcome that the look counter does not see. Change the question, or leave the case out"
+   }
+  ],
+  "first_calls": []
+ },
+ "report_stale": {
+  "set_id": "garden",
+  "held_out_looks": 1,
+  "scorer": "tolerant",
+  "text_scorer": "exact-text",
+  "runs": [
+   {
+    "id": "r-20261228-055602249-dd7944",
+    "kind": "score",
+    "state": "complete",
+    "calls": 48,
+    "held": 48,
+    "scored": 48,
+    "from_store": 0,
+    "sent": 48,
+    "not_ok": [],
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "load_start": {
+     "load_1m": 73.39,
+     "cores": 12
+    },
+    "load_end": {
+     "load_1m": 71.36,
+     "cores": 12
+    },
+    "temperature": 0.7,
+    "error": null,
+    "stale": 4
+   }
+  ],
+  "finished": {
+   "cases": 11,
+   "planned": 12
+  },
+  "settings": [
+   {
+    "id": "qwen3:0.6b|steps|0.7|dddddddddddd",
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "prompt": "steps",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "seeds": [
+     1,
+     2
+    ],
+    "first_seed": 1,
+    "calls": 22,
+    "scored": 22,
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "scorers": {
+     "strict": {
+      "right": 14,
+      "wrong-answer": 8,
+      "no-answer": 0
+     },
+     "tolerant": {
+      "right": 14,
+      "wrong-answer": 8,
+      "no-answer": 0
+     },
+     "anywhere": {
+      "right": 14,
+      "wrong-answer": 8,
+      "no-answer": 0
+     },
+     "exact-text": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 0
+     }
+    },
+    "disagreements": [],
+    "rate": {
+     "k": 11,
+     "n": 11,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.7411670330319684,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "parts": {
+     "tuning": {
+      "k": 11,
+      "n": 11,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": 0.7411670330319684,
+      "high": 1.0,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "variance": {
+     "seeds": 2,
+     "cases": 11,
+     "always": 3,
+     "sometimes": 8,
+     "never": 0,
+     "rate": 0.6363636363636364,
+     "between": 0.04958677685950413,
+     "within": 0.18181818181818182,
+     "run_to_run": 0.36363636363636365,
+     "case_to_case": 0.0,
+     "se_now": 0.128564869306645,
+     "se_unlimited_seeds": 0.0,
+     "se_twice_cases": 0.09090909090909091,
+     "shown": true,
+     "reason": null
+    },
+    "repeats": {
+     "cases": 11,
+     "identical": 3
+    },
+    "width": [
+     {
+      "cases": 5,
+      "width": 0.43448246478317487
+     },
+     {
+      "cases": 10,
+      "width": 0.27753279986288926
+     },
+     {
+      "cases": 20,
+      "width": 0.16112515805281935
+     },
+     {
+      "cases": 40,
+      "width": 0.08762160119728646
+     },
+     {
+      "cases": 100,
+      "width": 0.03699349820698572
+     },
+     {
+      "cases": 200,
+      "width": 0.018845326377266547
+     },
+     {
+      "cases": 400,
+      "width": 0.009512294334296567
+     }
+    ],
+    "leak": null
+   },
+   {
+    "id": "qwen3:0.6b|template|0.7|dddddddddddd",
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "prompt": "template",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "seeds": [
+     1,
+     2
+    ],
+    "first_seed": 1,
+    "calls": 22,
+    "scored": 22,
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "scorers": {
+     "strict": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 22
+     },
+     "tolerant": {
+      "right": 22,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "anywhere": {
+      "right": 22,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "exact-text": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 0
+     }
+    },
+    "disagreements": [
+     {
+      "case": "t010",
+      "seed": 1,
+      "key": "f6a2e61a5ead80ac04b7749cb4aa97bcaa0c57dfa9866c2099a2201dd07b0947",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t009",
+      "seed": 1,
+      "key": "68f8f509912902f54d36ebfa64cdecf19ef02ee57ca776506471d69f7b380b94",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t006",
+      "seed": 1,
+      "key": "893d9d1f4e7a237aa2664722095675656ed9fd3720b27bad48b2090566896302",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t011",
+      "seed": 1,
+      "key": "dec95a28a8170ae032a086339b0afd6f349da45640e33634017d76f75901f543",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t003",
+      "seed": 1,
+      "key": "147899b6fd8a788bb679f494c4c8627a74db3e24efb4b03d2ebaccaca15b3d5c",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t004",
+      "seed": 1,
+      "key": "424df67adb63122eeb662a3a36a6d01c28a690154d118119dafbed07ee56cec4",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t008",
+      "seed": 1,
+      "key": "5881c082178fa3677ae83c3ac78d2b6887e314b9e38f7bdbd3c7bcba79350c8b",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t005",
+      "seed": 1,
+      "key": "8c5fe135c5dc9fa2e86a7c24563cb80c2332217057e44aa69b0e8f92b05b809c",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t001",
+      "seed": 1,
+      "key": "c40188661e0ad44ebfbd45e5a73e3dc0950c44692a613329044e400cea47317d",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t012",
+      "seed": 1,
+      "key": "35ab6df2a6c2bf101ca1412de689bf9541b9b4e8318792fbb0160f071c89849a",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t007",
+      "seed": 1,
+      "key": "bcbf0ba410890442e072e5a27a5f0f3b93af75ed75b877530a3c5c72964ed786",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t010",
+      "seed": 2,
+      "key": "adf5a34ec7c8dc68db457ff87169e315fe6d1d8492a7650cbb1e89ccab41a328",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t009",
+      "seed": 2,
+      "key": "428f73df9cb0697b7b61942243d033a1de2367326005f543565e3c0d6c4d2dad",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t006",
+      "seed": 2,
+      "key": "edf5da21c8d727dcec348d9de9e477579d5164b27f71d2a571a2651053202081",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t011",
+      "seed": 2,
+      "key": "96b8215f4931d42e8df593fc31abf7667a64135ab293f7a6ebfdba85cced14f9",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t003",
+      "seed": 2,
+      "key": "11159c586147049dd27659216c9e4163557b64ef10dbee2a418e8c02a93177b3",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t004",
+      "seed": 2,
+      "key": "0c9b4f6eb3f2b73e261b60de827514e0fea8fba48b0f5800e4afb4f98f60a14c",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t008",
+      "seed": 2,
+      "key": "0425b2a49905832e49c6cfd68cd9b38a8ce7e76bcd2b996132af992301d6c2a4",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t005",
+      "seed": 2,
+      "key": "1e78a91bd9ad8d19ec8b3a95cd2accc619d83071de2856aefac28e368ca382b8",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t001",
+      "seed": 2,
+      "key": "cd6ab8565938ea36f696727d3239eb334691afc94802ff6af9575f8e5ea63579",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t012",
+      "seed": 2,
+      "key": "208ea1e66ec8e7e3277379d046896e7610e13a6be4edd3faa02158be5d895d55",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t007",
+      "seed": 2,
+      "key": "088434afcbd88c6ab4a98d3e5c33aa996b84b796ec99d7d20a8ef535f33770f3",
+      "strict": "no-answer",
+      "tolerant": "right"
+     }
+    ],
+    "rate": {
+     "k": 11,
+     "n": 11,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": 0.7411670330319684,
+     "high": 1.0,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "parts": {
+     "tuning": {
+      "k": 11,
+      "n": 11,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": 0.7411670330319684,
+      "high": 1.0,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     }
+    },
+    "variance": {
+     "seeds": 2,
+     "cases": 11,
+     "always": 11,
+     "sometimes": 0,
+     "never": 0,
+     "rate": 1.0,
+     "between": 0.0,
+     "within": 0.0,
+     "run_to_run": 0.0,
+     "case_to_case": 0.0,
+     "se_now": 0.0,
+     "se_unlimited_seeds": 0.0,
+     "se_twice_cases": 0.0,
+     "shown": true,
+     "reason": null
+    },
+    "repeats": {
+     "cases": 11,
+     "identical": 11
+    },
+    "width": [
+     {
+      "cases": 5,
+      "width": 0.43448246478317487
+     },
+     {
+      "cases": 10,
+      "width": 0.27753279986288926
+     },
+     {
+      "cases": 20,
+      "width": 0.16112515805281935
+     },
+     {
+      "cases": 40,
+      "width": 0.08762160119728646
+     },
+     {
+      "cases": 100,
+      "width": 0.03699349820698572
+     },
+     {
+      "cases": 200,
+      "width": 0.018845326377266547
+     },
+     {
+      "cases": 400,
+      "width": 0.009512294334296567
+     }
+    ],
+    "leak": null
+   }
+  ],
+  "pairs": [
+   {
+    "a": "qwen3:0.6b|steps|0.7|dddddddddddd",
+    "b": "qwen3:0.6b|template|0.7|dddddddddddd",
+    "cases": 11,
+    "paired": {
+     "n": 11,
+     "both_right": 11,
+     "only_a": 0,
+     "only_b": 0,
+     "both_wrong": 0,
+     "difference": 0.0,
+     "low": -0.2132159729768735,
+     "high": 0.2132159729768735,
+     "p_exact": 1.0,
+     "shown": true,
+     "verdict": "cannot-tell",
+     "method": "bonett-price"
+    },
+    "unpaired": {
+     "difference": 0.0,
+     "low": -0.2588329669680316,
+     "high": 0.2588329669680316,
+     "shown": true,
+     "reason": null,
+     "excludes_zero": false,
+     "method": "newcombe"
+    }
+   }
+  ],
+  "optimism": [
+   {
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "settings": [
+     "qwen3:0.6b|steps|0.7|dddddddddddd",
+     "qwen3:0.6b|template|0.7|dddddddddddd"
+    ],
+    "prompts": 2,
+    "cases": 11,
+    "mean_rate": 1.0,
+    "optimism": 0.0,
+    "shown": true,
+    "draws": 2000
+   }
+  ]
+ },
+ "report_too_few": {
+  "set_id": "garden",
+  "held_out_looks": 1,
+  "scorer": "tolerant",
+  "text_scorer": "exact-text",
+  "runs": [
+   {
+    "id": "r-20261228-055607249-7b8bc0",
+    "kind": "score",
+    "state": "stopped",
+    "calls": 12,
+    "held": 3,
+    "scored": 3,
+    "from_store": 0,
+    "sent": 3,
+    "not_ok": [],
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "load_start": {
+     "load_1m": 71.36,
+     "cores": 12
+    },
+    "load_end": {
+     "load_1m": 71.36,
+     "cores": 12
+    },
+    "temperature": 0.7,
+    "error": null,
+    "stale": 0
+   }
+  ],
+  "finished": {
+   "cases": 1,
+   "planned": 6
+  },
+  "settings": [
+   {
+    "id": "qwen3:0.6b|steps|0.7|dddddddddddd",
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "prompt": "steps",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "seeds": [
+     3
+    ],
+    "first_seed": 3,
+    "calls": 1,
+    "scored": 1,
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "scorers": {
+     "strict": {
+      "right": 1,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "tolerant": {
+      "right": 1,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "anywhere": {
+      "right": 1,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "exact-text": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 0
+     }
+    },
+    "disagreements": [],
+    "rate": {
+     "k": 1,
+     "n": 1,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": null,
+     "high": null,
+     "shown": false,
+     "reason": "too-few",
+     "method": "wilson"
+    },
+    "parts": {
+     "tuning": {
+      "k": 1,
+      "n": 1,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     }
+    },
+    "variance": {
+     "seeds": 1,
+     "cases": 1,
+     "always": 1,
+     "sometimes": 0,
+     "never": 0,
+     "rate": null,
+     "between": null,
+     "within": null,
+     "run_to_run": null,
+     "case_to_case": null,
+     "se_now": null,
+     "se_unlimited_seeds": null,
+     "se_twice_cases": null,
+     "shown": false,
+     "reason": "one-seed"
+    },
+    "repeats": {
+     "cases": 0,
+     "identical": 0
+    },
+    "width": [
+     {
+      "cases": 5,
+      "width": 0.43448246478317487
+     },
+     {
+      "cases": 10,
+      "width": 0.27753279986288926
+     },
+     {
+      "cases": 20,
+      "width": 0.16112515805281935
+     },
+     {
+      "cases": 40,
+      "width": 0.08762160119728646
+     },
+     {
+      "cases": 100,
+      "width": 0.03699349820698572
+     },
+     {
+      "cases": 200,
+      "width": 0.018845326377266547
+     },
+     {
+      "cases": 400,
+      "width": 0.009512294334296567
+     }
+    ],
+    "leak": null
+   },
+   {
+    "id": "qwen3:0.6b|template|0.7|dddddddddddd",
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "prompt": "template",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "seeds": [
+     3
+    ],
+    "first_seed": 3,
+    "calls": 2,
+    "scored": 2,
+    "cut_off": 0,
+    "other_ollama_work": 0,
+    "scorers": {
+     "strict": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 2
+     },
+     "tolerant": {
+      "right": 2,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "anywhere": {
+      "right": 2,
+      "wrong-answer": 0,
+      "no-answer": 0
+     },
+     "exact-text": {
+      "right": 0,
+      "wrong-answer": 0,
+      "no-answer": 0
+     }
+    },
+    "disagreements": [
+     {
+      "case": "t005",
+      "seed": 3,
+      "key": "50f5355a89ee4495b5f537a685ff0139e94e2e60862a151ac826aabd0635af86",
+      "strict": "no-answer",
+      "tolerant": "right"
+     },
+     {
+      "case": "t003",
+      "seed": 3,
+      "key": "6218e45080a7bb8be9d3183c0607163170bc70eed6be0e166e28e85844d95a5c",
+      "strict": "no-answer",
+      "tolerant": "right"
+     }
+    ],
+    "rate": {
+     "k": 1,
+     "n": 1,
+     "unit": "cases",
+     "rate": 1.0,
+     "low": null,
+     "high": null,
+     "shown": false,
+     "reason": "too-few",
+     "method": "wilson"
+    },
+    "parts": {
+     "tuning": {
+      "k": 2,
+      "n": 2,
+      "unit": "cases",
+      "rate": 1.0,
+      "low": null,
+      "high": null,
+      "shown": false,
+      "reason": "too-few",
+      "method": "wilson"
+     }
+    },
+    "variance": {
+     "seeds": 1,
+     "cases": 1,
+     "always": 1,
+     "sometimes": 0,
+     "never": 0,
+     "rate": null,
+     "between": null,
+     "within": null,
+     "run_to_run": null,
+     "case_to_case": null,
+     "se_now": null,
+     "se_unlimited_seeds": null,
+     "se_twice_cases": null,
+     "shown": false,
+     "reason": "one-seed"
+    },
+    "repeats": {
+     "cases": 0,
+     "identical": 0
+    },
+    "width": [
+     {
+      "cases": 5,
+      "width": 0.43448246478317487
+     },
+     {
+      "cases": 10,
+      "width": 0.27753279986288926
+     },
+     {
+      "cases": 20,
+      "width": 0.16112515805281935
+     },
+     {
+      "cases": 40,
+      "width": 0.08762160119728646
+     },
+     {
+      "cases": 100,
+      "width": 0.03699349820698572
+     },
+     {
+      "cases": 200,
+      "width": 0.018845326377266547
+     },
+     {
+      "cases": 400,
+      "width": 0.009512294334296567
+     }
+    ],
+    "leak": null
+   }
+  ],
+  "pairs": [
+   {
+    "a": "qwen3:0.6b|steps|0.7|dddddddddddd",
+    "b": "qwen3:0.6b|template|0.7|dddddddddddd",
+    "cases": 1,
+    "paired": {
+     "n": 1,
+     "both_right": 1,
+     "only_a": 0,
+     "only_b": 0,
+     "both_wrong": 0,
+     "difference": 0.0,
+     "low": null,
+     "high": null,
+     "p_exact": null,
+     "shown": false,
+     "verdict": "too-few",
+     "method": "bonett-price"
+    },
+    "unpaired": {
+     "difference": 0.0,
+     "low": null,
+     "high": null,
+     "shown": false,
+     "reason": "too-few",
+     "excludes_zero": null,
+     "method": "newcombe"
+    }
+   }
+  ],
+  "optimism": [
+   {
+    "model": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "temperature": 0.7,
+    "num_predict": 256,
+    "settings": [
+     "qwen3:0.6b|steps|0.7|dddddddddddd",
+     "qwen3:0.6b|template|0.7|dddddddddddd"
+    ],
+    "prompts": 2,
+    "cases": 1,
+    "mean_rate": 1.0,
+    "optimism": 0.0,
+    "shown": true,
+    "draws": 2000
+   }
+  ]
+ },
+ "plan_copied_question": {
+  "kind": "score",
+  "spec": {
+   "kind": "score",
+   "models": [
+    "qwen3:0.6b"
+   ],
+   "prompts": [
+    "copied"
+   ],
+   "seeds": [
+    1,
+    2
+   ],
+   "temperature": 0.7,
+   "num_predict": 256,
+   "cases": "tuning",
+   "first": 12,
+   "digests": {
+    "qwen3:0.6b": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  "calls": 24,
+  "saved": 0,
+  "to_send": 0,
+  "estimate": {
+   "seconds": 0.0,
+   "known": true,
+   "models": {
+    "qwen3:0.6b": {
+     "median_ms": 0.55,
+     "calls": 20,
+     "to_send": 24
+    }
+   }
+  },
+  "max_calls": 2000,
+  "refusals": [
+   {
+    "field": "prompts[4].system",
+    "message": "prompt copied's system text holds the question of case t002, so the model is shown that case before it is asked; the report cannot count that apart. Take the question out of the prompt, or make it a worked example of a tuning case, which the report counts apart"
+   }
+  ],
+  "first_calls": []
+ },
+ "run_interrupted": {
+  "v": 1,
+  "id": "r-20261228-000000000-abcdef",
+  "kind": "score",
+  "set_id": "garden",
+  "spec": {
+   "kind": "score",
+   "models": [
+    "qwen3:0.6b"
+   ],
+   "prompts": [
+    "template",
+    "steps"
+   ],
+   "seeds": [
+    3
+   ],
+   "temperature": 0.7,
+   "num_predict": 256,
+   "cases": "tuning",
+   "first": 6,
+   "digests": {
+    "qwen3:0.6b": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  "calls": 12,
+  "saved_at_start": 0,
+  "prompts": {
+   "template": "d056f9d29eed2892bdc12d0a12d52d41e2fa578dffac3ae02c85f42f3d95de34",
+   "steps": "32f4143675ccb252f98fc44b319144d80505a5a114142e991ca3f7f85ac30a94"
+  },
+  "case_ids": [
+   "t005",
+   "t003",
+   "t002",
+   "t001",
+   "t006",
+   "t004"
+  ],
+  "state": "interrupted",
+  "started": "2026-12-28T05:56:07.249+00:00",
+  "ended": null,
+  "load_start": {
+   "load_1m": 71.36,
+   "cores": 12
+  },
+  "load_end": {
+   "load_1m": 71.36,
+   "cores": 12
+  },
+  "resumed_from": null,
+  "error": null,
+  "progress": {
+   "calls": 12,
+   "held": 0,
+   "from_store": 0,
+   "sent": 0,
+   "ok": 0,
+   "not_ok": 0
+  },
+  "summary": {
+   "id": "r-20261228-000000000-abcdef",
+   "kind": "score",
+   "state": "interrupted",
+   "calls": 12,
+   "held": 0,
+   "scored": 0,
+   "from_store": 0,
+   "sent": 0,
+   "not_ok": [],
+   "cut_off": 0,
+   "other_ollama_work": 0,
+   "load_start": {
+    "load_1m": 71.36,
+    "cores": 12
+   },
+   "load_end": {
+    "load_1m": 71.36,
+    "cores": 12
+   },
+   "temperature": 0.7,
+   "error": null,
+   "stale": 0
+  },
+  "lines": []
  }
 }

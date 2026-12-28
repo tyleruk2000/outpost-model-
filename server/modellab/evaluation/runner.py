@@ -102,7 +102,8 @@ def ollama_work(*, agents=None, actors=None, gateway=None, experiments=None, kno
     found = []
     active = agents.active() if agents is not None else None
     if active and active.get("state") in ("running", "stopping"):
-        found.append("an agents run is going")
+        # The agent safety lesson holds the same slot while its experiment runs.
+        found.append("a safety experiment is running" if active.get("kind") == "safety" else "an agents run is going")
     if actors is not None and actors.held() is not None:
         found.append("an agent that sleeps is awake")
     if gateway is not None and gateway.busy():
@@ -177,11 +178,12 @@ class EvaluationLab:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._closed = False  # set by shutdown(): no run starts afterwards
-        self._times: dict[str, tuple[str | None, list[tuple[str, float]]]] = {}  # ended runs' sent-call times
+        # Ended runs' kind, sent-call times and held-out keys (`_facts`), each read from disk once.
+        self._times: dict[str, tuple[str | None, list[tuple[str, float]], frozenset[str]]] = {}
         self._asking = False  # a call being asked again (`again`)
         self._holding = 0  # deletions holding the lesson's records (`holding`)
         self.listed: dict[str, str | None] | None = None  # the models Ollama last listed, with digests
-        self.sets = SetStore(data_dir)
+        self.sets = SetStore(data_dir, scored=self.scored_cases)
         self.recover()
 
     # ---- files ----
@@ -286,36 +288,44 @@ class EvaluationLab:
         with self._lock:
             return dict(self._running) if self._running is not None else None
 
-    def _sent_times(self, run_id: str) -> tuple[str | None, list[tuple[str, float]]]:
-        """A run's kind and its sent `ok` calls' (model, wall ms), in order. An ended run's are
-        kept in memory (its results no longer change), so each is read from disk once."""
+    def _facts(self, run_id: str) -> tuple[str | None, list[tuple[str, float]], frozenset[str]]:
+        """A run's kind, its sent `ok` calls' (model, wall ms) in order, and the keys of its
+        held-out cases' calls (as the line records the case's part when it was planned). An
+        ended run's are kept in memory (its results no longer change), so each is read from
+        disk once."""
         with self._lock:
             kept = self._times.get(run_id)
         if kept is not None:
             return kept
         record = self._read(run_id)
         if record is None:
-            return None, []
-        times = [(line["model"], float(line["wall_ms"])) for line in self.results(run_id)
+            return None, [], frozenset()
+        lines = self.results(run_id)
+        times = [(line["model"], float(line["wall_ms"])) for line in lines
                  if isinstance(line.get("model"), str) and line.get("source") == "sent" and line.get("ended") == "ok"
                  and isinstance(line.get("wall_ms"), (int, float)) and not isinstance(line.get("wall_ms"), bool)]
-        found = (record.get("kind"), times)
+        held = frozenset(line["key"] for line in lines if line.get("kind") == "score"
+                         and line.get("part") == "held-out" and isinstance(line.get("key"), str))
+        found = (record.get("kind"), times, held)
         if record.get("state") in ENDED:
             with self._lock:
                 self._times[run_id] = found
         return found
 
-    def timings(self, model: str, kind: str) -> list[float]:
-        """The wall times in ms of `model`'s last `plans.TIMINGS` sent calls of `kind`, newest first.
-
-        Reads each ended run's results once (`_sent_times`); a run going is read each time."""
-        found: list[float] = []
-        ids = self._ids()
+    def _forget_gone(self, ids: list[str]) -> None:
         with self._lock:
             for gone in set(self._times) - set(ids):
                 del self._times[gone]
+
+    def timings(self, model: str, kind: str) -> list[float]:
+        """The wall times in ms of `model`'s last `plans.TIMINGS` sent calls of `kind`, newest first.
+
+        Reads each ended run's results once (`_facts`); a run going is read each time."""
+        found: list[float] = []
+        ids = self._ids()
+        self._forget_gone(ids)
         for run_id in reversed(ids):
-            run_kind, times = self._sent_times(run_id)
+            run_kind, times, _ = self._facts(run_id)
             if run_kind != kind:
                 continue
             for name, wall_ms in reversed(times):
@@ -325,11 +335,21 @@ class EvaluationLab:
                         return found
         return found
 
+    def held_out_keys(self) -> frozenset[str]:
+        """The keys of every held-out case's scoring call in every run the lab keeps, of any
+        set: a tuning call with one of these keys would be answered with a held-out reply."""
+        ids = self._ids()
+        self._forget_gone(ids)
+        found: set[str] = set()
+        for run_id in ids:
+            found |= self._facts(run_id)[2]
+        return frozenset(found)
+
     def plan(self, case_set: dict, spec: dict, digests: dict[str, str | None]) -> plans.Plan:
         """The plan for `spec`, with the digests last listed. Sends nothing."""
         if isinstance(spec, dict) and spec.get("kind") == "judge":
             return judges.make(case_set, spec, digests, self.replies, self._source(spec), self.timings)
-        return plans.make(case_set, spec, digests, self.replies, self.timings)
+        return plans.make(case_set, spec, digests, self.replies, self.timings, self.held_out_keys())
 
     def _source(self, spec: dict) -> list[dict] | None:
         source = spec.get("source_run")
@@ -480,6 +500,16 @@ class EvaluationLab:
                 found.append((record, self.results(run_id)))
         return found
 
+    def scored_cases(self, set_id: str) -> set[str]:
+        """The cases of a set that a scoring run has a line for, and every case planned by a
+        scoring run of the set still going: a case among these keeps its part."""
+        found: set[str] = set()
+        for record, lines in self.set_runs(set_id):
+            found.update(line["case"] for line in lines if isinstance(line.get("case"), str))
+            if record.get("state") in ("running", "stopping"):
+                found.update(c for c in record.get("case_ids") or [] if isinstance(c, str))
+        return found
+
     def find_call(self, case_set: dict, key: str) -> tuple[dict, dict] | None:
         """The latest scoring line of the set's runs with this key, with its run's record."""
         for record, lines in reversed(self.set_runs(case_set.get("id"))):
@@ -506,7 +536,7 @@ class EvaluationLab:
         cases = {c["id"]: c for c in case_set.get("cases") or []}
         prompts = {p["id"]: p for p in case_set.get("prompts") or []}
         case = cases.get(line.get("case"))
-        if case is not None and case.get("part") == "held-out":
+        if plans.held_out_line(line, cases):
             raise _refused("evaluation_held_out", "A held-out case's call is not asked again here: its reply "
                            "would be a look at the held-out cases that the counter does not see.",
                            "Check the held-out cases with the setting chosen on the tuning cases instead.")

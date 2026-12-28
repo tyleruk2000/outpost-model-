@@ -194,6 +194,58 @@ def test_a_text_case_leaks_when_a_prompt_gives_its_answer_as_an_example(data):
     assert plans.leaks(case_set, {"template"}) == []
 
 
+def test_a_case_copied_into_a_prompts_system_text_is_refused(data):
+    """A few-shot example written into the system text that is a planned case's question
+    (as written, or with other capitals and spacing) is a leak the report cannot see: the
+    plan refuses it, naming the prompt and the case."""
+    case_set = _set()
+    question = case_set["cases"][4]["question"]
+    case_set["prompts"][0]["system"] = (f"Solve the problem.\n\nExample:\n{'  '.join(question.upper().split())}\n"
+                                        "Working: ...\nEnd with a line 'Answer: <number>'.")
+    found = plans.leaks(case_set, {"template"})
+    assert [r.field for r in found] == ["prompts[0].system"]
+    assert "template" in found[0].message and "t005" in found[0].message and "question" in found[0].message
+    assert "prompts[0].system" in _fields(plans.make(case_set, _spec(prompts=["template"]), DIGESTS,
+                                                     ReplyStore(data)))
+    # A case not in the plan does not refuse it.
+    assert plans.leaks(case_set, {"template"}, {"t001"}) == []
+
+
+def test_a_worked_example_of_a_held_out_case_is_refused_and_one_of_a_tuning_case_is_the_lesson(data):
+    """`leaky`'s worked examples copy tuning cases 1 to 3: the report counts them apart
+    (`leak`), which is the lesson. A worked example that is a held-out case's question
+    would put the held-out case in the prompt, so the plan refuses it."""
+    case_set = _set()
+    assert plans.leaks(case_set, {"leaky"}) == []  # tuning cases copied: reported, not refused
+    held = next(c for c in case_set["cases"] if c["part"] == "held-out")
+    leaky = next(p for p in case_set["prompts"] if p["id"] == "leaky")
+    leaky["examples"][0]["question"] = " " + held["question"].lower() + " "
+    found = plans.leaks(case_set, {"leaky"})
+    assert [r.field for r in found] == ["prompts[3].examples[0].question"]
+    assert held["id"] in found[0].message and "held-out" in found[0].message
+    plan = plans.make(case_set, _spec(cases="held-out", seeds=[1], prompts=["leaky"]), DIGESTS, ReplyStore(data))
+    assert "prompts[3].examples[0].question" in _fields(plan)
+
+
+def test_a_tuning_call_answered_by_a_held_out_reply_is_refused(data):
+    """A tuning case that asks what a held-out case asked, with the same setting, has the
+    same key: its saved held-out reply would be scored and shown on the tuning cases,
+    uncounted. The plan refuses it, naming the case."""
+    case_set = _set()
+    plan = plans.make(case_set, _spec(prompts=["steps"], seeds=[1], first=3), DIGESTS, ReplyStore(data))
+    keys = {plan.calls[0].key}
+    refused = plans.make(case_set, _spec(prompts=["steps"], seeds=[1], first=3), DIGESTS, ReplyStore(data),
+                         held_out_keys=keys)
+    assert _fields(refused) == ["cases"] and plan.calls[0].case in refused.refusals[0].message
+    assert "held-out" in refused.refusals[0].message
+    # The calls of a held-out case itself are not refused by its own replies.
+    held = plans.make(case_set, _spec(prompts=["steps"], seeds=[1], cases="held-out"), DIGESTS, ReplyStore(data))
+    again = plans.make(case_set, _spec(prompts=["steps"], seeds=[1], cases="held-out"), DIGESTS, ReplyStore(data),
+                       held_out_keys={c.key for c in held.calls})
+    assert again.refusals == ()
+    assert all(c.meta["part"] == "held-out" for c in held.calls) and plan.calls[0].meta["part"] == "tuning"
+
+
 def test_a_model_listed_without_a_digest_is_refused(data):
     """Its keys would hold a null digest, so a model pulled again under the same name would
     be answered from the first one's saved replies: the plan refuses it and says why."""

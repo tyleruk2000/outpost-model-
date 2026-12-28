@@ -253,6 +253,90 @@ def test_the_held_out_check_starts_its_run_then_counts_every_look(lab):
     assert record["id"] != run["id"]
 
 
+def held_out_scored(lab):
+    """The garden set scored on 12 tuning cases, then its held-out run (no look counted)."""
+    scored(lab)
+    steps = setting_of(lab.client.get("/api/evaluation/sets/garden/report").json(), "steps")
+    started = lab.client.post("/api/evaluation/sets/garden/held-out", json={"setting": steps}, headers=PAGE)
+    return steps, wait_for(lab, started.json()["run"]["id"])
+
+
+def test_a_scored_case_keeps_its_part_so_no_held_out_outcome_reaches_the_report(lab):
+    """Moving the held-out cases to the tuning part after their run would put their saved
+    outcomes in the report with no look counted: refused, naming the cases."""
+    held_out_scored(lab)
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    for case in kept["cases"]:
+        case["part"] = "tuning" if case["part"] == "held-out" else case["part"]
+    moved = lab.client.put("/api/evaluation/sets/garden", json=kept)
+    assert moved.status_code == 422 and moved.json()["error"]["code"] == "evaluation_part_scored"
+    assert "h001" in moved.json()["error"]["message"] and "look" in moved.json()["error"]["message"]
+    # A scored tuning case keeps its part too (its outcome has been seen).
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    scored_tuning = lab.client.get("/api/evaluation/sets/garden/report").json()["runs"][0]
+    first = next(c for c in kept["cases"] if c["part"] == "tuning")
+    first["part"] = "held-out"
+    assert lab.client.put("/api/evaluation/sets/garden", json=kept).status_code == 422
+    # A case never scored may still move.
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    unscored = [c for c in kept["cases"] if c["part"] == "tuning"][-1]
+    unscored["part"] = "held-out"
+    assert lab.client.put("/api/evaluation/sets/garden", json=kept).status_code == 200
+    report = lab.client.get("/api/evaluation/sets/garden/report").json()
+    assert report["held_out_looks"] == 0 and scored_tuning["held"] == 48
+    assert all(set(s["parts"]) == {"tuning"} and s["rate"]["n"] == 12 for s in report["settings"])
+
+
+def test_a_held_out_reply_cannot_be_scored_again_as_a_tuning_case_in_any_set(lab):
+    """A held-out case deleted and its question added again as a tuning case, or copied into
+    another set's tuning cases, has the same key with the same setting: the plan refuses it,
+    since the saved held-out reply would answer it uncounted."""
+    _, run = held_out_scored(lab)
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    h001 = next(c for c in kept["cases"] if c["id"] == "h001")
+    kept["cases"] = [c for c in kept["cases"] if c["id"] != "h001"]
+    assert lab.client.put("/api/evaluation/sets/garden", json=kept).status_code == 200
+    kept = lab.client.get("/api/evaluation/sets/garden").json()
+    kept["cases"].append({"id": "t900", "question": h001["question"], "expected": h001["expected"],
+                          "kind": "number", "part": "tuning"})
+    assert lab.client.put("/api/evaluation/sets/garden", json=kept).status_code == 200
+    spec = {**SMALL, "prompts": ["steps"], "seeds": [1], "cases": ["t900"], "first": None}
+    plan = lab.client.post("/api/evaluation/plans", json={"set_id": "garden", "spec": spec}).json()
+    assert [r["field"] for r in plan["refusals"]] == ["cases"] and "t900" in plan["refusals"][0]["message"]
+    started = lab.client.post("/api/evaluation/runs", json={"set_id": "garden", "spec": spec}, headers=PAGE)
+    assert started.status_code == 422
+    # Another set that copies the held-out question into its tuning cases.
+    garden = lab.client.get("/api/evaluation/sets/garden").json()
+    other = lab.client.post("/api/evaluation/sets", json={
+        "name": "Copied", "prompts": garden["prompts"],
+        "cases": [{"id": "t001", "question": h001["question"], "expected": h001["expected"], "kind": "number",
+                   "part": "tuning"}]}).json()
+    refused = lab.client.post("/api/evaluation/plans", json={"set_id": other["id"], "spec": {
+        **spec, "cases": "tuning"}}).json()
+    assert [r["field"] for r in refused["refusals"]] == ["cases"]
+    assert all(line["part"] == "held-out" for line in run["lines"])
+
+
+def test_a_line_planned_as_held_out_stays_out_of_the_report_whatever_the_set_says_now(lab):
+    """Belt and braces for a set changed outside the lab (or between a run's plan and its
+    record): the line records its case's part, and a held-out line is never in the report,
+    the run view, the call view or Ask again."""
+    _, run = held_out_scored(lab)
+    path = lab.app.state.data_dir / "evaluation" / "sets" / "garden.json"
+    kept = json.loads(path.read_text())
+    for case in kept["cases"]:
+        case["part"] = "tuning"
+    path.write_text(json.dumps(kept))
+    report = lab.client.get("/api/evaluation/sets/garden/report").json()
+    assert all(s["rate"]["n"] == 12 for s in report["settings"])
+    view = lab.client.get(f"/api/evaluation/runs/{run['id']}").json()
+    assert all("scores" not in line for line in view["lines"])
+    key = run["lines"][0]["key"]
+    assert lab.client.get(f"/api/evaluation/sets/garden/calls/{key}").status_code == 409
+    asked = lab.client.post(f"/api/evaluation/calls/{key}/again", json={"set_id": "garden"}, headers=PAGE)
+    assert asked.status_code == 409 and asked.json()["error"]["code"] == "evaluation_held_out"
+
+
 def test_the_held_out_check_refuses_a_setting_not_scored_and_one_whose_model_changed(lab):
     scored(lab)
     unknown = lab.client.post("/api/evaluation/sets/garden/held-out", json={"setting": "x|y|0.7"}, headers=PAGE)

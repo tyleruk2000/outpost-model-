@@ -132,6 +132,53 @@ def _make(lab, fake) -> dict:
     out["set_after"] = get("/api/evaluation/sets/garden")
     out["storage"] = get("/api/deletions/evaluation")
     out["deletion_preview"] = get("/api/deletions/evaluation/replies.garden")
+
+    # The states the screen must show that the path above does not reach (phase 3 review).
+    # Each plan refusal: a model listed without a digest, several settings on the held-out
+    # cases, a case's question copied into a prompt, and a tuning case asking a held-out question.
+    listed = fake.models
+    fake.models = [{"name": "qwen3:0.6b", "model": "qwen3:0.6b", "size": 1}]
+    client.post("/api/evaluation/connect", headers=PAGE)
+    out["plan_no_digest"] = client.post("/api/evaluation/plans", json={"set_id": "garden", "spec": SMALL}).json()
+    fake.models = listed
+    client.post("/api/evaluation/connect", headers=PAGE)
+    out["plan_held_out_settings"] = client.post("/api/evaluation/plans", json={"set_id": "garden", "spec": {
+        **SMALL, "cases": "held-out", "seeds": [1], "first": None}}).json()
+    kept = get("/api/evaluation/sets/garden")
+    moved = json.loads(json.dumps(kept))
+    next(c for c in moved["cases"] if c["id"] == "h001")["part"] = "tuning"
+    out["part_scored"] = _error(client.put("/api/evaluation/sets/garden", json=moved))
+    # A tuning case asking what held-out case h001 asked (h001 taken out first).
+    h001 = next(c for c in kept["cases"] if c["id"] == "h001")
+    copied = {**kept, "cases": [c for c in kept["cases"] if c["id"] != "h001"]}
+    client.put("/api/evaluation/sets/garden", json=copied)
+    copied = get("/api/evaluation/sets/garden")
+    copied["cases"].append({"id": "t900", "question": h001["question"], "expected": h001["expected"],
+                            "kind": "number", "part": "tuning"})
+    client.put("/api/evaluation/sets/garden", json=copied)
+    out["plan_from_held_out"] = client.post("/api/evaluation/plans", json={"set_id": "garden", "spec": {
+        **SMALL, "prompts": ["steps"], "seeds": [1], "cases": ["t900"], "first": None}}).json()
+    # A scored tuning case edited: its run's lines for it are stale in the report.
+    edited = get("/api/evaluation/sets/garden")
+    first = next(c for c in edited["cases"] if c["id"] == out["run_complete"]["case_ids"][0])
+    first["question"] += " Show your working."
+    client.put("/api/evaluation/sets/garden", json=edited)
+    out["report_stale"] = get("/api/evaluation/sets/garden/report", runs=[run_id])
+    # Too few cases for an interval: the stopped run alone.
+    out["report_too_few"] = get("/api/evaluation/sets/garden/report", runs=[stopping["id"]])
+    leaky = get("/api/evaluation/sets/garden")
+    leaky["prompts"].append({"id": "copied", "examples": [],
+                             "system": f"Example: {leaky['cases'][1]['question']}\nAnswer: <number>"})
+    assert client.put("/api/evaluation/sets/garden", json=leaky).status_code == 200
+    out["plan_copied_question"] = client.post("/api/evaluation/plans", json={"set_id": "garden", "spec": {
+        **SMALL, "prompts": ["copied"]}}).json()
+    # A run a stopped lab left going reads interrupted at the next start (`recover`).
+    folder = lab.app.state.data_dir / "evaluation" / "runs" / "r-20261228-000000000-abcdef"
+    folder.mkdir()
+    (folder / "plan.json").write_text(json.dumps({**out["run_stopped"], "id": folder.name, "state": "running",
+                                                  "ended": None, "progress": None, "summary": None, "lines": None}))
+    lab.app.state.evaluation.recover()
+    out["run_interrupted"] = get(f"/api/evaluation/runs/{folder.name}")
     return out
 
 
@@ -191,6 +238,13 @@ def facts(made: dict) -> dict:
         "looks": made["set_after"]["held_out_looks"],
         "storage": [row["id"] for row in made["storage"]],
         "deletion": len(made["deletion_preview"]["items"]),
+        "refused": [[r["field"] for r in made[name]["refusals"]]
+                    for name in ("plan_no_digest", "plan_held_out_settings", "plan_from_held_out",
+                                 "plan_copied_question")],
+        "part_scored": made["part_scored"]["body"]["error"]["code"],
+        "stale": [r["stale"] for r in made["report_stale"]["runs"]],
+        "too_few": [(s["rate"]["n"], s["rate"]["reason"]) for s in made["report_too_few"]["settings"]],
+        "interrupted": made["run_interrupted"]["state"],
     }
 
 
@@ -205,10 +259,17 @@ def test_the_web_fixture_is_made_by_the_server_through_its_routes(tmp_path):
     assert found["held_out"][:2] == (0, 1) and found["looks"] == 1 and found["held_out_lines_scored"] == 0
     assert found["again"] == (True, False) and found["failed"] == "evaluation_calls_failing"
     assert "held_out" not in made["report"]
+    assert found["refused"] == [["models[0]"], ["cases"], ["cases"], ["prompts[4].system"]]
+    assert found["part_scored"] == "evaluation_part_scored" and found["interrupted"] == "interrupted"
+    assert found["stale"] == [4] and all(reason == "too-few" for _, reason in found["too_few"])
     if os.environ.get("MODELLAB_WRITE_EVALUATION_FIXTURE") == "1":
         FIXTURE.parent.mkdir(parents=True, exist_ok=True)
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    text = FIXTURE.read_text(encoding="utf-8")
+    saved = json.loads(text)
     assert saved["about"] == ABOUT and saved["real_model"] is False
+    # Nothing of the machine that made it: no temporary folder, no home folder, no user name.
+    assert "pytest-of-" not in text and str(Path.home()) not in text and "/var/folders/" not in text
+    assert str(tmp_path) not in text
     assert facts(saved) == found
     assert names(saved) == names(made)

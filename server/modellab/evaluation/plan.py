@@ -26,7 +26,11 @@ expected answer a planned prompt's system text gives as an example answer (such 
 "End with a line like 'Answer: 42'", read as the scorers read an answer line) would be
 scored right for a model that copies the example line. The generator draws such a case
 again (it avoids every number in the starter prompts); a set loaded with one (written or
-edited by hand) is refused here, naming the prompt and the cases, so no plan scores it.
+edited by hand) is refused here, naming the prompt and the cases, so no plan scores it. So is
+a prompt whose system text holds a planned case's question, or whose worked example is a
+held-out case's question (`copied_questions`); and a tuning call that is the call of a scored
+held-out case, in any set (`answered_from_held_out`), since the saved held-out reply would
+answer it and its outcome would be shown uncounted.
 
 **A model listed without a digest** is refused: its keys would hold a null digest, so a
 model pulled again under the same name would be answered from the first one's replies.
@@ -151,8 +155,10 @@ def leaks(case_set: dict, prompt_ids=None, case_ids=None) -> list[Refusal]:
     number in the system text", which refused a whole plan for a prompt saying "answer in
     1 line" when one case's answer was 1. What it therefore misses: an answer written in
     another form (a number in the prose, "the answer is 42", "42 litres"), which a model
-    could still copy, and every worked example (the `leaky` prompt's leak is the lesson).
-    `prompt_ids` and `case_ids` limit the check to a plan's prompts and cases."""
+    could still copy. A case's question copied into a prompt is refused by
+    `copied_questions` (phase 3 review), except a worked example of a tuning case, which is
+    the `leaky` prompt's lesson and which the report counts apart. `prompt_ids` and
+    `case_ids` limit the check to a plan's prompts and cases."""
     found = []
     chosen = [c for c in case_set.get("cases") or []
               if isinstance(c, dict) and (case_ids is None or c.get("id") in case_ids)]
@@ -179,7 +185,74 @@ def leaks(case_set: dict, prompt_ids=None, case_ids=None) -> list[Refusal]:
                                  f"answer, which is the answer of case{'s' if len(hit) > 1 else ''} {named}; a "
                                  "model that copies the example line would be scored right there. Change the "
                                  "example in the prompt or the numbers of those cases"))
+    found.extend(copied_questions(case_set, chosen, prompt_ids))
     return found
+
+
+def question_text(text: object) -> str:
+    """A question as the copy check compares it: folded for case, every run of spaces and
+    line breaks one space, no space at either end."""
+    return " ".join(text.casefold().split()) if isinstance(text, str) else ""
+
+
+def copied_questions(case_set: dict, chosen: list[dict], prompt_ids=None) -> list[Refusal]:
+    """Planned cases a planned prompt copies, which the report cannot count apart.
+
+    A prompt's system text that holds a case's question (`question_text` of each, so other
+    capitals or spacing still match) is a worked example written into the prompt: refused,
+    naming the prompt and the cases. A worked example (`examples[j].question`) that is a
+    held-out case's question would put the held-out case in the prompt: refused. A worked
+    example that is a tuning case's question is the `leaky` prompt's lesson: the report counts
+    those cases apart (`leak`), so it is not refused here. What this misses: a question
+    reworded, or copied with other numbers, and a copy inside a worked example's reply."""
+    found = []
+    by_text = {}
+    for case in chosen:
+        text = question_text(case.get("question"))
+        if text:
+            by_text.setdefault(text, case)
+    for i, prompt in enumerate(case_set.get("prompts") or []):
+        if not isinstance(prompt, dict) or (prompt_ids is not None and prompt.get("id") not in prompt_ids):
+            continue
+        system = question_text(prompt.get("system"))
+        inside = [case for text, case in by_text.items() if system and text in system]
+        if inside:
+            named = ", ".join(str(c.get("id")) for c in inside)
+            found.append(Refusal(f"prompts[{i}].system",
+                                 f"prompt {prompt.get('id')}'s system text holds the question of case"
+                                 f"{'s' if len(inside) > 1 else ''} {named}, so the model is shown "
+                                 f"{'those cases' if len(inside) > 1 else 'that case'} before it is asked; the "
+                                 "report cannot count that apart. Take the question out of the prompt, or make it "
+                                 "a worked example of a tuning case, which the report counts apart"))
+        for j, example in enumerate(prompt.get("examples") or []):
+            case = by_text.get(question_text(example.get("question"))) if isinstance(example, dict) else None
+            if case is not None and case.get("part") == "held-out":
+                found.append(Refusal(f"prompts[{i}].examples[{j}].question",
+                                     f"prompt {prompt.get('id')}'s worked example {j + 1} is the question of "
+                                     f"held-out case {case.get('id')}, so the held-out case would be in the prompt "
+                                     "and no longer unseen. Use a tuning case or another question as the example"))
+    return found
+
+
+def answered_from_held_out(calls: list[Call], held_out_keys) -> list[Refusal]:
+    """Tuning calls whose key is the key of a held-out case's scored call, in any set.
+
+    The same question with the same setting is the same request, so the reply store would
+    answer the tuning call with the held-out reply (or, once deleted, a seeded call sent again
+    would likely repeat it), and its outcome would be shown on the tuning cases without a look
+    being counted."""
+    if not held_out_keys:
+        return []
+    hit = sorted({c.case for c in calls if c.meta.get("part") == "tuning" and c.key in held_out_keys})
+    if not hit:
+        return []
+    shown = ", ".join(hit[:8]) + (f" (and {len(hit) - 8} more)" if len(hit) > 8 else "")
+    return [Refusal("cases", f"tuning case{'s' if len(hit) > 1 else ''} {shown} "
+                             f"{'ask' if len(hit) > 1 else 'asks'} what a held-out case asked, with the same "
+                             "setting, so the call is the one made for that held-out case (the saved replies answer it "
+                             "with the held-out reply, and a seeded call sent again is likely to repeat it): "
+                             "scoring it here would show a held-out outcome that the look counter does not see. "
+                             "Change the question, or leave the case out")]
 
 
 def held_out_rule(selected: list[dict], models: list, prompts: list) -> list[Refusal]:
@@ -226,6 +299,13 @@ def current(line: dict, cases_by_id: dict, prompts_by_id: dict) -> bool:
     except (KeyError, TypeError):
         return False
     return request.key(body, line.get("digest")) == line.get("key")
+
+
+def held_out_line(line: dict, cases_by_id: dict) -> bool:
+    """Whether a result line is a held-out case's: its case is held-out now, or was when the
+    call was planned (the line records the part), so its outcome is shown only by the
+    held-out check, which counts the look."""
+    return line.get("part") == "held-out" or (cases_by_id.get(line.get("case")) or {}).get("part") == "held-out"
 
 
 def no_digest(model: str) -> str:
@@ -353,12 +433,14 @@ def finish(kind: str, spec: dict, calls: list[Call], replies, timings, refusals:
 
 
 def make(case_set: dict, spec: object, digests: dict[str, str | None], replies,
-         timings: Callable[[str, str], list[float]] | None = None) -> Plan:
+         timings: Callable[[str, str], list[float]] | None = None, held_out_keys=frozenset()) -> Plan:
     """The scoring plan for `spec` on `case_set`: its calls, or the refusals naming each field.
 
     `digests` maps each model Ollama last listed to its digest; `replies` is the reply
     store (read only: which keys it holds and whether it has room); `timings(model, kind)`
-    gives a model's recent wall times in ms, newest first. Sends nothing."""
+    gives a model's recent wall times in ms, newest first; `held_out_keys` are the keys of
+    every held-out case's scored calls the lab keeps (`answered_from_held_out`). Sends
+    nothing."""
     checked = case_sets.check(case_set)
     refusals: list[Refusal] = list(checked.refusals)
     if not checked.ok:
@@ -386,7 +468,9 @@ def make(case_set: dict, spec: object, digests: dict[str, str | None], replies,
                                               temperature=fields["temperature"], num_predict=fields["num_predict"])
                     key = request.key(body, digests[model])
                     calls.append(Call(len(calls) + 1, "score", case_id, prompt_id, model, digests[model], seed, key,
-                                      body, key in held, {"expected": by_id[case_id]["expected"]}))
+                                      body, key in held, {"expected": by_id[case_id]["expected"],
+                                                          "part": by_id[case_id]["part"]}))
+    refusals.extend(answered_from_held_out(calls, held_out_keys))
     public = {k: v for k, v in fields.items() if k != "selected"}
     public["digests"] = {m: digests[m] for m in fields["models"]}
     return finish("score", public, calls, replies, timings, refusals)

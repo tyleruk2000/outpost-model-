@@ -27,12 +27,11 @@ def _held_out_ids(case_set: dict) -> set[str]:
 
 
 def _redact(case_set: dict | None, lines: list[dict]) -> list[dict]:
-    """A run's lines with no outcome of a case that is held-out now (calls are still counted)."""
-    if case_set is None:
-        return lines
-    held = _held_out_ids(case_set)
+    """A run's lines with no outcome of a held-out case's call (calls are still counted): one
+    whose case is held-out now, or was when it was planned (so also when the set cannot be read)."""
+    cases_by_id = {c["id"]: c for c in case_set["cases"]} if case_set is not None else {}
     return [{k: v for k, v in line.items() if k not in ("scores", "verdict", "choice", "picked")}
-            if line.get("case") in held else line for line in lines]
+            if plans.held_out_line(line, cases_by_id) else line for line in lines]
 
 
 def _set_or_none(lab: EvaluationLab, set_id) -> dict | None:
@@ -155,7 +154,7 @@ def call(lab: EvaluationLab, set_id: str, key: str) -> dict:
         raise LabError("evaluation_call_missing", "No run of this set made a call with this key.",
                        "Refresh the page to see the runs kept now.", 404)
     record, line = found
-    if line.get("case") in _held_out_ids(case_set):
+    if plans.held_out_line(line, {c["id"]: c for c in case_set["cases"]}):
         raise LabError("evaluation_held_out", "A held-out case's reply is not shown here: it would be a look "
                        "at the held-out cases that the counter does not see.",
                        "Check the held-out cases with the setting chosen on the tuning cases instead.", 409)

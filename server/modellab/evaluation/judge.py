@@ -129,7 +129,8 @@ def _eligible(case_set: dict, source: list[dict], replies) -> tuple[list[dict], 
             stale += 1
             continue
         case = by_id[line["case"]]
-        if case.get("part") != "tuning":  # a verdict on a held-out reply would be a look no counter sees
+        # A verdict on a held-out reply would be a look no counter sees.
+        if case.get("part") != "tuning" or plans.held_out_line(line, by_id):
             continue
         entry = replies.get(line.get("key"))
         if entry is None:
