@@ -23,6 +23,7 @@ from pathlib import Path
 
 import httpx
 
+from modellab.agents.gateway import core
 from test_gateway_routes import FALLBACK, FIRST, body, gw, reply_for, settings  # noqa: F401 - gw is a fixture
 
 REPO = Path(__file__).resolve().parents[2]
@@ -43,7 +44,7 @@ def _answer(response) -> dict:
             "body": response.json()}
 
 
-def _make(lab, fake) -> dict:
+def _make(lab, fake, monkeypatch) -> dict:
     get = lambda path: lab.client.get(path).json()  # noqa: E731
 
     def send(value=None, page=True, **headers):
@@ -102,7 +103,56 @@ def _make(lab, fake) -> dict:
     out["overview"] = get("/api/gateway")
     preview = get("/api/deletions/agent-gateway/records")
     out["deletion_preview"] = {k: v for k, v in preview.items() if k != "token"}
+    out["flow_lines"] = _flow_lines(lab, records, send, get, monkeypatch)
     return out
+
+
+def _flow_lines(lab, records, send, get, monkeypatch) -> dict:
+    """Log lines for the paths the sends above do not take (the request flow's adapter is
+    tested against each, lab-e5i): made after everything else, so the records above stay as
+    they were. Each send is a new question, so none is answered from the cache."""
+    gateway = lab.app.state.gateway
+    asked = iter(range(1, 100))
+
+    def new(caller, **headers):
+        value = body()
+        value["messages"][1]["content"] += f" (question {next(asked)})"
+        return send(value, page=False, **{"x-gateway-caller": caller, **headers})
+
+    def line(answer):
+        return get(f"/api/gateway/requests/{answer['headers']['x-gateway-request']}")["request"]
+
+    def logged(record, ended):
+        """The log line of an experiment's request whose first attempt ended so."""
+        row = next(r for r in record["summary"]["rows"] if r["attempts"] and r["attempts"][0]["ended"] == ended)
+        return get(f"/api/gateway/requests/{row['request']}")["request"]
+
+    lines = {"injected": logged(records["fallback_injected"], "injected"),
+             "timed_out": logged(records["time_limit"], "timed_out")}
+    # Full: as many requests as the gateway allows are with Ollama (set here, not waited for).
+    gateway.in_flight = core.MAX_IN_FLIGHT
+    lines["full"] = line(new("flow-full"))
+    gateway.in_flight = 0
+    # Refused by the lab: Ollama's cloud features are not attested off, so nothing is sent.
+    with monkeypatch.context() as patch:
+        patch.delenv("MODELLAB_OLLAMA_LOCAL_ONLY", raising=False)
+        lines["refused_by_lab"] = line(new("flow-lab"))
+    lab.client.put("/api/gateway/settings", json=settings(cache={"on": False}))
+    lines["cache_off"] = line(new("flow-off"))
+    lab.client.put("/api/gateway/settings", json=settings())
+    folder = lab.data_dir / "agents" / "gateway" / "cache"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "index.json").write_text("{not json", encoding="utf-8")
+    gateway.reopen()
+    lines["cache_damaged"] = line(new("flow-damaged"))
+    # Limited for want of a bucket: one permit a minute, and new callers until none is kept for.
+    lab.client.put("/api/gateway/settings", json=settings(limit={"capacity": 1, "refill_seconds": 60}))
+    for n in range(core.MAX_IN_FLIGHT * 4):
+        answer = new(f"flow-caller-{n}", **{"x-gateway-cache": "skip"})
+        if answer["body"].get("error", {}).get("code") == "gateway_callers":
+            lines["limited_callers"] = line(answer)
+            break
+    return lines
 
 
 def shape(value):
@@ -127,12 +177,14 @@ def facts(made: dict) -> dict:
                         for name, r in made["experiments"].items()},
         "cache_entries": len(made["cache"]["entries"]),
         "deletion": [i["path"] for i in made["deletion_preview"]["items"]],
+        "flow_lines": {name: (x["outcome"], x["status"], x["error"], x["cache"], [a["ended"] for a in x["attempts"]])
+                       for name, x in made["flow_lines"].items()},
     }
 
 
-def test_the_web_fixture_is_made_by_the_server_against_the_fake(gw):  # noqa: F811
+def test_the_web_fixture_is_made_by_the_server_against_the_fake(gw, monkeypatch):  # noqa: F811
     lab, fake = gw
-    made = _make(lab, fake)
+    made = _make(lab, fake, monkeypatch)
     found = facts(made)
     sends = found["sends"]
     assert sends["no_route"][0] == 409 and sends["miss"][:3] == (200, "miss", FIRST["name"])
@@ -144,6 +196,16 @@ def test_the_web_fixture_is_made_by_the_server_against_the_fake(gw):  # noqa: F8
     assert made["experiments"]["fallback_injected"]["summary"]["injected"]
     assert made["experiments"]["fallback_in_time"]["summary"]["first_answered_in_time"]
     assert made["experiments"]["time_limit"]["summary"]["timed_out"]
+    flow = found["flow_lines"]
+    assert flow["full"][:3] == ("full", 503, "gateway_full") and flow["full"][4] == []
+    assert flow["refused_by_lab"][:3] == ("failed", 403, "ollama_local_only") and flow["refused_by_lab"][4] == ["refused_by_lab"]
+    assert "wall_ms" not in made["flow_lines"]["refused_by_lab"]["attempts"][0]
+    assert flow["injected"][0] == "answered_by_fallback" and flow["injected"][4] == ["injected", "ok"]
+    assert made["flow_lines"]["injected"]["attempts"][0]["wall_ms"] == 0
+    assert flow["timed_out"][0] == "timed_out"
+    assert flow["cache_off"][3] == "off" and flow["cache_damaged"][3] == "damaged"
+    assert flow["limited_callers"][:3] == ("limited", 429, "gateway_callers")
+    assert made["flow_lines"]["limited_callers"]["retry_after"] is None
     if os.environ.get("MODELLAB_WRITE_GATEWAY_FIXTURE") == "1":
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
