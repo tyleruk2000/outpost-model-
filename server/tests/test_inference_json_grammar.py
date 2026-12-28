@@ -474,6 +474,20 @@ def test_a_bad_shape_is_refused_with_its_reason(fields, message):
         jg.ShapeGrammar(fields)
 
 
+def test_describe_words_every_state_the_corpus_reaches():
+    grammar = jg.ObjectGrammar()
+    for document in DOCUMENTS[:100]:
+        state = grammar.start()
+        for character in document:
+            assert grammar.describe(state)
+            state = grammar.feed(state, character)
+    grammar = shape([("name", jg.TEXT), ("count", jg.WHOLE_NUMBER), ("ok", jg.TRUE_FALSE)])
+    state = grammar.start()
+    for character in '{"name":"Ada","count":-12,"ok":false}':
+        assert grammar.describe(state)
+        state = grammar.feed(state, character)
+
+
 def test_describe_names_a_state_in_words():
     grammar = jg.ObjectGrammar()
     assert "string" in grammar.describe(run(grammar, '{"a":"x')[0])

@@ -263,10 +263,14 @@ class ObjectGrammar:
             "next_item": "after a comma in an array; expects a value",
             "next_item_spaced": "after a comma and a space in an array; expects a value",
             "string": "inside a string value",
-            "number": f"inside a number ({state.sub})",
-            "literal": f"inside {state.sub[0] if state.sub else ''}",
+            "number": "inside a number",
+            "literal": "inside true, false or null",
             "after_value": "after a value; expects , or a closing bracket",
         }[state.mode]
+        if state.mode == "number":
+            words += f" ({state.sub})"
+        elif state.mode == "literal":
+            words = f"inside {state.sub[0]}"
         if state.mode in ("key", "string") and state.sub:
             words += ", inside an escape"
         open_ = "".join(state.stack)
