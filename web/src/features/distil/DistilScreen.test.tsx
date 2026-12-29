@@ -231,7 +231,7 @@ it("refuses scoring when the teacher changed, saying what changed", async () => 
 it("lists what is kept, damaged records with the server's words, and chooses into the address", async () => {
   const user = userEvent.setup();
   mount({ [`${B}/sets`]: { body: fixture.sets_with_damaged }, [`${B}/students`]: { body: fixture.students_with_damaged } }, "/distil?section=kept");
-  expect(await screen.findByText(/Set s-20261228-235959000-000000/)).toBeInTheDocument();
+  expect(await screen.findByText(/Set s-99991231-235959000-000000/)).toBeInTheDocument();
   expect(screen.getAllByText(/\(damaged\)/).length).toBeGreaterThanOrEqual(2);
   expectEveryControlExplained();
   const choose = screen.getAllByRole("button", { name: "Choose" });

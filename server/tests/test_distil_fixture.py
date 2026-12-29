@@ -381,11 +381,12 @@ def _more(lab, monkeypatch, out: dict, *, set_id: str, failed_id: str, fake, tea
     monkeypatch.setattr(student_jobs, "MAX_STUDENTS", len(kept.ids()))
     refusals["students_full"] = _error(client.post("/api/distil/students", json={"set_id": set_id, **STUDENT}))
     monkeypatch.setattr(student_jobs, "MAX_STUDENTS", students.MAX_STUDENTS)
-    damaged_set = lab.data_dir / "distil" / "sets" / "s-20261228-235959000-000000"
+    # Dated after any real record, so it stays first in the newest-first list whatever day the test runs.
+    damaged_set = lab.data_dir / "distil" / "sets" / "s-99991231-235959000-000000"
     damaged_set.mkdir(parents=True)
     (damaged_set / "plan.json").write_text('{"id": 5', encoding="utf-8")
     out["sets_with_damaged"] = client.get("/api/distil/sets").json()
-    damaged_student = lab.data_dir / "distil" / "students" / "st-20261228-235959000-000000"
+    damaged_student = lab.data_dir / "distil" / "students" / "st-99991231-235959000-000000"
     damaged_student.mkdir(parents=True)
     (damaged_student / students.RECORD).write_text('{"id": 5', encoding="utf-8")
     out["students_with_damaged"] = client.get("/api/distil/students").json()
