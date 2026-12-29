@@ -1293,7 +1293,10 @@ environment's `pyproject.toml` and `uv.lock`, the Reproduce commands (`reproduce
 the supervisor (`hub_lesson/process.py`) and `tuning/chat_process.py`, from which it
 takes the sandbox's base rules and the child's environment, and the pinned manifest; `runtime/hub_models/measurement.json`, the first real
 measurement on the owner's Mac, records that identity and the rule behind each limit in
-`process.Limits`, and `test_hub_lesson_measurement.py` fails if either drifts.
+`process.Limits`, and `test_hub_lesson_measurement.py` fails if either drifts. It allows
+one gap: since 29 December 2026 (lab-cug) the lock is `e0f1c846…`, which differs from
+the measured `685b81c2…` only in `tuning/chat_process.py`, until the lesson is measured
+again.
 
 Own-example Qwen operations share one ledger shape (`fine_tuning/qwen_constructor.py`,
 `KINDS`): preparation (two tokeniser-only roles, `qwen-prepare-work`), training (one
