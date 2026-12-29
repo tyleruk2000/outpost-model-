@@ -41,7 +41,7 @@ describe("the lab's own runs (section 9)", () => {
   it("shows no time: the runs shared the computer with other work", () => {
     const { container } = render(<RecordedRuns />);
     expect(container.textContent).not.toMatch(/\d min\b|Training time|minutes|seconds/);
-    // No mechanism is named: no outside source has been read (the design's phase 6).
+    // No mechanism is named: the design's decision 10 needs its rule to hold on the measured runs, and it does not.
     expect(container.textContent).not.toMatch(/circuit|induction|previous-token|causal tracing|the model (knows|thinks)/i);
   });
 

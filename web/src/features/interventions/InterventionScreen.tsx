@@ -4,7 +4,7 @@
  * place by place, and see where the answer comes back. Sections 1 to 9 of the design
  * (`docs/superpowers/specs/2026-12-28-intervening-in-a-model-lesson-design.md`), with the
  * copying task as section 8 (`CopyingTask`) and the lab's own recorded runs in section 9
- * (`RecordedRuns`, from `interventionsEvidence.json`).
+ * (`RecordedRuns`, from `interventionsEvidence.json`), with the outside work it cites (`OutsideSources`).
  *
  * Opening the screen reads the runs, the overview and the saved maps only. Choosing a saved
  * step reads its identity (the microscope's `model-state`); a check, a search and a map each
@@ -41,6 +41,7 @@ import {
 import { PairChecks } from "./PairChecks";
 import { PatchMaps } from "./PatchMaps";
 import { patchRequest } from "./reproducePatch";
+import { OutsideSources } from "./OutsideSources";
 import { RecordedRuns } from "./RecordedRuns";
 import { RunsFlow } from "./RunsFlow";
 import { three } from "./sentences";
@@ -449,6 +450,8 @@ export function InterventionScreen() {
         {savedSummary && saved.record.data && <p><a href={recordPath(savedSummary.id, saved.confirmed)} target="_blank" rel="noreferrer">Open this saved map’s JSON</a>: every check, margin and share, with the raw margins each share was worked out from.</p>}
         <h3>The lab’s own runs</h3>
         <RecordedRuns />
+        <h3>Where the method comes from</h3>
+        <OutsideSources />
         <h3>The code</h3>
         <p><Link to={guideHref("docs/concepts/activation-patching.md")}>Read the guide: Activation patching</Link>, with the arithmetic and what these runs showed.</p>
         <CodeExcerpt name="pair_checks" disclosureTitle="Checking that a pair of prompts can be patched" />

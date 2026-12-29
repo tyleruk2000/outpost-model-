@@ -175,7 +175,8 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
     {record && <div className="kb-stack">
       <p>{splitTitle[record.split]} · {record.rows ? `${upperFirst(rowsInWords(record.rows))} of a Hugging Face Hub split` :
         record.origin === "flattened_split" ? "Whole saved split" : "Prepared document"} · {record.characters} characters · {formatBytes(record.utf8_bytes)}</p>
-      {record.split === "val" && !record.rows && <p className="section__note">The held-back part of each document starts where the
+      {/* Not for whole Hub rows: a row group, or an import of Hub rows, which keeps each row as a document without numbers. */}
+      {record.split === "val" && !record.rows && !(source?.kind === "hub" && source.portable_import) && <p className="section__note">The held-back part of each document starts where the
         last tenth of its characters begins, so its first passage can begin in the middle of a word.</p>}
       {source && <p className="section__note">Recorded source <strong>{source.label}</strong>
         {source.archive_name && <> · Archive <code>{source.archive_name}</code> · Member <code>{source.archive_path}</code></>}</p>}

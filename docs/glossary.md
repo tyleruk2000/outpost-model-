@@ -31,7 +31,7 @@ A mathematical transformation applied after a neuron's weighted sum and bias. A 
 
 ### Activation patching (patched run)
 
-Running a model on one input while replacing one activation with the value it had on another input, and measuring how the output changes. On Swap one activation the model runs the clean prompt and the corrupted prompt once each, then runs the corrupted prompt again once per site with that one vector copied in from the clean run: a patched run. If the clean answer comes back, the answer depended on what was at that site for this pair. It shows what copying one vector did to two scores, not what the vector means. The lab's code is `server/modellab/interventions/hooks.py`.
+Running a model on one input while replacing one activation with the value it had on another input, and measuring how the output changes. On Swap one activation the model runs the clean prompt and the corrupted prompt once each, then runs the corrupted prompt again once per site with that one vector copied in from the clean run: a patched run. If the clean answer comes back, the answer depended on what was at that site for this pair. It shows what copying one vector did to two scores, not what the vector means. The lab's code is `server/modellab/interventions/hooks.py`. Meng and others call their form of it causal tracing, with noise added to the subject's token embeddings in place of a second prompt ("Locating and Editing Factual Associations in GPT", 2022; <https://arxiv.org/abs/2202.05262>, section 2.1, read 29 December 2026); the guide lists the other outside work it rests on.
 
 ### Activations
 
@@ -589,6 +589,10 @@ optimiser's running averages. See [the optimiser](concepts/optimiser-and-learnin
 
 Detecting and removing repeated material. The lab can check for exact or near-duplicate passages when you choose those cleaning steps. The cleaning counts show how many passages each selected step kept.
 Source: Katherine Lee and others, "Deduplicating Training Data Makes Language Models Better" (ACL 2022; <https://aclanthology.org/2022.acl-long.577/>, read 18 December 2026): "existing language modeling datasets contain many near-duplicate examples and long repetitive substrings"; "We develop two tools that allow us to deduplicate training datasets".
+
+### Denoising and noising (in activation patching)
+
+The two directions of a patch. Denoising copies a vector from the clean run into the corrupted run and shows whether it is enough to bring the clean answer back; noising copies a vector from the corrupted run into the clean run and shows whether it is needed to keep it. Swap one activation's maps are denoising; for at most two sites it also runs the noising patch. Source: Heimersheim and Nanda, "How to use and interpret activation patching" (2024; <https://arxiv.org/abs/2404.15255>, sections 2.3 and 5, read 29 December 2026), who note that one vector at a time, denoising misses parts that only work together and noising misses parts that back each other up. See [activation patching](concepts/activation-patching.md).
 
 ### Delta Lake
 
