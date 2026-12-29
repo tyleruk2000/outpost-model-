@@ -115,7 +115,8 @@ def test_managed_reset_respects_an_independent_reader(root):
     from test_reset_data import preview, reset
 
     app = app_module.create_app(root, allowed_hosts=TEST_HOSTS)
-    with TestClient(app) as client:
+    # From this computer: the reset answers no other (test_gateway_local_only.py).
+    with TestClient(app, client=("127.0.0.1", 50000)) as client:
         lab = Lab(app, client, root)
         result = client.post("/api/datasets", json={"name": "Practice"})
         dataset_id = result.json()["id"]
@@ -339,7 +340,8 @@ def test_reset_rechecks_under_storage_lock_and_reopens_downloads_on_refusal(root
     from test_reset_data import preview, reset
 
     app = app_module.create_app(root, allowed_hosts=TEST_HOSTS)
-    with TestClient(app) as client:
+    # From this computer: the reset answers no other (test_gateway_local_only.py).
+    with TestClient(app, client=("127.0.0.1", 50000)) as client:
         lab = Lab(app, client, root)
         assert client.post("/api/datasets", json={"name": "Practice"}).status_code == 200
         plan = preview(lab)

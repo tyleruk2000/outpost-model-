@@ -16,7 +16,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
-import type { Overview } from "./api";
+import type { Overview, RunSummary } from "./api";
 import fixture from "./mcpFixture.json";
 import flows from "./mcpFlowFixture.json";
 import type { McpMethod, McpOverview, McpRecord } from "./mcpApi";
@@ -508,4 +508,28 @@ it("the run going now: each poll adds boxes below, beside the batch's finished r
   const first = within(code).getByRole("button", { name: /^Model call\. Call 1\./ });
   expect(first).toBe(running);
   expect(first).toHaveFocus();
+});
+
+it("shows a run a stopped lab left running as recorded: the call that was out not known, the end in words, the list not running", async () => {
+  // mcpFlowFixture.json's code-mode read while call 2 was out, as the server serves it once no lab is running it (lab-59e).
+  const left = { ...pairLive.filter(r => r.record.pattern === "code_mode").at(-1)!.record, left_running: true } as McpRecord;
+  const listed = (flows.summaries as unknown as RunSummary[]).map(r => r.id === left.id
+    ? { ...r, state: "running" as const, ended: null, passed: null, totals: null, left_running: true } : r);
+  fakeFetch(pairRoutes({ runs: listed as Overview["runs"] }, { [`${base}/runs/${left.id}`]: { body: left } }));
+  open(left);
+  const steps = await list();
+  const flow = (await screen.findByRole("button", { name: /^End\. Left running when the lab stopped\./ })).closest("figure")!;
+  expect(within(flow).getByRole("button", { name: /^Model call\. Call 2\. Stopped\. Outcome not known: the lab stopped before its reply was saved\./ })).toBeInTheDocument();
+  expect(within(flow).getByRole("button", { name: /^End\. Left running when the lab stopped\. Stopped\./ })).toBeInTheDocument();
+  expect(flow).not.toHaveTextContent("read again while it runs");
+  const end = steps.getAllByRole("listitem").at(-1)!;
+  expect(end).toHaveTextContent(/^End\s*Left running when the lab stopped/);
+  expect(end).not.toHaveTextContent("Still running");
+  expect(within(end).getByText(/The lab stopped while this run was going/)).toBeVisible();
+  expect(end).toHaveTextContent("Call 2 was sent and its reply was never saved, so its outcome is not known.");
+  expect(within(screen.getByRole("region", { name: "This run in brief" })).queryByText("Still running")).toBeNull();
+  const table = screen.getByRole("table", { name: "Newest first" });
+  const row = within(table).getByRole("button", { name: `Show MCP run ${left.id.slice(0, 8)}` }).closest("tr")!;
+  expect(row).toHaveTextContent("Left running when the lab stopped");
+  expect(within(row).queryByText("Running")).toBeNull();
 });

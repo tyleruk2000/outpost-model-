@@ -16,7 +16,7 @@ import { type Connection, type Overview, overviewKey, type PatternId, startRuns,
 import { ContextInspector } from "./ContextInspector";
 import { Evaluation } from "./Evaluation";
 import { PATTERN_TEXT } from "./patterns";
-import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { DeleteRun, endWord, LEFT_RUNNING, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { PatternRunFlow } from "./PatternRunFlow";
 import { Trajectory } from "./Trajectory";
 import { shortId } from "../../components/recordNames";
@@ -193,7 +193,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
             <tbody>{taskRuns.map(r => <tr key={r.id} aria-selected={r.id === runId}>
               <td>{new Date(r.created_at).toLocaleString("en-GB")}</td><td>{r.model}</td>
               <th scope="row">{overview.patterns[r.pattern as PatternId]?.title ?? r.pattern}</th><td>{r.repeat} of {r.of}</td>
-              <td>{r.ended ? endWord[r.ended] : r.state}</td><td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td>
+              <td>{r.left_running ? LEFT_RUNNING.end : r.ended ? endWord[r.ended] : r.state}</td><td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td>
               <td className="data-table__num">{r.totals?.model_calls ?? "—"}</td><td className="data-table__num">{ms(r.totals?.wall_ms)}</td>
               <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>

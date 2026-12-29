@@ -13,6 +13,7 @@ import { microscopeSearch, stageIds, type StageId } from "./paths";
 import "../follow/follow.css";
 import { partNumber, positionRange } from "../../components/partNumbers";
 import { shortId } from "../../components/recordNames";
+import { plural } from "../../components/passRateWords";
 
 /**
  * Learn's way through the nine stages, one at a time in the order data moves through the model.
@@ -69,7 +70,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt,onStag
       {onStage && <StageOrder stage={stage} onStage={onStage} />}
     </>}
     {mode==="Explore" && <><h2>{lesson.title} in this model</h2>
-      <VisualReading what={lesson.what} how={<>Read from the input at the top through {arch.n_layer} blocks, each with {arch.n_head} attention heads. What enters the selected stage: {lesson.input}</>}
+      <VisualReading what={lesson.what} how={<>Read from the input at the top through {arch.n_layer} {plural("block", arch.n_layer)}, each with {arch.n_head} attention {plural("head", arch.n_head)}. What enters the selected stage: {lesson.input}</>}
         why={lesson.why} notice={<>What this stage produces: {lesson.output} {arch.use_residual ? "The saved build adds a skip path around its transformations." : "The saved build replaces its incoming row at each transformation."}</>}
         source={`Saved step ${m.step}, revision ${m.revision}`} limits="The configuration gives shapes and connections. Reading a shape does not supply a measured value at a token position."/>
       <ArchitectureEvidence manifest={m} technical={false} inputIds={input?.ids}/></>}

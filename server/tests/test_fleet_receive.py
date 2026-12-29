@@ -886,11 +886,13 @@ def test_delete_lab_data_and_storage_cover_the_fleet_folder(source, machine):
     (staging / peer_receive.ZIP_NAME).write_bytes(b"PK" * 100)
     rest = machine.client.get("/api/storage").json()["rest"]
     assert any(item["id"] == "fleet" and item["name"] == COLLECTIONS["fleet"] for item in rest)
-    preview = machine.client.get("/api/settings/reset-preview")
+    # The reset answers this computer only (test_gateway_local_only.py): the same running lab, from loopback.
+    local = TestClient(machine.app, client=("127.0.0.1", 50000))
+    preview = local.get("/api/settings/reset-preview")
     assert preview.status_code == 200, preview.text
     assert {"fleet", "datasets"} <= {entry["path"] for entry in preview.json()["entries"]}
-    reset = machine.client.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA",
-                                                              "token": preview.json()["token"]})
+    reset = local.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA",
+                                                    "token": preview.json()["token"]})
     assert reset.status_code == 200, reset.text
     assert not (machine.data_dir / "fleet").exists() and list_datasets(machine.data_dir) == []
     assert (machine.data_dir / "fleet-key").exists()  # the machine's key is kept, as the access token is

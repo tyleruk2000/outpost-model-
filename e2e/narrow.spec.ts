@@ -10,9 +10,15 @@
  * answered (web/src/features/narrow/narrowFixture.json, made by server/tests/test_narrow_fixture.py:
  * Tiny trained for 20 updates, scored on four stand-in items), so their counts mean nothing.
  * Every other origin is aborted.
+ *
+ * The last test starts a lab of its own beside the server tests' scripted stand-in for Ollama
+ * (e2e/fleet-processes.mjs `startMachineLab` and `startFakeOllama`, which answers the lesson's
+ * correction requests with server/tests/narrow_script.py), and drives the reference arm through it:
+ * nothing is sent until a press, then one call a development slip. No reply is a real model's.
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { startFakeOllama, startMachineLab, stopAll } from "./fleet-processes.mjs";
 import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 
@@ -111,4 +117,56 @@ test("a run from the routes' fixture: its curve, its read, a refused second read
   await fits(page, "read it");
   expect(state.posts).toEqual([`POST ${B}/runs/${RUN.id}/score`, `POST ${B}/runs/${RUN.id}/answer`]);
   expect(state.elsewhere).toEqual([]);
+});
+
+test("the reference section from the real build: the recorded measurement, labelled, and nothing sent", async ({ page }) => {
+  const posts: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET" && request.url().includes(B)) posts.push(request.url()); });
+  await page.goto("/narrow?section=reference");
+  await expect(page.getByRole("table", { name: "A prompted local model on the development slips, beside the rule (recorded)" })).toBeVisible();
+  await expect(page.getByText(/^Measured on the development slips only, never on the authored test\./)).toBeVisible();
+  await fits(page, "the reference arm");
+  await flowFits(page, "the reference arm");
+  expect(posts).toEqual([]);
+});
+
+test.afterAll(async () => { await stopAll(); });
+
+test("against a lab of its own with the scripted stand-in for Ollama: list the models, then ask one about every development slip", async ({ page }) => {
+  test.setTimeout(300_000);
+  const ollama = await startFakeOllama();
+  const lab = await startMachineLab({ fleet: false, environment: { MODELLAB_OLLAMA_URL: ollama.address, MODELLAB_OLLAMA_LOCAL_ONLY: "1" } });
+  const origin = new URL(lab.address).origin;
+  const elsewhere: string[] = [];
+  await page.context().route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    elsewhere.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto(`${lab.address}/narrow?section=reference`);
+  const start = page.getByRole("button", { name: "Ask it to correct the 442 development slips", exact: true });
+  await expect(start).toBeDisabled();
+  expect(await ollama.requests()).toEqual([]);
+  const list = page.getByRole("button", { name: "List local models", exact: true });
+  await list.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("The local models")).toBeFocused();
+  await expect(page.getByRole("radio", { name: /qwen3:0\.6b/ })).toBeChecked();
+  expect(await ollama.chats()).toEqual([]);
+  // Each scripted reply waits a little, so the measurement is seen going and polls land with focus kept.
+  await ollama.delay(0.02);
+  await start.focus();
+  await page.keyboard.press("Enter");
+  const status = page.locator(".nm-status");
+  await expect(status).toContainText("Asking qwen3:0.6b:");
+  await expect(status).toBeFocused();
+  await expect(status).toContainText("Not asking now.", { timeout: 120_000 });
+  await expect(status).toBeFocused();
+  await expect(page.getByRole("table", { name: "qwen3:0.6b on the development slips, measured here" })).toBeVisible();
+  const chats = await ollama.chats() as { model: string }[];
+  expect(chats.length).toBe(442 + 5);
+  expect(new Set(chats.map(chat => chat.model))).toEqual(new Set(["qwen3:0.6b"]));
+  await fits(page, "a reference measurement made here");
+  await flowFits(page, "a reference measurement made here");
+  expect(elsewhere).toEqual([]);
 });

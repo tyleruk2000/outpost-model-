@@ -149,6 +149,7 @@
   "/api/model-tree/trees/{tree_id}",
   "/api/narrow",
   "/api/narrow/baselines",
+  "/api/narrow/reference",
   "/api/narrow/runs",
   "/api/narrow/runs/{run_id}",
   "/api/ngram/jobs/{job_id}",

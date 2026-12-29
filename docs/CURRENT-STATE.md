@@ -62,7 +62,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   table built from a saved count model's text, beside that count model), and **Swap one
   activation** (activation patching on a saved GPT: two prompts, one vector copied from one
   run into the other at every place, beside how different the runs are, a linear probe on
-  the lab's copying task and switching heads off; [activation patching](concepts/activation-patching.md)).
+  the lab's copying task and switching heads off, with the outside work it cites, read on
+  29 December 2026; [activation patching](concepts/activation-patching.md)).
 - **The model tree.** From a finished fine-tune, the **Model tree** screen makes an adapter
   (LoRA, written by hand), merges it into the base, averages two fine-tunes and stores
   8-bit and 4-bit copies, saves each as a safetensors file and measures each on the same
@@ -178,8 +179,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   ([an AI gateway](concepts/an-ai-gateway.md)). The gateway answers this computer only
   (the owner's decision, 28 December 2026): every gateway route refuses a request whose
   connection is not from a loopback address, with code `gateway_this_computer_only`, in
-  network mode too and with or without the access token, while the rest of the lab stays
-  reachable from the network as before; in a container, a request the lab sees arrive from
+  network mode too and with or without the access token, and so does deleting the lab's data
+  in Settings, which deletes the gateway's records (code `reset_this_computer_only`, the
+  owner's decision of 29 December 2026), while the rest of the lab stays reachable from the
+  network as before; in a container, a request the lab sees arrive from
   outside the container is refused (not tried in a container). It sends only to the local Ollama, and what it keeps on disk is capped at about
   115 MiB. Its **When text gives orders** tab
   (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads
@@ -206,8 +209,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   **Read it** shows the teacher's 20 tokens for a labelling call, one exact call from the
   journal, the code and read-only commands. A new set needs Ollama with `qwen3:1.7b`
   ([distillation](concepts/distillation.md)).
-- **A narrow model for a search box** (`/narrow`, in Build with models; not yet reviewed by a
-  second agent). One job from Outpost's search box as this repository records it, correcting
+- **A narrow model for a search box** (`/narrow`, in Build with models). One job from Outpost's search box as this repository records it, correcting
   one typed word: Outpost's rule written again, a counted corrector and the lab's Tiny GPT
   (held to the word list and free), trained on slips made by code from the built-in sample's
   words and scored once on 260 slips written one by one by an AI agent that had not seen the
@@ -216,7 +218,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   207 (not told apart from the rule), the GPT held to the list 145 to 158 over three seeds, so
   the rule was right more often. A person can train, score on development, read the test once
   (refused until settings are frozen; a second read needs a reason) and ask a run to correct a
-  word. Nothing connects out; nothing is sent to Outpost. No export, Ollama arm or guide yet.
+  word. Section 10 sets a prompted local chat model beside the rule
+  on the development slips only: on a press, the lab lists the local Ollama's models and asks
+  `qwen3:0.6b` or `qwen3:1.7b` (never downloaded; refused without `MODELLAB_OLLAMA_LOCAL_ONLY=1`)
+  to correct each of 442 development slips with one fixed prompt, timed against Outpost's
+  140 ms wait, kept until the lab stops. The recorded measurement (29 December 2026) shows
+  98 and 121 of 442 against the rule's 362, the rule right more often for both; it never reads
+  the authored test and is labelled as development figures, not comparable with the one read and
+  not part of the pass rule. Nothing else connects out; nothing is sent to Outpost, and nothing
+  is exported (the design's export phase needed the GPT to beat the rule). Guide: [a narrow model for a search box](concepts/narrow-models.md).
 - **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
   tuning and 100 held-out cases generated with exact answers; a person edits, writes and
   generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama

@@ -8,9 +8,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import type { FlowNode } from "../../components/processFlow/types";
-import type { RunRecord, Step } from "./api";
+import { isLeftRunning, type RunRecord, type Step } from "./api";
 import { patternFlow, type PatternBox } from "./patternFlow";
-import { count } from "./shared";
+import { count, LEFT_RUNNING } from "./shared";
 import { stepRowId } from "./Trajectory";
 
 const json = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
@@ -26,7 +26,8 @@ function BoxDetail({ box, record, onInspect, inList }: { box: PatternBox | undef
   if (box.kind === "call") {
     const { call } = box;
     return <>
-      <p className="ag-note">{call.state === "sent" ? "Its reply has not come back yet; the record holds its counts once it does."
+      <p className="ag-note">{call.state === "sent" && isLeftRunning(record) ? "The lab stopped before its reply was saved, so whether Ollama answered it is not known."
+        : call.state === "sent" ? "Its reply has not come back yet; the record holds its counts once it does."
         : `Read ${count(call.usage?.prompt_eval_count)} tokens, wrote ${count(call.usage?.eval_count)} (Ollama’s counts).`}</p>
       {call.reply?.content?.trim() && <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Reply text of call ${call.n}`}>{call.reply.content.trim().slice(0, 600)}</pre>}
       {call.state !== "sent" && onInspect && <p className="ag-note"><button type="button" className="button button--small" data-no-explain="view"
@@ -50,6 +51,7 @@ function BoxDetail({ box, record, onInspect, inList }: { box: PatternBox | undef
   if (box.kind === "folded") return <p className="ag-note">{inList ? "Every one of these is a row in the list of steps below."
     : "Every one of these is a row in this run’s list of steps, shown under “What happened, step by step” once you choose the run."}</p>;
   if (box.kind === "check" && record.check) return <><p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>{link}</>;
+  if (isLeftRunning(record)) return <><p className="ag-note">{LEFT_RUNNING.page}</p>{link}</>;
   return <>{record.answer != null && <p className="ag-note"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}{link}</>;
 }
 

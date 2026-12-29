@@ -1264,6 +1264,36 @@ session the owner allows and quotes it with the date; any that cannot be sourced
    tasks beside the lab's shuffled-label control; and GPT-2's GELU, which bears on decision 4.
    Without it, the ticket can be judged on phases 1 to 5.
 
+   **As built, phase 6 (29 December 2026, the owner allowed reading public pages that day; not
+   yet reviewed by a second agent).** Eight papers' arXiv pages (and the HTML of the parts
+   named) were read, only for the public topic; each is in
+   `web/src/features/interventions/outsideSources.json` with its authors, title, year, where
+   published, the part read and the date, what it says in plain words and which of six claims
+   it is cited for. Section 9 shows them (`OutsideSources.tsx`, "Where the method comes
+   from"); the guide lists them in a section of the same name, rebuilt whole from the file by
+   `test_activation_patching_guide.py`, which also requires every author and year its prose
+   names to be a listed source. Read: Vig and others 2020 (causal mediation analysis, the
+   origin); Geiger and others 2021 ("interchange interventions"); Meng and others 2022
+   (causal tracing, section 2.1: clean, corrupted with noise on the subject's embeddings, and
+   restored runs); Zhang and Nanda 2023 (noise against replaced tokens of the same length; the
+   choice changes where effects are found; against probability, for the logit difference);
+   Heimersheim and Nanda 2024 (denoising shows sufficient, noising necessary; one at a time
+   each misses parts the other finds; "always based on prompt distributions"; mean ablation
+   over a dataset against zeros); Wang and others 2022 (logit difference on GPT-2 small, mean
+   over a reference set rather than zeros, scaling left as a future challenge); Hewitt and
+   Liang 2019 (control tasks, selectivity); Belinkov 2021 (a probe shows correlation, not use).
+   Sentences changed because of a source: the guide's opening no longer says patching *is* two
+   prompts (Meng and others corrupt with noise; it now says "in the form this lab uses"); the
+   probe paragraph says the lab's shuffled-label control is not Hewitt and Liang's control
+   task; the mean-ablation paragraph says the studies' mean is over other prompts, not one
+   prompt's positions. Not cited: Elhage and others 2021 and Olsson and others 2022 were not
+   read, so decision 10 stays at (a): no mechanism names (the rule does not hold on one seed of
+   three either). The lesson's "another size may give other maps" stays the lab's own
+   statement: Wang and others only say scaling is a future challenge. GPT-2's GELU: the
+   authors' `src/model.py` (github.com/openai/gpt-2, read 29 December 2026) defines it with
+   `tf.tanh`, the tanh approximation, while `gpt.py` calls `F.gelu` with its default (exact),
+   which settles decision 4's "(not verified)".
+
 **As built, phase 5 (28 December 2026, not yet reviewed by a second agent):**
 
 - *Section 6's third map.* A map (Patch every place) on a run whose record says it trained on

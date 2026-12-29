@@ -50,7 +50,7 @@ export interface RunSummary {
   judge_model?: string | null; judge_agreed?: number; judge_compared?: number; single_passed?: boolean;
   route_right?: boolean | null; false_approvals?: number | null; approval?: "waiting" | "approved" | "rejected" | null; fault?: boolean;
   durable?: { mode: "journal" | "no_journal"; attempts: number; copy_of: string | null; replayed: number };
-  /** Set by the server on a durable run saved as running that this lab is not running (a lab process stopped mid-run). */
+  /** Set by the server on a run of any kind saved as running that this lab is not running (a lab process stopped mid-run). */
   left_running?: boolean;
 }
 
@@ -136,9 +136,14 @@ export interface RunRecord {
   task: Task | TeamTask | WorkflowTask | BrowserTask; model: { name: string; digest: string | null }; settings: Settings;
   calls: Call[]; steps: Step[]; answer: string | null; check: Check | null; totals?: Totals; team?: Team;
   workflow?: Workflow; approval?: Approval; durable?: Durable; browser?: BrowserFlow;
-  /** Set by the server (not saved) on a durable run saved as running that this lab is not running: a lab process stopped mid-run. */
+  /** Set by the server (not saved) on a run of any kind saved as running that this lab is not running: a lab process stopped mid-run. */
   left_running?: boolean;
 }
+
+/** Whether this lab is running the record now, so a read again may add steps: saved as running and not left running. */
+export const isLive = (record: { state: string; left_running?: boolean }) => record.state === "running" && !record.left_running;
+/** Saved as running by a lab process that stopped mid-run (closed, or killed): nothing is running it now. */
+export const isLeftRunning = (record: { state: string; left_running?: boolean }) => record.state === "running" && !!record.left_running;
 
 /** A browser run: its approval is the click it waits on. */
 export type BrowserRecord = Omit<RunRecord, "approval"> & { approval?: BrowserApproval };
@@ -194,7 +199,7 @@ export function useRun(id: string | undefined) {
     queryFn: ({ signal }) => api.get<RunRecord>(`${base}/runs/${id}`, { signal }),
     // A failed read stops the polling (the screens show the error with a retry), even though the last good read
     // still says running.
-    refetchInterval: ({ state }) => state.status !== "error" && state.data?.state === "running" ? 700 : false });
+    refetchInterval: ({ state }) => state.status !== "error" && !!state.data && isLive(state.data) ? 700 : false });
 }
 
 /**

@@ -10,7 +10,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { Paired, Rate } from "../../components/passRateStats";
-
 const BASE = "/api/narrow";
 export const POLL_MS = 1500;
 
@@ -121,3 +120,39 @@ export const stopRun = (id: string) => api.post<RunRecord>(`${BASE}/runs/${encod
 export const scoreRun = (id: string, body: { part: "dev" | "test"; reason?: string }) =>
   api.post<RunRecord>(`${BASE}/runs/${encodeURIComponent(id)}/score`, body);
 export const answerWord = (id: string, word: string) => api.post<Answer>(`${BASE}/runs/${encodeURIComponent(id)}/answer`, { word });
+
+// ---- The prompted local model, on the development slips only (server/modellab/narrow/reference.py) ----
+
+export type RefSaid = "right word" | "another word" | "nothing" | "unreadable";
+export interface Spread { median: number; min: number; max: number; n: number }
+export interface RefRow {
+  id: string; slip: string; word: string; kind: Kind; said: RefSaid; said_text: string; offer: string | null; readable: boolean;
+  wall_ms: number; ollama_ms: number | null; load_ms: number | null; eval_count: number | null;
+}
+export interface RefSummary {
+  n: number; rate: Rate; rule: Rate; against_rule: Paired; said: Record<RefSaid, number>; not_offerable: number; unchanged: number;
+  by_kind: Record<Kind, { k: number; n: number }>; wall_ms: Spread | null; ollama_ms: Spread | null; within_wait: number; ollama_within_wait: number;
+}
+export interface RefSettings { prompt_sha256: string; temperature: number; seed: number; num_predict: number; think: boolean; format: string; cases: number; warm_up: number; given_word_list: boolean }
+export interface RefConditions {
+  digest: string | null; size: number | null; parameter_size: string | null; quantization: string | null; ollama_version: string | null;
+  address: string; load_start: Load; load_end: Load | null;
+}
+export interface RefMeasurement {
+  model: string; state: "running" | "complete" | "stopped" | "failed"; error: LabError | null; started: string; ended: string | null;
+  of: number; done: number; settings: RefSettings; conditions: RefConditions; rows: RefRow[]; summary: RefSummary | null;
+}
+export interface RefListed { at: string; address: string; version: string | null; local_only_attested: boolean; installed: string[]; usable: { name: string; parameter_size: string | null; quantization: string | null; size: number | null }[] }
+export interface ReferenceView {
+  models: string[]; prompt: string; prompt_sha256: string; cases: number; warm_up: number; outpost_wait_ms: number;
+  local_only_attested: boolean; address: string; listed: RefListed | null; running: RefMeasurement | null; latest: Record<string, RefMeasurement>;
+}
+
+export const referenceQuery = queryOptions({
+  queryKey: [...narrowKey, "reference"],
+  queryFn: ({ signal }) => api.get<ReferenceView>(`${BASE}/reference`, { signal }),
+  refetchInterval: ({ state }) => state.status !== "error" && state.data?.running ? POLL_MS : false,
+});
+export const connectReference = () => api.post<ReferenceView>(`${BASE}/reference/connect`, {});
+export const startReference = (model: string) => api.post<ReferenceView>(`${BASE}/reference/runs`, { model });
+export const stopReference = () => api.post<ReferenceView>(`${BASE}/reference/stop`, {});

@@ -1,4 +1,8 @@
-"""`/api/narrow`: the narrow-model lesson's overview, baselines and runs. Nothing here contacts anything outside the lab.
+"""`/api/narrow`: the narrow-model lesson's overview, baselines, runs and reference arm.
+
+Nothing here contacts anything outside the lab, except the reference arm's two routes that
+the page's own buttons send (`require_page`): listing the local Ollama's models, and asking
+one of them to correct the development slips, through the lab's loopback-only client.
 
 The routes take ids the server made and settings checked against strict models: no route
 value names a file (a run's id must match the server's own form before any folder is
@@ -9,8 +13,10 @@ here.
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
+
+from modellab.hosts import require_page
 
 from .jobs import MAX_TYPED, NarrowLab
 
@@ -43,6 +49,13 @@ class Typed(Strict):
     """One typed word for every arm of a run to answer."""
 
     word: Annotated[str, Field(min_length=1, max_length=MAX_TYPED)]
+
+
+class Measure(Strict):
+    """Measure one of the two prompted local models on the development slips (the first `limit`, or all)."""
+
+    model: Annotated[str, Field(min_length=1, max_length=64)]  # one of `reference.MODELS`, checked there
+    limit: int | None = None
 
 
 def _lab(request: Request) -> NarrowLab:
@@ -100,3 +113,28 @@ def score(run_id: RunPath, body: Score, request: Request) -> dict:
 def answer(run_id: RunPath, body: Typed, request: Request) -> dict:
     """Every arm's offer for one typed word; nothing is kept."""
     return _lab(request).answer(run_id, body.word)
+
+
+@router.get("/reference")
+def reference(request: Request) -> dict:
+    """The prompted reference arm: its prompt, the models last listed, the measurement going and the latest of each
+    model. Contacts nothing."""
+    return _lab(request).reference.view()
+
+
+@router.post("/reference/connect", dependencies=[Depends(require_page)])
+def reference_connect(request: Request) -> dict:
+    """List the models the local Ollama holds now (by the person's press)."""
+    return _lab(request).reference.connect()
+
+
+@router.post("/reference/runs", status_code=202, dependencies=[Depends(require_page)])
+def reference_start(body: Measure, request: Request) -> dict:
+    """Ask the chosen local model to correct each development slip, one call a slip, in the background."""
+    return _lab(request).reference.start(_given(body))
+
+
+@router.post("/reference/stop")
+def reference_stop(request: Request) -> dict:
+    """Stop the measurement between calls; the calls answered are kept."""
+    return _lab(request).reference.stop()

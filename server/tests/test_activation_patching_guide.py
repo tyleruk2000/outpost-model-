@@ -7,6 +7,12 @@ blocks and code spans left out) must be one the record holds, worked out from it
 works it out, or a constant of the lesson's code; and the sentences that carry the lead are
 rebuilt here from the record, so a figure changed in the guide, or in the record, fails. No
 sentence may name a mechanism or say a probe shows what the model uses.
+
+Its outside work (the design's phase 6, read on 29 December 2026) is
+`web/src/features/interventions/outsideSources.json`, which section 9 of the page also shows:
+the guide's list is rebuilt from it whole, every source must keep its title, year, where it was
+published, the part read and the date, and every author and year the prose names must be one
+of its sources.
 """
 
 import json
@@ -21,11 +27,16 @@ GUIDE = REPO / "docs" / "concepts" / "activation-patching.md"
 EVIDENCE = REPO / "web" / "src" / "features" / "interventions" / "interventionsEvidence.json"
 SENTENCES = REPO / "web" / "src" / "features" / "interventions" / "sentences.ts"
 WORDS = REPO / "web" / "src" / "features" / "interventions" / "copyingWords.ts"
+SOURCES = REPO / "web" / "src" / "features" / "interventions" / "outsideSources.json"
 FORM = {"fixed": "Fixed form", "varying": "Varying form"}
 
 
 def _record() -> dict:
     return json.loads(EVIDENCE.read_text(encoding="utf-8"))
+
+
+def _sources() -> dict:
+    return json.loads(SOURCES.read_text(encoding="utf-8"))
 
 
 def _web_constant(path: Path, name: str) -> float:
@@ -233,6 +244,9 @@ def _allowed() -> set[str]:
         allowed |= _forms(value)
     allowed |= {f"{math.e:.1f}", "0", "1", "2", "3"}  # a factor of e; 0, 1 and −1 on the share's scale; blocks 0 to 2
     allowed |= {"28", "2026"}  # the date of the runs
+    # The outside work's years, arXiv numbers, the sections read and the date read.
+    allowed |= {number.rstrip(",") for number in
+                re.findall(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", json.dumps(_sources(), ensure_ascii=False))}
     return allowed
 
 
@@ -320,8 +334,54 @@ def test_the_guides_small_run_is_the_records():
 
 
 def test_no_sentence_names_a_mechanism_or_says_a_probe_shows_use():
-    text = _flat().lower()
-    for word in ("circuit", "induction", "previous-token", "causal tracing", "the model knows", "the model thinks",
+    text = _flat()
+    for source in _sources()["sources"]:
+        text = text.replace(source["title"], "")  # a cited title is the paper's words, not the lab's
+    text = text.lower()
+    # "Causal tracing" is allowed since phase 6 read where the name comes from: it names a method,
+    # not a part of a model.
+    for word in ("circuit", "induction", "previous-token", "the model knows", "the model thinks",
                  "stores the"):
         assert not re.search(rf"\b{word}", text), word
     assert not re.search(r"probe (shows|proves) (that )?the model uses", text)
+
+
+def source_line(source: dict, claims: list[dict]) -> str:
+    """One source as the guide lists it; `OutsideSources.tsx` shows the same words."""
+    cited = "; ".join(claim["words"] for claim in claims if claim["id"] in source["claims"])
+    return (f"- {source['authors']}, [{source['title']}]({source['address']}), {source['year']}, {source['where']}; "
+            f"{source['part']}, read {source['read']}. {source['says']} Cited here for {cited}.")
+
+
+def test_every_outside_source_has_a_title_year_where_and_date_read():
+    data = _sources()
+    assert data["read"] == "29 December 2026"
+    claim_ids = [claim["id"] for claim in data["claims"]]
+    ids = [source["id"] for source in data["sources"]]
+    assert len(ids) == len(set(ids))
+    for source in data["sources"]:
+        for key in ("authors", "title", "where", "part", "says"):
+            assert source[key].strip() == source[key] and len(source[key]) > 3, (source["id"], key)
+        assert isinstance(source["year"], int) and 1990 <= source["year"] <= 2026, source["id"]
+        assert source["read"] == data["read"], source["id"]
+        assert re.fullmatch(r"https://arxiv\.org/abs/\d{4}\.\d{5}", source["address"]), source["id"]
+        assert source["address"].rsplit("/", 1)[1] in source["where"], source["id"]
+        assert source["claims"] and set(source["claims"]) <= set(claim_ids), source["id"]
+        for quoted in re.findall(r"“([^”]*)”", source["says"]):
+            assert len(quoted.split()) <= 6, (source["id"], quoted)  # a short phrase at most
+    assert all(any(claim in source["claims"] for source in data["sources"]) for claim in claim_ids)
+
+
+def test_the_guides_outside_work_is_the_lists_whole_and_the_prose_cites_only_it():
+    text = GUIDE.read_text(encoding="utf-8")
+    data = _sources()
+    section = text.split("## Where the method comes from\n", 1)[1].split("\n## ", 1)[0]
+    lines = [line for line in section.splitlines() if line.startswith("- ")]
+    assert lines == [source_line(source, data["claims"]) for source in data["sources"]]
+    assert f"read on {data['read']}" in section
+    # Every author and year the prose names is a listed source, and every listed source is named.
+    prose = " ".join(text.split("## Where the method comes from", 1)[0].split())
+    named = re.findall(r"\b([A-Z][a-z]+)(?: and (?:[A-Z][a-z]+|others))?,? \(?((?:19|20)\d\d)\b", prose)
+    found = {(name, int(year)) for name, year in named if int(year) != 2026}
+    listed = {(source["authors"].split(",")[0].split(" and ")[0], source["year"]) for source in data["sources"]}
+    assert found == listed, found ^ listed

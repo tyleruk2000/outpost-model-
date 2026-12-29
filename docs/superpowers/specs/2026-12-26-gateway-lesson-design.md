@@ -697,6 +697,28 @@ network mode the owner's own browser on another computer sees the gateway refuse
 container a request the lab sees arrive from outside it (from the container network's gateway
 address, as `docs/docker.md` says the network's computers do) is refused; not tried in a
 container, so whether the Docker host's own browser is refused there is not measured.
+**Decided by the owner, 29 December 2026: the lab-wide reset is refused to another computer
+too.** Deleting the lab's data (Settings, Delete lab data) deletes the whole `agents` folder,
+the gateway's records with it, so another computer could have deleted what it may not read.
+As built, the same middleware and the same check (`local_only.refusal`, the socket's peer,
+`access.loopback`) refuse both the reset's preview (`GET /api/settings/reset-preview`) and
+the deletion (`POST /api/settings/reset`) from a peer that is not a loopback address, with 403
+and code `reset_this_computer_only`: "Lab data can be deleted from this computer only: the
+deletion includes the gateway's records, and the gateway answers this computer only. This
+request came from another computer on the network." and the hint "Delete lab data from the
+computer the lab runs on (at 127.0.0.1 or localhost). Nothing was deleted." (in container
+mode the hint says what a browser on the Docker host meets, not tried in a container). The
+preview is refused as well, so the person learns it before typing the confirmation phrase;
+the Settings card shows the server's words with no Try again and leaves Preview deletion off.
+The routes that delete the gateway's records are these two, the gateway's own cache routes and
+the shared deletion of its records (`/api/deletions/agent-gateway/records`, from the Storage
+page and the tab), all covered by one test in `test_gateway_local_only.py`. A remote caller
+without the token still gets `access_required` first. The cost: in network mode, and in a
+container where the browser arrives from Docker's network address, lab data can no longer be
+deleted from a browser on another computer. The server tests' default client is now this
+computer (`conftest.running_lab`, peer `127.0.0.1`), as every request to a lab in its default
+mode is.
+
 `test_gateway_local_only.py` reads
 every gateway route from the app's own schema and checks a remote peer is refused with and
 without a token, this computer reaches each one, a forwarded header changes nothing, and a

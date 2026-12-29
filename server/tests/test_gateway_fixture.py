@@ -171,13 +171,14 @@ def facts(made: dict) -> dict:
         "sends": {name: (a["status"], a["headers"].get("x-gateway-cache"), a["headers"].get("x-gateway-model"),
                          a["headers"].get("x-gateway-attempts"), a["headers"].get("retry-after"),
                          a["body"].get("error", {}).get("code")) for name, a in sends.items()},
-        "requests": [(x["caller"], x["source"], x["outcome"], x["status"]) for x in made["requests"]["requests"]],
+        # Where each line came from: the client is this computer, as every request the gateway now answers is (lab-jf7).
+        "requests": [(x["caller"], x["source"], x["outcome"], x["status"], x["from"]) for x in made["requests"]["requests"]],
         "experiments": {name: (r["state"], [s["role"] for s in r["steps"]],
                                sorted(row["outcome"] for row in r["summary"]["rows"]))
                         for name, r in made["experiments"].items()},
         "cache_entries": len(made["cache"]["entries"]),
         "deletion": [i["path"] for i in made["deletion_preview"]["items"]],
-        "flow_lines": {name: (x["outcome"], x["status"], x["error"], x["cache"], [a["ended"] for a in x["attempts"]])
+        "flow_lines": {name: (x["outcome"], x["status"], x["error"], x["cache"], [a["ended"] for a in x["attempts"]], x["from"])
                        for name, x in made["flow_lines"].items()},
     }
 
@@ -206,6 +207,9 @@ def test_the_web_fixture_is_made_by_the_server_against_the_fake(gw, monkeypatch)
     assert flow["cache_off"][3] == "off" and flow["cache_damaged"][3] == "damaged"
     assert flow["limited_callers"][:3] == ("limited", 429, "gateway_callers")
     assert made["flow_lines"]["limited_callers"]["retry_after"] is None
+    # Every line a client sent says this computer; an experiment's own lines name no client (lab-jf7).
+    assert {x["from"] for x in made["requests"]["requests"]} == {"this computer"}
+    assert {x["from"] for x in made["flow_lines"].values()} == {"this computer", None}
     if os.environ.get("MODELLAB_WRITE_GATEWAY_FIXTURE") == "1":
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     saved = json.loads(FIXTURE.read_text(encoding="utf-8"))

@@ -367,16 +367,22 @@ def test_conflicting_host_and_origin_headers_are_refused_before_sign_in(network)
 
 def test_reset_preserves_network_sign_in(network):
     _, data = network
-    with remote(create_app(data)) as api:
+    app = create_app(data)
+    with remote(app) as api:
         secret = (data / "access-token").read_text().strip()
         signed = api.post("/api/access", json={"token": secret})
         assert signed.status_code == 200
         api.post("/api/datasets", json={"name": "Disposable sample"})
-        preview = api.get("/api/settings/reset-preview").json()
+        # Signed in, another computer is still refused the reset: it deletes the gateway's records
+        # (the owner's decision, 29 December 2026; test_gateway_local_only.py).
+        refused = api.get("/api/settings/reset-preview")
+        assert refused.status_code == 403 and refused.json()["error"]["code"] == "reset_this_computer_only"
+        local = remote(app, "127.0.0.1")  # the same running lab, from this computer
+        preview = local.get("/api/settings/reset-preview").json()
         assert "access-token" not in str(preview)
-        reset = api.post("/api/settings/reset", json={"confirmation": preview["confirmation"], "token": preview["token"]})
+        reset = local.post("/api/settings/reset", json={"confirmation": preview["confirmation"], "token": preview["token"]})
         assert reset.status_code == 200
-        assert api.get("/api/datasets").json() == []
+        assert api.get("/api/datasets").json() == []  # the other computer is still signed in
         assert (data / "access-token").read_text().strip() == secret
 
 

@@ -359,6 +359,24 @@ watchdog text with lab-dte's (c31ae737).
   lab-e5i, lab-g3c.11.2, lab-g3c.11.3, lab-g3c.11.8, lab-sf8.13.10.2 and its parents
   lab-sf8.13.10 and lab-sf8.13, and the epic lab-sf8. Left open though built and green, because no second agent
   has read them: lab-qkk, lab-ulh. lab-g3c.11.9 holds the owner's retention try-out steps.
+- **The owner's decisions of 29 December 2026**: work the eight follow-up tickets and have
+  lab-qkk and lab-ulh read by a second agent; build phases 5 and 6 of the narrow lesson;
+  reading public papers and documentation is allowed for the intervening lesson's outside
+  sources; drop distillation's remaining picks (lab-asr.4 closed); the repository is
+  private; refuse a reset of agents data asked for from another computer; a long computer
+  name in the header is shown cut short, not folded away.
+- **Deleted on 29 December 2026 at the owner's word**: the thirteen older copies of the
+  lab under `~/.modellab-owner-lab` with their logs (the running copy `9c604c90b92b`,
+  `start.sh` and its backup, `models`, `minilm-export`,
+  `table-pictures-2026-12-26` and `lab.log` are kept; `outpost-2ff2e7f16f9c`, a clean
+  checkout of another repository at a commit its remote holds, which nothing used, was
+  deleted too); `~/.cache/modellab-mistral` (13 GB:
+  training Mistral needs the download again); and the `qwen/` folder (8.4 GB, 5,358 files)
+  inside `.evidence/gpt2-acceptance-2026-12-25-batch-4-attempt-3`. **That folder's recorded
+  count (24,732) and checksum (`cca0bb77…`, in the re-acceptance report) no longer match
+  what is on disk**, and the Qwen stage's own raw records (its build log, conditions files
+  and llama.cpp build as well as the copied model files) are gone; the GPT-2 logs, replay,
+  workspaces, browser records and `MEASUREMENTS.sha256` remain (3.3 GB).
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):

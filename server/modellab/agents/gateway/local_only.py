@@ -7,6 +7,14 @@ kept bytes, the cache, the experiments, and the deletion of its records through 
 deletion routes (`/api/deletions/agent-gateway/...`). The rest of the lab is reachable from
 the network exactly as before.
 
+**The lab-wide reset too** (the owner's decision, 29 December 2026). Deleting the lab's data
+(`reset_data.py`: its preview, `GET /api/settings/reset-preview`, and the deletion, `POST
+/api/settings/reset`) deletes the whole `agents` folder, the gateway's records with it, so it
+is refused from another computer by this same check, with its own code and words. The preview
+is refused as well, so the person learns it before typing the confirmation. Every other route
+that deletes the gateway's records is the gateway's own (its cache, and the shared deletion of
+its records that the Storage page and the Gateway tab offer).
+
 **How this computer is told apart.** By the socket's peer address only (`access.loopback`,
 the same test the access token and the lab's MCP server use), never by a header: the lab
 runs uvicorn with `proxy_headers=False` (`__main__.py`), so `X-Forwarded-For`, `X-Real-IP`
@@ -39,23 +47,43 @@ HINT = ("Send it from the computer the lab runs on (to 127.0.0.1 or localhost). 
 CONTAINER_HINT = ("This lab runs in a container, so the gateway answers only programs inside the container. A browser on "
                   "the Docker host that the lab sees arrive from Docker's network address is refused as another computer "
                   "is; this was not tried in a container. The rest of the lab works as before.")
+# The lab-wide reset's two routes: it deletes the gateway's records with the rest of the lab's data.
+RESET_PATHS = frozenset({"/api/settings/reset-preview", "/api/settings/reset"})
+RESET_CODE = "reset_this_computer_only"
+RESET_MESSAGE = ("Lab data can be deleted from this computer only: the deletion includes the gateway's records, and "
+                 "the gateway answers this computer only. This request came from another computer on the network.")
+RESET_HINT = ("Delete lab data from the computer the lab runs on (at 127.0.0.1 or localhost). Nothing was deleted. "
+              "The rest of Settings works from the network as before.")
+RESET_CONTAINER_HINT = ("This lab runs in a container, so lab data can be deleted only by a program inside the container. "
+                        "A browser on the Docker host that the lab sees arrive from Docker's network address is refused as "
+                        "another computer is; this was not tried in a container. Nothing was deleted.")
 
 
 def is_gateway_path(path: str) -> bool:
     return any(path == prefix or path.startswith(prefix + "/") for prefix in PREFIXES)
 
 
+def refusal(path: str, container: bool = False) -> tuple[str, str, str] | None:
+    """The code, message and hint another computer is refused with on this path, or None if it is not refused here."""
+    if is_gateway_path(path):
+        return CODE, MESSAGE, CONTAINER_HINT if container else HINT
+    if path in RESET_PATHS:
+        return RESET_CODE, RESET_MESSAGE, RESET_CONTAINER_HINT if container else RESET_HINT
+    return None
+
+
 class GatewayLocalOnlyMiddleware:
-    """Refuse a gateway request from any peer that is not a loopback address (403)."""
+    """Refuse a gateway request, or the lab-wide reset, from any peer that is not a loopback address (403)."""
 
     def __init__(self, app: ASGIApp, container: bool = False):
         self.app = app
-        self.hint = CONTAINER_HINT if container else HINT
+        self.container = container
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] in ("http", "websocket") and is_gateway_path(scope.get("path", "")):
+        refused = refusal(scope.get("path", ""), self.container) if scope["type"] in ("http", "websocket") else None
+        if refused is not None:
             peer = (scope.get("client") or ("unknown",))[0]
             if not loopback(peer):
-                await refuse(scope, send, 403, CODE, MESSAGE, self.hint)
+                await refuse(scope, send, 403, *refused)
                 return
         await self.app(scope, receive, send)

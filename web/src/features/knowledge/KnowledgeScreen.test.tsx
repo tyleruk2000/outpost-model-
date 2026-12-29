@@ -935,6 +935,20 @@ it("says nothing of a mid-word start for a held-back part made of whole Hub rows
   expect(within(evidence).queryByText(/in the middle of a word/)).toBeNull();
 });
 
+it("says nothing of a mid-word start for a held-back document imported from a Hub split, which may be a whole row", async () => {
+  // An import of a row-rule export keeps each row as a document with no row numbers
+  // (server/tests/test_hub.py), so its held-back documents can be whole rows.
+  const user = userEvent.setup();
+  const hub = { kind: "hub", label: groupedLabel, archive_name: null, archive_path: null, portable_import: true };
+  const imported = { ...snapshot, dataset: { ...snapshot.dataset, sources: [hub] },
+    records: [snapshot.records[0]!, { ...snapshot.records[0]!, id: "8".repeat(32), split: "val", document: groupedLabel }] };
+  mount({ [saved("snapshots", ids.snapshot)]: { body: imported } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  await user.selectOptions(within(evidence).getByRole("combobox", { name: /Prepared record/ }), "8".repeat(32));
+  expect(within(evidence).getByText(/Recorded source/)).toBeVisible();
+  expect(within(evidence).queryByText(/in the middle of a word/)).toBeNull();
+});
+
 it("says rows are numbered among the rows the dataset kept, and that one row a record needed no grouping", async () => {
   const single = { ...grouped, row_groups: { rule: "consecutive_rows", rows_per_record: 1 },
     records: [{ ...grouped.records[0]!, rows: { first: 1, count: 1 } }, { ...grouped.records[1]!, rows: { first: 2, count: 1 } }] };

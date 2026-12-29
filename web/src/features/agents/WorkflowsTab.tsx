@@ -17,10 +17,10 @@ import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { guideHref } from "../../content/guideSlugs";
-import { type Call, type Connection, decide, type InterruptPoint, type Overview, overviewKey, resumeRun, type RunRecord, type RunSummary,
+import { type Call, type Connection, decide, type InterruptPoint, isLeftRunning, type Overview, overviewKey, resumeRun, type RunRecord, type RunSummary,
   type Stage, startRuns, stopRuns, useNote, useNotes, useRun, type WorkflowId } from "./api";
 import { ContextInspector } from "./ContextInspector";
-import { count, DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { count, DeleteRun, endWord, LEFT_RUNNING, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { CHECK, workflowFlow, workflowPlan } from "./workflowFlow";
 import { ANTHROPIC, ORCHESTRATOR_QUOTE, TEMPORAL, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
 import { shortId } from "../../components/recordNames";
@@ -142,7 +142,8 @@ function StageBody({ stage, record, onInspect, said }: { stage: Stage; record: R
     {stage.detail && stage.detail !== said && <p className="ag-step__body">{stage.detail}</p>}
     <p className="ag-step__meta">{mine.length ? `${mine.length} model call${mine.length > 1 ? "s" : ""}: read ${formatCount(read)} tokens, wrote ${formatCount(wrote)} (Ollama’s counts)`
       : stage.kind === "approval" ? "No model call: this step is yours" : stage.kind !== "call" ? "No model call: code only" : stage.altered ? "No model call: the lab wrote this output"
-        : stage.state === "running" ? "Its model call is out; the record holds its counts once the reply comes back" : "No model call recorded"}
+        : stage.state === "running" && isLeftRunning(record) ? "Its model call was out when the lab stopped, and its reply was never saved, so its outcome is not known"
+          : stage.state === "running" ? "Its model call is out; the record holds its counts once the reply comes back" : "No model call recorded"}
       {stage.started_ms != null && stage.ended_ms != null ? ` · ${ms(stage.ended_ms - stage.started_ms)} on the lab’s clock` : ""}</p>
     {stage.input && <><h5 className="ag-sub">Input</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Input of ${stage.label}`}>{stage.input}</pre></>}
     {stage.output && <><h5 className="ag-sub">Output</h5><pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Output of ${stage.label}`}>{stage.output}</pre></>}
@@ -216,7 +217,7 @@ function DurablePanel({ record }: { record: RunRecord }) {
   const keyed = lines.filter(l => l.endsWith(`[key ${key}]`)).length;
   const last = info.attempts.at(-1);
   // A run saved as running that this lab is not running was left by a lab process that stopped mid-run.
-  const leftRunning = record.state === "running" && !!record.left_running;
+  const leftRunning = isLeftRunning(record);
   const canResume = record.state === "interrupted" || record.state === "stopped" || leftRunning;
   return <section className="ag-block ag-stack" aria-labelledby="ag-durable">
     <h4 id="ag-durable">{copy ? "A copy resumed without the journal" : "Attempts, the journal and the write"}</h4>
@@ -241,8 +242,7 @@ function DurablePanel({ record }: { record: RunRecord }) {
             ? `${lines.length} line${lines.length === 1 ? "" : "s"}: ${lines.length > 1 ? "the write was done again, because nothing checked for it" : "written once"}`
             : `${keyed} line${keyed === 1 ? "" : "s"} with this run’s key: ${keyed === 1 ? "written exactly once" : keyed ? "written more than once" : "not written"}`}</p></>}
     {canResume && <div className="ag-stack">
-      {leftRunning ? <p className="ag-note">The lab stopped while this run was going (it was closed, or its process was killed), so the saved record
-        still says running and nothing in the lab is running it now. This is the failure durable execution is for: Resume reads the record and the
+      {leftRunning ? <p className="ag-note">{LEFT_RUNNING.page} This is the failure durable execution is for: Resume reads the record and the
         journal from disk and carries on. A step that had started but not been journalled when the lab stopped is sent again.</p>
         : <p className="ag-note">{record.state === "interrupted" ? `Interrupted ${INTERRUPT_WORDS[record.settings.interrupt_at!]?.toLowerCase() ?? "at the chosen point"}.` : "Stopped."}
         {" "}The run’s thread has ended and nothing of it is kept in memory; what is saved on disk is the record{copy ? "" : " and the journal"}.</p>}
@@ -294,6 +294,7 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
   const pattern = record.pattern as WorkflowId;
   const flow = useMemo(() => workflowFlow(record, overview.routes), [record, overview.routes]);
   const stages = record.workflow?.stages ?? [];
+  const left = isLeftRunning(record);
   // Open on the step that matters: where it stopped or waits, otherwise the evaluator's last review, otherwise the first step.
   const first = (stages.find(s => s.state === "failed" || s.state === "stopped" || s.state === "running")
     ?? stages.filter(s => s.id.startsWith("review-")).at(-1) ?? stages[0])?.id;
@@ -323,7 +324,8 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
     <Findings record={record} overview={overview} />
     {times && <ParallelBars times={times} />}
     <section className="ag-step ag-step--end" aria-labelledby="ag-wf-end">
-      <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : record.state === "running" ? "Running" : record.ended ? endWord[record.ended] : record.state}</h4>
+      <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : left ? LEFT_RUNNING.end : record.state === "running" ? "Running" : record.ended ? endWord[record.ended] : record.state}</h4>
+      {left && pattern !== "durable" && <p className="note">{LEFT_RUNNING.page} Only a durable steps run can be carried on; run this workflow again instead.</p>}
       {record.ended_detail && record.ended !== "answer" && <p className="ag-step__body">{record.ended_detail}</p>}
       {record.answer != null && <p className="ag-step__body"><strong>{record.state === "waiting" ? "The line waiting for your decision:" : "Final answer:"}</strong> {record.answer || "(empty)"}</p>}
       {record.check && <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>}
@@ -591,7 +593,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
             <tbody>{saved.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>
               <th scope="row">{overview.workflows[r.pattern as WorkflowId]?.title ?? r.pattern}{r.fault ? " (broken on purpose)" : ""}</th>
               <td>{overview.workflow_tasks.find(t => t.id === r.task_id)?.title ?? r.task_id}</td><td>{r.model}</td>
-              <td>{r.state === "waiting" ? "Waiting for you" : r.left_running ? "Left running when the lab stopped: Resume on its page" : r.ended ? endWord[r.ended] : r.state}</td>
+              <td>{r.state === "waiting" ? "Waiting for you" : r.left_running ? (r.pattern === "durable" ? `${LEFT_RUNNING.end}: Resume on its page` : LEFT_RUNNING.end) : r.ended ? endWord[r.ended] : r.state}</td>
               <td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td><td className="data-table__num">{r.totals?.model_calls ?? "—"}</td>
               <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show workflow run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>

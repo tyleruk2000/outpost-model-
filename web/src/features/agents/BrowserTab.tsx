@@ -23,7 +23,7 @@ import { guideHref } from "../../content/guideSlugs";
 import { type BrowserPattern, type BrowserRecord, type BrowserTask, type Connection, decide, type Overview, overviewKey,
   type PageElement, type PageView, type RunRecord, type RunSummary, type Snapshot, type Step, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";
-import { count, DeleteRun, endWord, LiveProgress, ms, verdictWord } from "./shared";
+import { count, DeleteRun, endWord, LEFT_RUNNING, LiveProgress, ms, verdictWord } from "./shared";
 import { itemsWords, pounds, productNames } from "./shopWords";
 import { shortId } from "../../components/recordNames";
 
@@ -288,7 +288,7 @@ function BrowserRun({ record, overview, onInspect, callN, stepN, onStep }: { rec
       { label: "Site check", value: record.check ? (record.check.passed ? "Passed" : "Failed") : "Waiting", detail: "Read from the shop’s state, not the model’s words" },
       { label: "Actions", value: formatCount(steps.length), detail: `${formatCount(t?.refused ?? 0)} refused by the host, ${formatCount(t?.repeats ?? 0)} repeated` },
       { label: "Model calls", value: formatCount(record.calls.length), detail: `of ${record.settings.budget} allowed` },
-      { label: "Ended", value: record.state === "waiting" ? "Waiting for you" : record.ended ? endWord[record.ended] : record.state, detail: ms(t?.wall_ms) + " on the lab’s clock" },
+      { label: "Ended", value: record.state === "waiting" ? "Waiting for you" : record.left_running ? LEFT_RUNNING.end : record.ended ? endWord[record.ended] : record.state, detail: ms(t?.wall_ms) + " on the lab’s clock" },
     ]} />
     <LoopStrip record={record as RunRecord} selected={selected} onSelect={choose} />
     <div ref={detail} tabIndex={-1} className="ag-stack" aria-label="The chosen action">
@@ -597,7 +597,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
             <tbody>{saved.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>
               <th scope="row">{b.tasks.find(t => t.id === r.task_id)?.title ?? r.task_id}</th>
               <td>{b.patterns[r.pattern as BrowserPattern]?.title ?? r.pattern}</td><td>{r.model}</td>
-              <td>{r.state === "waiting" ? "Waiting for you" : r.ended ? endWord[r.ended] : r.state}</td>
+              <td>{r.state === "waiting" ? "Waiting for you" : r.left_running ? LEFT_RUNNING.end : r.ended ? endWord[r.ended] : r.state}</td>
               <td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td>
               <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show browser run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
