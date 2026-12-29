@@ -4814,5 +4814,588 @@
     "peak_memory_bytes": 1046839296
    }
   ]
+ },
+ "retrained": {
+  "on": "2026-12-29",
+  "removed": {
+   "new": {
+    "lines": 8,
+    "typed_words": 6,
+    "authored_slips": {
+     "lines": 7,
+     "words": 5
+    },
+    "nonsense_words": {
+     "lines": 1,
+     "words": 1
+    },
+    "other_query_words": {
+     "lines": 0
+    },
+    "nothing_lines": {
+     "before": 770,
+     "now": 768
+    },
+    "before": {
+     "n": 7512,
+     "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    },
+    "now": {
+     "n": 7502,
+     "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
+    }
+   },
+   "known": {
+    "lines": 2,
+    "typed_words": 2,
+    "authored_slips": {
+     "lines": 0,
+     "words": 0
+    },
+    "nonsense_words": {
+     "lines": 2,
+     "words": 2
+    },
+    "other_query_words": {
+     "lines": 0
+    },
+    "nothing_lines": {
+     "before": 633,
+     "now": 633
+    },
+    "before": {
+     "n": 7536,
+     "sha256": "2618d78efef30058369c72891a19634218415529ba08694bd48282ad1915c838"
+    },
+    "now": {
+     "n": 7534,
+     "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c"
+    }
+   }
+  },
+  "candidate": "tiny-2000",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "splits": [
+   "new",
+   "known"
+  ],
+  "arms": {
+   "rule": {
+    "before": {
+     "k": 361,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.81859410430839,
+     "low": 0.7799272370129008,
+     "high": 0.8517584892792273,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 361,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.81859410430839,
+     "low": 0.7799272370129008,
+     "high": 0.8517584892792273,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "counted-new": {
+    "before": {
+     "k": 394,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.8934240362811792,
+     "low": 0.8611509997250454,
+     "high": 0.918902192528935,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 394,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.8934240362811792,
+     "low": 0.8611509997250454,
+     "high": 0.918902192528935,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "counted-known": {
+    "before": {
+     "k": 392,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.8888888888888888,
+     "low": 0.8561337815169605,
+     "high": 0.9149274431029681,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 392,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.8888888888888888,
+     "low": 0.8561337815169605,
+     "high": 0.9149274431029681,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-known-0": {
+    "before": {
+     "k": 279,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.6326530612244898,
+     "low": 0.5866940725565358,
+     "high": 0.6763209807394749,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 295,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.6689342403628118,
+     "low": 0.62371957762057,
+     "high": 0.7112312167478538,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-known-0": {
+    "before": {
+     "k": 110,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.2494331065759637,
+     "low": 0.21133027589177922,
+     "high": 0.29186351232686736,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 99,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.22448979591836735,
+     "low": 0.18802233245064973,
+     "high": 0.2657156337807127,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-known-1": {
+    "before": {
+     "k": 289,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.655328798185941,
+     "low": 0.6098021467252527,
+     "high": 0.6981727447410163,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 283,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.6417233560090703,
+     "low": 0.595924387633447,
+     "high": 0.685074600930667,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-known-1": {
+    "before": {
+     "k": 103,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.23356009070294784,
+     "low": 0.1964763712644094,
+     "high": 0.2752455302350564,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 102,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.23129251700680273,
+     "low": 0.1943604881928643,
+     "high": 0.2728654294895757,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-known-2": {
+    "before": {
+     "k": 300,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.6802721088435374,
+     "low": 0.6353485886137455,
+     "high": 0.7220821248398073,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 283,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.6417233560090703,
+     "low": 0.595924387633447,
+     "high": 0.685074600930667,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-known-2": {
+    "before": {
+     "k": 105,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.23809523809523808,
+     "low": 0.20071278895222527,
+     "high": 0.28000108018129216,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 106,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.24036281179138322,
+     "low": 0.20283329321057955,
+     "high": 0.2823765597399637,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-new-0": {
+    "before": {
+     "k": 251,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5691609977324263,
+     "low": 0.5225426410937288,
+     "high": 0.6145848653255588,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 243,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5510204081632653,
+     "low": 0.5043563702850768,
+     "high": 0.596803265598004,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-new-0": {
+    "before": {
+     "k": 70,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.15873015873015872,
+     "low": 0.12759151881607167,
+     "high": 0.19576291672154195,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 78,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.17687074829931973,
+     "low": 0.1440940748570617,
+     "high": 0.21522823121675852,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-new-1": {
+    "before": {
+     "k": 253,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5736961451247166,
+     "low": 0.5270989246081915,
+     "high": 0.6190205494451478,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 243,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5510204081632653,
+     "low": 0.5043563702850768,
+     "high": 0.596803265598004,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-new-1": {
+    "before": {
+     "k": 74,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.16780045351473924,
+     "low": 0.13582481316175773,
+     "high": 0.2055135576439592,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 85,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.1927437641723356,
+     "low": 0.1586455061350419,
+     "high": 0.23214868665795907,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "held-new-2": {
+    "before": {
+     "k": 264,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5986394557823129,
+     "low": 0.5522289407423397,
+     "high": 0.6433463552982837,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 246,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.5578231292517006,
+     "low": 0.5111689642726591,
+     "high": 0.6034786230614992,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "free-new-2": {
+    "before": {
+     "k": 79,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.17913832199546487,
+     "low": 0.14616675211709582,
+     "high": 0.2176515377737502,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "after": {
+     "k": 78,
+     "n": 441,
+     "unit": "cases",
+     "rate": 0.17687074829931973,
+     "low": 0.1440940748570617,
+     "high": 0.21522823121675852,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   }
+  },
+  "margins": {
+   "counted-new": {
+    "before": 33,
+    "after": 33
+   },
+   "counted-known": {
+    "before": 31,
+    "after": 31
+   },
+   "held-known-0": {
+    "before": -82,
+    "after": -66
+   },
+   "free-known-0": {
+    "before": -251,
+    "after": -262
+   },
+   "held-known-1": {
+    "before": -72,
+    "after": -78
+   },
+   "free-known-1": {
+    "before": -258,
+    "after": -259
+   },
+   "held-known-2": {
+    "before": -61,
+    "after": -78
+   },
+   "free-known-2": {
+    "before": -256,
+    "after": -255
+   },
+   "held-new-0": {
+    "before": -110,
+    "after": -118
+   },
+   "free-new-0": {
+    "before": -291,
+    "after": -283
+   },
+   "held-new-1": {
+    "before": -108,
+    "after": -118
+   },
+   "free-new-1": {
+    "before": -287,
+    "after": -276
+   },
+   "held-new-2": {
+    "before": -97,
+    "after": -115
+   },
+   "free-new-2": {
+    "before": -282,
+    "after": -283
+   }
+  },
+  "trained": {
+   "new-0": {
+    "seconds": 21.18,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 4.23,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 4.95,
+     "cores": 12
+    }
+   },
+   "new-1": {
+    "seconds": 21.17,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 4.95,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 5.42,
+     "cores": 12
+    }
+   },
+   "new-2": {
+    "seconds": 21.07,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 5.42,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 5.44,
+     "cores": 12
+    }
+   },
+   "known-0": {
+    "seconds": 22.13,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 5.44,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 5.25,
+     "cores": 12
+    }
+   },
+   "known-1": {
+    "seconds": 22.08,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 5.25,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 5.51,
+     "cores": 12
+    }
+   },
+   "known-2": {
+    "seconds": 21.2,
+    "steps_done": 2000,
+    "threads": 8,
+    "load_before": {
+     "load_1m": 5.51,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 5.71,
+     "cores": 12
+    }
+   }
+  },
+  "measured": {
+   "training_wall_seconds": 136.9,
+   "load_start": {
+    "load_1m": 4.23,
+    "cores": 12
+   },
+   "load_end": {
+    "load_1m": 5.96,
+    "cores": 12
+   },
+   "peak_memory_bytes_start": 255361024,
+   "peak_memory_bytes_end": 1211826176
+  },
+  "threads": 8
  }
 }

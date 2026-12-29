@@ -203,6 +203,54 @@ def test_development_completion_and_costs_are_rebuilt_from_the_read():
             f"{read['lines']['known']['n']:,} for the known-words split.") in text
 
 
+def test_the_caveat_and_the_retraining_are_rebuilt_from_the_record():
+    """lab-jr5: the caveat on the read, said once, and the development recount on clean lines, from
+    `narrowRecorded.json`'s `retrained` (reduced from `fixtures/narrow/retrained.json`)."""
+    text, raw = _flat(), GUIDE.read_text(encoding="utf-8")
+    read = _read()
+    retrained = read["retrained"]
+    fresh, known = retrained["removed"]["new"], retrained["removed"]["known"]
+    arms = retrained["arms"]
+    held = [arms[f"held-new-{seed}"] for seed in read["seeds"]]
+    rule = arms["rule"]["after"]
+    assert all(pair["after"]["k"] < rule["k"] for pair in held)
+    caveat = (f"Found after the read, on 29 December 2026: {fresh['authored_slips']['words']} of the "
+              f"{read['frozen']['ceiling']['slips']} authored slips were also typed words in the new-words training lines "
+              f"({fresh['authored_slips']['lines']} lines, each answered with a training word, never the word the test "
+              f"expects), and in {fresh['nonsense_words']['lines']} line of the new-words lines and "
+              f"{known['nonsense_words']['lines']} lines of the known-words lines the typed word was a word of a nonsense "
+              "string the test scores, answered with a word. The rule uses no training lines. The read cannot be "
+              "repeated, so its counts stand as recorded; which way those lines moved any count on the test was not "
+              f"measured. Trained again without them and counted on the {rule['n']} development slips, the GPT held to "
+              f"the list (new words) was right on {held[0]['after']['k']}, {held[1]['after']['k']} and "
+              f"{held[2]['after']['k']} ({held[0]['before']['k']}, {held[1]['before']['k']} and {held[2]['before']['k']} "
+              f"before), still fewer than the rule's {rule['k']} at every seed")
+    assert caveat in text
+    assert text.count("Found after the read") == 1
+    assert not re.search(r"did not matter|made no difference", text)
+    for arm, name in NAMES.items():
+        pair = arms[arm]
+        assert f"| {name} | {pair['before']['k']} | {pair['after']['k']} |" in raw, arm
+    assert "| Arm | Recorded run | Trained again |" in raw and f"right of {rule['n']}." in text
+    assert (f"{fresh['lines']} of the new-words lines ({fresh['authored_slips']['lines']} whose typed word is one of "
+            f"{fresh['authored_slips']['words']} authored slips, {fresh['nonsense_words']['lines']} whose typed word is a "
+            f"word of a nonsense string) and {known['lines']} of the known-words lines") in text
+    dropped = sum(entry["nothing_lines"]["before"] - entry["nothing_lines"]["now"] for entry in (fresh, known))
+    assert f"with {dropped} lines answered with nothing fewer" in text
+    assert (f"{fresh['now']['n']:,} lines for new words and {known['now']['n']:,} for known words") in text
+    assert all((m["before"] > 0) == (m["after"] > 0) for m in retrained["margins"].values())
+    assert arms["counted-new"]["before"]["k"] == arms["counted-new"]["after"]["k"]
+    assert arms["counted-known"]["before"]["k"] == arms["counted-known"]["after"]["k"]
+    spread = max(p["before"]["k"] for p in held) - min(p["before"]["k"] for p in held)
+    assert f"three new-words seeds already differed by {spread}." in text
+    seconds = [seed["seconds"] for seed in retrained["trained"].values()]
+    measured = retrained["measured"]
+    assert (f"Training the six models took {measured['training_wall_seconds']} s in all, {min(seconds):.2f} to "
+            f"{max(seconds):.2f} s each, on {retrained['threads']} threads, with a load average of "
+            f"{measured['load_start']['load_1m']:.2f} when it started and {measured['load_end']['load_1m']:.2f} when it "
+            f"ended, on {measured['load_end']['cores']} cores.") in text
+
+
 def test_the_reference_arm_is_said_to_be_from_development_slips_and_rebuilt_from_its_record():
     text = _flat()
     ref = _reference()
@@ -247,3 +295,18 @@ def test_no_sentence_says_more_than_was_shown():
     for claim in (r"counted corrector (was|is) (as good|the same|equal)", r"significant", r"(beat|better than) the rule[,.]",
                   r"outpost (uses|will use|should use)"):
         assert not re.search(claim, body), claim
+
+
+def test_every_place_that_gives_the_reads_counts_gives_the_caveat_with_them():
+    """lab-jr5 review: wherever the read's GPT range is given, the same text says that some of the test's slips were
+    found in the training lines after the read and that the read cannot be repeated."""
+    places = [REPO / "README.md", REPO / "docs" / "CURRENT-STATE.md", GUIDE, REPO / "docs" / "engineering-patterns.md",
+              REPO / "web" / "src" / "features" / "map" / "patterns.ts"]
+    found = {}
+    for place in places:
+        text = re.sub(r"\s+", " ", place.read_text(encoding="utf-8"))
+        for at in [match.start() for match in re.finditer("145 to 158|158, 156 and 145", text)]:
+            near = text[at:at + 1200]
+            found.setdefault(place.name, []).append("cannot be repeated" in near and "after the read" in near.lower())
+    assert set(found) == {place.name for place in places}
+    assert {name: all(flags) for name, flags in found.items()} == {name: True for name in found}

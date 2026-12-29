@@ -16,6 +16,16 @@ told apart from the rule, and the lab's Tiny GPT, held to the library's words, o
 that was measured, what it rests on, and what a prompted local chat model did on the
 development slips.
 
+Found after the read, on 29 December 2026: 5 of the 260 authored slips were also typed words in
+the new-words training lines (7 lines, each answered with a training word, never the word the
+test expects), and in 1 line of the new-words lines and 2 lines of the known-words lines the
+typed word was a word of a nonsense string the test scores, answered with a word. The rule uses
+no training lines. The read cannot be repeated, so its counts stand as recorded; which way those
+lines moved any count on the test was not measured. Trained again without them and counted on
+the 441 development slips, the GPT held to the list (new words) was right on 243, 243 and 246
+(251, 253 and 264 before), still fewer than the rule's 361 at every seed: see
+[Trained again on clean lines](#trained-again-on-clean-lines).
+
 This guide goes with **Build with models → A narrow model for a search box** (`/narrow`).
 Everything it says about the lab is what the code in `server/modellab/narrow/` does. The
 results are one recorded read on the owner's Mac on 28 December 2026 and one recorded
@@ -146,6 +156,12 @@ word within 3 edits are added with the answer nothing, so the GPT can learn to o
 This gave 7,512 training lines for the new-words split and 7,536 for the known-words split.
 The kinds of slip are an assumption about how people slip, not a measurement.
 
+Those are the lines the read's models were trained on. Since 29 December 2026 the code also
+leaves out, in both splits, every line but a word typed as itself whose typed word is a word of
+a query the test scores, and no line answered with nothing is such a word: 7,502 lines for new
+words and 7,534 for known words. A run started in the lab now trains on these; a run trained
+before keeps its own lines and its own counts.
+
 The 65 development words give 444 development slips, made the same way with a seed of their
 own. Every setting was chosen on them, never on the test. On 29 December 2026, after the read,
 3 development slips were found to be the same strings as words in queries the test scored (2
@@ -171,6 +187,49 @@ settings' medians and the times per answer were counted on all 444 and are kept 
 
 A falling loss is not a better corrector: the curve on the page shows the loss falling while
 the development slips right stay below the rule's line.
+
+## Trained again on clean lines
+
+On 29 December 2026, after the read, the training lines whose typed word is a word of a query
+the test scores were taken out: 8 of the new-words lines (7 whose typed word is one of 5
+authored slips, 1 whose typed word is a word of a nonsense string) and 2 of the known-words
+lines (each a word of a nonsense string), with 2 lines answered with nothing fewer, since there
+is one for each line with a letter dropped. They were there because the known-words split's
+step that keeps out held-back slips was never applied to the new-words split, which kept out the
+test and development words but not a training word's slip that happens to be the same string
+as an authored slip; and the slips that step kept out never included the words of the nonsense
+strings. The frozen setting, tiny-2000, was then trained again on the owner's Mac, on its
+processor, through the lab's own run path: both splits, seeds 0, 1 and 2, with the frozen
+settings, nothing chosen again or tuned. The new models were scored on the 441 development
+slips only; the authored test was not read again. Each row is development slips right of 441.
+
+| Arm | Recorded run | Trained again |
+| --- | --- | --- |
+| The rule | 361 | 361 |
+| Counted corrector, new words | 394 | 394 |
+| Counted corrector, known words | 392 | 392 |
+| GPT held to the list, new words, seed 0 | 251 | 243 |
+| GPT held to the list, new words, seed 1 | 253 | 243 |
+| GPT held to the list, new words, seed 2 | 264 | 246 |
+| GPT held to the list, known words, seed 0 | 279 | 295 |
+| GPT held to the list, known words, seed 1 | 289 | 283 |
+| GPT held to the list, known words, seed 2 | 300 | 283 |
+| GPT free, new words, seed 0 | 70 | 78 |
+| GPT free, new words, seed 1 | 74 | 85 |
+| GPT free, new words, seed 2 | 79 | 78 |
+| GPT free, known words, seed 0 | 110 | 99 |
+| GPT free, known words, seed 1 | 103 | 102 |
+| GPT free, known words, seed 2 | 105 | 106 |
+
+The rule reads only the word list, so it is unchanged; the counted correctors, made again from
+the clean lines' slips, were right on the same numbers as before. Every arm stands on the same
+side of the rule as before, so the pass rule's development clause gives the same answer at
+every seed. Each figure is one run per seed. Taking lines out changes which line each update
+draws, so each run differs from its first update on; how much of a change comes from the lines
+taken out and how much from the other draws was not measured. On these slips the recorded run's
+three new-words seeds already differed by 13. Training the six models took 136.9 s in all,
+21.07 to 22.13 s each, on 8 threads, with a load average of 4.23 when it started and 5.96 when
+it ended, on 12 cores.
 
 ## Completing the last word
 

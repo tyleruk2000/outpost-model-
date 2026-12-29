@@ -20,6 +20,8 @@
 .nm-caption { font-size: var(--text-sm); color: var(--ink-2); }
 .nm-summary { padding: var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
 .nm-lead { padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); background: var(--surface-raised); display: grid; gap: var(--space-3); }
+/* The caveat on the one read (lab-jr5): a warning wash so it is read with the result, not after it. */
+.nm-caveat { margin: 0; padding: var(--space-3); background: var(--status-warn-wash); color: var(--status-warn-ink); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .nm-recorded-tag { font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
 .nm-num { font-variant-numeric: tabular-nums; }
 .nm-quote { margin: 0; padding: var(--space-3); background: var(--code-surface); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }

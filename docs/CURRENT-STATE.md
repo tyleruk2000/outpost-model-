@@ -219,7 +219,14 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   slip generator, and checked by a second. The recorded read (28 December 2026,
   settings frozen first) leads the page: the rule right on 204 of 260, the counted corrector
   207 (not told apart from the rule), the GPT held to the list 145 to 158 over three seeds, so
-  the rule was right more often. A person can train, score on development, read the test once
+  the rule was right more often. Found after the read (29 December 2026): 5 of the 260 authored
+  slips were also typed words in the new-words training lines (7 lines, each answered with
+  another word), and 3 lines had a word of a scored nonsense string typed (1 new-words, 2
+  known-words); the read cannot be repeated, so its counts stand, and which way those lines moved
+  them was not measured. The frozen setting trained again without them, counted on the 441
+  development slips only, gave the GPT held to the list (new words) 243, 243 and 246 (251, 253
+  and 264 before), still below the rule's 361 at every seed, one run per seed. Runs started
+  now train on the clean lines; older runs keep their own. A person can train, score on development, read the test once
   (refused until settings are frozen; a second read needs a reason) and ask a run to correct a
   word. Section 10 sets a prompted local chat model beside the rule
   on the development slips only: on a press, the lab lists the local Ollama's models and asks

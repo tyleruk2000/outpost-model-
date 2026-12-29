@@ -25,6 +25,8 @@ import { noPageOverflow } from "./helpers/layout";
 const fixture = JSON.parse(readFileSync(new URL("../web/src/features/narrow/narrowFixture.json", import.meta.url), "utf-8"));
 const B = "/api/narrow";
 const RUN = fixture.run_scored;
+/** A run trained on the lines of 28 December 2026, as one saved before 29 December 2026 was (lab-jr5). */
+const BEFORE = fixture.run_before;
 
 async function fits(page: Page, label: string) {
   for (const width of [1440, 390]) {
@@ -54,6 +56,7 @@ async function fakeRuns(page: Page, baseURL: string) {
     if (path === `${B}/runs/${RUN.id}`) return route.fulfill({ json: RUN });
     if (path === `${B}/runs/${RUN.id}/answer`) return route.fulfill({ json: fixture.answer });
     if (path === `${B}/runs/${RUN.id}/score`) return route.fulfill({ status: 409, json: fixture.refused_second_read });
+    if (path === `${B}/runs/${BEFORE.id}`) return route.fulfill({ json: BEFORE });
     return route.fulfill({ status: 404, json: { error: { code: "not_in_fixture", message: `No fixture for ${method} ${path}`, hint: null } } });
   });
   return state;
@@ -116,6 +119,19 @@ test("a run from the routes' fixture: its curve, its read, a refused second read
   await expect(page.getByRole("table", { name: /offer for/ })).toBeVisible();
   await fits(page, "read it");
   expect(state.posts).toEqual([`POST ${B}/runs/${RUN.id}/score`, `POST ${B}/runs/${RUN.id}/answer`]);
+  expect(state.elsewhere).toEqual([]);
+});
+
+test("a run trained on the earlier lines says so, and one trained now does not", async ({ page, baseURL }) => {
+  const state = await fakeRuns(page, baseURL!);
+  await page.goto(`/narrow?section=train&run=${BEFORE.id}`);
+  await expect(page.getByText(/It is complete/)).toBeVisible();
+  await expect(page.getByText(/^Trained on the lines of 28 December 2026, before every word of a query the test scores was left out of them/)).toBeVisible();
+  await fits(page, "train, a run on the earlier lines");
+  await page.goto(`/narrow?section=train&run=${RUN.id}`);
+  await expect(page.getByText(/It is complete/)).toBeVisible();
+  await expect(page.getByText(/^Trained on the lines of 28 December 2026/)).toHaveCount(0);
+  expect(state.posts).toEqual([]);
   expect(state.elsewhere).toEqual([]);
 });
 

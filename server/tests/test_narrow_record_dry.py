@@ -37,3 +37,31 @@ def test_the_recorded_path_writes_a_whole_record_and_its_reduction_holds_counts_
     assert reduced["verdicts"]["held-new"]["arms"] == ["held-new-0", "held-new-1", "held-new-2"]
     assert reduced["timing"]["arms"].keys() == {"rule", "counted", "held", "free"}
     assert reduced["completion"]["words"] == 3
+
+
+def test_the_retraining_path_trains_through_the_run_path_reads_no_test_and_its_summary_holds_counts_only(
+        tmp_path, monkeypatch):
+    """`record.retrain` (lab-jr5): one run of the frozen setting on today's lines, scored on development only."""
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"candidate": {"name": "tiny-2000"}, "authored_sha256": authored.file_sha256()}),
+                      encoding="utf-8")
+    monkeypatch.setattr(evaluate, "FROZEN_FILE", frozen)
+
+    def refused():
+        raise AssertionError("the retraining path asked for the authored items")
+
+    monkeypatch.setattr(evaluate, "authored_for_scoring", refused)
+    listed = words.sample()
+    cases = examples.development_cases(listed, examples.split(listed))[:4]
+    made = record.retrain(tmp_path / "data", tmp_path / "out", log=lambda line: None, steps=2, cases=cases)
+    kept = json.loads((tmp_path / "out" / record.RETRAINED).read_text(encoding="utf-8"))
+    assert kept == json.loads(json.dumps(made))
+    assert kept["authored_test_read"] is False and kept["run"]["state"] == "complete"
+    assert set(kept["run"]["trained"]) == {"new-0", "new-1", "new-2", "known-0", "known-1", "known-2"}
+    assert {name: kept["run"]["lines"][name]["sha256"] for name in examples.SPLITS} == \
+        {name: kept["removed"][name]["now"]["sha256"] for name in examples.SPLITS}
+    assert {rate["n"] for rate in kept["dev"]["arms"].values()} == {4}
+    # A summary against itself: every count the same before and after.
+    summary = record.retrained_summary(kept, {"dev": kept["dev"]}, cases)
+    assert all(arm["before"] == arm["after"] for arm in summary["arms"].values())
+    assert set(summary["margins"]) == set(kept["dev"]["arms"]) - {"rule"}

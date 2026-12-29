@@ -179,7 +179,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Narrow model.
 - Where: A narrow model for a search box (`/narrow`).
 - Measures: Right on the authored slips with a 95% interval for the rule, a counted corrector and the GPT held to the word list and free, each against the rule, by kind of slip; completion; size and time an answer.
-- In the lab: The built-in sample's 1,056 words, a GPT of 107,008 parameters, three seeds on two splits, trained in about 4 minutes on the owner’s Mac. In the recorded read the rule was right on 204 of 260 authored slips and the GPT on 145 to 158. See the [glossary](glossary.md#narrow-model).
+- In the lab: The built-in sample's 1,056 words, a GPT of 107,008 parameters, three seeds on two splits, trained in about 4 minutes on the owner’s Mac. In the recorded read the rule was right on 204 of 260 authored slips and the GPT on 145 to 158. After the read, 5 of those slips were found among the GPT's training lines with another answer; the read cannot be repeated, and which way that moved its counts was not measured. See the [glossary](glossary.md#narrow-model).
 
 ### Training in batches
 

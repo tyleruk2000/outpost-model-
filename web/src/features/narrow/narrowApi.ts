@@ -16,6 +16,10 @@ export const POLL_MS = 1500;
 export type Kind = "drop" | "double" | "swap" | "near_key" | "first_key" | "any_letter" | "two";
 export interface Load { load_1m: number | null; cores: number | null }
 export interface Candidate { name: string; steps: number; batch_size?: number }
+/** Lines left out because their typed word is a word of a query the test scores (lab-jr5): counts only. */
+export interface Withheld { lines: number; words: number }
+/** Which training lines a run was trained on: today's, those of 28 December 2026, others, or none named. */
+export type LinesFrom = "now" | "before" | "other" | null;
 /** A removal from the known-words split: its count, and only the pairs near a development slip (none near an authored one). */
 export interface Removal { reason: string; count: number; pairs: { removed: string; protected: string; edits: number }[] }
 
@@ -24,8 +28,8 @@ export interface Overview {
   split: { test: number; dev: number; train: number; sha256: string; pinned: string[]; test_words_with_another_form_in_training: number };
   kinds: { kind: Kind; name: string; lines: number; dropped: number }[];
   lines: {
-    new: { lines: number; kinds: Record<string, number>; sha256: string };
-    known: { lines: number; kinds: Record<string, number>; removals: Removal[]; closest: { kept: string; protected: string; edits: number }[]; sha256: string } | { error: string };
+    new: { lines: number; kinds: Record<string, number>; sha256: string; withheld: Withheld };
+    known: { lines: number; kinds: Record<string, number>; removals: Removal[]; closest: { kept: string; protected: string; edits: number }[]; sha256: string; withheld: Withheld } | { error: string };
   };
   first_rows: { word: string; kind: Kind; slip: string; line: string }[];
   dev_cases: number;
@@ -89,8 +93,9 @@ export interface RunRecord {
   conditions: { threads: number; load_start: Load; load_end: Load | null; others: string[] };
   progress: { state?: string; split?: string; seed?: number; step?: number; steps?: number; done?: number; of?: number; curve?: CurvePoint[] } | null;
   dev: Dev | null; test: TestResult | null; test_reads: { at: string; reason?: string; cases: number }[];
+  lines_from?: LinesFrom;
 }
-export interface RunListed { id: string; created?: string; candidate?: string; state?: RunState; seeds?: number[]; splits?: string[]; trained?: string[]; test_reads?: number; damaged?: boolean; error?: LabError | null }
+export interface RunListed { id: string; created?: string; candidate?: string; state?: RunState; seeds?: number[]; splits?: string[]; trained?: string[]; test_reads?: number; damaged?: boolean; error?: LabError | null; lines_from?: LinesFrom }
 export interface Answer { word: string; triggers: boolean; count: number; offers: Record<string, string | null>; beams: Record<string, [string, number][]> }
 
 export const narrowKey = ["narrow"] as const;

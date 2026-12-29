@@ -8,6 +8,9 @@ import { renderWithApp } from "../../test/render";
 import { NarrowScreen } from "./NarrowScreen";
 import fixture from "./narrowFixture.json";
 import recorded from "./narrowRecorded.json";
+import { LINES_CHANGED, withheldWords } from "./Examples";
+import { RECORDED } from "./Recorded";
+import { linesFromWords } from "./Train";
 
 // Every reply below is the server's own (server/tests/test_narrow_fixture.py), made through its
 // routes with Tiny trained for 20 updates a seed and scored on four stand-in items: no figure
@@ -81,6 +84,36 @@ it("says once that 3 development slips were removed after the read, and what tha
   // Each margin on the development cases is the 441's.
   expect(text).toContain(`On the development cases it was right on ${dev.rule.k - dev["held-new-0"].k} fewer than the rule.`);
   expect(text).toContain(`On the development cases it was right on ${dev["counted-new"].k - dev.rule.k} more than the rule.`);
+});
+
+it("says once, in the lead, which training lines held words of the test's queries and what the recount on clean lines showed (lab-jr5)", async () => {
+  mount();
+  await screen.findByText(/Not this computer’s run today/);
+  const text = document.body.textContent ?? "";
+  const retrained = RECORDED.retrained!;
+  const { new: fresh, known } = retrained.removed;
+  expect([fresh.authored_slips.words, fresh.authored_slips.lines, fresh.nonsense_words.lines, known.nonsense_words.lines]).toEqual([5, 7, 1, 2]);
+  const held = [0, 1, 2].map(seed => retrained.arms[`held-new-${seed}`]!);
+  expect(text).toContain(`Found after the read, on 29 December 2026: 5 of the 260 authored slips were also typed words in the new-words training lines (7 lines, each answered with a training word, never the word the test expects), and in 1 line of the new-words lines and 2 lines of the known-words lines the typed word was a word of a nonsense string the test scores, answered with a word. The rule uses no training lines. The read cannot be repeated, so its counts stand as recorded; which way those lines moved any count on the test was not measured. Trained again without them and counted on the 441 development slips, the GPT held to the list (new words) was right on ${held.map(pair => pair.after.k).join(", ").replace(/, (\d+)$/, " and $1")} (${held.map(pair => pair.before.k).join(", ").replace(/, (\d+)$/, " and $1")} before), still fewer than the rule’s 361 at every seed`);
+  expect(text.split("Found after the read").length).toBe(2);
+  // Never a claim the read cannot carry.
+  expect(text).not.toMatch(/did not matter|made no difference/);
+  // The table: every arm, before and after, on the same 441.
+  const table = screen.getByRole("table", { name: /the recorded run and the run trained again on clean lines/ });
+  const rows = within(table).getAllByRole("row");
+  expect(rows).toHaveLength(1 + Object.keys(retrained.arms).length);
+  expect(within(table).getByRole("rowheader", { name: "The rule" }).closest("tr")!.textContent).toBe("The rule3613610");
+  expect(text).toContain("Each figure is one run per seed.");
+  expect(text).toContain("so the pass rule’s development clause gives the same answer at every seed.");
+});
+
+it("says which lines a run trains on now, and that a run trained on the earlier lines keeps its own", () => {
+  expect(withheldWords({ lines: 8, words: 6 })).toBe("8 lines were left out because their typed word is a word of a query the test scores.");
+  expect(withheldWords({ lines: 0, words: 0 })).toBe("No line has a word of a query the test scores as its typed word.");
+  expect(linesFromWords("before")).toMatch(/^Trained on the lines of 28 December 2026/);
+  expect(linesFromWords("now")).toBeNull();
+  expect(linesFromWords(null)).toBeNull();
+  expect(LINES_CHANGED).toMatch(/^Since 29 December 2026 a run trains on these lines/);
 });
 
 it("labels the recorded read's times as measured on all the development slips, before the amendment took some out", async () => {
@@ -207,6 +240,16 @@ it("lists the runs kept here with their reads of the test in words", async () =>
   const stopped = fixture.run_stopped;
   mount({ [`${B}/runs/${stopped.id}`]: { body: stopped } }, `/narrow?section=train&run=${stopped.id}`);
   expect(await screen.findByText("tiny-2000, stopped, 0 models trained, test not read")).toBeInTheDocument();
+  expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
+});
+
+it("says a run trained on the lines of 28 December 2026 was, in the list and on its own page (lab-jr5)", async () => {
+  const before = fixture.run_before;
+  expect(before.lines_from).toBe("before");
+  mount({ [`${B}/runs/${before.id}`]: { body: before } }, `/narrow?section=train&run=${before.id}`);
+  expect(await screen.findByText(/^Trained on the lines of 28 December 2026, before every word of a query the test scores was left out of them/)).toBeInTheDocument();
+  expect(screen.getByText("tiny-2000, complete, 1 model trained, test not read, earlier lines")).toBeInTheDocument();
+  // A run trained now says nothing of it.
   expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
 });
 
