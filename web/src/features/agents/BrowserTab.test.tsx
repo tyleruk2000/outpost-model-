@@ -6,6 +6,7 @@ import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
+import { verdictWord } from "./shared";
 import type { AgentContext, Overview, RunRecord } from "./api";
 import { browserUnit, compareBrowser } from "./BrowserTab";
 import evidence from "./browserEvidence.json";
@@ -38,8 +39,13 @@ it("opens with the idea, the first page and empty states, sends nothing, every c
   expect(screen.getByText(/A simulated browser over authored pages\./)).toBeVisible();
   expect(screen.getByLabelText("The first page's observation")).toHaveTextContent('- [3] link "Tools"');
   expect(screen.getByText("No browser run chosen")).toBeVisible();
-  // The drawing scrolls sideways in the shared TableScroll, a named region the keyboard can reach (lab-b54).
-  expect(screen.getByRole("region", { name: "The observe-act loop, drawn" })).toContainElement(screen.getByRole("img", { name: /^The goal and the page, written as text/ }));
+  // The drawing is boxes of page text in an ordered list, so its words wrap inside them at any text size (lab-3w0).
+  const loop = screen.getByRole("list", { name: "The observe-act loop: the steps in order" });
+  expect(within(loop).getAllByRole("listitem").map(step => step.textContent)).toEqual([
+    "Goal from the person", "Page as text (observation)", "Model chooses one action", "Host checks it", "Browser does it"]);
+  expect(screen.getByText("Then from Browser does it back to Page as text: the new page goes back to the model.")).toBeVisible();
+  expect(screen.getByText("When the model says it is done: code checks the site")).toBeVisible();
+  expect(document.querySelector(".br-idea")).toBeNull();
   expect(screen.getByText("No finished runs of this task yet")).toBeVisible();
   expect(screen.getByText("No saved runs of this task")).toBeVisible();
   // The model way needs a connection; the fixed script does not.
@@ -85,6 +91,17 @@ it("shows a real failed run: refused actions, the page the model saw and its cla
   expect(screen.getByText(/Whatever the model’s last reply says, it decides/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Action 1" }));
   expect(screen.getByRole("figure", { name: "The page when the action was chosen (/)" })).toHaveTextContent("acted on");
+  // The run's loop is boxes of page text, one per action and then the site check, in a frame that scrolls sideways (lab-3w0);
+  // the chosen action's box is marked, and the words are whole, not cut to fit a fixed box.
+  const strip = screen.getByRole("list", { name: `This run’s loop: ${run.steps.filter(s => s.kind === "tool").length} actions, then the site check` });
+  expect(screen.getByRole("region", { name: "This run’s loop, drawn" })).toContainElement(strip);
+  const boxes = within(strip).getAllByRole("listitem");
+  expect(boxes[0]).toHaveAttribute("aria-current", "step");
+  expect(boxes[1]).toHaveTextContent(verdictWord[(run.steps.filter(s => s.kind === "tool")[1] as { verdict: keyof typeof verdictWord }).verdict]);
+  expect(boxes.at(-1)).toHaveTextContent("Site checkfailed");
+  // How the request grows: each call's prompt tokens written beside its bar.
+  const growth = screen.getByRole("list", { name: /^Prompt tokens per call, against the [\d,]+-token window$/ });
+  expect(within(growth).getAllByRole("listitem")[0]).toHaveTextContent(/^call 1[\d,]+$/);
   fireEvent.click(screen.getByRole("button", { name: "Inspect the context of call 1" }));
   expect(await screen.findByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
 });

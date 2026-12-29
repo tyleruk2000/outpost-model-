@@ -79,10 +79,17 @@ it("opens with GET requests only, nothing sent to Ollama, every empty state and 
   await waitFor(() => expect(screen.getAllByText("No MCP runs yet")).toHaveLength(2));
   expect(screen.getByRole("button", { name: "Run this MCP task" })).toBeDisabled();
   expect(screen.getByText("Connect to the local Ollama first (above).")).toBeVisible();
-  // The drawing has a text alternative and a table twin, labelled as a drawing.
-  expect(screen.getByRole("img", { name: /^Top row, tool calls:/ })).toBeInTheDocument();
-  // Its sideways scroll is the shared TableScroll, a named region the keyboard can reach when it scrolls (lab-b54).
-  expect(within(screen.getByRole("region", { name: "Two ways to use the same tools, drawn" })).getByRole("img", { name: /^Top row/ })).toBeInTheDocument();
+  // The drawing is two rows of boxes of page text, so its words wrap inside them at any text size (lab-3w0), and a table twin.
+  const loop = screen.getByRole("list", { name: "Tool calls: one round per request for tools" });
+  expect(within(loop).getAllByRole("listitem").map(b => b.querySelector("strong")!.textContent)).toEqual([
+    "The records", "MCP server", "MCP client and host", "Request to the model", "The model"]);
+  const code = screen.getByRole("list", { name: "Code mode: one program makes the calls" });
+  expect(within(code).getAllByRole("listitem").map(b => b.textContent)).toEqual([
+    "The records(practice or this lab’s)", "MCP servertools/list, tools/call", "The lab’s interpreterruns the program",
+    "Request to the modeltyped interface in it", "The modelwrites one program"]);
+  expect(screen.getByText(/the tool result goes into the next request\.$/)).toBeVisible();
+  expect(screen.getByText(/only what it printed goes back\.$/)).toBeVisible();
+  expect(document.querySelector(".mcp-diagram")).toBeNull();
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s code does, not measured data/)).toBeVisible();
   await waitFor(() => expect(calls.mock.calls.map(([url]) => String(url))).toContain(`${base}/mcp/compare`));

@@ -91,9 +91,16 @@ it("opens with GET requests only, no chat sent, every empty state, the drawing's
   expect(screen.getByText(/Press Connect to choose the models/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Send through the gateway" })).toBeDisabled();
   expect(screen.getByText(/with no route the gateway refuses every request/)).toBeVisible();
-  expect(screen.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeInTheDocument();
-  // The drawing is wider than a phone: it scrolls in a labelled frame that the keyboard can reach when it overflows.
-  expect(screen.getByRole("region", { name: "The gateway drawing" })).toContainElement(screen.getByRole("img", { name: /^Three callers/ }));
+  // The drawing is boxes of page text, so its words wrap inside them at any text size (lab-3w0): the callers, the gateway's
+  // five stages in order, and the two models.
+  expect(within(screen.getByRole("list", { name: "The callers" })).getAllByRole("listitem").map(c => c.textContent)).toEqual([
+    "The help page", "The support tool", "The nightly script"]);
+  expect(within(screen.getByRole("list", { name: "The gateway" })).getAllByRole("listitem").map(s => s.textContent)).toEqual([
+    "1. Check and log", "2. Rate limit", "3. Cachea hit goes straight back", "4. Route, time limits", "5. Fallback"]);
+  expect(within(screen.getByRole("list", { name: "The models" })).getAllByRole("listitem").map(m => m.textContent)).toEqual([
+    "First modeltried first", "Fallback modeltried if the first fails"]);
+  expect(screen.getByText("both in Ollama on this computer")).toBeVisible();
+  expect(document.querySelector(".ag-gw-diagram")).toBeNull();
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s gateway code does, not measured data/)).toBeVisible();
   expect(screen.getByText(/The lab’s other screens call Ollama directly; only requests sent to this gateway go through it\./)).toBeVisible();

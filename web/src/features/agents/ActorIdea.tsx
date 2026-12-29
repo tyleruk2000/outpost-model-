@@ -6,7 +6,7 @@
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { TableScroll } from "../../components/TableScroll";
 
-// The five stages as boxes of page text: their words wrap inside the boxes at any text size (lab-b54).
+// The five stages as boxes of page text (.ag-chain, agents.css): their words wrap inside the boxes at any text size (lab-b54).
 const STAGES: { kind: "files" | "process" | "plain"; title: string; text: string }[] = [
   { kind: "files", title: "1. The agent’s folder", text: "actor.json, memory.json, timers.json, mailbox/, … Asleep: no process exists" },
   { kind: "plain", title: "2. A message or a timer", text: "and you press a button: Send and wake, Deliver due timers or Wake to carry on" },
@@ -18,17 +18,17 @@ const STAGES: { kind: "files" | "process" | "plain"; title: string; text: string
 export function ActorCycle() {
   return <figure className="ag-figure">
     <figcaption><strong>Asleep, woken, asleep again.</strong> A drawing of what the lab’s code does (an illustration, not measured data).</figcaption>
-    <div className="ag-actor-loop">
-      <ol className="ag-actor-loop__stages" aria-label="Asleep, woken, asleep again: the five stages in order">
-        {STAGES.map(stage => <li key={stage.title} className={`ag-actor-loop__stage ag-actor-loop__stage--${stage.kind}`}>
-          <strong className="ag-actor-loop__title">{stage.title}</strong>
-          <span className="ag-actor-loop__text">{stage.text}</span>
+    <div className="ag-chain">
+      <ol className="ag-chain__stages" aria-label="Asleep, woken, asleep again: the five stages in order">
+        {STAGES.map(stage => <li key={stage.title} className={`ag-chain__stage ag-chain__stage--${stage.kind}`}>
+          <strong className="ag-chain__title">{stage.title}</strong>
+          <span className="ag-chain__text">{stage.text}</span>
         </li>)}
       </ol>
-      <p className="ag-actor-loop__back">Then asleep again: back to 1.</p>
-      <div className="ag-actor-loop__fixed">
-        <strong className="ag-actor-loop__title">Not in the loop: the model’s weights, in Ollama</strong>
-        <span className="ag-actor-loop__text">A wake only sends chats to Ollama; nothing here changes the model. What the agent learns is text in its files.</span>
+      <p className="ag-chain__back">Then asleep again: back to 1.</p>
+      <div className="ag-chain__fixed">
+        <strong className="ag-chain__title">Not in the loop: the model’s weights, in Ollama</strong>
+        <span className="ag-chain__text">A wake only sends chats to Ollama; nothing here changes the model. What the agent learns is text in its files.</span>
       </div>
     </div>
     <TableScroll label="The drawing as a table">

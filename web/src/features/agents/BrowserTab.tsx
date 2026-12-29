@@ -8,6 +8,7 @@ import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { BarList } from "../../components/BarList";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -46,24 +47,17 @@ export function actionWords(step: Action): string {
 
 /** The loop a browser agent runs: a drawing of what the lab's code does, not data. */
 function LoopIdea() {
-  const boxes = [["Goal from", "the person"], ["Page as text", "(observation)"], ["Model chooses", "one action"], ["Host checks it", ""], ["Browser does it", ""]];
+  const boxes = ["Goal from the person", "Page as text (observation)", "Model chooses one action", "Host checks it", "Browser does it"];
+  // Boxes of page text (.ag-chain, drawn as the actor's loop is): the words wrap inside the boxes at any text size (lab-3w0).
   return <figure className="ag-figure">
     <figcaption><strong>The observe-act loop</strong> (a drawing of what the lab’s code does, not measured data)</figcaption>
-    <TableScroll label="The observe-act loop, drawn">
-      <svg className="br-idea" width={720} height={160} viewBox="0 0 720 160" role="img"
-        aria-label="The goal and the page, written as text, go to the model. It chooses one action. The host checks it, the browser does it, and the new page goes back to the model. When the model says it is done, code checks the site's state.">
-        {boxes.map(([one, two], i) => <g key={one}>
-          <rect className="ag-node__box" x={8 + i * 142} y={20} width={124} height={48} rx={4} />
-          <text className="ag-node__label" x={18 + i * 142} y={two ? 40 : 48}>{one}</text>
-          {two && <text className="ag-node__label" x={18 + i * 142} y={56}>{two}</text>}
-          {i < boxes.length - 1 && <line className="ag-diagram__edge ag-diagram__edge--taken" x1={132 + i * 142} y1={44} x2={150 + i * 142} y2={44} />}
-        </g>)}
-        <path className="ag-diagram__edge ag-diagram__edge--loop" d="M 638 68 V 100 H 212 V 68" fill="none" />
-        <text className="ag-diagram__note" x={330} y={116}>the new page goes back to the model</text>
-        <rect className="ag-node__box br-idea__check" x={282} y={128} width={340} height={26} rx={4} />
-        <text className="ag-node__label" x={302} y={146}>When the model says it is done: code checks the site</text>
-      </svg>
-    </TableScroll>
+    <div className="ag-chain">
+      <ol className="ag-chain__stages" aria-label="The observe-act loop: the steps in order">
+        {boxes.map(box => <li key={box} className="ag-chain__stage"><strong className="ag-chain__title">{box}</strong></li>)}
+      </ol>
+      <p className="ag-chain__back">Then from Browser does it back to Page as text: the new page goes back to the model.</p>
+      <div className="ag-chain__fixed"><strong className="ag-chain__title">When the model says it is done: code checks the site</strong></div>
+    </div>
   </figure>;
 }
 
@@ -110,28 +104,31 @@ function SiteMap({ overview }: { overview: Overview }) {
 /** The loop drawn with this run: one column per action, the page it started on, the action and the host's verdict. */
 function LoopStrip({ record, selected, onSelect }: { record: RunRecord; selected: number | undefined; onSelect: (i: number) => void }) {
   const steps = actionsOf(record);
-  const w = 150, h = 118;
   const tone = (s: Action) => s.verdict === "ran" ? "ok" : s.verdict === "needs_approval" ? "warn" : "danger";
   const passed = record.check?.passed;
+  const element = (s: Action) => (s.arguments as { element?: unknown } | null)?.element;
+  // One box of page text per action, side by side (.ag-chain--row): the words wrap inside the boxes at any text size, and the
+  // row scrolls in its own frame, which the keyboard reaches, when it is wider than the screen (lab-3w0).
   return <figure className="ag-figure">
     <figcaption><strong>This run’s loop</strong>: one column per action, read left to right. The top line is the page the browser showed; the box is the
       action; its colour and word are the host’s verdict. The last column is the site check.</figcaption>
     <TableScroll label="This run’s loop, drawn">
-      <svg className="br-strip" width={(steps.length + 1) * w + 16} height={h} role="img"
-        aria-label={`${steps.length} actions: ${steps.map((s, i) => `${i + 1}, on ${s.from}, ${actionWords(s)}, ${verdictWord[s.verdict]}`).join("; ")}. Site check: ${passed == null ? "not yet" : passed ? "passed" : "failed"}.`}>
-        {steps.map((s, i) => <g key={i} className={i === selected ? "br-strip__col br-strip__col--on" : "br-strip__col"}>
-          <text className="ag-timeline__tick" x={8 + i * w} y={14}>{i + 1}. {s.from}</text>
-          <rect className={`br-strip__box br-strip__box--${tone(s)}`} x={8 + i * w} y={24} width={w - 16} height={58} rx={4} />
-          <text className="ag-node__label" x={14 + i * w} y={42}>{s.tool}{(s.arguments as { element?: unknown })?.element != null ? ` [${String((s.arguments as { element?: unknown }).element)}]` : ""}</text>
-          <text className="ag-diagram__note" x={14 + i * w} y={58}>{(s.target?.text ?? "").slice(0, 20)}</text>
-          <text className="ag-diagram__note" x={14 + i * w} y={74}>{verdictWord[s.verdict].slice(0, 22)}</text>
-          {i < steps.length && <line className="ag-diagram__edge ag-diagram__edge--taken" x1={w - 8 + i * w} y1={53} x2={w + 8 + i * w} y2={53} />}
-          {s.repeat && <text className="ag-diagram__note" x={14 + i * w} y={100}>same as before</text>}
-        </g>)}
-        <rect className={`br-strip__box br-strip__box--${passed == null ? "warn" : passed ? "ok" : "danger"}`} x={8 + steps.length * w} y={24} width={w - 16} height={58} rx={4} />
-        <text className="ag-node__label" x={14 + steps.length * w} y={46}>Site check</text>
-        <text className="ag-diagram__note" x={14 + steps.length * w} y={64}>{passed == null ? "waiting" : passed ? "passed" : "failed"}</text>
-      </svg>
+      <div className="ag-chain ag-chain--row">
+        <ol className="ag-chain__stages" aria-label={`This run’s loop: ${steps.length} action${steps.length === 1 ? "" : "s"}, then the site check`}>
+          {steps.map((s, i) => <li key={i} className={`ag-chain__stage ag-chain__stage--${tone(s)}${i === selected ? " ag-chain__stage--chosen" : ""}`}
+            aria-current={i === selected ? "step" : undefined}>
+            <span className="ag-chain__text">{i + 1}. {s.from}</span>
+            <strong className="ag-chain__title">{s.tool}{element(s) != null ? ` [${String(element(s))}]` : ""}</strong>
+            {s.target?.text && <span className="ag-chain__text">{s.target.text}</span>}
+            <span className="ag-chain__text">{verdictWord[s.verdict]}</span>
+            {s.repeat && <span className="ag-chain__text">same as before</span>}
+          </li>)}
+          <li className={`ag-chain__stage ag-chain__stage--${passed == null ? "warn" : passed ? "ok" : "danger"}`}>
+            <strong className="ag-chain__title">Site check</strong>
+            <span className="ag-chain__text">{passed == null ? "waiting" : passed ? "passed" : "failed"}</span>
+          </li>
+        </ol>
+      </div>
     </TableScroll>
     <div className="ag-choices" role="group" aria-label="Choose an action to see what the model saw">
       {steps.map((_, i) => <button key={i} type="button" className="button button--small" data-no-explain="selection" aria-pressed={i === selected}
@@ -146,26 +143,20 @@ function ContextGrowth({ record }: { record: RunRecord }) {
   const window = record.settings.num_ctx;
   if (!calls.length || !window) return null;
   const pages = record.browser?.pages ?? [];
-  const bar = 34, gap = 12, height = 120;
   const top = Math.max(window, ...calls.map(c => c.usage!.prompt_eval_count!));
-  const y = (v: number) => height - v / top * height;
   const first = calls[0]!.usage!.prompt_eval_count!, last = calls.at(-1)!.usage!.prompt_eval_count!;
   const perPage = pages.length ? Math.round(pages.reduce((t, p) => t + new TextEncoder().encode(p.observation).length, 0) / pages.length) : null;
   return <figure className="ag-figure">
     <figcaption><strong>How the request grows</strong>: prompt tokens Ollama read on each call of this run, against the {formatCount(window)}-token window.</figcaption>
+    {/* Bars of page text (the shared BarList): each call's count is written beside its bar, at any text size (lab-3w0). Never
+        narrower than its words, so where they do not fit (a phone at twice the text size) it scrolls in its own frame. */}
     <TableScroll label="How the request grows, drawn">
-      <svg width={calls.length * (bar + gap) + 60} height={height + 28} role="img"
-        aria-label={`Prompt tokens per call: ${calls.map(c => `call ${c.n}, ${c.usage!.prompt_eval_count}`).join("; ")}. Window ${window}.`}>
-        <line className="br-growth__window" x1={40} x2={calls.length * (bar + gap) + 50} y1={y(window) + 4} y2={y(window) + 4} />
-        <text className="ag-timeline__tick" x={0} y={y(window) + 8}>{formatCount(window)}</text>
-        {calls.map((c, i) => <g key={c.n}>
-          <rect className="br-growth__bar" x={44 + i * (bar + gap)} y={y(c.usage!.prompt_eval_count!) + 4} width={bar}
-            height={Math.max(1, height - y(c.usage!.prompt_eval_count!))} />
-          <text className="ag-timeline__tick" x={44 + i * (bar + gap)} y={y(c.usage!.prompt_eval_count!) - 2}>{formatCount(c.usage!.prompt_eval_count!)}</text>
-          <text className="ag-timeline__tick" x={44 + i * (bar + gap)} y={height + 20}>call {c.n}</text>
-        </g>)}
-      </svg>
+      <div className="br-growth">
+        <BarList label={`Prompt tokens per call, against the ${formatCount(window)}-token window`} max={top} format={formatCount}
+          items={calls.map(c => ({ key: c.n, label: `call ${c.n}`, value: c.usage!.prompt_eval_count! }))} />
+      </div>
     </TableScroll>
+    <p className="ag-note">A full bar is {top === window ? `the ${formatCount(window)}-token window` : `${formatCount(top)} tokens, the most any call read, past the ${formatCount(window)}-token window`}.</p>
     <p className="ag-note">From {formatCount(first)} tokens on the first call to {formatCount(last)} on the last
       {calls.length > 1 ? `, about ${formatCount(Math.round((last - first) / (calls.length - 1)))} more per call` : ""}. Every call sends the
       whole conversation again: each page the browser showed, as text{record.settings.keep === "last" ? ", except that this run replaced every page but the newest with a short note" : ""}.

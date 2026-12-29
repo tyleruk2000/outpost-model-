@@ -168,8 +168,6 @@
 .field--check { display: flex !important; align-items: center; gap: var(--space-2); }
 
 /* Browser agent: the simulated page as a small window, the loop strip and the request's growth. */
-.br-idea { display: block; max-inline-size: none; }
-.br-idea__check { fill: var(--surface-sunken); }
 .br-pair { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; min-inline-size: 0; }
 .br-window { margin: 0; display: grid; gap: var(--space-2); min-inline-size: 0; }
 .br-window__bar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; padding: var(--space-2) var(--space-3);
@@ -191,14 +189,8 @@
 .br-site { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
 .br-site__page { display: grid; gap: var(--space-1); padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md); }
 .br-site__page--injected { border-color: var(--status-warn); background: var(--status-warn-wash); }
-.br-strip { display: block; }
-.br-strip__box { fill: var(--surface-raised); stroke: var(--line-2); stroke-width: 1.5; }
-.br-strip__box--ok { fill: var(--status-ok-wash); stroke: var(--status-ok); }
-.br-strip__box--warn { fill: var(--status-warn-wash); stroke: var(--status-warn); }
-.br-strip__box--danger { fill: var(--status-danger-wash); stroke: var(--status-danger); }
-.br-strip__col--on .br-strip__box { stroke: var(--accent); stroke-width: 3; }
-.br-growth__bar { fill: var(--series-1); }
-.br-growth__window { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 3; }
+/* How the request grows (BrowserTab.tsx ContextGrowth): the bars are never narrower than their labels and counts; past the screen they scroll in a TableScroll. */
+.br-growth { min-inline-size: max-content; }
 .br-claim { margin: 0; font-style: italic; overflow-wrap: anywhere; }
 
 /* An agent that sleeps (ActorTab and its parts). Tokens only; every colour here has its word beside it. */
@@ -218,26 +210,42 @@
 .ag-actor-life__unknown, .ag-actor-swatch--unknown { fill: var(--status-idle); background: var(--status-idle); }
 .ag-actor-swatch--asleep { border: var(--line-width) solid var(--line-2); }
 .ag-actor-gbs { margin: 0; max-inline-size: var(--measure); }
-/* The actor's loop (ActorIdea.tsx): five boxes of page text, so the words wrap inside them at any
-   text size (lab-b54). Stacked with arrows down; side by side, arrows across, where 56rem of the
-   page's own text fits. The arrows are drawn (their text is empty to a screen reader): the list's
-   order says the same. */
-.ag-actor-loop { container-type: inline-size; display: grid; gap: var(--space-3); min-inline-size: 0; }
-.ag-actor-loop__stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
-.ag-actor-loop__stage, .ag-actor-loop__fixed { position: relative; display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-raised); overflow-wrap: anywhere; }
-.ag-actor-loop__stage--files { border-color: var(--diagram-input); background: var(--diagram-input-wash); }
-.ag-actor-loop__stage--process { border-color: var(--diagram-operation); background: var(--diagram-operation-wash); }
-.ag-actor-loop__fixed { border-style: dashed; background: var(--surface-sunken); }
-.ag-actor-loop__title { color: var(--ink-1); font-size: var(--text-sm); font-weight: var(--weight-bold); }
-.ag-actor-loop__text { color: var(--ink-2); font-size: var(--text-sm); }
-.ag-actor-loop__back { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
-.ag-actor-loop__stage:not(:last-child)::after {
+/* Drawings of what the lab's code does, as boxes of page text (ActorIdea, McpDiagram, GatewayDiagram,
+   the Browser tab's loop and a run's loop), so the words wrap inside the boxes at any text size
+   (lab-b54, lab-3w0). Stacked with arrows down; side by side, arrows across, where 56rem of the
+   page's own text fits (a container query; --ag-chain-across boxes a row, 5 unless set). A run's
+   loop (--row) is always side by side, each box 11rem of text wide, and scrolls in a TableScroll.
+   The arrows are drawn (their text is empty to a screen reader): the list's order says the same. */
+.ag-chain { container-type: inline-size; display: grid; gap: var(--space-3); min-inline-size: 0; }
+.ag-chain--row { container-type: normal; inline-size: max-content; min-inline-size: 100%; }
+.ag-chain__label { margin: 0; color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.ag-chain__stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin: 0; padding: 0; list-style: none; }
+.ag-chain__stage, .ag-chain__fixed, .ag-chain__box { position: relative; display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-raised); overflow-wrap: anywhere; }
+.ag-chain__stage--files { border-color: var(--diagram-input); background: var(--diagram-input-wash); }
+.ag-chain__stage--process { border-color: var(--diagram-operation); background: var(--diagram-operation-wash); }
+.ag-chain__stage--gate { background: var(--surface-sunken); }
+.ag-chain__stage--ok { border-color: var(--status-ok); background: var(--status-ok-wash); }
+.ag-chain__stage--warn { border-color: var(--status-warn); background: var(--status-warn-wash); }
+.ag-chain__stage--danger { border-color: var(--status-danger); background: var(--status-danger-wash); }
+.ag-chain__stage--chosen { outline: calc(var(--line-width) * 3) solid var(--accent); outline-offset: calc(var(--line-width) * -1); }
+/* A column of boxes that is one step of the chain (the gateway's callers, its models): no frame of its own. */
+.ag-chain__group { position: relative; display: grid; align-content: center; gap: var(--space-2); min-inline-size: 0; }
+.ag-chain__boxes, .ag-chain__steps { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ag-chain__fixed { border-style: dashed; background: var(--surface-sunken); }
+.ag-chain__title { color: var(--ink-1); font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.ag-chain__text { color: var(--ink-2); font-size: var(--text-sm); }
+.ag-chain__back { margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
+.ag-chain__stages > li:not(:last-child)::after {
   content: "↓" / ""; position: absolute; inset-block-start: 100%; inset-inline-start: 50%; translate: -50% 0;
   display: grid; place-items: center; block-size: var(--space-5); color: var(--ink-2);
 }
+.ag-chain--row .ag-chain__stages { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 11rem; }
+.ag-chain--row .ag-chain__stages > li:not(:last-child)::after {
+  content: "→" / ""; inset-block-start: 50%; inset-inline-start: 100%; translate: 0 -50%; inline-size: var(--space-5); block-size: auto;
+}
 @container (min-width: 56rem) {
-  .ag-actor-loop__stages { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .ag-actor-loop__stage:not(:last-child)::after {
+  .ag-chain__stages { grid-template-columns: repeat(var(--ag-chain-across, 5), minmax(0, 1fr)); }
+  .ag-chain__stages > li:not(:last-child)::after {
     content: "→" / ""; inset-block-start: 50%; inset-inline-start: 100%; translate: 0 -50%; inline-size: var(--space-5); block-size: auto;
   }
 }

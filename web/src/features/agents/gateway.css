@@ -1,9 +1,8 @@
 /* The gateway tab (GatewayTab.tsx and its parts). Tokens only (web/src/app/tokens.css); no coloured side stripes. */
 @import "../../app/breakpoints.css";
 
-/* The drawing keeps a readable size and scrolls inside its own box (TableScroll, which the keyboard can reach), never the page. */
-.ag-gw-diagram { display: block; max-inline-size: none; }
-.ag-gw-diagram__gate { fill: var(--surface-sunken); }
+/* The drawing (GatewayDiagram.tsx): the callers, the gateway and the models, three across where there is room (.ag-chain, agents.css). */
+.ag-gw-chain { --ag-chain-across: 3; }
 
 .ag-gw-fields {
   display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
