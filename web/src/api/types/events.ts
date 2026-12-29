@@ -66,7 +66,7 @@ export interface EncodingProgressEvent {
 }
 
 /** One non-overlapping interval of GPT training phases, stored with the hardware readings. */
-export type TrainingPhase = "data" | "transfer" | "forward" | "backward" | "optimiser" | "evaluation" | "checkpoint" | "snapshot" | "other";
+export type TrainingPhase = "data" | "transfer" | "forward" | "backward" | "optimiser" | "weight_measurement" | "evaluation" | "checkpoint" | "snapshot" | "other";
 export interface RunPhaseRow {
   type: "run.phases";
   run_id: string;
@@ -74,7 +74,8 @@ export interface RunPhaseRow {
   start_step: number;
   step: number;
   steps: number;
-  seconds: Record<TrainingPhase, number>;
+  /** Rows written before the weight measurement had its own phase (lab-7va) lack `weight_measurement`. */
+  seconds: Record<Exclude<TrainingPhase, "weight_measurement">, number> & { weight_measurement?: number };
   elapsed_s: number;
   device: string;
   read_mode: "memory" | "mapped";
