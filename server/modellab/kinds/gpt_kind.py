@@ -1088,6 +1088,19 @@ def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evid
         return adapter
 
 
+def for_assign(state: dict) -> OrderedDict:
+    """`state` to pass to `load_state_dict(assign=True)`, which records "assign" in the
+    dictionary's `_metadata` (PyTorch 2.15.0): a later ordinary load of the same
+    dictionary would then assign too, sharing its tensors and untying a tied model. So
+    the load gets a copy with a copy of the metadata, and `state` is left as it was.
+    """
+    copied = OrderedDict(state)
+    metadata = getattr(state, "_metadata", None)
+    if metadata is not None:
+        copied._metadata = OrderedDict((key, dict(value)) for key, value in metadata.items())
+    return copied
+
+
 def _adoptable(saved_model: dict, tie_weights: bool) -> bool:
     """Whether the tensors read from a step file can become the model's own as they are.
 
@@ -1130,14 +1143,7 @@ def _adopt(saved_model: dict, config: GPTConfig) -> GPT | None:
     # the ordinary build leaves it all the same (see GLOBAL_RNG_LOCK).
     with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]), torch.device("meta"):
         model = GPT(config)
-    # `load_state_dict(assign=True)` records "assign" in the dictionary's `_metadata`
-    # (PyTorch 2.15.0), and a later ordinary load of the same dictionary would then
-    # assign too. So it gets a copy of the metadata; the saved dictionary is left as read.
-    state = OrderedDict(saved_model)
-    metadata = getattr(saved_model, "_metadata", None)
-    if metadata is not None:
-        state._metadata = OrderedDict((key, dict(value)) for key, value in metadata.items())
-    model.load_state_dict(state, strict=True, assign=True)
+    model.load_state_dict(for_assign(saved_model), strict=True, assign=True)
     if config.tie_weights:
         # `assign` gives the output layer its own parameter over the same storage;
         # make it the embedding table itself again, as `GPT.__init__` ties them.

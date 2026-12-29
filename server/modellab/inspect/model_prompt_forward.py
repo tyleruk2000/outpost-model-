@@ -21,6 +21,7 @@ from modellab.inspect.model_prompt_types import (
     EvidenceArm, EvidenceSource, IDsPrompt, ObservePrompt, OperationView, Piece, PredictionEvidence, PromptView,
     RetainedPrompt, Vector,
 )
+from modellab.kinds.gpt_kind import for_assign
 from modellab.model.gpt import GPT
 from modellab.model.sampling import candidates
 from modellab.tokenisers.base import Tokeniser
@@ -116,7 +117,7 @@ def check_model_limits(manifest: Manifest) -> None:
 
 def materialise_eval(schema: GPT, weights: dict[str, Tensor]) -> GPT:
     """Install already validated CPU weights in the exact reader's native meta schema."""
-    schema.load_state_dict(weights, strict=True, assign=True)
+    schema.load_state_dict(for_assign(weights), strict=True, assign=True)  # `weights` left as given
     if schema.config.tie_weights:
         # Assigning a state dict preserves storage aliases, not necessarily
         # Python Parameter identity. The native GPT ties the parameters.

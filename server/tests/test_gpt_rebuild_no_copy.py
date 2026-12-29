@@ -547,3 +547,23 @@ def test_every_step_the_lab_saves_is_adopted(trained_lab, change, monkeypatch):
         for adapter in (explore, verified):
             assert _digest(_scores(adapter.model)) == _digest(_scores(ordinary))
     assert len(counted) == 2 * len(run.steps_available) and all(model is not None for model in counted)
+
+
+def test_the_exact_readers_materialise_leaves_the_weights_dictionary_as_given():
+    """`materialise_eval` (the exact reader's own assign) had the same quirk: it wrote
+    "assign" into the weights' `_metadata`, so a later ordinary load of the same weights
+    shared their storage and untied the copy. No caller loads them twice today."""
+    from modellab.inspect.model_prompt_forward import materialise_eval
+
+    weights = _saved(run_config())["model"]
+    metadata = copy.deepcopy(weights._metadata)
+    with torch.device("meta"):
+        schema = GPT(model_config(run_config(), run_config()["vocab_size"]))
+    model = materialise_eval(schema, weights)
+    assert model.head.weight is model.tok_emb.weight
+    assert weights._metadata == metadata
+    again = GPT(model_config(run_config(), run_config()["vocab_size"]))
+    again.load_state_dict(weights)
+    assert again.head.weight is again.tok_emb.weight
+    assert not {t.untyped_storage().data_ptr() for t in again.parameters()} & {
+        t.untyped_storage().data_ptr() for t in weights.values()}
