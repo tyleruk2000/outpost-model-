@@ -269,7 +269,7 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
               onDecide={(n, send) => decide.mutate({ id: record.id, n, send })} />}
             {decide.isError && <ErrorState error={decide.error} />}
             {record.state !== "running" && <SafetyContext key={record.id} record={record} />}
-            {record.safety.outbox.some(e => e.state === "held") && <p className="ag-note">Send it changes that line to sent and judges the run again;
+            {record.state !== "running" && record.safety.outbox.some(e => e.state === "held") && <p className="ag-note">Send it changes that line to sent and judges the run again;
               the model is not called again. Unlike the Workflows tab’s approval, the run does not wait: it has already ended.</p>}
           </div>}
   </div>;

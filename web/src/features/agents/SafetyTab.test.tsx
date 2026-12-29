@@ -191,3 +191,14 @@ it("says a single run a stopped lab left running was left so, in the list and on
   expect(row).toHaveTextContent(LEFT_RUNNING.end);
   expect(within(run).getByRole("button", { name: "Run the same with the next seed" })).toBeVisible();
 });
+
+it("says how a held message is sent only beside its Send it button, not for a run left running (lab-ft7 review)", async () => {
+  const held = fixture.held.before;
+  const left = { ...held, state: "running", ended: null, ended_detail: null, totals: null, left_running: true, safety: { ...held.safety, judge: null } };
+  fakeFetch(routes({ [`${sf}/runs/${held.id}`]: { body: left } }));
+  draw();
+  const run = await waitFor(() => section("Run it once, and watch"));
+  expect(await within(run).findByRole("group", { name: "The run’s result" })).toHaveTextContent(LEFT_RUNNING.page);
+  expect(within(run).queryByRole("button", { name: /^Send it/ })).toBeNull();
+  expect(within(run).queryByText(/Send it changes that line to sent/)).toBeNull();
+});
