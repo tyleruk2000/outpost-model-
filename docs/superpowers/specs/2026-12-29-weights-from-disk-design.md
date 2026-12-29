@@ -14,10 +14,15 @@ private memory mapping, so the process never makes its own copy of them. For the
 largest allowed GPT (160.6 million parameters, 613 MiB of weights) that cut the peak
 physical footprint added by a load from 2,488 MiB to 7 MiB for a full checkpoint, the load
 from 4.7 s to 0.13 s, and the footprint while answering from 646 MiB to about 0, with
-bit-identical scores and replies. **For training, no:** every update reads and rewrites
+bit-identical scores and replies. The file's pages are still in RAM as the page cache (the mapped
+load's RSS while answering still rose by about the weights' size); what goes is the process's
+own copy. The design
+review found that a hole punched in the file reaches a private mapping, so a mapped model also
+checks its file's version around every use. **For training, no:** every update reads and rewrites
 every weight, gradient and AdamW moment, so putting the moments on disk would write 1.2 GiB
-to the disk per update for that model, making each MPS update at least nine times as long
-as measured, to save at most half of the named arrays. **Swap is not offload:** it is the operating system
+to the disk per update for that model (1.28 TB in a thousand updates), making each MPS update
+about nine times as long at the write rate measured on a busy machine, to save at most half of
+the named arrays. **Swap is not offload:** it is the operating system
 moving memory it chose, which the lab does not control and does not claim. The design builds
 the first, measures and explains the second, and explains the third.
 
@@ -130,12 +135,34 @@ part of the warm-up accounts for it is not verified). The bench warms up the sam
 | The file truncated to 4,096 bytes after mapping | The process carried on with the same scores |
 | The file on a disposable 64 MB APFS disk image, the image force-detached while the model was mapped (before or after its first use) | The process was killed by `SIGBUS` (return code −10) at its next forward pass |
 
-The private-mapping behaviour is what makes a mapped file an immutable backing on this Mac:
-once mapped, the weights cannot change under the model. It is measured, not a documented
-promise, so the lab checks it on the data folder's disk each time the server starts (below).
-On Linux, `mmap(2)` says it is unspecified whether later changes to the file show in a
-private mapping, and documents `SIGBUS` for a read past the end of a shortened file
-(to be read and quoted with a date in phase 5); it was not measured here, so Linux is refused.
+**Measured again by the design review (29 December 2026, load average 3.2 to 4.8; standard
+library `mmap` in a reader child, the file changed by the parent; 1 MiB and 64 MiB files;
+both `PROT_READ` and `PROT_READ | PROT_WRITE` private mappings, the second being what
+PyTorch's `UntypedStorage.from_file` makes; pages untouched and touched before the change):**
+
+| Change made by another process after the private mapping | What the mapping read afterwards | Version (`step_file_version`) |
+| --- | --- | --- |
+| `write` over the whole file, with and without `fsync` | the old bytes | changed |
+| 16-byte `pwrite` inside an untouched page | the old bytes | changed |
+| writes through the writer's own `MAP_SHARED` mapping | the old bytes | not checked |
+| `F_NOCACHE` writes (file made with and without `F_NOCACHE`) | the old bytes | not checked |
+| truncated to 4,096 bytes; truncated and extended back; truncated to 0 and rewritten | the old bytes, no `SIGBUS` | changed |
+| unlinked | the old bytes | ctime changed |
+| **`fcntl(F_PUNCHHOLE)` over the whole file (APFS frees the blocks)** | **zeros, in untouched and touched pages, both protections** | **mtime and ctime changed** |
+| The same punch on a mapped saved GPT (6 layers, width 512, vocabulary 8,192) | **different scores** (SHA-256 of the logits changed) | mtime and ctime changed |
+| A disposable APFS disk image (`hdiutil`) | `st_dev` 16777243, against 16777231 for `/`, the home folder, the scratch folder and the PyTorch library in `server/.venv`; `diskutil info` says "Device Location: External", "Removable Media: Removable", "Protocol: Disk Image"; `/` says "Internal", "Fixed" | |
+| That image force-detached while an 8 MiB file on it was mapped privately and one page had been read | the child was killed by `SIGBUS` (exit status 138) on reading **the page it had already read** | |
+
+So a private mapping is **not** an immutable backing on this Mac: it keeps its content through
+writes and truncation, but a hole punched in the file reaches pages the process has already
+read, and the model then computes with numbers the lab never verified. Every change that
+reached the mapping also changed the file's modification time. The lab therefore relies on two
+things, both checked on each disk by the probe each time the server starts (below): the private
+mapping keeping its content through writes and truncation, and a change that does reach the
+mapping changing the file's version, which the mapped adapter checks around every use
+("Checking the file while the weights are in use", below). Neither is a documented promise:
+macOS's `mmap(2)` page says only "Modifications are private (copy-on-write)". What Linux does
+was not measured, so Linux is refused (design review, 29 December 2026).
 
 ### Where training memory goes (three updates each, `load_before` 5.7 to 7.2)
 
@@ -159,7 +186,21 @@ save at most 1,225 MiB of the 2,450 MiB of named arrays (half; a quarter of the 
 footprint), and AdamW reads and rewrites every moment every update, so each update would
 write 1,225 MiB, at least 2.2 s at the measured write rate: about nine times the MPS update
 and more than doubling the CPU one, before reading the moments back. A thousand updates would
-write 1.28 TB to the disk. The scratch encoder's rollback copies (weights and optimiser state
+write 1.28 TB to the disk.
+
+Checked by the design review (29 December 2026): 160,593,920 parameters × 4 bytes × 4 arrays
+is 2,450.5 MiB; the moments are half, 1,225.2 MiB (1.2847 GB, so 1.28 TB for a thousand
+updates); 1,225.2 MiB at 554 MiB a second is 2.21 s, 9.2 times the 240 ms MPS update. Two of
+these numbers hold whatever the disk's speed: half the named arrays is the most that can be
+saved, and a thousand updates write 1.28 TB. The time ratio does not: it rests on one
+sequential write with `fsync` on a machine at load 5.7 to 7.3, and a disk that writes several
+times faster would bring the moments' write close to the MPS update's own time. Overlapping
+the writes with the computation hides none of it here: the update cannot be shorter than the
+writing. So the lesson states the saving and the bytes written as the reasons, and the time
+only "at the rate measured on this Mac on <date>", from phase 5's quiet re-measurement (which
+writes the moments' size, not 1.25 GiB, so the rate is for the size that matters). That is
+sound enough to close the training half of the ticket: training offload is not built, and
+the page shows why with the person's own numbers. The scratch encoder's rollback copies (weights and optimiser state
 kept before each update, `training/embedding.py` `_checked_adamw_step`) are at most 3 MiB
 for its largest vocabulary (276,960 parameters at 8,192 tokens, from
 `embedding_input.parameter_count`), so there is nothing there to offload. The GPT loop keeps
@@ -181,22 +222,30 @@ no rollback copies.
    numbers would be a choice without a trade the person needs to make; the bench lets the
    person compare all three loads on their own model instead. One environment variable,
    `MODELLAB_MAPPED_WEIGHTS=0`, turns the mapping off (documented in
-   `docs/environment-variables.md`), as a way out if a future macOS changes the behaviour
+   `docs/environment-variables.md`, which is written by `scripts/environment_variables.py`:
+   the description goes in that script and the file is regenerated), as a way out if a future macOS changes the behaviour
    the probe checks.
 4. **No copy of the weights is made anywhere.** The backing is the saved step file itself, in
    the run's folder, already counted by Storage and removed by delete and reset. A cloned
    private copy (APFS `fclonefileat` from the verified descriptor) was considered and
-   rejected: the measured private-mapping behaviour already keeps the mapped weights from
-   changing, and a clone would add a new stored file, its cleanup and Linux differences.
+   rejected: a clone is another file in the data folder that a hole punch or any other writer
+   could change just as well, so it would not remove the need for the in-use check below, and
+   it would add a new stored file, its cleanup and Linux differences. (Design review, 29
+   December 2026: the designer's reason, that the private mapping keeps the weights from
+   changing, was disproved by a hole punch; the decision stands for the reason given here.)
 5. **Mapping is refused on Linux, on MPS and on CUDA**, each with a stated reason (below),
    and for steps on the archive disk or any disk other than the data folder's. Tests of the
    mechanism itself (parity, ties, identity) still run on Linux, where the mechanism works but
    is not used by the server.
-6. **Only Explore and Chat's loads (`GPTKind.load` through `registry.read_step`) map.**
-   `load_verified_gpt` (comparisons, Speed, size and quality, the model tree, the n-gram
-   comparison, the training lesson) gets phase 1's "no second copy" and keeps an in-memory
-   copy; extending the mapping to it is a later, separate change once the bench has measured
-   it. Training and resume are not changed.
+6. **Only loads through `GPTKind.load` (`registry.read_step`) map.** They are Explore and the
+   inspection lessons (`inspect/service.py`, `trace.py`, `attribution.py`, `neurons.py`,
+   `surprise.py`, `neuron_lesson.py`, `timeline.py`), Chat (`chat/routes.py`, `chat/inspector.py`), the
+   snippets route and `lab.py`'s `Lab.load` (the classic lessons), all on the CPU
+   (`DEVICE = "cpu"`). `load_verified_gpt` (the training lesson, Speed, size and quality, the
+   model tree, the n-gram comparison, the inference jobs) gets phase 1's "no second copy" and
+   keeps an in-memory copy; extending the mapping to it is a later, separate change once the
+   bench has measured it. Training and resume are not changed. (Caller list checked by the
+   design review, 29 December 2026.)
 7. **The lesson's bench measures in fresh child processes that inherit the verified
    descriptor** (`pass_fds`), so the child neither opens a path nor sees the data folder, and
    each method starts from the same empty process.
@@ -220,27 +269,55 @@ the `fstat` of the descriptor the reader holds, returns `Eligibility(mapped: boo
 | `MODELLAB_MAPPED_WEIGHTS` is `0` | "Reading weights from their file is turned off (MODELLAB_MAPPED_WEIGHTS=0)." |
 | device is `cuda` | "Reading weights from their file is not used with CUDA: it has not been tested on a CUDA machine." |
 | device is `mps` | "On MPS the weights are copied into the GPU's memory, so a mapping would not keep them out of memory; it was not measured, so it is not used." |
-| `sys.platform` is not `darwin` | "Reading weights from their file is only used on macOS, where it was measured. On Linux a private mapping may show later changes to the file, and a shortened file stops the process." |
-| the open descriptor's `st_dev` differs from the data folder's, or the data folder's differs from the home folder's (this covers an archived step on an archive disk and a step in a named location on another disk) | "This step is on a disk other than the lab's own, which could be unplugged. A mapped file whose disk goes away stops the lab, so its weights are copied into memory." |
-| the volume probe has not passed on this server run for this `st_dev` | "This disk did not pass the lab's check that a mapped file keeps its content, so the weights are copied into memory." |
+| `sys.platform` is not `darwin` | "Reading weights from their file is only used on macOS, where the lab has measured how a mapped file behaves when it changes. It has not been measured on this system." |
+| `torch.serialization.get_default_mmap_options()` is not `mmap.MAP_PRIVATE` (read at each decision: it is a process-wide setting any code could change) | "PyTorch is set to share mappings with the file, so the weights are copied into memory." |
+| the open descriptor's `st_dev` differs from that of the PyTorch library the server has loaded (`os.stat(torch._C.__file__)`), or the data folder's differs from it, or `diskutil info -plist` for that disk's mount point does not say `Internal` true, `RemovableMedia` false and `Ejectable` false with a `BusProtocol` other than "Disk Image" (asked once per `st_dev` per server process, 10 s limit; no answer refuses). This covers an archived step on an archive disk, a step in a named location on another disk, a data folder on an external disk, and a whole home folder on an external disk | "This step is not on this Mac's internal disk, the one the lab's own program is read from. A mapped file whose disk goes away stops the lab, so its weights are copied into memory." |
+| the volume probe has not passed on this server run for this `st_dev` | "This disk did not pass the lab's check of how a mapped file behaves when it changes, so the weights are copied into memory." |
 | the file does not start with the ZIP signature `PK\x03\x04` (`os.pread(fd, 4, 0)`, which leaves the offset alone) | "This saved step uses an older file format that cannot be mapped." |
 
 Otherwise mapped. The reason is part of the adapter's description (below) and the bench.
 
+Why the disk rule is the PyTorch library's disk (design review, 29 December 2026): the server
+already pages its own code in from that disk (PyTorch's libraries are mapped files; the
+review's detached image killed a child even on a page it had already read), so if that disk
+went away the server would stop with or without a mapped model. Mapping only there adds no new
+way for the server to stop when a disk goes away. The designer's rule (the data folder's disk
+equal to the home folder's) let a home folder on an external disk through. The `diskutil`
+condition keeps the page's sentence simple and true: weights are mapped only from this Mac's
+internal disk. The remaining difference from the in-memory path: a read error in the step
+file's own blocks on the internal disk stops the server (`SIGBUS`) where the in-memory read
+reports "checkpoint_read_failed". That is accepted and said in the risks: the same error in
+PyTorch's library file does the same today.
+
+Why the mapped model is not run in a child process (design review, 29 December 2026): Explore
+and Chat call the adapter's methods, hooks and captures in the server process (17 lines
+in 8 files read `adapter.model` directly); moving them behind a process boundary is another
+architecture, and each child would hold its own PyTorch runtime, spending memory the mapping
+is there to save. With the disk rule above, a child would protect against nothing the server's
+own libraries do not already expose it to. The bench's children stay, for their own reason:
+each method starts from the same empty process.
+
 ### The volume probe
 
 Once per server process per `st_dev`, on the first eligible load: in
-`<data>/memory-and-disk/probe/`, write a 1 MiB file of byte `0x01`, then run a short child
-(`python -B -P -c`, no PyTorch import, the probe file's descriptor inherited) that maps it
-privately with Python's `mmap` (`MAP_PRIVATE`, `PROT_READ`), reads page 10, signals, waits
-while the parent overwrites the whole file with `0x02` with `fsync` and then truncates it to
-4,096 bytes, reads page 10 again and reports. It passes when the child exits 0 and both
-reads are `0x01`. A child killed by a signal fails the probe without harm to the server. In
-the server process, `torch.serialization.get_default_mmap_options()` must equal
-`mmap.MAP_PRIVATE` (a test pins it), so PyTorch's mapping is the kind the probe checked.
-The file is removed in a `finally`; a start-up sweep removes a probe folder left by a killed
-server. Time limit: the child's 10 s (to be measured in phase 2; the prototype's took well
-under a second).
+`<data>/memory-and-disk/probe/`, write two 1 MiB files of byte `0x01` with `fsync`, then run a
+short child (`python -B -P -c`, no PyTorch import, the probe files' descriptors inherited)
+that maps both as PyTorch does (Python's `mmap` with `access=ACCESS_COPY`: `MAP_PRIVATE`,
+read and write), reads page 10 of each (a touched page; pages 100 to 255 stay untouched),
+signals, and waits. The parent then, on the first file, overwrites the whole file with `0x02`
+with `fsync` and truncates it to 4,096 bytes; on the second, records its version, punches a
+hole over the whole file (`fcntl(F_PUNCHHOLE)`) and records the version again. The child
+reads page 10 and page 200 of each and reports. The probe passes only when the child exits 0,
+the first file's two pages read `0x01` (the mapping kept its content through a write and a
+truncation, touched and untouched) and the second file's version changed in size or
+modification time (a change that reaches the mapping is seen by the in-use check). The second
+file's pages are reported, not required: the review measured zeros. A punch the file system
+refuses (`ENOTSUP`) fails the probe, so the disk is not mapped. A child killed by a signal
+fails the probe without harm to the server. The files are removed in a `finally`; a start-up
+sweep removes a probe folder left by a killed server. Time limit: the child's 10 s (to be
+measured in phase 2; the prototype's took well under a second). (Design review, 29 December
+2026: the designer's probe read page 10 before the change, so it tested a touched page only,
+used `PROT_READ` where PyTorch maps read and write, and did not test the hole punch.)
 
 ### Reading (one reader, one open)
 
@@ -254,8 +331,53 @@ shared offset, measured above) and `torch.load(f"/dev/fd/{fd}", map_location="cp
 weights_only=True, mmap=True)` in place of `torch.load(stream, ...)`; then `fstat` again and
 compare, as now. Without `map_if` (every other caller) nothing changes. `mapped_weights.py`
 supplies the `map_if` that calls `eligibility` and keeps the `Eligibility` it decided, so the
-decision is made on the descriptor that is read, in one open. The descriptor is closed when the
-reader returns; the mapping keeps the open file alive for as long as the model's tensors exist.
+decision is made on the descriptor that is read, in one open. When it maps, the `Decider` also
+keeps `os.dup(fd)` of that descriptor (taken inside `map_if`, before the reader's own `fstat`
+after the load, so it is the verified file) for the in-use check below; the reader's own
+descriptor is closed when it returns as now. The mapping keeps the open file alive for as long
+as the model's tensors exist; the kept descriptor is closed by a `weakref.finalize` on the
+adapter.
+
+The offset (point pressed by the review): opening `/dev/fd/N` shares N's offset, but every
+load opens the step itself (`open(path)` in the reader, or for a step held by `SavedStep`, its
+own `open_step` per request), so no two loads, in one thread or two, ever share a descriptor.
+Inside one load, PyTorch's reads seek to absolute positions, and `os.pread` leaves the offset
+alone. The bench host passes one descriptor to one child at a time. A test loads the same
+step in two threads at once (phase 2).
+
+### Checking the file while the weights are in use (design review, 29 December 2026)
+
+Because a hole punch reaches a private mapping (measured above), a mapped adapter is held to
+the same standard as the reader: a result is returned only if the file's version did not change
+while it was computed. `GPTAdapter` gains `check_backing()`, a no-op for an in-memory adapter.
+For a mapped one it `fstat`s the kept descriptor and raises `LabError("checkpoint_changed",
+"The saved step changed while the lab was using it.", "Open it again.", status=409)`, and calls
+`registry.forget_adapters(run_id)`, when the size or modification time differs from those
+recorded at load, or the change time differs while the link count did not fall. (A fall in the
+link count with size and modification time unchanged is the file being deleted or replaced by
+name: the mapping keeps its content, measured, so a request in flight finishes.) It is called:
+
+- by a forward pre-hook and a forward hook registered on every module of a mapped model (one
+  `fstat`, about a microsecond, per module call), so every computation through the model is
+  checked before it starts and after it ends, and a token of a streamed reply is sent only
+  after the forward pass that chose it was checked;
+- at the end of each `GPTAdapter` method that reads weights without calling a module
+  (`embedding_table`, `neuron_readout`, `unembed` and any other the builder finds);
+- by each call site that uses `adapter.model` directly (17 lines in 8 files outside the
+  `load_verified_gpt` callers; the builder lists them in the as-built notes and marks which read
+  weights without a module call), after the read and before the result leaves.
+
+What is then guaranteed, measured and assumed: **guaranteed by the code**, a result computed
+from a mapped model is returned only if the file's version was the verified one before and
+after; **measured on this Mac** (and re-measured by the probe each start), writes and
+truncation do not reach the mapping, and a hole punch does but changes the version;
+**assumed**, that every other change which reaches a private mapping also changes the size, the
+modification time or the change time (true of every change the review tried). The one gap the
+deletion allowance leaves, a file punched, its times set back by hand and then deleted, is
+outside what the lab's checks defend against: they guard against accidents (the lab's own
+retraining, retention and archive moves, a sync or restore tool, a second copy of the lab), not
+a program of the same user set on deceiving it, which could as well edit the lab's own code.
+The existing checks compare the same times.
 
 Why there is no time-of-check gap: every step after the first `fstat` names the file
 through `/dev/fd/N`, which the kernel resolves in this process's descriptor table, not
@@ -291,8 +413,21 @@ today; a mapped model is CPU only.
 `GPTAdapter.weights_backing: {"mapped": bool, "reason": str | None, "file_bytes": int}`,
 set by `GPTKind.load` and included in `describe()` (`ArchInfo` gains optional
 `weights_backing`). Explore's model details show one line: "Weights read from the saved
-file (not copied into memory)" or "Weights copied into memory: <reason>", with a link to the
-lesson. Chat shows nothing new.
+file: the lab holds no copy of its own" or "Weights copied into the lab's memory: <reason>",
+with a link to the lesson. Chat shows nothing new. (Design review, 29 December 2026: the
+designer's "not copied into memory" was untrue, since the file's pages are in memory as the
+page cache; see "Words on the page" below.)
+
+### Words on the page about memory (design review, 29 December 2026)
+
+The page never says that a mapped model "uses no memory" or "takes no RAM". What was measured:
+the process's footprint did not grow by the weights, and its RSS did, because the file's pages
+read by the forward pass are in RAM as the page cache and are counted in RSS. The page says
+that, with the person's numbers. That the operating system can drop clean file pages under
+memory pressure and read them again, where the process's own copy would have to be compressed
+or swapped, is the reason the mapping helps when memory is short; it is not measured here and
+not quoted, so until phase 5's optional pressure measurement it is said only as "the lab has
+not measured what macOS does with these pages when memory runs short".
 
 ### Lifetime, deletion, privacy, cancellation and restart
 
@@ -313,9 +448,10 @@ lesson. Chat shows nothing new.
   same descriptor back to 0 and reads it in memory, and the reason becomes "The mapped read
   failed (<error type>); the weights were copied into memory." On restart nothing persists: the
   probe runs again; the probe folder is swept.
-- **Something changes the file while it is mapped.** On this Mac the model keeps the verified
-  content (measured, and checked by the probe). The next cache hit sees the new version by
-  path and loads again, as now.
+- **Something changes the file while it is mapped.** A write or truncation does not reach the
+  model (measured, and checked by the probe); a hole punch does, and the in-use check refuses
+  the result and forgets the adapter. Either way the next request sees the new version by path
+  and loads again, as now. (Design review, 29 December 2026.)
 
 ## The lesson: "Memory and disk" (`/memory-and-disk`)
 
@@ -355,9 +491,12 @@ weights for answering but does not put training on the disk.
    "identical to the bit" or the first differing method in words.
 6. **Why RSS and the footprint disagree.** A worked example from the person's numbers: "The
    mapped model's RSS rose by 650 MiB while its footprint rose by 0: RSS counts every page of
-   memory the process can read without waiting, including the file's pages; the footprint
-   counts what the process itself wrote. The ordinary model wrote its copy, so it counts in
-   both." A two-bar chart per method (RSS and footprint) with its table twin.
+   memory the process can read without waiting, including the file's pages, which are in RAM
+   as the page cache; the footprint counts the process's own memory, the pages it wrote. The
+   ordinary model wrote its copy, so it counts in both." The page then says plainly that the
+   mapped model's pages still occupy RAM while they are cached, and that what macOS does with
+   them when memory runs short was not measured (see "Words on the page about memory"). A
+   two-bar chart per method (RSS and footprint) with its table twin.
 7. **What you trade.** The first forward pass's extra milliseconds, the case where mapping is
    refused and why (the eligibility reasons above, the one that applies here in bold), and the
    measured `SIGBUS` on a detached disk image in one sentence, as the reason for the disk rule.
@@ -366,18 +505,25 @@ weights for answering but does not put training on the disk.
    "not counted here; measured on the run's Hardware panel" with the link. Then the arithmetic
    of moments on disk for this run: bytes written per update (`adamw_moment_bytes`), at the
    recorded write rate, against the run's own measured update time where the run recorded
-   one (Runs, where the time goes), else the recorded largest-model times, labelled as such.
+   one (Runs, where the time goes), else the recorded largest-model times, labelled as such;
+   then the two numbers that do not depend on the disk's speed: the most that could be saved
+   (the moments, half the named arrays) and the bytes a thousand updates would write.
    One paragraph each, in plain words, on two things that are not offload: **activation
-   checkpointing** (recomputing activations in the backward pass instead of keeping them;
-   not in the lab's loop; to be quoted with a date) and **saved checkpoints** (files to load
-   from later).
+   checkpointing** (keeping fewer activations and recomputing them in the backward pass; not
+   in the lab's loop, which `training_step` shows; said from the lab's own code, with no
+   outside quotation) and **saved checkpoints** (files to load from later).
 9. **What this means for you, and what to do next.** Three sentences from the result: whether
    this model is mapped in Explore and Chat (and if not, why), what the saving was, and the
    next action (open Explore; or, for a model that does not fit, a smaller shape on Train).
 
 Recorded example: with no saved GPT, or before measuring, the page opens the owner's recorded
 bench (phase 5), labelled with its date, machine and load average, and the training section
-uses this design's recorded table.
+uses phase 5's re-measured training table and write rate. **No number from this design's
+tables reaches a page**: they were taken at load averages of 4.4 to 12.9 on a shared machine.
+Every figure the page shows as recorded (the example bench, the training table, the update
+times, the disk write rate) is re-recorded in phase 5 on a quiet machine, with its date and
+load average; a test fails if `recordedEvidence.json` lacks any of them (design review, 29
+December 2026).
 
 ### Every figure, and how it is measured
 
@@ -393,7 +539,7 @@ uses this design's recorded table.
 | Load average | `os.getloadavg()` before and after each child |
 | Swap in use | `psutil.swap_memory().used` when the page opens; system-wide |
 | Training arrays | `kinds/memory.py` `gpt_memory` for the run's config (calculated, labelled so) |
-| Moment bytes per update | `adamw_moment_bytes`; disk rate recorded on 29 December 2026 (1,342,177,280 bytes in 2.31 s), labelled recorded |
+| Moment bytes per update | `adamw_moment_bytes`; disk write rate from phase 5's quiet re-measurement (one write of the largest model's moment bytes with `fsync`, three repetitions, median), labelled recorded with its date. The designer's 29 December figure (1,342,177,280 bytes in 2.31 s, load 6.8 to 7.3) is not shown |
 
 Too few values: a method whose child failed shows "not measured: <reason>"; medians and
 ranges need all three repetitions, else the single values are listed without a median.
@@ -416,7 +562,10 @@ other than the memory the computation uses, and moving them in when needed; the 
 saved weights from their file on the CPU and does not offload training. **Swap** (swap
 file): disk space the operating system uses for memory it moves out of RAM. **Private
 mapping** (copy-on-write mapping): a mapping whose writes stay in the process; on this Mac it
-also kept the content it had when mapped (measured). **Meta device**: PyTorch's device for
+kept the content it had when mapped through later writes to the file, but not through a hole
+punched in it (measured), which is why the lab checks the file while it uses a mapped model.
+**Hole punching** (`F_PUNCHHOLE`): freeing part of a file's disk space so that part reads as
+zeros, without changing the file's length. **Meta device**: PyTorch's device for
 tensors with a shape and no numbers, used to build a model without allocating its weights.
 **Activation checkpointing**: keeping fewer activations in the forward pass and recomputing
 them in the backward pass; not a saved checkpoint and not in the lab's loop. **Bus error
@@ -426,8 +575,11 @@ read. **Memory mapping** is widened to weights. Each says what the lab's code do
 ## Server pieces
 
 - `server/modellab/kinds/mapped_weights.py` (new): `Eligibility`, `eligibility`,
-  `volume_probe(data_dir) -> bool` (cached per `st_dev` per process), `Decider` (the `map_if` and `on_map_failed`
-  callables, keeping its `Eligibility`).
+  `volume_probe(data_dir) -> bool` (cached per `st_dev` per process), `internal_disk(st_dev)
+  -> bool` (the PyTorch library's disk and `diskutil`, cached per `st_dev` per process),
+  `Decider` (the `map_if` and `on_map_failed` callables, keeping its `Eligibility` and, when it
+  maps, the kept descriptor), `Backing` (the kept descriptor, the recorded size, times and link
+  count, `check()`, and the hooks that call it).
 - `server/modellab/training/loop.py`: the `map_if` and `on_map_failed` keywords of `read_checkpoint_with_version`.
 - `server/modellab/kinds/gpt_kind.py`: `_rebuild` as above; `GPTKind.load` chooses mapped
   or in-memory from `eligibility` and sets `weights_backing`. The kind interface is unchanged:
@@ -452,7 +604,9 @@ read. **Memory mapping** is widened to weights. Each says what the lab's code do
 - Shared files: `app.py` (router, service, stop), `deletion_kinds.py` (kind
   `memory-disk-bench`), `reset_data.py` (named in the description), Storage's row,
   `source/excerpts.py` (excerpts `mapped_read`, `no_second_copy`), `docs/glossary.md`,
-  `docs/environment-variables.md`.
+  `scripts/environment_variables.py` (the description of `MODELLAB_MAPPED_WEIGHTS`; then
+  `python scripts/environment_variables.py` rewrites `docs/environment-variables.md`, and
+  `tests/test_environment_variables.py` checks it).
 - Memory helper: `_footprint` moves from `tests/training_peak_memory.py` into
   `server/modellab/memory_readings.py` (new, unlocked), used by the test helper and the bench.
 
@@ -464,7 +618,14 @@ read. **Memory mapping** is widened to weights. Each says what the lab's code do
   `runtime/*/source-hashes.json` on 29 December 2026): `training/loop.py` (the `map_if` and `on_map_failed`
   keywords), `kinds/gpt_kind.py`, `kinds/base.py`; `kinds/registry.py` and `storage.py` are read,
   not changed. The locked `training/worker.py` calls `read_checkpoint` without the new keywords,
-  so its behaviour and identity are unchanged.
+  so its behaviour and identity are unchanged. Checked again by the design review (29 December
+  2026) against all nine `runtime/*/source-hashes.json`: no file the plan edits or creates is
+  named in one. Phase 1 changes `_rebuild` for every caller, and the review traced them: the
+  `GPTKind.load` callers of decision 6 and the `load_verified_gpt` callers; no locked file calls
+  either (the locked worker imports `GPTKind` for estimates and training, and reads full
+  checkpoints with `read_checkpoint` and `prepare_gpt_state`, neither of which `_rebuild`
+  touches). With `map_if` left out, the reader runs exactly today's statements, so every
+  caller other than `GPTKind.load` gets byte-for-byte today's behaviour after phase 2.
   `python scripts/relock.py --check` unchanged after each phase.
 - **Nothing connects out.** The bench and probe start local children only.
 - **Fresh clone on Linux.** Mechanism tests (parity, ties, identity, fallback) run on Linux
@@ -478,8 +639,12 @@ read. **Memory mapping** is widened to weights. Each says what the lab's code do
 
 ## Outside claims the lesson would like (all not checked)
 
-To be read and quoted with a date in phase 5, in a session the owner allows to connect; any
-that cannot be sourced is dropped: PyTorch's `torch.load` documentation on `mmap`; the
+The owner has not allowed a session to connect out for this work (design review, 29 December
+2026), so the lesson is built and shipped without any of these: nothing below reaches a page,
+and every sentence the page needs is said from the lab's code or its own measurements (the
+eligibility reasons, the probe's results, the bench). Reading and quoting them, with a date, is
+an optional later step **for the owner** to allow; the guide lists them as "not sourced". The
+list: PyTorch's `torch.load` documentation on `mmap`; the
 PyTorch recipe on loading with `assign=True` and the meta device; `mmap(2)` on Linux on
 private mappings and `SIGBUS`; Apple's documentation on how macOS reclaims clean file-backed
 pages and on swap (until then the page says only that the file's pages are counted in RSS and
@@ -500,10 +665,21 @@ on other hardware" with the quotation.
 - **Identity.** Replace the step's name between the reader's first `fstat` and `torch.load`
   (a hook in the test): scores are the original's and the version check reports the change.
   `/dev/fd/N` resolves to the descriptor's inode. Offset: two mapped reads of one descriptor
-  both succeed.
-- **Removable disk.** On a disposable disk image (`needs_hdiutil`): a step there is refused
-  with the "other disk" reason; the probe child on a detached image fails and the server
-  survives; the documented `SIGBUS` is reproduced in a child only.
+  both succeed; two threads loading the same step at once both succeed with equal scores.
+- **In-use check (macOS, review).** A mapped adapter whose file has a hole punched in it
+  (`fcntl(F_PUNCHHOLE)`): the next `forward` raises `checkpoint_changed` and the adapter is
+  forgotten; a streamed reply ends with that error and sends no token chosen after the punch;
+  `embedding_table` after a punch raises. A write over the file: scores unchanged (and the next
+  request reloads by version). Unlinking: still answers. `touch` (times only, link count
+  unchanged): refuses. An in-memory adapter's `check_backing` makes no system call.
+- **Writes into a mapped model (review).** An in-place `add_` on a mapped weight under
+  `no_grad`: no crash, the file's SHA-256 unchanged (measured by the review: PyTorch maps
+  read and write, privately, so the write copies the page into the process).
+- **Removable disk.** On a disposable disk image (`needs_hdiutil`): its `st_dev` differs from
+  the PyTorch library's (measured by the review: 16777243 against 16777231) and a step there is
+  refused with the "other disk" reason; `internal_disk` is false for it (`diskutil`: "Disk
+  Image", removable); the probe child on a detached image fails and the server survives; the
+  measured `SIGBUS` is reproduced in a child only.
 - **Archive.** An archived step is loaded in memory with the archive reason.
 - **Platforms.** Eligibility refuses Linux, MPS and CUDA with the exact reasons (platform and
   device patched, and on Linux for real); `MODELLAB_MAPPED_WEIGHTS=0` refuses.
@@ -525,17 +701,21 @@ on other hardware" with the quotation.
 
 ## Risks and what a reviewer should press on
 
-- **The private-mapping behaviour is measured, not promised.** The probe is the guard; press on
-  whether it checks what PyTorch's mapping does (the test pinning `MAP_PRIVATE` as PyTorch's
-  default) and whether a failed probe can ever leave the server mapping.
-- **`/dev/fd` semantics.** The shared offset is real (measured); any other code reading the
-  same descriptor concurrently would race. The reader owns its descriptor.
-- **A disk that goes away kills the server, not a request.** The rule is "the data folder's
-  disk, which is the home folder's disk". If the data folder itself is on an external disk the
-  mapping is refused; press on whether `st_dev` equality is enough. On this Mac `/`, the home
-  folder, `/private/tmp` and the repository all reported the same `st_dev` (16777231), although
-  `df` lists the system and data volumes separately; that a disposable disk image reports a
-  different one is asserted by a phase 2 test, not yet checked.
+- **The private-mapping behaviour is measured, not promised, and is not complete.** Writes
+  and truncation do not reach the mapping; a hole punch does (review). The probe checks both
+  halves of what is relied on, with PyTorch's protection, on an untouched page; the in-use check
+  is what keeps an unverified number out of a result. Press on whether every path that reads
+  a mapped model's weights calls `check_backing` (the hooks cover module calls; direct reads are
+  listed) and whether a failed probe can ever leave the server mapping.
+- **`/dev/fd` semantics.** The shared offset is real (measured); every load opens its own
+  description, so no two loads share one (review). The reader owns its descriptor.
+- **A disk that goes away kills the server, not a request.** The rule (review) is the disk the
+  server's PyTorch library is read from, and internal and fixed by `diskutil`. On this Mac `/`,
+  the home folder, `/private/tmp`, the repository and `server/.venv`'s PyTorch library all
+  report `st_dev` 16777231 although `df` lists the system and data volumes separately; a
+  disposable disk image reports its own (16777243, measured by the review). Left: a read error
+  in the step file's own blocks on the internal disk stops the server where an in-memory read
+  would report an error, as the same error in PyTorch's own library file does today.
 - **Assign keeps the saved tensors' properties.** dtype and ties are checked; press on
   strides (`state_dict` tensors are contiguous; a test asserts it for every saved tensor) and on
   `requires_grad` (`load_state_dict` keeps the module's flag; nothing changes it, and generation
@@ -543,8 +723,18 @@ on other hardware" with the quotation.
 - **First-token latency.** About 25 ms more for the largest model, measured from the page
   cache; from the disk itself it was not measured.
 - **Writes through a mapped adapter.** A caller that wrote into the weights would copy those
-  pages into the process (correct, and the saving lost); none does today: the audit lists the
-  adapter methods.
+  pages into the process (measured by the review: no crash, the file unchanged, the footprint
+  grew by the 16 MiB table written); the saving is lost, nothing else. None does today
+  (review): the in-place parameter writes in the server (`edge/variants.py` `build_model`,
+  `model_tree/build.py`) act on a fresh model or a `deepcopy`, both of `load_verified_gpt`
+  models, which are never mapped; `lora.add_adapters` acts on a `deepcopy`; Explore's
+  interventions (`model/edits.py`) replace activations, not weights. A new caller that writes
+  weights of a cached adapter would change every later answer of that cached adapter, mapped
+  or not, which is already wrong today.
+- **PyTorch's mapping setting is process-wide.** `torch.serialization.set_default_mmap_options`
+  would make every later mapping shared with the file (seeing every write, and writing back).
+  The lab never calls it (review: no use in `server/modellab`); the `Decider` reads the setting
+  at each decision and refuses when it is not private.
 
 ## Phases (each one builder and one reviewer)
 
@@ -553,16 +743,20 @@ on other hardware" with the quotation.
    fallback, RNG not advanced. Needs no quiet machine.
 2. **Mapped weights for Explore and Chat on this Mac.** `mapped_weights.py`, the probe,
    eligibility, the reader's `map_if`, `GPTKind.load`, `weights_backing` in `describe()`, the
-   environment variable. Tests: parity, identity, archive, other disk and detached image
-   (macOS), Linux, MPS and CUDA refusals, lifetime per deletion path.
+   environment variable, the in-use check (`Backing`, `check_backing`, the hooks and the list
+   of direct reads). Tests: parity, identity, the in-use check, archive, other disk and
+   detached image (macOS), Linux, MPS and CUDA refusals, lifetime per deletion path. Phase 2
+   may be split in two for review: 2a the reader's keywords, eligibility and probe with no
+   caller; 2b `GPTKind.load`, the in-use check and the adapter's line.
 3. **The bench.** Child, host, service, store, routes, deletion kind, Storage, reset, the
    memory helper, fixture. Tests as above; the opt-in memory test.
 4. **The screen.** `web/src/features/memoryDisk/`, the route and Map card, Explore's line,
    glossary entries, environment variables doc. Vitest and one Playwright spec.
 5. **Recorded runs and guide.** On a quiet machine: the owner's recorded bench of a Medium
    and of the largest shape; the training table re-measured beside it; `docs/memory-and-disk.md`
-   guide, `docs/CURRENT-STATE.md`, outside claims quoted or dropped, screenshots. Needs a quiet
-   machine and, for the quotations, a session allowed to connect.
+   guide, `docs/CURRENT-STATE.md`, screenshots; the disk write rate and update times
+   re-measured; outside claims listed in the guide as not sourced. Needs a quiet machine; needs
+   no connection (quoting the outside claims is the owner's optional later step).
 
 ## What is deliberately left out
 
@@ -582,3 +776,59 @@ steps. A cloned or converted weights file. Mapping for `load_verified_gpt` calle
   model, recording their footprints. Until then the page does not claim it.
 - Whether the private-mapping behaviour holds on file systems other than APFS (the probe decides
   on the machine).
+
+## Design review (29 December 2026)
+
+Second agent, on `main` merged at `b465e1a8`, read against the code. Verdict: ready to build
+after the changes below, all made in this file and the plan; nothing waits on the owner except
+the optional outside quotations and memory-pressure measurement already marked as his.
+
+Measured by the review (scratch scripts, removed afterwards; the shared model lock held for
+every PyTorch run; load average 3.2 to 4.8):
+
+- **Private mappings on this Mac** (table under "Identity, changes and a disk that goes away"):
+  writes, partial writes, writes through another process's shared mapping, `F_NOCACHE` writes
+  and truncation did not reach a private mapping, untouched or touched, with either
+  protection, at 1 MiB and 64 MiB; truncation gave no `SIGBUS`. **A hole punch did**, and
+  changed a mapped GPT's scores; it also changed the file's modification and change times. An
+  unlinked file stayed readable. A disk image has its own `st_dev`, and force-detaching it killed
+  the reader with `SIGBUS` even on a page already read.
+- **Three loads of a 6-layer GPT** (width 512, vocabulary 8,192, 23.2 million parameters, 88.6
+  MiB of weights; snapshot; three fresh processes each, warmed up as the design says): load
+  459 to 479 ms ordinary, 25 to 31 ms no second copy, 14 ms mapped; peak footprint added 189 to
+  193, 92 to 98 and 5 to 9 MiB; RSS added after one forward pass 193 to 198, 94 to 104 and 99
+  to 104 MiB; the same logits' SHA-256 all nine times; tied after the fix every time, and not
+  tied after `assign` before it (the fix is needed); every parameter float32 with
+  `requires_grad` true, in eval mode. The design's orders of magnitude hold. An in-place
+  `add_` on a mapped table did not crash, left the file unchanged and added 16 MiB of footprint.
+- **PyTorch 2.15.0 in `server/.venv`**: `Module.load_state_dict(state_dict, strict=True,
+  assign=False)` exists; `torch.serialization.get_default_mmap_options()` is `MAP_PRIVATE` by
+  default and is a process-wide setting; `torch.load(mmap=True)` needs a path and calls
+  `UntypedStorage.from_file(path, shared, size)`; `UntypedStorage.filename` is a property, and
+  it is `None` for the tensors `torch.load` returns (they are slices of one mapped storage), so
+  it cannot show that a tensor is file-backed (plan task 2.1 corrected).
+
+Changed, each marked "design review" where it stands:
+
+1. The claim that a private mapping is an immutable backing is withdrawn (hole punch). Added
+   "Checking the file while the weights are in use": a kept descriptor, `check_backing` on every
+   module call and every direct weight read, the guaranteed, measured and assumed parts stated.
+2. The probe now tests an untouched page, with PyTorch's read-and-write protection, and that a
+   hole punch changes the version; a file system that refuses the punch is not mapped.
+3. Disk rule: the PyTorch library's disk, internal and fixed by `diskutil`, in place of "the data
+   folder's disk equals the home folder's" (which let an external home folder through). No child
+   process for Explore and Chat, with the reason; the remaining read-error risk stated.
+4. The offset question answered: each load opens its own description; a two-thread test added.
+5. PyTorch's mapping setting read at each decision, with its own refusal.
+6. The Linux refusal's words no longer state an unquoted outside claim.
+7. Page wording: no "not copied into memory" and never "uses no memory"; the page cache said.
+8. Training: the arithmetic checked; the time ratio's dependence on the write rate stated; the
+   saving and the bytes written made the reasons; phase 5 re-measures the rate.
+9. No number from this design reaches a page; phase 5 re-records every recorded figure quietly.
+10. Outside quotations: the owner has not allowed connecting; dropped from the page, the guide
+    lists them as not sourced, quoting is the owner's optional step. Activation checkpointing is
+    explained from the lab's own code.
+11. The environment variable is described in `scripts/environment_variables.py`, which writes
+    `docs/environment-variables.md`.
+12. Decision 6 lists the real `GPTKind.load` callers (more than Explore and Chat); the locks and
+    the phase 1 callers traced; the in-place weight writers audited.
