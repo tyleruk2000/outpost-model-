@@ -3278,6 +3278,51 @@ lab's current GPT weights use this format. Weight payload is unique parameter
 count times four; training also needs gradients, optimiser state and temporary
 results. A weight-size figure is not the whole process's memory requirement.
 
+### FP64 (float64, double precision)
+
+A format that uses 64 bits, eight bytes, for each floating-point number: about 16
+significant digits against FP32's 7. The CPU weight measurement does its arithmetic
+in FP64; Apple's graphics processor (MPS) has no FP64, so on MPS only the final sum of
+the group sums is in FP64. See [training measurements](read-training-measurements.md).
+
+### Rounding error bound
+
+The largest difference rounding can make between a computed result and the exact
+one, worked out from the number format and the order of operations rather than
+measured. For a weight movement measured on MPS it is 0.0031% of the reading, from
+FP32's rounding over groups of 1,024 values. See
+[training measurements](read-training-measurements.md).
+
+### Round to nearest
+
+The rule that a result a number format cannot hold exactly becomes the closest
+number it can hold (a tie goes to the one whose last bit is 0). The MPS weight
+measurement's rounding error bound assumes every FP32 operation rounds this way;
+the lab's tests check it on MPS.
+
+### Subnormal number (flushed to zero)
+
+A number smaller than the smallest normal number of its format (about 1.2 × 10⁻³⁸
+for FP32), held with fewer significant digits. Arithmetic on Apple's graphics
+processor treats them as zero; stored ones survive a copy. So a change below about
+10⁻¹⁹ in one weight, whose square is subnormal, counts as zero in an MPS weight
+measurement.
+
+### Synchronisation point (device wait)
+
+Where the CPU waits for work it has already queued on a graphics processor, so a
+time or a result can be read as finished. The MPS weight measurement waits before
+and after copying the weights and before comparing them, so its time is not mixed
+with the clipping's or the optimiser's; the copy of its group sums to the CPU waits
+too.
+
+### Allocator allowance
+
+Memory an estimate sets aside because PyTorch's MPS memory allocator reserves memory
+in blocks (heaps) larger than the arrays put in them. For the MPS weight measurement:
+one 32 MiB heap for each 8 MiB segment of its copy and one 8 MiB heap for its group
+sums, an upper bound read from the allocator's code; it is not an array.
+
 ### Text extraction
 
 Reading the part of a source that the lab can use as text, before the selected
@@ -3425,8 +3470,10 @@ understanding. See [saved embedding movement](inspect-embedding-movement.md).
 ### Weight movement (Measure weight updates, `measure_weight_updates`)
 
 The L2 distance between the actual parameter values immediately before and after
-one optimiser update. The optional CPU GPT measurement copies each unique
-parameter once; tied weights are counted once. It includes the optimiser's actual
+one optimiser update: how far the stored FP32 weights moved. The optional CPU or MPS
+GPT measurement copies each unique parameter once; tied weights are counted once.
+On the CPU it adds up in FP64; on MPS in FP32 groups of 1,024, within a stated
+rounding error bound. It includes the optimiser's actual
 effect and is different from gradient norm or displacement between distant saved
 checkpoints. It adds memory and measurement time. Missing old measurements remain
 unavailable. See [training measurements](read-training-measurements.md).
