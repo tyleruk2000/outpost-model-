@@ -95,6 +95,8 @@ it("shows a real failed run: refused actions, the page the model saw and its cla
   // the chosen action's box is marked, and the words are whole, not cut to fit a fixed box.
   const strip = screen.getByRole("list", { name: `This run’s loop: ${run.steps.filter(s => s.kind === "tool").length} actions, then the site check` });
   expect(screen.getByRole("region", { name: "This run’s loop, drawn" })).toContainElement(strip);
+  expect(strip.closest("figure")!.querySelector("figcaption")).toHaveTextContent("In each box the top line is the page the browser showed and "
+    + "the bold line is the action; the box’s colour and its word are the host’s verdict. The last box is the site check.");
   const boxes = within(strip).getAllByRole("listitem");
   expect(boxes[0]).toHaveAttribute("aria-current", "step");
   expect(boxes[1]).toHaveTextContent(verdictWord[(run.steps.filter(s => s.kind === "tool")[1] as { verdict: keyof typeof verdictWord }).verdict]);

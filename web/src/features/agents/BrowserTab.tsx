@@ -101,7 +101,7 @@ function SiteMap({ overview }: { overview: Overview }) {
   </div>;
 }
 
-/** The loop drawn with this run: one column per action, the page it started on, the action and the host's verdict. */
+/** The loop drawn with this run: one box per action, the page it started on, the action and the host's verdict. */
 function LoopStrip({ record, selected, onSelect }: { record: RunRecord; selected: number | undefined; onSelect: (i: number) => void }) {
   const steps = actionsOf(record);
   const tone = (s: Action) => s.verdict === "ran" ? "ok" : s.verdict === "needs_approval" ? "warn" : "danger";
@@ -110,8 +110,8 @@ function LoopStrip({ record, selected, onSelect }: { record: RunRecord; selected
   // One box of page text per action, side by side (.ag-chain--row): the words wrap inside the boxes at any text size, and the
   // row scrolls in its own frame, which the keyboard reaches, when it is wider than the screen (lab-3w0).
   return <figure className="ag-figure">
-    <figcaption><strong>This run’s loop</strong>: one column per action, read left to right. The top line is the page the browser showed; the box is the
-      action; its colour and word are the host’s verdict. The last column is the site check.</figcaption>
+    <figcaption><strong>This run’s loop</strong>: one box per action, read left to right. In each box the top line is the page the browser showed
+      and the bold line is the action; the box’s colour and its word are the host’s verdict. The last box is the site check.</figcaption>
     <TableScroll label="This run’s loop, drawn">
       <div className="ag-chain ag-chain--row">
         <ol className="ag-chain__stages" aria-label={`This run’s loop: ${steps.length} action${steps.length === 1 ? "" : "s"}, then the site check`}>
