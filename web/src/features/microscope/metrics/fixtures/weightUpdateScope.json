@@ -1,0 +1,6 @@
+{
+ "mps_group_values": 1024,
+ "mps_relative_bound": 3.058e-05,
+ "mps_change_floor": 1.08e-19,
+ "mps_change_ceiling": 1.84e+19
+}

@@ -5,6 +5,7 @@ import { formatValue } from "../../../components/chart";
 import { formatCount, formatLearningRate } from "../../../components/format";
 import { GlossaryTerm } from "../../../components/GlossaryTerm";
 import { LineChart, type ChartMarker } from "../../../components/LineChart";
+import { ProcessFlow } from "../../../components/processFlow/ProcessFlow";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { TableScroll } from "../../../components/TableScroll";
 import { guideHref } from "../../../content/guideSlugs";
@@ -19,13 +20,20 @@ import { RecentWork } from "./RecentWork";
 import { useRecentUpdates } from "./recentUpdates";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import "./trainingMeasurements.css";
+import { weightMeasurementFlow } from "./weightMeasurementFlow";
+import { ceilingWords, deviceWords, measurementDevice, precisionSentence, type MeasurementDevice } from "./weightUpdateScope";
 
 interface Props {
   run: RunInfo;
   step: number;
   comparisonStep?: number | undefined;
   vocabSize: number;
+  /** The model's unique parameters (a tied table once), for the bytes the MPS measurement copies. */
+  parameters?: number | undefined;
 }
+
+/** Whether the update's row holds a weight measurement, recorded or unavailable. */
+const measured = (row: RunStepRow) => row.weight_update_norm !== undefined || row.weight_update_unavailable !== undefined;
 
 /** A reading to read, or with `exact` every recorded digit; a learning rate (`rate`) always as a plain decimal. */
 function Reading({ value, exact = false, rate = false }: { value: number | undefined; exact?: boolean; rate?: boolean }) {
@@ -92,12 +100,14 @@ function MeasurementsAt({ marker, metrics, config, isComparison = false }: {
               : <>Clipping limit <Reading value={limit} />. The norm stayed within it.</>}</li>
             : <li>{configuredLimit !== undefined && <>Configured clipping limit <Reading value={configuredLimit} />. </>}
               The limit used for this update is unavailable in its row.</li>}
-          {batch.weight_update_norm !== undefined ? <li>Weight movement <Reading value={batch.weight_update_norm} /></li>
+          {batch.weight_update_norm !== undefined
+            ? <li>Weight movement <Reading value={batch.weight_update_norm} /> {deviceWords(measurementDevice(batch))}</li>
             : <li>{batch.weight_update_unavailable === "non_finite"
-              ? "Weight movement was unavailable because the calculation was not finite."
+              ? `Weight movement was unavailable because the calculation was not finite ${deviceWords(measurementDevice(batch))}.${
+                measurementDevice(batch) === "mps" ? ` On MPS a change larger than ${ceilingWords()} in one weight also makes it unavailable.` : ""}`
               : "Weight movement was not recorded."}</li>}
         </ul>
-      </> : <p>{step === 0 ? "Learning rate and gradients are recorded when an update happens. Weight movement requires the optional CPU measurement."
+      </> : <p>{step === 0 ? "Learning rate and gradients are recorded when an update happens. Weight movement requires the optional measurement, on the CPU or MPS."
         : "This step has no retained update controls or weight-movement reading."}</p>}
     </div>
     <div>
@@ -127,21 +137,25 @@ function WeightMovement({ steps, markers }: { steps: RunStepRow[]; markers: Char
   const points = useMemo(() => steps.flatMap(row =>
     row.weight_update_norm !== undefined && Number.isFinite(row.weight_update_norm)
       ? [{ x: row.step, y: row.weight_update_norm }] : []), [steps]);
+  const devices = useMemo(() => (["cpu", "mps"] as MeasurementDevice[])
+    .filter(device => steps.some(row => measured(row) && measurementDevice(row) === device)), [steps]);
   return <div className="run-chart">
     <h3>Weight movement</h3>
     <p className="run-chart__note">Each point combines the changes AdamW actually made in one update.
       A larger distance means the numbers moved further. Use the loss and held-back checks to judge the result.</p>
     {points.length ? <LineChart series={[{ name: "Recorded weight movement", points, colour: 6, dots: true }]}
       xLabel="Step" yLabel="Weight movement (L2 distance)" selectedMarkers={markers} height={180} />
-      : <Empty title="No weight movements recorded" hint="For a new CPU GPT run, turn on Measure weight updates under Where it runs on Train." />}
-    <p className="run-chart__note">The optional CPU measurement holds a copy of each unique parameter, including a shared array once.
-      The update interval includes the time spent taking the measurement. The raw rows give the measurement time separately.</p>
+      : <Empty title="No weight movements recorded" hint="For a new GPT run on the CPU or MPS, turn on Measure weight updates under Where it runs on Train." />}
+    {devices.map(device => <p key={device} className="run-chart__note">{precisionSentence(device)}</p>)}
+    <p className="run-chart__note">The optional measurement holds a copy of each unique parameter, including a shared array once.
+      The update interval includes the time spent taking the measurement. The raw rows give the measurement time separately.
+      {devices.includes("mps") && " On MPS the interval also includes the waits the measurement adds for the graphics processor to finish its queued work, and the run's Hardware readings count the copy in MPS allocated memory."}</p>
     <Link to="/train">Open training settings</Link>
   </div>;
 }
 
 const LEARNING_RATE = "Learning rate";
-interface NumericRow { source: string; step: number; name: string; value: number | undefined }
+interface NumericRow { source: string; step: number; name: string; value: number | string | undefined }
 
 function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: ChartMarker[] }) {
   const selected = new Set(markers.map(marker => marker.x));
@@ -149,12 +163,16 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
   for (const step of selected) {
     const update = step > 0 ? metrics.steps.find(row => row.step === step) : undefined;
     if (update) {
-      const values: [string, number | undefined][] = [
+      const values: [string, number | string | undefined][] = [
         ["Batch loss (nats per token)", update.loss], [LEARNING_RATE, update.lr],
         ["Gradient norm before clipping", update.grad_norm], ["Clipping limit", update.grad_clip],
         ["Input positions", update.input_tokens], ["Step duration (s)", update.step_duration_s],
         ["Input positions per second", update.tokens_per_s], ["Pass", update.epoch], ["Passes completed", update.epochs_done],
         ["Weight movement (L2 distance)", update.weight_update_norm], ["Weight measurement time (s)", update.weight_update_measure_s],
+        ["Weight measurement device", !measured(update) ? undefined
+          : update.weight_update_device === undefined ? "CPU, FP64 (from before the device was recorded)"
+          : deviceWords(measurementDevice(update)).slice(1, -1)],
+        ["Copying before the update (s)", update.weight_update_copy_s], ["Comparing after the update (s)", update.weight_update_compare_s],
       ];
       rows.push(...values.map(([name, value]) => ({ source: "Update", step, name, value })));
     }
@@ -180,7 +198,7 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
         <thead><tr><th scope="col">Source</th><th scope="col">Measured step</th><th scope="col">Reading</th><th scope="col">Value</th></tr></thead>
         <tbody>{rows.map(row => <tr key={`${row.source}-${row.step}-${row.name}`}>
           <td>{row.source}</td><td className="num">{row.step}</td><th scope="row">{row.name}</th>
-          <td><Reading value={row.value} exact rate={row.name === LEARNING_RATE} /></td>
+          <td>{typeof row.value === "string" ? row.value : <Reading value={row.value} exact rate={row.name === LEARNING_RATE} />}</td>
         </tr>)}</tbody>
       </table>
     </TableScroll> : <p>There are no retained numeric rows at or around these saves.</p>}
@@ -191,7 +209,14 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
   </>;
 }
 
-function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
+/** How the selected update's weight movement was measured, step by step. */
+function HowMeasured({ row, parameters }: { row: RunStepRow; parameters: number | undefined }) {
+  const flow = useMemo(() => weightMeasurementFlow(row, parameters), [row, parameters]);
+  if (!flow) return null;
+  return <ProcessFlow label={`How the weight movement of the update ending at step ${formatCount(row.step)} was measured`} record={flow} />;
+}
+
+function Measurements({ run, step, comparisonStep, vocabSize, parameters }: Props) {
   const query = useRunMetrics(run.id);
   usePlaybackReadiness(query.isError ? "failed" : query.isPending ? "pending" : "ready");
   const updates = useRecentUpdates(run.id, run.status === "running");
@@ -208,6 +233,7 @@ function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
   const recordedLimit = firstLimit !== undefined && steps.every(row => row.grad_clip === firstLimit) ? firstLimit : undefined;
   const configuredLimit = steps.length > 0 && steps.every(row => row.grad_clip === undefined)
     ? clippingLimit(run.config.grad_clip) : undefined;
+  const selectedUpdate = step > 0 ? steps.find(row => row.step === step) : undefined;
   const returnSearch = microscopeSearch({ step, ...(comparisonStep !== undefined ? { compare: comparisonStep } : {}) });
   return <>
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
@@ -232,6 +258,9 @@ function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
       <WeightMovement steps={steps} markers={markers} />
       <LayerStats evals={evals} selectedMarkers={markers} />
     </Detail>
+    {selectedUpdate && measured(selectedUpdate) && <Detail label="How the measurement was made">
+      <HowMeasured row={selectedUpdate} parameters={parameters} />
+    </Detail>}
     <Detail label="Processor, memory and timing">
       <UpdateSpeedChart steps={steps} selectedMarkers={markers} />
       <p>Processor and memory readings are sampled while the lab runs. Their step label is the latest reported update when the sample was taken.</p>

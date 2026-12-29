@@ -690,7 +690,8 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
             playback={playback.activeFrame ? promptPlayback.current : undefined}
             initialView={stage === "layers" ? "attention" : stage === "embeddings" ? "activations" : "prediction"} />)}
         {view === "metrics" && <TrainingMeasurementsPanel run={run} step={primary.manifest.step}
-          comparisonStep={comparison?.manifest.step} vocabSize={primary.manifest.architecture.vocab_size} />}
+          comparisonStep={comparison?.manifest.step} vocabSize={primary.manifest.architecture.vocab_size}
+          parameters={primary.manifest.architecture.parameter_count} />}
         </div>
         </PlaybackReadinessContext.Provider>
       </Suspense>}

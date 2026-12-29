@@ -6,7 +6,9 @@ MPS where it exists: only the MPS run tests the MPS kernels' rounding. MPS tests
 with `needs_mps`'s reason elsewhere (GitHub's Linux runner).
 """
 
+import json
 import math
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -21,6 +23,8 @@ from modellab.errors import LabError
 from modellab.training import timing, weight_updates
 from modellab.training.loop import clip_gradients, compute_gradients, prepare_gpt_state, training_step
 from modellab.training.weight_updates import (
+    MPS_CHANGE_CEILING,
+    MPS_CHANGE_FLOOR,
     MPS_GROUP_VALUES,
     WeightUpdateMeasurement,
     MPS_HEAP_BYTES,
@@ -40,6 +44,28 @@ def test_the_bound_is_derived_from_the_group_size():
     assert MPS_RELATIVE_BOUND == ((1 + 2**-24) ** (MPS_GROUP_VALUES + 2) - 1) / 2 + 2**-50
     assert 3.0e-5 < MPS_RELATIVE_BOUND < 3.1e-5
     assert mps_error_bound(2.0, 16) == MPS_RELATIVE_BOUND * 2.0 + 4 * 2**-62
+
+
+SCOPE_FIXTURE = (Path(__file__).resolve().parents[2] / "web" / "src" / "features" / "microscope" / "metrics"
+                 / "fixtures" / "weightUpdateScope.json")
+
+
+def test_the_web_scope_fixture_holds_the_servers_figures():
+    """The Microscope's words for MPS readings (the group size, the 0.0031% bound, the
+    smallest and largest changes) come from this file, written from the server's constants.
+    Rewrite it with MODELLAB_WRITE_WEIGHT_UPDATE_SCOPE=1."""
+    scope = {
+        "mps_group_values": MPS_GROUP_VALUES,
+        "mps_relative_bound": float(f"{MPS_RELATIVE_BOUND:.4g}"),
+        "mps_change_floor": float(f"{MPS_CHANGE_FLOOR:.3g}"),
+        "mps_change_ceiling": float(f"{MPS_CHANGE_CEILING:.3g}"),
+    }
+    assert scope == {"mps_group_values": 1024, "mps_relative_bound": 3.058e-05, "mps_change_floor": 1.08e-19,
+                     "mps_change_ceiling": 1.84e19}
+    if os.environ.get("MODELLAB_WRITE_WEIGHT_UPDATE_SCOPE") == "1":
+        SCOPE_FIXTURE.parent.mkdir(exist_ok=True)
+        SCOPE_FIXTURE.write_text(json.dumps(scope, indent=1) + "\n", encoding="utf-8")
+    assert json.loads(SCOPE_FIXTURE.read_text(encoding="utf-8")) == scope
 
 
 def test_pieces_cover_every_value_once_and_split_across_segments():
