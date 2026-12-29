@@ -1,10 +1,11 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { ResetData } from "./ResetData";
+import { RESET_IN_CONTAINER_COMMAND } from "./resetCommand";
 import { reloadAfterReset } from "../../api/resetNavigation";
 vi.mock("../../api/resetNavigation", () => ({ reloadAfterReset: vi.fn() }));
 
@@ -117,6 +118,25 @@ it("shows the refusal of another computer in the server's words, with no Try aga
   // Asking again from the same computer would be refused again.
   expect(screen.getByRole("button", { name: "Preview deletion" })).toBeDisabled();
   expect(calls.mock.calls.filter(([url]) => String(url).endsWith("/api/settings/reset-preview"))).toHaveLength(1);
+});
+
+it("in a container, shows the command that deletes lab data from inside it as code to copy", async () => {
+  const user = userEvent.setup();
+  const refusal = { code: "reset_this_computer_only",
+    message: "Lab data can be deleted from this computer only: the deletion includes the gateway's records, and the gateway answers this computer only. This request came from another computer on the network.",
+    hint: `This lab runs in a container, so lab data can be deleted only by a program inside the container. Nothing was deleted. To delete lab data, run this on the Docker host in the lab's folder (the one with compose.yaml); it shows what will be removed and asks you to type the confirmation before it deletes anything: ${RESET_IN_CONTAINER_COMMAND}` };
+  fakeFetch({ "/api/settings/reset-preview": { status: 403, body: { error: refusal } } });
+  renderWithApp(<ResetData />);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  const alert = await screen.findByRole("alert");
+  // The server's words, whole and in order, with the command set apart as code.
+  expect(alert).toHaveTextContent(refusal.hint);
+  const command = within(alert).getByText(RESET_IN_CONTAINER_COMMAND);
+  expect(command.tagName).toBe("CODE");
+  expect(command).toHaveTextContent(/^docker compose exec lab python -m modellab\.delete_lab_data$/);
+  // Nothing on the page runs it.
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(screen.getByRole("button", { name: "Preview deletion" })).toBeDisabled();
 });
 
 it("drops cached deleted data and navigates only after successful deletion", async () => {

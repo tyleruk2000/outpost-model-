@@ -590,8 +590,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
     # The gateway answers this computer only, in every mode (the owner's decision, 28 December
     # 2026): inside the access check, so a remote caller without the token gets the lab's usual
-    # refusal, and one with it is told why (modellab/agents/gateway/local_only.py).
-    app.add_middleware(GatewayLocalOnlyMiddleware, container=not network.enabled and network.bind == "0.0.0.0")
+    # refusal, and one with it is told why (modellab/agents/gateway/local_only.py). compose.yaml
+    # sets MODELLAB_CONTAINER=1 in both modes, so the container's hint is given in network mode too.
+    app.add_middleware(GatewayLocalOnlyMiddleware, container=os.environ.get("MODELLAB_CONTAINER") == "1")
     if network.enabled:
         app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
                            fleet_peer=app.state.fleet is not None)

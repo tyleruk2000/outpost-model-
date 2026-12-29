@@ -639,6 +639,10 @@ Space the lab keeps free when deciding whether a download fits. The download pla
 
 A tool for building application images and running them as containers. It is an optional way to run Model lab. A direct Mac installation can use the Apple GPU; the Linux container on a Mac cannot. See [Docker](docker.md).
 
+### Docker gateway address (Docker's network address)
+
+The address on Docker's own network that connections from outside a container arrive from, as the program inside sees them. A browser on the Docker host that reaches the lab through a published port may arrive from it rather than from the container's loopback address, so the lab treats it as another computer: the Agents lab's gateway and **Delete lab data** refuse it. `docker compose exec lab python -m modellab.delete_lab_data` deletes lab data from inside the container instead. See [Docker](docker.md#delete-lab-data).
+
 ### DOCX
 
 A word-processing document format. The lab reads the document text inside the file and keeps paragraph breaks.

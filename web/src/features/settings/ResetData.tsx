@@ -1,13 +1,25 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { reloadAfterReset } from "../../api/resetNavigation";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { guideForSettings } from "../../content/guideSlugs";
+import { RESET_IN_CONTAINER_COMMAND } from "./resetCommand";
 
 type Preview = { token: string; data_dir: string; entries: { path: string; label: string; count?: number }[]; confirmation: string };
+
+/**
+ * The refusal's hint with the command it names set as code a person can select and copy (a lab in a
+ * container names the command that deletes lab data from inside it); otherwise the hint as sent.
+ */
+function hintWithCommand(error: unknown): ReactNode | undefined {
+  const hint = error instanceof ApiError ? error.hint : null;
+  const at = hint ? hint.indexOf(RESET_IN_CONTAINER_COMMAND) : -1;
+  if (!hint || at < 0) return undefined;
+  return <>{hint.slice(0, at)}<code>{RESET_IN_CONTAINER_COMMAND}</code>{hint.slice(at + RESET_IN_CONTAINER_COMMAND.length)}</>;
+}
 
 /** Preview is fetched only on request, and a failed deletion always needs a new one. */
 export function ResetData() {
@@ -62,8 +74,8 @@ export function ResetData() {
         onClick={() => { remove.reset(); preview.mutate(); }}>Preview deletion</button></div>}
     </Explained>}
     {preview.isPending && <Loading label="Reading the deletion preview" />}
-    {preview.isError && <ErrorState error={preview.error} />}
-    {remove.isError && <ErrorState error={remove.error} />}
+    {preview.isError && <ErrorState error={preview.error} hint={hintWithCommand(preview.error)} />}
+    {remove.isError && <ErrorState error={remove.error} hint={hintWithCommand(remove.error)} />}
     {plan && <>
       <p>Only these entries inside <code>{plan.data_dir}</code> will be removed:</p>
       {plan.entries.length > 0 && <p className="section__note">Each entry is a folder or file the server recognised in this preview. Where a session count is shown, it belongs to that entry.</p>}
