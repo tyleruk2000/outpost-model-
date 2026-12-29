@@ -16,7 +16,7 @@ export const narrowControls = {
   "narrow.baselines.score": {
     kind: "action",
     label: "Score the baselines",
-    does: "Runs the rule and the counted model on the 444 development cases on this computer and shows their rates. No model is trained and the authored test is not read.",
+    does: "Runs the rule and the counted model on the 442 development cases on this computer and shows their rates. No model is trained and the authored test is not read.",
     undo: "Nothing to undo: it changes nothing.",
     connectsOut: false,
     source: "server/modellab/narrow/routes.py baselines; server/modellab/narrow/jobs.py NarrowLab.baselines",
@@ -30,7 +30,7 @@ export const narrowControls = {
     defaultWhy: "Chosen by the highest median over seeds 0, 1 and 2 of development cases right with the answer held to the list (server/modellab/narrow/experiment.py CHOOSING_RULE), then frozen before the one read.",
     range: "The four candidates listed.",
     term: "Narrow model",
-    measured: { recorded: "Development cases right of 444, held to the list, seeds 0, 1, 2: tiny-2000 251, 253, 264; tiny-4000 226, 234, 251; tiny-8000 219, 201, 203.", where: DEV },
+    measured: { recorded: "Development cases right of 444, held to the list, seeds 0, 1, 2, on 28 December 2026: tiny-2000 251, 253, 264; tiny-4000 226, 234, 251; tiny-8000 219, 201, 203. On the 442 left after 2 slips were removed on 29 December 2026, tiny-2000 is right on the same 251, 253 and 264.", where: `${DEV}; server/modellab/narrow/amendment.json` },
     source: "server/modellab/narrow/experiment.py CANDIDATES, CHOOSING_RULE; server/modellab/narrow/jobs.py NarrowLab.start",
   },
   "narrow.train.steps": {
@@ -57,7 +57,7 @@ export const narrowControls = {
     defaultWhy: "The pass rule asks for the same verdict at seeds 0, 1 and 2 (server/modellab/narrow/experiment.py PASS_RULE).",
     range: "A whole number from 1 to 3.",
     term: "Seed",
-    measured: { recorded: "On the development cases, the three seeds of tiny-2000 were right on 251, 253 and 264 of 444.", where: DEV },
+    measured: { recorded: "On the development cases, the three seeds of tiny-2000 were right on 251, 253 and 264 of 442.", where: `${DEV}; server/modellab/narrow/amendment.json` },
     source: "server/modellab/narrow/jobs.py MAX_SEEDS",
   },
   "narrow.train.splits": {
@@ -91,7 +91,7 @@ export const narrowControls = {
   "narrow.score.dev": {
     kind: "action",
     label: "Score on development",
-    does: "Scores every arm of this run on the 444 development cases: the rule, the counted model and the GPT held to the list and free. The authored test is not read.",
+    does: "Scores every arm of this run on the 442 development cases: the rule, the counted model and the GPT held to the list and free. The authored test is not read.",
     undo: "Nothing to undo: a later score replaces the one shown.",
     connectsOut: false,
     source: "server/modellab/narrow/routes.py score; server/modellab/narrow/jobs.py NarrowLab.score",

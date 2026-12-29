@@ -18,6 +18,13 @@ import { Conclusions, type ReadResult, Rated, ResultView } from "./Result";
 interface RecordedSeed { curve: CurvePoint[]; seconds: number; steps_done: number; threads: number; parameters: number; weight_bytes: number; weights_bytes?: number;
   load_before: Load; load_after: Load; peak_memory_bytes: number | null }
 interface DevelopmentSeed { seed: number; dev_held: number; dev_free: number; dev_n: number; seconds: number; threads: number; load_1m: number | null; load_after_1m: number | null; peak_memory_bytes: number | null }
+/** The dated amendment to the development cases after the one read (`server/modellab/narrow/amendment.json`). */
+export interface Amendment {
+  on: string;
+  development_cases: { before: number; after: number; removed: string[] };
+  choice: { chosen: string; unchanged: boolean; median_after: Record<string, number>; at_most_after: Record<string, number> };
+  pass_rule_development: { unchanged: boolean; rule: number; margins: Record<string, number[]> };
+}
 
 export interface RecordedResult extends ReadResult {
   read_at: string;
@@ -31,6 +38,7 @@ export interface RecordedResult extends ReadResult {
   conditions: { threads: number; load_start: Load; load_end: Load | null; others: string[] };
   trained: Record<string, RecordedSeed>;
   dev: { arms: Record<string, Rate>; by_kind: Record<string, Record<string, { k: number; n: number }>> };
+  amendment: Amendment;
   timing: Timing;
   reads: number;
   measured: { training_wall_seconds: number; load_start: Load; load_end: Load; peak_memory_bytes_start: number | null; peak_memory_bytes_end: number | null };
@@ -69,6 +77,27 @@ export function coverWords(result: Pick<RecordedResult, "settings" | "seeds" | "
   return `What this read covers: one word list (the built-in sample, “Being ready”), ${formatCount(result.frozen.ceiling.slips)} slips an AI agent wrote rather than slips people typed, and the lab’s Tiny GPT trained for ${formatCount(Number(result.settings.steps))} updates at ${result.seeds.length} seeds. It does not show how any arm would do on people’s own typing, on another library’s words, or with a larger model or longer training.`;
 }
 
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The amendment of 29 December 2026 in one sentence, from its record: said once on the page. */
+export function amendmentWords(amendment: Amendment): string {
+  const { before, after } = amendment.development_cases;
+  const removed = before - after;
+  const same = amendment.choice.unchanged && amendment.pass_rule_development.unchanged;
+  return `On ${longDate.format(new Date(amendment.on))}, after the read, ${removed} development slips were found to be the same strings as ${removed} words inside held-out queries and were removed, leaving ${formatCount(after)}; ${same ? "no result changed direction" : "a result changed: see How the setting was chosen"}.`;
+}
+
+/** What the amendment changed for the choice of setting and the pass rule's development clause, from its record. */
+export function amendmentDetail(result: Pick<RecordedResult, "amendment" | "dev" | "seeds">): string {
+  const { amendment, dev } = result;
+  const { before, after } = amendment.development_cases;
+  const chosen = amendment.choice.chosen;
+  const held = result.seeds.map(seed => dev.arms[`held-new-${seed}`]?.k).filter((k): k is number => k !== undefined);
+  const counted = dev.arms["counted-new"]?.k;
+  const rule = dev.arms.rule?.k;
+  return `The medians above were counted on all ${formatCount(before)} and are kept as frozen. On the ${formatCount(after)} that remain, counted again from the offer each arm made on each slip with nothing trained again, ${chosen}’s median is ${amendment.choice.median_after[chosen]} and each other setting’s is at most its figure above, so ${amendment.choice.unchanged ? "the choice stands" : "the choice would differ"}. The rule was right on ${rule}, the counted corrector (new words) on ${counted} and the GPT held to the list (new words) on ${held.length > 1 ? `${held.slice(0, -1).join(", ")} and ${held.at(-1)}` : held.join("")}, so the pass rule’s development clause ${amendment.pass_rule_development.unchanged ? "gives the same answer" : "gives another answer"}.`;
+}
+
 /**
  * Completion was not a blind read (review, 28 December 2026): before the settings were frozen, the
  * web fixture's stand-in read (commit 9b404dd4) scored both completion arms on the test words'
@@ -81,7 +110,6 @@ export function RecordedSection() {
   const result = RECORDED;
   const slips = result.frozen.ceiling.slips;
   const rule = result.scores.rule!;
-  const dev = result.development[result.candidate] ?? [];
   return <div className="nm-stack">
     <div className="nm-lead">
       <p className="nm-recorded-tag">Recorded on {formatDate(result.read_at)} on the owner’s Mac: the one read of the authored test. Not this computer’s run today.</p>
@@ -93,11 +121,13 @@ export function RecordedSection() {
     <p>
       Every arm was scored on the same {formatCount(slips)} authored slips: the rule; the counted corrector; and the lab’s Tiny GPT ({result.candidate}, seeds {result.seeds.join(", ")}), trained on the new-words lines and on the known-words lines, answering held to the list and free.
       The setting was chosen on the development cases alone and frozen, with the pass rule, before the test was read. The test was read {result.reads === 1 ? "once" : `${result.reads} times`}.
+      {" "}{amendmentWords(result.amendment)}
     </p>
     <details className="nm-details">
       <summary>How the setting was chosen</summary>
       <p>{result.frozen.choosing_rule}</p>
-      <ul>{Object.entries(result.frozen.development_medians).map(([name, median]) => <li key={name}>{name}: median {median} development cases right of {dev[0]?.dev_n ?? "the"}, held to the list.</li>)}</ul>
+      <ul>{Object.entries(result.frozen.development_medians).map(([name, median]) => <li key={name}>{name}: median {median} development cases right of {formatCount(result.amendment.development_cases.before)}, held to the list.</li>)}</ul>
+      <p>{amendmentDetail(result)}</p>
       <p>{result.frozen.pass_rule}</p>
     </details>
     <ResultView result={result} slipsN={slips} completionNote={COMPLETION_NOTE} />

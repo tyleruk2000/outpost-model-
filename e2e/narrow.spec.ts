@@ -88,7 +88,7 @@ test("the real server's overview and baselines, each section by keyboard within 
   await page.keyboard.press("Enter");
   const result = page.getByLabel("The baselines’ result");
   await expect(result).toBeFocused({ timeout: 60_000 });
-  await expect(result.getByText(/The rule: right on 362 of 444/)).toBeVisible();
+  await expect(result.getByText(/The rule: right on 362 of 442/)).toBeVisible();
   await fits(page, "the baselines");
   // The real server has no run: train and score say so.
   await page.goto("/narrow?section=score");
