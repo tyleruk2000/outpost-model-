@@ -152,8 +152,9 @@ class AgentsLab:
                 record = store.load_record(self.data_dir, name)
             except LabError:
                 continue
+            record = self._as_read(record)
             row = summary(record)
-            if self._left_running(record):
+            if record.get("left_running"):
                 row["left_running"] = True  # saved as running, but this lab is not running it: the list says so, as the run's page does
             found.append(row)
         found.sort(key=lambda r: r["created_at"], reverse=True)
@@ -163,14 +164,30 @@ class AgentsLab:
         """The saved run. A run of any kind saved as running that this lab is not running was left by
         a lab process that stopped mid-run (closed or killed): it is marked ``left_running`` (worked
         out on every read, never saved, so the record's own facts stay as they were written)."""
-        record = store.load_record(self.data_dir, run_id)
-        if self._left_running(record):
-            record["left_running"] = True
-        return record
+        return self._as_read(store.load_record(self.data_dir, run_id))
+
+    def _as_read(self, record: dict) -> dict:
+        """The record to show, marked ``left_running`` if a stopped lab left it running.
+
+        The record was read before this lab's batch was looked at, and a batch saves a run's end
+        before it ends: a run that is not named now is read again, so one that ended in between is
+        shown as it ended, not as left running."""
+        if not self._left_running(record):
+            return record
+        try:
+            again = store.load_record(self.data_dir, record["id"])
+        except LabError:
+            return record
+        if self._left_running(again):
+            again["left_running"] = True
+        return again
 
     def _left_running(self, record: dict) -> bool:
-        # Only a batch or a resume of this process saves a run as running, and each names the run in `_active`.
-        if record.get("state") != "running":
+        # Only a batch or a resume of this process saves a run as running, and each names the run in
+        # `_active`. An agent that sleeps is the exception: its wake's child process saves a new turn's
+        # run without the batch naming it, and the actor host settles a turn a stopped lab left
+        # (`actor_host`, interrupted with `process_ended`), so such a run is never marked here.
+        if record.get("state") != "running" or record.get("kind") == "actor":
             return False
         with self._lock:
             active = self._active
