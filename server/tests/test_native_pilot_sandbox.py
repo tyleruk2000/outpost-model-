@@ -474,9 +474,21 @@ for line in sys.stdin:
     if "held" in sys.argv[1]:
         # A grandchild that holds standard output open, so no end of file comes.
         subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"], stdin=subprocess.DEVNULL)
-    sys.stdin.readline()  # nothing is written until the test lets it go
     reply = json.dumps(message) + "\n"
-    sys.stdout.write(reply if sys.argv[1].startswith("whole") else reply[:12])
+    if sys.argv[1].startswith("split"):
+        # The first piece goes out before the read wait; the rest only once it is let go.
+        sys.stdout.write(reply[:12])
+        sys.stdout.flush()
+        reply = reply[12:]
+    sys.stdin.readline()  # nothing more is written until the test lets it go
+    if sys.argv[1] == "flood":
+        # A grandchild that writes to standard output without end, before and after the exit.
+        subprocess.Popen([sys.executable, "-c", "import os\nwhile True: os.write(1, b'x' * 4096)"],
+                         stdin=subprocess.DEVNULL)
+        import time
+        time.sleep(.5)
+        break
+    sys.stdout.write(reply[:12] if sys.argv[1].startswith("part") else reply)
     sys.stdout.flush()
     break
 '''
@@ -519,12 +531,14 @@ def close_race_worker(name, tmp_path, mode, monkeypatch):
 
 
 @pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
-@pytest.mark.parametrize('mode', ['whole', 'whole-held'])
+@pytest.mark.parametrize('mode', ['whole', 'whole-held', 'split', 'split-held'])
 def test_a_close_reply_written_just_before_the_exit_is_read(tmp_path, name, mode, monkeypatch):
     """The child wrote its whole close reply and exited after the read wait came
     back empty and before the exit check. Everything it wrote is in the pipe, so
     the reply is read and the close succeeds, also while a grandchild holds the
-    pipe open; before lab-cug's fix this was "native incomplete reply at exit"."""
+    pipe open, and also when the first piece of the reply came before the read wait
+    and only the rest after it; before lab-cug's fix this was "native incomplete reply
+    at exit"."""
     w, released = close_race_worker(name, tmp_path, mode, monkeypatch)
     try:
         assert w.close() == {}
@@ -545,5 +559,20 @@ def test_a_reply_cut_short_at_exit_still_fails_and_never_waits_for_the_pipe(tmp_
             w.close()
         assert released and time.monotonic() - released[0] < 3
         assert w.closed and w.stop_reason == 'RuntimeError'
+    finally:
+        w.abort()
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_reading_after_the_exit_ends_while_a_grandchild_floods_the_pipe(tmp_path, name, monkeypatch):
+    """The reads without waiting after the exit go on only while each pass brings
+    more output; a grandchild that writes without end still meets the reply-size
+    bound, so the close fails soon instead of reading for ever."""
+    w, released = close_race_worker(name, tmp_path, 'flood', monkeypatch)
+    try:
+        with pytest.raises((RuntimeError, ValueError), match='native (incomplete reply at exit|reply bound)'):
+            w.close()
+        assert released and time.monotonic() - released[0] < 5
+        assert w.closed
     finally:
         w.abort()
