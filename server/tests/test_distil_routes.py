@@ -587,7 +587,14 @@ def test_the_lab_counts_every_read_of_the_test_split_across_students_and_deletio
     assert len(got["test_reads"]) == 1  # this student's own record: once
     assert got["test_split"]["reads_in_this_lab"] == 2 and got["test_split"]["students"] == 2
     assert got["result"]["test_split_read_in_this_lab"] == 2
-    preview = connected.client.get(f"/api/deletions/distil-student/{first}").json()
+    # The page's caption is a whole sentence with typographic apostrophes (lab-sq7); the count's file keeps its own
+    # note, which no reader compares, so records written before keep the same text.
+    shown = got["test_split"]["about"]
+    assert shown == student_jobs.LAB_READS_SHOWN and shown[0].isupper() and shown.endswith(".")
+    assert "'" not in shown and "’" in shown
+    stored = json.loads((connected.data_dir / "distil" / student_jobs.LAB_READS).read_text(encoding="utf-8"))
+    assert stored["about"] == student_jobs.LAB_READS_ABOUT
+    preview =connected.client.get(f"/api/deletions/distil-student/{first}").json()
     assert connected.client.post(f"/api/deletions/distil-student/{first}",
                                  json={"token": preview["token"]}).status_code == 200
     after = connected.client.get("/api/distil/overview").json()["test_split"]
