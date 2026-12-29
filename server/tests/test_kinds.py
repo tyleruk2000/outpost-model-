@@ -83,7 +83,12 @@ def test_describe_embedding_table_and_generate(lab, ctx_factory):
         "has_causal_mask": True,
         "has_position_embeddings": True,
         "mlp_width": adapter.model.blocks[0].mlp.fc.out_features,
+        # Mapped on this Mac's CPU where the lab's checks allow it, never on Linux (lab-xtv).
+        "weights_backing": arch["weights_backing"],
     }
+    backing = arch["weights_backing"]
+    assert backing.keys() == {"mapped", "reason", "file_bytes"} and backing["file_bytes"] > 0
+    assert backing["mapped"] is (backing["reason"] is None)
     assert arch["parameters"] > 0
     assert adapter.embedding_table().shape == (vocab, 64)
     steps = list(adapter.generate(adapter.tokeniser.encode("A"), max_new_tokens=3, seed=1))

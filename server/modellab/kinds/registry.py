@@ -150,6 +150,22 @@ def _verify_managed_load(store, run, step, saved, version, catalogue, adapter, o
                            "Select its current saved version and try again.", status=409)
 
 
+def _backing_current(adapter) -> bool:
+    """Whether a cached adapter's weights can still be used: false for a GPT read from its
+    step file whose version changed since it was verified (lab-xtv; its check forgets the
+    run's adapters). Called outside `_adapters_lock`, which forgetting takes."""
+    check = getattr(adapter, "check_backing", None)
+    if check is None:
+        return True
+    try:
+        check()
+    except LabError as error:
+        if error.code == "checkpoint_changed":
+            return False
+        raise
+    return True
+
+
 def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=False,
               on_cache: Callable[[bool], None] | None = None, require_settled: bool = False,
               format=None) -> ModelAdapter:
@@ -179,12 +195,16 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
                 if catalogue is not None:
                     from modellab.training.loop import step_file_version
                     version = step_file_version(saved.stat())
-            key = (run.id, saved.path, device, version, catalogue)
+            # A load for `Lab.load` is never mapped, so it is kept apart from Explore's.
+            from modellab.kinds.mapped_weights import copying
+            key = (run.id, saved.path, device, version, catalogue, copying())
             if cached:
                 with _adapters_lock:
                     existing = _adapters.get(key)
                     if existing is not None:
                         _adapters.move_to_end(key)
+                if existing is not None and not _backing_current(existing):
+                    existing = None  # its file changed since it was verified, and it is forgotten: read it again
                 if existing is not None:
                     if catalogue is not None:
                         _verify_managed_load(store, run, step, saved, version, catalogue, existing, options)

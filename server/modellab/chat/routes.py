@@ -196,6 +196,7 @@ def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, a
     for cost in step_macs(config, len(ids), options.max_new_tokens, use_cache=cache):
         estimate += cost
         fits += estimate <= GENERATION_MAX_MACS
+    adapter.check_backing()  # `adapter.model` was read directly
     return Work(estimate=estimate, fits=fits)
 
 

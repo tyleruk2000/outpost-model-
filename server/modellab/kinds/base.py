@@ -99,6 +99,14 @@ class TrainContext:
     _gpt2_force_stop: "Event | None" = None
 
 
+class WeightsBacking(TypedDict):
+    """Where a loaded GPT's weights are read from (`GPTAdapter.weights_backing`)."""
+
+    mapped: bool
+    reason: str | None
+    file_bytes: int
+
+
 class ArchInfo(TypedDict):
     """A trained model's shape, as Explore shows it."""
 
@@ -121,6 +129,10 @@ class ArchInfo(TypedDict):
     has_causal_mask: NotRequired[bool]
     has_position_embeddings: NotRequired[bool]
     mlp_width: NotRequired[int]  # neurons per layer when this kind reports a common width
+    # For a GPT opened by Explore and Chat: whether its weights are read from the saved
+    # step file (`mapped`), and if not why (`reason`, a sentence), and the file's size in
+    # bytes (`file_bytes`). See `kinds/mapped_weights.py`.
+    weights_backing: NotRequired[WeightsBacking]
 
 
 class ModelAdapter(Protocol):

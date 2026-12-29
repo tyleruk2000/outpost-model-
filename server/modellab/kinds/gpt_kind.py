@@ -15,6 +15,7 @@ import copy
 import math
 import re
 import threading
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -28,7 +29,8 @@ from torch import Tensor, nn
 
 from modellab.datasets.input_evidence import mismatch
 from modellab.errors import LabError
-from modellab.kinds.base import ArchInfo, TrainContext
+from modellab.kinds import mapped_weights
+from modellab.kinds.base import ArchInfo, TrainContext, WeightsBacking
 from modellab.kinds.memory import FLOAT32_BYTES
 from modellab.model.edits import Ablation, Edits
 from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
@@ -599,6 +601,28 @@ class GPTAdapter:
         """Wrap `model`, already on its device and in evaluation mode, with its tokeniser."""
         self.model = model
         self.tokeniser = tokeniser
+        # Set by `GPTKind.load`: whether the weights are read from their step file
+        # (mapped), and if not why. A mapped model's `_backing` checks the file's version.
+        self.weights_backing: WeightsBacking | None = None
+        self._backing: mapped_weights.Backing | None = None
+
+    def check_backing(self) -> None:
+        """Raise `checkpoint_changed`, and forget this run's adapters, if this model's
+        weights are read from a step file whose version changed since it was verified.
+
+        Every module call of a mapped model checks before and after itself; the methods
+        that read weights without a module call, and each caller that uses `model`
+        directly, call this after the read and before the result leaves. For a model
+        held in memory it does nothing (no system call)."""
+        backing = self._backing
+        if backing is not None:
+            backing.check()
+
+    def _own(self, tensor: Tensor) -> Tensor:
+        """`tensor`, a weight, as a result may hold it: for a mapped model a copy, so the
+        numbers checked are the numbers returned (a later change to the file cannot reach
+        them); for a model in memory the weight itself, as always."""
+        return tensor.clone() if self._backing is not None else tensor
 
     def _ruled_out(self) -> dict[str, str]:
         """The kind's abilities this model's build rules out, each with the reason."""
@@ -636,6 +660,7 @@ class GPTAdapter:
             has_causal_mask=config.use_causal_mask,
             has_position_embeddings=config.use_position,
             **({"mlp_width": self.model.blocks[0].mlp.fc.out_features} if config.use_mlp else {}),
+            **({"weights_backing": dict(self.weights_backing)} if self.weights_backing is not None else {}),
         )
 
     def _device(self) -> torch.device:
@@ -787,7 +812,7 @@ class GPTAdapter:
             z = seen.inputs[proj][0].view(T, H, D)  # (T, H, D): each head's mixed values
             W = proj.weight.detach().cpu().view(C, H, D)  # (C, H, D): each head's slice of the weight
             heads.append(torch.einsum("thd,chd->htc", z, W))  # (H, T, C)
-            biases.append(proj.bias.detach().cpu().expand(T, C))  # (T, C): the same at every position
+            biases.append(self._own(proj.bias.detach().cpu()).expand(T, C))  # (T, C): the same at every position
             if block.mlp is not None:
                 mlp_outputs.append(seen.outputs[block.mlp][0])  # (T, C)
             else:
@@ -802,13 +827,13 @@ class GPTAdapter:
             scale = {
                 "mean_removed": True,
                 "std": torch.sqrt(variance + ln_f.eps),  # (T, 1)
-                "weight": ln_f.weight.detach().cpu(),  # (C,)
-                "bias": ln_f.bias.detach().cpu(),  # (C,)
+                "weight": self._own(ln_f.weight.detach().cpu()),  # (C,)
+                "bias": self._own(ln_f.bias.detach().cpu()),  # (C,)
             }
         else:
             scale = {"mean_removed": False, "std": torch.ones(T, 1), "weight": torch.ones(C), "bias": torch.zeros(C)}
-        head_weight = self.model.head.weight.detach().cpu()  # (V, C)
-        return {
+        head_weight = self._own(self.model.head.weight.detach().cpu())  # (V, C)
+        parts = {
             "embed": capture.resid[0][0],  # (T, C)
             "heads": torch.stack(heads),  # (L, H, T, C)
             "attn_bias": torch.stack(biases),  # (L, T, C)
@@ -817,6 +842,8 @@ class GPTAdapter:
             "final_bias_logits": head_weight @ scale["bias"],  # (V,)
             "unembedding": head_weight,  # (V, C)
         }
+        self.check_backing()  # the weights above were read without a module call
+        return parts
 
     def mlp_activations(self, ids: list[int]) -> Tensor:
         """Every MLP neuron's activation for `ids`, after GELU: (L, T, 4C), what each
@@ -855,22 +882,28 @@ class GPTAdapter:
         ln_f = self.model.ln_f
         C = self.model.config.n_embd
         layer_norm = isinstance(ln_f, nn.LayerNorm)
-        return {
+        readout = {
             "direct_path": self.model.config.use_residual or layer == self.model.config.n_layer - 1,
-            "output_weights": proj.weight.detach().cpu(),  # (C, 4C)
-            "norm_weight": ln_f.weight.detach().cpu() if layer_norm else torch.ones(C),  # (C,)
+            "output_weights": self._own(proj.weight.detach().cpu()),  # (C, 4C)
+            "norm_weight": self._own(ln_f.weight.detach().cpu()) if layer_norm else torch.ones(C),  # (C,)
             "mean_removed": layer_norm,
-            "unembedding": self.model.head.weight.detach().cpu(),  # (V, C)
+            "unembedding": self._own(self.model.head.weight.detach().cpu()),  # (V, C)
         }
+        self.check_backing()
+        return readout
 
     def embedding_table(self) -> Tensor:
         """The token embedding table (V, C)."""
-        return self.model.tok_emb.weight.detach().cpu()
+        table = self._own(self.model.tok_emb.weight.detach().cpu())
+        self.check_backing()
+        return table
 
     def unembed(self, resid: Tensor) -> Tensor:
         """The final layer norm and output projection: (..., C) to (..., V)."""
         with torch.no_grad():
-            return self.model.unembed(resid.to(self._device())).detach().cpu()
+            scores = self.model.unembed(resid.to(self._device())).detach().cpu()
+        self.check_backing()  # `GPT.unembed` is a method, not a module call
+        return scores
 
     def generate(self, ids: list[int], ablation: Ablation | None = None, **options) -> Iterator[GenStep]:
         """Continue `ids`; `options` are those of `sampling.generate`.
@@ -998,20 +1031,60 @@ class GPTKind:
         train_gpt(ctx)
 
     def load(self, run: RunInfo, checkpoint: Path, data_dir: Path, device: str) -> GPTAdapter:
-        """Load the step's model and frozen tokeniser. Older steps use their lab tokeniser."""
-        saved, version = read_checkpoint_with_version(checkpoint)
-        if "input_evidence" in run.config:
-            match = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
-            step = int(match[1]) if match else saved.get("step")
-            raw = verify_step_inputs(saved, run, step, run.config["input_evidence"])
-            tokeniser = _saved_tokeniser(saved, raw)
-        else:
-            tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
-        adapter = _rebuild(saved, tokeniser, device, checkpoint)
-        adapter.checkpoint_version = version
-        marker = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
-        adapter.checkpoint_step = int(marker[1]) if marker else saved.get("step")
-        return adapter
+        """Load the step's model and frozen tokeniser. Older steps use their lab tokeniser.
+
+        Where `mapped_weights.eligibility` allows it (this Mac's CPU, the internal disk the
+        lab's PyTorch is read from, a disk that passed the probe), the weights are read
+        straight from the verified step file through a private mapping, and the model
+        checks the file's version around every use (see `GPTAdapter.check_backing`).
+        Otherwise they are read into memory, as before; `weights_backing` says which.
+        """
+        decider = mapped_weights.Decider(device, data_dir)
+        backing = None
+        try:
+            saved, version = read_checkpoint_with_version(checkpoint, map_if=decider,
+                                                          on_map_failed=decider.on_map_failed)
+            kept = decider.take()
+            if kept is not None:
+                backing = mapped_weights.Backing(kept, decider.node, lambda: _forget(run.id))
+            if "input_evidence" in run.config:
+                match = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
+                step = int(match[1]) if match else saved.get("step")
+                raw = verify_step_inputs(saved, run, step, run.config["input_evidence"])
+                tokeniser = _saved_tokeniser(saved, raw)
+            else:
+                tokeniser = load_tokeniser(data_dir, run.config["tokeniser_id"])
+            adapter = None
+            if backing is not None:
+                if not mapped_weights.private_mappings():
+                    decider.refuse("mmap_option")  # changed by other code since the decision
+                else:
+                    adapter = _rebuild(saved, tokeniser, device, checkpoint, need_adopted=True)
+                    if adapter is None:
+                        decider.refuse("adopt")
+            if adapter is None:
+                # A mapped read given up is copied into memory the ordinary way.
+                adapter = _rebuild(saved, tokeniser, device, checkpoint, adopt=backing is None)
+                if backing is not None:
+                    backing.check()  # the copy was read from the mapping
+                    backing.close()
+                    backing = None
+            else:
+                adapter._backing = backing
+                backing.watch(adapter.model)
+                weakref.finalize(adapter.model, backing.close)
+                backing = None  # the model's now
+            adapter.weights_backing = {"mapped": adapter._backing is not None, "reason": decider.decision.reason,
+                                       "file_bytes": decider.node.st_size}
+            adapter.checkpoint_version = version
+            marker = re.fullmatch(r"step_(\d+)\.pt", checkpoint.name)
+            adapter.checkpoint_step = int(marker[1]) if marker else saved.get("step")
+            adapter.check_backing()  # everything read during the load came from the verified file
+            return adapter
+        finally:
+            decider.close()
+            if backing is not None:
+                backing.close()
 
 
 def _saved_tokeniser(saved, raw):
@@ -1154,11 +1227,24 @@ def _adopt(saved_model: dict, config: GPTConfig) -> GPT | None:
     return model
 
 
-def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path) -> GPTAdapter:
+def _forget(run_id: str) -> None:
+    """Forget every adapter of `run_id`: one of its mapped step files changed."""
+    from modellab.kinds import registry
+
+    registry.forget_adapters(run_id)
+
+
+def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path, *, adopt: bool = True,
+             need_adopted: bool = False) -> GPTAdapter | None:
+    """The adapter for the model `saved` holds. With `adopt` the saved tensors become the
+    model's own where they can (`_adopt`); with `need_adopted`, None where they cannot.
+    Without `adopt` they are copied into a model of its own (a mapped read given up)."""
     try:
         config = saved["config"]
         shape = model_config(config, config["vocab_size"])
-        model = _adopt(saved["model"], shape)
+        model = _adopt(saved["model"], shape) if adopt else None
+        if model is None and need_adopted:
+            return None
         if model is None:
             # Building draws starting weights (overwritten below) from the shared
             # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).

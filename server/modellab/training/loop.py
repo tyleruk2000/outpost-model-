@@ -528,9 +528,45 @@ def read_checkpoint(path: Path, *, max_checkpoint_bytes: int | None = None,
     return saved
 
 
+def _memory_message(error: BaseException) -> bool:
+    return isinstance(error, RuntimeError) and any(message in str(error).lower()
+        for message in ("out of memory", "can't allocate memory", "cannot allocate memory"))
+
+
+def _read_mapped(stream, on_map_failed: Callable[[Exception], None] | None) -> dict:
+    """The open step read through a private mapping of its own descriptor (lab-xtv).
+
+    `/dev/fd/N` names the open file, not the path, so a step renamed or replaced after the
+    checks is still the checked one. Opening it on macOS duplicates the descriptor and
+    shares its offset, which an earlier read may have moved: it is set back to 0 first.
+    A mapped read that fails for any reason but memory is read again from the same
+    descriptor into memory, and `on_map_failed` is told why.
+    """
+    fd = stream.fileno()
+    os.lseek(fd, 0, os.SEEK_SET)
+    try:
+        return torch.load(f"/dev/fd/{fd}", map_location="cpu", weights_only=True, mmap=True)
+    except (RuntimeError, ValueError) as error:
+        if _memory_message(error):
+            raise
+        if on_map_failed is not None:
+            on_map_failed(error)
+    stream.seek(0)
+    return torch.load(stream, map_location="cpu", weights_only=True)
+
+
 def read_checkpoint_with_version(path: Path, *, max_checkpoint_bytes: int | None = None,
-                                 expected_version: tuple[int, ...] | None = None) -> tuple[dict, tuple[int, ...] | None]:
-    """The saved dictionary and the stable identity of the very descriptor read by Torch."""
+                                 expected_version: tuple[int, ...] | None = None,
+                                 map_if: Callable[[os.stat_result, int], bool] | None = None,
+                                 on_map_failed: Callable[[Exception], None] | None = None,
+                                 ) -> tuple[dict, tuple[int, ...] | None]:
+    """The saved dictionary and the stable identity of the very descriptor read by Torch.
+
+    `map_if(node, fd)`, when given, is asked once after the checks with the descriptor's
+    `fstat` and number; if it answers true the descriptor is mapped (`_read_mapped`) rather
+    than read into memory. Left out, as by every caller but `GPTKind.load` (the training
+    worker among them), the reader runs exactly as it did before mappings existed.
+    """
     path = Path(path)
 
     try:
@@ -546,7 +582,10 @@ def read_checkpoint_with_version(path: Path, *, max_checkpoint_bytes: int | None
             if max_checkpoint_bytes is not None and node.st_size > max_checkpoint_bytes:
                 raise LabError("checkpoint_too_large", f"This saved step exceeds the {max_checkpoint_bytes}-byte limit.",
                                "Choose a smaller saved step.", status=413)
-            saved = torch.load(stream, map_location="cpu", weights_only=True)
+            if map_if is not None and map_if(node, stream.fileno()):
+                saved = _read_mapped(stream, on_map_failed)
+            else:
+                saved = torch.load(stream, map_location="cpu", weights_only=True)
             finished_version = step_file_version(os.fstat(stream.fileno()))
             if expected_version is not None and finished_version != expected_version:
                 raise mismatch("The selected checkpoint changed while it was being read.")
