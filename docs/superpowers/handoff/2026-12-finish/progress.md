@@ -353,6 +353,12 @@ watchdog text with lab-dte's (c31ae737).
   283 passed, 10 skipped; the saved-file limit spec passed; examples 660 passed, 13
   skipped. The whole server suite was not run again after the date fix.
   Evidence: `.evidence/gates-2026-12-26-dc047bfb/`.
+- **GitHub on 9c604c90, 29 December** (run 52420502898): Server, Web and End to end all
+  passed. The owner's lab on 8321 was restarted from that commit (`0.1.0+9c604c90b92b`).
+- **Tickets closed on 29 December under the owner's closing rule**: lab-asr.2, lab-4gh.9,
+  lab-e5i, lab-g3c.11.2, lab-g3c.11.3, lab-g3c.11.8, lab-sf8.13.10.2 and its parents
+  lab-sf8.13.10 and lab-sf8.13. Left open though built and green, because no second agent
+  has read them: lab-qkk, lab-ulh. lab-g3c.11.9 holds the owner's retention try-out steps.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
