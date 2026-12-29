@@ -360,9 +360,11 @@ def stop(data_dir, record_id: str) -> dict:
 
 
 def _checked(data_dir, record_id, account_id, token, *, deployed: bool) -> dict:
-    record = _raw_record_or_unknown(data_dir, record_id)
+    # Live is looked at before the record is read: a deploy saves its end and then leaves the live list, so a record
+    # read first could be the one from before the end (no fine-tune id yet), and the action would go on with it.
     if record_id in _LIVE:
         raise LabError("remote_run_deploy_busy", "This deploy is still sending.", "Wait for it to end.", status=409)
+    record = _raw_record_or_unknown(data_dir, record_id)
     if not isinstance(account_id, str) or not plans.ACCOUNT_ID.fullmatch(account_id) or sha(account_id) != record["account_sha256"]:
         raise LabError("remote_run_account_mismatch", "That account ID is not the one this fine-tune was deployed to.",
                        "Type the account ID the deploy used. Nothing was sent.", status=409)
