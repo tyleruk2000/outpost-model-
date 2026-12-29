@@ -37,7 +37,8 @@
 }
 
 .explore-pickers .field {
-  min-inline-size: 12rem;
+  /* 12rem, or the whole column when that is narrower (twice the text size at 390 px: lab-251). */
+  min-inline-size: min(12rem, 100%);
   max-inline-size: 100%;
 }
 
@@ -142,7 +143,9 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
-  white-space: nowrap;
+  /* A stage's name wraps only when it is wider than the whole row (twice the text size at
+     390 px in a wide typeface: lab-251); the stages wrap between them first. */
+  text-align: start;
 }
 
 button.pipeline__stage {
@@ -180,13 +183,16 @@ button.pipeline__stage:hover {
 
 .pipeline__token {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  max-inline-size: 100%;
   font-size: var(--text-sm);
 }
 
 .pipeline__token-text {
-  white-space: nowrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The panel index beside one panel at a time ------------------------------------------ */
@@ -727,6 +733,20 @@ button.pipeline__stage:hover {
 
 .odds-controls__reset {
   align-self: center;
+}
+
+/* A panel's ranked bars (BarList) side by side while the panel holds them (17rem, as at 390 px
+   at the usual text size); narrower, as at 390 px from 125% of the text size, a bar's name takes
+   its own line and its bar and values share the next (as Inference and Storage do). Measured in
+   the page's own rem, so larger text is narrower here (lab-251). */
+.explore-panel .bar-list-frame {
+  container: explore-bars / inline-size;
+}
+
+@container explore-bars (max-width: 17rem) {
+  .explore-panel .bar-list { grid-template-columns: minmax(0, 1fr) max-content; }
+  .explore-panel .bar-list--comparing { grid-template-columns: minmax(0, 1fr) max-content max-content; }
+  .explore-panel .bar-list__label { grid-column: 1 / -1; }
 }
 
 .odds {

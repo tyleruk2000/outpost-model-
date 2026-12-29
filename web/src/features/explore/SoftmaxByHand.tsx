@@ -7,6 +7,7 @@
 
 import { formatCount, formatProbability } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { TableScroll } from "../../components/TableScroll";
 import { spokenText } from "../../components/TokenStrip";
 import type { Candidate } from "../../api/types";
 import { GREEDY_BELOW, softmaxByHand } from "./odds";
@@ -52,26 +53,28 @@ export function SoftmaxByHand({ raw, adjusted, temperature, topK, vocabSize }: {
         100%: each token's chance is e to its score, divided by the total of e to every score. So only the gap between two scores sets how their
         chances compare.
       </p>
-      <table className="data-table odds-hand__table">
-        <thead>
-          <tr>
-            <th scope="col">Token</th>
-            <th scope="col">Score (logit)</th>
-            <th scope="col">The model's own chance</th>
-            {settings ? <th scope="col">After temperature and top-k</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {[first, second].map((one) => (
-            <tr key={one.id}>
-              <th scope="row"><code>{spokenText(one.text)}</code></th>
-              <td className="num">{scores.format(one.logit)}</td>
-              <td className="num">{formatProbability(one.prob)}</td>
-              {settings ? <td className="num">{one.adjusted === undefined ? "–" : formatProbability(one.adjusted)}</td> : null}
+      <TableScroll label="The two likeliest tokens' scores and chances">
+        <table className="data-table odds-hand__table">
+          <thead>
+            <tr>
+              <th scope="col">Token</th>
+              <th scope="col">Score (logit)</th>
+              <th scope="col">The model's own chance</th>
+              {settings ? <th scope="col">After temperature and top-k</th> : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {[first, second].map((one) => (
+              <tr key={one.id}>
+                <th scope="row"><code>{spokenText(one.text)}</code></th>
+                <td className="num">{scores.format(one.logit)}</td>
+                <td className="num">{formatProbability(one.prob)}</td>
+                {settings ? <td className="num">{one.adjusted === undefined ? "–" : formatProbability(one.adjusted)}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
       <p className="odds-hand__sum">
         Gap: <span className="num">{scores.format(first.logit)} − {scores.format(second.logit)} = {scores.format(gap)}</span>.{" "}
         <span className="num">e<sup>{scores.format(gap)}</sup> = {ratios.format(hand.fromScores)}</span>
