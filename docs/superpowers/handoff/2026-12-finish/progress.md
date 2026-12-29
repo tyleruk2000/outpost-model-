@@ -428,6 +428,13 @@ watchdog text with lab-dte's (c31ae737).
   examples 660 passed, 13 skipped. The two test fixes above were made in the working tree
   while this ran, so it is not a measurement of one commit; GitHub's run on the push is.
   Evidence: `.evidence/gates-2026-12-26-1cff224e/`.
+- **GitHub on fc14e8c4, 29 December** (run 52533245374): Server, Web and End to end all
+  passed. The owner's lab on 8321 was restarted from that commit (`0.1.0+fc14e8c4907a`)
+  and the copy before it removed. Closed under the owner's closing rule: lab-ft7, lab-3w0
+  and lab-jr5. Open now, each waiting for the owner or for hardware: lab-cug, lab-hhq.5
+  (and its epic lab-hhq), lab-mn5, lab-7va, lab-xtv (the five the owner skips); lab-c51
+  (a quiet machine); lab-g3c.11.9 with lab-g3c.11 and lab-g3c (the owner's retention
+  try-out); lab-7eh (real runs to make with a quiet machine or an account).
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
