@@ -68,7 +68,7 @@ def test_the_rows_are_the_development_slips_in_order_and_nothing_else(record):
                [(c.id, c.slip, c.word, c.kind) for c in cases], model
         assert [w["slip"] for w in run["warm_up"]] == [c.slip for c in cases[:reference.WARM_UP]]
         sent = {r["slip"] for r in run["rows"]} | {w["slip"] for w in run["warm_up"]}
-        assert not sent & protected, model
+        assert sum(typed in protected for typed in sent) == 0, model  # counted, so a failure never prints an authored string
 
 
 def test_each_offer_follows_from_its_reply_text(record):

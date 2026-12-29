@@ -126,7 +126,7 @@ def test_a_measurement_sends_the_fixed_body_for_each_development_slip_only(world
     assert all(body == reference.request_body("qwen3:1.7b", typed) for body, typed in zip(fake.chats, sent))
     # Only development slips were sent: none is an authored slip or query, and none is a test word.
     protected = set(authored.protected_slips()) | set(authored.queries())
-    assert not set(sent) & protected
+    assert sum(typed in protected for typed in sent) == 0  # counted, so a failure never prints an authored string
     assert not set(sent) & set(narrow.split().test)
     assert found["settings"]["prompt_sha256"] == reference.prompt_sha256()
     assert found["settings"]["given_word_list"] is False
@@ -205,6 +205,38 @@ def test_the_reference_module_has_no_path_to_the_authored_test():
     assert not imported & {"authored", "evaluate", "scoring", "modellab.narrow.authored", "modellab.narrow.evaluate"}
     source = Path(reference.__file__).read_text(encoding="utf-8")
     assert "authored_for_scoring" not in source and "authored_test" not in source
+
+
+def test_a_development_slip_equal_to_an_authored_slip_is_never_sent(world):
+    """The 2 development cases whose slip is also an authored slip's string are put among the cases a measurement
+    would take, and none of their strings reaches the stand-in, warm-up included (found by code, never printed)."""
+    lab, narrow, fake, _ = world
+    narrow._cache.pop("cases")  # the fixture's first few; all 444 again
+    every = narrow.cases()
+    authored_slips = set(authored.protected_slips())
+    equal = [case for case in every if case.slip in authored_slips]
+    assert len(equal) == 2
+    others = [case for case in every if case.slip not in authored_slips][:FEW - len(equal)]
+    narrow._cache["cases"] = [*equal, *others]  # first, so the warm-up would take them too
+    assert lab.client.get("/api/narrow/reference").json()["cases"] == len(others)
+    lab.client.post("/api/narrow/reference/runs", json={"model": "qwen3:0.6b"}, headers=PAGE)
+    found = wait_done(lab.client)["latest"]["qwen3:0.6b"]
+    sent = [body["messages"][-1]["content"] for body in fake.chats]
+    assert found["done"] == len(others) and sent
+    # Counted, so a failure never prints an authored string.
+    assert sum(typed in authored_slips for typed in sent) == 0
+    assert sum(row["slip"] in authored_slips for row in found["rows"]) == 0
+
+
+def test_the_reference_module_reaches_the_lab_only_through_the_development_cases():
+    """`Reference` is handed the lab object; the only parts of it the module uses are the development cases less the
+    authored-slip strings, the word list and the load reader, none of which scores or shows an authored item."""
+    tree = ast.parse(Path(reference.__file__).read_text(encoding="utf-8"))
+    used = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Attribute) and node.value.attr == "lab"}
+    used |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+             and isinstance(node.value, ast.Name) and node.value.id == "lab"}
+    assert used == {"reference_cases", "listed", "load"}, used
 
 
 def test_the_reference_cases_are_the_development_cases_less_any_equal_to_an_authored_slip(lab):
