@@ -84,6 +84,61 @@ archive fails, it removes the partial file and leaves the service stopped.
 Keep the archive private when it includes the network access token. Back up
 folders mounted separately using their paths on the host.
 
+## Delete lab data
+
+**Settings, Delete lab data** answers only the computer the lab runs on, because the
+deletion includes the Agents lab gateway's records and the gateway answers that computer
+only ([Clear the lab and start again](data-reset.md)). The lab tells that computer apart by
+the address a connection comes from: its own loopback address. Inside a container, that is
+a program in the same container. A browser on the Docker host reaches the lab through the
+published port, and the lab probably sees it arrive from the Docker gateway address, as it
+sees the network's computers. Then **Preview deletion** is refused with the code
+`reset_this_computer_only`, nothing is deleted, and the refusal names the command below.
+The rest of Settings works as before.
+
+To delete lab data, run this on the Docker host from the repository (the folder with
+`compose.yaml`) while the service is running:
+
+```sh
+docker compose exec lab python -m modellab.delete_lab_data
+```
+
+`docker compose exec lab` runs a program inside the running `lab` service's container, here
+the lab's own Python with the small program `server/modellab/delete_lab_data.py`. It talks
+to the lab at 127.0.0.1 inside the container, at the port the lab serves on, so the lab
+counts it as this computer, and it needs no access token, in network mode too. It connects
+to no other address. It does three things, in this order:
+
+1. It asks the lab for a deletion preview and prints the data folder (`/data`) and every
+   entry that will be removed.
+2. It asks you to type `DELETE MODEL LAB DATA`. Anything else, or Enter alone, keeps your
+   data: it prints "Nothing was deleted" and stops.
+3. It sends the deletion with the preview's token. You do not copy or type the token; the
+   program passes it on. A token is good for one deletion within five minutes. A preview
+   made elsewhere in the meantime (in a browser, say) replaces it, and the lab then refuses
+   with "The deletion preview is no longer current": run the command again.
+
+When the lab refuses, for example while work is still running or when the data changed
+after the preview, the program prints the lab's own message, hint and code, and nothing
+more is deleted than the lab says. It ends with status 0 when it deleted the data or found
+none to delete, 1 when the phrase was not typed, and 2 when the lab refused or did not
+answer. Pages of the lab that are open do not reload by themselves: reload them.
+
+The program is part of the lab's code in the image, so an image built before it was added
+does not have it; build the image again. It was tested against a lab the test suite starts
+on loopback outside a container (`server/tests/test_delete_lab_data.py`). It was not run in
+a container, and what address the lab sees a browser on the Docker host arrive from was not
+checked on Docker Desktop or Docker Engine; this still needs trying.
+
+### Or remove the data volume
+
+`docker compose down --volumes` stops the service and removes the `lab-data` volume, with
+every file in it. That is more than **Delete lab data** removes: it also removes what the
+reset keeps in the data folder, the network access token (`access-token`), the fleet key
+(`fleet-key`) and any file the lab does not recognise. A folder mounted separately, such as
+`/texts`, and the image are kept. `docker compose up -d` then starts the lab with a new,
+empty volume. Back the volume up first if you may want any of it.
+
 ## What does not run in the container
 
 The container is Linux. Four optional features start their worker under macOS's
@@ -142,7 +197,8 @@ mapping; if the lab sees it arrive from the Docker gateway address, as it sees
 the network's computers, that tab is refused with the code
 `gateway_this_computer_only` while the rest of the lab works, and the tab's
 refusal says so. **Settings, Delete lab data** deletes the gateway's records, so it is
-refused in the same way (code `reset_this_computer_only`). This was not tried
+refused in the same way (code `reset_this_computer_only`); [Delete lab data](#delete-lab-data)
+gives the command that deletes it from inside the container. This was not tried
 in a container ([an AI gateway](concepts/an-ai-gateway.md#who-can-reach-the-front-door)).
 
 The [network guide](running-on-another-machine.md#what-crosses-the-network)

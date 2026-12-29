@@ -183,7 +183,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   in Settings, which deletes the gateway's records (code `reset_this_computer_only`, the
   owner's decision of 29 December 2026), while the rest of the lab stays reachable from the
   network as before; in a container, a request the lab sees arrive from
-  outside the container is refused (not tried in a container). It sends only to the local Ollama, and what it keeps on disk is capped at about
+  outside the container is refused (not tried in a container); lab data is then deleted with
+  `docker compose exec lab python -m modellab.delete_lab_data` on the Docker host, which
+  previews, asks for the typed confirmation and resets from inside the container (tested
+  against a lab outside a container, not run in one; [Docker](docker.md#delete-lab-data)). It sends only to the local Ollama, and what it keeps on disk is capped at about
   115 MiB. Its **When text gives orders** tab
   (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads
   on a practice task whose tools touch nothing real, and judges each run in code for honest

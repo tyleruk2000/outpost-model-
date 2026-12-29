@@ -23,7 +23,9 @@ and `Forwarded` do not change the peer, and `Host` does not either.
 **What this means in a container.** Loopback is the container's own, so a program inside
 it reaches the gateway; a request the lab sees arrive from the container network's gateway
 address is refused (`docs/docker.md`; not tried in a container). In container mode the
-refusal's hint says so, since the person reading it is on the Docker host.
+refusal's hint says so, since the person reading it is on the Docker host; the reset's hint
+names the command that deletes lab data from inside the container (`delete_lab_data.py`),
+which Settings shows as a command to copy.
 
 A client the scope does not name (`client` None, which uvicorn gives for a Unix socket; the
 lab listens on TCP only) is refused, never taken for this computer. Starlette's test client
@@ -36,6 +38,7 @@ tab on another computer, is told why with this code.
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from modellab.access import loopback
+from modellab.delete_lab_data import COMMAND as DELETE_COMMAND
 from modellab.hosts import refuse
 
 # The path prefixes that are the gateway's: its own router and its deletion kind.
@@ -56,7 +59,9 @@ RESET_HINT = ("Delete lab data from the computer the lab runs on (at 127.0.0.1 o
               "The rest of Settings works from the network as before.")
 RESET_CONTAINER_HINT = ("This lab runs in a container, so lab data can be deleted only by a program inside the container. "
                         "A browser on the Docker host that the lab sees arrive from Docker's network address is refused as "
-                        "another computer is; this was not tried in a container. Nothing was deleted.")
+                        "another computer is; this was not tried in a container. Nothing was deleted. To delete lab data, "
+                        "run this on the Docker host in the lab's folder (the one with compose.yaml); it shows what will be "
+                        f"removed and asks you to type the confirmation before it deletes anything: {DELETE_COMMAND}")
 
 
 def is_gateway_path(path: str) -> bool:

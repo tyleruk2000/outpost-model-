@@ -40,6 +40,20 @@ lab gateway's records, and the gateway answers that computer only, so a browser 
 computer (a lab that listens on the network, or a container that sees the browser arrive
 from Docker's network address) is refused, preview and all, and nothing is deleted.
 
+When the lab runs in Docker, a browser on the Docker host is probably refused in this way.
+Delete lab data from inside the container instead: on the Docker host, from the repository
+(the folder with `compose.yaml`), run
+
+```sh
+docker compose exec lab python -m modellab.delete_lab_data
+```
+
+It prints the same preview, asks you to type `DELETE MODEL LAB DATA`, and only then deletes,
+passing the preview's token on itself; anything else you type keeps your data. Removing the
+container's data volume removes more, the access token among it. Both are described in
+[Run Model lab in Docker](docker.md#delete-lab-data), with what was tried: the command was
+tested against a lab outside a container and has not been run in one.
+
 The lab refuses to reset while work is active. Stop or wait for training,
 downloads and other background tasks, then preview again. A preview expires after
 five minutes; changed files also require a fresh preview. If deletion stops part
