@@ -88,7 +88,7 @@ test("the real server's overview and baselines, each section by keyboard within 
   await page.keyboard.press("Enter");
   const result = page.getByLabel("The baselines’ result");
   await expect(result).toBeFocused({ timeout: 60_000 });
-  await expect(result.getByText(/The rule: right on 362 of 444/)).toBeVisible();
+  await expect(result.getByText(/The rule: right on 361 of 441/)).toBeVisible();
   await fits(page, "the baselines");
   // The real server has no run: train and score say so.
   await page.goto("/narrow?section=score");
@@ -144,7 +144,7 @@ test("against a lab of its own with the scripted stand-in for Ollama: list the m
     return route.abort();
   });
   await page.goto(`${lab.address}/narrow?section=reference`);
-  const start = page.getByRole("button", { name: "Ask it to correct the 442 development slips", exact: true });
+  const start = page.getByRole("button", { name: "Ask it to correct the 441 development slips", exact: true });
   await expect(start).toBeDisabled();
   expect(await ollama.requests()).toEqual([]);
   const list = page.getByRole("button", { name: "List local models", exact: true });
@@ -164,7 +164,7 @@ test("against a lab of its own with the scripted stand-in for Ollama: list the m
   await expect(status).toBeFocused();
   await expect(page.getByRole("table", { name: "qwen3:0.6b on the development slips, measured here" })).toBeVisible();
   const chats = await ollama.chats() as { model: string }[];
-  expect(chats.length).toBe(442 + 5);
+  expect(chats.length).toBe(441 + 5);
   expect(new Set(chats.map(chat => chat.model))).toEqual(new Set(["qwen3:0.6b"]));
   await fits(page, "a reference measurement made here");
   await flowFits(page, "a reference measurement made here");

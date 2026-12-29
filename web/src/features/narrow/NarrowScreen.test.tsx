@@ -64,6 +64,32 @@ it("leads with the recorded read: the rule was right more often than the GPT, in
   expect(Object.keys(recorded)).not.toContain("per_item");
 });
 
+it("says once that 3 development slips were removed after the read, and what that changed, from the record", async () => {
+  mount();
+  await screen.findByText(/Not this computer’s run today/);
+  const text = document.body.textContent ?? "";
+  const { before, after } = recorded.amendment.development_cases;
+  expect([before, after]).toEqual([444, 441]);
+  expect(text).toContain("On 29 December 2026, after the read, 3 development slips were found to be the same strings as words in queries the test scored (2 authored slips and a word of 1 nonsense string) and were removed, leaving 441; no result changed direction.");
+  expect(text.split("no result changed direction").length).toBe(2);
+  // The medians as frozen, on all 444; the choice and the development clause on the 441, from the record.
+  expect(text).toContain("tiny-2000: median 253 development cases right of 444, held to the list.");
+  const dev = recorded.dev.arms;
+  expect(dev.rule.n).toBe(after);
+  expect(text).toContain(`On the 441 that remain, counted again from the offer each arm made on each slip with nothing trained again, tiny-2000’s median is ${recorded.amendment.choice.median_after["tiny-2000"]} and each other setting’s is at most its figure above, so the choice stands.`);
+  expect(text).toContain(`The rule was right on ${dev.rule.k}, the counted corrector (new words) on ${dev["counted-new"].k} and the GPT held to the list (new words) on ${dev["held-new-0"].k}, ${dev["held-new-1"].k} and ${dev["held-new-2"].k}, so the pass rule’s development clause gives the same answer.`);
+  // Each margin on the development cases is the 441's.
+  expect(text).toContain(`On the development cases it was right on ${dev.rule.k - dev["held-new-0"].k} fewer than the rule.`);
+  expect(text).toContain(`On the development cases it was right on ${dev["counted-new"].k - dev.rule.k} more than the rule.`);
+});
+
+it("labels the recorded read's times as measured on all the development slips, before the amendment took some out", async () => {
+  mount({}, "/narrow?section=costs");
+  const { before, after, removed } = recorded.amendment.development_cases;
+  expect(Object.values(recorded.timing.arms).every(arm => arm.n === before)).toBe(true);
+  expect(await screen.findByText(`Timed on all ${before} development slips of the read, before ${removed.length} were taken out on 29 December 2026 (${after} remain); kept as measured.`)).toBeInTheDocument();
+});
+
 it("says an unknown section is not one", async () => {
   mount({}, "/narrow?section=nowhere");
   expect(await screen.findByText(/This address names no section of the lesson/)).toBeInTheDocument();

@@ -42,6 +42,7 @@ export function CostsSection({ run }: { run: RunRecord | null }) {
       <h3>The recorded read</h3>
       {recordedSeed && <p>Each GPT: <SizeWords seed={recordedSeed} />. Training took {seconds(Math.min(...times))} to {seconds(Math.max(...times))} a model, {recordedSeed.threads} threads.</p>}
       <TimingTable timing={RECORDED.timing} label="Time to answer one word, recorded read" />
+      {RECORDED.timing.cases === RECORDED.amendment.development_cases.before && <p className="nm-caption">Timed on all {formatCount(RECORDED.amendment.development_cases.before)} development slips of the read, before {RECORDED.amendment.development_cases.removed.length} were taken out on 29 December 2026 ({formatCount(RECORDED.amendment.development_cases.after)} remain); kept as measured.</p>}
     </div>
     {run && runSeed && <div className="nm-part">
       <h3>Run {run.id}</h3>

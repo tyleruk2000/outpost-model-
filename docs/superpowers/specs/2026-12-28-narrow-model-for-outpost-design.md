@@ -798,7 +798,7 @@ its tests before the next.
   being read, and `NarrowLab.reference_cases()` now leaves them out before any call (442). The
   same 2 strings are among the development cases every other arm was scored on in phases 1 to
   4, and the baselines' per-case table shows the rule's and counted corrector's offers for
-  them; nothing of phases 1 to 4 was changed. For the reviewer and the owner.
+  them; nothing of phases 1 to 4 was changed then (see the amendment of 29 December below).
 - **The arm.** `reference.py`: only `qwen3:0.6b` and `qwen3:1.7b`, and only when Ollama
   already lists them (nothing is downloaded); the agents lab's loopback client
   (`AgentOllama`, `AGENTS` limits) with its local-only refusal; both buttons need the page's
@@ -838,6 +838,46 @@ its tests before the next.
   wrapped one word a line at 390 px (now the shared brief form with one note under the
   table); a closing sentence pointed to a guide section that does not exist (rewritten). No
   page scroll in any of those. The whole journey on the real run was not walked by a person.
+
+### Amendment, 29 December 2026 (after the read, the owner's decision; reviewed the same day)
+
+- **What changed.** `examples.development_cases` now leaves out any development slip that is
+  the same string as a word of a query the read scores (`authored.held_out_words`: the 320
+  authored items and the 30 nonsense strings), where the cases are made, for every arm, so
+  development and held-out data share no string: 444 made, 441 kept (ids `dev-360`, `dev-361`
+  and `dev-385` gone; ids are not renumbered). 2 are authored slips' strings; the builder took
+  those out first (442), and the reviewer found the third, a word of one of the 30 nonsense
+  strings (the distillation lesson's own, not authored for this test, but scored by the read as
+  right when nothing is offered: the same kind of overlap, a word the read scores inside a
+  query it scores), and took it out by the same mechanism. `NarrowLab.reference_cases()` is now
+  the development cases themselves. Record: `server/modellab/narrow/amendment.json` (the cases'
+  SHA-256 before and after), checked by `server/tests/test_narrow_amendment.py`.
+- **The freeze is kept as it was.** `frozen.json` (f67da95f) and its `development_sha256`
+  name the development record of 28 December, made on 444 cases; neither is rewritten, and
+  `final.json` stays the record of the read on 444. The training lines are unchanged (both
+  splits' SHA-256 as frozen): `NarrowLab.protected` keeps out every development slip made, the
+  3 included, and every authored slip.
+- **Worked out again on the 441** from the offer each arm made on each development case,
+  which `final.json` keeps, by `record.on_development`; nothing trained or run, the authored
+  test not read: the rule 361 (362 on 444), the counted corrector 394 and 392 (396, 394), the
+  GPT held to the list on new words 251, 253, 264 (unchanged) and on known words 279, 289, 300
+  (281, 291, 301). tiny-2000's median stays 253 in the recorded run, whose new-words seeds have
+  the development record's curves at every check; whatever the development record's own runs
+  offered case by case, 3 cases out lowers each count by at most 3, so their median is at least
+  250. The other settings' medians are at most 234, 203 and 196, so the choice stands. The
+  development margins are 33 and 31 for the counted corrector and -110, -108, -97 and -82,
+  -72, -61 for the GPT held to the list: every conclusion of the pass rule is as before. The
+  page's `narrowRecorded.json` and the guide carry the 441 figures and say once that no result
+  changed direction.
+- **The prompted reference** (`fixtures/narrow/reference.json`): its row for `dev-361` was
+  taken out of both models' records with the reply unread, as the 2 before it were; its figures
+  are worked out again from the rows on 441 (98 and 121 right, the rule 361).
+- **Not worked out again:** the curves at each check, the other settings' medians and the
+  times per answer were counted on all 444 and are kept as measured; the offers behind them
+  were not kept, and only training again could count them on 441.
+- **A person's own runs.** Scoring on development now uses the 441; a run scored before keeps
+  its `dev.json` on 444 and shows its own count (each rate carries its `n`, each curve point its
+  `dev_n`).
 
 ## Decisions taken, for the owner to overrule
 

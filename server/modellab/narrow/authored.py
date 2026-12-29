@@ -84,6 +84,13 @@ def queries() -> list[str]:
     return [entry["query"] for entry in (*load()["items"], *nonsense())]
 
 
+def held_out_words() -> set[str]:
+    """Every word of every query the read counts (`queries`: the 320 authored items and the 30 nonsense strings),
+    which the development cases leave out so that development and held-out data share no string; no outcome is
+    read."""
+    return {word for query in queries() for word in split(query)}
+
+
 def summary() -> dict:
     """What the page may show of the authored test: who wrote and checked it, counts by part and kind, the
     ceiling; never an item's text."""

@@ -10,10 +10,11 @@ figures are set beside the rule's on the same development slips only.
 **It never sees the authored test.** The design asked for one more read of the authored test
 for this arm; the lesson's rule since the one read of 28 December 2026 is that the authored
 test is never scored again, so this module has no path to it: it imports nothing that reads
-it, and it is given only `NarrowLab.reference_cases()`, the development slips made by code
-less the 2 whose string is also an authored slip (a development word's slip can equal a test
-word's), so no authored slip is sent. Its figures are therefore not comparable with the one
-read's, and the page says so.
+it, and it is given only `NarrowLab.reference_cases()`, the development slips made by code,
+which hold no word of a query the read scores (`examples.development_cases` leaves out the 3
+a development word's slips share with them: 2 test words' slips and a word of a nonsense
+string), so no authored slip is sent. Its
+figures are therefore not comparable with the one read's, and the page says so.
 
 **Connecting out.** Only when the person presses a button, only to the configured loopback
 Ollama, through the agents lab's client (`agents/ollama_tools.py`, the lab's one Ollama

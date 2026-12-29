@@ -1,10 +1,11 @@
 """The narrow lesson's one real measurement of its prompted reference arm (lab-6t3, phase 5), checked from its rows.
 
 `fixtures/narrow/reference.json` keeps every call's reply text, offer and times for both
-models on 442 development slips, from a lab of its own on 29 December 2026 (all 444 were sent;
-the 2 whose string is also an authored slip were taken out of the record unread, and the code
-now leaves them out before any call). This test checks that the rows are the development
-slips the lab makes by code, in order, less those 2, and nothing else; that each row's offer and what it "said" follow from its
+models on 441 development slips, from a lab of its own on 29 December 2026 (all 444 were sent;
+the 2 whose string is also an authored slip, and later the 1 that is a word of a nonsense string
+the read scores, were taken out of the record unread, and the code now leaves all 3 out where
+the development cases are made; `amendment.json`). This test checks that the rows are
+the development slips the lab makes by code, in order, and nothing else; that each row's offer and what it "said" follow from its
 reply text by the module's own reading; that the settings are the fixed prompt's; and that
 the page's copy (`web/src/features/narrow/narrowReference.json`) is `reference.reduce` of the
 record, so every figure the page and the guide show is worked out again from the rows.
@@ -13,7 +14,7 @@ record, so every figure the page and the guide show is worked out again from the
 zero), never exactly. The figures are made by the same operations in the same order; a
 platform may round only its maths library differently (`sqrt`, `exp`, `lgamma`, each within a
 few units in the last place, about 4.4e-16 relative), and the exact test sums at most 445 terms
-(n = 442 slips), so the error is below 445 × 4.4e-16 ≈ 2.0e-13 < 1e-12.
+(n = 441 slips), so the error is below 445 × 4.4e-16 ≈ 2.0e-13 < 1e-12.
 
 Without `MODELLAB_WRITE_NARROW_REFERENCE=1` the page's file must equal the reduction; with it
 the file is written again:
@@ -58,12 +59,12 @@ def record() -> dict:
 
 def test_the_rows_are_the_development_slips_in_order_and_nothing_else(record):
     listed = sample()
-    protected = set(authored.protected_slips()) | set(authored.queries())
-    cases = [case for case in examples.development_cases(listed, examples.split(listed))
-             if case.slip not in protected]
+    protected = set(authored.protected_slips()) | set(authored.queries()) | authored.held_out_words()
+    cases = examples.development_cases(listed, examples.split(listed))
+    assert sum(case.slip in protected for case in cases) == 0  # counted, never printed
     assert set(record["runs"]) == set(reference.MODELS)
     for model, run in record["runs"].items():
-        assert run["state"] == "complete" and run["of"] == len(cases) == 442, model
+        assert run["state"] == "complete" and run["of"] == len(cases) == 441, model
         assert [(r["id"], r["slip"], r["word"], r["kind"]) for r in run["rows"]] == \
                [(c.id, c.slip, c.word, c.kind) for c in cases], model
         assert [w["slip"] for w in run["warm_up"]] == [c.slip for c in cases[:reference.WARM_UP]]
@@ -87,7 +88,7 @@ def test_the_settings_are_the_fixed_prompts(record):
     for model, run in record["runs"].items():
         assert run["settings"] == {"prompt_sha256": reference.prompt_sha256(), "temperature": 0, "seed": 0,
                                    "num_predict": reference.NUM_PREDICT, "think": False,
-                                   "format": "JSON, one field: word", "cases": 442, "warm_up": reference.WARM_UP,
+                                   "format": "JSON, one field: word", "cases": 441, "warm_up": reference.WARM_UP,
                                    "given_word_list": False}, model
         assert run["conditions"]["address"] == "http://127.0.0.1:11434"
         assert run["conditions"]["digest"] in {m["digest"] for m in record["listed"]["usable"]}

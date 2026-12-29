@@ -5,7 +5,7 @@
   "commit": "8141d2c0c88472be869ba1b45e3cbb0f5a3863e0",
   "machine": "The owner's Mac, 12 cores, with other agents' work running",
   "how": "a lab of its own on port 18724 with an empty data folder and MODELLAB_OLLAMA_LOCAL_ONLY=1, driven through its routes: List local models, then each model on every development slip, one after the other",
-  "cases": "The 444 development slips of the built-in sample, made by code, were sent; the 2 whose string is also an authored slip's (made from a development word, not a test word) were then taken out of this record with their replies unread, and the code now leaves them out before any call: 442 kept",
+  "cases": "The 444 development slips of the built-in sample, made by code, were sent; the 2 whose string is also an authored slip's (made from a development word, not a test word) were then taken out of this record with their replies unread, and on 29 December 2026, after the measurement, the 1 whose string is a word of one of the 30 nonsense strings the read scores (dev-361) was taken out too with its replies unread (server/modellab/narrow/amendment.json). The code now leaves all 3 out where the development cases are made: 441 kept",
   "wall_seconds": {
    "qwen3:0.6b": 36.4,
    "qwen3:1.7b": 71.5
@@ -22,55 +22,55 @@
  "models": {
   "qwen3:0.6b": {
    "summary": {
-    "n": 442,
+    "n": 441,
     "rate": {
      "k": 98,
-     "n": 442,
+     "n": 441,
      "unit": "cases",
-     "rate": 0.22171945701357465,
-     "low": 0.1854835151365004,
-     "high": 0.26275084007420507,
+     "rate": 0.2222222222222222,
+     "low": 0.1859128336553803,
+     "high": 0.26332914875895636,
      "shown": true,
      "reason": null,
      "method": "wilson"
     },
     "rule": {
-     "k": 362,
-     "n": 442,
+     "k": 361,
+     "n": 441,
      "unit": "cases",
-     "rate": 0.8190045248868778,
-     "low": 0.7804119967370139,
-     "high": 0.8520998399726653,
+     "rate": 0.81859410430839,
+     "low": 0.7799272370129008,
+     "high": 0.8517584892792273,
      "shown": true,
      "reason": null,
      "method": "wilson"
     },
     "against_rule": {
-     "n": 442,
+     "n": 441,
      "both_right": 95,
      "only_a": 3,
-     "only_b": 267,
+     "only_b": 266,
      "both_wrong": 77,
-     "difference": -0.5972850678733032,
-     "low": -0.641938607752423,
-     "high": -0.5472505814367663,
-     "p_exact": 3.45860628895029e-75,
+     "difference": -0.5963718820861678,
+     "low": -0.6410963545479343,
+     "high": -0.5462625619306211,
+     "p_exact": 6.840642485799308e-75,
      "shown": true,
      "verdict": "b-more",
      "method": "bonett-price"
     },
     "said": {
      "right word": 98,
-     "another word": 343,
+     "another word": 342,
      "nothing": 0,
      "unreadable": 1
     },
-    "not_offerable": 317,
-    "unchanged": 209,
+    "not_offerable": 316,
+    "unchanged": 208,
     "by_kind": {
      "drop": {
       "k": 13,
-      "n": 60
+      "n": 59
      },
      "double": {
       "k": 45,
@@ -101,16 +101,16 @@
      "median": 64.0,
      "min": 53.3,
      "max": 184.8,
-     "n": 442
+     "n": 441
     },
     "ollama_ms": {
-     "median": 57.263999999999996,
+     "median": 57.262,
      "min": 47.538,
      "max": 176.584,
-     "n": 442
+     "n": 441
     },
-    "within_wait": 429,
-    "ollama_within_wait": 432
+    "within_wait": 428,
+    "ollama_within_wait": 431
    },
    "settings": {
     "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
@@ -119,7 +119,7 @@
     "num_predict": 24,
     "think": false,
     "format": "JSON, one field: word",
-    "cases": 442,
+    "cases": 441,
     "warm_up": 5,
     "given_word_list": false
    },
@@ -241,55 +241,55 @@
   },
   "qwen3:1.7b": {
    "summary": {
-    "n": 442,
+    "n": 441,
     "rate": {
      "k": 121,
-     "n": 442,
+     "n": 441,
      "unit": "cases",
-     "rate": 0.2737556561085973,
-     "low": 0.23427053533876946,
-     "high": 0.31713950954798314,
+     "rate": 0.2743764172335601,
+     "low": 0.23481473343322157,
+     "high": 0.31783487677270905,
      "shown": true,
      "reason": null,
      "method": "wilson"
     },
     "rule": {
-     "k": 362,
-     "n": 442,
+     "k": 361,
+     "n": 441,
      "unit": "cases",
-     "rate": 0.8190045248868778,
-     "low": 0.7804119967370139,
-     "high": 0.8520998399726653,
+     "rate": 0.81859410430839,
+     "low": 0.7799272370129008,
+     "high": 0.8517584892792273,
      "shown": true,
      "reason": null,
      "method": "wilson"
     },
     "against_rule": {
-     "n": 442,
+     "n": 441,
      "both_right": 117,
      "only_a": 4,
-     "only_b": 245,
+     "only_b": 244,
      "both_wrong": 76,
-     "difference": -0.5452488687782805,
-     "low": -0.5911870417576204,
-     "high": -0.49439854382796516,
-     "p_exact": 3.513361968331207e-67,
+     "difference": -0.54421768707483,
+     "low": -0.5902219192396069,
+     "high": -0.4932995254556526,
+     "p_exact": 6.914307364461858e-67,
      "shown": true,
      "verdict": "b-more",
      "method": "bonett-price"
     },
     "said": {
      "right word": 121,
-     "another word": 320,
+     "another word": 319,
      "nothing": 1,
      "unreadable": 0
     },
-    "not_offerable": 308,
-    "unchanged": 184,
+    "not_offerable": 307,
+    "unchanged": 183,
     "by_kind": {
      "drop": {
       "k": 18,
-      "n": 60
+      "n": 59
      },
      "double": {
       "k": 55,
@@ -317,19 +317,19 @@
      }
     },
     "wall_ms": {
-     "median": 153.95,
+     "median": 154.4,
      "min": 65.6,
      "max": 433.6,
-     "n": 442
+     "n": 441
     },
     "ollama_ms": {
-     "median": 135.087,
+     "median": 135.133,
      "min": 61.098,
      "max": 280.405,
-     "n": 442
+     "n": 441
     },
-    "within_wait": 185,
-    "ollama_within_wait": 235
+    "within_wait": 184,
+    "ollama_within_wait": 234
    },
    "settings": {
     "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
@@ -338,7 +338,7 @@
     "num_predict": 24,
     "think": false,
     "format": "JSON, one field: word",
-    "cases": 442,
+    "cases": 441,
     "warm_up": 5,
     "given_word_list": false
    },

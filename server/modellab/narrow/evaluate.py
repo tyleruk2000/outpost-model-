@@ -35,7 +35,7 @@ from pathlib import Path
 from modellab.errors import LabError
 from modellab.evaluation import stats
 
-from . import authored
+from . import authored, slips
 from .words import WordList, split
 
 HERE = Path(__file__).parent
@@ -182,3 +182,12 @@ def development(cases, propose) -> dict:
     offers = {case.id: propose(case.slip) for case in cases}
     right = {case.id: offers[case.id] == case.word for case in cases}
     return {"rate": _rate(sum(right.values()), len(cases)), "outcomes": right, "offers": offers}
+
+
+def by_kind(cases, outcomes: dict) -> dict:
+    """Development cases right by kind of slip: `{kind: {k, n}}` for each of the generator's kinds."""
+    found = {}
+    for kind in slips.KINDS:
+        mine = [case for case in cases if case.kind == kind]
+        found[kind] = {"k": sum(outcomes[case.id] for case in mine), "n": len(mine)}
+    return found

@@ -10,20 +10,31 @@ and each item's offers by every arm, which only the tests read) and `test_reads.
 read, as the run kept it), and `reduce` makes the page's `narrowRecorded.json` from it
 (counts only: no test item's text or outcome).
 
+**The amendment of 29 December 2026** (`amendment.json`): after the read, 3 development slips
+were found to be the same strings as words of queries the read scored (2 authored slips and a
+word of a nonsense string), and `examples.development_cases` now leaves such slips out. `final.json` is kept as it was made, on all 444 development cases;
+`reduce` gives the page the development figures on the 441 that remain, worked out from the
+offer each arm made on each development case, which `final.json` records (`on_development`),
+so no model is run again and the authored test is not read. The curves at each check, the
+candidates' development record and the times per answer were counted on all 444 and are
+kept as measured.
 """
 
 import argparse
 import json
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from modellab import paths
-from . import authored, evaluate, experiment, jobs
+from modellab.evaluation import stats
+from . import authored, evaluate, examples, experiment, jobs, words
 from .store import TEST_READS, MAX_TEST_READS_BYTES
 
 FINAL = "final.json"
 READS = "test_reads.json"
+AMENDMENT = Path(__file__).with_name("amendment.json")
 
 
 def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items=None, cases=None,
@@ -115,10 +126,55 @@ def development_summary(development: dict) -> dict:
     return by_candidate
 
 
-def reduce(final: dict, development: dict | None = None) -> dict:
-    """What the page shows of the recorded run: counts and intervals, never a test item's text or outcome."""
+def amendment() -> dict:
+    """The dated amendment to the lesson's development cases, made after the one read."""
+    return json.loads(AMENDMENT.read_text(encoding="utf-8"))
+
+
+def on_development(recorded: dict, cases) -> dict:
+    """A run's recorded development scores (its `dev`, with each arm's offer on each case) on `cases` only: each
+    recorded case is kept when it is one of `cases` (same id, slip, word and kind), and every count and interval is
+    worked out again from the kept offers. Nothing is run."""
+    wanted = {case.id: case for case in cases}
+    kept = [examples.Case(row["id"], row["slip"], row["word"], row["kind"]) for row in recorded["cases"]
+            if row["id"] in wanted]
+    if kept != list(wanted.values()):
+        raise ValueError("the recorded development cases are not the cases asked for, as the code makes them")
+    offers = {row["id"]: row["offers"] for row in recorded["cases"] if row["id"] in wanted}
+    arms = list(recorded["arms"])
+    outcomes = {arm: {case.id: offers[case.id][arm] == case.word for case in kept} for arm in arms}
+    rights = {arm: sum(outcomes[arm].values()) for arm in arms}
+    return {"arms": {arm: asdict(stats.rate(rights[arm], len(kept), unit="cases")) for arm in arms},
+            "by_kind": {arm: evaluate.by_kind(kept, outcomes[arm]) for arm in arms},
+            "rights": rights}
+
+
+def verdicts_on(verdicts: dict, rights: dict) -> dict:
+    """The read's verdicts with each development margin, and the pass rule's conclusion, worked out again from
+    development `rights`; each paired verdict on the authored slips is the read's own, unchanged."""
+    found = {}
+    for comparison, verdict in verdicts.items():
+        margins = [rights[arm] - rights["rule"] for arm in verdict["arms"]]
+        conclusion = evaluate.conclusion([{"verdict": v} for v in verdict["verdicts"]], margins)
+        if verdict.get("note"):  # the pass rule needs seeds 0, 1 and 2
+            conclusion = "not shown"
+        found[comparison] = {**verdict, "development_margins": margins, "conclusion": conclusion}
+    return found
+
+
+def development_now() -> list:
+    """The development cases as the code makes them now, on the built-in sample."""
+    listed = words.sample()
+    return examples.development_cases(listed, examples.split(listed))
+
+
+def reduce(final: dict, development: dict | None = None, *, cases=None) -> dict:
+    """What the page shows of the recorded run: counts and intervals, never a test item's text or outcome. Its
+    development scores are on `cases`, by default the development cases as the code makes them now
+    (`on_development`); the tests' dry run gives its own few."""
     test = final["test"]
     run_record = final["run"]
+    dev = on_development(final["dev"], development_now() if cases is None else cases)
     return {
         "read_at": run_record["ended"],
         "frozen": {key: final["frozen"][key] for key in ("candidate", "development_medians", "choosing_rule",
@@ -130,10 +186,11 @@ def reduce(final: dict, development: dict | None = None) -> dict:
                                                          "weight_bytes", "weights_bytes", "load_before", "load_after",
                                                          "peak_memory_bytes")}
                     for name, entry in run_record["trained"].items()},
-        "dev": {"arms": final["dev"]["arms"], "by_kind": final["dev"]["by_kind"]},
+        "dev": {"arms": dev["arms"], "by_kind": dev["by_kind"]},
+        "amendment": amendment(),
         "scores": test["scores"],
         "against_rule": test["against_rule"],
-        "verdicts": test["verdicts"],
+        "verdicts": verdicts_on(test["verdicts"], dev["rights"]),
         "right_beyond_limit": test["right_beyond_limit"],
         "completion": test["completion"],
         "outpost_slips": test["outpost_slips"],

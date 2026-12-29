@@ -130,15 +130,17 @@ class NarrowLab:
         return self._cache["cases"]
 
     def reference_cases(self) -> list:
-        """The development cases the prompted reference arm may be sent: every one whose slip is not also the string
-        of an authored slip (a development word's slip can equal a test word's), so no authored slip reaches Ollama.
-        The authored slips are used here only to leave cases out, as the known-words split's protect step does."""
-        authored_slips = set(authored.protected_slips())
-        return [case for case in self.cases() if case.slip not in authored_slips]
+        """The development cases the prompted reference arm may be sent: the development cases themselves, which
+        hold no word of any query the read scores (`examples.development_cases` leaves those out where the cases
+        are made), so no authored slip reaches Ollama."""
+        return self.cases()
 
     def protected(self) -> list[str]:
-        """The slips the known-words split keeps out: every authored slip and every development slip."""
-        return [*authored.protected_slips(), *(case.slip for case in self.cases())]
+        """The slips the known-words split keeps out: every authored slip and every development slip made, the 3
+        taken out of the development cases on 29 December 2026 included, so the lines are the ones the models were
+        trained on (`amendment.json`)."""
+        made = examples.development_cases(self.listed(), self.split(), withheld=())
+        return [*authored.protected_slips(), *(case.slip for case in made)]
 
     def lines(self, split_name: str) -> examples.Lines:
         name = f"lines-{split_name}"
@@ -263,7 +265,7 @@ class NarrowLab:
                            "offers": {name: scored[name]["offers"][case.id] for name in scored}}
                           for case in self.cases()],
                 "arms": {name: scored[name]["rate"] for name in scored},
-                "by_kind": {name: _by_kind(self.cases(), scored[name]["outcomes"]) for name in scored},
+                "by_kind": {name: evaluate.by_kind(self.cases(), scored[name]["outcomes"]) for name in scored},
             }
         return self._cache["baselines"]
 
@@ -445,7 +447,7 @@ class NarrowLab:
         arms = self._arms(record)
         scored = scoring.development_scores(arms, self.cases())
         return {"arms": {name: scored[name]["rate"] for name in scored},
-                "by_kind": {name: _by_kind(self.cases(), scored[name]["outcomes"]) for name in scored},
+                "by_kind": {name: evaluate.by_kind(self.cases(), scored[name]["outcomes"]) for name in scored},
                 "cases": [{"id": case.id, "slip": case.slip, "word": case.word, "kind": case.kind,
                            "offers": {name: scored[name]["offers"][case.id] for name in scored}}
                           for case in self.cases()],
@@ -557,9 +559,3 @@ class _Ended(Exception):
     pass
 
 
-def _by_kind(cases, outcomes: dict) -> dict:
-    found = {}
-    for kind in slips.KINDS:
-        mine = [case for case in cases if case.kind == kind]
-        found[kind] = {"k": sum(outcomes[case.id] for case in mine), "n": len(mine)}
-    return found

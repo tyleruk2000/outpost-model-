@@ -147,16 +147,27 @@ This gave 7,512 training lines for the new-words split and 7,536 for the known-w
 The kinds of slip are an assumption about how people slip, not a measurement.
 
 The 65 development words give 444 development slips, made the same way with a seed of their
-own. Every setting was chosen on them, never on the test.
+own. Every setting was chosen on them, never on the test. On 29 December 2026, after the read,
+3 development slips were found to be the same strings as words in queries the test scored (2
+authored slips and a word of 1 nonsense string), and they were removed, leaving 441; no result
+changed direction. The code now leaves out any development slip equal to a word of a query the
+test scores, where the slips are made.
 
 ## Development decides, the test reports
 
 Four settings of the GPT were written down before any was run, each trained at seeds 0, 1 and
 2, and the one with the highest median of development slips right, held to the list, on new
 words, was chosen: tiny-2000 (median 253 of 444), ahead of tiny-4000 (234), tiny-8000 (203)
-and tiny-8000 with batches of 64 lines (196). More updates gave fewer right. On the same
-development slips the rule was right on 362 and the counted corrector (new words) on 396. The
-setting was then frozen in a commit of its own, and only after that was the test read.
+and tiny-8000 with batches of 64 lines (196). More updates gave fewer right. The setting was
+then frozen in a commit of its own, and only after that was the test read.
+
+The frozen record is kept as it was, on the 444. Worked out again on the 441 from the offer each
+arm made on each slip, which the recorded run keeps, with nothing trained again: tiny-2000's
+median is still 253, and each other setting's is at most its figure above, so the choice
+stands. On the 441 the rule was right on 361 and the counted corrector (new words) on 394; the
+GPT held to the list (new words) on 251, 253 and 264, fewer than the rule at every seed, so the
+pass rule's development clause gives the same answer. The curves at each check, the other
+settings' medians and the times per answer were counted on all 444 and are kept as measured.
 
 A falling loss is not a better corrector: the curve on the page shows the loss falling while
 the development slips right stay below the rule's line.
@@ -196,23 +207,23 @@ candidate: it never enters the pass rule.
 
 **These figures are from the development slips, not the authored test, and are not comparable
 with the one read above.** The design asked for one more read of the authored test for this
-arm; that was not done, because the lesson's test is read once. Two of the 444 development
-slips are also the strings of authored slips (made from a development word, not a test word):
-they were sent in this measurement and then taken out of its record unread, and the code now
-leaves them out before any call, so 442 slips are counted.
+arm; that was not done, because the lesson's test is read once. The 3 development slips that
+are also words of queries the test scored (made from a development word, not a test word) were
+sent in this measurement, before that was seen, and then taken out of its record unread; the
+development slips now leave them out where they are made, so 441 slips are counted.
 
-| Model | Right of 442 | Interval | The rule, same slips | Minus the rule | Median time | Within 140 ms |
+| Model | Right of 441 | Interval | The rule, same slips | Minus the rule | Median time | Within 140 ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| `qwen3:0.6b` | 98 | 0.185 to 0.263 | 362 | −0.597 | 64 ms | 429 of 442 |
-| `qwen3:1.7b` | 121 | 0.234 to 0.317 | 362 | −0.545 | 154 ms | 185 of 442 |
+| `qwen3:0.6b` | 98 | 0.186 to 0.263 | 361 | −0.596 | 64 ms | 428 of 441 |
+| `qwen3:1.7b` | 121 | 0.235 to 0.318 | 361 | −0.544 | 154 ms | 184 of 441 |
 
-On these slips the rule was right more often than each model: the rule alone was right on 267
-slips and `qwen3:0.6b` alone on 3; against `qwen3:1.7b`, 245 and 4. The most common reply was the
-slip itself, given back unchanged: 209 of the replies of `qwen3:0.6b` and 184 of
+On these slips the rule was right more often than each model: the rule alone was right on 266
+slips and `qwen3:0.6b` alone on 3; against `qwen3:1.7b`, 244 and 4. The most common reply was the
+slip itself, given back unchanged: 208 of the replies of `qwen3:0.6b` and 183 of
 `qwen3:1.7b`. The times are the lab's clock from sending a call to its last byte, with the load
 average 4.15 to 6.78 for the first model and 6.96 to 23.71 for the second, on 12 cores; Ollama
 counted a median of 57.3 ms and 135.1 ms of its own. The load average rose to 23.71 on 12 cores
-while `qwen3:1.7b` ran, so its times, and its 185 within 140 ms, are a busy computer's; a quiet
+while `qwen3:1.7b` ran, so its times, and its 184 within 140 ms, are a busy computer's; a quiet
 one would give other times. The prompt was written once and not changed after any reply was
 read, so this shows what these two models did when asked plainly, not the best a chat model
 could do: another prompt, or the word list in the prompt, might do better, and that was not

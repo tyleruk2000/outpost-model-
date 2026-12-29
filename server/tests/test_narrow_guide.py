@@ -156,11 +156,34 @@ def test_development_completion_and_costs_are_rebuilt_from_the_read():
     text = _flat()
     read = _read()
     medians = read["frozen"]["development_medians"]
-    assert (f"tiny-2000 (median {medians['tiny-2000']} of {read['timing']['cases']}), ahead of tiny-4000 "
+    amendment = read["amendment"]
+    cases = amendment["development_cases"]
+    assert {seed["dev_n"] for seeds in read["development"].values() for seed in seeds} == {cases["before"]}
+    assert (f"tiny-2000 (median {medians['tiny-2000']} of {cases['before']}), ahead of tiny-4000 "
             f"({medians['tiny-4000']}), tiny-8000 ({medians['tiny-8000']}) and tiny-8000 with batches of 64 lines "
             f"({medians['tiny-8000-batch-64']})") in text
+    # The amendment of 29 December 2026, said once, and the development figures on the cases that remain.
+    removed = cases["before"] - cases["after"]
+    inside = cases["inside"]
+    assert sum(inside.values()) == removed
+    assert (f"On 29 December 2026, after the read, {removed} development slips were found to be the same strings as "
+            f"words in queries the test scored ({inside['authored slips']} authored slips and a word of "
+            f"{inside['nonsense strings']} nonsense string), and they were removed, leaving {cases['after']}; no "
+            "result changed direction.") in text
+    assert text.count("no result changed direction") == 1
     dev = read["dev"]["arms"]
-    assert f"the rule was right on {dev['rule']['k']} and the counted corrector (new words) on {dev['counted-new']['k']}" in text
+    assert {rate["n"] for rate in dev.values()} == {cases["after"]}
+    choice, clause = amendment["choice"], amendment["pass_rule_development"]
+    assert choice["unchanged"] and clause["unchanged"]
+    assert (f"tiny-2000's median is still {choice['median_after']['tiny-2000']}, and each other setting's is at most "
+            "its figure above, so the choice stands") in text
+    assert choice["at_most_after"] == {name: value for name, value in medians.items() if name != "tiny-2000"}
+    held = [dev[f"held-new-{seed}"]["k"] for seed in read["seeds"]]
+    assert all(k < dev["rule"]["k"] for k in held)
+    assert (f"On the {cases['after']} the rule was right on {dev['rule']['k']} and the counted corrector (new words) "
+            f"on {dev['counted-new']['k']}; the GPT held to the list (new words) on {held[0]}, {held[1]} and {held[2]}, "
+            "fewer than the rule at every seed") in text
+    assert f"so {cases['after']} slips are counted" in text
     completion = read["completion"]
     rule_c, counted_c = completion["arms"]["rule"], completion["arms"]["counted-new"]
     assert f"{completion['cases']} beginnings of {completion['words']} words" in text

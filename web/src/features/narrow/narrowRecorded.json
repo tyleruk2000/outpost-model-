@@ -651,166 +651,166 @@
  "dev": {
   "arms": {
    "rule": {
-    "k": 362,
-    "n": 444,
+    "k": 361,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.8153153153153153,
-    "low": 0.7765701470339336,
-    "high": 0.8486511103666811,
+    "rate": 0.81859410430839,
+    "low": 0.7799272370129008,
+    "high": 0.8517584892792273,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "counted-new": {
-    "k": 396,
-    "n": 444,
+    "k": 394,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.8918918918918919,
-    "low": 0.8595757307698637,
-    "high": 0.9174849748566145,
+    "rate": 0.8934240362811792,
+    "low": 0.8611509997250454,
+    "high": 0.918902192528935,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "counted-known": {
-    "k": 394,
-    "n": 444,
+    "k": 392,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.8873873873873874,
-    "low": 0.854598880453287,
-    "high": 0.9135300929246112,
+    "rate": 0.8888888888888888,
+    "low": 0.8561337815169605,
+    "high": 0.9149274431029681,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-known-0": {
-    "k": 281,
-    "n": 444,
+    "k": 279,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.6328828828828829,
-    "low": 0.5870858549588951,
-    "high": 0.6764002463742211,
+    "rate": 0.6326530612244898,
+    "low": 0.5866940725565358,
+    "high": 0.6763209807394749,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-known-0": {
     "k": 110,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.24774774774774774,
-    "low": 0.20987025229536585,
-    "high": 0.2899527417841424,
+    "rate": 0.2494331065759637,
+    "low": 0.21133027589177922,
+    "high": 0.29186351232686736,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-known-1": {
-    "k": 291,
-    "n": 444,
+    "k": 289,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.6554054054054054,
-    "low": 0.6100377596611852,
-    "high": 0.698107002914832,
+    "rate": 0.655328798185941,
+    "low": 0.6098021467252527,
+    "high": 0.6981727447410163,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-known-1": {
     "k": 103,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.23198198198198197,
-    "low": 0.19512044475057083,
-    "high": 0.2734414864589066,
+    "rate": 0.23356009070294784,
+    "low": 0.1964763712644094,
+    "high": 0.2752455302350564,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-known-2": {
-    "k": 301,
-    "n": 444,
+    "k": 300,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.6779279279279279,
-    "low": 0.6330980979321288,
-    "high": 0.7197053258867894,
+    "rate": 0.6802721088435374,
+    "low": 0.6353485886137455,
+    "high": 0.7220821248398073,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-known-2": {
     "k": 105,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.23648648648648649,
-    "low": 0.19932719517694028,
-    "high": 0.27816646828111735,
+    "rate": 0.23809523809523808,
+    "low": 0.20071278895222527,
+    "high": 0.28000108018129216,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-new-0": {
     "k": 251,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.5653153153153153,
-    "low": 0.518840457002251,
-    "high": 0.6106696606021621,
+    "rate": 0.5691609977324263,
+    "low": 0.5225426410937288,
+    "high": 0.6145848653255588,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-new-0": {
     "k": 70,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.15765765765765766,
-    "low": 0.1267155801206507,
-    "high": 0.1944727689872533,
+    "rate": 0.15873015873015872,
+    "low": 0.12759151881607167,
+    "high": 0.19576291672154195,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-new-1": {
     "k": 253,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.5698198198198198,
-    "low": 0.5233627299832851,
-    "high": 0.615079119869708,
+    "rate": 0.5736961451247166,
+    "low": 0.5270989246081915,
+    "high": 0.6190205494451478,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-new-1": {
     "k": 74,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.16666666666666666,
-    "low": 0.13489174287780042,
-    "high": 0.20416007072726394,
+    "rate": 0.16780045351473924,
+    "low": 0.13582481316175773,
+    "high": 0.2055135576439592,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "held-new-2": {
     "k": 264,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.5945945945945946,
-    "low": 0.548304249952564,
-    "high": 0.6392621272676206,
+    "rate": 0.5986394557823129,
+    "low": 0.5522289407423397,
+    "high": 0.6433463552982837,
     "shown": true,
     "reason": null,
     "method": "wilson"
    },
    "free-new-2": {
     "k": 79,
-    "n": 444,
+    "n": 441,
     "unit": "cases",
-    "rate": 0.17792792792792791,
-    "low": 0.14516182646094167,
-    "high": 0.21621931776557324,
+    "rate": 0.17913832199546487,
+    "low": 0.14616675211709582,
+    "high": 0.2176515377737502,
     "shown": true,
     "reason": null,
     "method": "wilson"
@@ -819,8 +819,8 @@
   "by_kind": {
    "rule": {
     "drop": {
-     "k": 43,
-     "n": 60
+     "k": 42,
+     "n": 59
     },
     "double": {
      "k": 65,
@@ -832,7 +832,7 @@
     },
     "near_key": {
      "k": 57,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 48,
@@ -844,13 +844,13 @@
     },
     "two": {
      "k": 30,
-     "n": 62
+     "n": 61
     }
    },
    "counted-new": {
     "drop": {
-     "k": 53,
-     "n": 60
+     "k": 52,
+     "n": 59
     },
     "double": {
      "k": 65,
@@ -861,8 +861,8 @@
      "n": 65
     },
     "near_key": {
-     "k": 61,
-     "n": 64
+     "k": 60,
+     "n": 63
     },
     "first_key": {
      "k": 62,
@@ -874,13 +874,13 @@
     },
     "two": {
      "k": 35,
-     "n": 62
+     "n": 61
     }
    },
    "counted-known": {
     "drop": {
-     "k": 53,
-     "n": 60
+     "k": 52,
+     "n": 59
     },
     "double": {
      "k": 65,
@@ -891,8 +891,8 @@
      "n": 65
     },
     "near_key": {
-     "k": 62,
-     "n": 64
+     "k": 61,
+     "n": 63
     },
     "first_key": {
      "k": 62,
@@ -904,13 +904,13 @@
     },
     "two": {
      "k": 34,
-     "n": 62
+     "n": 61
     }
    },
    "held-known-0": {
     "drop": {
-     "k": 29,
-     "n": 60
+     "k": 28,
+     "n": 59
     },
     "double": {
      "k": 60,
@@ -921,8 +921,8 @@
      "n": 65
     },
     "near_key": {
-     "k": 48,
-     "n": 64
+     "k": 47,
+     "n": 63
     },
     "first_key": {
      "k": 35,
@@ -934,13 +934,13 @@
     },
     "two": {
      "k": 23,
-     "n": 62
+     "n": 61
     }
    },
    "free-known-0": {
     "drop": {
      "k": 8,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 32,
@@ -952,7 +952,7 @@
     },
     "near_key": {
      "k": 23,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 8,
@@ -964,13 +964,13 @@
     },
     "two": {
      "k": 5,
-     "n": 62
+     "n": 61
     }
    },
    "held-known-1": {
     "drop": {
-     "k": 37,
-     "n": 60
+     "k": 36,
+     "n": 59
     },
     "double": {
      "k": 61,
@@ -981,8 +981,8 @@
      "n": 65
     },
     "near_key": {
-     "k": 45,
-     "n": 64
+     "k": 44,
+     "n": 63
     },
     "first_key": {
      "k": 39,
@@ -994,13 +994,13 @@
     },
     "two": {
      "k": 29,
-     "n": 62
+     "n": 61
     }
    },
    "free-known-1": {
     "drop": {
      "k": 8,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 33,
@@ -1012,7 +1012,7 @@
     },
     "near_key": {
      "k": 12,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 13,
@@ -1024,13 +1024,13 @@
     },
     "two": {
      "k": 4,
-     "n": 62
+     "n": 61
     }
    },
    "held-known-2": {
     "drop": {
      "k": 34,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 63,
@@ -1041,8 +1041,8 @@
      "n": 65
     },
     "near_key": {
-     "k": 48,
-     "n": 64
+     "k": 47,
+     "n": 63
     },
     "first_key": {
      "k": 43,
@@ -1054,13 +1054,13 @@
     },
     "two": {
      "k": 26,
-     "n": 62
+     "n": 61
     }
    },
    "free-known-2": {
     "drop": {
      "k": 3,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 30,
@@ -1072,7 +1072,7 @@
     },
     "near_key": {
      "k": 16,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 12,
@@ -1084,13 +1084,13 @@
     },
     "two": {
      "k": 4,
-     "n": 62
+     "n": 61
     }
    },
    "held-new-0": {
     "drop": {
      "k": 25,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 54,
@@ -1102,7 +1102,7 @@
     },
     "near_key": {
      "k": 40,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 33,
@@ -1114,13 +1114,13 @@
     },
     "two": {
      "k": 20,
-     "n": 62
+     "n": 61
     }
    },
    "free-new-0": {
     "drop": {
      "k": 1,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 21,
@@ -1132,7 +1132,7 @@
     },
     "near_key": {
      "k": 8,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 8,
@@ -1144,13 +1144,13 @@
     },
     "two": {
      "k": 5,
-     "n": 62
+     "n": 61
     }
    },
    "held-new-1": {
     "drop": {
      "k": 28,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 54,
@@ -1162,7 +1162,7 @@
     },
     "near_key": {
      "k": 41,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 34,
@@ -1174,13 +1174,13 @@
     },
     "two": {
      "k": 22,
-     "n": 62
+     "n": 61
     }
    },
    "free-new-1": {
     "drop": {
      "k": 5,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 20,
@@ -1192,7 +1192,7 @@
     },
     "near_key": {
      "k": 13,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 6,
@@ -1204,13 +1204,13 @@
     },
     "two": {
      "k": 2,
-     "n": 62
+     "n": 61
     }
    },
    "held-new-2": {
     "drop": {
      "k": 25,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 58,
@@ -1222,7 +1222,7 @@
     },
     "near_key": {
      "k": 44,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 38,
@@ -1234,13 +1234,13 @@
     },
     "two": {
      "k": 20,
-     "n": 62
+     "n": 61
     }
    },
    "free-new-2": {
     "drop": {
      "k": 3,
-     "n": 60
+     "n": 59
     },
     "double": {
      "k": 20,
@@ -1252,7 +1252,7 @@
     },
     "near_key": {
      "k": 12,
-     "n": 64
+     "n": 63
     },
     "first_key": {
      "k": 12,
@@ -1264,10 +1264,74 @@
     },
     "two": {
      "k": 3,
-     "n": 62
+     "n": 61
     }
    }
   }
+ },
+ "amendment": {
+  "lesson": "narrow model (lab-6t3): an amendment to the development cases, after the one read",
+  "on": "2026-12-29",
+  "decided_by": "the owner, on 29 December 2026",
+  "what": "Development cases whose slip is the same string as a word of a query the read scores (the 320 authored items and the 30 nonsense strings) are left out where the cases are made (examples.development_cases), for every arm, so development and held-out data share no string. The development figures of phases 1 to 4 are worked out again on the cases that remain.",
+  "why": "3 development slips, made by code from development words, are the same strings as 3 words of queries the one read scored: 2 are authored slips (the slips of 2 test words, inside 2 authored queries) and 1 is a word of one of the 30 nonsense strings, the distillation lesson's own, which the read scores as right when nothing is offered. This was found on 29 December 2026, after the one read of 28 December 2026.",
+  "development_cases": {
+   "before": 444,
+   "after": 441,
+   "removed": [
+    "dev-360",
+    "dev-361",
+    "dev-385"
+   ],
+   "inside": {
+    "authored slips": 2,
+    "nonsense strings": 1
+   },
+   "sha256_before": "c206e62a5653bf70f0e8ebb65a0b50f8eba46bd8d6082264d9abd307839ae6ae",
+   "sha256_after": "67e680bdec162b9cf5b52556b98eb49ea76cd3e5d33013c62c00658fb4c7207b"
+  },
+  "frozen": "frozen.json is kept as it was committed before the read (commit f67da95f). Its development_sha256 names the development record of 28 December 2026, made on all 444 cases; that record is kept as it was and is not made again.",
+  "training_lines": {
+   "unchanged": true,
+   "why": "The known-words split still keeps out every development slip made, the 3 taken out of the cases included (and every authored slip), so both splits' lines are the ones the models were trained on.",
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   },
+   "known": {
+    "n": 7536,
+    "sha256": "2618d78efef30058369c72891a19634218415529ba08694bd48282ad1915c838"
+   }
+  },
+  "choice": {
+   "chosen": "tiny-2000",
+   "unchanged": true,
+   "median_after": {
+    "tiny-2000": 253
+   },
+   "at_most_after": {
+    "tiny-4000": 234,
+    "tiny-8000": 203,
+    "tiny-8000-batch-64": 196
+   },
+   "how": "tiny-2000's three seeds were trained again by the frozen setting in the recorded run, with the same development curve at every check as the development record's runs, and that run kept each arm's offer on each development case, so its median on the 441 is counted from that run. Whatever those runs' offers, taking 3 cases out lowers a count by at most 3, so tiny-2000's median on the 441 is at least 250, above every other setting's. The other settings' offers were not kept; taking cases out can only lower a count, so each of their medians on the 441 is at most its median on the 444."
+  },
+  "pass_rule_development": {
+   "unchanged": true,
+   "rule": 361,
+   "margins": {
+    "counted-new": [
+     33
+    ],
+    "held-new": [
+     -110,
+     -108,
+     -97
+    ]
+   },
+   "how": "Each margin is the arm's development cases right minus the rule's, on the 441, from the recorded run's offers. Every conclusion of the pass rule is the same as on the 444."
+  },
+  "kept_as_measured": "The development curves at each check, the candidates' development record and the times per answer were counted on all 444 cases and are kept as measured: the offers behind them were not kept, and only training again could count them on the 441."
  },
  "scores": {
   "rule": {
@@ -4068,7 +4132,7 @@
     "cannot-tell"
    ],
    "development_margins": [
-    34
+    33
    ],
    "conclusion": "not shown",
    "primary": true
@@ -4085,9 +4149,9 @@
     "b-more"
    ],
    "development_margins": [
-    -111,
-    -109,
-    -98
+    -110,
+    -108,
+    -97
    ],
    "conclusion": "worse",
    "primary": true,
@@ -4109,9 +4173,9 @@
     "b-more"
    ],
    "development_margins": [
-    -292,
-    -288,
-    -283
+    -291,
+    -287,
+    -282
    ],
    "conclusion": "worse",
    "primary": false,
@@ -4129,7 +4193,7 @@
     "cannot-tell"
    ],
    "development_margins": [
-    32
+    31
    ],
    "conclusion": "not shown",
    "primary": false
@@ -4146,8 +4210,8 @@
     "b-more"
    ],
    "development_margins": [
-    -81,
-    -71,
+    -82,
+    -72,
     -61
    ],
    "conclusion": "worse",
@@ -4170,9 +4234,9 @@
     "b-more"
    ],
    "development_margins": [
-    -252,
-    -259,
-    -257
+    -251,
+    -258,
+    -256
    ],
    "conclusion": "worse",
    "primary": false,
