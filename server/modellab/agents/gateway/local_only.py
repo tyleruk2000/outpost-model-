@@ -22,7 +22,8 @@ and `Forwarded` do not change the peer, and `Host` does not either.
 
 **What this means in a container.** Loopback is the container's own, so a program inside
 it reaches the gateway; a request the lab sees arrive from the container network's gateway
-address is refused (`docs/docker.md`; not tried in a container). In container mode the
+address is refused (`docs/docker.md`; not tried in a container). In a container
+(`MODELLAB_CONTAINER=1`, which compose.yaml sets in the default and the network mode) the
 refusal's hint says so, since the person reading it is on the Docker host; the reset's hint
 names the command that deletes lab data from inside the container (`delete_lab_data.py`),
 which Settings shows as a command to copy.

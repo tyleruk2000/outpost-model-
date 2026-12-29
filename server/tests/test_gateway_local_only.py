@@ -297,3 +297,20 @@ def test_in_the_default_mode_and_a_container_only_this_computer_resets(tmp_path,
         reply = docker_host.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA", "token": "x"})
         assert reply.status_code == 403 and reply.json()["error"]["hint"] == local_only.RESET_CONTAINER_HINT
     assert "not tried in a container" in local_only.RESET_CONTAINER_HINT and "Nothing was deleted" in local_only.RESET_CONTAINER_HINT
+
+
+def test_in_network_mode_in_a_container_the_refusals_still_say_what_the_docker_host_meets(network, monkeypatch):
+    """compose.yaml sets MODELLAB_CONTAINER=1 in both modes, so the lab knows it is in a container in
+    network mode too: the plain hint ("from the computer the lab runs on, at 127.0.0.1") would send a
+    person on the Docker host to an address that is refused there as well."""
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    app = create_app(network)
+    with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
+        assert local.get("/api/settings/reset-preview").status_code == 200
+    token = (network / "access-token").read_text().strip()
+    remote = TestClient(app, base_url="http://lab.test", client=("172.17.0.1", 32001))
+    auth = {"Authorization": f"Bearer {token}"}
+    reset = remote.get("/api/settings/reset-preview", headers=auth)
+    assert reset.status_code == 403 and reset.json()["error"]["hint"] == local_only.RESET_CONTAINER_HINT
+    gateway = remote.get("/api/gateway", headers=auth)
+    assert gateway.status_code == 403 and gateway.json()["error"]["hint"] == local_only.CONTAINER_HINT
