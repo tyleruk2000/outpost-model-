@@ -73,6 +73,40 @@ def test_continue_refused_for_memory_is_the_labs_refusal_with_the_measured_figur
         'hint':'Saved states up to step 1 are kept. Close other apps, then Continue.'}}
 
 
+def test_continue_refused_for_disk_space_says_free_some_space_not_the_dedicated_flow(lab):
+    # The parent's free-space check before a segment (Gpt2Training._segment) raises the lab's
+    # own gpt2_unavailable refusal with a bounded gpt2_reason; on Continue it is reached while
+    # the request is answered. Its words must be the run's own disk words, as for memory,
+    # not "Use the dedicated local GPT-2 flow".
+    from test_gpt2_training import config
+    from modellab.fine_tuning.gpt2_training import _note_progress, unavailable
+    run=lab.app.state.worker.store.create('gpt2_lora',config(),run_id='a'*12)
+    GIB=1024**3
+    def refuse(*args):
+        error=unavailable('There is not enough free space for the checked segment.')
+        error.gpt2_reason={'cause':'storage','measure':'disk_free','limit_bytes':6*GIB,'observed_bytes':5*GIB}
+        _note_progress(error,1,False)
+        raise error
+    lab.app.state.gpt2_runs=SimpleNamespace(continue_run=refuse)
+    response=lab.client.post(f'/api/runs/{run.id}/continue',json=dict(expected_revision=run.config['gpt2_product']['identity']['lineage_revision'],operation_id=str(uuid4())))
+    assert response.status_code==409
+    assert response.headers['cache-control']=='no-store'
+    assert response.json()=={'error':{'code':'gpt2_storage_stopped',
+        'message':'Not started: this needs 6 GiB of free disk space and 5 GiB is free now.',
+        'hint':'Saved states up to step 1 are kept. Free some space, then Continue.'}}
+
+
+def test_a_lab_refusal_without_a_limit_reason_keeps_its_own_words(lab):
+    from test_gpt2_training import config
+    from modellab.fine_tuning.gpt2_training import unavailable
+    run=lab.app.state.worker.store.create('gpt2_lora',config(),run_id='a'*12)
+    def refuse(*args):raise unavailable('Lineage changed.')
+    lab.app.state.gpt2_runs=SimpleNamespace(continue_run=refuse)
+    response=lab.client.post(f'/api/runs/{run.id}/continue',json=dict(expected_revision=run.config['gpt2_product']['identity']['lineage_revision'],operation_id=str(uuid4())))
+    assert response.status_code==409
+    assert response.json()=={'error':{'code':'gpt2_unavailable','message':'Lineage changed.','hint':'Use the dedicated local GPT-2 flow.'}}
+
+
 def test_continue_failure_with_an_unexpected_reason_stays_the_general_500(lab):
     from test_gpt2_training import config
     from modellab.fine_tuning.gpt2_training import _note_progress
