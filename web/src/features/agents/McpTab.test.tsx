@@ -88,7 +88,8 @@ it("opens with GET requests only, nothing sent to Ollama, every empty state and 
     "The records(practice or this lab’s)", "MCP servertools/list, tools/call", "The lab’s interpreterruns the program",
     "Request to the modeltyped interface in it", "The modelwrites one program"]);
   expect(screen.getByText(/the tool result goes into the next request\.$/)).toBeVisible();
-  expect(screen.getByText(/only what it printed goes back\.$/)).toBeVisible();
+  expect(screen.getByText("Then from the model back to the lab’s interpreter: it runs the program the model wrote, each tool call the program "
+    + "makes goes through the host to the MCP server, and only what the program printed goes into the next request.")).toBeVisible();
   expect(document.querySelector(".mcp-diagram")).toBeNull();
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s code does, not measured data/)).toBeVisible();

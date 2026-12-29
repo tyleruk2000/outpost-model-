@@ -33,7 +33,8 @@ export function McpDiagram() {
       <Row id="mcp-way-loop" boxes={LOOP} label="Tool calls: one round per request for tools"
         back="Then from the model back to the MCP client and host: the tool result goes into the next request." />
       <Row id="mcp-way-code" boxes={CODE} label="Code mode: one program makes the calls"
-        back="Then from the model back to the lab’s interpreter: the program’s calls; only what it printed goes back." />
+        back={"Then from the model back to the lab’s interpreter: it runs the program the model wrote, each tool call the program makes "
+          + "goes through the host to the MCP server, and only what the program printed goes into the next request."} />
     </div>
     <TableScroll label="The two ways, step by step">
       <table className="data-table teaching-table ag-table">
