@@ -18,7 +18,9 @@ def test_waiting_for_a_slow_reader_is_the_largest_phase(ctx_factory, monkeypatch
     original = ctx.train_ids.read
 
     def slow_read(start, stop):
-        time.sleep(.016)
+        # Long enough that a loaded machine's pauses elsewhere in the step stay smaller: at 16 ms GitHub's runner
+        # once spent longer in the untimed remainder than in three reads (run 52522191796).
+        time.sleep(.08)
         return original(start, stop)
 
     monkeypatch.setattr(ctx.train_ids, "read", slow_read)

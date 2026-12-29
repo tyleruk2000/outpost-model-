@@ -1236,7 +1236,8 @@ describe("the reading mode in the address", () => {
     expect(modeOf(router)).toBe("explore");
     const second = setup(`${route}&step=3&mode=sideways`, [run()]);
     await waitFor(() => expect(modeOf(second.router)).toBeNull());
-    expect(screen.getAllByRole("button", { name: "Learn", pressed: true }).at(-1)).toBeVisible();
+    // The address settles before the second screen has drawn its mode buttons.
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Learn", pressed: true }).at(-1)).toBeVisible());
   });
 
   it("opens a view in Inspect, as before, whatever mode the stages were read in", async () => {
