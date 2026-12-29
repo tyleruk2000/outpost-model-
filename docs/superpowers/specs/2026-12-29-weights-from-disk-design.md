@@ -832,3 +832,93 @@ Changed, each marked "design review" where it stands:
     `docs/environment-variables.md`.
 12. Decision 6 lists the real `GPTKind.load` callers (more than Explore and Chat); the locks and
     the phase 1 callers traced; the in-place weight writers audited.
+
+## As built, phase 2 (29 December 2026, unreviewed)
+
+Built in two groups of commits: 2a, the reader's `map_if` and `on_map_failed` keywords
+(`training/loop.py`) and `kinds/mapped_weights.py` (eligibility, `internal_disk`, the probe,
+`Decider`) with no caller; 2b, `GPTKind.load`, `Backing` and `GPTAdapter.check_backing`, the
+direct-read checks, `weights_backing` in `describe()` (`ArchInfo.weights_backing`,
+`kinds/base.py` `WeightsBacking`), the environment variable and the widened glossary entry
+Memory mapping. No page shows `weights_backing` yet (phase 4); Chat and Explore show the
+`checkpoint_changed` error as they show any other.
+
+**Eligibility table, as built.** The design's rows, in its order, plus two reasons for a
+mapping given up after the read:
+
+| Condition | Reason shown (exact words) |
+| --- | --- |
+| the mapped `torch.load` raised `RuntimeError` or `ValueError` that is not a memory error | "The mapped read failed (<error type>); the weights were copied into memory." |
+| `_adopt` could not use the mapped tensors as they are | "The saved weights could not be used in place; they were copied into memory." |
+| PyTorch's mapping option was no longer private when checked again after the read | the `mmap_option` row's words |
+
+In each of these three the weights are copied from the mapping into a model of its own and
+the file's version is checked once more before the kept descriptor is closed.
+
+**Where the in-use check is made.** `Backing.check` (an `fstat` of the kept descriptor) runs:
+
+- before and after every module call of a mapped model (`Backing.watch`: a forward pre-hook
+  and a forward hook on each of `model.modules()`), so `forward`, `forward_logits_batch`,
+  `mlp_activations` and `mlp_activations_batch`, `generate` (each step's forward pass) and
+  Explore's switched-off runs are covered by the module calls;
+- at the end of `GPTKind.load` (everything read during the load);
+- in the `GPTAdapter` methods that read weights without a module call, after the read:
+  `components` (`attn.proj.weight` and `.bias`, `ln_f.weight` and `.bias`, `head.weight`),
+  `neuron_readout`, `embedding_table` and `unembed` (`GPT.unembed` is a method; its module
+  calls are hooked as well). For a mapped model these methods return copies of the weights
+  (`GPTAdapter._own`), so the numbers checked are the numbers returned; a model in memory
+  returns the weights themselves, as before;
+- at each direct use of `adapter.model` by a caller of `GPTKind.load` (found with
+  `grep -rn "adapter\.model\b" server/modellab`; the other lines that grep finds,
+  `inspect/training_lesson.py`, `classic/service.py`, `classic/scoring.py`,
+  `ngram/evaluation.py`, `edge/bench.py`, `inference/jobs.py`, `inference/routes.py` and
+  `model_tree/build.py`, read models from `load_verified_gpt`, which are never mapped):
+
+| Line | What it reads | Check |
+| --- | --- | --- |
+| `lab.py` `Lab.load` | hands the model to the person's code as `Loaded.model` | before returning |
+| `inspect/trace.py` `trace` | modules, and weights directly (the Walkthrough) | after the whole trace, before returning |
+| `inspect/neuron_lesson.py` `calculate` | `fc.weight[neuron]`, `fc.bias[neuron]`, every parameter (`isfinite`) | after the result is built from them, before returning |
+| `chat/routes.py` `work` | `adapter.model.config` only (no weights) | before returning the estimate |
+| `snippets/routes.py` `fill` | `adapter.model.config` only (no weights) | after reading it |
+
+A check that sees a change closes the kept descriptor at once, refuses every later check of
+that model, raises `LabError("checkpoint_changed", "The saved step changed while the lab was
+using it.", "Open it again.", status=409)` and calls `registry.forget_adapters(run_id)`.
+
+**Deviations, and why.**
+
+- The kept descriptor is closed by a `weakref.finalize` on the *model*, not the adapter: a
+  streamed reply holds the model through its generator, and the mapping lives as long as the
+  model's tensors.
+- A copy of a mapped model (`copy.deepcopy(loaded.model)`, a pickle) is made without the
+  check hooks (`_CheckHooks.__reduce_ex__`): it holds weights of its own, and the lessons'
+  own hooks (`interventions/hooks.py` `_require_disposable`) refuse a model that already
+  carries hooks, which broke the snippet that patches a deep copy until this was done.
+- The probe's files are 256 pages of `mmap.PAGESIZE` (4 MiB on Apple silicon, whose pages are
+  16 KiB), not 1 MiB, so that page 10 and page 200 are distinct memory pages. Each probe uses
+  a folder of its own under `<data>/memory-and-disk/probe/` and removes it, and the two
+  folders above it when empty; the sweep removes only folders older than 10 minutes (a lab in
+  another process may be probing the same data folder) and runs at the start of each probe,
+  not at server start. The child runs as `python -I -B -c` (`-I` includes `-P`).
+- The probe's time limit stays 10 s: ten probes in a row took 0.05 to 0.41 s on the owner's
+  Mac (load average 8.4).
+- An archived step on the data folder's own disk passes the disk rule (it is decided by
+  `st_dev`); the test of the archive puts it on a disposable disk image (`needs_hdiutil`).
+- An archive move removed a run's local steps without forgetting its adapters; it now does
+  (`storage.py` `_forget_loaded`), so a mapped adapter does not keep the removed file's disk
+  space in use.
+- `MODELLAB_MAPPED_WEIGHTS=0` for a test run also skips every mapping test
+  (`prerequisites.needs_mapped_weights`), to show the rest of the suite does not depend on
+  them.
+
+**What is guaranteed, measured and assumed.** Guaranteed by the code: a result computed from
+a mapped model's weights through the adapter, its module calls or the five lines above leaves
+only after a check of the file's version that followed the read. Measured on this Mac (the
+probe, each server start): writes and a truncation do not reach a private mapping, and a hole
+punch does and changes the version (in the tests: a punch makes the next forward pass, the
+next streamed token and each direct read refuse). Assumed: every other change that reaches a
+private mapping also changes the size, the modification time or the change time. Not
+covered: the person's own code reading `loaded.model`'s tensors directly (not through a
+module call) after `Lab.load` returned; a read error in the step file's own blocks stops the
+server (`SIGBUS`), as the same error in PyTorch's own library does today.

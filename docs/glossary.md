@@ -1260,7 +1260,7 @@ A data-design pattern separating retained source records, validated records and 
 
 ### Memory mapping
 
-Reading a file through a range of virtual memory addresses. The lab can use a read-only mapping for large token shards so the loader can request windows of token IDs without first reading the entire split into an array.
+Reading a file through a range of virtual memory addresses. The lab can use a read-only mapping for large token shards so the loader can request windows of token IDs without first reading the entire split into an array. On a Mac's CPU, Explore and Chat can also read a saved GPT's weights through a private mapping of its step file, where the lab's checks allow it; the model then checks before and after each use that the file has not changed, and refuses the result if it has (`server/modellab/kinds/mapped_weights.py`).
 
 ### Merge
 
