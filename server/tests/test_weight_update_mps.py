@@ -7,19 +7,26 @@ with `needs_mps`'s reason elsewhere (GitHub's Linux runner).
 """
 
 import math
+from pathlib import Path
 
 import pytest
 import torch
 
 from prerequisites import needs_mps
 
+from modellab.errors import LabError
 from modellab.training.weight_updates import (
     MPS_GROUP_VALUES,
+    MPS_HEAP_BYTES,
     MPS_RELATIVE_BOUND,
     MPS_SEGMENT_VALUES,
+    MPS_SMALL_HEAP_BYTES,
+    UPDATE_BUFFER_LIMIT,
     _group_norm_fp32,
     _plan_pieces,
     mps_error_bound,
+    weight_update_budget,
+    weight_update_bytes,
 )
 
 
@@ -156,3 +163,59 @@ def test_mps_arithmetic_is_as_the_bound_assumes():
     partials = torch.sum(groups.view(-1, MPS_GROUP_VALUES), dim=1).cpu()
     assert int(partials.isnan().sum()) == 1
     assert math.isnan(math.fsum(partials.tolist()))
+
+
+@pytest.mark.parametrize("values, groups", [(1, 1), (1024, 1), (1025, 2), (2**21, 2048), (2**21 + 1, 2049)])
+def test_budget_on_mps_counts_padding_partials_host_and_heaps(values, groups):
+    segments = -(-groups * 1024 // 2**21)
+    expected = {
+        "before_copy_bytes": 4 * 1024 * groups, "scratch_bytes": 4 * groups,
+        "host_scratch_bytes": 36 * groups, "allocator_allowance_bytes": segments * 32 * 2**20 + 8 * 2**20}
+    assert weight_update_budget(values, "mps") == expected
+    assert weight_update_bytes(values, "mps") == expected
+
+
+def test_mps_budget_admits_the_64_mib_edge_and_refuses_one_group_more():
+    largest = 16_368 * MPS_GROUP_VALUES
+    admitted = weight_update_budget(largest, "mps")
+    assert admitted["before_copy_bytes"] + admitted["scratch_bytes"] <= UPDATE_BUFFER_LIMIT
+    for refused in (largest + 1, largest + MPS_GROUP_VALUES):
+        with pytest.raises(LabError) as raised:
+            weight_update_budget(refused, "mps")
+        assert raised.value.code == "weight_update_budget" and "64 MiB" in str(raised.value)
+    # The estimate's figures never refuse: they describe what admission would refuse.
+    assert weight_update_bytes(largest + 1, "mps")["before_copy_bytes"] == 4 * 1024 * 16_369
+
+
+@pytest.mark.parametrize("device", ["cuda", "cuda:0", "xpu", "meta"])
+def test_cuda_and_unknown_devices_are_refused_with_the_stated_words(device):
+    with pytest.raises(LabError) as raised:
+        weight_update_budget(1000, device)
+    error = raised.value
+    assert error.code == "weight_update_device" and error.status == 422
+    assert str(error).startswith("Measuring weight updates has been checked on the CPU and on Apple's "
+                                 "graphics processor (MPS) only.")
+    assert ("It has not been checked on an NVIDIA graphics processor (CUDA)." in str(error)) == device.startswith("cuda")
+    assert error.hint == "Choose cpu or mps, or switch off Measure weight updates."
+    # Estimates describe the CPU's arrays for a device admission refuses.
+    assert weight_update_bytes(1000, device) == weight_update_budget(1000, "cpu")
+
+
+def test_cpu_budget_is_unchanged():
+    assert weight_update_budget(104_192, "cpu") == {"before_copy_bytes": 416_768, "scratch_bytes": 65_536}
+    assert weight_update_bytes(104_192, "cpu") == {"before_copy_bytes": 416_768, "scratch_bytes": 65_536}
+
+
+def test_the_allocator_constants_the_allowance_relies_on():
+    """The allowance (one 32 MiB heap per segment, one 8 MiB heap for the partials) is read
+    from PyTorch's MPS allocator; this fails if a new PyTorch changes the constants."""
+    header = Path(torch.__file__).parent / "include" / "ATen" / "mps" / "MPSAllocator.h"
+    if not header.is_file():
+        pytest.skip(f"needs PyTorch's MPS allocator header, which this build does not ship ({header})")
+    text = header.read_text()
+    for constant in ("kMaxSmallAlloc = MB(1)", "kMinLargeAlloc = MB(10)", "kSmallHeap = MB(8)", "kLargeHeap = MB(32)"):
+        assert constant in text, constant
+    assert MPS_HEAP_BYTES == 32 * 2**20 and MPS_SMALL_HEAP_BYTES == 8 * 2**20
+    # Each segment is a "large" allocation below kMinLargeAlloc; the partials at the cap a "small" one.
+    assert 2**20 < MPS_SEGMENT_VALUES * 4 < 10 * 2**20
+    assert 4 * (UPDATE_BUFFER_LIMIT // (4 * MPS_GROUP_VALUES)) <= 2**20

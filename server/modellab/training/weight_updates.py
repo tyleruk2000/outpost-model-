@@ -80,16 +80,35 @@ def _group_norm_fp32(arrays: list[torch.Tensor], segments: list[torch.Tensor], p
     return math.sqrt(total) if math.isfinite(total) else None
 
 
+def weight_update_bytes(parameters: int, device: str) -> dict[str, int]:
+    """The measurement's added bytes for an estimate; never refuses. On MPS: the padded
+    before buffer and the group sums on the device, the group sums copied to the CPU with
+    their Python list (36 bytes a group, transient), and an allowance of one 32 MiB heap
+    per segment and one 8 MiB heap for the group sums. Any other device: the CPU's arrays."""
+    if device != "mps":
+        return {"before_copy_bytes": FLOAT32_BYTES * parameters, "scratch_bytes": SCRATCH_BYTES}
+    groups = -(-parameters // MPS_GROUP_VALUES)
+    segments = -(-groups * MPS_GROUP_VALUES // MPS_SEGMENT_VALUES)
+    return {"before_copy_bytes": FLOAT32_BYTES * MPS_GROUP_VALUES * groups,
+            "scratch_bytes": FLOAT32_BYTES * groups,
+            "host_scratch_bytes": (FLOAT32_BYTES + 32) * groups,
+            "allocator_allowance_bytes": segments * MPS_HEAP_BYTES + MPS_SMALL_HEAP_BYTES}
+
+
 def weight_update_budget(parameters: int, device: str) -> dict[str, int]:
-    """Return the two added tensor payloads, or refuse an unsupported measurement."""
-    if device != "cpu":
-        raise LabError("weight_update_device", "Measuring weight updates currently needs the CPU.",
-                       "Choose CPU or switch off Measure weight updates.", status=422)
-    copy_bytes = FLOAT32_BYTES * parameters
-    if copy_bytes + SCRATCH_BYTES > UPDATE_BUFFER_LIMIT:
+    """Return the measurement's added bytes, or refuse an unsupported measurement: a
+    device other than the CPU and MPS, or more than 64 MiB of arrays on the device."""
+    if device not in ("cpu", "mps"):
+        message = "Measuring weight updates has been checked on the CPU and on Apple's graphics processor (MPS) only."
+        if device.startswith("cuda"):
+            message += " It has not been checked on an NVIDIA graphics processor (CUDA)."
+        raise LabError("weight_update_device", message,
+                       "Choose cpu or mps, or switch off Measure weight updates.", status=422)
+    budget = weight_update_bytes(parameters, device)
+    if budget["before_copy_bytes"] + budget["scratch_bytes"] > UPDATE_BUFFER_LIMIT:
         raise LabError("weight_update_budget", "Measuring this model's weight updates needs more than 64 MiB of extra arrays.",
                        "Choose a smaller model or switch off Measure weight updates.", status=422)
-    return {"before_copy_bytes": copy_bytes, "scratch_bytes": SCRATCH_BYTES}
+    return budget
 
 
 class WeightUpdateMeasurement:

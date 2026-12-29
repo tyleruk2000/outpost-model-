@@ -71,13 +71,15 @@ def test_estimate_accounts_for_retained_cpu_weights_and_bounded_scratch(lab):
 
 def test_budget_is_checked_at_estimate_and_admission_when_auto_selects_an_accelerator(lab, monkeypatch):
     inputs = fitted_inputs(lab)
-    monkeypatch.setattr(worker, "pick_device", lambda *_: "mps")
+    # MPS is admitted since lab-7va; CUDA, which has not been checked, is refused by name.
+    monkeypatch.setattr(worker, "pick_device", lambda *_: "cuda")
     config = {**TINY_RUN_CONFIG, **inputs, "device": "auto", "n_embd": 384, "measure_weight_updates": True}
     estimate = lab.client.post("/api/kinds/gpt/estimate", json={"config": config})
     launch = lab.client.post("/api/runs", json={"kind": "gpt", "config": config})
     for reply in (estimate, launch):
         assert reply.status_code == 422, reply.json()
         assert reply.json()["error"]["code"] == "weight_update_device"
+        assert "It has not been checked on an NVIDIA graphics processor (CUDA)." in reply.json()["error"]["message"]
     assert lab.client.get("/api/runs").json() == []
 
 
