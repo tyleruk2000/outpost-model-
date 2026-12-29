@@ -21,7 +21,7 @@ interface DevelopmentSeed { seed: number; dev_held: number; dev_free: number; de
 /** The dated amendment to the development cases after the one read (`server/modellab/narrow/amendment.json`). */
 export interface Amendment {
   on: string;
-  development_cases: { before: number; after: number; removed: string[] };
+  development_cases: { before: number; after: number; removed: string[]; inside: { "authored slips": number; "nonsense strings": number } };
   choice: { chosen: string; unchanged: boolean; median_after: Record<string, number>; at_most_after: Record<string, number> };
   pass_rule_development: { unchanged: boolean; rule: number; margins: Record<string, number[]> };
 }
@@ -81,10 +81,13 @@ const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long
 
 /** The amendment of 29 December 2026 in one sentence, from its record: said once on the page. */
 export function amendmentWords(amendment: Amendment): string {
-  const { before, after } = amendment.development_cases;
+  const { before, after, inside } = amendment.development_cases;
   const removed = before - after;
   const same = amendment.choice.unchanged && amendment.pass_rule_development.unchanged;
-  return `On ${longDate.format(new Date(amendment.on))}, after the read, ${removed} development slips were found to be the same strings as ${removed} words inside held-out queries and were removed, leaving ${formatCount(after)}; ${same ? "no result changed direction" : "a result changed: see How the setting was chosen"}.`;
+  const authoredSlips = inside["authored slips"];
+  const nonsense = inside["nonsense strings"];
+  const where = [authoredSlips ? `${authoredSlips} authored ${authoredSlips === 1 ? "slip" : "slips"}` : "", nonsense ? `a word of ${nonsense} nonsense ${nonsense === 1 ? "string" : "strings"}` : ""].filter(Boolean).join(" and ");
+  return `On ${longDate.format(new Date(amendment.on))}, after the read, ${removed} development slips were found to be the same strings as words in queries the test scored (${where}) and were removed, leaving ${formatCount(after)}; ${same ? "no result changed direction" : "a result changed: see How the setting was chosen"}.`;
 }
 
 /** What the amendment changed for the choice of setting and the pass rule's development clause, from its record. */

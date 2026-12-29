@@ -164,9 +164,12 @@ def test_development_completion_and_costs_are_rebuilt_from_the_read():
             f"({medians['tiny-8000-batch-64']})") in text
     # The amendment of 29 December 2026, said once, and the development figures on the cases that remain.
     removed = cases["before"] - cases["after"]
+    inside = cases["inside"]
+    assert sum(inside.values()) == removed
     assert (f"On 29 December 2026, after the read, {removed} development slips were found to be the same strings as "
-            f"{removed} words inside held-out queries, and they were removed, leaving {cases['after']}; no result "
-            "changed direction.") in text
+            f"words in queries the test scored ({inside['authored slips']} authored slips and a word of "
+            f"{inside['nonsense strings']} nonsense string), and they were removed, leaving {cases['after']}; no "
+            "result changed direction.") in text
     assert text.count("no result changed direction") == 1
     dev = read["dev"]["arms"]
     assert {rate["n"] for rate in dev.values()} == {cases["after"]}

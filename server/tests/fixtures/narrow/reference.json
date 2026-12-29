@@ -5,7 +5,7 @@
   "commit": "8141d2c0c88472be869ba1b45e3cbb0f5a3863e0",
   "machine": "The owner's Mac, 12 cores, with other agents' work running",
   "how": "a lab of its own on port 18724 with an empty data folder and MODELLAB_OLLAMA_LOCAL_ONLY=1, driven through its routes: List local models, then each model on every development slip, one after the other",
-  "cases": "The 444 development slips of the built-in sample, made by code, were sent; the 2 whose string is also an authored slip's (made from a development word, not a test word) were then taken out of this record with their replies unread, and the code now leaves them out before any call: 442 kept",
+  "cases": "The 444 development slips of the built-in sample, made by code, were sent; the 2 whose string is also an authored slip's (made from a development word, not a test word) were then taken out of this record with their replies unread, and on 29 December 2026, after the measurement, the 1 whose string is a word of one of the 30 nonsense strings the read scores (dev-361) was taken out too with its replies unread (server/modellab/narrow/amendment.json). The code now leaves all 3 out where the development cases are made: 441 kept",
   "wall_seconds": {
    "qwen3:0.6b": 36.4,
    "qwen3:1.7b": 71.5
@@ -64,7 +64,7 @@
    "error": null,
    "started": "2026-12-29T05:18:32.095+00:00",
    "ended": "2026-12-29T05:19:06.606+00:00",
-   "of": 442,
+   "of": 441,
    "settings": {
     "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
     "temperature": 0,
@@ -72,7 +72,7 @@
     "num_predict": 24,
     "think": false,
     "format": "JSON, one field: word",
-    "cases": 442,
+    "cases": 441,
     "warm_up": 5,
     "given_word_list": false
    },
@@ -5172,20 +5172,6 @@
      "eval_count": 7
     },
     {
-     "id": "dev-361",
-     "slip": "tey",
-     "word": "they",
-     "kind": "drop",
-     "said": "another word",
-     "said_text": "{\"word\": \"tey\"}",
-     "offer": "tey",
-     "readable": true,
-     "wall_ms": 65.7,
-     "ollama_ms": 60.157,
-     "load_ms": 0.459,
-     "eval_count": 8
-    },
-    {
      "id": "dev-362",
      "slip": "tthey",
      "word": "they",
@@ -6341,7 +6327,7 @@
    "error": null,
    "started": "2026-12-29T05:19:08.533+00:00",
    "ended": "2026-12-29T05:20:19.724+00:00",
-   "of": 442,
+   "of": 441,
    "settings": {
     "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
     "temperature": 0,
@@ -6349,7 +6335,7 @@
     "num_predict": 24,
     "think": false,
     "format": "JSON, one field: word",
-    "cases": 442,
+    "cases": 441,
     "warm_up": 5,
     "given_word_list": false
    },
@@ -11446,20 +11432,6 @@
      "wall_ms": 165.3,
      "ollama_ms": 156.275,
      "load_ms": 2.698,
-     "eval_count": 8
-    },
-    {
-     "id": "dev-361",
-     "slip": "tey",
-     "word": "they",
-     "kind": "drop",
-     "said": "another word",
-     "said_text": "{\"word\": \"tey\"}",
-     "offer": "tey",
-     "readable": true,
-     "wall_ms": 103.1,
-     "ollama_ms": 94.774,
-     "load_ms": 1.057,
      "eval_count": 8
     },
     {

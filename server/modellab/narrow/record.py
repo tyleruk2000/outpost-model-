@@ -10,10 +10,10 @@ and each item's offers by every arm, which only the tests read) and `test_reads.
 read, as the run kept it), and `reduce` makes the page's `narrowRecorded.json` from it
 (counts only: no test item's text or outcome).
 
-**The amendment of 29 December 2026** (`amendment.json`): after the read, 2 development slips
-were found to be the same strings as 2 authored slips, and `examples.development_cases` now
-leaves such slips out. `final.json` is kept as it was made, on all 444 development cases;
-`reduce` gives the page the development figures on the 442 that remain, worked out from the
+**The amendment of 29 December 2026** (`amendment.json`): after the read, 3 development slips
+were found to be the same strings as words of queries the read scored (2 authored slips and a
+word of a nonsense string), and `examples.development_cases` now leaves such slips out. `final.json` is kept as it was made, on all 444 development cases;
+`reduce` gives the page the development figures on the 441 that remain, worked out from the
 offer each arm made on each development case, which `final.json` records (`on_development`),
 so no model is run again and the authored test is not read. The curves at each check, the
 candidates' development record and the times per answer were counted on all 444 and are

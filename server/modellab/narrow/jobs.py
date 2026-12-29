@@ -131,15 +131,16 @@ class NarrowLab:
 
     def reference_cases(self) -> list:
         """The development cases the prompted reference arm may be sent: the development cases themselves, which
-        hold no authored slip's string (`examples.development_cases` leaves those out where the cases are made), so
-        no authored slip reaches Ollama."""
+        hold no word of any query the read scores (`examples.development_cases` leaves those out where the cases
+        are made), so no authored slip reaches Ollama."""
         return self.cases()
 
     def protected(self) -> list[str]:
-        """The slips the known-words split keeps out: every authored slip and every development slip. The 2 slips
-        taken out of the development cases on 29 December 2026 are authored slips' strings, so they are still kept
-        out of training and the lines are the ones the models were trained on (`amendment.json`)."""
-        return [*authored.protected_slips(), *(case.slip for case in self.cases())]
+        """The slips the known-words split keeps out: every authored slip and every development slip made, the 3
+        taken out of the development cases on 29 December 2026 included, so the lines are the ones the models were
+        trained on (`amendment.json`)."""
+        made = examples.development_cases(self.listed(), self.split(), withheld=())
+        return [*authored.protected_slips(), *(case.slip for case in made)]
 
     def lines(self, split_name: str) -> examples.Lines:
         name = f"lines-{split_name}"
