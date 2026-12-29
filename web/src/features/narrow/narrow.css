@@ -12,7 +12,7 @@
 
 .nm-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); min-inline-size: 0; }
 .nm label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
-.nm label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
+.nm label :is(select, input:not([type="checkbox"], [type="radio"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
 .nm label textarea { font-family: var(--font-mono); font-size: var(--text-sm); }
 .nm-wide { grid-column: 1 / -1; }
 .nm label.nm-check { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-1); font-size: var(--text-md); font-weight: var(--weight-regular); min-block-size: var(--target-min); }

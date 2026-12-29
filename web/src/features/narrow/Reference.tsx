@@ -15,13 +15,14 @@ import { useState } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount, formatDate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { PassRate } from "../../components/PassRate";
 import { pairedWords } from "../../components/passRateWords";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { connectReference, narrowKey, type RefConditions, type RefMeasurement, type RefSettings, type RefSummary, referenceQuery, startReference, stopReference } from "./narrowApi";
 import referenceJson from "./narrowReference.json";
 import { loadWords, RecordError, Refusal, Status, useFocusOn } from "./parts";
-import { Rated } from "./Result";
+import { sent } from "./narrowWords";
 
 interface RecordedModel { summary: RefSummary; settings: RefSettings; conditions: RefConditions; state: string;
   first_rows: { slip: string; word: string; kind: string; offer: string | null; said: string; rule: string | null }[] }
@@ -34,6 +35,7 @@ interface RecordedReference {
 export const REFERENCE = referenceJson as unknown as RecordedReference;
 
 export const NOT_COMPARABLE = "Measured on the development slips only, never on the authored test. These figures are not comparable with the one read in “What was measured”, and they are not part of the pass rule.";
+const curly = (text: string) => text.replace(/'/g, "’");
 const ms = (value: number) => `${value.toLocaleString("en-GB", { maximumFractionDigits: value < 10 ? 1 : 0 })} ms`;
 
 function Against({ model, summary }: { model: string; summary: RefSummary }) {
@@ -42,19 +44,21 @@ function Against({ model, summary }: { model: string; summary: RefSummary }) {
 
 /** Each model's figures on the same development slips, beside the rule's. */
 export function ReferenceTable({ entries, caption, wait }: { entries: { model: string; summary: RefSummary }[]; caption: string; wait: number }) {
-  return <TableScroll label={caption}>
+  return <><TableScroll label={caption}>
     <table className="data-table teaching-table">
       <caption>{caption}</caption>
       <thead><tr><th scope="col">Model</th><th scope="col">Right</th><th scope="col">The rule, same slips</th><th scope="col">Another word</th><th scope="col">Nothing or unreadable</th>
         <th scope="col">Not an offerable word</th><th scope="col">Median time</th><th scope="col">Within {wait} ms</th></tr></thead>
       <tbody>{entries.map(({ model, summary }) => <tr key={model}><th scope="row">{model}</th>
-        <td><Rated rate={summary.rate} of="slip" /></td><td><Rated rate={summary.rule} of="slip" /></td>
+        <td><PassRate right={summary.rate.k} total={summary.rate.n} unit="cases" of="slip" interval={sent(summary.rate)} brief /></td>
+        <td><PassRate right={summary.rule.k} total={summary.rule.n} unit="cases" of="slip" interval={sent(summary.rule)} brief /></td>
         <td className="nm-num">{summary.said["another word"]}</td><td className="nm-num">{summary.said.nothing + summary.said.unreadable}</td>
         <td className="nm-num">{summary.not_offerable}</td>
         <td className="nm-num">{summary.wall_ms ? ms(summary.wall_ms.median) : "none"}</td>
         <td className="nm-num">{summary.within_wait} of {summary.n}</td></tr>)}</tbody>
     </table>
-  </TableScroll>;
+  </TableScroll>
+  <p className="nm-caption">Each range is a 95% Wilson interval, for slips drawn the same way. Times are the lab’s clock, from sending a call to its last byte.</p></>;
 }
 
 function Conditions({ model, summary, settings, conditions }: { model: string; summary: RefSummary; settings: RefSettings; conditions: RefConditions }) {
@@ -71,8 +75,8 @@ function Recorded() {
   const entries = Object.entries(REFERENCE.models);
   return <div className="nm-part">
     <h3>Recorded on {formatDate(REFERENCE.provenance.measured_on)}</h3>
-    <p className="nm-recorded-tag">{REFERENCE.provenance.machine}; {REFERENCE.provenance.how}.</p>
-    <p className="nm-caption">{REFERENCE.provenance.cases}.</p>
+    <p className="nm-recorded-tag">{curly(REFERENCE.provenance.machine)}; {curly(REFERENCE.provenance.how)}.</p>
+    <p className="nm-caption">{curly(REFERENCE.provenance.cases)}.</p>
     <ReferenceTable entries={entries.map(([model, entry]) => ({ model, summary: entry.summary }))} caption="A prompted local model on the development slips, beside the rule (recorded)" wait={140} />
     <ul className="nm-list">{entries.map(([model, entry]) => <Conditions key={model} model={model} {...entry} />)}</ul>
     <details className="nm-details">
@@ -168,6 +172,6 @@ export function ReferenceSection() {
       <p className="nm-caption">SHA-256 {REFERENCE.prompt.sha256}. The typed slip is sent alone as the person’s message. The prompt was written once and not changed after any reply was read, so the development slips were not used to choose it.</p>
     </details>
     <MeasureHere />
-    <p className="nm-caption">Read with the guide’s section on <GlossaryTerm term="Baseline">baselines</GlossaryTerm>: the rule here is the bar, and a model that clears it on these slips has still not been read on the authored test.</p>
+    <p className="nm-caption">The rule is the <GlossaryTerm term="Baseline">baseline</GlossaryTerm> here too: a model that cleared it on these slips would still not have been read on the authored test.</p>
   </div>;
 }

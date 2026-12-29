@@ -126,6 +126,7 @@ test("the reference section from the real build: the recorded measurement, label
   await expect(page.getByRole("table", { name: "A prompted local model on the development slips, beside the rule (recorded)" })).toBeVisible();
   await expect(page.getByText(/^Measured on the development slips only, never on the authored test\./)).toBeVisible();
   await fits(page, "the reference arm");
+  await flowFits(page, "the reference arm");
   expect(posts).toEqual([]);
 });
 
@@ -166,5 +167,6 @@ test("against a lab of its own with the scripted stand-in for Ollama: list the m
   expect(chats.length).toBe(442 + 5);
   expect(new Set(chats.map(chat => chat.model))).toEqual(new Set(["qwen3:0.6b"]));
   await fits(page, "a reference measurement made here");
+  await flowFits(page, "a reference measurement made here");
   expect(elsewhere).toEqual([]);
 });
