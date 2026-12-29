@@ -512,9 +512,31 @@ def test_deleting_the_run_during_a_build_ends_it_as_gone(lab, ctx_factory, monke
 
 
 def test_a_run_deleted_as_the_index_is_written_is_gone_not_a_failure(lab, ctx_factory, monkeypatch):
+    # About the save noticing the deletion: a model read from its step file would refuse
+    # at its next module call instead (the next test), so it is read into memory here.
+    monkeypatch.setenv("MODELLAB_MAPPED_WEIGHTS", "0")
     run = train_by_hand(lab, ctx_factory)
     events = record_events(lab.app.state.bus)
     monkeypatch.setattr(neurons, "_step_exists", lambda store, job: True)  # noticed only by the save
+    release = held_build(lab, monkeypatch, run.id)
+    ok(delete_item(lab.client, "run", run.id))
+    release.set()
+    assert failure_of(events)["code"] == "checkpoint_not_found"
+
+
+def test_a_mapped_model_whose_run_is_deleted_mid_scan_ends_the_build_as_gone(lab, ctx_factory, monkeypatch):
+    """A model read from its step file refuses at its next module call once the file is
+    deleted (its change time changed); the build says the step is gone, not that it
+    failed. The scan's own between-batch look is turned off so the model's check is
+    what sees it (in memory, as on Linux, the save sees it instead)."""
+    run = train_by_hand(lab, ctx_factory)
+    events = record_events(lab.app.state.bus)
+    real_scan = neurons.scan
+
+    def scan_without_looking(adapter, windows, *, on_batch, should_stop):
+        return real_scan(adapter, windows, on_batch=on_batch, should_stop=lambda: False)
+
+    monkeypatch.setattr(neurons, "scan", scan_without_looking)
     release = held_build(lab, monkeypatch, run.id)
     ok(delete_item(lab.client, "run", run.id))
     release.set()

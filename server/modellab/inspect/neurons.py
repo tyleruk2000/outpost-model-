@@ -680,6 +680,9 @@ def _run(job: _Build, adapter: ComponentAdapter, bus: Publisher, dataset_id: str
     except BuildStopped:
         stopped = True
     except Exception as caught:
+        if isinstance(caught, LabError) and caught.code == "checkpoint_changed" and not _step_exists(store, job):
+            # A model read from its step file refuses once the file is deleted: it is gone.
+            caught = _gone(job)
         if isinstance(caught, LabError):
             error = _error_info(caught)
         else:
