@@ -83,6 +83,13 @@ it("says once that 3 development slips were removed after the read, and what tha
   expect(text).toContain(`On the development cases it was right on ${dev["counted-new"].k - dev.rule.k} more than the rule.`);
 });
 
+it("labels the recorded read's times as measured on all the development slips, before the amendment took some out", async () => {
+  mount({}, "/narrow?section=costs");
+  const { before, after, removed } = recorded.amendment.development_cases;
+  expect(Object.values(recorded.timing.arms).every(arm => arm.n === before)).toBe(true);
+  expect(await screen.findByText(`Timed on all ${before} development slips of the read, before ${removed.length} were taken out on 29 December 2026 (${after} remain); kept as measured.`)).toBeInTheDocument();
+});
+
 it("says an unknown section is not one", async () => {
   mount({}, "/narrow?section=nowhere");
   expect(await screen.findByText(/This address names no section of the lesson/)).toBeInTheDocument();
