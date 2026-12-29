@@ -493,8 +493,8 @@
  "runs_empty": [],
  "run_started": {
   "v": 1,
-  "id": "nr-20261229-122700441-3dc481",
-  "created": "2026-12-29T12:27:00.441+00:00",
+  "id": "nr-20261229-124128474-216b44",
+  "created": "2026-12-29T12:41:28.475+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -542,13 +542,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 4.15,
+    "load_1m": 4.0,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-29T12:27:00.441+00:00",
+  "started": "2026-12-29T12:41:28.475+00:00",
   "ended": null,
   "progress": {
    "state": "queued",
@@ -558,8 +558,8 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "nr-20261229-122700441-3dc481",
-  "created": "2026-12-29T12:27:00.441+00:00",
+  "id": "nr-20261229-124128474-216b44",
+  "created": "2026-12-29T12:41:28.475+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -630,15 +630,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.15,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.408+00:00",
-    "peak_memory_bytes": 457195520,
+    "finished": "2026-12-29T12:41:29.447+00:00",
+    "peak_memory_bytes": 444825600,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -668,15 +668,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.625+00:00",
-    "peak_memory_bytes": 459882496,
+    "finished": "2026-12-29T12:41:29.664+00:00",
+    "peak_memory_bytes": 449200128,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -706,15 +706,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.844+00:00",
-    "peak_memory_bytes": 463290368,
+    "finished": "2026-12-29T12:41:29.880+00:00",
+    "peak_memory_bytes": 450265088,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -731,28 +731,28 @@
      {
       "step": 20,
       "loss": 3.4771,
-      "seconds": 0.21,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.22,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.078+00:00",
-    "peak_memory_bytes": 465043456,
+    "finished": "2026-12-29T12:41:30.097+00:00",
+    "peak_memory_bytes": 450281472,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -769,28 +769,28 @@
      {
       "step": 20,
       "loss": 3.46381,
-      "seconds": 0.2,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.296+00:00",
-    "peak_memory_bytes": 467730432,
+    "finished": "2026-12-29T12:41:30.309+00:00",
+    "peak_memory_bytes": 452378624,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -807,28 +807,28 @@
      {
       "step": 20,
       "loss": 3.47315,
-      "seconds": 0.2,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.513+00:00",
-    "peak_memory_bytes": 467746816,
+    "finished": "2026-12-29T12:41:30.515+00:00",
+    "peak_memory_bytes": 452542464,
     "weights_bytes": 437327
    }
   },
@@ -836,17 +836,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 4.15,
+    "load_1m": 4.0,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 4.14,
+    "load_1m": 4.0,
     "cores": 12
    }
   },
-  "started": "2026-12-29T12:27:00.441+00:00",
-  "ended": "2026-12-29T12:27:02.756+00:00",
+  "started": "2026-12-29T12:41:28.475+00:00",
+  "ended": "2026-12-29T12:41:30.744+00:00",
   "progress": null,
   "lines_from": "now",
   "dev": {
@@ -1777,8 +1777,8 @@
  },
  "run_scored": {
   "v": 1,
-  "id": "nr-20261229-122700441-3dc481",
-  "created": "2026-12-29T12:27:00.441+00:00",
+  "id": "nr-20261229-124128474-216b44",
+  "created": "2026-12-29T12:41:28.475+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -1849,15 +1849,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.15,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.408+00:00",
-    "peak_memory_bytes": 457195520,
+    "finished": "2026-12-29T12:41:29.447+00:00",
+    "peak_memory_bytes": 444825600,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -1887,15 +1887,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.625+00:00",
-    "peak_memory_bytes": 459882496,
+    "finished": "2026-12-29T12:41:29.664+00:00",
+    "peak_memory_bytes": 449200128,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -1925,15 +1925,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:01.844+00:00",
-    "peak_memory_bytes": 463290368,
+    "finished": "2026-12-29T12:41:29.880+00:00",
+    "peak_memory_bytes": 450265088,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -1950,28 +1950,28 @@
      {
       "step": 20,
       "loss": 3.4771,
-      "seconds": 0.21,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.22,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.078+00:00",
-    "peak_memory_bytes": 465043456,
+    "finished": "2026-12-29T12:41:30.097+00:00",
+    "peak_memory_bytes": 450281472,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -1988,28 +1988,28 @@
      {
       "step": 20,
       "loss": 3.46381,
-      "seconds": 0.2,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.296+00:00",
-    "peak_memory_bytes": 467730432,
+    "finished": "2026-12-29T12:41:30.309+00:00",
+    "peak_memory_bytes": 452378624,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -2026,28 +2026,28 @@
      {
       "step": 20,
       "loss": 3.47315,
-      "seconds": 0.2,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:02.513+00:00",
-    "peak_memory_bytes": 467746816,
+    "finished": "2026-12-29T12:41:30.515+00:00",
+    "peak_memory_bytes": 452542464,
     "weights_bytes": 437327
    }
   },
@@ -2055,17 +2055,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 4.15,
+    "load_1m": 4.0,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 4.14,
+    "load_1m": 4.0,
     "cores": 12
    }
   },
-  "started": "2026-12-29T12:27:00.441+00:00",
-  "ended": "2026-12-29T12:27:02.756+00:00",
+  "started": "2026-12-29T12:41:28.475+00:00",
+  "ended": "2026-12-29T12:41:30.744+00:00",
   "progress": {},
   "lines_from": "now",
   "dev": {
@@ -5025,46 +5025,46 @@
    "timing": {
     "threads": 6,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     },
     "cases": 12,
     "warm_up": 5,
     "arms": {
      "rule": {
-      "median_ms": 1.1478327214717865,
-      "min_ms": 0.5342499352991581,
-      "max_ms": 1.3083750382065773,
+      "median_ms": 1.112812664359808,
+      "min_ms": 0.5096672102808952,
+      "max_ms": 1.1578332632780075,
       "n": 12
      },
      "counted": {
-      "median_ms": 1.1402086820453405,
-      "min_ms": 0.5155405960977077,
-      "max_ms": 1.2315837666392326,
+      "median_ms": 1.1472499463707209,
+      "min_ms": 0.5086674354970455,
+      "max_ms": 1.2801666744053364,
       "n": 12
      },
      "held": {
-      "median_ms": 3.0472290236502886,
-      "min_ms": 2.9037497006356716,
-      "max_ms": 3.2786247320473194,
+      "median_ms": 3.0655208975076675,
+      "min_ms": 2.983666956424713,
+      "max_ms": 3.2110000029206276,
       "n": 12
      },
      "free": {
-      "median_ms": 4.0145209059119225,
-      "min_ms": 1.3152086175978184,
-      "max_ms": 5.8755408972501755,
+      "median_ms": 3.8728953804820776,
+      "min_ms": 1.3981671072542667,
+      "max_ms": 5.916042253375053,
       "n": 12
      }
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 4.0,
      "cores": 12
     }
    }
   },
   "test_reads": [
    {
-    "at": "2026-12-29T12:27:02.800+00:00",
+    "at": "2026-12-29T12:41:30.793+00:00",
     "frozen_sha256": "0bf9de4460195eb5ed5018ac9459a93d45f9df2838fa357adbe6347ed2636f0f",
     "cases": 13
    }
@@ -5185,10 +5185,431 @@
    ]
   }
  },
+ "run_before": {
+  "v": 1,
+  "id": "nr-20261229-124131692-6af531",
+  "created": "2026-12-29T12:41:31.692+00:00",
+  "candidate": "tiny-2000",
+  "steps_changed": true,
+  "settings": {
+   "preset": "tiny",
+   "n_layer": 2,
+   "n_head": 2,
+   "n_embd": 64,
+   "block_size": 64,
+   "batch_size": 32,
+   "learning_rate": 0.003,
+   "warmup_steps": 50,
+   "weight_decay": 0.1,
+   "grad_clip": 1.0,
+   "dropout": 0.0,
+   "steps": 20
+  },
+  "seeds": [
+   0
+  ],
+  "splits": [
+   "new"
+  ],
+  "word_list": {
+   "source": "sample",
+   "sha256": "f902bf8b149b37e290c03454e86869085a4aa9e050e026a5565e4f0de78de43f"
+  },
+  "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
+  "lines": {
+   "new": {
+    "n": 7512,
+    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+   }
+  },
+  "state": "complete",
+  "error": null,
+  "trained": {
+   "new-0": {
+    "seed": 0,
+    "curve": [
+     {
+      "step": 0,
+      "loss": null,
+      "seconds": 0.0,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     },
+     {
+      "step": 20,
+      "loss": 3.48309,
+      "seconds": 0.2,
+      "dev_held": 0,
+      "dev_free": 0,
+      "dev_n": 12
+     }
+    ],
+    "seconds": 0.22,
+    "steps_done": 20,
+    "ended": "complete",
+    "threads": 6,
+    "parameters": 107008,
+    "weight_bytes": 428032,
+    "load_before": {
+     "load_1m": 4.0,
+     "cores": 12
+    },
+    "load_after": {
+     "load_1m": 4.0,
+     "cores": 12
+    },
+    "finished": "2026-12-29T12:41:31.921+00:00",
+    "peak_memory_bytes": 457539584,
+    "weights_bytes": 437327
+   }
+  },
+  "stopped": {},
+  "conditions": {
+   "threads": 6,
+   "load_start": {
+    "load_1m": 4.0,
+    "cores": 12
+   },
+   "others": [],
+   "load_end": {
+    "load_1m": 4.0,
+    "cores": 12
+   }
+  },
+  "started": "2026-12-29T12:41:31.692+00:00",
+  "ended": "2026-12-29T12:41:32.012+00:00",
+  "progress": {},
+  "lines_from": "before",
+  "dev": {
+   "arms": {
+    "rule": {
+     "k": 10,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.8333333333333334,
+     "low": 0.5519691377470266,
+     "high": 0.9530348578161463,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "counted-new": {
+     "k": 11,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.9166666666666666,
+     "low": 0.646120088858883,
+     "high": 0.9851349055950829,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "held-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "free-new-0": {
+     "k": 0,
+     "n": 12,
+     "unit": "cases",
+     "rate": 0.0,
+     "low": 0.0,
+     "high": 0.24249400665524085,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    }
+   },
+   "by_kind": {
+    "rule": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 1,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "counted-new": {
+     "drop": {
+      "k": 2,
+      "n": 2
+     },
+     "double": {
+      "k": 2,
+      "n": 2
+     },
+     "swap": {
+      "k": 2,
+      "n": 2
+     },
+     "near_key": {
+      "k": 2,
+      "n": 2
+     },
+     "first_key": {
+      "k": 2,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 1,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "held-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    },
+    "free-new-0": {
+     "drop": {
+      "k": 0,
+      "n": 2
+     },
+     "double": {
+      "k": 0,
+      "n": 2
+     },
+     "swap": {
+      "k": 0,
+      "n": 2
+     },
+     "near_key": {
+      "k": 0,
+      "n": 2
+     },
+     "first_key": {
+      "k": 0,
+      "n": 2
+     },
+     "any_letter": {
+      "k": 0,
+      "n": 1
+     },
+     "two": {
+      "k": 0,
+      "n": 1
+     }
+    }
+   },
+   "cases": [
+    {
+     "id": "dev-001",
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-002",
+     "slip": "aalong",
+     "word": "along",
+     "kind": "double",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-003",
+     "slip": "aolng",
+     "word": "along",
+     "kind": "swap",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-004",
+     "slip": "apong",
+     "word": "along",
+     "kind": "near_key",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": "eee"
+     }
+    },
+    {
+     "id": "dev-005",
+     "slip": "qlong",
+     "word": "along",
+     "kind": "first_key",
+     "offers": {
+      "rule": "long",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": "eee"
+     }
+    },
+    {
+     "id": "dev-006",
+     "slip": "aloog",
+     "word": "along",
+     "kind": "any_letter",
+     "offers": {
+      "rule": "along",
+      "counted-new": "along",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-007",
+     "slip": "wong",
+     "word": "along",
+     "kind": "two",
+     "offers": {
+      "rule": "long",
+      "counted-new": "long",
+      "held-new-0": null,
+      "free-new-0": "eeeeee"
+     }
+    },
+    {
+     "id": "dev-008",
+     "slip": "alays",
+     "word": "always",
+     "kind": "drop",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-009",
+     "slip": "alwayss",
+     "word": "always",
+     "kind": "double",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "held-new-0": null,
+      "free-new-0": "e"
+     }
+    },
+    {
+     "id": "dev-010",
+     "slip": "awlays",
+     "word": "always",
+     "kind": "swap",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-011",
+     "slip": "alaays",
+     "word": "always",
+     "kind": "near_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "held-new-0": null,
+      "free-new-0": null
+     }
+    },
+    {
+     "id": "dev-012",
+     "slip": "slways",
+     "word": "always",
+     "kind": "first_key",
+     "offers": {
+      "rule": "always",
+      "counted-new": "always",
+      "held-new-0": null,
+      "free-new-0": "ee"
+     }
+    }
+   ],
+   "rights": {
+    "rule": 10,
+    "counted-new": 11,
+    "held-new-0": 0,
+    "free-new-0": 0
+   }
+  },
+  "test": null,
+  "test_reads": []
+ },
  "run_training": {
   "v": 1,
-  "id": "nr-20261229-122703389-d1e2c5",
-  "created": "2026-12-29T12:27:03.389+00:00",
+  "id": "nr-20261229-124132433-5f74e7",
+  "created": "2026-12-29T12:41:32.433+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5229,13 +5650,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 4.14,
+    "load_1m": 3.92,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-29T12:27:03.389+00:00",
+  "started": "2026-12-29T12:41:32.434+00:00",
   "ended": null,
   "progress": {
    "state": "training",
@@ -5257,7 +5678,7 @@
     {
      "step": 250,
      "loss": 1.17837,
-     "seconds": 1.85,
+     "seconds": 1.87,
      "dev_held": 4,
      "dev_free": 0,
      "dev_n": 12
@@ -5278,8 +5699,8 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "nr-20261229-122703389-d1e2c5",
-  "created": "2026-12-29T12:27:03.389+00:00",
+  "id": "nr-20261229-124132433-5f74e7",
+  "created": "2026-12-29T12:41:32.433+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5331,44 +5752,44 @@
      {
       "step": 250,
       "loss": 1.17837,
-      "seconds": 1.85,
+      "seconds": 1.87,
       "dev_held": 4,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.93,
-    "steps_done": 257,
+    "seconds": 1.94,
+    "steps_done": 256,
     "ended": "stopped",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 4.14,
+     "load_1m": 3.92,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 4.14,
+     "load_1m": 3.92,
      "cores": 12
     },
-    "finished": "2026-12-29T12:27:05.330+00:00",
-    "peak_memory_bytes": 471498752
+    "finished": "2026-12-29T12:41:34.385+00:00",
+    "peak_memory_bytes": 459767808
    }
   },
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 4.14,
+    "load_1m": 3.92,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 4.14,
+    "load_1m": 3.92,
     "cores": 12
    }
   },
-  "started": "2026-12-29T12:27:03.389+00:00",
-  "ended": "2026-12-29T12:27:05.330+00:00",
+  "started": "2026-12-29T12:41:32.434+00:00",
+  "ended": "2026-12-29T12:41:34.386+00:00",
   "progress": null,
   "lines_from": "now",
   "dev": null,
@@ -5377,8 +5798,8 @@
  },
  "runs": [
   {
-   "id": "nr-20261229-122703389-d1e2c5",
-   "created": "2026-12-29T12:27:03.389+00:00",
+   "id": "nr-20261229-124132433-5f74e7",
+   "created": "2026-12-29T12:41:32.433+00:00",
    "candidate": "tiny-2000",
    "state": "stopped",
    "seeds": [
@@ -5393,8 +5814,26 @@
    "lines_from": "now"
   },
   {
-   "id": "nr-20261229-122700441-3dc481",
-   "created": "2026-12-29T12:27:00.441+00:00",
+   "id": "nr-20261229-124131692-6af531",
+   "created": "2026-12-29T12:41:31.692+00:00",
+   "candidate": "tiny-2000",
+   "state": "complete",
+   "seeds": [
+    0
+   ],
+   "splits": [
+    "new"
+   ],
+   "error": null,
+   "trained": [
+    "new-0"
+   ],
+   "test_reads": 0,
+   "lines_from": "before"
+  },
+  {
+   "id": "nr-20261229-124128474-216b44",
+   "created": "2026-12-29T12:41:28.475+00:00",
    "candidate": "tiny-2000",
    "state": "complete",
    "seeds": [
@@ -5732,7 +6171,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T12:27:05.467+00:00",
+   "at": "2026-12-29T12:41:34.519+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5781,7 +6220,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T12:27:05.467+00:00",
+   "at": "2026-12-29T12:41:34.519+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5818,7 +6257,7 @@
    "model": "qwen3:0.6b",
    "state": "running",
    "error": null,
-   "started": "2026-12-29T12:27:05.469+00:00",
+   "started": "2026-12-29T12:41:34.522+00:00",
    "ended": null,
    "of": 12,
    "warm_up": [
@@ -5827,7 +6266,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 61.2,
+     "wall_ms": 57.0,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5837,7 +6276,7 @@
      "said_text": "{\"word\": \"zebra\"}",
      "offer": "zebra",
      "readable": true,
-     "wall_ms": 55.7,
+     "wall_ms": 53.3,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5847,7 +6286,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 63.7,
+     "wall_ms": 54.2,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5857,7 +6296,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 57.9,
+     "wall_ms": 55.8,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5867,7 +6306,7 @@
      "said_text": "{\"word\": \"long\"}",
      "offer": "long",
      "readable": true,
-     "wall_ms": 58.6,
+     "wall_ms": 57.5,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5892,7 +6331,7 @@
     "ollama_version": "0.40.16",
     "address": "http://127.0.0.1:11434",
     "load_start": {
-     "load_1m": 4.14,
+     "load_1m": 3.92,
      "cores": 12
     },
     "load_end": null
@@ -5908,7 +6347,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 52.8,
+     "wall_ms": 60.8,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5931,7 +6370,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T12:27:05.467+00:00",
+   "at": "2026-12-29T12:41:34.519+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5970,8 +6409,8 @@
     "model": "qwen3:0.6b",
     "state": "complete",
     "error": null,
-    "started": "2026-12-29T12:27:05.469+00:00",
-    "ended": "2026-12-29T12:27:05.930+00:00",
+    "started": "2026-12-29T12:41:34.522+00:00",
+    "ended": "2026-12-29T12:41:34.956+00:00",
     "of": 12,
     "warm_up": [
      {
@@ -5979,7 +6418,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 61.2,
+      "wall_ms": 57.0,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -5989,7 +6428,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 55.7,
+      "wall_ms": 53.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -5999,7 +6438,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 63.7,
+      "wall_ms": 54.2,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6009,7 +6448,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 57.9,
+      "wall_ms": 55.8,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6019,7 +6458,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 58.6,
+      "wall_ms": 57.5,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6044,11 +6483,11 @@
      "ollama_version": "0.40.16",
      "address": "http://127.0.0.1:11434",
      "load_start": {
-      "load_1m": 4.14,
+      "load_1m": 3.92,
       "cores": 12
      },
      "load_end": {
-      "load_1m": 4.14,
+      "load_1m": 3.92,
       "cores": 12
      }
     },
@@ -6129,9 +6568,9 @@
       }
      },
      "wall_ms": {
-      "median": 4.05,
+      "median": 3.7,
       "min": 1.3,
-      "max": 63.9,
+      "max": 60.8,
       "n": 12
      },
      "ollama_ms": {
@@ -6154,7 +6593,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 52.8,
+      "wall_ms": 60.8,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6168,7 +6607,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 63.9,
+      "wall_ms": 53.9,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6182,7 +6621,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 4.6,
+      "wall_ms": 4.0,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6196,7 +6635,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 4.1,
+      "wall_ms": 3.7,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6210,7 +6649,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 4.6,
+      "wall_ms": 3.7,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6224,7 +6663,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 4.6,
+      "wall_ms": 3.9,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6238,7 +6677,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 2.3,
+      "wall_ms": 2.1,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6266,7 +6705,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 1.7,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6280,7 +6719,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.6,
+      "wall_ms": 1.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6294,7 +6733,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.6,
+      "wall_ms": 1.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6308,7 +6747,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.5,
+      "wall_ms": 1.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6

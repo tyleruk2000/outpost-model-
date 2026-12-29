@@ -78,6 +78,7 @@ def make(data_dir: Path, frozen_file: Path) -> dict:
         made["run_scored"] = client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"}).json()
         made["refused_second_read"] = client.post(f"/api/narrow/runs/{run_id}/score", json={"part": "test"}).json()
         made["answer"] = client.post(f"/api/narrow/runs/{run_id}/answer", json={"word": "vattery"}).json()
+        made.update(_run_before(client, narrow))
         stopping = client.post("/api/narrow/runs", json={"steps": 8000, "seeds": 1, "splits": ["new"]}).json()
         deadline = time.monotonic() + 120
         while not (client.get(f"/api/narrow/runs/{stopping['id']}").json().get("progress") or {}).get("step"):
@@ -92,6 +93,17 @@ def make(data_dir: Path, frozen_file: Path) -> dict:
         made["overview"] = client.get("/api/narrow").json()
         made.update(_reference(client, narrow))
         return made
+
+
+def _run_before(client, narrow) -> dict:
+    """A run trained on the lines of 28 December 2026, as a run saved before 29 December 2026 was (lab-jr5): the
+    lab is given those lines while it starts and trains, then today's again, so the run names the earlier lines
+    and is listed, opened and scored on development with its own."""
+    narrow._cache["lines-new"] = narrow.lines("new", before=True)
+    started = client.post("/api/narrow/runs", json={"steps": 20, "seeds": 1, "splits": ["new"]}).json()
+    _wait(client, started["id"])
+    del narrow._cache["lines-new"]
+    return {"run_before": client.post(f"/api/narrow/runs/{started['id']}/score", json={"part": "dev"}).json()}
 
 
 def _reference(client, narrow) -> dict:
@@ -154,6 +166,10 @@ def test_the_fixture_is_made_by_the_routes_and_matches_the_saved_file(tmp_path, 
             assert made[key] == saved[key], key
     for part in ("word_list", "split", "kinds", "first_rows", "dev_cases", "candidates", "authored"):
         assert made["overview"][part] == saved["overview"][part], part
+    # A run trained on the earlier lines says so, in the list and opened, and scores on development (lab-jr5).
+    assert made["run_before"]["lines_from"] == "before" and made["run_before"]["dev"] is not None
+    assert {entry["id"]: entry["lines_from"] for entry in made["runs"]}[made["run_before"]["id"]] == "before"
+    assert made["run_complete"]["lines_from"] == "now"
 
 
 def test_the_fixture_holds_every_state_the_screen_needs():
@@ -163,6 +179,8 @@ def test_the_fixture_holds_every_state_the_screen_needs():
     assert saved["run_training"]["state"] == "training" and saved["run_training"]["progress"]["step"]
     assert saved["run_complete"]["state"] == "complete" and saved["run_scored"]["test"]["read"] == 1
     assert saved["run_stopped"]["state"] == "stopped"
+    assert saved["run_before"]["lines_from"] == "before" and saved["run_before"]["dev"] is not None
+    assert saved["run_complete"]["lines_from"] == "now"
     assert saved["refused_not_frozen"]["error"]["code"] == "narrow_not_frozen"
     assert saved["refused_second_read"]["error"]["code"] == "narrow_second_read"
     assert saved["refused_busy"]["error"]["code"] == "narrow_busy"

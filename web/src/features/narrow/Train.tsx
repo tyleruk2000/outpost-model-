@@ -103,6 +103,8 @@ export function linesFromWords(from: LinesFrom | undefined): string | null {
   return null;
 }
 
+const counted = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
+
 const readWords = (reads: number) => reads === 0 ? "test not read" : reads === 1 ? "test read once" : reads === 2 ? "test read twice" : `test read ${formatCount(reads)} times`;
 
 function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null }) {
@@ -112,7 +114,7 @@ function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null
     <h3>Runs kept here</h3>
     <ul className="nm-list">{runs.map(entry => <li key={entry.id} className="nm-item">
       <Link to={to(entry.id)} aria-current={entry.id === current ? "true" : undefined}>{entry.id}</Link>
-      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${entry.trained?.length ?? 0} models trained, ${readWords(entry.test_reads ?? 0)}${entry.lines_from === "before" ? ", earlier lines" : ""}`}</span>
+      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${counted(entry.trained?.length ?? 0, "model", "models")} trained, ${readWords(entry.test_reads ?? 0)}${entry.lines_from === "before" ? ", earlier lines" : ""}`}</span>
     </li>)}</ul>
     <p className="nm-caption">Delete a run in <Link to="/storage">Storage</Link>; resetting the lab’s data clears them all.</p>
   </div>;

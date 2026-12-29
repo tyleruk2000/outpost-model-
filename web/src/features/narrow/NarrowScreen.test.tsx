@@ -243,6 +243,16 @@ it("lists the runs kept here with their reads of the test in words", async () =>
   expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
 });
 
+it("says a run trained on the lines of 28 December 2026 was, in the list and on its own page (lab-jr5)", async () => {
+  const before = fixture.run_before;
+  expect(before.lines_from).toBe("before");
+  mount({ [`${B}/runs/${before.id}`]: { body: before } }, `/narrow?section=train&run=${before.id}`);
+  expect(await screen.findByText(/^Trained on the lines of 28 December 2026, before every word of a query the test scores was left out of them/)).toBeInTheDocument();
+  expect(screen.getByText("tiny-2000, complete, 1 model trained, test not read, earlier lines")).toBeInTheDocument();
+  // A run trained now says nothing of it.
+  expect(screen.getByText("tiny-2000, complete, 6 models trained, test read once")).toBeInTheDocument();
+});
+
 it("says the look count in words, with no count of 0 times", async () => {
   const unread = { ...fixture.overview, looks: { readable: true, authored: { cases: 350, looked: 0, least: 0, most: 0 }, completion: { cases: 427, looked: 0, least: 0, most: 0 } } };
   mount({ [B]: { body: unread }, [`${B}/runs`]: { body: [] } }, "/narrow?section=score");

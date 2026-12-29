@@ -16,11 +16,11 @@ export const POLL_MS = 1500;
 export type Kind = "drop" | "double" | "swap" | "near_key" | "first_key" | "any_letter" | "two";
 export interface Load { load_1m: number | null; cores: number | null }
 export interface Candidate { name: string; steps: number; batch_size?: number }
-/** A removal from the known-words split: its count, and only the pairs near a development slip (none near an authored one). */
 /** Lines left out because their typed word is a word of a query the test scores (lab-jr5): counts only. */
 export interface Withheld { lines: number; words: number }
 /** Which training lines a run was trained on: today's, those of 28 December 2026, others, or none named. */
 export type LinesFrom = "now" | "before" | "other" | null;
+/** A removal from the known-words split: its count, and only the pairs near a development slip (none near an authored one). */
 export interface Removal { reason: string; count: number; pairs: { removed: string; protected: string; edits: number }[] }
 
 export interface Overview {
