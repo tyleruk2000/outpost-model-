@@ -15,9 +15,11 @@ import copy
 import math
 import re
 import threading
+from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import chain
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -29,7 +31,7 @@ from modellab.errors import LabError
 from modellab.kinds.base import ArchInfo, TrainContext
 from modellab.kinds.memory import FLOAT32_BYTES
 from modellab.model.edits import Ablation, Edits
-from modellab.model.gpt import GPT, PRESETS, Capture
+from modellab.model.gpt import GPT, PRESETS, Capture, GPTConfig
 from modellab.model.sampling import GenStep, generate
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.store import load_tokeniser, tokeniser_from_bytes
@@ -1086,14 +1088,83 @@ def load_verified_gpt(store: RunStore, run: RunInfo, step: int, *, expected_evid
         return adapter
 
 
+def for_assign(state: dict) -> OrderedDict:
+    """`state` to pass to `load_state_dict(assign=True)`, which records "assign" in the
+    dictionary's `_metadata` (PyTorch 2.15.0): a later ordinary load of the same
+    dictionary would then assign too, sharing its tensors and untying a tied model. So
+    the load gets a copy with a copy of the metadata, and `state` is left as it was.
+    """
+    copied = OrderedDict(state)
+    metadata = getattr(state, "_metadata", None)
+    if metadata is not None:
+        copied._metadata = OrderedDict((key, dict(value)) for key, value in metadata.items())
+    return copied
+
+
+def _adoptable(saved_model: dict, tie_weights: bool) -> bool:
+    """Whether the tensors read from a step file can become the model's own as they are.
+
+    The ordinary path copies each saved tensor into a float32 weight of its own, so it
+    turns any other type into float32, any layout into a plain one, and a tied file's
+    two tables into one (the later key's values win). Adopted, a tensor keeps its type,
+    layout and storage, so only a file the lab saved in the ordinary way is adopted:
+    every tensor float32, contiguous and the whole of its own storage, and no two
+    sharing a storage except a tied model's embedding table and output layer, which
+    `torch.save` keeps as one.
+    """
+    if not isinstance(saved_model, dict) or not all(isinstance(t, Tensor) for t in saved_model.values()):
+        return False
+    owners: dict[int, list[str]] = {}
+    for name, tensor in saved_model.items():
+        if (tensor.dtype != torch.float32 or tensor.layout != torch.strided or tensor.is_meta
+                or tensor.device.type != "cpu" or not tensor.is_contiguous() or tensor.storage_offset() != 0
+                or tensor.untyped_storage().nbytes() != tensor.nbytes):
+            return False
+        owners.setdefault(tensor.untyped_storage().data_ptr(), []).append(name)
+    shared = [sorted(names) for names in owners.values() if len(names) > 1]
+    if not tie_weights:
+        return not shared
+    return (shared == [["head.weight", "tok_emb.weight"]]
+            and saved_model["head.weight"].shape == saved_model["tok_emb.weight"].shape)
+
+
+def _adopt(saved_model: dict, config: GPTConfig) -> GPT | None:
+    """The model for `config` holding the tensors read from its step file, or None when
+    the file must be rebuilt the ordinary way (see `_adoptable`).
+
+    The ordinary way draws random starting weights and then copies the saved ones over
+    them, so for a moment the weights are held twice. Here the shape is built on
+    PyTorch's meta device, which gives tensors a shape and no numbers, and the saved
+    tensors are put in their place (`assign=True`): no second copy is made.
+    """
+    if not _adoptable(saved_model, config.tie_weights):
+        return None
+    # Building on the meta device draws nothing, but the generator is left exactly as
+    # the ordinary build leaves it all the same (see GLOBAL_RNG_LOCK).
+    with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]), torch.device("meta"):
+        model = GPT(config)
+    model.load_state_dict(for_assign(saved_model), strict=True, assign=True)
+    if config.tie_weights:
+        # `assign` gives the output layer its own parameter over the same storage;
+        # make it the embedding table itself again, as `GPT.__init__` ties them.
+        model.head.weight = model.tok_emb.weight
+    left = [name for name, tensor in chain(model.named_parameters(), model.named_buffers()) if tensor.is_meta]
+    if left:
+        raise RuntimeError(f"The step file holds no numbers for {', '.join(left)}.")
+    return model
+
+
 def _rebuild(saved: dict, tokeniser: Tokeniser, device: str, checkpoint: Path) -> GPTAdapter:
     try:
         config = saved["config"]
-        # Building draws starting weights (overwritten below) from the shared
-        # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
-        with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
-            model = GPT(model_config(config, config["vocab_size"]))
-        model.load_state_dict(saved["model"])
+        shape = model_config(config, config["vocab_size"])
+        model = _adopt(saved["model"], shape)
+        if model is None:
+            # Building draws starting weights (overwritten below) from the shared
+            # generator, so it waits for anyone seeding it (see GLOBAL_RNG_LOCK).
+            with GLOBAL_RNG_LOCK, torch.random.fork_rng(devices=[]):
+                model = GPT(shape)
+            model.load_state_dict(saved["model"])
     except (KeyError, TypeError, ValueError, RuntimeError) as error:
         # Readable, but its settings or weights do not make a model (edited, or from
         # another version of the lab).
