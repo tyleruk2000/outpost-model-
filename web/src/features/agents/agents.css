@@ -191,6 +191,9 @@
 .br-site__page--injected { border-color: var(--status-warn); background: var(--status-warn-wash); }
 /* How the request grows (BrowserTab.tsx ContextGrowth): the bars are never narrower than their labels and counts; past the screen they scroll in a TableScroll. */
 .br-growth { min-inline-size: max-content; }
+/* Its labels are short ("call 12"): the label column is as wide as the longest, not BarList's 18ch, so on a phone at twice the
+   text size the bars, not empty label space, are what the first screenful shows. */
+.br-growth .bar-list { grid-template-columns: max-content minmax(4rem, 1fr) minmax(7ch, max-content); }
 .br-claim { margin: 0; font-style: italic; overflow-wrap: anywhere; }
 
 /* An agent that sleeps (ActorTab and its parts). Tokens only; every colour here has its word beside it. */
