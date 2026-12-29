@@ -37,6 +37,15 @@ it("shows the recorded measurement on the development slips first, labelled as n
   const text = document.body.textContent ?? "";
   expect(text).toContain("Measured on the development slips only, never on the authored test. These figures are not comparable with the one read in “What was measured”, and they are not part of the pass rule.");
   expect(text).toContain("On these slips, the rule was right more often than qwen3:0.6b.");
+  // The verdict comes with its counts, and the wait is said to be Outpost's wait before it asks, not a reply's budget.
+  expect(text).toContain(`Of ${small.n} slips, qwen3:0.6b alone was right on ${small.against_rule.only_a} and the rule alone on ${small.against_rule.only_b}.`);
+  expect(text).toContain("Outpost’s box waits 140 ms after typing stops before it asks");
+  // A measurement whose load rose above the cores says its times are a busy computer's; one that stayed below does not.
+  const busy = /The load average was above the number of cores, so these times, and how many came within the wait, are a busy computer’s/;
+  const items = [...document.querySelectorAll(".nm-item")].filter(item => /^qwen3:/.test(item.textContent ?? ""));
+  expect(items.map(item => busy.test(item.textContent ?? ""))).toEqual(
+    Object.values(reference.models).map(entry => Math.max(entry.conditions.load_start.load_1m, entry.conditions.load_end.load_1m) > entry.conditions.load_end.cores));
+  expect(items.some(item => busy.test(item.textContent ?? ""))).toBe(true);
   expect(text).toContain(`${small.unchanged} of its ${small.n} replies gave the slip back unchanged`);
   expect(text).not.toMatch(/significant/i);
   // Opening the section reads the lab's own view only.

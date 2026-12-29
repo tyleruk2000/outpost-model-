@@ -16,7 +16,7 @@ import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount, formatDate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { PassRate } from "../../components/PassRate";
-import { pairedWords } from "../../components/passRateWords";
+import { pairedCounts, pairedWords } from "../../components/passRateWords";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { connectReference, narrowKey, type RefConditions, type RefMeasurement, type RefSettings, type RefSummary, referenceQuery, startReference, stopReference } from "./narrowApi";
@@ -39,7 +39,8 @@ const curly = (text: string) => text.replace(/'/g, "’");
 const ms = (value: number) => `${value.toLocaleString("en-GB", { maximumFractionDigits: value < 10 ? 1 : 0 })} ms`;
 
 function Against({ model, summary }: { model: string; summary: RefSummary }) {
-  return <>{pairedWords(summary.against_rule.verdict, { a: model, b: "the rule", unit: "cases", of: "slip" })}</>;
+  const names = { a: model, b: "the rule", unit: "cases" as const, of: "slip" };
+  return <>{pairedWords(summary.against_rule.verdict, names)} {pairedCounts(summary.against_rule, names)}</>;
 }
 
 /** Each model's figures on the same development slips, beside the rule's. */
@@ -61,13 +62,20 @@ export function ReferenceTable({ entries, caption, wait }: { entries: { model: s
   <p className="nm-caption">Each range is a 95% Wilson interval, for slips drawn the same way. Times are the lab’s clock, from sending a call to its last byte.</p></>;
 }
 
+/** Whether the one-minute load average went above the number of cores at the start or the end of a measurement. */
+function busy(conditions: RefConditions): boolean {
+  const cores = conditions.load_end?.cores ?? conditions.load_start.cores;
+  const loads = [conditions.load_start.load_1m, conditions.load_end?.load_1m].filter((value): value is number => value != null);
+  return cores != null && loads.some(value => value > cores);
+}
+
 function Conditions({ model, summary, settings, conditions }: { model: string; summary: RefSummary; settings: RefSettings; conditions: RefConditions }) {
   return <li className="nm-item">
     <p><strong>{model}</strong>{conditions.parameter_size ? `, ${conditions.parameter_size} parameters as Ollama reports it` : ""}{conditions.quantization ? `, ${conditions.quantization}` : ""}{conditions.size ? `, ${formatBytes(conditions.size)} on disk` : ""}.</p>
     <p><Against model={model} summary={summary} /> {summary.unchanged} of its {formatCount(summary.n)} replies gave the slip back unchanged, and {summary.not_offerable} of its offers are not among the library’s offerable words.</p>
     {summary.wall_ms && <p>On the lab’s clock, from sending a call to its last byte: median {ms(summary.wall_ms.median)}, {ms(summary.wall_ms.min)} to {ms(summary.wall_ms.max)}; {summary.within_wait} of {summary.n} within Outpost’s wait.
       {summary.ollama_ms ? ` Ollama’s own count: median ${ms(summary.ollama_ms.median)}, ${summary.ollama_within_wait} of ${summary.n} within it.` : ""}</p>}
-    <p className="nm-caption">{formatCount(settings.cases)} slips after {settings.warm_up} warm-up calls; temperature {settings.temperature}, seed {settings.seed}, at most {settings.num_predict} tokens, thinking off, the reply held to a JSON object with one field. Ollama {conditions.ollama_version ?? "of an unreported version"}; {loadWords(conditions.load_start)} at the start and {loadWords(conditions.load_end)} at the end. Another computer, or this one when quiet, will give other times.</p>
+    <p className="nm-caption">{formatCount(settings.cases)} slips after {settings.warm_up} warm-up calls; temperature {settings.temperature}, seed {settings.seed}, at most {settings.num_predict} tokens, thinking off, the reply held to a JSON object with one field. Ollama {conditions.ollama_version ?? "of an unreported version"}; {loadWords(conditions.load_start)} at the start and {loadWords(conditions.load_end)} at the end.{busy(conditions) ? " The load average was above the number of cores, so these times, and how many came within the wait, are a busy computer’s." : ""} Another computer, or this one when quiet, will give other times.</p>
   </li>;
 }
 
@@ -164,7 +172,7 @@ function MeasurementView({ entry, wait }: { entry: RefMeasurement; wait: number 
 export function ReferenceSection() {
   return <div className="nm-stack">
     <p>The rule, the counted corrector and the GPT are each small enough to answer inside Outpost’s wait. A general chat model is not trained for this job at all; asked plainly, how often does it correct a slip, and how long does it take? Here a Qwen3 model in the Ollama on this computer is asked, with one fixed prompt, to give the word each development slip was meant to be. It is not given the library’s word list, so it may offer a word the library does not hold.</p>
-    <p className="nm-warn">{NOT_COMPARABLE} It is a reference, not a candidate: nothing here is for Outpost’s box, where a reply has 140 ms (Outpost’s wait after typing stops, as recorded on 25 December 2026).</p>
+    <p className="nm-warn">{NOT_COMPARABLE} It is a reference, not a candidate: nothing here is for Outpost’s box. Outpost’s box waits 140 ms after typing stops before it asks (as recorded on 25 December 2026), and each time below is set against that wait.</p>
     <Recorded />
     <details className="nm-details">
       <summary>The prompt, fixed before any call</summary>
