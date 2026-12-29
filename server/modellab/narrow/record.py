@@ -53,23 +53,8 @@ def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items
     load_start = experiment.machine_load()
     memory_start = experiment.peak_memory_bytes()
     started = time.perf_counter()
-    body = {"candidate": frozen["candidate"]["name"], "seeds": 3, "splits": ["new", "known"]}
-    reply = lab.start(body if steps is None else {**body, "steps": steps})
-    run_id = reply["id"]
-    last = None
-    while True:
-        record = lab.get(run_id)
-        if record["state"] not in jobs.RUNNING:
-            break
-        progress = record.get("progress") or {}
-        now = (progress.get("split"), progress.get("seed"), progress.get("step"))
-        if now != last:
-            log(f"{now} load {experiment.machine_load()['load_1m']}")
-            last = now
-        time.sleep(5)
+    run_id = _train_frozen(lab, frozen, steps, log)
     training_seconds = time.perf_counter() - started
-    if record["state"] != "complete":
-        raise SystemExit(f"the run ended {record['state']}: {record['error']}")
     log("training done; reading the test once")
     result = lab.read_test(lab.store.record(run_id), None, keep_items=True)
     reads = json.loads(lab.store.read_raw(run_id, TEST_READS, MAX_TEST_READS_BYTES))
@@ -90,6 +75,126 @@ def run(data_dir: Path, out: Path, log=print, *, steps: int | None = None, items
     (out / FINAL).write_text(json.dumps(final, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     (out / READS).write_text(json.dumps(reads, indent=1) + "\n", encoding="utf-8")
     return final
+
+
+def _train_frozen(lab: jobs.NarrowLab, frozen: dict, steps: int | None, log, *, poll: float = 5) -> str:
+    """Start one run of the frozen setting, both splits, seeds 0, 1 and 2, through `NarrowLab.start` (the page's
+    Start), wait for it, and give its id; a run that does not complete ends the program."""
+    body = {"candidate": frozen["candidate"]["name"], "seeds": len(experiment.SEEDS), "splits": list(examples.SPLITS)}
+    reply = lab.start(body if steps is None else {**body, "steps": steps})
+    run_id = reply["id"]
+    last = None
+    while True:
+        record = lab.get(run_id)
+        if record["state"] not in jobs.RUNNING:
+            break
+        progress = record.get("progress") or {}
+        now = (progress.get("split"), progress.get("seed"), progress.get("step"))
+        if now != last:
+            log(f"{now} load {experiment.machine_load()['load_1m']}")
+            last = now
+        time.sleep(poll)
+    if record["state"] != "complete":
+        raise SystemExit(f"the run ended {record['state']}: {record['error']}")
+    return run_id
+
+
+RETRAINED = "retrained.json"
+RETRAINED_RECORD = paths.SERVER / "tests" / "fixtures" / "narrow" / RETRAINED
+RETRAIN_CAUSE = (
+    "Found on 29 December 2026, after the one read of 28 December 2026, by a review that counted by code. "
+    "examples.training_lines applied its protect step to the known-words split only. The new-words split kept out "
+    "the test and development words but not a training word's slip that is the same string as an authored slip of a "
+    "test word, which can happen because two words can share a slip. And the protect step's set "
+    "(authored.protected_slips and the development slips) never held the words of the 30 nonsense strings the read "
+    "also scores, so neither split kept those out.")
+RETRAIN_FIX = (
+    "Both splits now leave out, after the protect step, every line but word>word. whose typed word equals a word of "
+    "a query the read scores (authored.held_out_words), and no nothing string is such a word. Exact equality only: "
+    "the one-edit rule stays the known-words split's alone, as the design has it, since the owner asked for the "
+    "leaked lines to be removed.")
+
+
+def removed_counts(lab: jobs.NarrowLab) -> dict:
+    """For each split, the lines of 28 December 2026 that the clean lines leave out, by where their typed word is
+    held out: counts only, never which."""
+    slips = set(authored.protected_slips())
+    nonsense = {word for item in authored.nonsense() for word in words.split(item["query"])}
+    held_out = authored.held_out_words()
+    found = {}
+    for name in examples.SPLITS:
+        before, now = lab.lines(name, before=True), lab.lines(name)
+        out = [typed for typed, answer in map(examples.parse, before.lines) if typed in held_out and typed != answer]
+        typed_out = set(out)
+        found[name] = {
+            "lines": len(out), "typed_words": len(typed_out),
+            "authored_slips": {"lines": sum(typed in slips for typed in out), "words": len(typed_out & slips)},
+            "nonsense_words": {"lines": sum(typed in nonsense and typed not in slips for typed in out),
+                               "words": len((typed_out & nonsense) - slips)},
+            "other_query_words": {"lines": sum(typed not in nonsense and typed not in slips for typed in out)},
+            "nothing_lines": {"before": before.kinds.count("nothing"), "now": now.kinds.count("nothing")},
+            "before": {"n": len(before.lines), "sha256": before.sha256()},
+            "now": {"n": len(now.lines), "sha256": now.sha256()}}
+    return found
+
+
+def retrain(data_dir: Path, out: Path, log=print, *, steps: int | None = None, cases=None) -> dict:
+    """The frozen setting trained again on the clean lines (lab-jr5) through the lab's own run path, scored on the
+    development cases only; the authored test is not read. `steps` and `cases` are for the tests' dry run only."""
+    frozen = evaluate.frozen()
+    if frozen is None:
+        raise SystemExit("no frozen configuration")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    # No authored item is given: nothing here reads the authored test (read_test is never called).
+    lab = jobs.NarrowLab(data_dir, items=lambda: [], completion_words=lambda: ())
+    if cases is not None:
+        lab._cache["cases"] = cases
+    load_start = experiment.machine_load()
+    memory_start = experiment.peak_memory_bytes()
+    started = time.perf_counter()
+    run_id = _train_frozen(lab, frozen, steps, log)
+    training_seconds = time.perf_counter() - started
+    got = lab.get(run_id)
+    if got["test_reads"] or got["test"] is not None:
+        raise SystemExit("the retrained run read the authored test")
+    retrained = {
+        "lesson": "narrow model (lab-jr5): the frozen setting trained again on clean lines, scored on development only",
+        "on": got["ended"][:10],
+        "decided_by": "the owner, on 29 December 2026: remove the leaked lines, retrain on the CPU and recount on "
+                      "development data only; the one read cannot be repeated",
+        "cause": RETRAIN_CAUSE, "fix": RETRAIN_FIX,
+        "removed": removed_counts(lab),
+        "frozen_sha256": experiment.configuration_sha256(frozen),
+        "candidate": frozen["candidate"],
+        "run": lab.store.record(run_id),
+        "dev": got["dev"],
+        "authored_test_read": False,
+        "measured": {"training_wall_seconds": round(training_seconds, 1), "load_start": load_start,
+                     "load_end": experiment.machine_load(), "peak_memory_bytes_start": memory_start,
+                     "peak_memory_bytes_end": experiment.peak_memory_bytes()},
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    (out / RETRAINED).write_text(json.dumps(retrained, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return retrained
+
+
+def retrained_summary(retrained: dict, final: dict, cases=None) -> dict:
+    """What the page shows of the retraining: each development count of the recorded run on the 441 beside the
+    retrained run's, arm by arm, and each arm's margin over the rule, with the lines left out (counts only)."""
+    wanted = development_now() if cases is None else cases
+    before = on_development(final["dev"], wanted)
+    after = on_development(retrained["dev"], wanted)
+    return {
+        "on": retrained["on"], "removed": retrained["removed"], "candidate": retrained["candidate"]["name"],
+        "seeds": retrained["run"]["seeds"], "splits": retrained["run"]["splits"],
+        "arms": {arm: {"before": before["arms"][arm], "after": after["arms"][arm]} for arm in before["arms"]},
+        "margins": {arm: {"before": before["rights"][arm] - before["rights"]["rule"],
+                          "after": after["rights"][arm] - after["rights"]["rule"]}
+                    for arm in before["rights"] if arm != "rule"},
+        "trained": {name: {key: entry[key] for key in ("seconds", "steps_done", "threads", "load_before", "load_after")}
+                    for name, entry in retrained["run"]["trained"].items()},
+        "measured": retrained["measured"], "threads": retrained["run"]["conditions"]["threads"],
+    }
 
 
 DISTIL_RECORDED = paths.REPOSITORY / "web" / "src" / "features" / "distil" / "distilRecorded.json"
@@ -200,16 +305,32 @@ def reduce(final: dict, development: dict | None = None, *, cases=None) -> dict:
         "measured": final["measured"],
         "before": measured_before(),
         "development": development_summary(development or json.loads(DEVELOPMENT.read_text(encoding="utf-8"))),
+        "retrained": retrained_summary(retrained, final) if (retrained := _retrained(cases)) else None,
     }
+
+
+def _retrained(cases) -> dict | None:
+    """The committed record of the retraining (lab-jr5), for the built-in sample's cases only: the tests' dry run,
+    which gives its own few cases, has none."""
+    if cases is not None or not RETRAINED_RECORD.exists():
+        return None
+    return json.loads(RETRAINED_RECORD.read_text(encoding="utf-8"))
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--retrain", action="store_true",
+                        help="train the frozen setting again on the clean lines and score development only (lab-jr5)")
+    parser.add_argument("--steps", type=int, default=None, help="updates a seed, for timing only (with --retrain)")
     args = parser.parse_args(argv)
     if args.data.exists() and any(args.data.iterdir()):
         raise SystemExit("--data must be an empty or new folder, never a lab's own data")
+    if args.retrain:
+        retrain(args.data, args.out, log=lambda line: print(line, flush=True), steps=args.steps)
+        print(f"written: {args.out / RETRAINED}", flush=True)
+        return 0
     run(args.data, args.out, log=lambda line: print(line, flush=True))
     print(f"written: {args.out / FINAL} and {args.out / READS}", flush=True)
     return 0
