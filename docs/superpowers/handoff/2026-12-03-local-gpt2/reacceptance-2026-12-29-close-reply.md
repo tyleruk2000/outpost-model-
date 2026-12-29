@@ -182,7 +182,8 @@ one-minute loads of 3.1 to 4.3:
 - A Stop 1.0 s after the start, and Stops 0.569 s and 0.716 s after the weights were
   mapped, ended their children (−15, exit confirmed), and the next runs finished. By the
   stage times of the finished runs of the same picture and phrases (m7, s3), both later
-  Stops fell inside the model call. (Corrected by the review: this said the 0.716 s one
+  Stops fell inside the model call; that is inferred, not observed, as the child names
+  its stages only when it replies. (Corrected by the review: this said the 0.716 s one
   fell after it, from the example picture's shorter call; 7ab573e3 corrected the
   record's sentence.)
 - The refusals gave 422 `hub_picture_too_large` and 422 `hub_picture_unreadable`.

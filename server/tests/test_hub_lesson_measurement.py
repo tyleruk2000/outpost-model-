@@ -144,12 +144,16 @@ def test_the_lab_cug_stop_reading_comes_from_runs_of_the_stopped_picture():
             and tuple(run["phrases"]) == phrases and not run["name"].split("/")[1].startswith(("m1-", "s1-"))]
     assert len(same) >= 2
     span = lambda key: (min(run["stages"][key] for run in same), max(run["stages"][key] for run in same))
-    (lm0, lm1), (pr0, pr1), (_, ca1) = span("load_model"), span("prepare"), span("call")
+    (lm0, lm1), (pr0, pr1), (ca0, ca1) = span("load_model"), span("prepare"), span("call")
     begins, ends = lm0 + pr0, lm1 + pr1 + ca1
-    inside = [begins <= run["stop"]["sent_at_seconds"] - run["stop"]["weights_seen_at_seconds"] <= ends for run in stopped]
+    # "Inside" must hold however the stages fell: after the latest start of the call and
+    # before its earliest end, not merely within the widest span the sentence quotes.
+    inside = [lm1 + pr1 < run["stop"]["sent_at_seconds"] - run["stop"]["weights_seen_at_seconds"] < begins + ca0
+              for run in stopped]
     sentence = next(line for line in again["found"] if line.startswith("Stop after the weights were mapped"))
     assert f"the call ran from about {begins:.2f} to {ends:.2f} s after the file was mapped" in sentence
     assert all(inside) and "both Stops fell inside the call" in sentence
+    assert "inferred, not observed" in sentence
 
 
 def _check_remeasured_with_stops(again):
