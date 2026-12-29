@@ -39,7 +39,7 @@ import {
   type CheckReply, type JobStatus, type MapResult, type Overview, type PairInput, type Pinned, type SavedSummary, type SuggestReply,
 } from "./interventionsApi";
 import { PairChecks } from "./PairChecks";
-import { PatchMaps } from "./PatchMaps";
+import { PatchMaps, visiblePiece } from "./PatchMaps";
 import { patchRequest } from "./reproducePatch";
 import { OutsideSources } from "./OutsideSources";
 import { RecordedRuns } from "./RecordedRuns";
@@ -181,7 +181,7 @@ function Suggestion({ reply, onUse }: { reply: SuggestReply; onUse: (best: NonNu
   if (!found.best) return <p role="status">{counts}{found.largest_gap === null ? "." : `; the largest gap was ${three(found.largest_gap)}, under the threshold of ${found.threshold}.`} No corrupted prompt is offered.</p>;
   const best = found.best;
   return <div className="intervene-part" role="status">
-    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{best.text}</q>, answers “{best.answers.pieces[0]}” and “{best.answers.pieces[1]}”. Took {shortSeconds(found.seconds)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
+    <p>{counts}; the largest gap was {three(best.gap)}, found by changing position {best.position}. Corrupted prompt: <q className="intervene-quote">{visiblePiece(best.text)}</q> (␣ marks a space and ↵ a new line), answers “{visiblePiece(best.answers.pieces[0] ?? "")}” and “{visiblePiece(best.answers.pieces[1] ?? "")}”. Took {shortSeconds(found.seconds)} s with {found.threads} {found.threads === 1 ? "thread" : "threads"}.</p>
     <div className="intervene-actions">
       <Explained action="interventions.pair.use_suggestion">{control => <button {...control} type="button" className="button" onClick={() => onUse(best)}>Use this corrupted prompt</button>}</Explained>
     </div>

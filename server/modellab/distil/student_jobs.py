@@ -78,6 +78,11 @@ MAX_LAB_READS_BYTES = 256 * 1024  # about 1,500 openings
 LAB_READS_ABOUT = ("Each opening of the authored test split by a student's scoring in this lab, kept when the "
                    "student is deleted. Each opening also sends the test queries to the teacher (and to the "
                    "reference when asked), so the teacher's labels on the test split are part of the same read.")
+# What the page shows under the count (lab-sq7): a whole sentence. The file keeps LAB_READS_ABOUT, which no
+# reader compares, so a count written before reads the same.
+LAB_READS_SHOWN = ("This lab counts each time a student’s scoring opens the authored test split, and keeps the count "
+                   "when that student is deleted. Each opening also sends the test queries to the teacher (and to the "
+                   "reference when asked), so the teacher’s labels on the test split are part of the same read.")
 RUNNING = ("queued", "training", "stopping")
 
 
@@ -270,7 +275,7 @@ class StudentJobs:
         return {"test_n": len(self.test_items()), "readable": readable,
                 "reads_in_this_lab": len(reads) if readable else None,
                 "students": len({entry.get("student_id") for entry in reads}) if readable else None,
-                "recorded_result_reads": 1, "about": LAB_READS_ABOUT,
+                "recorded_result_reads": 1, "about": LAB_READS_SHOWN,
                 "recorded_result_about": "The lesson's recorded result (28 December 2026) read it once, on the "
                                          "owner's computer; that read is not counted in this lab's."}
 

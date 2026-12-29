@@ -757,9 +757,9 @@
  * (e2e/header-text-range.spec.ts), with 2.5rem to spare (the Mac's own typeface needs 6 to 7rem
  * less than the wider text). All of it needs 72.5rem; up to 75rem (1200 px at the usual size,
  * so a 1280 px window keeps the whole row, scroll bar and all) the computer and device fold
- * behind the Device button and open over the page, below the header; so do they at any width
- * when the computer's name is longer than its 16rem (`data-name-fits`, Layout.tsx), so the name
- * is never cut short. A warning (a server not answering) stays in the row. The lab's name takes
+ * behind the Device button and open over the page, below the header; wider, a computer's name
+ * longer than its 16rem is cut short in the row and drawn whole on focus or hover
+ * (`data-name-cut`, Layout.tsx). A warning (a server not answering) stays in the row. The lab's name takes
  * its own width: the rest of the row stands at its far end, so a wider box only took room.
  */
 .theme-control .control-help__short {
@@ -858,28 +858,41 @@
   }
 }
 
-/* A computer's name longer than its room, where the row would otherwise hold it: folded as above. */
+/* A computer's name longer than its room, where the row holds it: cut short with an ellipsis
+   (.machine-name, AccessPage.css), reachable by Tab, and drawn whole below it on focus or hover,
+   from its data-name (Layout.tsx), so the name is in the page's text once. The box opens towards
+   the window's middle from the name's far end and wraps, so it never runs off the window. */
 @container shell (width > 75rem) {
-  .shell__header[data-name-fits="false"] .shell__status-toggle {
-    display: inline-flex;
+  .shell__header[data-name-cut="true"] .shell__machine .header-item {
+    position: relative;
   }
 
-  .shell__header[data-name-fits="false"] .shell__status[data-open="false"] .shell__machine:not(:has(.shell__warning)) {
-    display: none;
-  }
-
-  .shell__header[data-name-fits="false"] .shell__status[data-open="true"] .shell__machine {
+  .shell__header[data-name-cut="true"] .machine-name::after {
+    content: attr(data-name);
     position: absolute;
-    inset-block-start: 100%;
-    inset-inline-start: var(--space-5);
-    z-index: 1;
-    row-gap: var(--space-2);
-    max-inline-size: calc(100% - 2 * var(--space-5));
-    padding: var(--space-3) var(--space-4);
+    inset-block-start: calc(100% + var(--space-1));
+    inset-inline-end: 0;
+    z-index: 3;
+    display: none;
+    inline-size: max-content;
+    max-inline-size: min(40ch, 50vw);
+    padding: var(--space-1) var(--space-3);
     background: var(--surface-raised);
+    color: var(--ink-1);
     border: var(--line-width) solid var(--line-2);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-raised);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .shell__header[data-name-cut="true"] .machine-name:is(:hover, :focus-visible)::after {
+    display: block;
+  }
+
+  .shell__header[data-name-cut="true"] .machine-name:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 0;
   }
 }
 

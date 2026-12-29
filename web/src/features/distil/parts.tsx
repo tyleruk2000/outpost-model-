@@ -19,7 +19,8 @@ export const Refusal = forwardRef<HTMLDivElement, { error: unknown; what?: strin
       {info.hint && <p>{info.hint}</p>}
       <p><code>{info.code}</code></p>
     </div>
-    {info.code === "ollama_local_only" && <OllamaLocalOnly what={what ?? "Calls to the teacher"} />}
+    {info.code === "ollama_local_only" && <OllamaLocalOnly title={`${what ?? "Calling the teacher"} needs one setting first`}
+      check="Reload this page and press the same button again: this box is gone and the lab sends the request to Ollama." />}
   </div>;
 });
 

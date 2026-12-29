@@ -81,6 +81,8 @@ it("opens with GET requests only, nothing sent to Ollama, every empty state and 
   expect(screen.getByText("Connect to the local Ollama first (above).")).toBeVisible();
   // The drawing has a text alternative and a table twin, labelled as a drawing.
   expect(screen.getByRole("img", { name: /^Top row, tool calls:/ })).toBeInTheDocument();
+  // Its sideways scroll is the shared TableScroll, a named region the keyboard can reach when it scrolls (lab-b54).
+  expect(within(screen.getByRole("region", { name: "Two ways to use the same tools, drawn" })).getByRole("img", { name: /^Top row/ })).toBeInTheDocument();
   expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
   expect(screen.getByText(/a drawing of what the lab’s code does, not measured data/)).toBeVisible();
   await waitFor(() => expect(calls.mock.calls.map(([url]) => String(url))).toContain(`${base}/mcp/compare`));

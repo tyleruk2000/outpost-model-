@@ -58,9 +58,16 @@
   list-style: none;
 }
 
+/* Every row spans the list, as the axis row does, whatever cap a screen puts on its own list items
+   (such as `.intervene :where(p, li)`, as specific as one class): two classes outrank it. */
+.signed-bars .signed-bars__item {
+  max-inline-size: none;
+}
+
 .signed-bars__row {
   display: grid;
-  grid-template-columns: minmax(8ch, 16ch) minmax(5rem, 1fr) 8ch;
+  /* The track at least 18ch, room for the axis's two ends and its 0 in the ticks' smaller type. */
+  grid-template-columns: minmax(8ch, 16ch) minmax(max(5rem, 18ch), 1fr) 8ch;
   align-items: center;
   gap: var(--space-3);
   inline-size: 100%;
@@ -86,17 +93,29 @@ button.signed-bars__row:hover {
   background: var(--surface-selected);
 }
 
+/* The axis row keeps the rows' own type, so its columns, sized in ch, are as wide as theirs and
+   its ticks stand over the track; only the ticks are smaller. The 0 is centred on the track's
+   middle line whatever the widths of the two ends. */
 .signed-bars__axis {
   padding-block: 0;
   color: var(--ink-3);
+}
+
+.signed-bars__ticks {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  column-gap: var(--space-2);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
 }
 
-.signed-bars__ticks {
-  display: flex;
-  justify-content: space-between;
+.signed-bars__ticks > :first-child {
+  justify-self: start;
+}
+
+.signed-bars__ticks > :last-child {
+  justify-self: end;
 }
 
 .signed-bars__label {

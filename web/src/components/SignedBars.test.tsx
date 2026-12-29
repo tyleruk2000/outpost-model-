@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { formatSigned, SignedBars } from "./SignedBars";
 
@@ -34,5 +35,21 @@ describe("SignedBars", () => {
     expect(formatSigned(0.5)).toBe("+0.5");
     expect(formatSigned(-2)).toBe("−2");
     expect(formatSigned(0)).toBe("0");
+  });
+
+  it("sizes the axis's columns in the rows' own font, so its ticks stand over the bars' track", () => {
+    // The columns are in ch, which is the width of the element's own "0": an axis row in smaller
+    // type had narrower columns than the rows under it, and its ticks missed the track.
+    const css = readFileSync("src/components/SignedBars.css", "utf8");
+    const block = (selector: string) => css.match(new RegExp(`\\n${selector.replaceAll(".", "\\.")} \\{([^}]*)\\}`))?.[1] ?? "";
+    expect(block(".signed-bars__axis")).not.toMatch(/font-(size|family)/);
+    expect(block(".signed-bars__ticks")).toMatch(/font-size: var\(--text-xs\)/);
+    // A screen's own cap on its list items' width (`.intervene :where(p, li)`) would leave the rows
+    // narrower than the axis above them.
+    expect(block(".signed-bars .signed-bars__item")).toMatch(/max-inline-size: none;/);
+    // The track is at least wide enough for the ticks' two ends and the 0 between them, so at a
+    // large text size they do not run together ("−0.3190+0.319").
+    expect(block(".signed-bars__row")).toMatch(/grid-template-columns: minmax\(8ch, 16ch\) minmax\(max\(5rem, 18ch\), 1fr\) 8ch;/);
+    expect(block(".signed-bars__ticks")).toMatch(/column-gap: var\(--space-2\);/);
   });
 });

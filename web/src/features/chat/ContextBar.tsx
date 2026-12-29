@@ -16,6 +16,7 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import type { ContextSegment } from "../../api/types";
 import { formatCount } from "../../components/format";
+import { TableScroll } from "../../components/TableScroll";
 import { contextSentence, type PartName, type ReplyContext } from "./context";
 
 export interface ContextBarProps {
@@ -186,46 +187,48 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
       <p className="context-bar__sentence">{contextSentence(layout, segments, names, window, total, { count: unread, streaming })}</p>
       <details className="context-bar__table-wrap">
         <summary>Every part, with its tokens</summary>
-        <table className="data-table context-bar__table">
-          <caption className="visually-hidden">The parts of the context of reply {formatCount(replyNumber)}, in order</caption>
-          <thead>
-            <tr>
-              <th scope="col">Part</th>
-              <th scope="col">Tokens</th>
-              <th scope="col">The model sees</th>
-            </tr>
-          </thead>
-          <tbody>
-            {segments.map((segment, index) => {
-              const name = names[index];
-              const gone = layout.dropped[index]?.tokens ?? 0;
-              const sees = gone === 0 ? "all" : gone === segment.tokens ? "none" : `the last ${formatCount(segment.tokens - gone)}`;
-              return (
-                <tr key={index}>
-                  <th scope="row">{name ? (name.label === name.name ? name.label : `${name.label}: ${name.name}`) : ""}</th>
-                  <td>{formatCount(segment.tokens)}</td>
-                  <td>{sees}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">In all</th>
-              <td>{formatCount(total)}</td>
-              <td>
-                {formatCount(seen)} of a window of {formatCount(window)}
-              </td>
-            </tr>
-            {unread > 0 ? (
+        <TableScroll label={`The parts of the context of reply ${formatCount(replyNumber)}, in order`}>
+          <table className="data-table context-bar__table">
+            <caption className="visually-hidden">The parts of the context of reply {formatCount(replyNumber)}, in order</caption>
+            <thead>
               <tr>
-                <th scope="row">Token written by this step</th>
-                <td>{formatCount(unread)}</td>
-                <td>outside this step’s input</td>
+                <th scope="col">Part</th>
+                <th scope="col">Tokens</th>
+                <th scope="col">The model sees</th>
               </tr>
-            ) : null}
-          </tfoot>
-        </table>
+            </thead>
+            <tbody>
+              {segments.map((segment, index) => {
+                const name = names[index];
+                const gone = layout.dropped[index]?.tokens ?? 0;
+                const sees = gone === 0 ? "all" : gone === segment.tokens ? "none" : `the last ${formatCount(segment.tokens - gone)}`;
+                return (
+                  <tr key={index}>
+                    <th scope="row">{name ? (name.label === name.name ? name.label : `${name.label}: ${name.name}`) : ""}</th>
+                    <td>{formatCount(segment.tokens)}</td>
+                    <td>{sees}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">In all</th>
+                <td>{formatCount(total)}</td>
+                <td>
+                  {formatCount(seen)} of a window of {formatCount(window)}
+                </td>
+              </tr>
+              {unread > 0 ? (
+                <tr>
+                  <th scope="row">Token written by this step</th>
+                  <td>{formatCount(unread)}</td>
+                  <td>outside this step’s input</td>
+                </tr>
+              ) : null}
+            </tfoot>
+          </table>
+        </TableScroll>
       </details>
     </figure>
   );

@@ -231,6 +231,35 @@ it("lists every header the client adds, and says plainly when a stand-in answers
   expect(section).toHaveTextContent("Accept-Encoding: identity");
 });
 
+it("after Run on Workers AI, focus moves to what came back and stays there when the result lands (lab-rok)", async () => {
+  const user = userEvent.setup();
+  const runPlan = { version: 1, kind: "run", model_id: plan.model_id, finetune_name: plan.finetune_name, account: "<account>",
+    prompt_sha256: "b".repeat(64), host: plan.host, requests: [], total_bytes: 0, rate_limit: { facts: [] }, client_headers: [], sha256: "c".repeat(64) };
+  const there = { side: "there", plan: runPlan, sent_bytes: 10,
+    runs: [1, 2, 3].map(n => ({ n, status: 200, milliseconds: 300 + n, text: "Sorry to hear that.", usage: { prompt_tokens: 20, completion_tokens: 5 } })) };
+  mount({ "/api/remote-run/exports": { body: withExport }, "/api/remote-run/deploys": { body: { ...noDeploys, deploys: [record()] } },
+    "POST /api/remote-run/compare/plan": { body: runPlan }, "POST /api/remote-run/compare": { body: there } });
+  const section = await part();
+  await user.type(await within(section).findByLabelText("Account ID"), ACCOUNT);
+  await user.type(within(section).getByLabelText("API token"), TOKEN);
+  const run = within(section).getByRole("button", { name: "Run on Workers AI" });
+  await waitFor(() => expect(run).toBeEnabled());
+  await user.click(run);
+  const outcome = within(section).getByRole("group", { name: "What came back from Run here and Run on Workers AI" });
+  const table = await within(outcome).findByRole("table", { name: "Here and there, side by side" });
+  expect(within(table).getByRole("rowheader", { name: "Each run" }).closest("tr")).toHaveTextContent("301 ms");
+  expect(outcome).toHaveFocus();
+});
+
+it("says where Run here is offered that a real Mistral adapter cannot be run on it, and what it runs instead (lab-rok)", async () => {
+  mount({ "/api/remote-run/exports": { body: withExport } });
+  const section = await part();
+  expect(await within(section).findByText(/^Run here does not load Mistral 7B, even when its files are downloaded/)).toHaveTextContent(
+    "Run here does not load Mistral 7B, even when its files are downloaded: it runs the adapter on a tiny model with Mistral’s layout and "
+    + "random weights, sized from the adapter, and refuses an adapter for a model more than 512 wide or deeper than 8 layers. So an adapter "
+    + "trained for the real Mistral 7B cannot be compared here; a comparison shows the steps and what each side reports, not how well the adapter works.");
+});
+
 it("says the two sides of a comparison are different models", async () => {
   const user = userEvent.setup();
   const here: HereResult = {

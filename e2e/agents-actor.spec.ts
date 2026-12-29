@@ -84,7 +84,7 @@ test("make an agent, leave a message, wake it, deliver its timer into a real cra
   const state = await guard(page, baseURL!);
   await page.goto("/agents/actor");
   await expect(page.getByRole("heading", { name: "2. What this is for" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /the agent is a folder of files and no process/ })).toBeAttached();
+  await expect(page.getByRole("list", { name: /^Asleep, woken, asleep again/ })).toBeAttached();
   await expect(page.getByText("No agents yet: make one").first()).toBeVisible();
   // With no agent yet, the real runs recorded on the Mac (actorEvidence.json), at both widths and in both themes.
   await expect(page.getByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeVisible();

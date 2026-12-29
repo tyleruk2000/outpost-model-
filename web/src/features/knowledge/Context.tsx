@@ -134,7 +134,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
         {connection && <>
           <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code>
             {connection.listing_truncated && " · Model list truncated"}</p>
-          {!connection.local_only_attested && <OllamaLocalOnly what="Answers from Ollama" />}
+          {!connection.local_only_attested && <OllamaLocalOnly title="Answers from Ollama need one setting first"
+            check="Reload this page and press Connect to local Ollama again: this box is gone and the installed models are listed to choose from." />}
           {!connection.models.length && <Empty title="No eligible installed models" hint="Install a compatible local model from the Ollama terminal, then refresh this list." />}
           {!!connection.models.length && <Explained id="knowledge.input.ollama_model">
             {control => <label className="kb-single-field">Installed Ollama model<select {...control} value={selected?.model ?? ""} disabled={locked}

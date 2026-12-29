@@ -264,6 +264,15 @@ describe("Layout", () => {
     expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
   });
 
+  it("cuts a computer name too long for the row short with an ellipsis, drawn whole on focus or hover, instead of folding it (owner, 29 December 2026)", () => {
+    // jsdom lays nothing out, so the name always fits here; e2e/header-text-range.spec.ts measures it.
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).not.toMatch(/data-name-fits/);
+    expect(css).toMatch(/\.shell__header\[data-name-cut="true"\] \.machine-name::after \{\s*content: attr\(data-name\);/);
+    expect(css).toMatch(/\.shell__header\[data-name-cut="true"\] \.machine-name:is\(:hover, :focus-visible\)::after/);
+    expect(readFileSync("src/features/access/AccessPage.css", "utf8")).toMatch(/\.machine-name \{[^}]*text-overflow: ellipsis;/);
+  });
+
   it("shuts the Device fold with Escape from its button as from inside it, and keeps a server not answering in view on a wide window with large text", async () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });

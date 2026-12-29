@@ -177,6 +177,8 @@ it("refuses a pair of different lengths in the server's words, keeps Patch disab
   expect(await screen.findByText(/^The lab tried 35 one-token changes \(up to the 20 highest-scoring tokens at each position\); 5 changed the top token; the largest gap was 31\.348, found by changing position 7\./)).toBeInTheDocument();
   // A search under a hundredth of a second is not "0.00 s"; one thread is not "1 threads".
   expect(screen.getByText(/Took under 0\.01 s with 6 threads\.$/)).toBeInTheDocument();
+  // Its two trailing spaces can be seen, marked as other quoted prompts are (lab-5os).
+  expect(screen.getByText(/Corrupted prompt:/)).toHaveTextContent("Corrupted prompt: ab␣cab␣␣ (␣ marks a space and ↵ a new line), answers “b” and “c”.");
   await user.click(screen.getByRole("button", { name: "Use this corrupted prompt" }));
   expect(screen.getByRole("textbox", { name: "Corrupted" })).toHaveValue("ab cab  ");
   expect(screen.getByRole("textbox", { name: "Clean answer" })).toHaveValue("b");
@@ -277,4 +279,10 @@ it("asks before opening a private saved map", async () => {
   expect(sent(net).some(call => call.includes(`/records/${fixture.saved.id}`))).toBe(false);
   await user.click(confirm);
   expect(await screen.findByRole("heading", { name: "Residual stream" })).toBeInTheDocument();
+});
+
+it("lets a whole-row control's help box span the row too (lab-5os)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/features/interventions/interventions.css", "utf8").replace(/\s+/g, " ");
+  expect(css).toContain(".intervene-wide, .explained:has(> .intervene-wide) { grid-column: 1 / -1; }");
 });

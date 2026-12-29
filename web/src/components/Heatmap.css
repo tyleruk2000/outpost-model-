@@ -125,10 +125,16 @@
   flex-direction: row;
 }
 
+/* Each label stands on end under its own column, centred on it. A column narrower than the label's
+   line draws only every nth label (Heatmap.tsx: lab-5os), so a drawn label may reach over the empty
+   columns beside it. Its block size is the column's width in this writing mode. */
 .heatmap__col-labels .heatmap__label {
+  display: flex;
   flex: 1 1 0;
+  align-items: center;
   min-inline-size: 0;
-  overflow: hidden;
+  min-block-size: 0;
+  overflow: visible;
   writing-mode: vertical-rl;
   white-space: pre;
   text-align: start;

@@ -14,7 +14,8 @@
 .inside label { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-medium); }
 .inside label :is(select, input:not([type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; font-size: var(--text-md); color: var(--ink-1); font-weight: var(--weight-regular); }
 .inside label.inside-check { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-1); }
-.inside-wide { grid-column: 1 / -1; }
+/* Across the whole row; a control inside its help box (`.explained`, the grid item) takes the box with it. */
+.inside-wide, .explained:has(> .inside-wide) { grid-column: 1 / -1; }
 .inside-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .inside-status, .inside-caption { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .inside-status { min-block-size: var(--space-5); }

@@ -195,34 +195,42 @@ function ThemeSwitch() {
 const NAME_MAX_REM = 16;
 
 /**
- * Whether the computer's name fits its room in the one-row header whole. A longer name would be
- * cut there, with the rest only in a tooltip, which neither the keyboard nor a finger reaches;
- * so the header folds the computer behind its Device button instead, where the name wraps
- * (Layout.css). The name is measured on a hidden copy that is always drawn, in the header's own
+ * Whether the computer's name fits its room in the one-row header whole. A longer name is cut
+ * short there with an ellipsis (the owner's decision of 29 December 2026), and the name can then
+ * be reached by Tab: on focus or hover the whole name is drawn below it (Layout.css), and its
+ * whole text is in the page for a screen reader. The name is measured on a hidden copy that is always drawn, in the header's own
  * typeface and text size, so it is measured again whenever either changes. The copy is drawn
  * from an attribute, not written in the page, so the name is in the page's text only once.
  */
 function useNameFits(name: string | undefined) {
   const ruler = useRef<HTMLSpanElement>(null);
+  const drawn = useRef<HTMLSpanElement>(null);
   const [fits, setFits] = useState(true);
+  // Cut short as drawn: only then is the name a stop for Tab. Folded behind the Device button
+  // (up to 75rem) it is hidden or shown whole, wrapped, and needs no stop of its own.
+  const [cut, setCut] = useState(false);
   useLayoutEffect(() => {
     const copy = ruler.current;
     if (!copy) {
       setFits(true);
+      setCut(false);
       return;
     }
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       // Its laid-out width: the copy is drawn shrunk to a point (Layout.css), which this ignores.
       setFits(copy.offsetWidth <= NAME_MAX_REM * rem + 1);
+      const shown = drawn.current;
+      setCut(Boolean(shown && shown.getClientRects().length > 0 && shown.scrollWidth > shown.clientWidth + 1));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(copy);
+    if (drawn.current) observer.observe(drawn.current);
     return () => observer.disconnect();
   }, [name]);
-  return { ruler, fits };
+  return { ruler, drawn, fits, cut };
 }
 
 export function Layout() {
@@ -275,7 +283,7 @@ function LabLayout() {
       <a className="skip-link" href="#main">
         Skip to the screen
       </a>
-      <header className="shell__header" data-name-fits={name.fits ? undefined : "false"}>
+      <header className="shell__header" data-name-cut={name.fits ? undefined : "true"}>
         <Link className="brand" to="/">
           Model lab
         </Link>
@@ -292,13 +300,16 @@ function LabLayout() {
               lab-tmd). */}
           <div className="shell__fold">
             {/* The computer and the device, one above the other; up to 75rem of the reader's text
-                (1200 px at the usual size), or with a name too long for its room, they fold behind
-                the Device button and open over the page (Layout.css), so the run's readout keeps
-                its room and the name is shown whole. */}
+                (1200 px at the usual size) they fold behind the Device button and open over the
+                page (Layout.css), so the run's readout keeps its room. Wider, a name too long for
+                its room is cut short in the row, and whole on focus or hover. */}
             <div className="shell__machine">
               {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
                 <span className="header-item__label">Computer</span>
-                <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
+                <span ref={name.drawn} className="machine-name"
+                  title={name.fits || !name.cut ? system.data.machine : undefined}
+                  data-name={name.fits ? undefined : system.data.machine}
+                  tabIndex={!name.fits && name.cut ? 0 : undefined}>{system.data.machine}</span>
               </span>}
               <DeviceBadge />
             </div>

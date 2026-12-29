@@ -16,6 +16,13 @@
 .reply-path__charts figure { min-inline-size: 0; margin: 0; padding: var(--space-3); background: var(--section-surface); border-radius: var(--radius-md); }
 .reply-path__charts figcaption { font-weight: var(--weight-bold); margin-block-end: var(--space-2); }
 .reply-path__probability { display: grid; grid-template-columns: 7rem minmax(2rem, 1fr) 4.5rem; align-items: center; gap: var(--space-2); padding-block: var(--space-1); }
+/* Narrower than its three columns (390 px at twice the text size), the label takes its own line and the
+   bar and the chance share the next (review of lab-251). */
+.reply-path__charts figure { container: reply-chance / inline-size; }
+@container reply-chance (max-width: 15rem) {
+  .reply-path__probability { grid-template-columns: minmax(0, 1fr) max-content; }
+  .reply-path__probability > :first-child { grid-column: 1 / -1; }
+}
 .reply-path__track, .reply-path__ruler { display: block; background: var(--line-2); border-radius: var(--radius-sm); }
 .reply-path__track { overflow: hidden; block-size: var(--space-2); }
 .reply-path__track i { display: block; block-size: 100%; background: var(--series-1); }

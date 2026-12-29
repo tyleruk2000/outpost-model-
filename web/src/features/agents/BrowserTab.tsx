@@ -49,7 +49,7 @@ function LoopIdea() {
   const boxes = [["Goal from", "the person"], ["Page as text", "(observation)"], ["Model chooses", "one action"], ["Host checks it", ""], ["Browser does it", ""]];
   return <figure className="ag-figure">
     <figcaption><strong>The observe-act loop</strong> (a drawing of what the lab’s code does, not measured data)</figcaption>
-    <div className="br-scroll">
+    <TableScroll label="The observe-act loop, drawn">
       <svg className="br-idea" width={720} height={160} viewBox="0 0 720 160" role="img"
         aria-label="The goal and the page, written as text, go to the model. It chooses one action. The host checks it, the browser does it, and the new page goes back to the model. When the model says it is done, code checks the site's state.">
         {boxes.map(([one, two], i) => <g key={one}>
@@ -63,7 +63,7 @@ function LoopIdea() {
         <rect className="ag-node__box br-idea__check" x={282} y={128} width={340} height={26} rx={4} />
         <text className="ag-node__label" x={302} y={146}>When the model says it is done: code checks the site</text>
       </svg>
-    </div>
+    </TableScroll>
   </figure>;
 }
 
@@ -116,7 +116,7 @@ function LoopStrip({ record, selected, onSelect }: { record: RunRecord; selected
   return <figure className="ag-figure">
     <figcaption><strong>This run’s loop</strong>: one column per action, read left to right. The top line is the page the browser showed; the box is the
       action; its colour and word are the host’s verdict. The last column is the site check.</figcaption>
-    <div className="br-scroll">
+    <TableScroll label="This run’s loop, drawn">
       <svg className="br-strip" width={(steps.length + 1) * w + 16} height={h} role="img"
         aria-label={`${steps.length} actions: ${steps.map((s, i) => `${i + 1}, on ${s.from}, ${actionWords(s)}, ${verdictWord[s.verdict]}`).join("; ")}. Site check: ${passed == null ? "not yet" : passed ? "passed" : "failed"}.`}>
         {steps.map((s, i) => <g key={i} className={i === selected ? "br-strip__col br-strip__col--on" : "br-strip__col"}>
@@ -132,7 +132,7 @@ function LoopStrip({ record, selected, onSelect }: { record: RunRecord; selected
         <text className="ag-node__label" x={14 + steps.length * w} y={46}>Site check</text>
         <text className="ag-diagram__note" x={14 + steps.length * w} y={64}>{passed == null ? "waiting" : passed ? "passed" : "failed"}</text>
       </svg>
-    </div>
+    </TableScroll>
     <div className="ag-choices" role="group" aria-label="Choose an action to see what the model saw">
       {steps.map((_, i) => <button key={i} type="button" className="button button--small" data-no-explain="selection" aria-pressed={i === selected}
         onClick={() => onSelect(i)}>Action {i + 1}</button>)}
@@ -153,7 +153,7 @@ function ContextGrowth({ record }: { record: RunRecord }) {
   const perPage = pages.length ? Math.round(pages.reduce((t, p) => t + new TextEncoder().encode(p.observation).length, 0) / pages.length) : null;
   return <figure className="ag-figure">
     <figcaption><strong>How the request grows</strong>: prompt tokens Ollama read on each call of this run, against the {formatCount(window)}-token window.</figcaption>
-    <div className="br-scroll">
+    <TableScroll label="How the request grows, drawn">
       <svg width={calls.length * (bar + gap) + 60} height={height + 28} role="img"
         aria-label={`Prompt tokens per call: ${calls.map(c => `call ${c.n}, ${c.usage!.prompt_eval_count}`).join("; ")}. Window ${window}.`}>
         <line className="br-growth__window" x1={40} x2={calls.length * (bar + gap) + 50} y1={y(window) + 4} y2={y(window) + 4} />
@@ -165,7 +165,7 @@ function ContextGrowth({ record }: { record: RunRecord }) {
           <text className="ag-timeline__tick" x={44 + i * (bar + gap)} y={height + 20}>call {c.n}</text>
         </g>)}
       </svg>
-    </div>
+    </TableScroll>
     <p className="ag-note">From {formatCount(first)} tokens on the first call to {formatCount(last)} on the last
       {calls.length > 1 ? `, about ${formatCount(Math.round((last - first) / (calls.length - 1)))} more per call` : ""}. Every call sends the
       whole conversation again: each page the browser showed, as text{record.settings.keep === "last" ? ", except that this run replaced every page but the newest with a short note" : ""}.

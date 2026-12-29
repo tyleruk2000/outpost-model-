@@ -31,14 +31,22 @@ export function startCommand(port: string): string {
   return `MODELLAB_OLLAMA_LOCAL_ONLY=1 ${keepPort ? `PORT=${port} ` : ""}scripts/start.sh`;
 }
 
-export function OllamaLocalOnly({ what = "Runs" }: { what?: string }) {
+/**
+ * `title` is the whole heading, its verb agreeing with its subject ("Runs need", "Pinning a
+ * model needs"); `check` is the last step, naming only the buttons that screen has (lab-hkd).
+ * The defaults are the Agents lab's, whose tabs have Connect to local Ollama and a run button.
+ */
+export function OllamaLocalOnly({
+  title = "Runs need one setting first",
+  check = "Reload this page and press Connect to local Ollama again: this box is gone and, once you choose a model, the run button can be pressed.",
+}: { title?: string; check?: string }) {
   const system = useQuery(systemQuery);
   const port = typeof window === "undefined" ? "" : window.location.port;
   const container = system.data?.container === true;
   const titleId = useId();
   return (
     <section className="note local-only" aria-labelledby={titleId}>
-      <h3 id={titleId} className="local-only__title">{what} need one setting first</h3>
+      <h3 id={titleId} className="local-only__title">{title}</h3>
       <p>
         Ollama can also run models on Ollama’s own servers (its cloud features). The lab only talks to the Ollama on
         this computer, but it cannot see whether that Ollama passes a prompt on. So it sends nothing to generate until
@@ -65,8 +73,7 @@ export function OllamaLocalOnly({ what = "Runs" }: { what?: string }) {
           as <code>MODELLAB_DATA</code>.
         </li>
         <li>
-          <strong>Check it worked.</strong> Reload this page and press Connect again: this box is gone and, once you
-          choose a model, the run button can be pressed.
+          <strong>Check it worked.</strong> {check}
         </li>
       </ol>
       <p>
