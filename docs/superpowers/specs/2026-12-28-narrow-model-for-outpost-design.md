@@ -879,6 +879,53 @@ its tests before the next.
   its `dev.json` on 444 and shows its own count (each rate carries its `n`, each curve point its
   `dev_n`).
 
+### Trained again on clean lines, 29 December 2026 (lab-jr5, the owner's decision; not yet reviewed)
+
+- **The finding and its cause.** Counted by code, no string printed: the frozen new-words lines
+  held 7 lines whose typed word is one of 5 authored slips (each answered with a training word,
+  never the word the authored item expects) and 1 whose typed word is a word of a scored
+  nonsense string; the known-words lines held 2 whose typed word is a word of a scored nonsense
+  string (the review had counted the 7 and the 2; the 1 was found here). Cause:
+  `examples.training_lines` applied `protect` to the known-words split only, and the new-words
+  split kept out test and development *words* but not a training word's slip that is the same
+  string as a test word's authored slip; and `protect`'s set (`authored.protected_slips` and the
+  development slips) never held the 30 nonsense strings' words, so neither split kept them out.
+- **The fix at the source.** Both splits now leave out, after the protect step, every line but
+  `word>word.` whose typed word equals a word of a query the read scores
+  (`authored.held_out_words`), and no nothing string is such a word (`Lines.withheld` counts
+  them). **Exact equality only, for both splits**: the owner asked for the leaked lines to be
+  removed, and the one-edit rule was designed for the known-words split, where every word is
+  trained; widening it to the new split would change more than the leak. `word>word.` lines stay:
+  they are the word list itself, which every arm (the rule too) is given, and 20 of them are the
+  clean rare queries' words in both splits, as designed. No line holds any other word of a held-out
+  query. New lines: 7,502 (new words, 8 left out and 2 nothing lines fewer) and 7,534 (known).
+  `training_lines(..., withheld=())` still makes the lines of 28 December 2026, which `frozen.json`
+  names; `test_narrow_clean_lines.py` proves by count that no generated line pairs a held-out word
+  with an answer.
+- **A person's runs.** A run trains on today's lines; `NarrowLab.lines_of` gives an older run the
+  lines its record's SHA-256 names, so its counted correctors and completer are its own, and the
+  page says "Trained on the lines of 28 December 2026" (`lines_from`). `experiment.development`
+  would now make the clean lines; the development record of 28 December is kept, not made again.
+- **One mechanism, a sibling record.** `server/tests/fixtures/narrow/retrained.json`, beside
+  `final.json`, because it is the same kind of record (a whole run with every development offer)
+  and too large for `amendment.json`, which stays the record of the development cases' change.
+  `record.py --retrain` made it through `NarrowLab.start` (the page's Start; no second trainer):
+  tiny-2000 as frozen, both splits, seeds 0 to 2, scored on the 441 development cases; the lab
+  was given no authored item and the test was not read. 136.9 s, 8 threads, load 4.23 to 5.96 on
+  12 cores. `record.reduce` puts `retrained_summary` in `narrowRecorded.json`;
+  `test_narrow_retrained_record.py` recounts every figure and makes the rule's and the counted
+  correctors' offers again.
+- **What it showed, on development only, one run per seed.** The rule 361 and the counted
+  correctors 394 and 392, as before (the counted corrector is built from the lines' slips, so it
+  was made again; the completer counts the lines' answers, which did not change). GPT held to the
+  list: new words 243, 243, 246 (251, 253, 264 before), known words 295, 283, 283 (279, 289,
+  300). Every arm is on the same side of the rule, so the pass rule's development clause is
+  unchanged. Taking lines out changes which line every update draws, so the differences mix the
+  lines taken out with other draws; that split was not measured. The setting was not chosen again.
+- **The read.** Its figures stay as recorded, with the caveat said once on the page's lead, the
+  guide, the README, `docs/CURRENT-STATE.md` and the Map card. Which way the lines moved any count
+  on the test was not measured and cannot be: the test is not read again.
+
 ## Decisions taken, for the owner to overrule
 
 Most consequential first. Each can be answered in a line. (Design review, 28 December 2026:
