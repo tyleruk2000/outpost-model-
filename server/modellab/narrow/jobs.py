@@ -37,7 +37,7 @@ import torch
 from modellab.errors import LabError
 from modellab.evaluation.looks import LookLedger, key
 
-from . import answer, authored, evaluate, examples, experiment, scoring, slips, train
+from . import answer, authored, evaluate, examples, experiment, reference, scoring, slips, train
 from .store import DEV, MAX_DEV_BYTES, MAX_TEST_BYTES, MAX_TEST_READS_BYTES, TEST, TEST_READS, VERSION, RunStore, new_id
 from .words import MAX_LETTERS, sample, split
 
@@ -110,6 +110,8 @@ class NarrowLab:
         self._thread: threading.Thread | None = None
         self._closed = False
         self._cache: dict = {}
+        # The prompted local model, on the development slips only (phase 5); its own lock and thread.
+        self.reference = reference.Reference(self)
         self.recover()
 
     # ---- what the sample gives, made once ----
@@ -182,9 +184,11 @@ class NarrowLab:
             thread = self._thread
         if thread is not None:
             thread.join()
+        self.reference.shutdown()
 
     def reset(self) -> None:
         self._cache.pop("baselines", None)
+        self.reference.reset()
 
     # ---- the overview ----
 
