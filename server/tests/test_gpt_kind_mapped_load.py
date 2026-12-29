@@ -13,6 +13,7 @@ import gc
 import hashlib
 import json
 import os
+import struct
 import sys
 import weakref
 from pathlib import Path
@@ -99,10 +100,18 @@ def _file_mapped_at(address: int) -> str | None:
     if sys.platform == "darwin":
         import ctypes
 
-        buffer = ctypes.create_string_buffer(4096)
+        # `struct proc_regionwithpathinfo` (PROC_PIDREGIONPATHINFO, 8): the region's address
+        # and size at bytes 80 and 88, its file's path at 248 (empty for ordinary memory).
+        # `proc_regionfilename` was not used: for ordinary memory it names the next mapped
+        # file above the address (measured by the review: a malloc region was reported as
+        # libtorch_cpu.dylib, or as a mapped step file just above it).
         libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
-        length = libproc.proc_regionfilename(os.getpid(), ctypes.c_uint64(address), buffer, 4096)
-        return os.path.realpath(buffer.value.decode()) if length > 0 else None
+        info = ctypes.create_string_buffer(1272)
+        if libproc.proc_pidinfo(os.getpid(), 8, ctypes.c_uint64(address), info, 1272) != 1272:
+            return None
+        start, size = struct.unpack_from("QQ", info.raw, 80)
+        name = info.raw[248:].split(b"\0", 1)[0].decode()
+        return os.path.realpath(name) if name and start <= address < start + size else None
     for line in Path("/proc/self/maps").read_text().splitlines():
         fields = line.split(maxsplit=5)
         start, end = (int(value, 16) for value in fields[0].split("-"))
@@ -829,9 +838,23 @@ def test_a_mapped_model_is_not_pickled(lab):
         assert torch.equal(restored(torch.tensor([PROMPT]))[0][0], _scores(adapter))
 
 
+def _descriptors_of(path: Path) -> int:
+    """How many of this process's descriptors are open on `path`'s file (another test's
+    leftovers, freed meanwhile, do not count)."""
+    node = path.stat()
+    count = 0
+    for name in os.listdir("/dev/fd"):
+        try:
+            opened = os.fstat(int(name))
+        except (OSError, ValueError):
+            continue
+        count += (opened.st_dev, opened.st_ino) == (node.st_dev, node.st_ino)
+    return count
+
+
 def test_two_hundred_loads_failures_and_forgets_leak_no_descriptor(lab, monkeypatch):
-    before = _open_descriptors()
     path = _step_path(lab)
+    before = _descriptors_of(path)
     for number in range(200):
         adapter = _open(lab, cached=number % 2 == 0)
         if number % 5 == 0:
@@ -847,7 +870,7 @@ def test_two_hundred_loads_failures_and_forgets_leak_no_descriptor(lab, monkeypa
             registry.forget_adapters(lab.run["id"])
     registry.forget_adapters(lab.run["id"])
     gc.collect()
-    assert _open_descriptors() == before
+    assert _descriptors_of(path) == before == 0
 
 
 def test_two_requests_on_one_adapter_while_a_third_forgets_it(lab):
@@ -1022,3 +1045,15 @@ def test_no_route_returns_numbers_read_after_its_last_check(lab, monkeypatch, ro
         else:
             assert status == 409, (label, reply)
             assert reply["error"]["code"] == "checkpoint_changed", (label, reply)
+
+
+def test_a_change_is_refused_before_a_module_computes(lab, monkeypatch):
+    """The check before each module call: a model whose file changed does no work."""
+    adapter = _open(lab)
+    ran = []
+    real = type(adapter.model.blocks[0]).forward
+    monkeypatch.setattr(type(adapter.model.blocks[0]), "forward", lambda self, *a, **k: ran.append(1) or real(self, *a, **k))
+    _bump(_step_path(lab))
+    with pytest.raises(gpt_kind.LabError):
+        adapter.model.blocks[0](torch.zeros(1, 2, adapter.model.config.n_embd))
+    assert ran == []
