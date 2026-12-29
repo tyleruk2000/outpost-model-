@@ -3289,8 +3289,10 @@ the group sums is in FP64. See [training measurements](read-training-measurement
 
 The largest difference rounding can make between a computed result and the exact
 one, worked out from the number format and the order of operations rather than
-measured. For a weight movement measured on MPS it is 0.0031% of the reading, from
-FP32's rounding over groups of 1,024 values. See
+measured. For a weight movement measured on MPS, rounding can change the reading by
+at most 0.0031% of its value, from FP32's rounding over groups of 1,024 values;
+changes below about 10⁻¹⁹ in one weight, which MPS counts as zero, come on top of
+that. See
 [training measurements](read-training-measurements.md).
 
 ### Round to nearest
