@@ -7,8 +7,13 @@ import torch
 from modellab.datasets.shards import TokenSource
 from modellab.training import loop
 
+PAUSE = .016  # seconds each read of the slow reader sleeps
 
-def test_waiting_for_a_slow_reader_is_the_largest_phase(ctx_factory, monkeypatch):
+
+def test_waiting_for_a_slow_reader_is_counted_as_the_data_phase(ctx_factory, monkeypatch):
+    """Every read sleeps `PAUSE`, so the data phase holds at least the reads times `PAUSE`: a bound the clock cannot
+    beat, however busy the machine. (It asserted that data was the largest phase until 29 December 2026: on
+    GitHub's runner, at 16 ms and then at 80 ms a read, a loaded machine's pauses elsewhere could outgrow it.)"""
     ctx, metrics = ctx_factory(steps=3, batch_size=2, block_size=8, measure_phases=True,
                                eval_interval=99, checkpoint_interval=99, snapshot_interval=2)
     phases = []
@@ -16,11 +21,11 @@ def test_waiting_for_a_slow_reader_is_the_largest_phase(ctx_factory, monkeypatch
     ctx.token_location_name = "Loft share"
     ctx.train_ids = TokenSource.from_ids(ctx.train_ids, ctx.tokeniser.vocab_size)
     original = ctx.train_ids.read
+    reads = []
 
     def slow_read(start, stop):
-        # Long enough that a loaded machine's pauses elsewhere in the step stay smaller: at 16 ms GitHub's runner
-        # once spent longer in the untimed remainder than in three reads (run 52522191796).
-        time.sleep(.08)
+        reads.append((start, stop))
+        time.sleep(PAUSE)
         return original(start, stop)
 
     monkeypatch.setattr(ctx.train_ids, "read", slow_read)
@@ -30,7 +35,7 @@ def test_waiting_for_a_slow_reader_is_the_largest_phase(ctx_factory, monkeypatch
     secs = interval["seconds"]
     assert set(secs) == {"data", "transfer", "forward", "backward", "optimiser",
                          "evaluation", "checkpoint", "snapshot", "other"}
-    assert max(secs, key=secs.get) == "data"
+    assert reads and secs["data"] >= len(reads) * PAUSE
     assert all(duration > 0 for duration in secs.values())
     assert sum(secs.values()) == pytest.approx(interval["elapsed_s"])
     assert interval["start_step"] == 1 and interval["step"] == interval["steps"] == 3

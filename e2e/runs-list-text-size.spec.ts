@@ -22,6 +22,11 @@ const sizes = {
   "wider text at twice the size": `${WIDER}\nhtml { font-size: 200% !important; }`,
 };
 
+// The list polls: a request this spec's route is still answering when the test ends, passed or
+// failed, would otherwise fail the whole run with "route.fetch: Test ended". The route's handler
+// asserts nothing, so the only errors let go here are those of a fetch cut short.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("the runs list's figures keep within 390 px with larger text, in both themes", async ({ page, request }) => {
   test.setTimeout(90_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
@@ -65,7 +70,4 @@ test("the runs list's figures keep within 390 px with larger text, in both theme
       await noPageOverflow(page, 390, label);
     }
   }
-  // The list polls: a request this route is still answering when the test ends would
-  // otherwise fail the whole run with "route.fetch: Test ended".
-  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
