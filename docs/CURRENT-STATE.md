@@ -207,8 +207,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   **Read it** shows the teacher's 20 tokens for a labelling call, one exact call from the
   journal, the code and read-only commands. A new set needs Ollama with `qwen3:1.7b`
   ([distillation](concepts/distillation.md)).
-- **A narrow model for a search box** (`/narrow`, in Build with models; not yet reviewed by a
-  second agent). One job from Outpost's search box as this repository records it, correcting
+- **A narrow model for a search box** (`/narrow`, in Build with models). One job from Outpost's search box as this repository records it, correcting
   one typed word: Outpost's rule written again, a counted corrector and the lab's Tiny GPT
   (held to the word list and free), trained on slips made by code from the built-in sample's
   words and scored once on 260 slips written one by one by an AI agent that had not seen the
@@ -217,7 +216,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   207 (not told apart from the rule), the GPT held to the list 145 to 158 over three seeds, so
   the rule was right more often. A person can train, score on development, read the test once
   (refused until settings are frozen; a second read needs a reason) and ask a run to correct a
-  word. Section 10 (phase 5, not yet reviewed) sets a prompted local chat model beside the rule
+  word. Section 10 sets a prompted local chat model beside the rule
   on the development slips only: on a press, the lab lists the local Ollama's models and asks
   `qwen3:0.6b` or `qwen3:1.7b` (never downloaded; refused without `MODELLAB_OLLAMA_LOCAL_ONLY=1`)
   to correct each of 442 development slips with one fixed prompt, timed against Outpost's
