@@ -97,7 +97,8 @@ export interface CompareRow {
   task_id: string; method: McpMethod; model: string; digest: string | null; source: McpSource;
   settings: Record<string, unknown>; runs: number; passed: number; not_checked: number; all_passed: boolean | null;
   seeds: number[]; batches: number; run_ids: string[];
-  left_out: { running: number; stopped: number; failed: number }; left_out_total: number;
+  /** `left_running`: saved as running by a lab that stopped during the run; absent from replies saved before 29 December 2026. */
+  left_out: { running: number; left_running?: number; stopped: number; failed: number }; left_out_total: number;
   model_calls: Figure; mcp_calls: Figure; prompt_tokens: Figure; output_tokens: Figure; unreported_calls: number; wall_ms: Figure;
   code_mode: { programs: Figure; program_steps: Figure; refusals: number; not_called: number; limits: number; program_errors: number;
     crashes: number; no_program: number } | null;

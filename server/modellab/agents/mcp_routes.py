@@ -62,12 +62,13 @@ def raw(run_id: str, number: int, side: Literal["request", "response"], request:
 
 @router.get("/mcp/compare")
 def compare(request: Request):
-    """The two methods compared over this lab's saved MCP runs; reads files only."""
-    data_dir = request.app.state.data_dir
+    """The two methods compared over this lab's saved MCP runs; reads files only. Each run is read
+    as its own page reads it, so one a stopped lab left running is marked ``left_running``."""
+    lab = request.app.state.agents
     records = []
-    for name in store.names(data_dir):
+    for name in store.names(request.app.state.data_dir):
         try:
-            records.append(store.load_record(data_dir, name))
+            records.append(lab.record(name))
         except LabError:
             continue
     return mcp_runs.compare(records)

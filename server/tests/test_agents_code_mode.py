@@ -428,11 +428,11 @@ def test_the_comparison_adds_up_as_worked_out_by_hand():
     assert loop["prompt_tokens"] == {"median": 1600, "min": 1100, "max": 2400, "total": 5100}
     assert loop["output_tokens"] == {"median": 60, "min": 40, "max": 60, "total": 160}
     assert loop["wall_ms"] == {"median": 1200.0, "min": 900.0, "max": 2100.0, "total": 4200.0}
-    assert loop["code_mode"] is None and loop["left_out"] == {"running": 0, "stopped": 0, "failed": 0}
+    assert loop["code_mode"] is None and loop["left_out"] == {"running": 0, "left_running": 0, "stopped": 0, "failed": 0}
     code = rows["best-run", "code_mode"]
     # Both runs shown passed, but two of the batch's runs are left out: "every repeat passed" is not true.
     assert (code["runs"], code["passed"], code["all_passed"], code["left_out"]) == (
-        2, 2, False, {"running": 0, "stopped": 1, "failed": 1})
+        2, 2, False, {"running": 0, "left_running": 0, "stopped": 1, "failed": 1})
     assert code["model_calls"] == {"median": 2.5, "min": 2, "max": 3, "total": 5}
     assert code["prompt_tokens"] == {"median": 2365, "min": 1850, "max": 2880, "total": 4730}
     assert code["output_tokens"] == {"median": 167.5, "min": 135, "max": 200, "total": 335}
@@ -485,6 +485,28 @@ def test_the_compare_route_reads_saved_runs_only(agents):
         store.save_record(lab.data_dir, record)
     [row] = lab.client.get("/api/agents/mcp/compare").json()["rows"]
     assert (row["runs"], row["passed"], row["all_passed"], row["prompt_tokens"]["total"]) == (2, 2, True, 450)
+    assert fake.requests == []
+
+
+def test_a_run_a_stopped_lab_left_running_is_counted_as_left_running_not_running(agents):
+    """A run saved as running that this lab is not running (the lab was closed or killed during
+    it) is marked ``left_running`` when read; the comparison counts it so, apart from a run that
+    is going now, and the row's left-out total still adds up (lab-ft7)."""
+    lab, fake = agents
+    left = _record("loss-drop", "tool_loop", 1, passed=None, calls=[(100, 10)], mcp=1, wall=50.0, state="running")
+    done = _record("loss-drop", "tool_loop", 2, passed=True, calls=[(100, 10), (120, 5)], mcp=1, wall=70.0)
+    for record in (left, done):
+        record["id"] = record["id"][:32]
+        store.save_record(lab.data_dir, record)
+    [row] = lab.client.get("/api/agents/mcp/compare").json()["rows"]
+    assert row["left_out"] == {"running": 0, "left_running": 1, "stopped": 0, "failed": 0}
+    assert (row["runs"], row["left_out_total"], row["all_passed"]) == (1, 1, False)
+    assert row["left_out_total"] == sum(row["left_out"].values())
+    # The same record read as this lab's own live run is counted as running.
+    out = mcp_runs.compare([left, done])
+    assert out["rows"][0]["left_out"] == {"running": 1, "left_running": 0, "stopped": 0, "failed": 0}
+    assert mcp_runs.compare([{**left, "left_running": True}, done])["rows"][0]["left_out"]["left_running"] == 1
+    assert "left_running" not in store.load_record(lab.data_dir, left["id"])  # worked out when read, never saved
     assert fake.requests == []
 
 

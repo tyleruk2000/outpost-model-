@@ -262,7 +262,8 @@ def _reported(record: dict, key: str) -> tuple[int, int]:
 def compare(records: list[dict]) -> dict:
     """One row per task, method, model and source, over the saved MCP runs that ran to their end.
 
-    A run still running, stopped by the person or failed by the lab is left out of the
+    A run still running, left running by a lab that stopped during it (marked ``left_running``
+    when read, `AgentsLab.record`), stopped by the person or failed by the lab is left out of the
     figures and counted in ``left_out``. Every number is read from the saved records;
     nothing is sent to a model or a server."""
     order = {t["id"]: i for i, t in enumerate(_data()["tasks"])}
@@ -275,12 +276,14 @@ def compare(records: list[dict]) -> dict:
         key = (record["task"]["id"], record["pattern"], record["model"]["name"], settings.get("source"),
                record["model"].get("digest"), json.dumps(settings, sort_keys=True))
         row = groups.setdefault(key, {"records": [], "settings": settings,
-                                      "left_out": {"running": 0, "stopped": 0, "failed": 0}})
+                                      "left_out": {"running": 0, "left_running": 0, "stopped": 0, "failed": 0}})
         if record.get("state") == "complete" and record.get("totals"):
             row["records"].append(record)
         else:
             state = record.get("state")
-            row["left_out"][state if state in ("running", "stopped") else "failed"] += 1
+            if record.get("left_running"):
+                state = "left_running"  # saved as running, but nothing in this lab is running it
+            row["left_out"][state if state in ("running", "left_running", "stopped") else "failed"] += 1
     rows = []
     for (task_id, method, model, source, digest, _), group in sorted(
             groups.items(), key=lambda item: (order.get(item[0][0], len(order)), item[0][0], item[0][2],
