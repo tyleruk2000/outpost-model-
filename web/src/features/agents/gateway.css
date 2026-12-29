@@ -1,7 +1,7 @@
 /* The gateway tab (GatewayTab.tsx and its parts). Tokens only (web/src/app/tokens.css); no coloured side stripes. */
 @import "../../app/breakpoints.css";
 
-/* The drawing keeps a readable size and scrolls inside its own box (.br-scroll), never the page. */
+/* The drawing keeps a readable size and scrolls inside its own box (TableScroll, which the keyboard can reach), never the page. */
 .ag-gw-diagram { display: block; max-inline-size: none; }
 .ag-gw-diagram__gate { fill: var(--surface-sunken); }
 

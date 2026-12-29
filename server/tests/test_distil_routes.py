@@ -594,7 +594,7 @@ def test_the_lab_counts_every_read_of_the_test_split_across_students_and_deletio
     assert "'" not in shown and "’" in shown
     stored = json.loads((connected.data_dir / "distil" / student_jobs.LAB_READS).read_text(encoding="utf-8"))
     assert stored["about"] == student_jobs.LAB_READS_ABOUT
-    preview =connected.client.get(f"/api/deletions/distil-student/{first}").json()
+    preview = connected.client.get(f"/api/deletions/distil-student/{first}").json()
     assert connected.client.post(f"/api/deletions/distil-student/{first}",
                                  json={"token": preview["token"]}).status_code == 200
     after = connected.client.get("/api/distil/overview").json()["test_split"]
