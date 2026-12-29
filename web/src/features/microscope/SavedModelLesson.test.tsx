@@ -99,3 +99,16 @@ describe("Learn mode of a saved model", () => {
     expect(within(example("Loss")).getByText(/Position 2 is the last token of your text/)).toBeVisible();
   });
 });
+
+describe("Explore mode of a saved model", () => {
+  it("counts one block and one head in the singular", () => {
+    const one = { ...manifest, architecture: { ...manifest.architecture, n_layer: 1, n_head: 1 } };
+    render(<MemoryRouter><SavedModelLesson manifest={one} mode="Explore" stage="text" /></MemoryRouter>);
+    expect(screen.getByText(/Read from the input at the top through 1 block, each with 1 attention head\. What enters/)).toBeVisible();
+  });
+
+  it("counts several blocks and heads in the plural", () => {
+    render(<MemoryRouter><SavedModelLesson manifest={manifest} mode="Explore" stage="text" /></MemoryRouter>);
+    expect(screen.getByText(/through 2 blocks, each with 2 attention heads\. What enters/)).toBeVisible();
+  });
+});
