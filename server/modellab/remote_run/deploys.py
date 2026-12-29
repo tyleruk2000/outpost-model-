@@ -240,6 +240,7 @@ def start_deploy(data_dir, plan_sha: str, token: str, transport, *, export_id: s
                        "Delete or forget one first. Nothing was sent.", status=409)
     if not _SENDING.acquire(blocking=False):
         raise _busy()
+    record = None
     try:
         record = dict(
             version=VERSION, id=secrets.token_hex(16), export_id=made["export_id"], plan_sha256=made["sha256"],
@@ -249,14 +250,18 @@ def start_deploy(data_dir, plan_sha: str, token: str, transport, *, export_id: s
             # True when the lab's stand-in answered instead of Cloudflare (the browser tests' lab only).
             stand_in=bool(stand_in),
             requests=[_step(item["n"], item["purpose"], item["method"], item["path"]) for item in made["requests"]])
-        _write(data_dir, record)
+        # Live before the first save: a list read in between would otherwise find "sending" with no job and
+        # call it interrupted. The `except` below takes it out again if the save or the start fails.
         job = Job()
         _LIVE[record["id"]] = job
+        _write(data_dir, record)
         thread = threading.Thread(target=_deploy, args=(data_dir, record, made, account_id, token, transport, job, clock),
                                   name="remote-run-deploy", daemon=True)
         job.thread = thread
         thread.start()
     except BaseException:
+        if record is not None:
+            _LIVE.pop(record["id"], None)
         _SENDING.release()
         raise
     del token, account_id

@@ -222,6 +222,33 @@ def test_a_deploy_that_ends_while_its_record_is_being_read_is_not_shown_as_inter
     assert deploys._read_shown(None, "d1")["state"] == "interrupted"
 
 
+def test_a_deploy_read_just_after_its_first_save_is_live_not_interrupted(lab, monkeypatch):
+    """The first save says "sending". A list read between that save and the job's start must find the job live, so
+    the job is listed live before the record is first saved."""
+    made = planned(lab)
+    real, seen = deploys._write, []
+
+    def write_then_read(data_dir, record):
+        real(data_dir, record)
+        if not seen:
+            seen.append({row["id"]: (row["state"], row["live"]) for row in deploys.list_records(data_dir)}[record["id"]])
+    monkeypatch.setattr(deploys, "_write", write_then_read)
+    record = deploys.start_deploy(lab.data_dir, made["sha256"], TOKEN, lab.fake.transport(), export_id=lab.export["id"],
+                                  wait=True)
+    assert seen == [("sending", True)] and record["state"] == "deployed" and record["live"] is False
+
+
+def test_a_deploy_whose_first_save_fails_is_not_left_live(lab, monkeypatch):
+    made = planned(lab)
+
+    def full(data_dir, record):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(deploys, "_write", full)
+    with pytest.raises(OSError):
+        deploys.start_deploy(lab.data_dir, made["sha256"], TOKEN, lab.fake.transport(), export_id=lab.export["id"], wait=True)
+    assert deploys._LIVE == {} and not deploys.sending() and lab.fake.log() == []
+
+
 def test_delete_after_a_restart_finds_the_fine_tune_by_its_recorded_name(lab, tmp_path):
     _, record = deployed(lab)
     fake = lab.fake
