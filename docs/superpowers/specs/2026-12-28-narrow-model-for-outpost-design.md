@@ -839,34 +839,45 @@ its tests before the next.
   table); a closing sentence pointed to a guide section that does not exist (rewritten). No
   page scroll in any of those. The whole journey on the real run was not walked by a person.
 
-### Amendment, 29 December 2026 (after the read, the owner's decision; not yet reviewed)
+### Amendment, 29 December 2026 (after the read, the owner's decision; reviewed the same day)
 
 - **What changed.** `examples.development_cases` now leaves out any development slip that is
-  the same string as an authored slip, where the cases are made, for every arm: 444 made, 442
-  kept (ids `dev-360` and `dev-385` gone; ids are not renumbered). `NarrowLab.reference_cases()`
-  is now the development cases themselves. Record: `server/modellab/narrow/amendment.json`
-  (the cases' SHA-256 before and after), checked by `server/tests/test_narrow_amendment.py`.
+  the same string as a word of a query the read scores (`authored.held_out_words`: the 320
+  authored items and the 30 nonsense strings), where the cases are made, for every arm, so
+  development and held-out data share no string: 444 made, 441 kept (ids `dev-360`, `dev-361`
+  and `dev-385` gone; ids are not renumbered). 2 are authored slips' strings; the builder took
+  those out first (442), and the reviewer found the third, a word of one of the 30 nonsense
+  strings (the distillation lesson's own, not authored for this test, but scored by the read as
+  right when nothing is offered: the same kind of overlap, a word the read scores inside a
+  query it scores), and took it out by the same mechanism. `NarrowLab.reference_cases()` is now
+  the development cases themselves. Record: `server/modellab/narrow/amendment.json` (the cases'
+  SHA-256 before and after), checked by `server/tests/test_narrow_amendment.py`.
 - **The freeze is kept as it was.** `frozen.json` (f67da95f) and its `development_sha256`
   name the development record of 28 December, made on 444 cases; neither is rewritten, and
   `final.json` stays the record of the read on 444. The training lines are unchanged (both
-  splits' SHA-256 as frozen): the 2 strings are authored slips, so the known-words split still
-  keeps them out.
-- **Worked out again on the 442** from the offer each arm made on each development case,
+  splits' SHA-256 as frozen): `NarrowLab.protected` keeps out every development slip made, the
+  3 included, and every authored slip.
+- **Worked out again on the 441** from the offer each arm made on each development case,
   which `final.json` keeps, by `record.on_development`; nothing trained or run, the authored
-  test not read: the rule 362 (362 on 444), the counted corrector 395 and 393 (396, 394), the
-  GPT held to the list on new words 251, 253, 264 (unchanged) and on known words 280, 290, 300
-  (281, 291, 301). tiny-2000's median stays 253 (the recorded run's new-words seeds have the
-  development record's curves to the check); the other settings' medians are at most 234, 203
-  and 196, so the choice stands. The development margins are 33 and 31 for the counted
-  corrector and -111, -109, -98 and -82, -72, -62 for the GPT held to the list: every
-  conclusion of the pass rule is as before. The page's `narrowRecorded.json` and the guide
-  carry the 442 figures and say once that no result changed direction.
+  test not read: the rule 361 (362 on 444), the counted corrector 394 and 392 (396, 394), the
+  GPT held to the list on new words 251, 253, 264 (unchanged) and on known words 279, 289, 300
+  (281, 291, 301). tiny-2000's median stays 253 in the recorded run, whose new-words seeds have
+  the development record's curves at every check; whatever the development record's own runs
+  offered case by case, 3 cases out lowers each count by at most 3, so their median is at least
+  250. The other settings' medians are at most 234, 203 and 196, so the choice stands. The
+  development margins are 33 and 31 for the counted corrector and -110, -108, -97 and -82,
+  -72, -61 for the GPT held to the list: every conclusion of the pass rule is as before. The
+  page's `narrowRecorded.json` and the guide carry the 441 figures and say once that no result
+  changed direction.
+- **The prompted reference** (`fixtures/narrow/reference.json`): its row for `dev-361` was
+  taken out of both models' records with the reply unread, as the 2 before it were; its figures
+  are worked out again from the rows on 441 (98 and 121 right, the rule 361).
 - **Not worked out again:** the curves at each check, the other settings' medians and the
   times per answer were counted on all 444 and are kept as measured; the offers behind them
-  were not kept, and only training again could count them on 442.
-- **Seen in passing, not changed:** 1 further development slip is the same string as a word
-  in one of the 30 nonsense strings the read also scores (the distillation lesson's own, not
-  authored for this test). The owner's decision named the 2 authored slips only.
+  were not kept, and only training again could count them on 441.
+- **A person's own runs.** Scoring on development now uses the 441; a run scored before keeps
+  its `dev.json` on 444 and shows its own count (each rate carries its `n`, each curve point its
+  `dev_n`).
 
 ## Decisions taken, for the owner to overrule
 
