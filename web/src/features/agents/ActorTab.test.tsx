@@ -44,20 +44,22 @@ it("shows the loading state, then the server's error with a retry", async () => 
   expect(screen.getAllByRole("button", { name: /Try again|Retry/ })[0]).toBeVisible();
 });
 
-it("keeps the drawing's words inside its boxes: each line short enough for a box at the usual text size, Verdana too", async () => {
-  // At 1440 px "actor.json, memory.json, timers.json," and "nothing is carried over in memory" ran past
-  // their boxes' edges (28 December 2026). A box is 210 units wide with 8 units of padding each side;
-  // text-xs is 11 units and Verdana, the widest common sans-serif, about 0.6 em a character.
+it("draws the loop as boxes of page text, so its words wrap inside them at any text size (lab-b54)", async () => {
+  // It was an SVG with its text sized in rem: at twice the text size the words ran out of the
+  // boxes, which kept their size. Now each stage is an HTML box in an ordered list.
   fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
   draw();
-  const svg = await screen.findByRole("img", { name: /the agent is a folder of files and no process/ });
-  const box = Number(svg.querySelector("rect")!.getAttribute("width"));
-  expect(box).toBe(210);
-  for (const group of svg.querySelectorAll("g")) {
-    for (const line of group.querySelectorAll(".ag-actor-cycle__text")) expect(line.textContent!.length * 11 * 0.6, line.textContent!).toBeLessThanOrEqual(box - 16);
-    const title = group.querySelector(".ag-actor-cycle__title")!.textContent!;
-    expect(title.length * 12 * 0.65, title).toBeLessThanOrEqual(box - 16);
-  }
+  const loop = await screen.findByRole("list", { name: "Asleep, woken, asleep again: the five stages in order" });
+  expect(document.querySelector(".ag-actor-cycle")).toBeNull();
+  const stages = within(loop).getAllByRole("listitem");
+  expect(stages.map(stage => stage.querySelector("strong")!.textContent)).toEqual([
+    "1. The agent’s folder", "2. A message or a timer", "3. A wake: a new process", "4. One message at a time", "5. Writes back and exits",
+  ]);
+  expect(stages[0]).toHaveTextContent("actor.json, memory.json, timers.json, mailbox/, … Asleep: no process exists");
+  expect(stages[4]).toHaveTextContent("memory, timers, board, turns; the lab records the wake in wakes.json");
+  expect(screen.getByText("Then asleep again: back to 1.")).toBeVisible();
+  expect(screen.getByText("Not in the loop: the model’s weights, in Ollama")).toBeVisible();
+  expect(screen.getByRole("table", { name: /The same loop as a table/ })).toBeVisible();
 });
 
 it("opens with the idea and no agents, sends only GETs, every control explained and every term defined", async () => {
@@ -65,7 +67,7 @@ it("opens with the idea and no agents, sends only GETs, every control explained 
   draw();
   expect(await screen.findByRole("heading", { name: "2. What this is for" })).toBeVisible();
   expect(screen.getByRole("link", { name: "An agent that sleeps" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("img", { name: /the agent is a folder of files and no process/ })).toBeVisible();
+  expect(screen.getByRole("list", { name: /^Asleep, woken, asleep again/ })).toBeVisible();
   expect(screen.getByRole("table", { name: /The same loop as a table/ })).toBeVisible();
   expect((await screen.findAllByText("No agents yet: make one")).length).toBeGreaterThan(0);
   expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("greenhouse-keeper");

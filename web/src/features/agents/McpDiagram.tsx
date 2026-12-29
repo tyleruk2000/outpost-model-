@@ -34,7 +34,7 @@ export function McpDiagram() {
   const width = 8 + 5 * W + 4 * GAP + 8;
   return <figure className="ag-figure">
     <figcaption><strong>Two ways to use the same tools</strong> (a drawing of what the lab’s code does, not measured data)</figcaption>
-    <div className="br-scroll">
+    <TableScroll label="Two ways to use the same tools, drawn">
       <svg className="mcp-diagram" width={width} height={250} viewBox={`0 0 ${width} 250`} role="img"
         aria-label={"Top row, tool calls: the records are read by the MCP server; the MCP client asks it with tools/list and tools/call; "
           + "the host puts the tools in the request's tools field; the model asks for a tool; the host checks it, calls the server, "
@@ -44,7 +44,7 @@ export function McpDiagram() {
         <Row boxes={LOOP} y={24} label="Tool calls: one round per request for tools" back="tool result goes into the next request" />
         <Row boxes={CODE} y={150} label="Code mode: one program makes the calls" back="the program’s calls; only what it printed goes back" />
       </svg>
-    </div>
+    </TableScroll>
     <TableScroll label="The two ways, step by step">
       <table className="data-table teaching-table ag-table">
         <caption>The same drawing as a table</caption>

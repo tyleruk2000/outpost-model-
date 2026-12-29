@@ -6,43 +6,30 @@
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { TableScroll } from "../../components/TableScroll";
 
-// Each line is short enough for its box at the usual text size in the widest common sans-serif (ActorTab.test.tsx).
-const BOXES: { x: number; y: number; kind: "files" | "process" | "plain"; title: string; lines: string[] }[] = [
-  { x: 10, y: 10, kind: "files", title: "1. The agent’s folder", lines: ["actor.json, memory.json,", "timers.json, mailbox/, …", "Asleep: no process exists"] },
-  { x: 255, y: 10, kind: "plain", title: "2. A message or a timer", lines: ["and you press a button:", "Send and wake, Deliver", "due timers or Wake to", "carry on"] },
-  { x: 500, y: 10, kind: "process", title: "3. A wake: a new process", lines: ["starts (the cold start)", "and reads every file;", "no memory carries over"] },
-  { x: 500, y: 130, kind: "process", title: "4. One message at a time", lines: ["model calls and tools;", "each step written to the", "journal as it finishes"] },
-  { x: 255, y: 130, kind: "process", title: "5. Writes back and exits", lines: ["memory, timers, board,", "turns; the lab records", "the wake in wakes.json"] },
+// The five stages as boxes of page text: their words wrap inside the boxes at any text size (lab-b54).
+const STAGES: { kind: "files" | "process" | "plain"; title: string; text: string }[] = [
+  { kind: "files", title: "1. The agent’s folder", text: "actor.json, memory.json, timers.json, mailbox/, … Asleep: no process exists" },
+  { kind: "plain", title: "2. A message or a timer", text: "and you press a button: Send and wake, Deliver due timers or Wake to carry on" },
+  { kind: "process", title: "3. A wake: a new process", text: "starts (the cold start) and reads every file; no memory carries over" },
+  { kind: "process", title: "4. One message at a time", text: "model calls and tools; each step written to the journal as it finishes" },
+  { kind: "process", title: "5. Writes back and exits", text: "memory, timers, board, turns; the lab records the wake in wakes.json" },
 ];
-
-function Arrow({ d }: { d: string }) {
-  return <path className="ag-actor-cycle__edge" d={d} markerEnd="url(#ag-actor-head)" />;
-}
 
 export function ActorCycle() {
   return <figure className="ag-figure">
     <figcaption><strong>Asleep, woken, asleep again.</strong> A drawing of what the lab’s code does (an illustration, not measured data).</figcaption>
-    <div className="ag-diagram ag-diagram--wide">
-      <svg className="ag-actor-cycle" viewBox="0 0 720 300" role="img"
-        aria-label="1: the agent is a folder of files and no process. 2: a message or a due timer, and your button press. 3: a new process starts and reads every file. 4: it handles one message at a time, calling the model and tools and journalling each step. 5: it writes everything back and exits, and the agent is asleep again in its folder. Apart from the loop: the model's weights in Ollama, which no wake changes.">
-        <defs><marker id="ag-actor-head" viewBox="0 0 10 10" refX={9} refY={5} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
-          <path className="ag-actor-cycle__head" d="M 0 0 L 10 5 L 0 10 z" /></marker></defs>
-        {BOXES.map(b => <g key={b.title}>
-          <rect className={`ag-actor-cycle__box${b.kind === "plain" ? "" : ` ag-actor-cycle__box--${b.kind}`}`} x={b.x} y={b.y} width={210} height={96} rx={4} />
-          <text className="ag-actor-cycle__title" x={b.x + 8} y={b.y + 20}>{b.title}</text>
-          {b.lines.map((line, i) => <text key={i} className="ag-actor-cycle__text" x={b.x + 8} y={b.y + 40 + i * 15}>{line}</text>)}
-        </g>)}
-        <Arrow d="M 220 58 H 251" />
-        <Arrow d="M 465 58 H 496" />
-        <Arrow d="M 605 106 V 126" />
-        <Arrow d="M 500 178 H 469" />
-        <Arrow d="M 255 178 H 115 V 110" />
-        <text className="ag-actor-cycle__text" x={119} y={168}>asleep again</text>
-        <rect className="ag-actor-cycle__box ag-actor-cycle__box--fixed" x={10} y={242} width={700} height={52} rx={4} />
-        <text className="ag-actor-cycle__title" x={18} y={260}>Not in the loop: the model’s weights, in Ollama</text>
-        <text className="ag-actor-cycle__text" x={18} y={275}>A wake only sends chats to Ollama; nothing here changes the model.</text>
-        <text className="ag-actor-cycle__text" x={18} y={289}>What the agent learns is text in its files.</text>
-      </svg>
+    <div className="ag-actor-loop">
+      <ol className="ag-actor-loop__stages" aria-label="Asleep, woken, asleep again: the five stages in order">
+        {STAGES.map(stage => <li key={stage.title} className={`ag-actor-loop__stage ag-actor-loop__stage--${stage.kind}`}>
+          <strong className="ag-actor-loop__title">{stage.title}</strong>
+          <span className="ag-actor-loop__text">{stage.text}</span>
+        </li>)}
+      </ol>
+      <p className="ag-actor-loop__back">Then asleep again: back to 1.</p>
+      <div className="ag-actor-loop__fixed">
+        <strong className="ag-actor-loop__title">Not in the loop: the model’s weights, in Ollama</strong>
+        <span className="ag-actor-loop__text">A wake only sends chats to Ollama; nothing here changes the model. What the agent learns is text in its files.</span>
+      </div>
     </div>
     <TableScroll label="The drawing as a table">
       <table className="data-table teaching-table ag-table">

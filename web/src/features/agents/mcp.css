@@ -1,7 +1,7 @@
 /* MCP and code mode tab (McpTab.tsx and its parts). Tokens only (web/src/app/tokens.css); no coloured side stripes. */
 @import "../../app/breakpoints.css";
 
-/* The drawing keeps a readable size and scrolls inside its own box (.br-scroll), never the page. */
+/* The drawing keeps a readable size and scrolls inside its own box (TableScroll, which the keyboard can reach), never the page. */
 .mcp-diagram { display: block; max-inline-size: none; }
 
 /* An exchange: headers, then the request and the reply side by side when there is room. */

@@ -38,6 +38,8 @@ it("opens with the idea, the first page and empty states, sends nothing, every c
   expect(screen.getByText(/A simulated browser over authored pages\./)).toBeVisible();
   expect(screen.getByLabelText("The first page's observation")).toHaveTextContent('- [3] link "Tools"');
   expect(screen.getByText("No browser run chosen")).toBeVisible();
+  // The drawing scrolls sideways in the shared TableScroll, a named region the keyboard can reach (lab-b54).
+  expect(screen.getByRole("region", { name: "The observe-act loop, drawn" })).toContainElement(screen.getByRole("img", { name: /^The goal and the page, written as text/ }));
   expect(screen.getByText("No finished runs of this task yet")).toBeVisible();
   expect(screen.getByText("No saved runs of this task")).toBeVisible();
   // The model way needs a connection; the fixed script does not.
