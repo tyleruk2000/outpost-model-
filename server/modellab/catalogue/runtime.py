@@ -47,7 +47,7 @@ def unavailable():
     """
     return LabError("retention_unavailable",
                     "The lab cannot use its data folder's enrolment for saved-file limits: the folder or its enrolment files are missing or changed.",
-                    "If the drive holding the data folder was disconnected, reconnect it, then stop the lab and start the lab again. "
+                    "If the drive holding the data folder was disconnected, reconnect it and start the lab again (a lab still running must be stopped first). "
                     "If the data folder is a copy or a restored backup, follow \"A copied or restored data folder\" in the Saved-file limits guide.",
                     status=409)
 
