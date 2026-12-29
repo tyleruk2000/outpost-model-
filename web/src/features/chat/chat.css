@@ -171,6 +171,7 @@
 }
 
 .chat-transcript {
+  container: chat-transcript / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -190,6 +191,15 @@
   align-items: baseline;
   padding-block-end: var(--space-4);
   border-block-end: var(--line-width) solid var(--line-1);
+}
+
+/* In a transcript narrower than 20rem of the page's text (390 px at twice the text size in a wide
+   typeface), who spoke sits above what was said, so the reply's notes keep the whole width
+   (review of lab-251). */
+@container chat-transcript (max-width: 20rem) {
+  .chat-turn {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .chat-turn:last-child {
@@ -595,4 +605,17 @@
 
 .chat-next p {
   max-inline-size: 70ch;
+}
+
+/* The candidates' ranked bars (BarList) side by side while the panel holds them (17rem, as at
+   390 px at the usual text size); narrower, as at 390 px at twice the text size, a token's name
+   takes its own line and its bar and chance share the next, as Explore's do (review of lab-251). */
+.chat-side .bar-list-frame {
+  container: chat-bars / inline-size;
+}
+
+@container chat-bars (max-width: 17rem) {
+  .chat-side .bar-list { grid-template-columns: minmax(0, 1fr) max-content; }
+  .chat-side .bar-list--comparing { grid-template-columns: minmax(0, 1fr) max-content max-content; }
+  .chat-side .bar-list__label { grid-column: 1 / -1; }
 }

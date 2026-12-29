@@ -73,6 +73,24 @@ test("Explore's and Chat's pickers and Explore's odds fit 390 px at twice the te
     const reach = await page.locator(".chat-controls__pickers").evaluate(pickers => Math.max(...[...pickers.querySelectorAll("*")].map(one => one.getBoundingClientRect().right)));
     expect(reach, `chat, ${size}: the Run and Checkpoint fields within the window`).toBeLessThanOrEqual(390);
   }
+
+  // After a reply: the candidates' bars and the context's table of parts (review of lab-251). The
+  // table scrolls in its own frame; a bar's name takes its own line, so both stay in the window.
+  await page.goto(`/chat?run=${run}&step=2`);
+  await expect(page.getByRole("combobox", { name: "Checkpoint" })).toBeVisible();
+  // The run's dataset is private: the screen sends nothing to its model until this is ticked.
+  await page.getByRole("checkbox", { name: "Use this private model" }).check();
+  await page.getByRole("textbox", { name: "Your message" }).fill("The tide");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Candidates" }).getByRole("heading", { name: /^Token 1 of reply 1/ })).toBeVisible();
+  await page.getByText("Explore context", { exact: true }).click();
+  await page.getByText("Every part, with its tokens", { exact: true }).click();
+  await expect(page.getByRole("table", { name: "The parts of the context of reply 1, in order" })).toBeVisible();
+  for (const [size, css] of Object.entries(sizes)) {
+    const tag = await page.addStyleTag({ content: css });
+    await noPageOverflow(page, 390, `chat after a reply, ${size}`);
+    await tag.evaluate(node => node.remove());
+  }
 });
 
 test("the Walkthrough's matrices keep their row labels apart at 390 px", async ({ page }) => {

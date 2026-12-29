@@ -896,6 +896,10 @@ describe("Chat's context", () => {
     expect(await screen.findByText("Waiting for the server to say what it sent the model…")).toBeInTheDocument();
     stream.send({ prompt: "You: hi\nModel:", ids: [1, 2], segments: [{ kind: "you", turn: 0, tokens: 8, start: 0 }, { kind: "cue", turn: 1, tokens: 6, start: 8 }], window: 64, total: 14, dropped: 0 });
     await waitFor(() => expect(contextBar()).toHaveTextContent("What the model reads for reply 1: 14 tokens of its 64, 22% full. It grows as the reply is written."));
+    // The parts' table scrolls sideways in its own frame, which the keyboard reaches, not the page
+    // (390 px at twice the text size).
+    const table = within(contextBar()).getByRole("table", { name: "The parts of the context of reply 1, in order" });
+    expect(within(contextBar()).getByRole("region", { name: "The parts of the context of reply 1, in order" })).toContainElement(table);
   });
 
   it("shows a short conversation with nothing dropped, and grows the last part as the reply streams", async () => {
