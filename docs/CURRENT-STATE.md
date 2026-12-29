@@ -776,9 +776,14 @@ review (records in the ledger):
   SHA-256 `880cd0449be8d3305d7556f6b5d96744b08d83bdd040134ffe6327b0a4c26ad1`) passed
   without the older-copy stage and has not yet been independently reviewed. The same
   evening the lab's shutdown wait for each GPT-2 job thread went from 3 to 15 seconds,
-  the supervisor's three 5-second waits (8ca65b02, relocked in b09c3f22), so the current
-  source is `1a91366a77ce7597636b762b16496a9aa1d960ab03f2d0e5d4e6ee824f85642a`. No
-  acceptance run has passed for it yet.
+  the supervisor's three 5-second waits (8ca65b02, relocked in b09c3f22), so the
+  source became `1a91366a77ce7597636b762b16496a9aa1d960ab03f2d0e5d4e6ee824f85642a`. No
+  acceptance run passed for it. On 29 December 2026 the supervisor, once its child has
+  exited, reads what is left in the pipe before it calls a reply incomplete: a close
+  reply written after an empty read wait had been reported as "native incomplete reply
+  at exit" (lab-cug, 38fc11b6), so the current source is
+  `a618ab06fde66a3cdd1752641f419a23ff8bddc9073ef22376f4e809176f0c93`. No acceptance
+  run has passed for it yet.
   The 25 December 2026 run at b40ad4d8
   (locked batch 4) exercised GPT-2 product source
   `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
@@ -795,8 +800,11 @@ review (records in the ledger):
   [fine-tune your model](fine-tune-your-model.md) for the owner's activation
   steps. A copy admitted by older code can be deleted after a preview on
   Fine-tune or Storage and the original model admitted again.
-- **Other source identities on 22 December.** The GPT-2 tuning lock is now
-  `2ea3d4fd7fa1b89af742036ab100f7dc2110a16aa03671862a41ee089efee338`.
+- **Other source identities on 22 December.** The GPT-2 tuning lock became
+  `2ea3d4fd7fa1b89af742036ab100f7dc2110a16aa03671862a41ee089efee338`. The same
+  change to its supervisor on 29 December 2026 (lab-cug, 38fc11b6) made it
+  `45725624b8ae97f5d63c4dfe49616582f043b8aae55196ce293d2283ba498376`; no acceptance
+  run has passed for it yet.
   Earlier immutable proofs still name earlier code. The chat export lock is
   `6c6ef72e44c8cb6213581e09669ee03c948d405007683d8e8f4f8bed0a0f6367`.
   The real own-example Qwen test trained 12 updates and checked both GGUF
@@ -824,6 +832,12 @@ review (records in the ledger):
   from the base arm's child and every case of both arms completed. That change moved
   `chat_tuning_evaluator` to `2639a68d…` and `chat_tuning_device` to `f513df10…`:
   comparisons saved before it no longer read, and the device check must be run again.
+  On 29 December 2026 the same change as the GPT-2 supervisors' (lab-cug, 38fc11b6: a
+  close reply written just before the child exits is read, not called incomplete) moved
+  them again, to `94b9c12c…` and `8ff74955…`, and `hub_models` from `685b81c2…` to
+  `e0f1c846…`. Again comparisons saved before it no longer read and the device check
+  must be run again. No device check, comparison or Hub lesson run has been measured
+  with this code yet.
 - **Sandbox file writes.** The embeddings rerun's sandbox blocks the network and, since
   26 December, file writes outside the job's folder (`lab-539`): `confined_profile` in
   `server/modellab/embeddings/development_routes.py` allows writes only inside the job's
@@ -867,7 +881,9 @@ review (records in the ledger):
   on CLIPSeg's card, its example code, running it on a picture, running it yourself and
   the kinds of model. The run step works only on a Mac with Apple silicon and the
   optional `examples/hub_models` environment; Linux and the container get the other
-  steps. Its measured facts come only from `runtime/hub_models/measurement.json`. SAM 3
+  steps. Its measured facts come only from `runtime/hub_models/measurement.json`, which
+  names lock `685b81c2…`; since 29 December 2026 (lab-cug) the lock is `e0f1c846…`,
+  which differs only in `tuning/chat_process.py` and has not been measured. SAM 3
   is explained and not run. Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
