@@ -110,17 +110,22 @@ counts it as this computer, and it needs no access token, in network mode too. I
 to no other address. It does three things, in this order:
 
 1. It asks the lab for a deletion preview and prints the data folder (`/data`) and every
-   entry that will be removed.
-2. It asks you to type `DELETE MODEL LAB DATA`. Anything else, or Enter alone, keeps your
-   data: it prints "Nothing was deleted" and stops.
+   entry that will be removed. When the preview lists nothing, it says so and stops without
+   asking.
+2. It asks you to type `DELETE MODEL LAB DATA`, naming the data folder again. Only that
+   phrase, in capitals, deletes; spaces before or after it are ignored. Anything else, Enter
+   alone, Ctrl-C or no input at all keeps your data: it prints "Nothing was deleted" and
+   stops. Input piped in (`docker compose exec -T`, `yes |`) is read as if typed, so only
+   the exact phrase piped in deletes, and nothing else does.
 3. It sends the deletion with the preview's token. You do not copy or type the token; the
    program passes it on. A token is good for one deletion within five minutes. A preview
    made elsewhere in the meantime (in a browser, say) replaces it, and the lab then refuses
    with "The deletion preview is no longer current": run the command again.
 
-When the lab refuses, for example while work is still running or when the data changed
-after the preview, the program prints the lab's own message, hint and code, and nothing
-more is deleted than the lab says. It ends with status 0 when it deleted the data or found
+When the lab refuses, for example while work is still running ("The lab is still doing
+work.") or when the data changed after the preview, the program prints the lab's own
+message, hint and code. A refusal before the deletion starts deletes nothing; if a deletion
+stops part way, the lab's words say so, as they do in Settings. It ends with status 0 when it deleted the data or found
 none to delete, 1 when the phrase was not typed, and 2 when the lab refused or did not
 answer. Pages of the lab that are open do not reload by themselves: reload them.
 
@@ -130,12 +135,17 @@ on loopback outside a container (`server/tests/test_delete_lab_data.py`). It was
 a container, and what address the lab sees a browser on the Docker host arrive from was not
 checked on Docker Desktop or Docker Engine; this still needs trying.
 
+Run without Docker, from a copy of the repository (`cd server && uv run python -m
+modellab.delete_lab_data`), the program asks the lab on this computer at `PORT` (8321
+when unset) in the same way: that is the deletion **Settings** already offers this
+computer, and the preview and the question name the data folder it would delete.
+
 ### Or remove the data volume
 
 `docker compose down --volumes` stops the service and removes the `lab-data` volume, with
 every file in it. That is more than **Delete lab data** removes: it also removes what the
-reset keeps in the data folder, the network access token (`access-token`), the fleet key
-(`fleet-key`) and any file the lab does not recognise. A folder mounted separately, such as
+reset keeps in the data folder, such as the network access token (`access-token`), the
+fleet key (`fleet-key`) and any file the lab does not recognise. A folder mounted separately, such as
 `/texts`, and the image are kept. `docker compose up -d` then starts the lab with a new,
 empty volume. Back the volume up first if you may want any of it.
 

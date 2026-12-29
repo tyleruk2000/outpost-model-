@@ -49,7 +49,8 @@ docker compose exec lab python -m modellab.delete_lab_data
 ```
 
 It prints the same preview, asks you to type `DELETE MODEL LAB DATA`, and only then deletes,
-passing the preview's token on itself; anything else you type keeps your data. Removing the
+passing the preview's token on itself; anything else you type, or no input at all, keeps
+your data. Input piped in is read as if typed. Removing the
 container's data volume removes more, the access token among it. Both are described in
 [Run Model lab in Docker](docker.md#delete-lab-data), with what was tried: the command was
 tested against a lab outside a container and has not been run in one.

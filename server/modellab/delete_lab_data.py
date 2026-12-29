@@ -8,7 +8,9 @@ this one, run there with `COMMAND` on the Docker host, may ask:
 
 1. `GET /api/settings/reset-preview`: the data folder and the entries that would be removed,
    printed in full, and a token that is good for one deletion within five minutes;
-2. the person types the confirmation phrase the preview names (anything else keeps the data);
+2. the person types `DELETE MODEL LAB DATA`, the phrase the reset requires (anything else, no
+   answer, closed input or Ctrl-C keeps the data). Input piped in is read as if typed: only the
+   exact phrase, spaces around it aside, deletes;
 3. `POST /api/settings/reset` with that token and the phrase.
 
 Nothing is deleted in one blind step: the preview is printed before the question, and the
@@ -40,6 +42,9 @@ COMMAND = "docker compose exec lab python -m modellab.delete_lab_data"
 LOOPBACK = "127.0.0.1"
 PREVIEW = "/api/settings/reset-preview"
 RESET = "/api/settings/reset"
+# The phrase the person types, as the lab's reset route requires it (`reset_data.ResetRequest`). It
+# is fixed here, not taken from the preview, so no reply can make Enter alone, say, delete.
+PHRASE = "DELETE MODEL LAB DATA"
 # The deletion can take a while on a large data folder; a preview is quick.
 PREVIEW_SECONDS = 60
 RESET_SECONDS = 600
@@ -112,22 +117,26 @@ def run(out: TextIO, ask: Callable[[str], str], port: int | None = None) -> int:
         port = _port() if port is None else port
         out.write(f"Asking the lab at {LOOPBACK}:{port} what deleting lab data would remove.\n")
         preview = _ask(port, "GET", PREVIEW, None, PREVIEW_SECONDS)
+        if not (isinstance(preview.get("data_dir"), str) and isinstance(preview.get("token"), str)
+                and isinstance(preview.get("entries"), list) and preview.get("confirmation") == PHRASE):
+            raise Refused("The lab's deletion preview was not what this program expects. Nothing was deleted.")
+        folder = preview["data_dir"]
         if not preview["entries"]:
-            out.write("There is no saved lab data to delete. Nothing was deleted.\n")
+            out.write(f"There is no saved lab data to delete in {folder}. Nothing was deleted.\n")
             return 0
         _show(preview, out)
-        phrase = preview["confirmation"]
         out.write("This cannot be undone. The preview is good for five minutes; "
                   "a preview made elsewhere in the meantime replaces it.\n")
         out.flush()
         try:
-            typed = ask(f"Type {phrase} to delete, or press Enter to keep your data: ")
-        except EOFError:
+            typed = ask(f"Type {PHRASE} to delete the lab data in {folder}, or press Enter to keep it: ")
+        except (EOFError, KeyboardInterrupt):
             typed = ""
-        if typed.strip() != phrase:
-            out.write(f"Nothing was deleted: what was typed is not {phrase}.\n")
+            out.write("\n")
+        if typed.strip() != PHRASE:
+            out.write(f"Nothing was deleted: what was typed is not {PHRASE}.\n")
             return 1
-        _ask(port, "POST", RESET, {"token": preview["token"], "confirmation": phrase}, RESET_SECONDS)
+        _ask(port, "POST", RESET, {"token": preview["token"], "confirmation": PHRASE}, RESET_SECONDS)
     except Refused as refused:
         out.write(f"{refused}\n")
         return 2
