@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from conftest import TINY_RUN_CONFIG
+from prerequisites import needs_mps
 from test_training_lesson import fitted_inputs, metrics, saved_weights, settle
 from test_runs_api import wait_for_status
 
@@ -180,10 +181,11 @@ def test_dormant_and_zero_rate_weights_give_zero_and_aliased_storage_is_refused(
         WeightUpdateMeasurement(invalid, "cpu")
 
 
-def test_continue_replaces_unretained_rows_after_the_last_full_save(lab, monkeypatch):
+@pytest.mark.parametrize("device", ["cpu", pytest.param("mps", marks=needs_mps)])
+def test_continue_replaces_unretained_rows_after_the_last_full_save(lab, monkeypatch, device):
     inputs = fitted_inputs(lab)
     config = {**TINY_RUN_CONFIG, **inputs, "save_initial": True, "measure_weight_updates": True,
-              "steps": 3, "checkpoint_interval": 3, "eval_interval": 3}
+              "steps": 3, "checkpoint_interval": 3, "eval_interval": 3, "device": device}
     worker_store = lab.app.state.worker.store
     append = worker_store.append_metric
     reached = threading.Event()
@@ -224,4 +226,10 @@ def test_continue_replaces_unretained_rows_after_the_last_full_save(lab, monkeyp
     assert [row["step"] for row in retained_rows] == [1, 2, 3]
     for abandoned, retained in zip(abandoned_rows, retained_rows):
         assert retained["input_tokens"] == abandoned["input_tokens"]
-        assert retained["weight_update_norm"] == abandoned["weight_update_norm"]
+        assert retained["weight_update_device"] == abandoned["weight_update_device"] == device
+        if device == "cpu":
+            assert retained["weight_update_norm"] == abandoned["weight_update_norm"]
+        else:
+            # Two MPS runs of the same steps are not bit for bit the same (measured in the
+            # design), so the replaced rows are new readings, not copies of the old ones.
+            assert retained["weight_update_norm"] > 0
