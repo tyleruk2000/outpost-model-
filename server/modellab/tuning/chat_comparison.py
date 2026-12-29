@@ -146,5 +146,11 @@ def saved_comparison(store, run):
         reason = phase.reason if phase.status in ('incomplete', 'unavailable') else 'Comparison was interrupted before a verified result was saved.'
         return c.ComparisonResponse(run_id=run.id, status='failed', reason=reason, result=None), 'incomplete', reason
     except (OSError, ValueError, TypeError, KeyError, LabError):
-        reason = 'The saved comparison or its dependencies could not be verified; training saves remain separate.'
+        # The same words for damage and for a lock change: a comparison saved by older
+        # comparison or device-check code fails its identity check (lab-cug). It is kept
+        # as it was; only a run that reaches update 12 makes another.
+        reason = ('The saved comparison or its dependencies could not be verified against the '
+                  'lab’s current code, installed tools and model files: a comparison saved by older '
+                  'code no longer reads. Training saves remain separate. A run that reaches update 12 '
+                  'makes a new comparison.')
         return c.ComparisonResponse(run_id=run.id, status='failed', reason=reason, result=None), 'unavailable', reason
