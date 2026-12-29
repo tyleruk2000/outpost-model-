@@ -192,7 +192,7 @@ def test_the_reference_arm_is_said_to_be_from_development_slips_and_rebuilt_from
         paired = summary["against_rule"]
         assert paired["verdict"] == "b-more"
         row = (f"| `{model}` | {summary['rate']['k']} | {summary['rate']['low']:.3f} to {summary['rate']['high']:.3f} | "
-               f"{summary['rule']['k']} | {_signed(paired['difference'])} | {summary['wall_ms']['median']:.1f} ms | "
+               f"{summary['rule']['k']} | {_signed(paired['difference'])} | {summary['wall_ms']['median']:.0f} ms | "
                f"{summary['within_wait']} of {summary['n']} |")
         assert row in raw, row
     small, large = ref["models"]["qwen3:0.6b"], ref["models"]["qwen3:1.7b"]
@@ -206,6 +206,16 @@ def test_the_reference_arm_is_said_to_be_from_development_slips_and_rebuilt_from
     assert (f"Ollama counted a median of {small['summary']['ollama_ms']['median']:.1f} ms and "
             f"{large['summary']['ollama_ms']['median']:.1f} ms of its own") in text
     assert f"so {small['summary']['n']} slips are counted" in text
+    assert "Measured once, on 29 December 2026" in text
+    # The verdict with its counts, and the busy machine named beside the larger model's count within the wait.
+    a, b = small["summary"]["against_rule"], large["summary"]["against_rule"]
+    assert (f"On these slips the rule was right more often than each model: the rule alone was right on {a['only_b']} "
+            f"slips and `qwen3:0.6b` alone on {a['only_a']}; against `qwen3:1.7b`, {b['only_b']} and {b['only_a']}.") in text
+    end = large["conditions"]["load_end"]
+    assert end["load_1m"] > end["cores"]
+    assert (f"The load average rose to {end['load_1m']:.2f} on {end['cores']} cores while `qwen3:1.7b` ran, so its "
+            f"times, and its {large['summary']['within_wait']} within {reference.OUTPOST_WAIT_MS} ms, are a busy "
+            "computer's") in text
 
 
 def test_no_sentence_says_more_than_was_shown():

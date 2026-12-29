@@ -223,9 +223,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   to correct each of 442 development slips with one fixed prompt, timed against Outpost's
   140 ms wait, kept until the lab stops. The recorded measurement (29 December 2026) shows
   98 and 121 of 442 against the rule's 362, the rule right more often for both; it never reads
-  the authored test and is labelled as not comparable with the one read. Nothing else connects
-  out; nothing is sent to Outpost, and nothing is exported (the design's export phase needed
-  the GPT to beat the rule). Guide: [a narrow model for a search box](concepts/narrow-models.md).
+  the authored test and is labelled as development figures, not comparable with the one read and
+  not part of the pass rule. Nothing else connects out; nothing is sent to Outpost, and nothing
+  is exported (the design's export phase needed the GPT to beat the rule). Guide: [a narrow model for a search box](concepts/narrow-models.md).
 - **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
   tuning and 100 held-out cases generated with exact answers; a person edits, writes and
   generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama

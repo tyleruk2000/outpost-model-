@@ -188,7 +188,7 @@ Raspberry Pi, a phone or inside Outpost.
 
 ## A prompted local chat model, on development slips only
 
-Measured on 29 December 2026: `qwen3:0.6b` and `qwen3:1.7b` in the Ollama on this computer,
+Measured once, on 29 December 2026: `qwen3:0.6b` and `qwen3:1.7b` in the Ollama on this computer,
 each asked with one fixed prompt to give the word each development slip was meant to be, one
 call a slip after 5 warm-up calls, temperature 0, thinking off, the reply held to a JSON object
 with one field. They are not given the library's word list. This is a **reference**, not a
@@ -203,16 +203,20 @@ leaves them out before any call, so 442 slips are counted.
 
 | Model | Right of 442 | Interval | The rule, same slips | Minus the rule | Median time | Within 140 ms |
 | --- | --- | --- | --- | --- | --- | --- |
-| `qwen3:0.6b` | 98 | 0.185 to 0.263 | 362 | −0.597 | 64.0 ms | 429 of 442 |
-| `qwen3:1.7b` | 121 | 0.234 to 0.317 | 362 | −0.545 | 153.9 ms | 185 of 442 |
+| `qwen3:0.6b` | 98 | 0.185 to 0.263 | 362 | −0.597 | 64 ms | 429 of 442 |
+| `qwen3:1.7b` | 121 | 0.234 to 0.317 | 362 | −0.545 | 154 ms | 185 of 442 |
 
-On these slips the rule was right more often than each model. The most common reply was the
+On these slips the rule was right more often than each model: the rule alone was right on 267
+slips and `qwen3:0.6b` alone on 3; against `qwen3:1.7b`, 245 and 4. The most common reply was the
 slip itself, given back unchanged: 209 of the replies of `qwen3:0.6b` and 184 of
 `qwen3:1.7b`. The times are the lab's clock from sending a call to its last byte, with the load
 average 4.15 to 6.78 for the first model and 6.96 to 23.71 for the second, on 12 cores; Ollama
-counted a median of 57.3 ms and 135.1 ms of its own. The prompt was written once and not
-changed after any reply was read; another prompt, or the word list in the prompt, might do
-better, and that was not measured.
+counted a median of 57.3 ms and 135.1 ms of its own. The load average rose to 23.71 on 12 cores
+while `qwen3:1.7b` ran, so its times, and its 185 within 140 ms, are a busy computer's; a quiet
+one would give other times. The prompt was written once and not changed after any reply was
+read, so this shows what these two models did when asked plainly, not the best a chat model
+could do: another prompt, or the word list in the prompt, might do better, and that was not
+measured.
 
 ## The export boundary
 
