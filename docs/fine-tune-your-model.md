@@ -259,6 +259,8 @@ state up to the step it names is kept; nothing from the unfinished update is sav
 | The attempt's time ran out | Stopped: this attempt reached its 15-minute time limit. Saved states up to step 12 are kept. Continue starts a new attempt with a new time limit. |
 | One step took too long | Stopped: one update took longer than its 90-second limit. Saved states up to step 8 are kept. A busy computer can slow a step. Close other apps, then Continue. |
 
+When the limit is met while Continue is still opening the model, the Continue request
+itself is refused, and the same words appear as an error below the Continue button.
 If the run had saved nothing yet, the page says "No state has been saved yet." Any
 other failure shows "The checked GPT-2 attempt could not finish." with what to check.
 

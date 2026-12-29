@@ -7,11 +7,15 @@ afterwards), for the five locks lab-cug moved. They ran at b4b56ca2 on the owner
 with its own environments (server Python 3.15.2, examples and Hub lesson Python 3.13.5,
 made offline from the locks) and a rebuilt web page. The GPT-2 inputs were authored
 random models. Nothing was downloaded. The owner's lab gets no new approval or
-activation from this. No second agent has reviewed this record.
+activation from this. A second agent read it against the evidence on 29 December 2026
+(`reacceptance-2026-12-29-close-reply-independent-review.md`); the corrections it made are
+marked here.
 
-**Result: three of the four steps passed and one failed.** The chat device check and
-held-back comparison on MPS passed, the Hub lesson was measured, and GPT-2 tuning's
-opt-in real-child tests passed. The GPT-2 product sequence failed in its main stage:
+**Result: one acceptance passed, one measurement was made, one set of tests passed and
+one acceptance failed.** The chat device check and held-back comparison on MPS passed,
+the Hub lesson was measured, and GPT-2 tuning's opt-in real-child tests passed (tests,
+not an acceptance: `gpt2_tuning` has none of its own). The GPT-2 product sequence failed
+in its main stage:
 the product's own memory guard refused to open the model before a Continue, while the
 Mac had less than the 8 GiB the policy needs. So `gpt2_product` has no acceptance, and
 lab-c51's acceptance has not passed either.
@@ -29,10 +33,10 @@ job join (580f4317).
 
 | Lock | Before | Under test | Result |
 |---|---|---|---|
-| `gpt2_tuning` | 2ea3d4fd… | 45725624b8ae97f5d63c4dfe49616582f043b8aae55196ce293d2283ba498376 | real-child tests passed |
+| `gpt2_tuning` | 2ea3d4fd… | 45725624b8ae97f5d63c4dfe49616582f043b8aae55196ce293d2283ba498376 | real-child tests passed (not an acceptance) |
 | `gpt2_product` | 1a91366a… | a618ab06fde66a3cdd1752641f419a23ff8bddc9073ef22376f4e809176f0c93 | **failed (main stage)** |
-| `chat_tuning_device` | f513df10… | 8ff7495521d00f0ee77e92e0deb89d8e9532ed4a5e5e122515e1ecadec20bddb | passed |
-| `chat_tuning_evaluator` | 2639a68d… | 94b9c12ca95b0d58ae7160473430e521a912ef281f9db2b470c90baef0324ec5 | passed |
+| `chat_tuning_device` | f513df10… | 8ff7495521d00f0ee77e92e0deb89d8e9532ed4a5e5e122515e1ecadec20bddb | passed on MPS |
+| `chat_tuning_evaluator` | 2639a68d… | 94b9c12ca95b0d58ae7160473430e521a912ef281f9db2b470c90baef0324ec5 | passed on MPS |
 | `hub_models` | 685b81c2… | e0f1c8465d64a9c8ff433ed2cf8025abdca7cb3c3f147cfade1195c9a0eb7a6d | measured |
 
 `chat_export` (6c6ef72e…), `chat_notes` (cb082687…), `chat_tuning` (b5306db3…, so the
@@ -48,10 +52,11 @@ Nothing else of mine ran beside any step. Each step held the shared model-run lo
 (`model-runs.lock`) for its whole length; the GPT-2 scripts take it at each gate, as on
 26 December. Ports 8321 and 8399 were only read with `lsof` (8321 had the owner's lab,
 8399 nothing). The owner's lab, `data/` and `~/.modellab-owner-lab` were not written.
-The gates read 10.2 to 10.6 GiB available, and 9.36 of 10 GiB of swap was in use:
-memory was tighter than on 25 and 26 December.
+The gates read 10.2 to 10.6 GiB available, and 9,361 of 10,240 MiB of swap was in use at
+23:00 (9,837 MiB at the Hub step's start): memory was tighter than on 25 and 26 December.
+(Corrected by the review: this said "9.36 of 10 GiB".)
 
-## 1. GPT-2 tuning (`gpt2_tuning` 45725624): passed
+## 1. GPT-2 tuning (`gpt2_tuning` 45725624): tests passed
 
 From 22:49:32 to 22:49:50 UTC at a one-minute load of 3.0:
 
@@ -63,7 +68,9 @@ From 22:49:32 to 22:49:50 UTC at a one-minute load of 3.0:
 folders in `/private/tmp` were present and the fixture check found both equal to their
 recorded provenance and inventories first. This shows the changed GPT-2 tuning
 supervisor starting, closing and reaping a real guarded child; it does not train a
-model to the end, which only the GPT-2 product run does.
+model to the end. It is not an acceptance: `gpt2_tuning` has none of its own, and the
+GPT-2 product sequence, which records its identity and uses its recipe, inputs and
+checkpoint code (but has its own supervisor), failed (step 2).
 
 ## 2. GPT-2 product (`gpt2_product` a618ab06): failed
 
@@ -87,19 +94,25 @@ memory before model open")`, raised when Continue's restore checked memory befor
 opening the model (`Gpt2Training.__init__` → `_segment(validate_only=True)` →
 `worker.command('restore')`). The workspace's resource samples show available memory at
 10.1 to 10.2 GiB, then 9.59 GiB, then 7.86 GiB in the last three samples. The lowest of
-the 1,184 samples was 7.30 GiB, and 8 samples were below 8 GiB. On 25 and 26 December
-the least available memory sampled with a child alive was 13.0 to 13.4 GiB.
+the 1,184 samples was 7.30 GiB, with no child alive (five samples between launches, at
+about 306 s, fell to 7.30 to 7.94 GiB); 8 samples were below 8 GiB. On 25 and 26 December
+the least available memory sampled with a child alive was 13,359,808,512 and
+13,001,326,592 bytes (12.4 and 12.1 GiB; the review corrected "13.0 to 13.4 GiB").
 
-The main workspace had 22 launches before the failure, all naming `a618ab06…`. 21
+The main workspace had 22 launches, all naming `a618ab06…`. 21
 exited 0 with their exit confirmed. The 22nd, Continue's child, ended −9 with stop
 reason `MemoryRefused`, exit confirmed. No fault stage, replay, browser stage or audit
 ran, so there is no launch count for a whole sequence and no audit result. The rules of
 this acceptance forbid a retry of a failed stage, so none was made.
 
-**A finding, not fixed:** a memory refusal at a GPT-2 Continue reaches the person as a
-bare 500. `MemoryRefused` is not a `LabError`, so `RunActionRoute`
-(`server/modellab/fine_tuning/gpt2_run_routes.py`) gives its generic message, with no
-hint that memory was short. The guard itself did what it should.
+**A finding:** a memory refusal at a GPT-2 Continue reached the person as a bare 500.
+`MemoryRefused` is not a `LabError`, so `RunActionRoute`
+(`server/modellab/fine_tuning/gpt2_run_routes.py`) gave its generic message, with no
+hint that memory was short. The guard itself did what it should. Fixed by the review
+(a2674544; neither file it touched is source-locked): such a refusal is now a 409 with
+the words the run shows when an attempt fails later, for example "Not started: this
+needs 8 GiB of free memory and 7.8 GiB is free now." and "Saved states up to step 1 are
+kept. Close other apps, then Continue."
 
 ## 3. Chat tuning on MPS (`chat_tuning_device` 8ff74955, `chat_tuning_evaluator` 94b9c12c): passed
 
@@ -141,9 +154,10 @@ of 2.95 before and 3.26 after:
 What this shows: with the changed `chat_process.py` and the two locks' current bytes,
 the device check admits MPS, and a Stop, a Continue and the held-back comparison give
 the same bits and the same replies as before the change, on this Mac at a low load.
-What it does not show: CPU (not run), the race itself (a close reply written between an
-empty read and the exit check; only the unit tests make it happen), another Mac or
-another load. The evaluator's identity is not written into the comparison's record; it
+What it does not show: CPU (not run), the restart at every step of the 21 December
+measurement (not repeated: one Stop, after update 6), the race itself (a close reply
+written between an empty read and the exit check; only the unit tests make it happen),
+another Mac or another load. The evaluator's identity is not written into the comparison's record; it
 is shown by `relock.py --check` before and after the run. A chat device admission or
 comparison saved before this code no longer reads: the owner's lab must run the device
 check again.
@@ -165,9 +179,12 @@ one-minute loads of 3.1 to 4.3:
 - Finished runs took 6.1 to 15.6 s; the slowest was the first run after the lab
   started. Sampled peaks were 949,354,496 to 1,827,454,976 bytes. Both are inside the
   record's limits, and they leave those limits as they are.
-- Stops at 1.0 s and 0.569 s and 0.716 s after the weights were mapped ended their
-  children (−15, exit confirmed), and the next runs finished. By this session's stage
-  times, the 0.569 s Stop fell in the model call and the 0.716 s one after it.
+- A Stop 1.0 s after the start, and Stops 0.569 s and 0.716 s after the weights were
+  mapped, ended their children (−15, exit confirmed), and the next runs finished. By the
+  stage times of the finished runs of the same picture and phrases (m7, s3), both later
+  Stops fell inside the model call. (Corrected by the review: this said the 0.716 s one
+  fell after it, from the example picture's shorter call; 7ab573e3 corrected the
+  record's sentence.)
 - The refusals gave 422 `hub_picture_too_large` and 422 `hub_picture_unreadable`.
 - The children were refused only the three kinds seen before.
 - The Reproduce commands, run under `sandbox-exec` with the network denied, exited 0.
@@ -191,7 +208,7 @@ passed on the Mac's Python 3.15.2 (275 passed, 1 skipped) and under 3.13 with
   older-copy upgrade stage (the 7 December copy is gone, as on 26 December); the
   optional `hub-guarded` stage; `qwen.sh` (not needed). Because the sequence did not
   finish, lab-c51's 15-second job join has not been accepted either.
-- **CPU** for the chat lesson.
+- **CPU** for the chat lesson, and the restart at every step on MPS.
 - **Load.** Every step ran at a one-minute load of 3 to 4.3, so nothing here says how
   the changed code behaves at the loads of 30 to 120 seen on other days.
 
@@ -201,7 +218,9 @@ passed on the Mac's Python 3.15.2 (275 passed, 1 skipped) and under 3.13 with
   (step 1). The GPT-2 product run, which also trains through it, did not pass.
 - `gpt2_product` a618ab06…: **not accepted.** The main stage failed on a memory refusal.
 - `chat_tuning_device` 8ff74955…: accepted on MPS on 29 December 2026 (step 3).
-- `chat_tuning_evaluator` 94b9c12c…: accepted on MPS on 29 December 2026 (step 3).
+- `chat_tuning_evaluator` 94b9c12c…: accepted on MPS on 29 December 2026 (step 3). Its
+  identity is shown by `relock.py --check` before and after the run, in a worktree clean
+  at b4b56ca2; the comparison's own record does not name it.
 - `hub_models` e0f1c846…: measured again on 29 December 2026 (step 4), and the record
   names it.
 
@@ -217,12 +236,20 @@ of the main checkout:
 - `chat-mps/`
 - `hub/`
 
-`MEASUREMENTS.sha256` lists every file, with two spaces, for `shasum -a 256 -c`. The
+`MEASUREMENTS.sha256` lists every file but the script that wrote it (`manifest.py`),
+with two spaces, for `shasum -a 256 -c`; the review checked all 2,631 entries equal. The
 derisk and main workspaces are still in the user temporary folder (`workspaces.txt`).
 
 ## For a later GPT-2 try
 
-Use a new evidence folder and the whole sequence. Start only when well above 10 GiB is
-available and swap is not nearly full, and expect the gate's 8 GiB floor to be too low
-for the main stage on this Mac today. The scripts need only `env.sh` and the browser
+Use a new evidence folder and the whole sequence: nothing of this try counts towards it.
+The product refuses to open or restore a model below 8 GiB available (and stops a
+running attempt below 4 GiB), and the scripts' gate uses the same 8 GiB, so a gate that
+passes near 8 GiB can be followed at once by a refusal like this one. On 25 and 26
+December the main stage's child peaked at about 2.5 GB (2,510,782,464 and 2,498,068,480
+bytes sampled; the lab's server about 0.4 GiB beside it), and the least available memory
+sampled with a child alive was 12.4 and 12.1 GiB. On 29 December the samples taken
+between children ranged from 10.59 to 7.30 GiB: a swing of 3.3 GiB that the stage's
+children did not cause. So start with at least 12 GiB available that has stayed there for
+some minutes, and swap not nearly full. The scripts need only `env.sh` and the browser
 config changed, as here.
