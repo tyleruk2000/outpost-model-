@@ -4,7 +4,8 @@ A helper, not a test file. `e2e/fleet-processes.mjs` `startFakeOllama()` starts 
 started beside it with `MODELLAB_OLLAMA_URL` at its address sends it every model call. It is
 the server tests' `FakeOllama` (`fakes/ollama.py`) behind their loopback server
 (`ollama_loopback.serve`, 127.0.0.1, a port the system chooses), answering chats with the
-evaluation tests' script (`evaluation_script.answer`), so no reply it gives is a real model's.
+evaluation tests' script (`evaluation_script.answer`), or the narrow lesson's correction
+requests with its script (`narrow_script.answer`), so no reply it gives is a real model's.
 
 It is steered over its standard input: one JSON object a line, one JSON answer a line on its
 standard output. The first line configures it, `{"models": ["qwen3:0.6b", ...]}`, and it
@@ -25,6 +26,7 @@ import sys
 import threading
 import time
 
+import narrow_script
 from evaluation_script import answer
 from fakes.ollama import FakeOllama
 from ollama_loopback import serve
@@ -42,7 +44,7 @@ class Steered:
             seconds = self.seconds
         if seconds:
             time.sleep(seconds)
-        return answer(body)
+        return narrow_script.answer(body) if narrow_script.handles(body) else answer(body)
 
     def set(self, seconds):
         seconds = float(seconds)

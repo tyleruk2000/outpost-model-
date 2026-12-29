@@ -56,6 +56,8 @@ export function ReadItSection({ overview, run }: { overview: Overview; run: RunR
         <li><code>server/modellab/narrow/counted.py</code>: the counted corrector and the three-letter completer.</li>
         <li><code>server/modellab/narrow/train.py</code> and <code>answer.py</code>: training the GPT, and its answers held to the list and free.</li>
         <li><code>server/modellab/narrow/evaluate.py</code> and <code>scoring.py</code>: how each arm is scored and compared with the rule.</li>
+        <li><code>server/modellab/narrow/reference.py</code>: the prompted local chat model’s fixed prompt and its measurement on the development slips.</li>
+        <li>The guide, <code>docs/concepts/narrow-models.md</code>: every figure of the read and the reference measurement, with what each rests on.</li>
       </ul>
       <pre className="nm-quote">{"cd server\nuv run --offline pytest -q tests/test_narrow_core.py tests/test_narrow_final_record.py"}</pre>
       <p className="nm-caption">The second file recomputes every figure of the recorded read from what each arm offered on each item, kept on the server only.</p>

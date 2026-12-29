@@ -1,0 +1,462 @@
+{
+ "about": "The narrow lesson's prompted reference arm, measured once for real on the development slips (lab-6t3, phase 5). Not the authored test: no authored item was sent, and these figures are not comparable with the one read of 28 December 2026.",
+ "provenance": {
+  "measured_on": "2026-12-29T05:18:27Z",
+  "commit": "8141d2c0c88472be869ba1b45e3cbb0f5a3863e0",
+  "machine": "The owner's Mac, 12 cores, with other agents' work running",
+  "how": "a lab of its own on port 18724 with an empty data folder and MODELLAB_OLLAMA_LOCAL_ONLY=1, driven through its routes: List local models, then each model on every development slip, one after the other",
+  "cases": "The 444 development slips of the built-in sample, made by code, were sent; the 2 whose string is also an authored slip's (made from a development word, not a test word) were then taken out of this record with their replies unread, and the code now leaves them out before any call: 442 kept",
+  "wall_seconds": {
+   "qwen3:0.6b": 36.4,
+   "qwen3:1.7b": 71.5
+  },
+  "calls_sent": {
+   "qwen3:0.6b": 449,
+   "qwen3:1.7b": 449
+  }
+ },
+ "prompt": {
+  "text": "You correct a spelling slip in one word typed into the search box of a home library. Reply with the word the person meant, spelt correctly in lower case, as JSON: {\"word\": \"...\"}. If you cannot tell which word was meant, reply {\"word\": \"\"}.",
+  "sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6"
+ },
+ "models": {
+  "qwen3:0.6b": {
+   "summary": {
+    "n": 442,
+    "rate": {
+     "k": 98,
+     "n": 442,
+     "unit": "cases",
+     "rate": 0.22171945701357465,
+     "low": 0.1854835151365004,
+     "high": 0.26275084007420507,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "rule": {
+     "k": 362,
+     "n": 442,
+     "unit": "cases",
+     "rate": 0.8190045248868778,
+     "low": 0.7804119967370139,
+     "high": 0.8520998399726653,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "against_rule": {
+     "n": 442,
+     "both_right": 95,
+     "only_a": 3,
+     "only_b": 267,
+     "both_wrong": 77,
+     "difference": -0.5972850678733032,
+     "low": -0.641938607752423,
+     "high": -0.5472505814367663,
+     "p_exact": 3.45860628895029e-75,
+     "shown": true,
+     "verdict": "b-more",
+     "method": "bonett-price"
+    },
+    "said": {
+     "right word": 98,
+     "another word": 343,
+     "nothing": 0,
+     "unreadable": 1
+    },
+    "not_offerable": 317,
+    "unchanged": 209,
+    "by_kind": {
+     "drop": {
+      "k": 13,
+      "n": 60
+     },
+     "double": {
+      "k": 45,
+      "n": 65
+     },
+     "swap": {
+      "k": 18,
+      "n": 65
+     },
+     "near_key": {
+      "k": 8,
+      "n": 63
+     },
+     "first_key": {
+      "k": 4,
+      "n": 64
+     },
+     "any_letter": {
+      "k": 6,
+      "n": 64
+     },
+     "two": {
+      "k": 4,
+      "n": 61
+     }
+    },
+    "wall_ms": {
+     "median": 64.0,
+     "min": 53.3,
+     "max": 184.8,
+     "n": 442
+    },
+    "ollama_ms": {
+     "median": 57.263999999999996,
+     "min": 47.538,
+     "max": 176.584,
+     "n": 442
+    },
+    "within_wait": 429,
+    "ollama_within_wait": 432
+   },
+   "settings": {
+    "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+    "temperature": 0,
+    "seed": 0,
+    "num_predict": 24,
+    "think": false,
+    "format": "JSON, one field: word",
+    "cases": 442,
+    "warm_up": 5,
+    "given_word_list": false
+   },
+   "conditions": {
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "size": 522653767,
+    "parameter_size": "751.63M",
+    "quantization": "Q4_K_M",
+    "ollama_version": "0.40.16",
+    "address": "http://127.0.0.1:11434",
+    "load_start": {
+     "load_1m": 4.15,
+     "cores": 12
+    },
+    "load_end": {
+     "load_1m": 6.78,
+     "cores": 12
+    }
+   },
+   "state": "complete",
+   "first_rows": [
+    {
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "offer": "alog",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "aalong",
+     "word": "along",
+     "kind": "double",
+     "offer": "along",
+     "said": "right word",
+     "rule": "along"
+    },
+    {
+     "slip": "aolng",
+     "word": "along",
+     "kind": "swap",
+     "offer": "along",
+     "said": "right word",
+     "rule": "along"
+    },
+    {
+     "slip": "apong",
+     "word": "along",
+     "kind": "near_key",
+     "offer": "apong",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "qlong",
+     "word": "along",
+     "kind": "first_key",
+     "offer": "long",
+     "said": "another word",
+     "rule": "long"
+    },
+    {
+     "slip": "aloog",
+     "word": "along",
+     "kind": "any_letter",
+     "offer": "alog",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "wong",
+     "word": "along",
+     "kind": "two",
+     "offer": "wong",
+     "said": "another word",
+     "rule": "long"
+    },
+    {
+     "slip": "alays",
+     "word": "always",
+     "kind": "drop",
+     "offer": "alays",
+     "said": "another word",
+     "rule": "always"
+    },
+    {
+     "slip": "alwayss",
+     "word": "always",
+     "kind": "double",
+     "offer": "always",
+     "said": "right word",
+     "rule": "always"
+    },
+    {
+     "slip": "awlays",
+     "word": "always",
+     "kind": "swap",
+     "offer": "awlays",
+     "said": "another word",
+     "rule": "always"
+    },
+    {
+     "slip": "alaays",
+     "word": "always",
+     "kind": "near_key",
+     "offer": "alay",
+     "said": "another word",
+     "rule": "always"
+    },
+    {
+     "slip": "slways",
+     "word": "always",
+     "kind": "first_key",
+     "offer": "slows",
+     "said": "another word",
+     "rule": "always"
+    }
+   ]
+  },
+  "qwen3:1.7b": {
+   "summary": {
+    "n": 442,
+    "rate": {
+     "k": 121,
+     "n": 442,
+     "unit": "cases",
+     "rate": 0.2737556561085973,
+     "low": 0.23427053533876946,
+     "high": 0.31713950954798314,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "rule": {
+     "k": 362,
+     "n": 442,
+     "unit": "cases",
+     "rate": 0.8190045248868778,
+     "low": 0.7804119967370139,
+     "high": 0.8520998399726653,
+     "shown": true,
+     "reason": null,
+     "method": "wilson"
+    },
+    "against_rule": {
+     "n": 442,
+     "both_right": 117,
+     "only_a": 4,
+     "only_b": 245,
+     "both_wrong": 76,
+     "difference": -0.5452488687782805,
+     "low": -0.5911870417576204,
+     "high": -0.49439854382796516,
+     "p_exact": 3.513361968331207e-67,
+     "shown": true,
+     "verdict": "b-more",
+     "method": "bonett-price"
+    },
+    "said": {
+     "right word": 121,
+     "another word": 320,
+     "nothing": 1,
+     "unreadable": 0
+    },
+    "not_offerable": 308,
+    "unchanged": 184,
+    "by_kind": {
+     "drop": {
+      "k": 18,
+      "n": 60
+     },
+     "double": {
+      "k": 55,
+      "n": 65
+     },
+     "swap": {
+      "k": 19,
+      "n": 65
+     },
+     "near_key": {
+      "k": 10,
+      "n": 63
+     },
+     "first_key": {
+      "k": 4,
+      "n": 64
+     },
+     "any_letter": {
+      "k": 10,
+      "n": 64
+     },
+     "two": {
+      "k": 5,
+      "n": 61
+     }
+    },
+    "wall_ms": {
+     "median": 153.95,
+     "min": 65.6,
+     "max": 433.6,
+     "n": 442
+    },
+    "ollama_ms": {
+     "median": 135.087,
+     "min": 61.098,
+     "max": 280.405,
+     "n": 442
+    },
+    "within_wait": 185,
+    "ollama_within_wait": 235
+   },
+   "settings": {
+    "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+    "temperature": 0,
+    "seed": 0,
+    "num_predict": 24,
+    "think": false,
+    "format": "JSON, one field: word",
+    "cases": 442,
+    "warm_up": 5,
+    "given_word_list": false
+   },
+   "conditions": {
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "size": 1359293444,
+    "parameter_size": "2.0B",
+    "quantization": "Q4_K_M",
+    "ollama_version": "0.40.16",
+    "address": "http://127.0.0.1:11434",
+    "load_start": {
+     "load_1m": 6.96,
+     "cores": 12
+    },
+    "load_end": {
+     "load_1m": 23.71,
+     "cores": 12
+    }
+   },
+   "state": "complete",
+   "first_rows": [
+    {
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "offer": "alogue",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "aalong",
+     "word": "along",
+     "kind": "double",
+     "offer": "along",
+     "said": "right word",
+     "rule": "along"
+    },
+    {
+     "slip": "aolng",
+     "word": "along",
+     "kind": "swap",
+     "offer": "aolng",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "apong",
+     "word": "along",
+     "kind": "near_key",
+     "offer": "apong",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "qlong",
+     "word": "along",
+     "kind": "first_key",
+     "offer": "qlong",
+     "said": "another word",
+     "rule": "long"
+    },
+    {
+     "slip": "aloog",
+     "word": "along",
+     "kind": "any_letter",
+     "offer": "aloog",
+     "said": "another word",
+     "rule": "along"
+    },
+    {
+     "slip": "wong",
+     "word": "along",
+     "kind": "two",
+     "offer": "wong",
+     "said": "another word",
+     "rule": "long"
+    },
+    {
+     "slip": "alays",
+     "word": "always",
+     "kind": "drop",
+     "offer": "alays",
+     "said": "another word",
+     "rule": "always"
+    },
+    {
+     "slip": "alwayss",
+     "word": "always",
+     "kind": "double",
+     "offer": "always",
+     "said": "right word",
+     "rule": "always"
+    },
+    {
+     "slip": "awlays",
+     "word": "always",
+     "kind": "swap",
+     "offer": "always",
+     "said": "right word",
+     "rule": "always"
+    },
+    {
+     "slip": "alaays",
+     "word": "always",
+     "kind": "near_key",
+     "offer": "always",
+     "said": "right word",
+     "rule": "always"
+    },
+    {
+     "slip": "slways",
+     "word": "always",
+     "kind": "first_key",
+     "offer": "slaves",
+     "said": "another word",
+     "rule": "always"
+    }
+   ]
+  }
+ }
+}

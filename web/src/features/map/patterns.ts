@@ -317,7 +317,7 @@ export const patterns: Pattern[] = [
     where: [{ label: "A narrow model for a search box", href: "/narrow" }],
     measures: "Right on the authored slips with a 95% interval for the rule, a counted corrector and the GPT held to the word list and free, each against the rule, by kind of slip; completion; size and time an answer.",
     code: ["server/modellab/narrow/rule.py", "server/modellab/narrow/train.py", "server/modellab/narrow/scoring.py"],
-    manual: { label: "Glossary: narrow model", href: guideHref("docs/glossary.md", "narrow-model") },
+    manual: { label: "A narrow model for a search box", href: guideHref("docs/concepts/narrow-models.md", "the-idea") },
     scale: "The built-in sample's 1,056 words, a GPT of 107,008 parameters, three seeds on two splits, trained in about 4 minutes on the owner’s Mac.",
     flow: ["Make slips from the word list", "Train the GPT", "Score on development", "Freeze the settings", "Read the authored test once"],
     noLatest: "Not gathered here: A narrow model for a search box shows the recorded read and your own runs.",

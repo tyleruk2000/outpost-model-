@@ -37,7 +37,7 @@ import torch
 from modellab.errors import LabError
 from modellab.evaluation.looks import LookLedger, key
 
-from . import answer, authored, evaluate, examples, experiment, scoring, slips, train
+from . import answer, authored, evaluate, examples, experiment, reference, scoring, slips, train
 from .store import DEV, MAX_DEV_BYTES, MAX_TEST_BYTES, MAX_TEST_READS_BYTES, TEST, TEST_READS, VERSION, RunStore, new_id
 from .words import MAX_LETTERS, sample, split
 
@@ -110,6 +110,8 @@ class NarrowLab:
         self._thread: threading.Thread | None = None
         self._closed = False
         self._cache: dict = {}
+        # The prompted local model, on the development slips only (phase 5); its own lock and thread.
+        self.reference = reference.Reference(self)
         self.recover()
 
     # ---- what the sample gives, made once ----
@@ -126,6 +128,13 @@ class NarrowLab:
         if "cases" not in self._cache:
             self._cache["cases"] = examples.development_cases(self.listed(), self.split())
         return self._cache["cases"]
+
+    def reference_cases(self) -> list:
+        """The development cases the prompted reference arm may be sent: every one whose slip is not also the string
+        of an authored slip (a development word's slip can equal a test word's), so no authored slip reaches Ollama.
+        The authored slips are used here only to leave cases out, as the known-words split's protect step does."""
+        authored_slips = set(authored.protected_slips())
+        return [case for case in self.cases() if case.slip not in authored_slips]
 
     def protected(self) -> list[str]:
         """The slips the known-words split keeps out: every authored slip and every development slip."""
@@ -182,9 +191,11 @@ class NarrowLab:
             thread = self._thread
         if thread is not None:
             thread.join()
+        self.reference.shutdown()
 
     def reset(self) -> None:
         self._cache.pop("baselines", None)
+        self.reference.reset()
 
     # ---- the overview ----
 

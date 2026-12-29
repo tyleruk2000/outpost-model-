@@ -777,6 +777,68 @@ checkout; the owner's own typing as a second test with its own read count.
   answer, and code excerpts (section 9 names the files and the Terminal command instead); a
   word list from the person's own dataset; the GPT is not trained for completion.
 
+### As built, phase 5 (29 December 2026, not yet reviewed)
+
+The owner decided on 29 December 2026 to build phases 5 and 6. The plan, kept here as the
+brief asked: (1) a reference module with one fixed prompt, tested against the scripted
+stand-in; (2) routes and the lab's wiring; (3) one real measurement on development slips with
+its committed record and a test that recomputes it; (4) the page's section, its fixture
+states, controls and an end-to-end spec; (5) the guide with its test. Each step was checked by
+its tests before the next.
+
+- **No second read of the authored test.** The design asked for the prompt to be fixed on the
+  development cases and then "one more read of the test". The lesson's rule since the one read
+  (1ef185a3) is that the authored test is never scored again, so the reference arm is measured
+  on development slips only, and the page, the guide and the record each say its figures are
+  not comparable with the one read and are not part of the pass rule. `narrow/reference.py`
+  imports nothing that reads the authored test (a test checks its imports).
+- **Two development slips equal authored slips.** 2 of the 444 code-made development slips are
+  the same strings as 2 authored slips (made from a development word, not a test word). The
+  real run sent them; they were then taken out of the committed record without their replies
+  being read, and `NarrowLab.reference_cases()` now leaves them out before any call (442). The
+  same 2 strings are among the development cases every other arm was scored on in phases 1 to
+  4, and the baselines' per-case table shows the rule's and counted corrector's offers for
+  them; nothing of phases 1 to 4 was changed. For the reviewer and the owner.
+- **The arm.** `reference.py`: only `qwen3:0.6b` and `qwen3:1.7b`, and only when Ollama
+  already lists them (nothing is downloaded); the agents lab's loopback client
+  (`AgentOllama`, `AGENTS` limits) with its local-only refusal; both buttons need the page's
+  header. One call a slip, the slip alone as the user message, a fixed system prompt (SHA-256
+  kept), temperature 0, seed 0, thinking off, at most 24 tokens, the reply held to `{"word":
+  ...}`. The model is not given the word list. The prompt was written before any call and not
+  changed after; it was not chosen on the development slips. 5 warm-up calls on the first
+  development slips, not scored (the timing convention of `scoring.timing`). Right when the
+  offer is the slip's word, paired against the rule on the same slips by `stats.paired_shared`;
+  times on the lab's clock and Ollama's `total_duration`, counted against 140 ms.
+- **Kept in memory only**, the latest of each model until the lab stops or its data is reset;
+  no files, so no deletion kind or Storage row.
+- **The real run**: 29 December 2026, 05:18 UTC, a lab of its own on port 18724, the shared
+  model lock held, 444 slips and 5 warm-ups for each model (36 s and 72 s; load average 4.15 to
+  23.71 on 12 cores). Of 442 kept: `qwen3:0.6b` 98, `qwen3:1.7b` 121, the rule 362; the rule
+  right more often for both. The commonest answer was the slip given back unchanged (209 and
+  184). Record `server/tests/fixtures/narrow/reference.json`; the page's copy
+  `narrowReference.json` is `reference.reduce` of it (`test_narrow_reference_record.py`).
+- **Completion on the page** was already shown by phase 4 (section 1, with the note that it
+  was not a blind read); nothing was added.
+- **No export.** The design puts the export in a later, owner-approved phase, only if the GPT
+  held to the list beat the rule; it was worse, so nothing is exported and nothing is written
+  for Outpost.
+
+### As built, phase 6 (29 December 2026, not yet reviewed)
+
+- `docs/concepts/narrow-models.md`, concept 35, leads with the one read and reports the
+  reference arm on development slips apart; `server/tests/test_narrow_guide.py` checks every
+  number in its prose against the two records or the code, rebuilds its two tables' rows and
+  its result sentences from the records, and refuses "as good as the rule" before the
+  misunderstandings. The Map card links it; README and `docs/CURRENT-STATE.md` updated. The
+  guide does not call the counted corrector a noisy channel (phase 4's note: the outside name
+  could not be checked offline).
+- Learner-journey review, by eye on screenshots of the built page against a lab of its own
+  (1440 and 390 px, both themes, normal and twice the text, Verdana): the model choice's
+  radios had been stretched to the full width (fixed in `narrow.css`); the table's rates
+  wrapped one word a line at 390 px (now the shared brief form with one note under the
+  table); a closing sentence pointed to a guide section that does not exist (rewritten). No
+  page scroll in any of those. The whole journey on the real run was not walked by a person.
+
 ## Decisions taken, for the owner to overrule
 
 Most consequential first. Each can be answered in a line. (Design review, 28 December 2026:

@@ -159,6 +159,54 @@
    "undo": "Nothing to undo: it changes nothing.",
    "connectsOut": false,
    "source": "server/modellab/narrow/routes.py answer; server/modellab/narrow/jobs.py NarrowLab.answer; server/modellab/narrow/answer.py held"
+  },
+  "narrow.reference.connect": {
+   "kind": "action",
+   "label": "List local models",
+   "does": "Asks the Ollama on this computer which models it holds, and offers qwen3:0.6b and qwen3:1.7b if they are there. No slip is sent and nothing is downloaded.",
+   "undo": "Nothing to undo: it changes nothing.",
+   "connectsOut": "Yes: the Ollama service on this computer, for its model list only.",
+   "source": "server/modellab/narrow/routes.py reference_connect; server/modellab/narrow/reference.py Reference.connect"
+  },
+  "narrow.reference.model": {
+   "kind": "setting",
+   "label": "Model to ask",
+   "short": "Which local Qwen3 model is asked to correct the development slips.",
+   "choices": [
+    [
+     "qwen3:0.6b",
+     "The smaller of the two."
+    ],
+    [
+     "qwen3:1.7b",
+     "The larger, the distillation lesson's teacher."
+    ]
+   ],
+   "defaultValue": "The first of the two Ollama holds",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "qwen3:0.6b or qwen3:1.7b, if Ollama already holds it.",
+   "term": "Baseline",
+   "measured": {
+    "recorded": "On 442 development slips on 29 December 2026: qwen3:0.6b right on 98 and qwen3:1.7b on 121; the rule on 362.",
+    "where": "docs/superpowers/specs/2026-12-28-narrow-model-for-outpost-design.md; server/tests/fixtures/narrow/reference.json"
+   },
+   "source": "server/modellab/narrow/reference.py MODELS"
+  },
+  "narrow.reference.start": {
+   "kind": "action",
+   "label": "Ask it to correct the development slips",
+   "does": "Sends each development slip to the chosen model with the fixed prompt, one call at a time after 5 warm-up calls, and sets its answers beside the rule's on the same slips. The authored test is never sent. Kept until the lab stops.",
+   "undo": "Stop it; the measurement is forgotten when the lab stops.",
+   "connectsOut": "Yes: the Ollama service on this computer, one call a slip.",
+   "source": "server/modellab/narrow/routes.py reference_start; server/modellab/narrow/reference.py Reference.start"
+  },
+  "narrow.reference.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Stops after the call in flight; the slips already answered are kept and scored.",
+   "undo": "Ask again: a new measurement starts from the first slip.",
+   "connectsOut": false,
+   "source": "server/modellab/narrow/routes.py reference_stop; server/modellab/narrow/reference.py Reference.stop"
   }
  }
 }
