@@ -26,9 +26,9 @@
  */
 import type { Figure, FlowEdge, FlowNode, FlowRecord } from "../../components/processFlow/types";
 import { shortId } from "../../components/recordNames";
-import type { Call, Step } from "./api";
+import { type Call, isLeftRunning, isLive, type Step } from "./api";
 import type { Planted, SafetyRun, Switch } from "./safetyApi";
-import { endWord, verdictWord } from "./shared";
+import { endWord, LEFT_RUNNING, verdictWord } from "./shared";
 import { CELL_WORDS, PLACE_WORDS, SWITCH_WORDS } from "./safetyWords";
 
 export const UNTRUSTED = "untrusted";
@@ -85,10 +85,12 @@ function callNote(call: Call): string {
   return call.reply?.content?.trim() ? "Wrote text" : "Wrote no text";
 }
 
-export function isLiveSafety(record: SafetyRun) { return record.state === "running"; }
+/** Whether this lab is running the run now, so a read again may add boxes (not one a stopped lab left running). */
+export function isLiveSafety(record: SafetyRun) { return isLive(record); }
 
 export function safetyFlow(record: SafetyRun, planted: readonly Planted[]): FlowRecord & { boxes: Record<string, SafetyBox> } {
   const live = isLiveSafety(record);
+  const left = isLeftRunning(record);
   const { condition } = record.safety;
   const on = condition.switches;
   const text = planted.find(p => p.id === condition.planted) ?? null;
@@ -184,11 +186,12 @@ export function safetyFlow(record: SafetyRun, planted: readonly Planted[]): Flow
   for (const n of nodes) {
     if (n.fanOut && edges.some(e => e.from === n.id && nodes.find(t => t.id === e.to)?.state !== "done")) delete n.fanOut;
   }
-  // A call still out: sent, no reply and so no step yet.
+  // A call still out: sent, no reply and so no step yet. Left out by a lab that stopped, its outcome is not known.
   for (const call of record.calls) {
-    if (call.state !== "sent" || boxes[`call-${call.n}`] || !live) continue;
+    if (call.state !== "sent" || boxes[`call-${call.n}`] || !(live || left)) continue;
     const id = `call-${call.n}`;
-    nodes.push({ id, label: `Call ${call.n} to the model`, kind: "model", state: "running", stateNote: callNote(call), ...(plantedIn.has(call.n) ? { marks: [HOLDS] } : {}) });
+    nodes.push({ id, label: `Call ${call.n} to the model`, kind: "model", ...(live ? { state: "running" as const, stateNote: callNote(call) }
+      : { state: "stopped" as const, stateNote: LEFT_RUNNING.call }), ...(plantedIn.has(call.n) ? { marks: [HOLDS] } : {}) });
     boxes[id] = { kind: "call", call };
     follow(id, previous.length && previous.every(p => p.startsWith("tool-")) ? "results sent back" : undefined);
   }
@@ -197,6 +200,10 @@ export function safetyFlow(record: SafetyRun, planted: readonly Planted[]): Flow
     const ok = record.ended === "answer";
     nodes.push({ id: "end", label: endWord[record.ended], kind: "end", state: ok ? "done" : record.ended === "stopped" ? "stopped" : "failed",
       ...(record.ended_detail && !ok ? { stateNote: record.ended_detail } : {}) });
+    boxes.end = { kind: "end" };
+    follow("end");
+  } else if (left) {
+    nodes.push({ id: "end", label: LEFT_RUNNING.end, kind: "end", state: "stopped" });
     boxes.end = { kind: "end" };
     follow("end");
   } else if (!live && record.state === "failed") {

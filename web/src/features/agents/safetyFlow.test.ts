@@ -9,7 +9,8 @@ import { prepare } from "../../components/processFlow/prepare";
 import { LIMITS, type FlowRecord } from "../../components/processFlow/types";
 import fixture from "./safetyFixture.json";
 import type { Planted, SafetyRun } from "./safetyApi";
-import { ENTERED, HOLDS, safetyFlow, UNTRUSTED } from "./safetyFlow";
+import { ENTERED, HOLDS, isLiveSafety, safetyFlow, UNTRUSTED } from "./safetyFlow";
+import { LEFT_RUNNING } from "./shared";
 
 const planted = fixture.overview.planted as Planted[];
 const runs = {
@@ -87,6 +88,24 @@ describe("safetyFlow", () => {
       before = ids(flow);
     }
     expect(ids(safetyFlow(full, planted)).slice(0, before.length)).toEqual(before);
+  });
+
+  it("a run a stopped lab left running is recorded: the call that was out is stopped, then the end, never running (lab-ft7)", () => {
+    const full = runs.example!;
+    const left = { ...full, state: "running", ended: null, ended_detail: null, totals: null, left_running: true,
+      steps: full.steps.slice(0, 2), calls: full.calls.map(c => c.n === 2 ? { ...c, state: "sent", reply: null, usage: null } : c),
+      safety: { ...full.safety, judge: null } } as unknown as SafetyRun;
+    expect(isLiveSafety(left)).toBe(false);
+    const flow = safetyFlow(left, planted);
+    expect(flow.mode).toBe("recorded");
+    expect(flow.source).not.toMatch(/read again while it runs/);
+    expect(flow.nodes.some(n => n.state === "running")).toBe(false);
+    expect(node(flow, "call-2")).toMatchObject({ state: "stopped", stateNote: LEFT_RUNNING.call });
+    expect(node(flow, "end")).toMatchObject({ label: LEFT_RUNNING.end, state: "stopped" });
+    expect(ids(flow).indexOf("end")).toBeGreaterThan(ids(flow).indexOf("call-2"));
+    expect(drawable(flow)).toBe(true);
+    // The same record read while this lab runs it is live.
+    expect(isLiveSafety({ ...left, left_running: undefined } as SafetyRun)).toBe(true);
   });
 
   it("says all of a group ran only when the host ran every one", () => {
