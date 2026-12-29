@@ -14,7 +14,7 @@ import type { FlowNode } from "../../components/processFlow/types";
 import { formatCount } from "../../components/format";
 import { shortId } from "../../components/recordNames";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { type RunSummary, useRun } from "./api";
+import { isLeftRunning, type RunSummary, useRun } from "./api";
 import { isTool, type McpMethod, type McpRecord, type McpToolStep, type ProgramStep } from "./mcpApi";
 import { type McpBox, mcpPair, partnerDiffers, partnerOf } from "./mcpFlow";
 import { count, ms, verdictWord } from "./shared";
@@ -48,7 +48,8 @@ function BoxDetail({ box, run, opened, inList, onInspect, onOpen }: {
   if (box.kind === "call") {
     const { call } = box;
     return <>
-      <p className="ag-note">{call.state === "sent" ? "Its reply has not come back yet; the record holds its counts once it does."
+      <p className="ag-note">{call.state === "sent" && isLeftRunning(run) ? "The lab stopped before its reply was saved, so whether Ollama answered it is not known."
+        : call.state === "sent" ? "Its reply has not come back yet; the record holds its counts once it does."
         : `Read ${count(call.usage?.prompt_eval_count)} tokens, wrote ${count(call.usage?.eval_count)} (Ollama’s counts).`}</p>
       {call.reply?.content?.trim() && <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Reply text of call ${call.n}`}>{call.reply.content.trim().slice(0, 600)}</pre>}
       {opened && call.state !== "sent" && onInspect && <p className="ag-note"><button type="button" className="button button--small" data-no-explain="view"

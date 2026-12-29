@@ -330,7 +330,8 @@ def test_delete_lab_data_keeps_the_key_and_identity(plain_env, tmp_path):
     plain_env.setenv("MODELLAB_FLEET_PEER", "1")
     data = tmp_path / "data"
     data.mkdir(mode=0o700, exist_ok=True)
-    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+    # From this computer: the reset answers no other (test_gateway_local_only.py).
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS), client=("127.0.0.1", 50000)) as client:
         key = client.app.state.fleet.key
         machine = client.app.state.fleet.machine
         preview = client.get("/api/settings/reset-preview").json()

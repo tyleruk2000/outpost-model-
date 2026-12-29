@@ -241,7 +241,21 @@ it("shows a refusal with Retry-After, the gateway paused, and a request whose li
   expect(await within(send).findByText(/This request’s line was not kept: the gateway could not write its log\. The request was still answered\./)).toBeVisible();
 });
 
-it("the log: newest first, where each line came from, network page lines said plainly, details and kept bytes by keyboard", async () => {
+it("the log: a line kept from before the gateway answered this computer only says network, plainly", async () => {
+  // Changed by the test: the gateway now refuses another computer before it writes a line, so only
+  // a log kept from before the owner's decision of 28 December 2026 holds a network line (lab-jf7).
+  const id = fixture.request_miss.request.id;
+  const old = { ...fixture.requests, requests: lines.map(l => l.id === id ? { ...l, from: "network" } : l) };
+  fakeFetch(routes({}, routed, old));
+  draw();
+  const table = await screen.findByRole("table", { name: /^The request log, newest first/ });
+  const pageRow = within(table).getByRole("rowheader", { name: id }).closest("tr")!;
+  expect(within(pageRow).getByText("network")).toBeVisible();
+  expect(within(pageRow).getByText(/^Caller page, from the network: a line kept from before the gateway answered this computer only\./)).toBeVisible();
+  expect(screen.getByText(/Some lines came from the network: they were kept from before the gateway answered this computer only/)).toBeVisible();
+});
+
+it("the log: newest first, where each line came from, details and kept bytes by keyboard", async () => {
   const id = fixture.request_miss.request.id;
   const calls = fakeFetch(routes({ [`${gw}/requests/${id}`]: { body: fixture.request_miss },
     [`${gw}/requests/${id}/attempts/1/request`]: { text: fixture.attempt_bytes.request, headers: { "content-type": "application/json" } },
@@ -249,11 +263,12 @@ it("the log: newest first, where each line came from, network page lines said pl
   draw();
   const table = await screen.findByRole("table", { name: /^The request log, newest first/ });
   expect(within(table).getAllByRole("rowheader").map(h => h.textContent)).toEqual(lines.map(l => l.id));
+  // The fixture's client was this computer, as every request the gateway now answers is: every line says so.
+  for (const row of within(table).getAllByRole("row").slice(1)) expect(row).toHaveTextContent("this computer");
+  expect(within(table).queryByText("network")).toBeNull();
+  expect(screen.queryByText(/Some lines came from the network/)).toBeNull();
   const pageRow = within(table).getByRole("rowheader", { name: id }).closest("tr")!;
-  expect(within(pageRow).getByText("network")).toBeVisible();
-  // The gateway now refuses every other computer before it writes a line, so a network line can only be one kept from before.
-  expect(within(pageRow).getByText(/^Caller page, from the network: a line kept from before the gateway answered this computer only\./)).toBeVisible();
-  expect(screen.getByText(/Some lines came from the network: they were kept from before the gateway answered this computer only/)).toBeVisible();
+  expect(within(pageRow).getByText(/^Caller page, from this computer/)).toBeVisible();
   const details = within(pageRow).getByRole("button", { name: `Details of ${id}` });
   details.focus();
   await userEvent.keyboard("{Enter}");

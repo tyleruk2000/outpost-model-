@@ -107,6 +107,25 @@ describe("mcpFlow", () => {
     }
   });
 
+  it("left running by a lab that stopped (lab-59e): recorded, the call still out stopped with its outcome not known, then the end", () => {
+    for (const { record } of live) {
+      const flow = mcpFlow({ ...record, left_running: true });
+      expect(flow.mode).toBe("recorded");
+      expect(flow.nodes.some(n => n.state === "running"), record.id).toBe(false);
+      const out = record.calls.filter(c => c.state === "sent");
+      for (const c of out) expect(node(flow, `call-${c.n}`)).toMatchObject({ state: "stopped", stateNote: "Outcome not known: the lab stopped before its reply was saved" });
+      expect(flow.nodes.at(-1)).toMatchObject({ id: "end", label: "Left running when the lab stopped", state: "stopped" });
+    }
+  });
+
+  it("a program left running by a lab that stopped: its outcome is not known, not a failure", () => {
+    const run = both.code_mode;
+    const i = run.steps.findIndex(s => s.kind === "program" && (s as { source?: string | null }).source != null);
+    const steps = run.steps.slice(0, i + 1).map((s, j) => j === i ? { ...s, state: "running" } : s);
+    const flow = mcpFlow({ ...run, steps, state: "running", ended: null, ended_detail: null, check: null, totals: undefined, left_running: true } as unknown as McpRecord);
+    expect(node(flow, `program-${i}`)).toMatchObject({ state: "stopped", stateNote: "Outcome not known: the lab stopped while it ran" });
+  });
+
   it("live: each read of the batch appends boxes and moves none; a call still out is last, running", () => {
     for (const method of ["tool_loop", "code_mode"] as const) {
       const reads = [...live.filter(r => r.record.pattern === method).map(r => r.record), both[method]];

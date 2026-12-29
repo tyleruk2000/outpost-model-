@@ -101,6 +101,24 @@ it("shows preview errors and an empty preview without allowing deletion", async 
   expect(screen.getByRole("button", { name: "Permanently delete lab data" })).toBeDisabled();
 });
 
+it("shows the refusal of another computer in the server's words, with no Try again and no second preview", async () => {
+  const user = userEvent.setup();
+  const refusal = { code: "reset_this_computer_only",
+    message: "Lab data can be deleted from this computer only: the deletion includes the gateway's records, and the gateway answers this computer only. This request came from another computer on the network.",
+    hint: "Delete lab data from the computer the lab runs on (at 127.0.0.1 or localhost). Nothing was deleted. The rest of Settings works from the network as before." };
+  const calls = fakeFetch({ "/api/settings/reset-preview": { status: 403, body: { error: refusal } } });
+  renderWithApp(<ResetData />);
+  await user.click(screen.getByRole("button", { name: "Preview deletion" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(refusal.message);
+  expect(alert).toHaveTextContent(refusal.hint);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  // Asking again from the same computer would be refused again.
+  expect(screen.getByRole("button", { name: "Preview deletion" })).toBeDisabled();
+  expect(calls.mock.calls.filter(([url]) => String(url).endsWith("/api/settings/reset-preview"))).toHaveLength(1);
+});
+
 it("drops cached deleted data and navigates only after successful deletion", async () => {
   const user = userEvent.setup();
   fakeFetch({ "/api/settings/reset-preview": { body: preview }, "POST /api/settings/reset": { body: { deleted: true } } });

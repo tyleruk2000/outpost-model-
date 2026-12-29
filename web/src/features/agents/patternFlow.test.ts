@@ -115,6 +115,18 @@ describe("patternFlow", () => {
     expect(ids(flow)).not.toContain("end");
   });
 
+  it("left running by a lab that stopped (lab-59e): recorded, the call still out stopped with its outcome not known, then the end", () => {
+    const flow = patternFlow({ ...live[1]!, left_running: true });
+    expect(flow.mode).toBe("recorded");
+    expect(flow.source).not.toMatch(/read again/);
+    expect(node(flow, "call-2")).toMatchObject({ state: "stopped", stateNote: "Outcome not known: the lab stopped before its reply was saved" });
+    expect(node(flow, "call-2").figures).toBeUndefined();
+    expect(flow.nodes.at(-1)).toMatchObject({ id: "end", kind: "end", label: "Left running when the lab stopped", state: "stopped" });
+    expect(flow.edges.some(e => e.from === "call-2" && e.to === "end" && e.taken)).toBe(true);
+    expect(flow.nodes.some(n => n.state === "running")).toBe(false);
+    expect(drawable(flow)).toBe(true);
+  });
+
   it("grows one poll at a time, round by round, without moving a box already drawn", () => {
     let before: ReturnType<typeof layoutFlow> | null = null;
     for (const record of live) {

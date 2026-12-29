@@ -11,6 +11,7 @@ import type { AgentContext, Overview, RunRecord, RunSummary } from "./api";
 import { groupRuns } from "./Evaluation";
 import { workerOverlap } from "./TeamTab";
 import evidence from "./testEvidence.json";
+import patternFixture from "./patternFixture.json";
 
 const base = "/api/agents";
 const overview = evidence.overview as unknown as Overview;
@@ -215,4 +216,28 @@ it("does not offer to delete a run while its batch is going", async () => {
   const panel = await screen.findByRole("region", { name: "Delete this saved run?" });
   expect(within(panel).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
   expect(within(panel).getByText(/The batch this run belongs to is still going, so this cannot be deleted now/)).toBeVisible();
+});
+
+it("shows a pattern run a stopped lab left running as recorded: the call that was out not known, the end in words, and polls no more", async () => {
+  // patternFixture.json's read while call 2 was out, as the server serves it once no lab is running it (lab-59e).
+  const left = { ...(patternFixture.live[1] as unknown as RunRecord), left_running: true };
+  const calls = fakeFetch({ [base]: { body: { ...overview, runs: [{ ...summary(left, false), passed: null, totals: null, left_running: true }], runs_total: 1 } },
+    [`${base}/runs/${left.id}`]: { body: left } });
+  draw(`/agents?task=${left.task.id}&run=${left.id}`);
+  const flow = (await screen.findByRole("group", { name: /^The steps of this run: / })).closest("figure")!;
+  expect(flow).not.toHaveTextContent("read again while it runs");
+  expect(within(flow).getByRole("button", { name: /^Model call\. Call 2, agent\. Stopped\. Outcome not known: the lab stopped before its reply was saved\./ })).toBeInTheDocument();
+  expect(within(flow).getByRole("button", { name: /^End\. Left running when the lab stopped\. Stopped\./ })).toBeInTheDocument();
+  const list = screen.getByRole("list", { name: "Every step, in order" });
+  const end = list.lastElementChild as HTMLElement;
+  expect(end).toHaveTextContent(/^End Left running when the lab stopped/);
+  expect(end).not.toHaveTextContent("End running");
+  expect(within(end).getByText(/The lab stopped while this run was going/)).toBeVisible();
+  expect(end).toHaveTextContent("Call 2 was sent and its reply was never saved, so its outcome is not known.");
+  const table = screen.getByRole("table", { name: /^Newest first/ });
+  expect(within(table).getByText("Left running when the lab stopped")).toBeVisible();
+  expect(within(table).queryByText("running")).toBeNull();
+  // A run no one is running is read once, not polled.
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  expect(calls.mock.calls.filter(([url]) => String(url).endsWith(`/runs/${left.id}`))).toHaveLength(1);
 });

@@ -269,16 +269,17 @@ test("experiments, what counts as the same and the cost: a burst started by keyb
   expect(state.elsewhere).toEqual([]);
 });
 
-test("the log: where each line came from, page lines from the network said plainly, details and kept bytes by keyboard, damage named", async ({ page, baseURL }) => {
+test("the log: where each line came from, details and kept bytes by keyboard, damage named", async ({ page, baseURL }) => {
   const state = await guard(page, baseURL!, { log: true, damaged: true });
   await page.goto("/agents/gateway");
   const table = page.getByRole("table", { name: /^The request log, newest first/ });
   await expect(table.getByRole("rowheader")).toHaveText(lines.map(l => l.id));
-  // The fixture's lines say network; the gateway now refuses another computer before writing a line, so they read as kept from before.
-  await expect(page.getByText(/Some lines came from the network: they were kept from before the gateway answered this computer only/)).toBeVisible();
+  // The fixture's client was this computer, as every request the gateway answers now is (lab-jf7); a log kept
+  // from before the gateway answered this computer only, with network lines, is drawn in GatewayTab.test.tsx.
+  await expect(page.getByText(/Some lines came from the network/)).toHaveCount(0);
   const id = fixture.request_miss.request.id;
   const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: id, exact: true }) });
-  await expect(row).toContainText("Caller page, from the network: a line kept from before the gateway answered this computer only.");
+  await expect(row).toContainText("Caller page, from this computer");
   await press(page, `Details of ${id}`);
   await press(page, "Show the bytes attempt 1 sent to Ollama");
   await expect(page.getByLabel(`Attempt 1 of ${id}, request, exact bytes`, { exact: true })).toContainText('"model":"qwen3:1.7b"');

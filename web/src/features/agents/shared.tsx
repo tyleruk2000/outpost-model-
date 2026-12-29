@@ -35,6 +35,14 @@ export const endWord: Record<EndReason, string> = {
   no_program: "Answered without a program",
 };
 
+/** The words for a run a stopped lab left saved as running (`left_running`), the same on every tab. */
+export const LEFT_RUNNING = {
+  end: "Left running when the lab stopped",
+  call: "Outcome not known: the lab stopped before its reply was saved",
+  step: "Outcome not known: the lab stopped while it ran",
+  page: "The lab stopped while this run was going (it was closed, or its process was killed), so the saved record still says running and nothing in the lab is running it now.",
+} as const;
+
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */
 export const AGENT_KINDS: Record<PartKind | "template", { name: string; colour: string; from: string }> = {
   system: { name: "Instructions (system prompt)", colour: "var(--series-1)",

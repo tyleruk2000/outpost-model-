@@ -24,10 +24,10 @@
  */
 import type { Figure, FlowEdge, FlowNode, FlowRecord, NodeKind } from "../../components/processFlow/types";
 import { shortId } from "../../components/recordNames";
-import type { Call, RunSummary } from "./api";
+import { type Call, isLeftRunning, isLive, type RunSummary } from "./api";
 import { isProgram, isTool, type McpMethod, type McpRecord, type McpToolStep, type ProgramState, type ProgramStep } from "./mcpApi";
 import { LIMIT_WORDS, programWord } from "./mcpWords";
-import { endWord, verdictWord } from "./shared";
+import { endWord, LEFT_RUNNING, verdictWord } from "./shared";
 
 /** Where each box came from in the record, for the screen's detail. */
 export type McpBox =
@@ -61,9 +61,10 @@ function callNote(call: Call, wroteProgram: boolean): string {
 }
 
 /** A program's state as a box's state, and the record's words for it when they say more than the state word. */
-function programState(step: ProgramStep, live: boolean): { state: FlowNode["state"]; note?: string } {
+function programState(step: ProgramStep, live: boolean, left: boolean): { state: FlowNode["state"]; note?: string } {
   const s: ProgramState = step.state;
-  if (s === "running") return live ? { state: "running", note: "In the lab’s interpreter" } : { state: "failed", note: "Did not finish: the run failed while it ran" };
+  if (s === "running") return live ? { state: "running", note: "In the lab’s interpreter" } : left ? { state: "stopped", note: LEFT_RUNNING.step }
+    : { state: "failed", note: "Did not finish: the run failed while it ran" };
   if (s === "done") return { state: "done" };
   if (s === "stopped") return { state: "stopped", note: "Stop was pressed" };
   if (s === "no_program") return { state: "skipped", note: "No program in the reply; the interpreter ran nothing" };
@@ -84,7 +85,8 @@ export interface McpFlowOptions {
 }
 
 export function mcpFlow(record: McpRecord, { prefix = "", method }: McpFlowOptions = {}): McpFlow {
-  const live = record.state === "running";
+  const live = isLive(record);
+  const left = isLeftRunning(record);
   const calls = new Map(record.calls.map(c => [c.n, c]));
   const exchanges = new Map((record.mcp?.exchanges ?? []).map(e => [e.n, e]));
   const nodes: FlowNode[] = [];
@@ -128,7 +130,7 @@ export function mcpFlow(record: McpRecord, { prefix = "", method }: McpFlowOptio
       continue;
     }
     if (isProgram(step)) {
-      const { state, note } = programState(step, live);
+      const { state, note } = programState(step, live, left);
       const id = add(`program-${i}`, { label: step.source == null ? `The host looks for a program in call ${step.call}’s reply` : `Program, round ${step.round}`,
         kind: "code", state, ...(note ? { stateNote: note } : {}),
         ...(step.source != null && time(step.wall_ms) ? { figures: time(step.wall_ms) } : {}) },
@@ -184,11 +186,11 @@ export function mcpFlow(record: McpRecord, { prefix = "", method }: McpFlowOptio
   for (const n of nodes) {
     if (n.fanOut && edges.some(e => e.from === n.id && nodes.find(t => t.id === e.to)?.state !== "done")) delete n.fanOut;
   }
-  // A call still out: sent, no reply and so no step yet.
+  // A call still out: sent, no reply and so no step yet. Left out by a lab that stopped, its outcome is not known.
   for (const call of record.calls) {
-    if (!live || call.state !== "sent" || boxes[`${prefix}call-${call.n}`]) continue;
-    follow(add(`call-${call.n}`, { label: `Call ${call.n}`, kind: "model", state: "running", stateNote: callNote(call, false) },
-      { kind: "call", call, step: null }));
+    if (!(live || left) || call.state !== "sent" || boxes[`${prefix}call-${call.n}`]) continue;
+    follow(add(`call-${call.n}`, { label: `Call ${call.n}`, kind: "model", ...(live ? { state: "running" as const, stateNote: callNote(call, false) }
+      : { state: "stopped" as const, stateNote: LEFT_RUNNING.call }) }, { kind: "call", call, step: null }));
   }
 
   if (!live && record.ended) {
@@ -197,6 +199,8 @@ export function mcpFlow(record: McpRecord, { prefix = "", method }: McpFlowOptio
     follow(add("end", { label: endWord[record.ended], kind: "end" as NodeKind,
       state: ok ? "done" : record.ended === "stopped" ? "stopped" : "failed",
       ...(record.ended_detail && record.ended !== "answer" ? { stateNote: record.ended_detail } : {}) }, { kind: "end" }));
+  } else if (left) {
+    follow(add("end", { label: LEFT_RUNNING.end, kind: "end", state: "stopped" }, { kind: "end" }));
   } else if (!live && record.state === "failed") {
     follow(add("end", { label: "The run failed in the lab’s code", kind: "end", state: "failed",
       ...(record.error?.message ? { stateNote: record.error.message } : {}) }, { kind: "end" }));

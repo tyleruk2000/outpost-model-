@@ -166,6 +166,14 @@ describe("a live run", () => {
     expect(flow.edges.find(e => e.from === "formula")!.taken).toBeNull();
   });
 
+  it("left running by a lab that stopped (lab-59e): recorded, the stage that was going stopped with its outcome not known", () => {
+    const flow = workflowFlow({ ...live[1]!, left_running: true }, routes);
+    expect(flow.mode).toBe("recorded");
+    expect(node(flow, "formula")).toMatchObject({ state: "stopped", stateNote: "Outcome not known: the lab stopped while it ran" });
+    for (const id of ["gate-2", "write", "gate-3", "check"]) expect(state(flow, id)).toBe("not_reached");
+    expect(flow.nodes.some(n => n.state === "running")).toBe(false);
+  });
+
   it("grows one poll at a time without moving a box already drawn", () => {
     let before: ReturnType<typeof layoutFlow> | null = null;
     for (const record of live) {

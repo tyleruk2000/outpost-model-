@@ -218,3 +218,82 @@ def test_in_container_mode_the_refusal_says_what_a_browser_on_the_docker_host_me
         assert hint == local_only.CONTAINER_HINT and "Docker host" in hint and "not tried in a container" in hint
     with TestClient(app, client=("127.0.0.1", 32001)) as inside:
         assert inside.get("/api/gateway").status_code == 200
+
+
+# ---- the lab-wide reset deletes the gateway's records (the owner's decision, 29 December 2026) ----
+
+RESET = (("GET", "/api/settings/reset-preview"), ("POST", "/api/settings/reset"))
+
+
+def test_every_route_that_deletes_the_gateway_s_records_is_refused_to_another_computer_by_this_rule(tmp_path):
+    """The routes that delete what is under agents/gateway/: the gateway's own (its cache), the
+    shared deletion of its records (the Storage page's and the Gateway tab's "Delete the gateway's
+    records"), and the lab-wide reset, whose allowlist includes the whole agents folder."""
+    from modellab import reset_data
+
+    assert "agents" in reset_data.COLLECTIONS and "gateway" in reset_data.COLLECTIONS["agents"]
+    for method, path in [("DELETE", "/api/gateway/cache"), ("DELETE", "/api/gateway/cache/" + "0" * 64),
+                         ("POST", "/api/deletions/agent-gateway/records"), *RESET]:
+        assert local_only.refusal(path) is not None, (method, path)
+    # The reset's routes are the only others: routes near them are not refused.
+    for path in ("/api/settings", "/api/settings/reset/x", "/api/settings/resetx", "/api/deletions/agent-run/x"):
+        assert local_only.refusal(path) is None, path
+    app = create_app(tmp_path / "lab", allowed_hosts=("testserver",))
+    table = {path for path, _ in every_route(app)}
+    assert {path for _, path in RESET} <= table
+
+
+@pytest.mark.parametrize("with_token", [True, False])
+def test_in_network_mode_another_computer_cannot_reset_the_lab_s_data_and_nothing_is_deleted(network, monkeypatch, with_token):
+    if not with_token:
+        monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
+    app = create_app(network)
+    # One running lab; the other computers' clients share it (no `with`, so the lab starts once).
+    with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
+        from modellab.agents.gateway import core
+        app.state.gateway.save_settings(core.DEFAULTS)  # the gateway's records exist to be deleted
+        plan = local.get("/api/settings/reset-preview").json()
+        token = (network / "access-token").read_text().strip() if with_token else None
+        auth = {"Authorization": f"Bearer {token}"} if token else {}
+        before = sorted(p.relative_to(network) for p in network.rglob("*"))
+        assert (network / "agents" / "gateway") in [network / p for p in before]
+        for peer in REMOTE:
+            remote = TestClient(app, base_url="http://lab.test", client=(peer, 32001))
+            preview = remote.get("/api/settings/reset-preview", headers=auth)
+            reset = remote.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA", "token": plan["token"]}, headers=auth)
+            for reply in (preview, reset):
+                assert reply.status_code == 403, (peer, reply.status_code, reply.text)
+                error = reply.json()["error"]
+                assert error["code"] == local_only.RESET_CODE
+                assert error["message"] == local_only.RESET_MESSAGE and "gateway" in error["message"]
+                assert error["hint"] == local_only.RESET_HINT and "Nothing was deleted" in error["hint"]
+            assert remote.get("/api/settings", headers=auth).status_code == 200  # the rest of Settings as before
+        assert sorted(p.relative_to(network) for p in network.rglob("*")) == before
+        # This computer still previews and resets: the refusals took no preview of its.
+        done = local.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA", "token": plan["token"]})
+        assert done.status_code == 200, done.text
+    assert not (network / "agents" / "gateway").exists()
+
+
+def test_a_remote_caller_without_the_token_gets_the_usual_refusal_at_the_reset_too(network):
+    app = create_app(network)
+    with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
+        for method, path in RESET:
+            reply = call(remote, method, path)
+            assert reply.status_code == 401 and reply.json()["error"]["code"] == "access_required", (method, path)
+
+
+def test_in_the_default_mode_and_a_container_only_this_computer_resets(tmp_path, monkeypatch):
+    app = create_app(tmp_path / "lab", allowed_hosts=("testserver",))
+    with TestClient(app, client=("192.0.2.15", 32001)) as remote:
+        reply = remote.get("/api/settings/reset-preview")
+        assert reply.status_code == 403 and reply.json()["error"]["code"] == local_only.RESET_CODE
+    with TestClient(app, client=("127.0.0.1", 32001)) as local:
+        assert local.get("/api/settings/reset-preview").status_code == 200
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    monkeypatch.setenv("MODELLAB_BIND", "0.0.0.0")
+    app = create_app(tmp_path / "box", allowed_hosts=("testserver",))
+    with TestClient(app, client=("172.17.0.1", 32001)) as docker_host:
+        reply = docker_host.post("/api/settings/reset", json={"confirmation": "DELETE MODEL LAB DATA", "token": "x"})
+        assert reply.status_code == 403 and reply.json()["error"]["hint"] == local_only.RESET_CONTAINER_HINT
+    assert "not tried in a container" in local_only.RESET_CONTAINER_HINT and "Nothing was deleted" in local_only.RESET_CONTAINER_HINT
