@@ -76,6 +76,15 @@ validated dense, contiguous FP32 one, or two different parameters share storage.
 
 What changes on MPS is only *how* `N` is computed and how precisely; the page says both.
 
+`N` is the displacement of the *stored* FP32 weights, not the step AdamW meant to take.
+When a weight's intended change is smaller than half the FP32 spacing at that weight
+(about `|w| × 6 × 10⁻⁸`), the stored weight does not change and its share of `N` is
+exactly 0: that is the truth about the weights the model will use, and the guide says so
+in those words. The one place the MPS reading can differ from the stored truth by more
+than rounding is a change below about 10⁻¹⁹ (its square is below FP32's smallest normal
+number and the graphics processor counts it as 0): that is the absolute term `τ` in the
+bound below. (Design review, 29 December 2026.)
+
 ## Approaches considered
 
 **Where the "before" copy lives.**
@@ -125,7 +134,12 @@ Each is taken on the owner's behalf; the owner may overrule any of them.
 3. **Group size 1,024.** Reason: it fixes the error bound (below) at 3.06 × 10⁻⁵ of the
    value, against 1.22 × 10⁻⁴ for 4,096; at the 64 MiB cap there are at most 16,384
    partials (64 KiB) to move, and adding them in FP64 on the CPU took 0.245 ms (measured,
-   `math.fsum` of 16,384 values).
+   `math.fsum` of 16,384 values). (Design review, 29 December 2026, load 3.4 to 4.8, so
+   indicative: copying 16,384 partials to the CPU, `tolist` and `fsum` together took a
+   median 0.39 ms; subtract, square and group sum of 6.3 million values took a median
+   0.53 ms in groups of 1,024 against 0.45 ms in groups of 4,096, 40 alternating
+   repeats each. The design-time timings below were all taken with groups of 4,096, so
+   phase 4 must measure 1,024 and nothing may quote the 4,096 figures as this design's.)
 4. **The groups are added on the CPU with `math.fsum` (correctly rounded, FP64).**
    Reason: it removes the second level of FP32 rounding from the bound; one explicit,
    counted transfer of `4 × groups` bytes per update.
@@ -134,10 +148,18 @@ Each is taken on the owner's behalf; the owner may overrule any of them.
 6. **The 64 MiB cap stays, for both devices**, on the device payload (before buffer
    including padding, plus the partials). Reason: the same admission rule and error code
    (`weight_update_budget`) on both; about 16.7 million parameters either way.
-7. **Allocator allowance in the peak estimate: one 32 MiB heap per segment**, added after
-   the 5/4 margin (like `MPS_BLOCK_BYTES`). Reason: measured heap growth was 32 MiB with 3
-   segments and 128 MiB with 6; an allocation that does not fit opens at most one new
-   heap of `kLargeHeap`. Phase 4 re-measures it with `training_peak_memory.py`.
+7. **Allocator allowance in the peak estimate: one 32 MiB heap per segment and one 8 MiB
+   heap for the partials**, added after the 5/4 margin (like `MPS_BLOCK_BYTES`). Reason:
+   it is an upper bound read from the allocator's own code, not a fit: in the installed
+   header `getHeapTier` puts an allocation above 1 MiB and below 10 MiB (each 8 MiB
+   segment) in the large tier and one of at most 1 MiB (the partials, at most 64 KiB) in
+   the small tier, and `createHeapBlock` makes at most one new heap per allocation, of
+   `kLargeHeap` (32 MiB) or `kSmallHeap` (8 MiB). The two measurements (32 MiB with 3
+   segments, 128 MiB with 6) are inside it. What the code reading does not cover, and
+   phase 4 must measure: temporary device buffers the reduction itself may take, and
+   driver memory outside the heaps. Phase 4 re-measures with `training_peak_memory.py`.
+   (Design review, 29 December 2026: the partials' small heap added; "fitted to two
+   measurements" replaced by the reading of the header.)
 8. **The measurement gets its own timing phase, `weight_measurement`, on both devices**,
    and `PhaseTiming.measure` becomes exclusive: time spent in an inner phase is taken out
    of the outer one. Reason: the task's rule that the measurement's time must not be
@@ -161,9 +183,20 @@ Each is taken on the owner's behalf; the owner may overrule any of them.
     `weight_update_device`, status 422, words: "Measuring weight updates has been checked
     on the CPU and on Apple's graphics processor (MPS) only. It has not been checked on an
     NVIDIA graphics processor (CUDA)." Hint: "Choose cpu or mps, or switch off Measure
-    weight updates." Any other device string gets the same refusal. `weight_update_device`
+    weight updates." Any other device string gets the same code and hint and the first
+    sentence only; the second sentence, naming CUDA, is said only for a device whose name
+    starts with `cuda` (design review, 29 December 2026: "xpu" or "meta" must not be told
+    it is an NVIDIA processor; in practice `pick_device` refuses a name outside
+    `available_devices` with `device_unavailable` first, so only `cpu`, `mps` and `cuda`
+    reach the budget). `weight_update_device`
     is added to the fleet's relayed codes (`fleet/received.py` `_RELAYED`): its words are
     fixed text. Reason: the owner's decision; `lab-7eh` item 8 holds the CUDA work.
+    Other layouts need no new refusal: half precision, a non-contiguous parameter (the
+    only way a memory format such as channels-last could reach a GPT parameter) and shared
+    storage already give `weight_update_layout` in `__init__`, on both devices; the lab
+    neither compiles the model (`torch.compile`) nor uses autocast (checked in
+    `loop.py`, `model/gpt.py` and `kinds/gpt_kind.py` on 29 December 2026), and a compiled
+    module would keep the same `Parameter` objects, which the checks read.
 13. **The default stays off.** Device `auto` still picks MPS for a model of 1,000,000
     parameters or more; with this change that run is measured on MPS rather than refused.
 14. **Same-seed parity against the CPU is an observation, not a gate.** The derived bound
@@ -205,7 +238,14 @@ The four waits, with what each separates:
 | W3 | start of `after_update` | the optimiser's queued step is not timed as measurement | waits for AdamW, which `loss.item()` waited for anyway |
 | W4 | `partials.cpu()` in `after_update` | the only evidence the device finished; nothing is reported before it | the comparison's own time |
 
-`copy_s` is W1 to W2; `compare_s` is W3 to the end of the FP64 sum. The waits also stop
+`copy_s` is W1 to W2; `compare_s` is W3 to the end of the FP64 sum. (Design review, 29
+December 2026: each clock is read *after* its wait returns, W1 and W3 included, or the
+clipping's and AdamW's queued work would be counted. With phase timing on,
+`PhaseTiming.measure("weight_measurement")` already waits on entry and exit, so W1 to W3
+then find nothing queued; the waits are checked to be right where they are: W1 after
+`clip_gradients`' `float()` has waited for the norm, so only its `mul_` is left; W3
+after `optimiser.step()` has queued AdamW; nothing is read from the device between W3
+and W4.) The waits also stop
 the CPU from queueing the next work while the device runs, so a measured update grows by
 more than `weight_update_measure_s`: on this Mac by 1.1 to 3.4 ms against a measurement of
 0.83 to 2.3 ms (below). The page states both: the measurement's own time per update, and
@@ -216,7 +256,15 @@ but the two halves being timed separately.
 
 ## The precision, and its bound
 
-MPS has no FP64. Weights are FP32 (`u = 2⁻²⁴`, unit roundoff). On MPS:
+MPS has no FP64. Weights are FP32 (`u = 2⁻²⁴`, unit roundoff). The derivation below
+assumes each FP32 subtraction, multiplication and addition on MPS is correctly rounded to
+nearest. (Design review, 29 December 2026: probed on this Mac, PyTorch 2.15.0: `1 + (2⁻²⁴
++ 2⁻⁴⁷)` gave `1 + 2⁻²³` and `1 + 2⁻²⁴` gave 1 (round to nearest, ties to even, not
+truncation); `1 − (2⁻²⁵ + 2⁻⁴⁸)` gave `1 − 2⁻²⁴`; `(1 + 2⁻¹²)(1 + 2⁻¹² + 2⁻²³)` rounded up
+to `1 + 2⁻¹¹ + 2⁻²²`, and `square_` agreed with the CPU. Four cases are evidence, not
+proof, so phase 1 keeps them as an MPS test, `test_mps_arithmetic_is_as_the_bound_assumes`,
+which fails if a later PyTorch or macOS changes them. If MPS only rounded faithfully
+(error below `2u`), the same derivation gives 6.12 × 10⁻⁵ instead.) On MPS:
 
 - each difference `d̂ = fl(b − a)` = `(b − a)(1 + δ₁)`, `|δ₁| ≤ u`;
 - each square `ŝ = fl(d̂²)` = `d̂²(1 + δ₂)`;
@@ -224,33 +272,63 @@ MPS has no FP64. Weights are FP32 (`u = 2⁻²⁴`, unit roundoff). On MPS:
   chooses; for non-negative terms *any* order gives `|P̂ − Σŝ| ≤ γ₍ₘ₋₁₎ Σŝ`, with
   `γₖ = ku / (1 − ku)` (Higham, *Accuracy and stability of numerical algorithms*, 2nd
   edition, section 4.2: to be read and quoted with a date in phase 4; nothing was read while
-  designing);
+  designing). The bound needs no particular order: whatever tree the kernel uses, each
+  term passes through at most `m − 1` additions. (Design review: MPS uses neither a
+  plain sequential nor a plain pairwise order: one row `[1, 1,023 × 2⁻²⁴]` summed to
+  `1 + 1,016 × 2⁻²⁴` on MPS and `1 + 1,008 × 2⁻²⁴` on the CPU, where sequential order
+  gives 1 and the exact sum is `1 + 1,023 × 2⁻²⁴`; that row belongs among the test's
+  adversarial cases, as the summation's hard case, rather than "1,024 equal terms", which
+  a tree sums almost exactly: 1,024 copies of `1 + 2⁻²³` came out exact);
 - the partials are exact in FP64; `math.fsum` rounds once (`2⁻⁵³`); `sqrt` once.
+- (Design review, checked by hand.) The count `m + 2` is right: the subtraction's
+  `(1 + δ₁)` enters the square twice, the square's `(1 + δ₂)` once, and the sum's
+  at most `m − 1` times. The square root halves the relative error; on the low side
+  `1 − √((1 − u)^(m+2)) ≤ (m + 2)u/2`, which is below the formula's first term, so one
+  expression covers both sides. `2⁻⁵⁰` covers `fsum`, `sqrt` and the reference's own FP64
+  rounding (each about `2⁻⁵³`) with room to spare.
 
 So the relative error of the sum `S` is at most `(1 + u)^(m+2) − 1`, and of `N = √S` at
 most half of that plus FP64 rounding:
 
     ε = ((1 + u)^(m+2) − 1) / 2 + 2⁻⁵⁰ = 3.058 × 10⁻⁵ (for m = 1,024)
 
-MPS flushes subnormal numbers to zero (measured: `1e-41`, `2e-41` and `1e-39` read back as
-0; `(1e-20)²` gave 0, while a change of `1e-18` was measured as `1.0000000628e-18`). Each
-flushed operand or square perturbs a difference by at most `2⁻¹²⁵` or drops a square below
-`2⁻¹²⁶`; by the triangle inequality on the norm this adds at most `τ = √P × 2⁻⁶²` to `N`
-(`9.1 × 10⁻¹⁶` at the 16.7 million-parameter cap). The bound used everywhere:
+MPS arithmetic flushes subnormal numbers to zero (measured: `(1e-20)²` gave 0, while a
+change of `1e-18` was measured as `1.0000000628e-18`). (Design review, 29 December 2026:
+a *stored* subnormal survives: `1e-41` copied to MPS and back read `9.99967e-42`, so the
+before copy keeps it; it is MPS *arithmetic* that flushes: `1.5 × 2⁻¹²⁶ − 2⁻¹²⁶` gave 0
+where the CPU gives `5.9 × 10⁻³⁹`, 1,024 values of `2⁻¹³⁰` summed to 0, `(2⁻⁶³)²` gave
+`2⁻¹²⁶` and `(0.99 × 2⁻⁶³)²` gave 0. The design's earlier "read back as 0" was not
+reproduced.) Each flushed operand or result perturbs a difference by at most `2⁻¹²⁵`, and
+a difference below `2⁻⁶³` loses its square (below `2⁻¹²⁶`). In the norm these are
+perturbations of the vector of differences of at most `√P × 2⁻¹²⁵` and `√P × 2⁻⁶³`, so by
+the triangle inequality they add at most `τ = √P × 2⁻⁶²` to `N`, in the same units as `N`
+(the weights' own units): `8.9 × 10⁻¹⁶` at the cap of 16,760,832 values (design review:
+was "9.1 × 10⁻¹⁶"). The bound used everywhere:
 
     |N_mps − N_ref| ≤ ε × N_ref + √P × 2⁻⁶²
 
 where `N_ref` is the same before and after values reduced on the CPU in FP64 (`math.fsum`
 of exact FP64 squares). It is a worst case. Observed on this Mac (prototype, groups of
 4,096, 11 updates each): at most 7.4 × 10⁻⁹ of the value, about 16,000 times inside the
-bound. A zero update gives exactly 0 (`x − x = 0` in IEEE arithmetic, flushed or not),
+bound for groups of 4,096 (1.22 × 10⁻⁴) and about 4,000 times inside this design's bound
+for 1,024. (Design review: that evidence was not taken with this design's group size; it
+needs none, because the bound is derived, not fitted, and a shorter group only shortens
+each chain of additions. What the full runs show is only that real errors sit far inside
+the worst case. Measured per group on MPS in the review, 2,048 groups of squares of
+normal random values at four scales from 10⁻¹² to 10³: at most 1.5 × 10⁻⁷ relative.)
+**What must hold before a test may assert the bound**: the rounding probe above passes on
+the machine (`test_mps_arithmetic_is_as_the_bound_assumes`), the flush probes above pass
+(same test), and the bound test runs on MPS itself, not only on CPU tensors: the
+every-machine version on CPU tensors proves the pieces, padding and segments, but CPU
+`torch.sum` is a different kernel and proves nothing about MPS rounding. A zero update gives exactly 0 (`x − x = 0` in IEEE arithmetic, flushed or not),
 measured on all four sizes at learning rate 0; tests check it exactly for that reason.
 
 The server holds `MPS_GROUP_VALUES = 1024` and computes `MPS_RELATIVE_BOUND` from it (not
 a typed constant). The page states, for MPS rows: "Measured on MPS in 32-bit numbers
 (FP32): the changes are squared and added in groups of 1,024 on the graphics processor,
 and the groups are added in 64-bit numbers on the CPU. Rounding can make the reading
-differ from an exact 64-bit calculation by at most 0.0031% of its value. A change smaller
+differ from an exact 64-bit calculation by at most 0.0031% of its value, worked out from
+how 32-bit numbers are rounded (the guide shows the working and what it assumes). A change smaller
 than about 10⁻¹⁹ in one weight counts as zero, and one larger than about 1.8 × 10¹⁹ makes
 the reading unavailable." For CPU rows: "Measured on the CPU in 64-bit numbers (FP64)."
 The figure 0.0031% reaches the web through a fixture the server's test writes
@@ -265,7 +343,7 @@ Exact payload on MPS, for `P` unique parameter values, `G = ceil(P / 1,024)` gro
 | Before buffer (segments, zero padding) | `4 × 1,024 × G` | MPS |
 | Partials | `4 × G` | MPS |
 | Partials copied each update, and their Python list | `4 × G + 32 × G` (transient) | CPU |
-| Allocator allowance | `32 MiB × segments`, `segments = ceil(1,024 × G / 2²¹)` | MPS heaps |
+| Allocator allowance | `32 MiB × segments + 8 MiB`, `segments = ceil(1,024 × G / 2²¹)` (the 8 MiB: one small heap for the partials; design review) | MPS heaps |
 
 `weight_update_budget(P, "mps")` returns `{"before_copy_bytes", "scratch_bytes",
 "host_scratch_bytes", "allocator_allowance_bytes"}`; the cap applies to
@@ -296,6 +374,22 @@ and 137 MB at the last two. With one unsegmented buffer the 6.1 M run grew by 67
 The run's Hardware panel already reads `torch.mps.current_allocated_memory`, so the buffer
 shows inside "allocated" on MPS runs; the page says so.
 
+(Design review, 29 December 2026.) Which of these numbers are facts: the payload bytes are
+exact (the code allocates them); the allowance is an upper bound read from the allocator's
+code (decision 7); the live and driver growth figures are two to three indicative
+measurements on a busy machine. The refusal is conservative meanwhile in this sense: the
+64 MiB cap limits the payload, an allocation MPS cannot make is refused in `__init__`
+before the first update with `weight_update_memory`, and the peak estimate counts the
+allowance at its upper bound (at the cap, 8 segments: 264 MiB) on top of the existing
+1 GiB `MPS_BLOCK_BYTES`. What it does not guard: the measurement's arrays are allocated
+before the first step's own arrays, so on a machine already near its limit the
+*training* may then run out of memory; that surfaces as the run's ordinary
+`out_of_memory` failure, not as a measurement refusal. For admission to be called safe a
+builder must measure, in fresh processes with `training_peak_memory.py` and the
+measurement on: driver memory and footprint growth against the allowance at one segment,
+several segments, the 64 MiB edge, and a model whose own arrays fill the 32 MiB heaps
+unevenly (many small layers); and that the estimate stays at or above every one.
+
 ## Off means unchanged
 
 - **Structure (both devices, every machine).** With the setting off or absent,
@@ -317,11 +411,25 @@ shows inside "allocated" on MPS runs; the page says so.
   states, immediately before and after `before_update` and `after_update`, and asserts
   `torch.equal` for all of them (measured on this Mac: random states unchanged). Normal
   timing is compared statistically in the phase 4 profile, not in a gate.
+  (Design review, 29 December 2026.) Why that proves the point: if `before_update` leaves
+  every input of `optimiser.step()` bit-identical and `after_update` leaves its every
+  output bit-identical, a measured and an unmeasured run differ only by MPS's own
+  non-determinism, which the unmeasured pair already shows. Values alone can miss a write
+  that puts back the same bits, so the test also asserts, for every parameter, gradient
+  and optimiser state tensor, that `_version` (PyTorch's in-place write counter, shared
+  by views) and `data_ptr()` are unchanged, and it snapshots the run's own batch
+  generator (`state.generator.get_state()`) beside the global CPU and MPS states. The
+  snapshots are taken outside the dispatch-mode log below, so their own copies to the
+  CPU are not counted.
 - **No implicit whole-model copy.** A test runs `before_update` and `after_update` under a
   `TorchDispatchMode` that logs every operation whose tensors are on more than one device,
   and asserts the log is exactly one `aten._to_copy` of `4 × G` bytes in `after_update`
   and nothing in `before_update` (measured on this Mac with the prototype: one 120-byte
-  copy for 30 groups, none before).
+  copy for 30 groups, none before). (Design review, 29 December 2026: the "more than one
+  device" rule does not see `.item()` or `float()` of an MPS tensor, which read a value
+  back with only one tensor involved: probed, `aten._local_scalar_dense` on MPS was not
+  logged. The log must also record every `_local_scalar_dense` whose tensor is not on
+  the CPU, and assert none.)
 
 ## Timing and the phase report
 
@@ -329,12 +437,51 @@ shows inside "allocated" on MPS runs; the page says so.
 - `PhaseTiming.measure` keeps a stack: entering an inner phase adds the outer phase's time
   so far to the outer phase and restarts it on exit, so phases never overlap and
   `other` stays `elapsed − sum(phases)`.
-- `update_weights(model, optimiser, lr, grad_clip, *, weight_measurement=None,
-  measure=untimed)` wraps `before_update` and `after_update` each in
-  `measure("weight_measurement")`; `training_step` passes its `measure` through. Every
-  other caller (retention continuation, narrow, distil, the debugger, one step, tiny
-  capture) is unchanged by the default.
+- ~~`update_weights(..., measure=untimed)` wraps `before_update` and `after_update`~~
+  (Design review, 29 December 2026: changed.) `update_weights` and `training_step` are
+  left exactly as they are. `update_weights` is inside the `training_step` excerpt that
+  the One step page shows learners (`OneStepStages.tsx`, mark `optimiser.step()`), and
+  leaving it alone also makes "off" structurally the same code. Instead
+  `WeightUpdateMeasurement(optimiser, device, measure=untimed)` takes the run's `measure`
+  from `train_gpt` and wraps its own `before_update` and `after_update` bodies in
+  `measure("weight_measurement")`. With the setting off nothing is constructed, so no
+  `measure("weight_measurement")` is ever entered and a run with phase timing on takes
+  exactly the clock readings and waits it takes today; a test records every phase name
+  entered and every `timing.synchronise` call in a phases-on, measurement-off run and
+  asserts no `weight_measurement` entry and exactly two waits per entry.
+- With no nesting (every phase today) the stack must take the same two clock readings
+  and two waits per phase as now; only an inner phase adds readings.
+- Every new phase row holds the key, 0 when the run does not measure (`flush` writes all
+  of `PHASES`). The web shows the row only for a run with `measure_weight_updates` on, so
+  an unmeasured run never shows "0 s" for something that did not run.
 - The row's `step_duration_s` still contains the measurement and its waits, as now.
+
+**Every consumer of phase rows** (design review, 29 December 2026; found by searching
+`run.phases`, `PHASES`, `TrainingPhase`, `totalPhases` and the phase names):
+
+| Consumer | What breaks or changes | What the build does |
+| --- | --- | --- |
+| `timing.py` `PHASES`, `flush` | the new key | as above |
+| `server/tests/test_phase_timing.py` | asserts the exact key set and `all(duration > 0 ...)`: the new key is 0 when off, so the second assertion fails | key set gains `weight_measurement`; `> 0` for the others, `== 0` for it |
+| `server/tests/test_training_flow_fixture.py` and `web/src/features/runs/trainingFlowFixture.json` | the drift test records `phase_keys` from a real run | regenerate the fixture through its test |
+| `web/src/api/types/events.ts` `TrainingPhase`, `RunPhaseRow.seconds` | rows from before lack the key | `seconds: Record<Exclude<TrainingPhase, "weight_measurement">, number> & { weight_measurement?: number }`, so the type says old rows may lack it |
+| `web/src/features/runs/phaseTimings.ts` `totalPhases` | `seconds[key] += row.seconds[key]` gives `NaN` for a missing key | sums the new key only over intervals that have it, and returns the steps those intervals cover |
+| `WhereTimeGoes.tsx` | the note "The optimiser phase includes the optional weight measurement." | all intervals have the key: the new row, no note; none have it: no row, the old note; some have it (a run started before the change and continued after): the row, labelled with the steps it covers, and the note said of the earlier steps |
+| `web/src/features/runs/trainingFlow.ts` (the training loop's flow, `LOOP`, line 70 sums every phase) | the same `NaN`; the measurement's share would belong to no box and the shares would no longer add up | the "Updating weights" box stands for `update_weights` plus the measurement around it: its share is `optimiser + weight_measurement`, with a second figure "of it, measuring weight movement" only when the key is present and the run measured |
+| `web/src/features/runs/WhereTimeGoes.test.tsx`, `ExperimentPage.test.tsx`, `trainingFlow.test.ts` | fixtures typed with every key | old-row fixtures kept as old rows (the point of the tests), new ones added |
+| `server/modellab/fleet/schemas.py` (`hardware_page` rows), `web/src/features/fleet/remoteRows.ts` | phase rows pass through generically; step rows are filtered field by field | see "Fleet copies" below |
+| `docs/storage-and-timing.md` ("It records active time spent preparing batches, ... the optimiser, ...") | the list of phases | gains "measuring weight movement, when that setting is on" |
+| `docs/read-training-measurements.md` | the guide | as planned |
+| A control lab and a peer on different versions | an older control lab ignores the key, so its bars no longer sum to the elapsed time | the existing rule (both labs run the same version) covers it; said in the ledger, not fixed |
+
+**Fleet copies** (design review, 29 December 2026). A sent run's step rows reach the
+control lab through `remoteRows.ts`, which keeps only listed fields (`OPTIONAL_NUMBERS`):
+as planned, `weight_update_device` would be dropped, and the control lab would then read
+an MPS row as "(CPU, FP64)" by the rule "absent means CPU". So `remoteRows.ts` keeps
+`weight_update_device` when it is `"cpu"` or `"mps"` and the two new times as optional
+numbers, and `fleet/schemas.py` `_TYPED_NUMBERS` gains `weight_update_copy_s` and
+`weight_update_compare_s`. A test sends an MPS-measured row through both and reads
+"(MPS, FP32)".
 - Web: `phaseTimings.ts` gains `{ key: "weight_measurement", label: "Measuring weight
   movement", meaning: "Copy the weights before the update and compare them after it. Only
   on runs that measure weight updates.", colour: "var(--ink-2)" }`; a row without the key
@@ -386,6 +533,12 @@ cheap, or that it is supported on CUDA.
 - **Synchronisation point (device wait)**: where the CPU waits for work it has already
   queued on a graphics processor, so a time or a result can be read as finished.
 - The "Weight movement" entry is rewritten: "The optional CPU or MPS GPT measurement".
+- **Allocator allowance** (design review, 29 December 2026: the memory bar's new part
+  uses the term): memory the estimate sets aside because PyTorch's MPS memory allocator
+  reserves memory in blocks (heaps) larger than the arrays put in them.
+- **Round to nearest** (design review: the guide's working of the bound uses it): the
+  rule that a result which cannot be held exactly becomes the closest number the format
+  can hold.
 
 ## Figures, and how each is measured
 
@@ -408,6 +561,12 @@ Unit, every machine (Linux included):
   changes, exact zeros, 1,024 equal terms in one group (the summation's worst case), a
   parameter spanning two segments, a count that is not a multiple of 1,024; asserts
   `|N − N_ref| ≤ ε N_ref + √P 2⁻⁶²` and never equality (except the zero case).
+  (Design review, 29 December 2026: the hard summation case is the row `[1, 1,023 ×
+  2⁻²⁴]` (as squares: differences of 1 and 2⁻¹²), not 1,024 equal terms; differences
+  below 2⁻⁶³ and subnormal stored weights are added; and the same test is parametrised
+  over `cpu` and, with `needs_mps`, `mps`, because only the MPS run tests the MPS kernel.)
+- `test_mps_arithmetic_is_as_the_bound_assumes` (`needs_mps`; design review): the four
+  rounding probes and the flush probes of "The precision, and its bound", exactly.
 - `test_the_bound_is_derived_from_the_group_size`: `MPS_RELATIVE_BOUND` equals the formula
   for `MPS_GROUP_VALUES`, and the fixture holds the same value.
 - `test_budget_on_mps_counts_padding_partials_host_and_heaps`: exact bytes for 1, 1,024,
@@ -534,6 +693,30 @@ device)`, whose acceptance of `mps` changes inside the unlocked
 finds the locked call needs different arguments, they must stop: that needs the owner's
 approval and a fresh acceptance of the `gpt2_product` lock.
 
+(Design review, 29 December 2026.) Every file the plan edits was checked against all nine
+`runtime/*/source-hashes.json` (107 paths): only `worker.py` is locked, and the plan does
+not edit it. No locked file calls `update_weights`, `training_step`, `PhaseTiming` or
+`WeightUpdateMeasurement`; `worker.py` imports `prepare_gpt_state`, `read_checkpoint`,
+`step_file_version`, `verify_step_inputs` and `GPTTrainingState` from `loop.py`, none of
+which the plan changes. What the locked caller passes and receives:
+
+| | Before | After |
+| --- | --- | --- |
+| Reached when | `kind.id == "gpt"`, `measure_weight_updates is True`, a parameter count known (chat tuning, MiniLM and GPT-2 LoRA return earlier) | the same |
+| Passes | `GPTKind.parameter_count(config, vocab_size)` (an `int`) and `resolve_device(config, parameters)`, one of `available_devices()`: `"cpu"`, `"mps"`, `"cuda"` | the same |
+| Uses of the reply | none: the dict is discarded; only a raised `LabError` matters | the same |
+| `"cpu"` | dict of 2 keys, or `weight_update_budget` above the cap | unchanged, number for number |
+| `"mps"` | `weight_update_device`, "currently needs the CPU" | dict of 4 keys (admitted), or `weight_update_budget` above the cap |
+| `"cuda"` | `weight_update_device`, "currently needs the CPU" | `weight_update_device`, the new words |
+
+So the locked file's bytes and calls are unchanged, but its *behaviour* changes for native
+GPT runs with the setting on MPS: refused before, admitted after. That is the feature this
+ticket builds, and it is not what the `gpt2_product` acceptance covers (its policy,
+`gpt2-local-product-v1`, and its other files are all GPT-2 and Qwen fine tuning, whose
+runs return before the call), so no fresh acceptance is needed; the ledger row for
+phase 1 must still say in words that a locked file's behaviour changed through an
+unlocked callee, so the owner can disagree.
+
 ## Phases (each one builder and one reviewer)
 
 1. **Server core: the MPS algorithm, budget, refusals and exclusive timing.** Every-machine
@@ -565,6 +748,41 @@ approval and a fresh acceptance of the `gpt2_product` lock.
 5. `train.gpt.measure_weight_updates` text and `registry/train.json` must be regenerated
    together (their drift test).
 6. The locked worker: confirm nothing in the branch touches it, and `relock.py --check`.
+
+## Design review, 29 December 2026
+
+A second agent read the design, the plan and the code they extend (`weight_updates.py`,
+`timing.py`, `loop.py`, `worker.py`, `kinds/routes.py`, `kinds/memory.py`,
+`fleet/run_limits.py`, `fleet/received.py`, `fleet/schemas.py`, `remoteRows.ts`,
+`phaseTimings.ts`, `trainingFlow.ts`, `WhereTimeGoes.tsx`, the MPS allocator header) and
+probed MPS on this Mac (PyTorch 2.15.0, under the shared lock, load 3.4 to 5.9, so the
+two timings are indicative). Verdict: ready to build after the changes marked "design
+review" above. In short:
+
+1. **The bound holds as derived**, for groups of 1,024, under the assumption it states
+   (correct rounding to nearest), which four probes support; `τ` is right in form and
+   units but was 9.1 × 10⁻¹⁶ where the cap gives 8.9 × 10⁻¹⁶. The design-time full runs
+   used 4,096 and so are evidence only that errors sit far inside the worst case. Added:
+   an MPS test of the rounding and flush assumptions, the bound test run on MPS as well as
+   CPU tensors, the summation's real hard case. "Stored subnormals read back as 0" was
+   not reproduced: storage keeps them, arithmetic flushes them.
+2. **Small updates**: the definition now says it is the stored FP32 displacement, and
+   where the MPS reading can fall short of it (changes below about 10⁻¹⁹).
+3. **Memory**: the allowance is now an upper bound read from the allocator's code, plus
+   one small heap for the partials; what phase 4 must measure is listed.
+4. **Timing**: `update_weights` is no longer changed (it is a teaching excerpt); the
+   measurement wraps itself. Every phase-row consumer is listed, including three the
+   design missed (`trainingFlow.ts` and its fixture, `totalPhases`' `NaN` on old rows,
+   `docs/storage-and-timing.md`), and mixed old and new intervals in one run.
+5. **Fleet**: `remoteRows.ts` would have dropped `weight_update_device`, so a sent MPS
+   run would have read "(CPU, FP64)" on the control lab; fixed in the design.
+6. **Locked caller**: exact inputs and replies before and after are tabled; the locked
+   file's behaviour changes for native GPT on MPS through an unlocked callee, which the
+   ledger must say.
+7. **Off means unchanged**: the state test now also checks in-place write counters,
+   storage pointers and the run's batch generator, and the transfer log catches
+   `.item()`.
+8. **Refusal words**: the CUDA sentence only for CUDA.
 
 ## Questions only the owner can answer
 
