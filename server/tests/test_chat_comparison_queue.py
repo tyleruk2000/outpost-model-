@@ -334,3 +334,24 @@ def test_returned_closed_worker_waits_for_every_owned_resource(final_run,resourc
     finally:
         release.set();thread.join(timeout=2)
         if hasattr(child,'_watchdog_thread'):child._watchdog_thread.join(timeout=2)
+
+
+def test_a_comparison_saved_by_older_code_is_kept_and_the_reason_says_what_to_do(final_run,monkeypatch):
+    """A lock change (lab-cug moved chat_tuning_evaluator and chat_tuning_device) makes a
+    comparison saved before it fail its identity check. It is not deleted or rewritten,
+    and the reason says why it may not read and how a new one is made."""
+    from modellab.tuning import chat_comparison as q,chat_evaluation as e
+    from modellab.tuning.chat_results import publish_comparison
+    from modellab.tuning.chat_saved import run_evidence
+    ctx,saved,_=final_run;envelope=illustrated_envelope(ctx,saved)
+    publish_comparison(ctx.store.root/ctx.run.id,envelope,lambda:None)
+    path=ctx.store.root/ctx.run.id/'comparison.json';before=path.read_bytes()
+    monkeypatch.setattr(q,'read_receipt',lambda *_:object())
+    def older(*_a):raise ValueError('saved evaluation source or checkpoint changed')
+    monkeypatch.setattr(e,'read_verified_comparison',older)
+    response,status,reason=q.saved_comparison(ctx.store,ctx.run)
+    assert response.status=='failed' and response.result is None and status=='unavailable'
+    assert 'saved by older code' in reason and 'reaches update 12' in reason
+    assert path.read_bytes()==before
+    evidence,_=run_evidence(ctx.store,ctx.run)
+    assert evidence.comparison_status=='unavailable' and evidence.comparison_reason==reason

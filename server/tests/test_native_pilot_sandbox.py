@@ -459,3 +459,120 @@ def test_a_held_model_slot_reaches_a_gpt2_job_and_run(monkeypatch):
     assert failure_info(error) == {'code': 'model_slot_busy', 'message': error.message, 'hint': error.hint}
     assert failure_info(RuntimeError('other'))['code'] == 'gpt2_training_failed'
     assert failure_info()['code'] == 'gpt2_training_failed'
+
+
+# A close reply written between an empty read wait and the exit check (lab-cug) ------
+
+CLOSE_CHILD = r'''
+import json, subprocess, sys
+for line in sys.stdin:
+    message = json.loads(line)
+    message["payload"] = {}
+    if message["command"] != "close":
+        print(json.dumps(message), flush=True)
+        continue
+    if "held" in sys.argv[1]:
+        # A grandchild that holds standard output open, so no end of file comes.
+        subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)"], stdin=subprocess.DEVNULL)
+    reply = json.dumps(message) + "\n"
+    if sys.argv[1].startswith("split"):
+        # The first piece goes out before the read wait; the rest only once it is let go.
+        sys.stdout.write(reply[:12])
+        sys.stdout.flush()
+        reply = reply[12:]
+    sys.stdin.readline()  # nothing more is written until the test lets it go
+    if sys.argv[1] == "flood":
+        # A grandchild that writes to standard output without end, before and after the exit.
+        subprocess.Popen([sys.executable, "-c", "import os\nwhile True: os.write(1, b'x' * 4096)"],
+                         stdin=subprocess.DEVNULL)
+        import time
+        time.sleep(.5)
+        break
+    sys.stdout.write(reply[:12] if sys.argv[1].startswith("part") else reply)
+    sys.stdout.flush()
+    break
+'''
+
+
+def close_race_worker(name, tmp_path, mode, monkeypatch):
+    """A worker of each supervisor whose child writes its close reply, and exits,
+    only once the supervisor's read wait has come back empty and it is checking
+    for the exit: the order the race needs, made certain rather than left to timing."""
+    import threading
+    from test_gpt2_product_sandbox import idle_worker as product_worker, supervisor
+    if name == 'gpt2_product':
+        module = supervisor()
+        w = product_worker(module, tmp_path, 'group', watchdog=False)
+    else:
+        module = pilot(name)
+        w = idle_worker(module, tmp_path, 'group')
+    w.process.kill()
+    w.process.wait()
+    w.process = subprocess.Popen([sys.executable, '-c', CLOSE_CHILD, mode], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, bufsize=0)
+    w.creation_time = psutil.Process(w.process.pid).create_time()
+    real = module.child_exited
+    released = []
+
+    def child_exited(process):
+        # Only the command loop's own exit check after a read wait, never the
+        # health check (which runs before the frame is written) or the watchdog.
+        if (process is w.process and not released and sys._getframe(1).f_code.co_name == 'command'
+                and threading.current_thread() is threading.main_thread()):
+            released.append(time.monotonic())
+            process.stdin.write(b'go\n')
+            deadline = time.monotonic() + 10
+            while not real(process) and time.monotonic() < deadline:
+                time.sleep(.01)
+            assert real(process), 'the fake child did not exit'
+        return real(process)
+    monkeypatch.setattr(module, 'child_exited', child_exited)
+    return w, released
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+@pytest.mark.parametrize('mode', ['whole', 'whole-held', 'split', 'split-held'])
+def test_a_close_reply_written_just_before_the_exit_is_read(tmp_path, name, mode, monkeypatch):
+    """The child wrote its whole close reply and exited after the read wait came
+    back empty and before the exit check. Everything it wrote is in the pipe, so
+    the reply is read and the close succeeds, also while a grandchild holds the
+    pipe open, and also when the first piece of the reply came before the read wait
+    and only the rest after it; before lab-cug's fix this was "native incomplete reply
+    at exit"."""
+    w, released = close_race_worker(name, tmp_path, mode, monkeypatch)
+    try:
+        assert w.close() == {}
+        assert released, 'the exit check after an empty read wait was never reached'
+        assert w.process.returncode == 0 and w.stop_reason is None
+    finally:
+        w.abort()
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+@pytest.mark.parametrize('mode', ['part', 'part-held'])
+def test_a_reply_cut_short_at_exit_still_fails_and_never_waits_for_the_pipe(tmp_path, name, mode, monkeypatch):
+    """A child that exits after writing only part of its reply fails as before,
+    at once, even when a grandchild holds the pipe open and no end of file comes."""
+    w, released = close_race_worker(name, tmp_path, mode, monkeypatch)
+    try:
+        with pytest.raises(RuntimeError, match='native incomplete reply at exit'):
+            w.close()
+        assert released and time.monotonic() - released[0] < 3
+        assert w.closed and w.stop_reason == 'RuntimeError'
+    finally:
+        w.abort()
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_reading_after_the_exit_ends_while_a_grandchild_floods_the_pipe(tmp_path, name, monkeypatch):
+    """The reads without waiting after the exit go on only while each pass brings
+    more output; a grandchild that writes without end still meets the reply-size
+    bound, so the close fails soon instead of reading for ever."""
+    w, released = close_race_worker(name, tmp_path, 'flood', monkeypatch)
+    try:
+        with pytest.raises((RuntimeError, ValueError), match='native (incomplete reply at exit|reply bound)'):
+            w.close()
+        assert released and time.monotonic() - released[0] < 5
+        assert w.closed
+    finally:
+        w.abort()

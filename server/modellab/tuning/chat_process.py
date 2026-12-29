@@ -489,6 +489,7 @@ class NativeWorker:
                 with self._io_lock:
                     self._raise_failure()
                     self.process.stdin.write(frame)
+                exited=False
                 while True:
                     self._raise_failure()
                     self.check_stop()
@@ -501,11 +502,12 @@ class NativeWorker:
                             streams={s.fileno():s for s in (self.process.stdout,self.process.stderr)}
                             poller=select.poll()
                             for fd in streams:poller.register(fd,select.POLLIN)
-                            for fd,_ in poller.poll(125):
+                            read=0
+                            for fd,_ in poller.poll(0 if exited else 125):
                                 stream=streams[fd]
                                 block=os.read(fd,65536)
                                 if stream is self.process.stdout:
-                                    self.buffer+=block
+                                    self.buffer+=block;read+=len(block)
                                     if len(self.buffer)>MAX_FRAME:raise ValueError('native reply bound')
                                 else:
                                     # Keep the first 64 KiB of error output and count the rest:
@@ -528,8 +530,14 @@ class NativeWorker:
                                 self.checkpoint_observations.append({'step':reply['manifest']['step'],
                                     'checkpoint_revision':reply['sha256'],'resources':reply['resources']})
                             return reply
-                    with self._lifecycle_lock:exited=child_exited(self.process)
-                    if exited and b'\n' not in self.buffer:raise RuntimeError('native incomplete reply at exit')
+                    # Once the child has exited, all it wrote is in the pipe, but it can have
+                    # written its reply after the read wait came back empty (lab-cug), and a
+                    # descendant can hold the pipe open, so no end of file need come: read
+                    # without waiting until a pass brings nothing more, and only then judge.
+                    if exited:
+                        if not read and b'\n' not in self.buffer:raise RuntimeError('native incomplete reply at exit')
+                    else:
+                        with self._lifecycle_lock:exited=child_exited(self.process)
             except BaseException as error:
                 self._record_failure(error,after_close=True)
                 self._finish(force=True)

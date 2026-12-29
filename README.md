@@ -303,9 +303,10 @@ and later saved states. [Guide and executable Terminal exercise](docs/fine-tune-
 The separate **Fine-tune a chat model** lesson follows fixed authored Qwen examples
 through answer targets, saved adapter updates and held-back replies.
 [Read its measurement boundaries](docs/chat-model-fine-tuning.md).
-Local GPT-2 fine-tuning is built and accepted but stays off until the owner activates
-it; your own Qwen chat examples train, compare and export only in a practice lab the
-owner switches on ([roadmap](#roadmap)).
+Local GPT-2 fine-tuning is built and stays off until the owner activates it: earlier
+versions of its code passed acceptance runs, the current one has not yet. Your own Qwen
+chat examples train, compare and export only in a practice lab the owner switches on
+([roadmap](#roadmap)).
 
 1. Open **Datasets → New dataset**. Name it, choose the built-in sample and
    make the dataset. Wait for **Ready**, then read its training and validation
@@ -1344,8 +1345,10 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    The 5-second exit wait of 26 December made the identity `95ea89d3…`; its
    run (`reacceptance-2026-12-26-exit-grace.md`) passed without the older-copy stage
    and has not yet been independently reviewed. The same evening the lab's shutdown
-   wait for a GPT-2 job went from 3 to 15 seconds, which made the current identity
-   `1a91366a…`; no acceptance run has passed for it yet.
+   wait for a GPT-2 job went from 3 to 15 seconds, which made the identity
+   `1a91366a…`; no acceptance run passed for it. On 29 December the supervisor's
+   reading of a close reply written just before its child exits (lab-cug) made the
+   current identity `a618ab06…`; no acceptance run has passed for it yet.
    Local GPT-2 fine-tuning stays off until the owner activates it.
    GPT-2 copies made by the older code can no longer be opened and
    can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**
