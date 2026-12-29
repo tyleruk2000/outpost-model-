@@ -348,11 +348,25 @@ function Compare({ report, deployed, secrets, rules, standIn }: {
     enabled: Boolean(deployed) && prompt.trim() !== "",
   });
   const canThere = Boolean(deployed) && ACCOUNT.test(secrets.account) && secrets.hasToken && prompt.trim() !== "";
+  // Run here and Run on Workers AI are disabled while they run, which would leave focus on a disabled
+  // button: it moves to what came back, a box drawn on every render, so a result or a poll landing
+  // later does not take it away (lab-rok). Set after the render that follows the press, not before.
+  const outcome = useRef<HTMLDivElement>(null);
+  const [moveFocus, setMoveFocus] = useState(0);
+  useEffect(() => {
+    if (moveFocus) outcome.current?.focus();
+  }, [moveFocus]);
   return <div className="run-elsewhere__source">
     <h3>Compare here and there</h3>
     <p>
       The same prompt, as the same text, given to both sides; the lab writes the template itself and asks Cloudflare to add
       none (<code>raw: true</code>). At most {formatCount(32)} new tokens each way, seed 42, three runs each way.
+    </p>
+    <p className="run-elsewhere__band">
+      Run here does not load Mistral 7B, even when its files are downloaded: it runs the adapter on a tiny model with Mistral’s layout and
+      random weights, sized from the adapter, and refuses an adapter for a model more than {formatCount(512)} wide or deeper than 8 layers. So an
+      adapter trained for the real Mistral 7B cannot be compared here; a comparison shows the steps and what each side reports, not how well
+      the adapter works.
     </p>
     <Explained id="remoteRun.compare.prompt">
       {control => <label className="field" htmlFor={id}><span className="field__label">Prompt</span>
@@ -362,11 +376,11 @@ function Compare({ report, deployed, secrets, rules, standIn }: {
     <div className="run-elsewhere__buttons">
       <Explained action="remoteRun.compare.here">
         {control => <button type="button" className="button" {...control} disabled={here.isPending || prompt.trim() === ""}
-          onClick={() => here.mutate()}>Run here</button>}
+          onClick={() => { here.mutate(); setMoveFocus(n => n + 1); }}>Run here</button>}
       </Explained>
       <Explained action="remoteRun.compare.there">
         {control => <button type="button" className="button" {...control} disabled={!canThere || there.isPending}
-          onClick={() => there.mutate()}>Run on Workers AI</button>}
+          onClick={() => { there.mutate(); setMoveFocus(n => n + 1); }}>Run on Workers AI</button>}
       </Explained>
     </div>
     {!deployed ? <p className="section__note">Run on Workers AI needs this export deployed first.</p>
@@ -377,11 +391,13 @@ function Compare({ report, deployed, secrets, rules, standIn }: {
       {plan.isError ? <ErrorState error={plan.error} retry={() => void plan.refetch()} /> : null}
       {plan.data ? <PlanList plan={plan.data} rules={rules} label="What Run on Workers AI sends" /> : null}
     </details> : null}
-    {here.isPending ? <Loading label="Running here on the tiny model" /> : null}
-    {here.isError ? <ErrorState error={here.error} /> : null}
-    {there.isPending ? <Loading label="Running on Workers AI" /> : null}
-    {there.isError ? <Failure error={there.error} /> : null}
-    <Comparison here={results.here} there={results.there} rules={rules} standIn={standIn} />
+    <div ref={outcome} tabIndex={-1} role="group" aria-label="What came back from Run here and Run on Workers AI" className="run-elsewhere__outcome">
+      {here.isPending ? <Loading label="Running here on the tiny model" /> : null}
+      {here.isError ? <ErrorState error={here.error} /> : null}
+      {there.isPending ? <Loading label="Running on Workers AI" /> : null}
+      {there.isError ? <Failure error={there.error} /> : null}
+      <Comparison here={results.here} there={results.there} rules={rules} standIn={standIn} />
+    </div>
   </div>;
 }
 

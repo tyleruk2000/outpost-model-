@@ -1,8 +1,10 @@
 /* Train → Run elsewhere. Colour and type tokens only; every outcome is in words as well. */
 
-.run-elsewhere, .run-elsewhere__section, .run-elsewhere__path, .run-elsewhere__checks, .run-elsewhere__source {
+.run-elsewhere, .run-elsewhere__section, .run-elsewhere__path, .run-elsewhere__checks, .run-elsewhere__source, .run-elsewhere__outcome {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0;
 }
+/* What came back from a comparison: focus moves here after Run here or Run on Workers AI (lab-rok). */
+.run-elsewhere__outcome:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-width); }
 .run-elsewhere__section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
 .run-elsewhere__section:first-child { border-block-start: 0; padding-block-start: 0; }
 .run-elsewhere :is(h2, h3, h4, p, ul, blockquote) { margin: 0; }

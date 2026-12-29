@@ -102,6 +102,8 @@ test("shows the plan, deploys by keyboard after asking, compares, deletes, and s
     await typeToken(page);
     await part.getByRole("button", { name: "Run on Workers AI", exact: true }).press("Enter");
     await expect(table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Reply", exact: true }) })).toContainText("A reply from the lab's stand-in for Cloudflare");
+    // The button is disabled while it runs, so focus moved to what came back and stayed there (lab-rok).
+    await expect(part.getByRole("group", { name: "What came back from Run here and Run on Workers AI" })).toBeFocused();
 
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("button", { name: theme, exact: true }).press("Enter");
