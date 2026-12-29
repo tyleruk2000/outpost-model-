@@ -75,9 +75,10 @@ character count (`split_texts` in `server/modellab/datasets/store.py`). The cut
 does not look for a word, so a held-back part, and the first passage cut from it,
 can begin in the middle of a word, as in a passage that opens "rs walk the last
 stretch". Moving the cut would change every dataset's fingerprint,
-so the lab leaves it where it falls and says so beside the held-back record. A Hub
-split kept a row a document is held back in whole rows, so this does not apply to
-it.
+so the lab leaves it where it falls and says so beside the held-back record. A
+dataset that keeps each row of a Hub split as a document holds back whole rows, so
+this does not apply to it, and the note is not shown for a record whose source is a
+Hub split imported from an export, whose held-back documents can be whole rows.
 
 A **chunk** is a span of a record small enough to find and supply by itself.
 The default limit is 600 code points with 80 shared between neighbouring

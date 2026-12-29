@@ -2,11 +2,14 @@
 
 Readings of a model, such as how different two runs are at one place or what a probe can
 read there, line up with an answer. They do not show that the answer depends on that place.
-**Activation patching** is an intervention: run the model on two prompts that differ in one
-fact, then run the second prompt again with one vector copied in from the first run, at one
-place, and measure how much of the first answer comes back. This guide follows what
-**Swap one activation** (`/intervene`, under Look closer) does, and what the lab's own runs
-showed.
+**Activation patching** is an intervention. In the form this lab uses: run the model on two
+prompts that differ in one fact, then run the second prompt again with one vector copied in
+from the first run, at one place, and measure how much of the first answer comes back. The
+method grew out of causal mediation analysis (Vig and others, 2020); it is also called causal
+tracing (Meng and others, 2022) and, in work on causal abstraction, an interchange
+intervention (Geiger and others, 2021). The outside work is listed at the end, with the date it was read. This guide
+follows what **Swap one activation** (`/intervene`, under Look closer) does, and what the
+lab's own runs showed.
 
 ## What the lab's own runs showed
 
@@ -54,7 +57,10 @@ straight cut through the vectors, not that the model uses it there.
 
 A **clean prompt** gives the answer being studied; a **corrupted prompt** differs from it
 in one fact and gives another answer. Both must have the same number of tokens, because a
-patch copies a vector from one position to the same position of the other run.
+patch copies a vector from one position to the same position of the other run. Not every
+study writes a second prompt: some corrupt the first by adding noise to some of its token
+embeddings (Meng and others, 2022), and one comparison found that the choice of corruption,
+and of score, can change where an effect is found (Zhang and Nanda, 2023).
 
 ```mermaid
 flowchart LR
@@ -80,6 +86,8 @@ For a patched run, the **restored share** is
 (margin(patched) − margin(corrupted)) ÷ (margin(clean) − margin(corrupted))
 ```
 
+The margin is the score that Wang and others (2022) used on GPT-2 small, and the one
+Heimersheim and Nanda (2024) say they trust most.
 0 means the patch changed nothing; 1 means the clean answer's margin came back in full.
 Above 1, the patched run's margin is larger than the clean run's; below 0, it is further
 from the clean answer than the corrupted run's. The page prints three decimals and marks a
@@ -104,15 +112,23 @@ under 0.05 when copied. Copying clean into corrupted shows whether one vector is
 bring the answer back, not whether anything reads it, so for at most two such sites the lab
 also copies the corrupted vector into the clean run. Only when both directions move the
 margin by less than 0.05 of the gap does the page say the answer does not depend on that
-vector, for this pair.
+vector, for this pair. Heimersheim and Nanda (2024) call the first direction denoising and the
+second noising: denoising shows whether a vector is enough to bring the answer back, noising
+whether it is needed to keep it. One vector at a time, denoising misses parts that only work
+together and noising misses parts that back each other up, so each direction can miss a part
+the other finds; and both say something about the prompts used, nothing outside them.
 
 On a run trained on the lab's copying task, for a pair of the written pairs' shape, a third
 map is a **linear probe** at every site: a small classifier trained on 1,500 other written
 pairs to name the changed letter, scored on 400 more, beside the same probe trained on
 shuffled labels (the control). A probe that names the letter at a site shows the letter is
-linearly readable there. It does not show that the model uses it there; copying the vector
-is what tests that. At the changed position itself the letter's own embedding is still in
-the residual stream, carried by the residual connection, so a probe reads it there in any
+linearly readable there. It does not show that the model uses it there (Belinkov, 2021);
+copying the vector is what tests that. Hewitt and Liang (2019) proposed a control for a
+narrower question, whether a probe's accuracy comes from the vectors or from what the probe
+itself can memorise: a control task that gives each word type a fixed random label. The lab's
+control is a different one, the same probe trained on its own pairs with their labels
+shuffled. At the changed position itself the letter's own embedding is still in the residual
+stream, carried by the residual connection, so a probe reads it there in any
 model with residual connections, trained or not.
 
 ## Switching off is a different question
@@ -121,7 +137,11 @@ For each head the page also shows the clean run's margin with that head switched
 lab's own ablation, zero and mean, as Explore's **Switch parts off** does. Ablation asks
 whether a part is needed at all; patching asks whether it carries what differs between the
 two prompts. A head can be needed and carry none of the difference. The mean is over the
-prompt's own positions, so a mean ablation can use later positions' outputs.
+prompt's own positions, so a mean ablation can use later positions' outputs. Wang and others
+(2022) used a mean in place of zeros, taken over a set of other prompts, and call zero an
+arbitrary value; Heimersheim and Nanda (2024) call a dataset's mean slightly more principled
+than zeros, since zero has no special meaning. The lab's mean over one prompt's own positions
+is not that.
 
 ## The copying task
 
@@ -162,6 +182,19 @@ answer; it is here because it is what the search offered.
 The search offers only its largest gap, which here was always a change of the last token. So the lab also checked every one-letter change of each clean prompt (a lower-case letter for another) at least 3 positions before its last: 101 of 1,325 passed every check (15 of 250 for “the kettle full”, 44 of 550 for “You write the important number” and 42 of 525 for “Being ready is not the same as”).
 
 Mapped, the passing change with the largest gap, “the kettle full” against “the kettle qull” (position 11, margin gap 6.422): copying the residual stream restored 0.5 or more only at these sites: after embeddings, position 11 (1.000); after block 0, position 14 (0.904); after block 1, position 14 (0.938); after block 2, position 14 (1.010); after block 3, position 14 (1.000). So, for this one pair, inside block 0 the one position where copying restores 0.5 or more moved from 11 to 14. That is one pair on one run, chosen by its checks and not by its map; it is not a description of how the model reads prose.
+
+## Where the method comes from
+
+Where a sentence of this guide rests on outside work rather than on the lab's own runs, this is the work: each page was opened and the part named read on 29 December 2026. What each says is put in plain words, with at most a short phrase quoted; its results are its own, on its own models and tasks, not this lab's. The lab never opens these addresses itself.
+
+- Vig, Gehrmann, Belinkov and others, [Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias](https://arxiv.org/abs/2004.12265), 2020, arXiv 2004.12265 (expanded version); abstract, read 29 December 2026. Proposes causal mediation analysis to find which parts of a pretrained language model cause a behaviour (gender bias), looking at single neurons and attention heads, and splits the effect into a direct one and one that passes through those parts. Cited here for what activation patching is, and where the method comes from.
+- Geiger, Lu, Icard and Potts, [Causal Abstractions of Neural Networks](https://arxiv.org/abs/2106.02997), 2021, NeurIPS 2021 (arXiv 2106.02997); abstract, read 29 December 2026. Uses “interchange interventions” to test whether a network's internal vectors play the causal part of the variables in a model of the task. Cited here for what activation patching is, and where the method comes from.
+- Meng, Bau, Andonian and Belinkov, [Locating and Editing Factual Associations in GPT](https://arxiv.org/abs/2202.05262), 2022, NeurIPS 2022 (arXiv 2202.05262); section 2.1, read 29 December 2026. Calls its method causal tracing and credits causal mediation analysis (Pearl; Vig and others). It makes three runs: a clean run of a factual prompt, a corrupted run with noise added to the subject's token embeddings, and the corrupted run again with one hidden state, at one token and one layer, set back to its clean value. It measures the correct answer's probability, mainly on GPT-2 XL. The corruption is noise, not a second prompt as on this page. Cited here for what activation patching is, and where the method comes from; a clean run, a corrupted run and a run of the corrupted prompt with one vector restored, on prompts of the same length.
+- Zhang and Nanda, [Towards Best Practices of Activation Patching in Language Models: Metrics and Methods](https://arxiv.org/abs/2309.16042), 2023, ICLR 2024 (arXiv 2309.16042); abstract, sections 1, 2.1 and 6, read 29 December 2026. Compares two ways of corrupting: noise added to the key tokens' embeddings, and replacing those tokens with similar ones of the same sequence length. It finds that the choice of corruption and of score can give different answers about where something happens, recommends replacing tokens where possible because noise puts the model off distribution, advises against probability as the score, and finds the logit difference convincing for locating. Cited here for a clean run, a corrupted run and a run of the corrupted prompt with one vector restored, on prompts of the same length; the margin (logit difference) as the score.
+- Heimersheim and Nanda, [How to use and interpret activation patching](https://arxiv.org/abs/2404.15255), 2024, arXiv 2404.15255; sections 2.3 to 2.5, 3.2, 4 and 5, read 29 December 2026. Calls a clean-into-corrupted patch denoising and a corrupted-into-clean patch noising: denoising shows whether the patched activations were sufficient to restore the behaviour, noising whether they were necessary to keep it. Patched one at a time, denoising misses parts that only work together and noising misses parts that back each other up. Patching is “always based on prompt distributions” and says nothing outside them. The authors trust the logit difference most. Replacing activations with a dataset mean is “slightly more principled than zero ablating”, since zero has no special meaning, and patching tends to take the model less far from what it saw in training than ablation does. Cited here for what one patch in each direction shows, and that it shows it for these prompts only; the margin (logit difference) as the score; switching parts off, and a mean in place of zeros.
+- Wang, Variengien, Conmy, Shlegeris and Steinhardt, [Interpretability in the Wild: a Circuit for Indirect Object Identification in GPT-2 small](https://arxiv.org/abs/2211.00593), 2022, arXiv 2211.00593; sections 2 and 2.1, and its closing discussion, read 29 December 2026. Scores GPT-2 small by the logit difference between two names. To switch a part off it uses its mean over a reference set of prompts with the names replaced, not zeros, which it calls “an arbitrary value”: later parts may rely on a part's average output, and zeros gave noisy results. It leaves scaling the approach to larger models as a future challenge. Cited here for the margin (logit difference) as the score; switching parts off, and a mean in place of zeros.
+- Hewitt and Liang, [Designing and Interpreting Probes with Control Tasks](https://arxiv.org/abs/1909.03368), 2019, EMNLP 2019 (arXiv 1909.03368); abstract, sections 1 and 2.3, read 29 December 2026. Asks whether a probe's high accuracy shows what the representation holds or that the probe has learnt the task itself. Its control task gives each word type a fixed random label; selectivity is the probe's accuracy on the real task minus its accuracy on the control. The lab's control is not that task: it shuffles the labels of its own training pairs. Cited here for a probe shows a fact can be read, not that the model uses it; its control.
+- Belinkov, [Probing Classifiers: Promises, Shortcomings, and Advances](https://arxiv.org/abs/2102.12452), 2021, accepted to Computational Linguistics (arXiv 2102.12452); sections 4.1, 4.3 and 5, read 29 December 2026. A probe can show that a property lines up with a model's representations, not whether the model relies on it; interventions that change the representations are proposed to test use, and the studies that tried them reached different conclusions about whether probes find what the model uses. Cited here for a probe shows a fact can be read, not that the model uses it; its control.
 
 ## See it
 

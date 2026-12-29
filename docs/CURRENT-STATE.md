@@ -62,7 +62,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   table built from a saved count model's text, beside that count model), and **Swap one
   activation** (activation patching on a saved GPT: two prompts, one vector copied from one
   run into the other at every place, beside how different the runs are, a linear probe on
-  the lab's copying task and switching heads off; [activation patching](concepts/activation-patching.md)).
+  the lab's copying task and switching heads off, with the outside work it cites, read on
+  29 December 2026; [activation patching](concepts/activation-patching.md)).
 - **The model tree.** From a finished fine-tune, the **Model tree** screen makes an adapter
   (LoRA, written by hand), merges it into the base, averages two fine-tunes and stores
   8-bit and 4-bit copies, saves each as a safetensors file and measures each on the same
