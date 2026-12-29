@@ -7,16 +7,22 @@ with `needs_mps`'s reason elsewhere (GitHub's Linux runner).
 """
 
 import math
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 import torch
+from torch.utils._python_dispatch import TorchDispatchMode
 
+from conftest import TINY_RUN_CONFIG
 from prerequisites import needs_mps
 
 from modellab.errors import LabError
+from modellab.training import timing, weight_updates
+from modellab.training.loop import clip_gradients, compute_gradients, prepare_gpt_state, training_step
 from modellab.training.weight_updates import (
     MPS_GROUP_VALUES,
+    WeightUpdateMeasurement,
     MPS_HEAP_BYTES,
     MPS_RELATIVE_BOUND,
     MPS_SEGMENT_VALUES,
@@ -219,3 +225,230 @@ def test_the_allocator_constants_the_allowance_relies_on():
     # Each segment is a "large" allocation below kMinLargeAlloc; the partials at the cap a "small" one.
     assert 2**20 < MPS_SEGMENT_VALUES * 4 < 10 * 2**20
     assert 4 * (UPDATE_BUFFER_LIMIT // (4 * MPS_GROUP_VALUES)) <= 2**20
+
+
+# The measurement class on a real model's optimiser.
+
+def test_construction_on_an_unsupported_device_is_refused():
+    optimiser = torch.optim.AdamW([torch.nn.Parameter(torch.ones(3))])
+    for device in ("cuda", "cuda:0", "xpu"):
+        with pytest.raises(LabError) as raised:
+            WeightUpdateMeasurement(optimiser, device)
+        assert raised.value.code == "weight_update_device"
+    # Parameters on another device than the run's are a layout the measurement refuses.
+    with pytest.raises(LabError) as raised:
+        WeightUpdateMeasurement(optimiser, "mps")
+    assert raised.value.code == "weight_update_layout"
+
+
+def test_the_cpu_measurement_times_its_two_halves_inside_its_own_phase():
+    parameter = torch.nn.Parameter(torch.tensor([1.0, -2.0]))
+    optimiser = torch.optim.AdamW([parameter], lr=0.1)
+    entered = []
+
+    @contextmanager
+    def measure(phase):
+        entered.append(phase)
+        yield
+
+    measurement = WeightUpdateMeasurement(optimiser, "cpu", measure=measure)
+    parameter.grad = torch.tensor([0.5, 0.5])
+    measurement.before_update()
+    optimiser.step()
+    measurement.after_update()
+    assert entered == ["weight_measurement", "weight_measurement"]
+    assert measurement.device == "cpu"
+    assert measurement.copy_seconds > 0 and measurement.compare_seconds > 0
+    assert measurement.seconds == measurement.copy_seconds + measurement.compare_seconds
+    assert measurement.norm > 0
+
+
+def tiny_mps_state():
+    config = {**TINY_RUN_CONFIG, "device": "mps", "n_layer": 1, "n_embd": 32, "block_size": 16, "batch_size": 4,
+              "tie_weights": True}
+    state = prepare_gpt_state(config, 64, "mps")
+    batch = torch.randint(0, 64, (4, 17), generator=torch.Generator().manual_seed(1))
+    return state, batch[:, :-1].to("mps"), batch[:, 1:].to("mps")
+
+
+def _gradients(state, inputs, targets):
+    compute_gradients(state.model, state.optimiser, inputs, targets)
+    clip_gradients(state.model, 1.0)
+
+
+@needs_mps
+def test_mps_zero_learning_rate_and_dormant_parameters_give_zero():
+    live = torch.nn.Parameter(torch.tensor([1.0, -2.0], device="mps"))
+    dormant = torch.nn.Parameter(torch.tensor([3.0], device="mps"))
+    optimiser = torch.optim.AdamW([live, dormant], lr=0.0, weight_decay=0.1)
+    measurement = WeightUpdateMeasurement(optimiser, "mps")
+    live.grad = torch.tensor([0.125, -0.25], device="mps")
+    measurement.before_update()
+    optimiser.step()
+    measurement.after_update()
+    assert measurement.norm == 0 and measurement.device == "mps"
+    # A real model at learning rate 0: every update is exactly zero, twice running.
+    state, inputs, targets = tiny_mps_state()
+    for group in state.optimiser.param_groups:
+        group["lr"] = 0.0
+    measurement = WeightUpdateMeasurement(state.optimiser, "mps")
+    for _ in range(2):
+        _gradients(state, inputs, targets)
+        measurement.before_update()
+        state.optimiser.step()
+        measurement.after_update()
+        assert measurement.norm == 0
+
+
+@needs_mps
+def test_mps_non_finite_is_unavailable():
+    parameter = torch.nn.Parameter(torch.zeros(3000, device="mps"))
+    optimiser = torch.optim.AdamW([parameter])
+    measurement = WeightUpdateMeasurement(optimiser, "mps")
+    for bad in (float("inf"), float("nan"), 1e20):
+        measurement.before_update()
+        with torch.no_grad():
+            parameter[2500] = bad
+        measurement.after_update()
+        assert measurement.norm is None
+        with torch.no_grad():
+            parameter.zero_()
+
+
+def _state_tensors(state):
+    tensors = {}
+    for index, parameter in enumerate(state.model.parameters()):
+        tensors[f"parameter {index}"] = parameter
+        if parameter.grad is not None:
+            tensors[f"grad {index}"] = parameter.grad
+        for key, value in state.optimiser.state.get(parameter, {}).items():
+            if isinstance(value, torch.Tensor):
+                tensors[f"{key} {index}"] = value
+    return tensors
+
+
+def _snapshot(state):
+    tensors = _state_tensors(state)
+    return ({name: tensor.detach().cpu().clone() for name, tensor in tensors.items()},
+            {name: (tensor._version, tensor.data_ptr()) for name, tensor in tensors.items()},
+            torch.get_rng_state(), torch.mps.get_rng_state(), state.generator.get_state())
+
+
+def _assert_same(first, second):
+    values, identities, cpu_rng, mps_rng, generator = first
+    assert values.keys() == second[0].keys()
+    assert all(torch.equal(values[name], second[0][name]) for name in values), "a training value changed"
+    assert identities == second[1], "a training tensor was written in place or replaced"
+    assert torch.equal(cpu_rng, second[2]) and torch.equal(mps_rng, second[3]) and torch.equal(generator, second[4])
+
+
+@needs_mps
+def test_mps_measurement_changes_no_training_state():
+    state, inputs, targets = tiny_mps_state()
+    measurement = WeightUpdateMeasurement(state.optimiser, "mps")
+    for _ in range(2):  # the second update has AdamW moments and step counts to check
+        _gradients(state, inputs, targets)
+        start = _snapshot(state)
+        measurement.before_update()
+        _assert_same(start, _snapshot(state))
+        state.optimiser.step()
+        stepped = _snapshot(state)
+        measurement.after_update()
+        _assert_same(stepped, _snapshot(state))
+        assert measurement.norm > 0
+    assert any(name.startswith("step ") for name in stepped[0])
+
+
+class _CrossDeviceLog(TorchDispatchMode):
+    """Every operation whose tensors are on more than one device, and every read of one
+    value from a tensor that is not on the CPU (`.item()`, `float()`), which the
+    two-device rule does not see."""
+
+    def __init__(self):
+        super().__init__()
+        self.moves = []
+        self.reads = []
+
+    def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+        kwargs = kwargs or {}
+        result = func(*args, **kwargs)
+        tensors = []
+
+        def walk(item):
+            if isinstance(item, torch.Tensor):
+                tensors.append(item)
+            elif isinstance(item, (list, tuple)):
+                for inner in item:
+                    walk(inner)
+
+        walk(args)
+        walk(list(kwargs.values()))
+        if func is torch.ops.aten._local_scalar_dense.default and any(t.device.type != "cpu" for t in tensors):
+            self.reads.append(str(func))
+        walk(result)
+        if len({t.device.type for t in tensors}) > 1:
+            moved = [t for t in tensors if t.device.type == "cpu"]
+            self.moves.append((str(func), sum(t.numel() * t.element_size() for t in moved)))
+        return result
+
+
+@needs_mps
+def test_mps_measurement_moves_only_the_partials():
+    state, inputs, targets = tiny_mps_state()
+    measurement = WeightUpdateMeasurement(state.optimiser, "mps")
+    values = sum(p.numel() for p in {id(p): p for g in state.optimiser.param_groups for p in g["params"]}.values())
+    groups = -(-values // MPS_GROUP_VALUES)
+    _gradients(state, inputs, targets)
+    with _CrossDeviceLog() as before:
+        measurement.before_update()
+    state.optimiser.step()
+    with _CrossDeviceLog() as after:
+        measurement.after_update()
+    assert before.moves == [] and before.reads == []
+    assert after.moves == [("aten._to_copy.default", 4 * groups)]
+    assert after.reads == []
+
+
+@needs_mps
+def test_mps_budget_is_checked_before_allocating(monkeypatch):
+    parameter = torch.nn.Parameter(torch.zeros(5000, device="mps"))
+    optimiser = torch.optim.AdamW([parameter])
+    monkeypatch.setattr(weight_updates, "UPDATE_BUFFER_LIMIT", 4096)
+
+    def must_not_allocate(*args, **kwargs):
+        pytest.fail("The measurement allocated before its budget was checked.")
+
+    monkeypatch.setattr(torch, "zeros", must_not_allocate)
+    monkeypatch.setattr(torch, "empty", must_not_allocate)
+    with pytest.raises(LabError) as raised:
+        WeightUpdateMeasurement(optimiser, "mps")
+    assert raised.value.code == "weight_update_budget"
+
+
+@needs_mps
+def test_mps_allocation_failure_is_weight_update_memory(monkeypatch):
+    parameter = torch.nn.Parameter(torch.zeros(5000, device="mps"))
+    optimiser = torch.optim.AdamW([parameter])
+
+    def out_of_memory(*args, **kwargs):
+        raise RuntimeError("MPS backend out of memory")
+
+    monkeypatch.setattr(torch, "zeros", out_of_memory)
+    with pytest.raises(LabError) as raised:
+        WeightUpdateMeasurement(optimiser, "mps")
+    assert raised.value.code == "weight_update_memory"
+
+
+@needs_mps
+def test_mps_off_path_waits_nowhere(monkeypatch):
+    waits = []
+    real_wait = torch.mps.synchronize
+    monkeypatch.setattr(torch.mps, "synchronize", lambda: (waits.append("torch"), real_wait()))
+    monkeypatch.setattr(timing, "synchronise", lambda device: waits.append(device))
+    state, inputs, targets = tiny_mps_state()
+    training_step(state.model, state.optimiser, inputs, targets, 1e-3, 1.0)
+    assert waits == []
+    # With the measurement on, its four waits are the only ones, all inside it.
+    measurement = WeightUpdateMeasurement(state.optimiser, "mps")
+    training_step(state.model, state.optimiser, inputs, targets, 1e-3, 1.0, weight_measurement=measurement)
+    assert waits == ["mps"] * 3

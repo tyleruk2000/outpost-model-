@@ -7,6 +7,8 @@ import torch
 
 from modellab.errors import LabError
 from modellab.kinds.memory import FLOAT32_BYTES
+from modellab.training import timing
+from modellab.training.timing import Measure, untimed
 
 UPDATE_BUFFER_LIMIT = 64 * 1024 * 1024
 SCRATCH_VALUES = 8192
@@ -95,15 +97,20 @@ def weight_update_bytes(parameters: int, device: str) -> dict[str, int]:
             "allocator_allowance_bytes": segments * MPS_HEAP_BYTES + MPS_SMALL_HEAP_BYTES}
 
 
-def weight_update_budget(parameters: int, device: str) -> dict[str, int]:
-    """Return the measurement's added bytes, or refuse an unsupported measurement: a
-    device other than the CPU and MPS, or more than 64 MiB of arrays on the device."""
+def _check_device(device: str) -> None:
+    """Refuse a device the measurement has not been checked on. There is no CUDA path."""
     if device not in ("cpu", "mps"):
         message = "Measuring weight updates has been checked on the CPU and on Apple's graphics processor (MPS) only."
         if device.startswith("cuda"):
             message += " It has not been checked on an NVIDIA graphics processor (CUDA)."
         raise LabError("weight_update_device", message,
                        "Choose cpu or mps, or switch off Measure weight updates.", status=422)
+
+
+def weight_update_budget(parameters: int, device: str) -> dict[str, int]:
+    """Return the measurement's added bytes, or refuse an unsupported measurement: a
+    device other than the CPU and MPS, or more than 64 MiB of arrays on the device."""
+    _check_device(device)
     budget = weight_update_bytes(parameters, device)
     if budget["before_copy_bytes"] + budget["scratch_bytes"] > UPDATE_BUFFER_LIMIT:
         raise LabError("weight_update_budget", "Measuring this model's weight updates needs more than 64 MiB of extra arrays.",
@@ -112,9 +119,16 @@ def weight_update_budget(parameters: int, device: str) -> dict[str, int]:
 
 
 class WeightUpdateMeasurement:
-    """Reuse one before buffer and one small difference buffer across AdamW updates."""
+    """Reuse one before buffer and one small working buffer across AdamW updates.
 
-    def __init__(self, optimiser: torch.optim.Optimizer, device: str):
+    On the CPU: an FP32 before copy and an FP64 scratch of `SCRATCH_VALUES`, as before.
+    On MPS: the before values in zero-padded segments on the device and one FP32 sum per
+    group of `MPS_GROUP_VALUES`; the only copy to the CPU is those sums. `before_update`
+    and `after_update` each run inside `measure("weight_measurement")`, so with phase
+    timing on their time is kept apart from the optimiser's."""
+
+    def __init__(self, optimiser: torch.optim.Optimizer, device: str, measure: Measure = untimed):
+        _check_device(device)
         seen_parameters = set()
         seen_storage = set()
         arrays = []
@@ -122,7 +136,7 @@ class WeightUpdateMeasurement:
             for parameter in group["params"]:
                 if id(parameter) in seen_parameters:
                     continue
-                if (parameter.device.type != "cpu" or parameter.dtype != torch.float32
+                if (parameter.device.type != device or parameter.dtype != torch.float32
                         or parameter.layout != torch.strided or not parameter.is_contiguous()
                         or parameter.storage_offset() != 0
                         or parameter.untyped_storage().nbytes() != parameter.numel() * FLOAT32_BYTES
@@ -135,28 +149,62 @@ class WeightUpdateMeasurement:
         parameters = sum(array.numel() for array in arrays)
         weight_update_budget(parameters, device)
         try:
-            self._before = torch.empty(parameters, dtype=torch.float32, device="cpu")
-            self._scratch = torch.empty(SCRATCH_VALUES, dtype=torch.float64, device="cpu")
+            if device == "mps":
+                lengths, self._pieces = _plan_pieces([array.numel() for array in arrays])
+                # Zeros: the padding must add nothing to the sum.
+                self._segments = [torch.zeros(n, dtype=torch.float32, device=device) for n in lengths]
+                self._partials = torch.empty(sum(lengths) // MPS_GROUP_VALUES, dtype=torch.float32, device=device)
+            else:
+                self._before = torch.empty(parameters, dtype=torch.float32, device="cpu")
+                self._scratch = torch.empty(SCRATCH_VALUES, dtype=torch.float64, device="cpu")
         except (RuntimeError, MemoryError) as error:
             raise LabError("weight_update_memory", "There was not enough memory for the weight measurement arrays.",
                            "Choose a smaller model or switch off Measure weight updates.", status=422) from error
         self._arrays = arrays
+        self._measure = measure
+        self.device = device
+        self.copy_seconds = 0.0
+        self.compare_seconds = 0.0
         self.seconds = 0.0
         self.norm: float | None = None
 
     def before_update(self) -> None:
         """Remember the actual weights immediately before AdamW changes them."""
-        started = perf_counter()
-        offset = 0
-        for array in self._arrays:
-            end = offset + array.numel()
-            self._before[offset:end].copy_(array)
-            offset = end
-        self.seconds = perf_counter() - started
+        with self._measure("weight_measurement"):
+            if self.device == "mps":
+                # Wait for the clipping's queued work, so it is not timed as the copy's;
+                # then wait for the copy, so its time is not left to the optimiser's.
+                timing.synchronise(self.device)
+                started = perf_counter()
+                for index, start, end, segment, offset in self._pieces:
+                    self._segments[segment][offset:offset + end - start].copy_(self._arrays[index][start:end])
+                timing.synchronise(self.device)
+            else:
+                started = perf_counter()
+                offset = 0
+                for array in self._arrays:
+                    end = offset + array.numel()
+                    self._before[offset:end].copy_(array)
+                    offset = end
+            self.copy_seconds = perf_counter() - started
+        self.compare_seconds = 0.0
+        self.seconds = self.copy_seconds
 
     def after_update(self) -> None:
-        """Read the after-minus-before norm, using one bounded float64 working array."""
-        started = perf_counter()
+        """Read the after-minus-before norm, using bounded working arrays."""
+        with self._measure("weight_measurement"):
+            if self.device == "mps":
+                # Wait for AdamW's queued step, so it is not timed as the comparison's.
+                timing.synchronise(self.device)
+                started = perf_counter()
+                self.norm = _group_norm_fp32(self._arrays, self._segments, self._partials, self._pieces)
+            else:
+                started = perf_counter()
+                self.norm = self._cpu_norm()
+            self.compare_seconds = perf_counter() - started
+        self.seconds = self.copy_seconds + self.compare_seconds
+
+    def _cpu_norm(self) -> float | None:
         offset = 0
         squares = 0.0
         total = self._scratch[-1]
@@ -175,5 +223,4 @@ class WeightUpdateMeasurement:
                 torch.sum(difference, dim=0, out=total)
                 squares += float(total)
             offset += array.numel()
-        self.norm = math.sqrt(squares) if math.isfinite(squares) else None
-        self.seconds += perf_counter() - started
+        return math.sqrt(squares) if math.isfinite(squares) else None
