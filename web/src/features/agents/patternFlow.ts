@@ -27,8 +27,8 @@
 import type { Figure, FlowEdge, FlowNode, FlowRecord } from "../../components/processFlow/types";
 import { LIMITS } from "../../components/processFlow/types";
 import { shortId } from "../../components/recordNames";
-import type { Call, RunRecord, Step } from "./api";
-import { endWord, verdictWord } from "./shared";
+import { type Call, isLeftRunning, isLive, type RunRecord, type Step } from "./api";
+import { endWord, LEFT_RUNNING, verdictWord } from "./shared";
 
 /** Where each box came from in the record, for the screen's detail. */
 export type PatternBox =
@@ -57,8 +57,6 @@ function callNote(call: Call): string | undefined {
   return call.reply?.content?.trim() ? "Wrote text" : "Wrote no text";
 }
 
-export function isLiveRun(record: RunRecord) { return record.state === "running"; }
-
 /** The record's steps as boxes and arrows, unrolled; `boxes` says where each box came from. */
 export interface PatternFlowOptions {
   /** Whether the run's list of steps (`Trajectory`) is under the flow, as in "What happened, step by step"; the run going now has none. */
@@ -66,7 +64,8 @@ export interface PatternFlowOptions {
 }
 
 export function patternFlow(record: RunRecord, { listBelow = true }: PatternFlowOptions = {}): FlowRecord & { boxes: Record<string, PatternBox>; folded: boolean } {
-  const live = isLiveRun(record);
+  const live = isLive(record);
+  const left = isLeftRunning(record);
   const calls = new Map(record.calls.map(c => [c.n, c]));
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
@@ -126,11 +125,12 @@ export function patternFlow(record: RunRecord, { listBelow = true }: PatternFlow
   for (const n of nodes) {
     if (n.fanOut && edges.some(e => e.from === n.id && nodes.find(t => t.id === e.to)?.state !== "done")) delete n.fanOut;
   }
-  // A call still out: sent, no reply and so no step yet.
+  // A call still out: sent, no reply and so no step yet. Left out by a lab that stopped, its outcome is not known.
   for (const call of record.calls) {
-    if (call.state !== "sent" || boxes[`call-${call.n}`] || !live) continue;
+    if (call.state !== "sent" || boxes[`call-${call.n}`] || !(live || left)) continue;
     const id = `call-${call.n}`;
-    nodes.push({ id, label: `Call ${call.n}, ${call.role}`, kind: "model", state: "running", stateNote: callNote(call) });
+    nodes.push({ id, label: `Call ${call.n}, ${call.role}`, kind: "model", ...(live ? { state: "running" as const, stateNote: callNote(call) }
+      : { state: "stopped" as const, stateNote: LEFT_RUNNING.call }) });
     boxes[id] = { kind: "call", call, step: null };
     follow(id, previous.length && previous.every(p => p.startsWith("tool-")) ? "results sent back" : undefined);
   }
@@ -141,6 +141,10 @@ export function patternFlow(record: RunRecord, { listBelow = true }: PatternFlow
       ...(record.ended_detail && !ok ? { stateNote: record.ended_detail } : {}) });
     boxes.end = { kind: "end" };
     follow("end", ok && previous.some(p => p.startsWith("call-")) ? "its reply is the answer" : undefined);
+  } else if (left) {
+    nodes.push({ id: "end", label: LEFT_RUNNING.end, kind: "end", state: "stopped" });
+    boxes.end = { kind: "end" };
+    follow("end");
   }
   if (record.check) {
     const passed = record.check.passed;
@@ -166,7 +170,8 @@ function fold(record: RunRecord, flow: ReturnType<typeof patternFlow>, listBelow
   const refused = tools.filter(t => t.verdict !== "ran").length;
   const timed = record.calls.filter(c => c.wall_ms != null);
   const nodes: FlowNode[] = [
-    { id: "calls", label: "Model calls", kind: "model", state: record.calls.some(c => c.state === "sent") ? "running" : record.calls.some(c => c.state === "failed") ? "failed" : "done",
+    { id: "calls", label: "Model calls", kind: "model", state: record.calls.some(c => c.state === "sent") ? (flow.mode === "live" ? "running" : "stopped")
+      : record.calls.some(c => c.state === "failed") ? "failed" : "done",
       rounds: callsMade, figures: [{ label: "time, the calls’ times added up", value: Math.round(timed.reduce((t, c) => t + c.wall_ms!, 0) * 10) / 10, unit: "ms", basis: "worked_out" }] },
     { id: "tools", label: "Tool requests", kind: "tool", state: refused ? "failed" : "done", rounds: tools.length,
       stateNote: refused ? `${refused} refused or failed` : "All ran" },

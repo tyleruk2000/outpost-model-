@@ -160,15 +160,17 @@ class AgentsLab:
         return found[:limit], len(found)
 
     def record(self, run_id: str) -> dict:
-        """The saved run. A durable run saved as running that this lab is not running was left by
-        a lab process that stopped mid-run (closed or killed): it is marked ``left_running`` (not saved)."""
+        """The saved run. A run of any kind saved as running that this lab is not running was left by
+        a lab process that stopped mid-run (closed or killed): it is marked ``left_running`` (worked
+        out on every read, never saved, so the record's own facts stay as they were written)."""
         record = store.load_record(self.data_dir, run_id)
         if self._left_running(record):
             record["left_running"] = True
         return record
 
     def _left_running(self, record: dict) -> bool:
-        if record.get("pattern") != "durable" or record.get("state") != "running":
+        # Only a batch or a resume of this process saves a run as running, and each names the run in `_active`.
+        if record.get("state") != "running":
             return False
         with self._lock:
             active = self._active

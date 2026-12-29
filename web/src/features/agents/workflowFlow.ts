@@ -28,8 +28,8 @@
  */
 import type { Figure, FlowEdge, FlowNode, FlowRecord, NodeKind, StepState } from "../../components/processFlow/types";
 import { shortId } from "../../components/recordNames";
-import type { RunRecord, Stage, WorkflowId } from "./api";
-import { endWord } from "./shared";
+import { isLive, type RunRecord, type Stage, type WorkflowId } from "./api";
+import { endWord, LEFT_RUNNING } from "./shared";
 
 interface PlanStep { id: string; label: string; kind: NodeKind }
 interface PlanEdge { from: string; to: string; label?: string; back?: true }
@@ -143,9 +143,6 @@ const time = (stage: Stage): Figure[] | undefined => {
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "UTC", hour12: false }) + " UTC";
 
-/** Whether the record is still being run here, so its poll may add steps. */
-export const isLive = (record: RunRecord) => record.state === "running" && !record.left_running;
-
 /** One run of a workflow as a flow: the plan's steps, each set by the stage the record holds for it. */
 export function workflowFlow(record: RunRecord, overviewRoutes: Record<string, { title: string }> = {}): FlowRecord {
   const pattern = record.pattern as WorkflowId;
@@ -173,8 +170,10 @@ export function workflowFlow(record: RunRecord, overviewRoutes: Record<string, {
       if (step.id.startsWith("route-") && route?.chosen && stages.has(`route-${route.chosen}`)) Object.assign(node, { state: "skipped", stateNote: "Not chosen" });
       return node;
     }
-    node.state = stage.state === "running" ? (stage.kind === "approval" && record.state === "waiting" ? "waiting" : "running") : stage.state;
-    node.stateNote = stage.source === "replayed" && stage.state === "done" ? "Replayed from the journal"
+    // A stage still running in a record no one is running now was going when the lab stopped: its outcome is not known.
+    const cut = stage.state === "running" && !live && record.state === "running";
+    node.state = cut ? "stopped" : stage.state === "running" ? (stage.kind === "approval" && record.state === "waiting" ? "waiting" : "running") : stage.state;
+    node.stateNote = cut ? LEFT_RUNNING.step : stage.source === "replayed" && stage.state === "done" ? "Replayed from the journal"
       : stage.source === "refused" ? "Refused: its inputs changed"
         : stage.state === "running" && stage.kind === "approval" && record.state === "waiting" ? "Yours to approve or reject, below"
           // A stage's own words on why it ended as it did (a gate's verdict, the route chosen, the review's, the tally's);

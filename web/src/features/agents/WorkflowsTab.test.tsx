@@ -10,6 +10,7 @@ import type { AgentContext, Overview, RunRecord } from "./api";
 import { compareRuns, parallelTimes } from "./WorkflowsTab";
 import evidence from "./workflowEvidence.json";
 import durableEvidence from "./durableEvidence.json";
+import workflowFixture from "./workflowFixture.json";
 
 const base = "/api/agents";
 const overview = evidence.overview as unknown as Overview;
@@ -222,6 +223,26 @@ it("explains the call budget as it applies to a workflow's named calls", async (
   const field = await screen.findByRole("spinbutton", { name: "Model calls allowed per role" });
   expect(field).toHaveAttribute("data-explain", "agents.workflow.budget");
   expect(document.querySelector('[data-help-for="agents.workflow.budget"]')).toHaveTextContent(/each vote, the generator, the evaluator/);
+});
+
+it("shows a workflow run a stopped lab left running as recorded: the step that was going not known, no Resume, the list not running", async () => {
+  // workflowFixture.json's chain read while call 2 was out, as the server serves it once no lab is running it (lab-59e).
+  const left = { ...(workflowFixture.live[1] as unknown as RunRecord), left_running: true };
+  const runs = [{ id: left.id, group: left.group, repeat: left.repeat, of: left.of, kind: left.kind, pattern: left.pattern, created_at: left.created_at,
+    state: "running", ended: null, settings: left.settings, totals: null, task_id: left.task.id, model: left.model.name, passed: null, left_running: true }];
+  fakeFetch({ [base]: { body: { ...overview, runs, runs_total: 1 } }, [`${base}/runs/${left.id}`]: { body: left } });
+  draw(`/agents/workflows?run=${left.id}`);
+  expect(await screen.findByRole("heading", { level: 4, name: "Left running when the lab stopped" })).toBeVisible();
+  expect(box("Model call. Call 2: write the arithmetic. Stopped. Outcome not known: the lab stopped while it ran.")).toBeInTheDocument();
+  expect(box("Model call. Call 3: write the answer. Not reached.")).toBeInTheDocument();
+  const end = screen.getByRole("heading", { level: 4, name: "Left running when the lab stopped" }).closest("section")!;
+  expect(within(end).getByText(/The lab stopped while this run was going/)).toBeVisible();
+  expect(end).toHaveTextContent("Only a durable steps run can be carried on; run this workflow again instead.");
+  expect(screen.queryByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+  const table = screen.getByRole("table", { name: "Newest first" });
+  const row = within(table).getByRole("button", { name: `Show workflow run ${left.id.slice(0, 8)}` }).closest("tr")!;
+  expect(row).toHaveTextContent("Left running when the lab stopped");
+  expect(row).not.toHaveTextContent("Resume");
 });
 
 // Durable steps: runs made by the server's own code against the tests' scripted fake Ollama (durableEvidence.json).

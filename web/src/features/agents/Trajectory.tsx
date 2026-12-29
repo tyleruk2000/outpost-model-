@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef } from "react";
 import { formatCount } from "../../components/format";
-import type { Call, RunRecord, Step } from "./api";
-import { count, endWord, ms, verdictWord } from "./shared";
+import { type Call, isLeftRunning, type RunRecord, type Step } from "./api";
+import { count, endWord, LEFT_RUNNING, ms, verdictWord } from "./shared";
 
 const json = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value);
 
@@ -46,6 +46,9 @@ function ToolRow({ id, step }: { id: string; step: Extract<Step, { kind: "tool" 
 
 export function Trajectory({ record, selectedCall, onInspect }: { record: RunRecord; selectedCall?: number; onInspect: (n: number) => void }) {
   const calls = new Map(record.calls.map(c => [c.n, c]));
+  // Saved as running by a lab that stopped: a call sent then has no step, so the end says what became of it.
+  const left = isLeftRunning(record);
+  const out = left ? record.calls.filter(c => c.state === "sent") : [];
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [record.id]);
   return <div className="ag-trajectory">
@@ -64,8 +67,10 @@ export function Trajectory({ record, selectedCall, onInspect }: { record: RunRec
         <p className="ag-step__body">The host sent the model a note saying so, and the loop went on.</p></li>;
     })}
       <li id={stepRowId(record.id, "end")} tabIndex={-1} className="ag-step ag-step--end">
-        <div className="ag-step__head"><span className="ag-step__tag">End</span> {record.ended ? endWord[record.ended] : record.state}
+        <div className="ag-step__head"><span className="ag-step__tag">End</span> {left ? LEFT_RUNNING.end : record.ended ? endWord[record.ended] : record.state}
           {record.ended_detail && record.ended !== "answer" ? ` · ${record.ended_detail}` : ""}</div>
+        {left && <p className="note">{LEFT_RUNNING.page} What it saved before then is listed above.
+          {out.map(c => ` Call ${c.n} was sent and its reply was never saved, so its outcome is not known.`).join("")}</p>}
         {record.answer != null && <p className="ag-step__body"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}
         {record.check && (record.check.passed == null ? <p className="ag-verdict ag-verdict--warn">Not checked</p>
           : <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>)}

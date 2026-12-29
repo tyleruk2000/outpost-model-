@@ -30,7 +30,7 @@ import { ExchangeText } from "./McpExchange";
 import { McpRun } from "./McpRun";
 import { McpRunFlow } from "./McpRunFlow";
 import { QUOTED, quotedText } from "./mcpSources";
-import { DeleteRun, endWord, type RunSettings, SettingsFields } from "./shared";
+import { DeleteRun, endWord, LEFT_RUNNING, type RunSettings, SettingsFields } from "./shared";
 import { ToolTranslation } from "./ToolTranslation";
 import "./mcp.css";
 
@@ -379,7 +379,7 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
                 <th scope="row">{o.tasks.find(t => t.id === r.task_id)?.title ?? r.task_id}</th>
                 <td>{o.methods[(s.method ?? r.pattern) as McpMethod]?.title ?? r.pattern}</td>
                 <td>{s.source === "lab" ? "This lab’s records" : "Practice records"}</td><td>{r.model}</td>
-                <td>{r.state === "running" ? "Running" : r.state === "failed" ? "Failed" : r.ended ? endWord[r.ended] : r.state}</td>
+                <td>{r.left_running ? LEFT_RUNNING.end : r.state === "running" ? "Running" : r.state === "failed" ? "Failed" : r.ended ? endWord[r.ended] : r.state}</td>
                 <td>{r.passed == null ? "Not checked" : r.passed ? "Passed" : "Failed"}</td>
                 <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show MCP run ${shortId(r.id, "agentRun")}`}
                   onClick={() => show(r.id)}>Show</button></td></tr>;

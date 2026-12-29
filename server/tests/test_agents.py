@@ -420,6 +420,32 @@ def test_stop_ends_the_batch_between_calls(agents):
     assert record["state"] == "stopped" and len(record["calls"]) <= 2
 
 
+@pytest.mark.parametrize("kind, pattern", [("pattern", "tool_loop"), ("mcp", "tool_loop"), ("workflow", "chain")])
+def test_any_run_saved_as_running_that_this_lab_is_not_running_is_marked_left_running(agents, kind, pattern):
+    """A lab killed mid-run leaves the record saved as running, its last call sent with no reply (lab-59e).
+
+    Any kind of run, not only a durable one: the run and the list say ``left_running`` (worked
+    out when read, never saved), and the record's own facts are as saved."""
+    lab, fake = agents
+    fake.script = plants_script
+    _, [record] = start(lab)
+    path = lab.data_dir / "agents" / "runs" / record["id"] / "record.json"
+    saved = json.loads(path.read_text())
+    saved["calls"][-1].update(state="sent", reply=None, usage=None, wall_ms=None)
+    saved.update(kind=kind, pattern=pattern, state="running", ended=None, ended_detail=None, answer=None, check=None,
+                 totals=None, steps=saved["steps"][:-1])
+    path.write_text(json.dumps(saved))
+    shown = lab.client.get(f"/api/agents/runs/{record['id']}").json()
+    assert shown["left_running"] is True
+    assert {k: v for k, v in shown.items() if k != "left_running"} == saved
+    [listed] = [r for r in lab.client.get("/api/agents").json()["runs"] if r["id"] == record["id"]]
+    assert listed["state"] == "running" and listed["left_running"] is True
+    assert "left_running" not in json.loads(path.read_text())
+    # Only a durable run can be resumed.
+    refused = lab.client.post(f"/api/agents/runs/{record['id']}/resume", json={"journal": True})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "agents_not_resumable"
+
+
 def test_one_batch_at_a_time_and_bad_ids(agents):
     lab, fake = agents
     assert lab.client.get("/api/agents/runs/nothere").status_code == 404
