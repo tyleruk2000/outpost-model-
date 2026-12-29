@@ -431,7 +431,7 @@ def test_hole_punch_is_caught_in_use(lab):
         next(stream)
     assert caught.value.code == "checkpoint_changed" and caught.value.status == 409
     assert caught.value.message == "The saved step changed while the lab was using it."
-    assert caught.value.hint == "Open it again."
+    assert caught.value.hint == "Try again: the lab reads the saved step afresh."
     assert first["token"]["id"] >= 0
     for read in (lambda: _scores(adapter), adapter.embedding_table, lambda: adapter.neuron_readout(0),
                  lambda: adapter.components(PROMPT), lambda: adapter.unembed(torch.zeros(2, adapter.model.config.n_embd)),
@@ -467,7 +467,7 @@ def test_a_streamed_reply_ends_with_the_error_through_the_route(lab, monkeypatch
                                                  "seed": 1, "max_new_tokens": 12, "temperature": 1.0})
     events = [json.loads(line[6:]) for line in replied.text.splitlines() if line.startswith("data: ")]
     assert events[-1] == {"error": {"code": "checkpoint_changed", "message": "The saved step changed while the lab was using it.",
-                                    "hint": "Open it again."}}
+                                    "hint": "Try again: the lab reads the saved step afresh."}}
     tokens = [event for event in events if "token" in event]
     assert [event["token"]["id"] for event in tokens] == sent and len(sent) == 3, "no token chosen after the punch is sent"
 

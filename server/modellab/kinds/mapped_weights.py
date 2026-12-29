@@ -525,7 +525,8 @@ COPY_CHECK = "_weights_file_check"
 def changed_error():
     from modellab.errors import LabError
 
-    return LabError("checkpoint_changed", "The saved step changed while the lab was using it.", "Open it again.",
+    return LabError("checkpoint_changed", "The saved step changed while the lab was using it.",
+                    "Try again: the lab reads the saved step afresh.",
                     status=409)
 
 

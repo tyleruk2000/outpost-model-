@@ -876,7 +876,7 @@ the file's version is checked once more before the kept descriptor is closed.
 
 | Line | What it reads | Check |
 | --- | --- | --- |
-| `lab.py` `Lab.load` | hands the model to the person's code as `Loaded.model` | before returning |
+| `lab.py` `Lab.load` | hands the model to the person's code as `Loaded.model` | never mapped (review, below) |
 | `inspect/trace.py` `trace` | modules, and weights directly (the Walkthrough) | after the whole trace, before returning |
 | `inspect/neuron_lesson.py` `calculate` | `fc.weight[neuron]`, `fc.bias[neuron]`, every parameter (`isfinite`) | after the result is built from them, before returning |
 | `chat/routes.py` `work` | `adapter.model.config` only (no weights) | before returning the estimate |
@@ -884,17 +884,18 @@ the file's version is checked once more before the kept descriptor is closed.
 
 A check that sees a change closes the kept descriptor at once, refuses every later check of
 that model, raises `LabError("checkpoint_changed", "The saved step changed while the lab was
-using it.", "Open it again.", status=409)` and calls `registry.forget_adapters(run_id)`.
+using it.", "Try again: the lab reads the saved step afresh.", status=409)` and calls
+`registry.forget_adapters(run_id)`.
 
 **Deviations, and why.**
 
 - The kept descriptor is closed by a `weakref.finalize` on the *model*, not the adapter: a
   streamed reply holds the model through its generator, and the mapping lives as long as the
   model's tensors.
-- A copy of a mapped model (`copy.deepcopy(loaded.model)`, a pickle) is made without the
-  check hooks (`_CheckHooks.__reduce_ex__`): it holds weights of its own, and the lessons'
-  own hooks (`interventions/hooks.py` `_require_disposable`) refuse a model that already
-  carries hooks, which broke the snippet that patches a deep copy until this was done.
+- A deep copy of a mapped model is made without the check hooks (`_CheckHooks.__reduce_ex__`):
+  it holds weights of its own, and the lessons' own hooks (`interventions/hooks.py`
+  `_require_disposable`) refuse a model that already carries hooks. (Review: the file is
+  checked once the copy is made, and a pickle is refused; see below.)
 - The probe's files are 256 pages of `mmap.PAGESIZE` (4 MiB on Apple silicon, whose pages are
   16 KiB), not 1 MiB, so that page 10 and page 200 are distinct memory pages. Each probe uses
   a folder of its own under `<data>/memory-and-disk/probe/` and removes it, and the two
@@ -913,12 +914,55 @@ using it.", "Open it again.", status=409)` and calls `registry.forget_adapters(r
   them.
 
 **What is guaranteed, measured and assumed.** Guaranteed by the code: a result computed from
-a mapped model's weights through the adapter, its module calls or the five lines above leaves
+a mapped model's weights through the adapter, its module calls or the four lines above leaves
 only after a check of the file's version that followed the read. Measured on this Mac (the
 probe, each server start): writes and a truncation do not reach a private mapping, and a hole
 punch does and changes the version (in the tests: a punch makes the next forward pass, the
 next streamed token and each direct read refuse). Assumed: every other change that reaches a
 private mapping also changes the size, the modification time or the change time. Not
-covered: the person's own code reading `loaded.model`'s tensors directly (not through a
-module call) after `Lab.load` returned; a read error in the step file's own blocks stops the
-server (`SIGBUS`), as the same error in PyTorch's own library does today.
+covered: a read error in the step file's own blocks stops the server (`SIGBUS`), as the same
+error in PyTorch's own library does today.
+
+**Review of phase 2 (29 December 2026, second agent).** Changed, each with a test first:
+
+- `Lab.load` (the person's own code, the snippets' programs and the classic lessons) is never
+  mapped: its model is handed to code that may read tensors without a module call
+  (`mapped_weights.copied_into_memory`, reason "A model opened with Lab.load is copied into
+  memory..."), and is cached apart from Explore's mapped adapter.
+- The in-use check is the reader's standard: any change of size, modification time or change
+  time refuses. The builder's allowance for a fall in the link count let this through, measured:
+  a hole punched, the modification time set back with `futimes`, then the file deleted (or the
+  file deleted first and punched through another open descriptor): the mapping read zeros, and
+  only the change time said so. A step deleted or replaced by name while in use is now refused
+  (an in-flight request ends with `checkpoint_changed`; a neuron index build in flight says the
+  step is gone).
+- A new request checks a cached mapped adapter before using it and reads the step again if
+  its file changed (the cache key has no file version when there is no catalogue), so a false
+  alarm (`touch`, an extended attribute, `chmod`, a rename, a hard link: each changes the
+  change time) costs only the request in flight.
+- A deep copy of a mapped model, or of one of its modules, checks the file once the copy is made
+  (`_CopyCheck`, the last attribute of each module); a pickle or `torch.save` of the model is
+  refused, since it writes the weights after any check it could make.
+- The probe's folder names its process; the next probe removes the folder of an ended process
+  at once (a lab killed during its probe and restarted within ten minutes left its files).
+- Tests: every route that can use a mapped model (17) returns nothing changed after its last
+  check; order-sensitive checks of each direct read; 200 loads with failed checks and cancelled
+  streams leave no descriptor; two readers while forgetting; removing each check site in turn
+  fails some test. The test helper that found which file backs an address used
+  `proc_regionfilename`, which names the next mapped file above ordinary memory; it now uses
+  `PROC_PIDREGIONPATHINFO`.
+
+What other file events do to a private mapping and to the check, measured by the review
+(4 MiB file, `UntypedStorage.from_file` as PyTorch maps, page 10 touched first; macOS 15.6.1, APFS):
+
+| Event | Mapping read afterwards | The check |
+| --- | --- | --- |
+| hole punch; or punch then modification time set back | zeros | refuses |
+| punch, time set back, file deleted (either order) | zeros | refuses (the builder's rule did not) |
+| write over the file, time set back; write through a shared mapping; truncate and extend, time set back; `fcopyfile` onto it | unchanged | refuses |
+| `F_PREALLOCATE` | unchanged | refuses |
+| `clonefile` of another file renamed over the step; `renamex_np` swap, then the other name deleted | unchanged (the mapping follows the file) | refuses (the old file's change time changed) |
+| `exchangedata` | refused by APFS (`ENOTSUP`) | |
+| `touch`, `xattr -w`, `chmod`, rename, hard link added | unchanged | refuses (a false alarm: the next request reads afresh) |
+| `cp -c` clone made of it; reading it | unchanged | answers |
+
