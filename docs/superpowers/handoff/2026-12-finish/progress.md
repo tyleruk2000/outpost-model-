@@ -409,6 +409,12 @@ watchdog text with lab-dte's (c31ae737).
   typecheck and build clean; end to end 287 passed, 10 skipped, none failed; the same
   suite with `MODELLAB_E2E_WIDER=1`: 287 passed, 10 skipped; the saved-file limit spec
   passed; examples 660 passed, 13 skipped. Evidence: `.evidence/gates-2026-12-26-2397038a/`.
+- **GitHub on 17a5f668, 29 December** (run 52517872330): Web and End to end passed; Server
+  1 failed, 12,811 passed (`test_a_whole_deploy_sends_exactly_the_plan`: a deploy record
+  read just before the deploy saved its end and left the live list was shown as
+  interrupted, a fault in the lab and not only the test). `deploys.py` now reads the
+  record again before calling it interrupted, with a test; 252 remote-run tests passed on
+  the Mac and the deploy routes' 43 under 3.13. **Not read by a second agent.**
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
