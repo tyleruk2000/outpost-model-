@@ -54,7 +54,7 @@
       "year": 2023,
       "where": "ICLR 2024 (arXiv 2309.16042)",
       "address": "https://arxiv.org/abs/2309.16042",
-      "part": "abstract, introduction and section 6",
+      "part": "abstract, sections 1, 2.1 and 6",
       "read": "29 December 2026",
       "says": "Compares two ways of corrupting: noise added to the key tokens' embeddings, and replacing those tokens with similar ones of the same sequence length. It finds that the choice of corruption and of score can give different answers about where something happens, recommends replacing tokens where possible because noise puts the model off distribution, advises against probability as the score, and finds the logit difference convincing for locating."
     },
@@ -92,7 +92,7 @@
       "address": "https://arxiv.org/abs/1909.03368",
       "part": "abstract, sections 1 and 2.3",
       "read": "29 December 2026",
-      "says": "Asks whether a probe's high accuracy shows what the representation holds or that the probe has learnt the task itself. Its control task gives each word type a fixed random label; selectivity is the probe's accuracy on the real task minus its accuracy on the control. This page's control is not that task: it shuffles the labels of its own training pairs."
+      "says": "Asks whether a probe's high accuracy shows what the representation holds or that the probe has learnt the task itself. Its control task gives each word type a fixed random label; selectivity is the probe's accuracy on the real task minus its accuracy on the control. The lab's control is not that task: it shuffles the labels of its own training pairs."
     },
     {
       "id": "belinkov2021",
@@ -100,7 +100,7 @@
       "authors": "Belinkov",
       "title": "Probing Classifiers: Promises, Shortcomings, and Advances",
       "year": 2021,
-      "where": "Computational Linguistics (arXiv 2102.12452)",
+      "where": "accepted to Computational Linguistics (arXiv 2102.12452)",
       "address": "https://arxiv.org/abs/2102.12452",
       "part": "sections 4.1, 4.3 and 5",
       "read": "29 December 2026",
