@@ -535,6 +535,36 @@ watchdog text with lab-dte's (c31ae737).
   it out); the report's wrong figures (13.0 to 13.4 "GiB" were GB, swap, the Stop
   reading) and docs' wording. Next GPT-2 try: a new folder, the whole sequence, at least
   12 GiB available and steady.
+- **State at the end of 29 December 2026 (the coordinator's summary; the acceptance
+  agent's row and its review row give the detail):**
+  - 4e874ef7 merges the acceptances and their independent review. `chat_tuning_device`
+    8ff74955 and `chat_tuning_evaluator` 94b9c12c: accepted on MPS. `hub_models`
+    e0f1c846: measured again. `gpt2_tuning` 45725624: its real-child tests passed (not
+    an acceptance). **`gpt2_product` a618ab06: NOT accepted; lab-c51 and lab-cug stay
+    open.** The main stage's Continue was refused by the product's own memory guard
+    (under 8 GiB available, swap nearly full). The cause on the machine: the system
+    process `fseventsd` held about 17 GiB of 32 after 50 days up. **A next try needs the
+    Mac restarted, at least 12 GiB available and steady, a new evidence folder and the
+    whole sequence**; only `env.sh` and the browser config change (scripts in
+    `.evidence/gpt2-acceptance-2026-12-29-close-reply/`). A restart clears
+    `/private/tmp`: the GPT-2 fixtures are copied in
+    `~/.modellab-owner-lab/gpt2-fixtures-copy-2026-12-29` and the agents' briefs and the
+    gates script in `~/.modellab-owner-lab/coordinator-briefs-copy-2026-12-29`.
+  - A Continue refused for memory, disk or time is now a 409 with its reason, not a bare
+    500 (a2674544, the reviewer's own, **not read by a second agent**, as are its other
+    two commits and the acceptance agent's Hub record 0fce408e apart from that review).
+  - GitHub: 52616759029 (05eb132d) and 52630415136 (b4b56ca2) all green.
+  - The owner's lab still runs fc14e8c4907a: not redeployed while `gpt2_product` is
+    unaccepted. After any redeploy the lab must run the chat device check again.
+  - Closed on the owner's rule: lab-g3c.11.9, lab-g3c.11, lab-g3c (retention try-out
+    done, gated, green), lab-hhq.5, lab-hhq, lab-mn5 (owner's decisions above).
+  - **Open:** lab-c51 and lab-cug (one clean GPT-2 product acceptance closes both);
+    lab-7va (phase 4: quiet-machine profile, memory against the allowance, the guide's
+    working of the bound, CURRENT-STATE); lab-xtv (phases 3 to 5: the bench, the lesson
+    screen, recorded runs; two things from phase 2 not verified: the `checkpoint_changed`
+    error state at 390 px and Storage's words while a deleted file is held); lab-b0v;
+    lab-7eh (now also holds the NVIDIA checks); lab-036.9 and its epic, in progress,
+    waiting on the same GPT-2 acceptance.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
