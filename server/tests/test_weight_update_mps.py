@@ -155,6 +155,22 @@ def test_mps_group_norm_stays_within_the_bound(device, case):
 
 
 @pytest.mark.parametrize("device", ["cpu", pytest.param("mps", marks=needs_mps)])
+def test_each_group_of_1024_is_summed_alone_and_the_groups_in_fp64(device):
+    """The bound test cannot see the grouping: real kernels sum far inside the worst case,
+    so a whole segment summed as one group, or the group sums added in FP32, still pass it
+    (reviewer's mutations, 29 December 2026). Here each group holds one change, so every
+    group sum is exact in FP32 and only an FP64 sum of separate groups gives the exact
+    1 + 3 x 2**-26, which FP32 cannot hold. One of the changes sits in the second segment."""
+    positions = [0, MPS_GROUP_VALUES, 5 * MPS_GROUP_VALUES + 17, MPS_SEGMENT_VALUES + 3]
+    after = torch.zeros(MPS_SEGMENT_VALUES + MPS_GROUP_VALUES)
+    after[positions[0]] = 1.0
+    for position in positions[1:]:
+        after[position] = 2**-13
+    norm = run_group_norm([torch.zeros_like(after)], [after], device)
+    assert norm == math.sqrt(1 + 3 * 2**-26)
+
+
+@pytest.mark.parametrize("device", ["cpu", pytest.param("mps", marks=needs_mps)])
 def test_an_unchanged_model_gives_exactly_zero_and_non_finite_gives_none(device):
     before, _ = adversarial("not_a_multiple_of_1024")
     assert run_group_norm(before, [b.clone() for b in before], device) == 0.0
@@ -324,6 +340,23 @@ def test_mps_zero_learning_rate_and_dormant_parameters_give_zero():
         state.optimiser.step()
         measurement.after_update()
         assert measurement.norm == 0
+
+
+@needs_mps
+def test_mps_padding_is_zero_where_the_allocator_held_other_values():
+    """The padding after the last weight is never written, so it must be allocated as zeros:
+    here the allocator is first given a block full of NaN to reuse (with `torch.empty` in
+    place of `torch.zeros` the reading came out unavailable; reviewer, 29 December 2026)."""
+    dirty = torch.full((2 * MPS_GROUP_VALUES,), float("nan"), device="mps")
+    torch.mps.synchronize()
+    del dirty
+    parameter = torch.nn.Parameter(torch.ones(1500, device="mps"))
+    measurement = WeightUpdateMeasurement(torch.optim.AdamW([parameter]), "mps")
+    measurement.before_update()
+    with torch.no_grad():
+        parameter.add_(1.0)
+    measurement.after_update()
+    assert measurement.norm == math.sqrt(1500)
 
 
 @needs_mps
