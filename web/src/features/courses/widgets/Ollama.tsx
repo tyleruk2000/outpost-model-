@@ -21,7 +21,8 @@ export function OllamaCheck() {
     </Explained>
     {look.isPending && <Loading label="Asking the Ollama on this computer for its models" />}
     {look.isError && <p className="course-missing" role="status">No Ollama answered on this computer ({look.error.message}). That is fine: use the fixed script below.</p>}
-    {look.data && !look.data.local_only_attested && <OllamaLocalOnly what="Model runs" />}
+    {look.data && !look.data.local_only_attested && <OllamaLocalOnly title="Model runs need one setting first"
+      check="Reload this page and press Look for Ollama on this computer again: this box is gone and the lesson says whether one of your models lists tool calling." />}
     {look.data?.local_only_attested && (tools.length > 0
       ? <p className="course-missing" role="status">Ollama {look.data.version ?? ""} is ready, with {tools.map(model => model.name).join(", ")} listing tool calling. You can run “Model chooses each action”.</p>
       : <p className="course-missing" role="status">Ollama answered, but none of its installed models lists tool calling. Use the fixed script below; the lab never downloads a model.</p>)}

@@ -27,7 +27,8 @@ export function PinModel({ onPinned }: { onPinned: (model: Model) => void }) {
         </Explained>
         {connect.isPending && <Loading label="Checking installed Ollama models" />}
         {connect.isError && <ErrorState error={connect.error} />}
-        {result && !result.local_only_attested && <OllamaLocalOnly what="Pinning an Ollama model" />}
+        {result && !result.local_only_attested && <OllamaLocalOnly title="Pinning an Ollama model needs one setting first"
+          check="Reload this page, choose Local Ollama as the answer provider and press Connect to local Ollama again: this box is gone and each installed model has its Pin model button." />}
         {result && !result.models.length && <Empty title="No eligible installed models" hint="Choose a saved lab GPT or connect again after installing a local model yourself." />}
         {result?.local_only_attested && !!result.models.length && <ControlHelp {...pin.help} />}
         {result?.local_only_attested && result.models.map(item => <button key={item.model} className="button" {...pin.control} data-action="knowledge.note.pin_ollama"

@@ -74,7 +74,8 @@ function ConnectPanel({ overview, connection, pending, error, onConnect }: {
     {pending && <Loading label="Asking the local Ollama for its models" />}
     {error != null && <><ErrorState error={error} retry={onConnect} /><p className="ev-caption">If Ollama is not running, start it on this computer, then try again. The saved runs below can still be read.</p></>}
     {connection && <p className="ev-caption">Ollama {connection.version ?? "(version not reported)"} at <code>{connection.address}</code>.</p>}
-    {connection && !connection.local_only_attested && <OllamaLocalOnly />}
+    {connection && !connection.local_only_attested && <OllamaLocalOnly title="Scoring runs need one setting first"
+      check="Reload this page and press Connect to local Ollama again: this box is gone and the installed models are listed to choose from." />}
     {listed && !listed.length && <Empty title="No installed local models" hint="This lesson needs a chat model in Ollama, such as qwen3:0.6b; install one from the Ollama terminal yourself, then connect again. The saved runs can still be read." />}
     {listed && listed.length > 0 && <p className="ev-caption">{connection ? "Listed now" : "Listed when you last pressed Connect"}: {listed.map(m => m.name).join(", ")}.</p>}
     {!listed && !connection && !pending && error == null && <p className="ev-caption">Nothing listed yet. Opening this page contacted nothing.</p>}

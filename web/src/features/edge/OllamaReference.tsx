@@ -56,7 +56,8 @@ export function OllamaReference() {
         </div>
         {look.isPending && <Loading label="Asking the Ollama on this computer for its models" />}
         {look.isError && <ErrorState error={look.error} retry={() => look.mutate()} />}
-        {look.data && !look.data.local_only_attested && <OllamaLocalOnly what="Reference replies" />}
+        {look.data && !look.data.local_only_attested && <OllamaLocalOnly title="Reference replies need one setting first"
+          check="Reload this page, open Time one reply in a model Ollama runs and press List Ollama’s models again: this box is gone and, if Ollama lists a local model, Time one reply in Ollama is offered." />}
         {look.data?.local_only_attested && !models.length && <p role="status">Ollama answered but lists no local model. The lab never downloads one; install one with Ollama yourself if you want a reference.</p>}
         {models.length > 0 && <form className="edge-fields" onSubmit={event => { event.preventDefault(); if (chosen && prompt.trim()) time.mutate(); }}>
           <Explained id="edge.ollama.model">{control => <label>Ollama model<select {...control} value={chosen} onChange={event => setModel(event.target.value)}>

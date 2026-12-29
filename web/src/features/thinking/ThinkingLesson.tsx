@@ -179,7 +179,8 @@ function Lesson({ overview, onOlder, loadingOlder }: { overview: Overview; onOld
 function ConnectionView({ connection, modelKey, onModel, disabled }: { connection: Connection; modelKey: string; onModel: (key: string) => void; disabled: boolean }) {
   return <>
     <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code></p>
-    {!connection.local_only_attested && <OllamaLocalOnly />}
+    {!connection.local_only_attested && <OllamaLocalOnly
+      check="Reload this page and press Connect to local Ollama again: this box is gone and the installed models are listed to choose from." />}
     {!connection.models.length ? <Empty title="No eligible installed models" hint="Install a local model from the Ollama terminal, then connect again." />
       : <Explained id="thinking.run.model">
         {control => <label className="kb-single-field">Installed Ollama model<select {...control} value={modelKey} disabled={disabled}
