@@ -7,7 +7,7 @@ import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData, Traini
 import { formatBytes, formatCount } from "../../components/format";
 import "./MemoryEstimate.css";
 
-type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" | "measurement" };
+type Segment = { name: string; bytes: number; series: "weights" | "gradients" | "moments" | "cache" | "measurement" | "allowance" };
 const DEVICE_LABEL: Record<Device, string> = { cpu: "CPU", mps: "MPS", cuda: "CUDA" };
 
 type Inference = MemoryEstimateData["inference"];
@@ -120,7 +120,7 @@ function TrainingPeakFigure({ peak }: { peak: TrainingPeak }) {
         every vocabulary token at every position, with a quarter more for what PyTorch's memory allocator
         holds, and working space{peak.mps_blocks > 0
           ? <>, and <span className="num">{formatCount(peak.mps_blocks / 2 ** 30)}</span> GiB that PyTorch's MPS allocator can reserve without filling it</>
-          : null}.
+          : null}{peak.extra_allowance ? <>, and {formatBytes(peak.extra_allowance)} set aside for the weight measurement's blocks of MPS memory</> : null}.
       </p>
       <p>It is the same estimate a machine checks a run sent from a control lab against.</p>
       {over && (
@@ -131,7 +131,8 @@ function TrainingPeakFigure({ peak }: { peak: TrainingPeak }) {
       <p>
         Fitted to 15 runs and checked on 44 more, measured on one Mac, on its CPU and MPS, with PyTorch 2.15: it came
         out above the peak physical footprint of every one. Not measured on Linux, on NVIDIA cards or with other
-        PyTorch versions.
+        PyTorch versions.{peak.extra_allowance
+          ? " With Measure weight updates on MPS, this estimate has not yet been checked against measured runs." : null}
       </p>
       {peak.device === "cuda" && (
         <p>
@@ -161,14 +162,17 @@ export function MemoryEstimate({ memory, disk, kind, peak }: {
   ];
   const runtimeSegments: Segment[] = [{ name: "Weights (FP32)", bytes: inference.weight_bytes, series: "weights" }];
   let trainingSubtotal = training.core_tensor_bytes;
+  const allowance = measurement?.allocator_allowance_bytes;
   if (measurement) {
-    const bytes = measurement.before_copy_bytes + measurement.scratch_bytes;
+    const bytes = measurement.before_copy_bytes + measurement.scratch_bytes + (measurement.host_scratch_bytes ?? 0);
     trainingSegments.push({ name: "Weight update measurement", bytes, series: "measurement" });
     trainingSubtotal += bytes;
   }
+  // Not an array: blocks the MPS allocator may reserve around the measurement's arrays. Drawn, but kept out of the subtotal.
+  if (allowance) trainingSegments.push({ name: "Measurement allocator allowance", bytes: allowance, series: "allowance" });
   if (cache) runtimeSegments.push({ name: "Key-value cache", bytes: cache.max_payload_bytes_per_sequence, series: "cache" });
   // Compare both working-memory bars on the same scale. The saved files have their own total.
-  const scale = Math.max(trainingSubtotal, inferenceArrayBytes(inference), 1);
+  const scale = Math.max(trainingSubtotal + (allowance ?? 0), inferenceArrayBytes(inference), 1);
 
   return (
     <section className="memory-estimate" aria-label="Memory and saved files">
@@ -187,8 +191,15 @@ export function MemoryEstimate({ memory, disk, kind, peak }: {
         <MemoryStack segments={trainingSegments} scale={scale} />
         <p>Accounted subtotal <strong className="num">{formatBytes(trainingSubtotal)}</strong></p>
         <p>The subtotal counts the weights, their gradients and AdamW's two running averages: each is as large as the weights, whatever the batch.</p>
-        {measurement && <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values
-          and uses {formatCount(measurement.scratch_bytes)} bytes of working arrays. Allocator overhead is separate.</p>}
+        {measurement && (measurement.host_scratch_bytes === undefined
+          ? <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values
+            and uses {formatCount(measurement.scratch_bytes)} bytes of working arrays. Allocator overhead is separate.</p>
+          : <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values on MPS, padded to
+            whole groups of 1,024, uses {formatCount(measurement.scratch_bytes)} bytes there for the group sums, and {formatCount(measurement.host_scratch_bytes)} bytes
+            on the CPU while they are added.</p>)}
+        {allowance ? <p>The measurement allocator allowance of {formatCount(allowance)} bytes is memory PyTorch's MPS memory allocator may set aside
+          because it reserves memory in blocks larger than the arrays put in them: an upper bound read from the allocator's code, not an array,
+          so it is drawn but not in the subtotal.</p> : null}
         {training.batch_ids_bytes !== null && (
           <p>Input and target IDs in one batch <span className="num">{formatBytes(training.batch_ids_bytes)}</span></p>
         )}

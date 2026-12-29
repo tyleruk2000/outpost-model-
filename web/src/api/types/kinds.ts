@@ -82,7 +82,9 @@ export interface MemoryEstimate {
     adamw_moment_bytes: number;
     core_tensor_bytes: number;
     batch_ids_bytes: number | null;
-    weight_update_measurement?: { before_copy_bytes: number; scratch_bytes: number };
+    /** On MPS also the group sums copied to the CPU and the MPS allocator's allowance (`weight_updates.py` `weight_update_bytes`). */
+    weight_update_measurement?: { before_copy_bytes: number; scratch_bytes: number; host_scratch_bytes?: number;
+      allocator_allowance_bytes?: number };
     notes: ("activations_and_workspace_excluded" | "rollback_working_copies_excluded")[];
   };
   inference: {
@@ -117,6 +119,8 @@ export interface TrainingPeak {
   working_space: number;
   /** 1 GiB when the run trains on MPS, else 0. */
   mps_blocks: number;
+  /** The weight update measurement's MPS allocator allowance, added after the margin; 0 otherwise. Absent from older replies. */
+  extra_allowance?: number;
   total: number;
   /** This machine's whole memory, as `hello` reports it. */
   machine_memory_bytes: number;

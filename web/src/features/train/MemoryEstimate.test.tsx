@@ -76,6 +76,24 @@ describe("Train memory estimate", () => {
     expect(screen.getByText("71 kB")).toBeVisible();
   });
 
+  it("shows the MPS measurement's allocator allowance as its own part, labelled as an allowance (lab-7va)", () => {
+    const memory = { ...estimate.memory, training: { ...estimate.memory.training, device: "mps" as const,
+      weight_update_measurement: { before_copy_bytes: 4096, scratch_bytes: 4, host_scratch_bytes: 36,
+        allocator_allowance_bytes: 40 * 2 ** 20 } } };
+    renderWithApp(<MemoryEstimate memory={memory} disk={estimate.disk} kind="gpt" />);
+    expect(screen.getByText("Weight update measurement")).toBeVisible();
+    expect(screen.getByText("Measurement allocator allowance")).toBeVisible();
+    expect(screen.getByText(/holds 4,096 bytes of starting values on MPS, padded to whole groups of 1,024, uses 4 bytes there for the group sums, and 36 bytes on the CPU while they are added/)).toBeVisible();
+    expect(screen.getByText(/allowance of 41,943,040 bytes is memory PyTorch's MPS memory allocator may set aside/)).toHaveTextContent(/not an array/);
+  });
+
+  it("has no allowance part on the CPU", () => {
+    const memory = { ...estimate.memory, training: { ...estimate.memory.training, device: "cpu" as const,
+      weight_update_measurement: { before_copy_bytes: 1000, scratch_bytes: 65536 } } };
+    renderWithApp(<MemoryEstimate memory={memory} disk={estimate.disk} kind="gpt" />);
+    expect(screen.queryByText("Measurement allocator allowance")).not.toBeInTheDocument();
+  });
+
   it("does not display a cache amount for noncausal GPT", async () => {
     const memory = { ...estimate.memory, inference: { device: "cpu" as const, weight_bytes: 1000 } };
     renderWithApp(<Estimate {...props} estimate={{ ...estimate, memory }} />);
@@ -155,6 +173,15 @@ describe("Train estimated peak while training", () => {
     const figure = screen.getByTestId("estimate-training-peak");
     expect(figure).toHaveTextContent(/On an NVIDIA card the run's arrays are in the card's own memory/);
     expect(figure).toHaveTextContent(/compared with this computer's system memory, not the card's/);
+  });
+
+  it("names the measurement's allowance in the peak, and says that peak has not been checked against runs (lab-7va)", () => {
+    renderWithApp(<MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt" peak={{ ...peak, extra_allowance: 40 * 2 ** 20 }} />);
+    const figure = screen.getByTestId("estimate-training-peak");
+    expect(figure).toHaveTextContent(/42 MB set aside for the weight measurement's blocks of MPS memory/);
+    expect(figure).toHaveTextContent(/With Measure weight updates on MPS, this estimate has not yet been checked against measured runs/);
+    renderWithApp(<MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt" peak={peak} />);
+    expect(screen.getAllByTestId("estimate-training-peak")[1]).not.toHaveTextContent(/weight measurement/);
   });
 
   it("says the peak is unavailable for an answer without one and keeps the activations sentence", async () => {

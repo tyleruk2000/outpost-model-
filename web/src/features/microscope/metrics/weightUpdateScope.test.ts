@@ -3,6 +3,7 @@
  * (server/tests/test_weight_update_mps.py, test_the_web_scope_fixture_holds_the_servers_figures).
  */
 import { describe, expect, it } from "vitest";
+import { trainControls } from "../../../content/controls/train";
 import scope from "./fixtures/weightUpdateScope.json";
 import { weightMeasurementFlow } from "./weightMeasurementFlow";
 import { boundPercent, ceilingWords, deviceWords, measurementDevice, precisionSentence } from "./weightUpdateScope";
@@ -23,6 +24,14 @@ describe("weightUpdateScope", () => {
     expect(measurementDevice({})).toBe("cpu");
     expect(measurementDevice({ weight_update_device: "mps" })).toBe("mps");
     expect([deviceWords("cpu"), deviceWords("mps")]).toEqual(["(CPU, FP64)", "(MPS, FP32)"]);
+  });
+
+  it("Train's help for the setting names the CPU and MPS, and says a CUDA run is refused", () => {
+    const help = trainControls["train.gpt.measure_weight_updates"];
+    expect(help.range).toBe("On needs the CPU or Apple's graphics processor (mps) and a model whose measurement arrays fit in 64 MiB "
+      + "(about 16.7 million parameters); otherwise the start is refused. It has not been checked on an NVIDIA graphics processor (cuda), "
+      + "so a run there is refused.");
+    expect(help.notMeasured).toMatch(/^Its cost is recorded for each step/);
   });
 
   it("draws five steps on MPS and three on the CPU, with no figure a row did not record", () => {
