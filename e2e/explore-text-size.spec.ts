@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 import { noPageOverflow } from "./helpers/layout";
@@ -10,6 +10,10 @@ import { WIDER } from "./widen-text";
 // columns (a token, its bar and two chances) side by side, so the page scrolled sideways and
 // the two chances were drawn past the edge. In the wider text the stage strip's longest name, the
 // chosen token's line and the softmax-by-hand table also reached past it.
+//
+// Also the Walkthrough's matrices (TraceValue, the one use of the shared heatmap not seen in
+// lab-fr5's review; "Next step" is the Walkthrough panel's, not Step through's): their row labels
+// stay apart and within the window at the usual size and at twice it.
 
 const sizes = {
   "twice the text size": "html { font-size: 200% !important; }",
@@ -33,6 +37,22 @@ async function train(page: Page) {
   return run.id;
 }
 
+/** Labels of `list` that overlap one another or reach past the window, as text. */
+function labelFaults(list: Locator, width: number): Promise<string[]> {
+  return list.evaluate((element, edge) => {
+    const boxes = [...element.children].map(child => ({ text: child.textContent ?? "", box: child.getBoundingClientRect() }));
+    const found: string[] = [];
+    for (const [index, { text, box }] of boxes.entries()) {
+      if (box.right > edge + 0.5 || box.left < -0.5) found.push(`${text} past the window [${Math.round(box.left)}..${Math.round(box.right)}]`);
+      const next = boxes[index + 1];
+      if (next && box.bottom > next.box.top + 0.5 && box.top < next.box.bottom - 0.5 && box.right > next.box.left + 0.5 && box.left < next.box.right - 0.5) {
+        found.push(`${text} over ${next.text}`);
+      }
+    }
+    return found;
+  }, width);
+}
+
 test("Explore's and Chat's pickers and Explore's odds fit 390 px at twice the text size", async ({ page }) => {
   const run = await train(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -53,4 +73,35 @@ test("Explore's and Chat's pickers and Explore's odds fit 390 px at twice the te
     const reach = await page.locator(".chat-controls__pickers").evaluate(pickers => Math.max(...[...pickers.querySelectorAll("*")].map(one => one.getBoundingClientRect().right)));
     expect(reach, `chat, ${size}: the Run and Checkpoint fields within the window`).toBeLessThanOrEqual(390);
   }
+});
+
+test("the Walkthrough's matrices keep their row labels apart at 390 px", async ({ page }) => {
+  const run = await train(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/explore?run=${run}&step=2`);
+  await page.getByRole("textbox", { name: "Prompt" }).fill("Harbour log 12. The tide came in at");
+  await page.getByRole("button", { name: "Run the prompt", exact: true }).click();
+  const index = page.getByRole("navigation", { name: "Panels on this page" });
+  await index.getByRole("button", { expanded: false }).press("Enter");
+  await index.getByRole("link", { name: "Walkthrough", exact: true }).press("Enter");
+  const walk = page.getByRole("region", { name: "Walkthrough", exact: true });
+  const next = walk.getByRole("button", { name: "Next step", exact: true });
+  // Query, key and value (rows named query, key, value), then the scores (rows named by token).
+  const seen: string[] = [];
+  for (let step = 0; step < 40 && seen.length < 2; step++) {
+    const labels = walk.locator("figure.heatmap .heatmap__row-labels");
+    if (await labels.count()) {
+      const first = await labels.first().locator("li").first().textContent();
+      if (!seen.includes(first ?? "")) {
+        seen.push(first ?? "");
+        for (const css of ["", ...Object.values(sizes)]) {
+          const tag = css ? await page.addStyleTag({ content: css }) : null;
+          await expect.poll(() => labelFaults(labels.first(), 390), { message: `row labels from "${first}" at ${css || "the usual size"}` }).toEqual([]);
+          await tag?.evaluate(node => node.remove());
+        }
+      }
+    }
+    await next.click();
+  }
+  expect(seen.length, "two kinds of matrix reached").toBe(2);
 });
