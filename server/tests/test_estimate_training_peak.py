@@ -53,12 +53,27 @@ def test_a_small_model_left_to_choose_is_estimated_on_the_cpu(lab, monkeypatch):
     assert response["training_peak"]["device"] == "cpu" and response["training_peak"]["mps_blocks"] == 0
 
 
-def test_the_weight_update_measurement_is_counted_as_the_check_counts_it(lab):
+@pytest.mark.parametrize("device", ["cpu", "mps"])
+def test_the_weight_update_measurement_is_counted_as_the_check_counts_it(lab, monkeypatch, device):
     from modellab.training.weight_updates import SCRATCH_BYTES
 
-    config = sample_config(lab, device="cpu", measure_weight_updates=True)
+    monkeypatch.setattr(lab_config, "available_devices", lambda: [device, "cpu"] if device == "mps" else ["cpu"])
+    config = sample_config(lab, device=device, measure_weight_updates=True)
     response = _estimate(lab, config)
-    assert response["training_peak"]["extra"] == 4 * response["parameters"] + SCRATCH_BYTES
+    peak, parameters = response["training_peak"], response["parameters"]
+    if device == "cpu":
+        assert peak["extra"] == 4 * parameters + SCRATCH_BYTES
+        assert peak["extra_allowance"] == 0
+    else:
+        # The padded before buffer, the group sums on the device, and the group sums copied
+        # to the CPU with their Python list, inside the margin; the heaps' allowance after it.
+        groups = -(-parameters // 1024)
+        assert peak["extra"] == 4 * 1024 * groups + 4 * groups + 36 * groups
+        assert peak["extra_allowance"] == -(-groups * 1024 // 2**21) * 32 * 2**20 + 8 * 2**20
+    assert peak["total"] == peak["counted_with_margin"] + peak["working_space"] + peak["mps_blocks"] + peak["extra_allowance"]
+    vocab = load_tokeniser(lab.data_dir, config["tokeniser_id"]).vocab_size
+    assert run_limits.training_peak(config, vocab, parameters, [device, "cpu"]) == {
+        key: value for key, value in peak.items() if key != "machine_memory_bytes"}
 
 
 def test_the_check_refuses_by_the_figure_the_estimate_gives(lab, monkeypatch):

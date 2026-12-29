@@ -41,6 +41,17 @@ describe("rows a machine reported, checked before any chart sees them", () => {
     expect(row!.weight_update_norm).toBe(0.1);
   });
 
+  it("keeps where a weight movement was measured and its two times, and drops any other device word (lab-7va)", () => {
+    const measured = { weight_update_norm: 0.08, weight_update_measure_s: 0.003, weight_update_copy_s: 0.001,
+      weight_update_compare_s: 0.002 };
+    const [mps, cpu, other] = stepRows([step({ ...measured, weight_update_device: "mps" }),
+      step({ step: 2, ...measured, weight_update_device: "cpu" }), step({ step: 3, ...measured, weight_update_device: "cuda" })], RUN);
+    expect(mps).toMatchObject({ ...measured, weight_update_device: "mps" });
+    expect(cpu!.weight_update_device).toBe("cpu");
+    expect(other).not.toHaveProperty("weight_update_device");
+    expect(other!.weight_update_copy_s).toBe(0.001);
+  });
+
   it("keeps rows in step order, the last of a repeated step winning, and ignores rows of another run or type", () => {
     const rows = [step({ step: 1 }), step({ step: 2 }), step({ step: 2, loss: 3 }), step({ step: 3, run_id: "000000000000" }),
       evaluation(), "text", null, 7];

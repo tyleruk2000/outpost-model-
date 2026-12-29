@@ -53,6 +53,11 @@
 .memory-estimate__segment--moments { background: var(--series-7); }
 .memory-estimate__segment--cache { background: var(--series-3); }
 .memory-estimate__segment--measurement { background: var(--series-5); }
+/* The measurement's allowance: its colour, striped, because it is reserved memory rather than an array. */
+.memory-estimate__segment--allowance {
+  background: repeating-linear-gradient(135deg, var(--series-5) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--series-5);
+}
 
 .memory-estimate__legend {
   display: grid;

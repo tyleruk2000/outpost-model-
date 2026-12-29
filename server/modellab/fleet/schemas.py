@@ -569,6 +569,7 @@ def run_report(value: Any, *, run_id: str) -> RunReport:
 _TYPED_NUMBERS = frozenset({
     "loss", "lr", "grad_norm", "grad_clip", "step_duration_s", "tokens_per_s", "train_loss", "val_loss", "elapsed_s",
     "t", "cpu_percent", "epochs_done", "logical_mb_per_s", "weight_update_norm", "weight_update_measure_s",
+    "weight_update_copy_s", "weight_update_compare_s",
 })
 _TYPED_COUNTS = frozenset({
     "input_tokens", "rss_bytes", "system_free_bytes", "system_total_bytes", "disk_free_bytes", "run_bytes",

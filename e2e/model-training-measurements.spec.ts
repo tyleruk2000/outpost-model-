@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { RunInfo, RunMetrics } from "../web/src/api/types";
+import { flowFits } from "./helpers/flowFits";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser } from "./helpers/records";
 
@@ -62,6 +63,13 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
   await expect(middle).toContainText("Later evaluation at step 3.");
   await expect(middle).toContainText("64 input positions processed");
   await expect(middle).toContainText("Weight movement");
+  await expect(middle).toContainText("(CPU, FP64)");
+  expect(observed.steps.every(row => row.weight_update_device === "cpu")).toBeTruthy();
+  // How the CPU measurement was made: three steps, reached by keyboard.
+  await panel.getByText("How the measurement was made", { exact: true }).press("Enter");
+  const howGroup = panel.getByRole("group", { name: /one tab stop/ });
+  await expect(howGroup.getByRole("button")).toHaveCount(3);
+  await panel.getByText("How the measurement was made", { exact: true }).press("Enter");
 
   await panel.getByText("Prediction quality charts", { exact: true }).press("Enter");
   const chart = panel.getByRole("group", { name: /loss.*against step/i });
@@ -142,5 +150,37 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
   await speed.getByRole("group").press("ArrowRight");
   await expect(speed.getByTestId("chart-readout")).toContainText("Step 2: Selected save. Tokens per second");
   await expect(panel.getByText(/Evaluation and saving happen outside this interval/)).toBeVisible();
+
+  // The same rows as if measured on MPS (lab-7va): this machine's run trained on the CPU, so the
+  // rows are the run's own with the device and the two halves of the time a measured MPS row carries.
+  const mpsRows = observed.steps.map(row => ({ ...row, weight_update_device: "mps",
+    weight_update_copy_s: row.weight_update_measure_s! / 2, weight_update_compare_s: row.weight_update_measure_s! / 2 }));
+  await page.route(`${origin}${runUrl}/metrics`, route => route.fulfill({ json: { ...observed, steps: mpsRows } }));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/microscope?run=${run.id}&step=2&compare=3&view=metrics`);
+  // The page's saved history entry has expired, as above; reopen the step by keyboard.
+  await page.getByRole("button", { name: "Reopen step 2", exact: true }).press("Enter");
+  await expect(middle).toContainText("(MPS, FP32)");
+  await panel.getByText("Learning controls and weight charts", { exact: true }).press("Enter");
+  await expect(panel.getByText(/Measured on MPS in 32-bit numbers \(FP32\).*at most 0\.0031% of its value/)).toBeVisible();
+  await panel.getByText("Learning controls and weight charts", { exact: true }).press("Enter");
+  await panel.getByText("How the measurement was made", { exact: true }).press("Enter");
+  const mpsGroup = panel.getByRole("group", { name: /one tab stop/ });
+  await expect(mpsGroup.getByRole("button")).toHaveCount(5);
+  await mpsGroup.getByRole("button").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(mpsGroup.getByRole("button").nth(1)).toBeFocused();
+  await panel.getByText("The steps as a table", { exact: true }).press("Enter");
+  await expect(panel.getByRole("table", { name: /as a table/ })).toContainText("Copy the group sums to the CPU");
+  await flowFits(page, "How the MPS measurement was made");
+  for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
+    await noPageOverflow(page, 390, `MPS rows, ${theme}`);
+    if (process.env.MODELLAB_METRICS_EVIDENCE === "1") {
+      const label = `training-measurements-mps-390-${theme.toLowerCase()}.png`;
+      await panel.screenshot({ path: info.outputPath(label), style: ".shell__header { visibility: hidden !important; }" });
+    }
+  }
   expect(problems).toEqual([]);
 });

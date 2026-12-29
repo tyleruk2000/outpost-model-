@@ -166,7 +166,8 @@ To measure a run, enable **Measure training phases** under **Where it runs**
 on [Train](http://127.0.0.1:8321/train). The run’s **Where the time goes** chart
 groups completed steps into intervals. It records active time spent preparing
 batches, transferring arrays, the forward pass, backpropagation, the optimiser,
-evaluation, checkpoint and snapshot writes, and the remaining active time.
+measuring weight movement (when that setting is on), evaluation, checkpoint and
+snapshot writes, and the remaining active time.
 Start-up and pauses are outside the steps. Waiting for the GPU at phase
 boundaries helps assign the time to its phase and can slow the timed run.
 Compare timed runs with the same timing setting and read the actual recorded

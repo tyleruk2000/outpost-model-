@@ -19,6 +19,10 @@
  * Figures: the latest step's loss on "Making predictions" and the latest held-back loss on
  * "Evaluating progress" (both measured); with phase timing on, each box's share of the
  * measured time (worked out from the measured seconds, as "Where the time goes" does). The
+ * weight measurement runs around the optimiser's step and has its own phase (lab-7va), so the
+ * "Updating weights" box's share is the two together, with the measurement's own share beside
+ * it when the run measured and its intervals recorded it; intervals from before that phase
+ * existed lack its key and hold the measurement inside the optimiser's time. The
  * record does not say which part of a step a failure stopped in, so a failed run's loop boxes
  * keep what they ran and the end box says after which reported step it failed.
  */
@@ -37,13 +41,13 @@ export interface TrainingRecord {
   evals: { step: number; val_loss: number }[];
   saved?: { checkpoints: number[]; snapshots: number[] } | undefined;
   /** The timed intervals; empty when phase timing was off. */
-  phases: Pick<RunPhaseRow, "steps" | "seconds" | "elapsed_s">[];
+  phases: Pick<RunPhaseRow, "start_step" | "step" | "steps" | "seconds" | "elapsed_s">[];
   /** A guided training lesson measures at each checkpoint instead of every `eval_interval` steps. */
   lesson?: boolean;
 }
 
 const KINDS: Record<TrainingPhase, NodeKind> = {
-  data: "data", transfer: "data", forward: "model", backward: "model", optimiser: "code",
+  data: "data", transfer: "data", forward: "model", backward: "model", optimiser: "code", weight_measurement: "code",
   evaluation: "check", checkpoint: "data", snapshot: "data", other: "code",
 };
 const LABEL = Object.fromEntries(PHASES.map(p => [p.key, p.label])) as Record<TrainingPhase, string>;
@@ -67,13 +71,21 @@ export function trainingFlow(record: TrainingRecord): FlowRecord {
 
   // Shares of the measured active time, as "Where the time goes" adds them up.
   const timed = record.phases.length > 0;
-  const seconds = Object.fromEntries(PHASES.map(p => [p.key, record.phases.reduce((a, row) => a + row.seconds[p.key], 0)])) as Record<TrainingPhase, number>;
+  const seconds = Object.fromEntries(PHASES.map(p => [p.key, record.phases.reduce((a, row) => a + (row.seconds[p.key] ?? 0), 0)])) as Record<TrainingPhase, number>;
+  const measuredIntervals = record.phases.filter(row => row.seconds.weight_measurement !== undefined);
   const elapsed = record.phases.reduce((a, row) => a + row.elapsed_s, 0);
   const timedSteps = record.phases.reduce((a, row) => a + row.steps, 0);
-  const share = (key: TrainingPhase): Figure[] => timed && elapsed > 0
+  const share = (key: TrainingPhase): Figure[] => {
+    if (!timed || elapsed <= 0) return [];
     // The starting save is timed as a checkpoint (`_save_training_checkpoint`), so its time is in that share.
-    ? [{ label: key === "checkpoint" && checkpoints.includes(0) ? "share of measured time, with the starting save" : "share of measured time",
-      value: seconds[key] / elapsed, unit: "share", basis: "worked_out" }] : [];
+    const whole: Figure = { label: key === "checkpoint" && checkpoints.includes(0) ? "share of measured time, with the starting save" : "share of measured time",
+      value: (key === "optimiser" ? seconds.optimiser + seconds.weight_measurement : seconds[key]) / elapsed, unit: "share", basis: "worked_out" };
+    if (key !== "optimiser" || config.measure_weight_updates !== true || !measuredIntervals.length) return [whole];
+    const some = measuredIntervals.length < record.phases.length;
+    return [whole, { label: `of it, measuring weight movement${some
+      ? `, in steps ${count(Math.min(...measuredIntervals.map(r => r.start_step)))}–${count(Math.max(...measuredIntervals.map(r => r.step)))}` : ""}`,
+    value: seconds.weight_measurement / elapsed, unit: "share", basis: "worked_out" }];
+  };
 
   const loopState: StepState = status === "running" ? "running" : status === "paused" ? "waiting" : done > 0 ? "done" : "not_reached";
   const nodes: FlowNode[] = [];

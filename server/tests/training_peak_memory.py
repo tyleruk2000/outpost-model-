@@ -6,7 +6,8 @@ this file, and the opt-in test in `test_fleet_sent_run_limits.py` re-measures wi
 
     uv run python tests/training_peak_memory.py '{"n_layer": 2, ...}' [cpu|mps]
 
-prints one JSON line. The child builds the model with the lab's own `prepare_gpt_state`,
+prints one JSON line (with `"measure_weight_updates": true` in the settings, the real
+weight update measurement is made and its norms are in the line too). The child builds the model with the lab's own `prepare_gpt_state`,
 cuts batches with `get_batch` and trains with `training_step`, as `train_gpt` does, from
 random token ids, so only the training's own arrays and PyTorch's working space are
 measured; the lab's server, data readers and checkpoints are not. A fresh process each
@@ -66,6 +67,7 @@ def _child(request: dict) -> dict:
     import torch
 
     from modellab.training.loop import get_batch, prepare_gpt_state, training_step
+    from modellab.training.weight_updates import WeightUpdateMeasurement
 
     device, vocab_size = request["device"], request["vocab_size"]
     ids = torch.randint(0, vocab_size, (max(200_000, 4 * request["block_size"]),), generator=torch.Generator().manual_seed(0))
@@ -76,11 +78,18 @@ def _child(request: dict) -> dict:
     baseline = psutil.Process().memory_info().rss
     footprint_baseline = _footprint()
     state = prepare_gpt_state(request, vocab_size, device)
+    # With `measure_weight_updates`, the real measurement, made where `train_gpt` makes it.
+    weight_measurement = (WeightUpdateMeasurement(state.optimiser, device)
+                          if request.get("measure_weight_updates") is True else None)
+    norms = []
     generator = torch.Generator().manual_seed(request["seed"])
     for _ in range(STEPS):
         inputs, targets = get_batch(ids, request["batch_size"], request["block_size"], generator)
         inputs, targets = inputs.to(device), targets.to(device)
-        training_step(state.model, state.optimiser, inputs, targets, request["learning_rate"], request["grad_clip"])
+        training_step(state.model, state.optimiser, inputs, targets, request["learning_rate"], request["grad_clip"],
+                      weight_measurement=weight_measurement)
+        if weight_measurement is not None:
+            norms.append(weight_measurement.norm)
         if mps:
             torch.mps.synchronize()
             driver.append(torch.mps.driver_allocated_memory())
@@ -92,6 +101,8 @@ def _child(request: dict) -> dict:
                    "training_footprint": footprint[1] - footprint_baseline[0]}
     if mps:
         result["mps_driver_peak"] = max(driver)
+    if weight_measurement is not None:
+        result["weight_update_norms"] = norms
     return result
 
 

@@ -37,27 +37,48 @@ const experiments: Record<TrainingPhase, string> = {
   forward: "Try the same data with a narrower model. Compare prediction time per step and the loss on held-back text to see the cost of the change.",
   backward: "Try a narrower model with the same text and seed. Compare the time spent finding gradients and the loss on held-back text.",
   optimiser: "Try a narrower model with fewer weights to update. Keep the batch size and seed fixed and compare update time.",
+  weight_measurement: "Repeat the run with the same settings and seed and Measure weight updates switched off. Compare time per step.",
   evaluation: "Increase the number of steps between evaluations. Compare time per step and how many points remain on the validation loss curve.",
   checkpoint: "Increase the number of steps between checkpoints. Compare saving time and count how many places remain from which training can continue.",
   snapshot: "Increase the number of steps between snapshots. Compare saving time and how many frames remain in the timeline.",
   other: "Repeat with the same settings. Compare the intervals to see whether the remaining work took a similar share each time.",
 };
 
-function Breakdown({ total, title, explain = false }: { total: PhaseTotal; title: string; explain?: boolean }) {
+/**
+ * The phases to show. The weight measurement's row only for a run that measures weight
+ * updates and only when some interval recorded it as its own phase (lab-7va): before that,
+ * its time was inside the optimiser's.
+ */
+function shownPhases(total: PhaseTotal, measures: boolean) {
+  return phases.filter(phase => phase.key !== "weight_measurement" || (measures && total.measurement.steps > 0));
+}
+
+/** The measurement's time per step is over the steps whose intervals recorded it. */
+function phaseSteps(key: TrainingPhase, total: PhaseTotal) {
+  return key === "weight_measurement" ? total.measurement.steps : total.steps;
+}
+
+function phaseLabel(phase: (typeof phases)[number], total: PhaseTotal) {
+  const { steps, first, last } = total.measurement;
+  return phase.key === "weight_measurement" && steps < total.steps && first !== null && last !== null
+    ? `${phase.label} (steps ${number.format(first)}–${number.format(last)})` : phase.label;
+}
+
+function Breakdown({ total, title, measures, explain = false }: { total: PhaseTotal; title: string; measures: boolean; explain?: boolean }) {
   // In its own sideways scroll, so at twice the text size on a phone the page never scrolls sideways.
   return <TableScroll label={title}><table className="data-table phase-table">
     <caption>{title}</caption>
     <thead><tr><th scope="col">Phase</th><th scope="col" className="data-table__num">ms/step</th><th scope="col" className="data-table__num">Share</th></tr></thead>
-    <tbody>{phases.map(phase => <tr key={phase.key}>
-      <th scope="row"><span className="phase-swatch" style={{backgroundColor: phase.colour}} />{phase.label}
+    <tbody>{shownPhases(total, measures).map(phase => <tr key={phase.key}>
+      <th scope="row"><span className="phase-swatch" style={{backgroundColor: phase.colour}} />{phaseLabel(phase, total)}
         {explain && <span className="phase-definition">{phase.meaning}</span>}</th>
-      <td className="data-table__num">{ms(total.seconds[phase.key], total.steps)}</td>
+      <td className="data-table__num">{ms(total.seconds[phase.key], phaseSteps(phase.key, total))}</td>
       <td className="data-table__num">{share(total.seconds[phase.key], total.elapsed)}%</td>
     </tr>)}</tbody>
   </table></TableScroll>;
 }
 
-function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
+function PhaseChart({ rows, measures }: { rows: RunPhaseRow[]; measures: boolean }) {
   const id = useId();
   // Keep the chart legible for long runs. Combine all adjacent intervals in a bin,
   // so a slow checkpoint is still counted even when there are thousands of rows.
@@ -106,12 +127,14 @@ function PhaseChart({ rows }: { rows: RunPhaseRow[] }) {
       aria-valuetext={steps} onChange={event => pick(Number(event.target.value))} />
       </>}
     </Explained>
-    <Breakdown total={current} title={`${steps} · phase breakdown`} explain />
+    <Breakdown total={current} title={`${steps} · phase breakdown`} measures={measures} explain />
     <p>In {steps.toLowerCase()}, {biggestNames} {phases.filter(phase => current.seconds[phase.key] === biggest).length > 1 ? "tie for the largest recorded component" : "is the largest recorded component"}, at {ms(biggest, current.steps)} ms per step. This describes this group, not necessarily the whole run.</p>
   </div>;
 }
 
-function MeasuredPhases({ rows, compact, completed }: { rows: RunPhaseRow[]; compact: boolean; completed: number | null }) {
+function MeasuredPhases({ rows, compact, completed, measures }: {
+  rows: RunPhaseRow[]; compact: boolean; completed: number | null; measures: boolean;
+}) {
   const total = useMemo(() => totalPhases(rows), [rows]);
   const largest = phases.reduce((a, b) => total.seconds[b.key] > total.seconds[a.key] ? b : a);
   const modes = new Set(rows.map(r => r.read_mode));
@@ -130,16 +153,27 @@ function MeasuredPhases({ rows, compact, completed }: { rows: RunPhaseRow[]; com
       Making predictions, finding gradients and updating weights together took {share(model, total.elapsed)}%.</p>
     <p>Token location · <strong>{locations}</strong>. {modes.has("mapped") && "The training split was memory-mapped. Windows can come from the file or from pages the computer kept in memory. "}
       {modes.has("memory") && "The training split fitted in memory. Reading its file at start-up is outside this chart. Preparing later batches reads the copy in memory. "}</p>
-    {compact ? <Breakdown total={total} title="All measured steps" /> : <>
+    {compact ? <Breakdown total={total} title="All measured steps" measures={measures} /> : <>
       <p>Preparing the update batches requested {number.format(total.bytes)} bytes of token windows. Evaluation reads are timed separately under Evaluating progress and are excluded from this byte count.
         {total.seconds.data > 0 && <> That gives {number.format(total.bytes / 1e6 / total.seconds.data)} MB/s across batch preparation.</>} Inputs and targets overlap and both count.
         This rate includes choosing and assembling the batch. Physical disk and network traffic were not measured.</p>
-      <PhaseChart rows={rows} />
+      <PhaseChart rows={rows} measures={measures} />
       <p><strong>Try one change.</strong> {experiments[largest.key]}</p>
       <p>Evaluation and saves count here across all the steps in their group. The existing tokens-per-second chart measures only the training update. Pauses and start-up are outside both charts.
         {rows.some(row => row.device !== "cpu") && " Timing waited for the GPU at each mark. These waits can make a timed run slower."}</p>
     </>}
   </div>;
+}
+
+/** Intervals written before the measurement had its own phase hold it inside the optimiser's. */
+function MeasurementNote({ rows, measures }: { rows: RunPhaseRow[]; measures: boolean }) {
+  if (!measures) return null;
+  const first = rows.find(row => row.seconds.weight_measurement !== undefined);
+  if (!first) return <p>The optimiser phase includes the optional weight measurement.</p>;
+  const earlier = rows.filter(row => row.seconds.weight_measurement === undefined && row.step < first.start_step);
+  return earlier.length > 0
+    ? <p>Up to step {number.format(earlier[earlier.length - 1]!.step)}, the optimiser phase includes the optional weight measurement.</p>
+    : null;
 }
 
 function PhaseData({ run, compact, selectedMarkers }: { run: RunInfo; compact: boolean; selectedMarkers?: ChartMarker[] | undefined }) {
@@ -153,6 +187,7 @@ function PhaseData({ run, compact, selectedMarkers }: { run: RunInfo; compact: b
     return <Empty title="No completed timing interval" hint={coverage + "The lab writes an interval after up to ten steps, at a checkpoint or when a run stops after an update."} />;
   }
   const rows = query.data;
+  const measures = run.config.measure_weight_updates === true;
   return <>
     {selectedMarkers?.map(marker => {
       const interval = rows.find(row => row.start_step <= marker.x && row.step >= marker.x);
@@ -160,8 +195,8 @@ function PhaseData({ run, compact, selectedMarkers }: { run: RunInfo; compact: b
         ? `A recorded timing interval covers steps ${number.format(interval.start_step)}–${number.format(interval.step)}. Its durations describe the whole interval.`
         : "No recorded training phase interval covers this step."}</p>;
     })}
-    {run.config.measure_weight_updates === true && <p>The optimiser phase includes the optional weight measurement.</p>}
-    <MeasuredPhases rows={rows} compact={compact} completed={completed} />
+    <MeasurementNote rows={rows} measures={measures} />
+    <MeasuredPhases rows={rows} compact={compact} completed={completed} measures={measures} />
   </>;
 }
 

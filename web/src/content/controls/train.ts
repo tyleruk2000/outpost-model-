@@ -420,7 +420,7 @@ export const trainControls = {
     ],
     defaultValue: "Off",
     defaultWhy: `${NO_REASON} Observed, not a reason: off, no copy is held.`,
-    range: "On needs the CPU and a model whose copy fits in 64 MiB (about 16.7 million parameters); otherwise the start is refused. For a model of 1,000,000 parameters or more, Device auto picks a graphics processor when this computer has one, so set Device to cpu.",
+    range: "On needs the CPU or Apple's graphics processor (mps) and a model whose measurement arrays fit in 64 MiB (about 16.7 million parameters); otherwise the start is refused. It has not been checked on an NVIDIA graphics processor (cuda), so a run there is refused.",
     term: "Weight movement",
     notMeasured: "Its cost is recorded for each step of a run that uses it, on that run's page; nothing is measured before the run.",
     source: "server/modellab/training/weight_updates.py WeightUpdateMeasurement, weight_update_budget",
