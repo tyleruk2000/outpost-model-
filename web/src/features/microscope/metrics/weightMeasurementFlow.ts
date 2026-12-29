@@ -51,6 +51,8 @@ export function weightMeasurementFlow(row: RunStepRow, parameters?: number): Flo
     mode: "recorded",
     source: `Step ${row.step.toLocaleString("en-GB")}'s record; the steps as WeightUpdateMeasurement in server/modellab/training/weight_updates.py runs them`,
     nodes, edges,
-    ...(row.weight_update_measure_s !== undefined ? { total: time("the measurement's own time", row.weight_update_measure_s) } : {}),
+    // Said as a note: the component labels `total` "The whole run", and this is one update.
+    ...(row.weight_update_measure_s !== undefined && Number.isFinite(row.weight_update_measure_s)
+      ? { note: `The measurement's own time in this update: ${(row.weight_update_measure_s * 1000).toLocaleString("en-GB", { maximumSignificantDigits: 3 })} ms` } : {}),
   };
 }

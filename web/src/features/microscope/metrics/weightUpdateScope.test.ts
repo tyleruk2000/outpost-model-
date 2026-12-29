@@ -44,7 +44,8 @@ describe("weightUpdateScope", () => {
     expect(mps.nodes.map(n => n.id)).toEqual(["copy", "update", "groups", "move", "sum"]);
     expect(mps.nodes.find(n => n.id === "move")!.figures![0]).toMatchObject({ value: 8, unit: "bytes", basis: "worked_out" });
     expect(mps.nodes.find(n => n.id === "update")!.figures).toBeUndefined();
-    expect(mps.total).toEqual([{ label: "the measurement's own time", value: 3, unit: "ms", basis: "measured" }]);
+    expect(mps.total).toBeUndefined();
+    expect(mps.note).toBe("The measurement's own time in this update: 3 ms");
     expect(weightMeasurementFlow({ ...row, weight_update_norm: undefined })).toBeNull();
   });
 });
