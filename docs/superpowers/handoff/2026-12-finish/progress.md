@@ -483,6 +483,28 @@ watchdog text with lab-dte's (c31ae737).
     outside what the `gpt2_product` acceptance covers.
   - lab-xtv's design (weights mapped from disk for CPU inference; training offload
     measured as not worth building) is with a reviewer.
+- **Later on 29 December 2026, merged and gated:**
+  - fcb541a3, lab-xtv phase 1 (reviewed): a saved GPT is rebuilt from the tensors that
+    were read, with no second copy; the same quirk fixed in `materialise_eval`.
+  - 05eb132d, lab-7va phases 1 to 3 (reviewed): the weight-update measurement on MPS,
+    its own timing phase, CUDA refused by name. Phase 4 (the quiet-machine profile,
+    memory against the allowance, the guide's working of the bound, CURRENT-STATE) is
+    not done; no measured time or memory is claimed on any page.
+  - 6de82a4d, lab-xtv phase 2 (reviewed): weights mapped from the verified file for
+    Explore and Chat on macOS CPU from the internal disk, the file's size, mtime and
+    ctime checked around every use; `Lab.load` never maps (the coordinator's decision).
+    Not verified: the `checkpoint_changed` error state in a browser at 390 px; Storage's
+    words while a deleted file is still held. Phases 3 to 5 (the bench, the lesson
+    screen, recorded runs) are not built.
+  - ea7427e6, the coordinator's one-line help wording (not read by a second agent).
+  - **Gates on 05eb132d**: locks unchanged; server 13,060 passed, 50 skipped (the same
+    under 3.13); web 4,698, typecheck and build clean; end to end 288 passed, 10
+    skipped; wide text 288 and 10; examples 660 and 13. GitHub 52616759029: all green.
+  - **Gates on ea7427e6**: locks unchanged; server 13,195 passed, 51 skipped (the same
+    under 3.13); web 4,698; end to end 288 and 10; wide text 288 and 10; the limit spec
+    1; examples 660 and 13.
+  - **Still true:** none of the five locks lab-cug moved has an acceptance, and the
+    owner's lab still runs fc14e8c4907a.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
