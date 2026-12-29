@@ -115,8 +115,12 @@ async function faults(page: Page, width: number): Promise<string[]> {
       const box = element.getBoundingClientRect();
       if (box.width > 0 && (box.left < -0.5 || box.right > edge + 0.5)) found.push(`${element.tagName.toLowerCase()}.${String(element.className).trim().split(/\s+/).join(".")} past the window ${span(box)}`);
       // Cut short: text hidden by its own box's overflow (a visually hidden line is 1 px wide on
-      // purpose). A computer's name too long for its 16rem in the row is folded, not cut.
-      if (box.width > 1 && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== "visible") {
+      // purpose). The one exception is a computer's name too long for its 16rem in the row, which
+      // is cut with an ellipsis by design (the owner's decision of 29 December 2026), reachable by
+      // Tab and drawn whole on focus or hover.
+      const cutName = element.matches(".shell__header[data-name-cut='true'] .machine-name[tabindex='0']")
+        && getComputedStyle(element).textOverflow === "ellipsis";
+      if (!cutName && box.width > 1 && element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== "visible") {
         found.push(`${element.tagName.toLowerCase()}.${String(element.className).trim().split(/\s+/).join(".")} cut short (${element.scrollWidth} of ${element.clientWidth} px)`);
       }
     }
@@ -130,7 +134,7 @@ test("the header keeps its parts apart and within the window from 320 to 1920 px
   test.setTimeout(600_000);
   const runId = await finishedRun(page);
   const failures: string[] = [];
-  // The long name folds the computer at every width; the one that fits keeps it in the row from 75rem.
+  // Past 75rem the computer stands in the row whatever its name's length: a long one is cut short.
   for (const machine of [MACHINE, FILLS]) for (const theme of ["light", "dark"] as const) {
     await page.unrouteAll();
     await fullest(page, runId, machine);
@@ -151,10 +155,10 @@ test("the header keeps its parts apart and within the window from 320 to 1920 px
           // Laid out again at once; one more frame lets the container queries settle.
           await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
           const found = await faults(page, width);
-          // Which layout it took: past 75rem the computer stands in the row unless its name is too long.
+          // Which layout it took: past 75rem the computer stands in the row.
           const rowWidth = 75 * 16 * scale / 100;
           const folded = await page.locator(".shell__status-toggle").isVisible();
-          if (width > rowWidth && folded !== (machine === MACHINE)) found.push(`the Device button ${folded ? "shown" : "hidden"}`);
+          if (width > rowWidth && folded) found.push("the Device button shown");
           if (found.length) failures.push(`${width} px, ${scale}%, ${fontName}, ${theme}, "${machine}": ${found.join("; ")}`);
         }
       }
@@ -163,7 +167,7 @@ test("the header keeps its parts apart and within the window from 320 to 1920 px
   expect(failures, failures.join("\n")).toEqual([]);
 });
 
-test("at the usual text size a computer name that fits keeps the whole row from 1201 px, and a longer one folds", async ({ page }) => {
+test("at the usual text size a computer name that fits keeps the whole row from 1201 px, and a longer one is cut short in it", async ({ page }) => {
   const runId = await finishedRun(page);
   await fullest(page, runId);
   await page.route(/\/api\/system$/, async route => {
@@ -183,7 +187,9 @@ test("at the usual text size a computer name that fits keeps the whole row from 
     await expect(toggle, `${width} px: no Device button`).toBeHidden();
     expect(await faults(page, width), `${width} px`).toEqual([]);
   }
-  // A name longer than its room folds behind the Device button even at 1920 px, shown whole when opened.
+  // A name longer than its room stays in the row at 1920 px, cut short with an ellipsis (the owner's
+  // decision of 29 December 2026). Its whole text is in the page for a screen reader, it can be
+  // reached by Tab, and on focus or hover the whole name is drawn below it.
   await page.unroute(/\/api\/system$/);
   await page.route(/\/api\/system$/, async route => {
     const answer = await route.fetch();
@@ -191,15 +197,27 @@ test("at the usual text size a computer name that fits keeps the whole row from 
   });
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto("/guides");
-  await expect(toggle).toBeVisible();
-  await expect(header.locator(".machine-name")).toBeHidden();
-  await toggle.focus();
-  await page.keyboard.press("Enter");
-  await expect(header.locator(".machine-name")).toHaveText(MACHINE);
-  await expect.poll(() => header.locator(".machine-name").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  const name = header.locator(".machine-name");
+  await expect(name).toBeVisible();
+  await expect(toggle).toBeHidden();
+  await expect(name).toHaveText(MACHINE);
+  await expect.poll(() => name.evaluate(element => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  expect(await name.evaluate(element => getComputedStyle(element).textOverflow)).toBe("ellipsis");
   expect(await faults(page, 1920)).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(toggle).toBeFocused();
+  const tip = () => name.evaluate(element => {
+    const after = getComputedStyle(element, "::after");
+    return { shown: after.display !== "none", text: after.content };
+  });
+  expect((await tip()).shown).toBe(false);
+  await header.getByRole("link", { name: "Model lab", exact: true }).focus();
+  for (let n = 0; n < 6 && !(await name.evaluate(element => element === document.activeElement)); n++) await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  expect(await tip()).toEqual({ shown: true, text: JSON.stringify(MACHINE) });
+  // The drawn name stays inside the window.
+  expect(await name.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return box.right <= window.innerWidth;
+  })).toBe(true);
 });
 
 test("with smaller text a 760 px window keeps the wider layout and its header row", async ({ page }) => {
@@ -217,7 +235,7 @@ test("with smaller text a 760 px window keeps the wider layout and its header ro
 
 /** The header's controls in the page's order, as drawn, each named by its label or its text. */
 async function headerControls(page: Page): Promise<string[]> {
-  return page.getByRole("banner").evaluate(header => [...header.querySelectorAll("a[href], button")]
+  return page.getByRole("banner").evaluate(header => [...header.querySelectorAll("a[href], button, [tabindex='0']")]
     .filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden")
     .map(element => element.getAttribute("aria-label") ?? element.textContent!.trim().slice(0, 24)));
 }
@@ -275,6 +293,8 @@ test("the header's Device fold, its keyboard order and the phone's menu work acr
         } else {
           await expect(header.locator(".machine-name"), label).toBeVisible();
           await expect(header.getByRole("group", { name: "Hardware now" }), label).toBeVisible();
+          // In the row the long name is cut short, so it is one of the stops Tab makes, above.
+          await expect(header.locator(".machine-name"), label).toHaveAttribute("tabindex", "0");
         }
         // In the phone's layout, chosen by the text's size as well as the window's, the menu
         // folds behind its button, which the keyboard reaches next after the header, and opens.
