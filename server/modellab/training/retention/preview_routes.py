@@ -5,6 +5,7 @@ folder whose owner enrolled it by hand (a managed Host); elsewhere they refuse w
 `retention_not_enrolled`. Apply removes only what one short-lived proposal showed,
 and only after the person confirmed it. Responses never carry paths or raw file versions.
 """
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -83,6 +84,43 @@ class Applied(Facts):
     stopped: Problem | None
 
 
+_BUSY_HINTS = {
+    "run_in_progress": "Stop it, or wait until it finishes, then preview its saved files again.",
+    "run_queued": "Stop it to take it out of the queue, or wait until it has trained, then preview its saved files again.",
+}
+
+
+def _busy(worker, run_id) -> LabError | None:
+    """`run_in_progress` or `run_queued` in this panel's words while the run trains or waits, else None."""
+    try:
+        worker.check_can_delete(run_id, action="move")
+    except LabError as error:
+        if error.code == "run_in_progress":
+            return LabError(error.code, f"The run {run_id} is training, so its saved files are still being written.",
+                            _BUSY_HINTS[error.code], status=409)
+        if error.code == "run_queued":
+            return LabError(error.code, f"The run {run_id} is waiting in the queue to train.", _BUSY_HINTS[error.code], status=409)
+    return None
+
+
+@contextmanager
+def _while_training(request: Request, run_id: str):
+    """Say that a run is training, not that its storage changed or that it can be moved.
+
+    The worker's refusal (`check_can_delete`, in a source-locked file) ends "then move it",
+    and a live run's saves change the folder under every preview's scan, which reads as
+    `retention_inventory_unavailable` ("Check the original storage"). Try-out of 29 December 2026.
+    """
+    try:
+        yield
+    except LabError as error:
+        if error.code in _BUSY_HINTS or error.code == "retention_inventory_unavailable":
+            busy = _busy(request.app.state.worker, run_id)
+            if busy is not None:
+                raise busy from error
+        raise
+
+
 def _enrolled(request: Request):
     if catalogue_owner.current(request.app.state.data_dir) is None:
         raise retention_eligibility.refused("retention_not_enrolled")
@@ -120,15 +158,17 @@ async def preview(run_id: str, body: retention_preview.Request, request: Request
                                        "unfinished_records": _unfinished(data_dir, run_id),
                                        "enrolled": catalogue_owner.current(data_dir) is not None})
 
-    return await run_in_threadpool(inspect)
+    with _while_training(request, run_id):
+        return await run_in_threadpool(inspect)
 
 
 @router.post("/api/runs/{run_id}/retention/check")
 async def check(run_id: str, body: CheckRequest, request: Request) -> Check:
     """Prove in a fresh CPU process that the latest full checkpoint continues training exactly."""
     _enrolled(request)
-    checked = await run_in_threadpool(retention_check.check, request.app.state.worker, run_id,
-                                      confirm_private=body.confirm_private)
+    with _while_training(request, run_id):
+        checked = await run_in_threadpool(retention_check.check, request.app.state.worker, run_id,
+                                          confirm_private=body.confirm_private)
     return Check(check=checked.id, step=checked.step, expires_in_seconds=checked.expires_in_seconds)
 
 
@@ -141,7 +181,8 @@ async def propose(run_id: str, body: ProposeRequest, request: Request) -> Propos
         return retention_confirmation.propose(request.app.state.data_dir, run_id, body.policy,
                                               _proof(request, run_id, body.check))
 
-    view, token = await run_in_threadpool(hold)
+    with _while_training(request, run_id):
+        view, token = await run_in_threadpool(hold)
     view = view.model_copy(update={"interrupted_removal": await run_in_threadpool(
         retention_retire.pending_format, request.app.state.data_dir, run_id), "enrolled": True})
     return Proposal(preview=view, token=token, expires_in_seconds=retention_confirmation.TTL_SECONDS)
@@ -163,7 +204,8 @@ def _applied(outcome: retention_apply.Outcome) -> Applied:
 async def apply(run_id: str, body: ApplyRequest, request: Request) -> Applied:
     """Record the confirmed policy and remove exactly the confirmed files, stopping at the first refusal."""
     _enrolled(request)
-    outcome = await run_in_threadpool(retention_apply.apply, request.app.state.worker, run_id, body.token)
+    with _while_training(request, run_id):
+        outcome = await run_in_threadpool(retention_apply.apply, request.app.state.worker, run_id, body.token)
     return _applied(outcome)
 
 
@@ -208,7 +250,8 @@ async def settle(run_id: str, body: SettleRequest, request: Request) -> Settled:
             retention_apply.announce(worker, run_id, [source])
         return outcome
 
-    outcome = await run_in_threadpool(finish)
+    with _while_training(request, run_id):
+        outcome = await run_in_threadpool(finish)
     return Settled(settled=outcome == "settled", restored=outcome == "restored")
 
 
@@ -260,4 +303,5 @@ async def finish_records(run_id: str, request: Request) -> FinishedRecords:
             (finished if done else left).append(step_view)
         return FinishedRecords(finished=tuple(finished), left=tuple(left))
 
-    return await run_in_threadpool(worker.storage_operation, run_id, finish)
+    with _while_training(request, run_id):
+        return await run_in_threadpool(worker.storage_operation, run_id, finish)

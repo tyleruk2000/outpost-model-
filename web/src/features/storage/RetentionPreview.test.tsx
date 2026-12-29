@@ -242,6 +242,11 @@ describe("Saved files and their limit", () => {
     const { panel } = await openPanel();
     expect(panel.getByText(/This run is finished, so all of its full checkpoints are kept/)).toBeVisible();
     expect(panel.queryByRole("button", { name: "Check continued training" })).toBeNull();
+    // Try-out of 29 December 2026: each full checkpoint's row said it was kept until the check
+    // passed, a check this run can never take (the server refuses it, retention_run_finished).
+    const table = within(panel.getByRole("table"));
+    expect(table.queryByText(/until “Check continued training” has passed/)).toBeNull();
+    expect(table.getAllByText(/The run is finished, so every full checkpoint is kept/)).toHaveLength(2);
   });
 
   it("turns a recorded limit off with a confirmation that removes nothing", async () => {

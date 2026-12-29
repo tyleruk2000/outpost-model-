@@ -25,7 +25,7 @@ const placementText = {
   unresolved: "Some files differ from the recorded inventory.",
 };
 
-function SavedFileTable({ entries, policy }: { entries: SavedFile[]; policy: Policy }) {
+function SavedFileTable({ entries, policy, finished }: { entries: SavedFile[]; policy: Policy; finished: boolean }) {
   const [shown, setShown] = useState(pageSize);
   if (!entries.length) return <p>This run has no saved files yet. Saves appear here once training writes them.</p>;
   const rows = inStepOrder(entries);
@@ -37,7 +37,7 @@ function SavedFileTable({ entries, policy }: { entries: SavedFile[]; policy: Pol
           <th scope="col" className="data-table__num">Size</th><th scope="col">Size is</th><th scope="col">Why</th></tr></thead>
         <tbody>
           {rows.slice(0, shown).map(file => {
-            const { word, why } = decision(file, policy);
+            const { word, why } = decision(file, policy, finished);
             // Each cell names its column (`data-label`): on a phone a row becomes one block and the header is hidden.
             return <tr key={`${file.format}-${file.step}`}>
               <td className="data-table__num" data-label="Step">{count(file.step)}</td>
@@ -351,7 +351,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
             <dt>Snapshot</dt><dd>{size(preview.estimate.snapshot_bytes)}</dd>
           </dl>
         </details>}
-        <SavedFileTable entries={preview.entries} policy={preview.preview_policy} />
+        <SavedFileTable entries={preview.entries} policy={preview.preview_policy} finished={finished} />
 
         {canLimit && <form className="storage-form" onSubmit={event => {
           event.preventDefault();
