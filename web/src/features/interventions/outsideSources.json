@@ -1,0 +1,110 @@
+{
+  "read": "29 December 2026",
+  "note": "Each page was opened and the part named in `part` read on the date in `read`; `says` puts what that part says in plain words, quoting at most a short phrase. A paper's results are its own, on its own models and tasks, not this lab's. The lab never fetches these addresses: they are text, opened only if the person follows one.",
+  "claims": [
+    {"id": "method", "words": "what activation patching is, and where the method comes from"},
+    {"id": "runs", "words": "a clean run, a corrupted run and a run of the corrupted prompt with one vector restored, on prompts of the same length"},
+    {"id": "directions", "words": "what one patch in each direction shows, and that it shows it for these prompts only"},
+    {"id": "margin", "words": "the margin (logit difference) as the score"},
+    {"id": "ablation", "words": "switching parts off, and a mean in place of zeros"},
+    {"id": "probe", "words": "a probe shows a fact can be read, not that the model uses it; its control"}
+  ],
+  "sources": [
+    {
+      "id": "vig2020",
+      "claims": ["method"],
+      "authors": "Vig, Gehrmann, Belinkov and others",
+      "title": "Causal Mediation Analysis for Interpreting Neural NLP: The Case of Gender Bias",
+      "year": 2020,
+      "where": "arXiv 2004.12265 (expanded version)",
+      "address": "https://arxiv.org/abs/2004.12265",
+      "part": "abstract",
+      "read": "29 December 2026",
+      "says": "Proposes causal mediation analysis to find which parts of a pretrained language model cause a behaviour (gender bias), looking at single neurons and attention heads, and splits the effect into a direct one and one that passes through those parts."
+    },
+    {
+      "id": "geiger2021",
+      "claims": ["method"],
+      "authors": "Geiger, Lu, Icard and Potts",
+      "title": "Causal Abstractions of Neural Networks",
+      "year": 2021,
+      "where": "NeurIPS 2021 (arXiv 2106.02997)",
+      "address": "https://arxiv.org/abs/2106.02997",
+      "part": "abstract",
+      "read": "29 December 2026",
+      "says": "Uses “interchange interventions” to test whether a network's internal vectors play the causal part of the variables in a model of the task."
+    },
+    {
+      "id": "meng2022",
+      "claims": ["method", "runs"],
+      "authors": "Meng, Bau, Andonian and Belinkov",
+      "title": "Locating and Editing Factual Associations in GPT",
+      "year": 2022,
+      "where": "NeurIPS 2022 (arXiv 2202.05262)",
+      "address": "https://arxiv.org/abs/2202.05262",
+      "part": "section 2.1",
+      "read": "29 December 2026",
+      "says": "Calls its method causal tracing and credits causal mediation analysis (Pearl; Vig and others). It makes three runs: a clean run of a factual prompt, a corrupted run with noise added to the subject's token embeddings, and the corrupted run again with one hidden state, at one token and one layer, set back to its clean value. It measures the correct answer's probability, mainly on GPT-2 XL. The corruption is noise, not a second prompt as on this page."
+    },
+    {
+      "id": "zhang2023",
+      "claims": ["runs", "margin"],
+      "authors": "Zhang and Nanda",
+      "title": "Towards Best Practices of Activation Patching in Language Models: Metrics and Methods",
+      "year": 2023,
+      "where": "ICLR 2024 (arXiv 2309.16042)",
+      "address": "https://arxiv.org/abs/2309.16042",
+      "part": "abstract, introduction and section 6",
+      "read": "29 December 2026",
+      "says": "Compares two ways of corrupting: noise added to the key tokens' embeddings, and replacing those tokens with similar ones of the same sequence length. It finds that the choice of corruption and of score can give different answers about where something happens, recommends replacing tokens where possible because noise puts the model off distribution, advises against probability as the score, and finds the logit difference convincing for locating."
+    },
+    {
+      "id": "heimersheim2024",
+      "claims": ["directions", "margin", "ablation"],
+      "authors": "Heimersheim and Nanda",
+      "title": "How to use and interpret activation patching",
+      "year": 2024,
+      "where": "arXiv 2404.15255",
+      "address": "https://arxiv.org/abs/2404.15255",
+      "part": "sections 2.3 to 2.5, 3.2, 4 and 5",
+      "read": "29 December 2026",
+      "says": "Calls a clean-into-corrupted patch denoising and a corrupted-into-clean patch noising: denoising shows whether the patched activations were sufficient to restore the behaviour, noising whether they were necessary to keep it. Patched one at a time, denoising misses parts that only work together and noising misses parts that back each other up. Patching is “always based on prompt distributions” and says nothing outside them. The authors trust the logit difference most. Replacing activations with a dataset mean is “slightly more principled than zero ablating”, since zero has no special meaning, and patching tends to take the model less far from what it saw in training than ablation does."
+    },
+    {
+      "id": "wang2022",
+      "claims": ["margin", "ablation"],
+      "authors": "Wang, Variengien, Conmy, Shlegeris and Steinhardt",
+      "title": "Interpretability in the Wild: a Circuit for Indirect Object Identification in GPT-2 small",
+      "year": 2022,
+      "where": "arXiv 2211.00593",
+      "address": "https://arxiv.org/abs/2211.00593",
+      "part": "sections 2 and 2.1, and its closing discussion",
+      "read": "29 December 2026",
+      "says": "Scores GPT-2 small by the logit difference between two names. To switch a part off it uses its mean over a reference set of prompts with the names replaced, not zeros, which it calls “an arbitrary value”: later parts may rely on a part's average output, and zeros gave noisy results. It leaves scaling the approach to larger models as a future challenge."
+    },
+    {
+      "id": "hewitt2019",
+      "claims": ["probe"],
+      "authors": "Hewitt and Liang",
+      "title": "Designing and Interpreting Probes with Control Tasks",
+      "year": 2019,
+      "where": "EMNLP 2019 (arXiv 1909.03368)",
+      "address": "https://arxiv.org/abs/1909.03368",
+      "part": "abstract, sections 1 and 2.3",
+      "read": "29 December 2026",
+      "says": "Asks whether a probe's high accuracy shows what the representation holds or that the probe has learnt the task itself. Its control task gives each word type a fixed random label; selectivity is the probe's accuracy on the real task minus its accuracy on the control. This page's control is not that task: it shuffles the labels of its own training pairs."
+    },
+    {
+      "id": "belinkov2021",
+      "claims": ["probe"],
+      "authors": "Belinkov",
+      "title": "Probing Classifiers: Promises, Shortcomings, and Advances",
+      "year": 2021,
+      "where": "Computational Linguistics (arXiv 2102.12452)",
+      "address": "https://arxiv.org/abs/2102.12452",
+      "part": "sections 4.1, 4.3 and 5",
+      "read": "29 December 2026",
+      "says": "A probe can show that a property lines up with a model's representations, not whether the model relies on it; interventions that change the representations are proposed to test use, and the studies that tried them reached different conclusions about whether probes find what the model uses."
+    }
+  ]
+}
