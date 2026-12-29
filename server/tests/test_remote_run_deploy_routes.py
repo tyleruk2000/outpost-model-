@@ -222,6 +222,58 @@ def test_a_deploy_that_ends_while_its_record_is_being_read_is_not_shown_as_inter
     assert deploys._read_shown(None, "d1")["state"] == "interrupted"
 
 
+def test_a_deploy_read_just_after_its_first_save_is_live_not_interrupted(lab, monkeypatch):
+    """The first save says "sending". A list read between that save and the job's start must find the job live, so
+    the job is listed live before the record is first saved."""
+    made = planned(lab)
+    real, seen = deploys._write, []
+
+    def write_then_read(data_dir, record):
+        real(data_dir, record)
+        if not seen:
+            seen.append({row["id"]: (row["state"], row["live"]) for row in deploys.list_records(data_dir)}[record["id"]])
+    monkeypatch.setattr(deploys, "_write", write_then_read)
+    record = deploys.start_deploy(lab.data_dir, made["sha256"], TOKEN, lab.fake.transport(), export_id=lab.export["id"],
+                                  wait=True)
+    assert seen == [("sending", True)] and record["state"] == "deployed" and record["live"] is False
+
+
+def test_a_deploy_whose_first_save_fails_is_not_left_live(lab, monkeypatch):
+    made = planned(lab)
+
+    def full(data_dir, record):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(deploys, "_write", full)
+    with pytest.raises(OSError):
+        deploys.start_deploy(lab.data_dir, made["sha256"], TOKEN, lab.fake.transport(), export_id=lab.export["id"], wait=True)
+    assert deploys._LIVE == {} and not deploys.sending() and lab.fake.log() == []
+
+
+def test_a_delete_pressed_as_a_deploy_ends_never_acts_on_the_record_read_before_the_end(lab, monkeypatch):
+    """The record is read saying "sending" (no fine-tune id yet), then the deploy saves its end and leaves the live
+    list. The delete must not go on with the record it read first: whether the deploy is live is looked at first."""
+    _, record = deployed(lab)
+    ended = deploys._raw_record(lab.data_dir, record["id"])
+    sending = {**ended, "state": "sending", "finetune_id_sha256": None, "finetune_id_last4": None, "finished_at": None}
+    deploys._write(lab.data_dir, sending)
+    deploys._LIVE[record["id"]] = deploys.Job()
+    real = deploys._raw_record
+
+    def read_then_end(data_dir, record_id):
+        found = real(data_dir, record_id)
+        if deploys._LIVE.pop(record_id, None) is not None:  # the deploy ends just after this read
+            deploys._write(data_dir, ended)
+        return found
+    monkeypatch.setattr(deploys, "_raw_record", read_then_end)
+    before = len(lab.fake.log())
+    try:
+        reply = post(lab, f"/api/remote-run/deploys/{record['id']}/delete", {"account_id": ACCOUNT, "api_token": TOKEN})
+    finally:
+        deploys._LIVE.pop(record["id"], None)
+    assert reply.status_code == 409 and reply.json()["error"]["code"] == "remote_run_deploy_busy", reply.text
+    assert len(lab.fake.log()) == before
+
+
 def test_delete_after_a_restart_finds_the_fine_tune_by_its_recorded_name(lab, tmp_path):
     _, record = deployed(lab)
     fake = lab.fake

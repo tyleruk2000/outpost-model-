@@ -122,3 +122,60 @@ def test_the_saves_of_a_running_job_are_never_touched(managed_root, monkeypatch)
             late = post(lab, run_id, "apply", {"token": proposed.json()["token"]})
         assert late.status_code == 409 and late.json()["error"]["code"] == "retention_confirmation_changed"
         assert tree(owner) == after
+
+
+def _changing(*args):
+    from modellab.training.retention import preview as retention_preview
+
+    raise retention_preview._changed()
+
+
+def test_a_training_run_is_refused_in_words_about_training_not_storage_or_moving(managed_root, monkeypatch):
+    """Try-out of 29 December 2026 (lab-g3c.11.9): while a run trained, Preview said "The saved-file
+    inventory cannot be verified. Check the original storage" (its files changed under the scan),
+    and the hint of Confirm and apply and of the check ended "then move it". Both now say the run
+    is training and that the preview can be tried again once it stops."""
+    from modellab.training.retention import preview as retention_preview
+
+    with running_lab(managed_root) as lab:
+        worker = lab.app.state.worker
+        written, release = Event(), Event()
+        report = worker._report
+
+        def barrier(run_id, row):
+            report(run_id, row)
+            if (row["type"], row["step"]) == ("run.checkpoint", 2):
+                written.set()
+                assert release.wait(20)
+
+        with monkeypatch.context() as pause:
+            pause.setattr(worker, "_report", barrier)
+            run_id = start(lab, small_config(lab, device="cpu", steps=6, snapshot_interval=1))["id"]
+            try:
+                assert written.wait(20)
+                with worker._host.active():
+                    proposed = post(lab, run_id, "propose", {"policy": LIMIT})
+                    assert proposed.status_code == 200, proposed.text
+                    for action, body in (("apply", {"token": proposed.json()["token"]}), ("check", {})):
+                        refused = post(lab, run_id, action, body)
+                        assert refused.status_code == 409, refused.text
+                        error = refused.json()["error"]
+                        assert error["code"] == "run_in_progress", (action, error)
+                        assert "move" not in error["hint"] and "preview" in error["hint"].lower(), (action, error)
+                    # A save written while the preview reads the folder, as a live run does to most scans.
+                    with monkeypatch.context() as changing:
+                        changing.setattr(retention_preview, "observe", _changing)
+                        for action, body in (("preview", {}), ("propose", {"policy": LIMIT})):
+                            refused = post(lab, run_id, action, body)
+                            assert refused.status_code == 409, refused.text
+                            error = refused.json()["error"]
+                            assert error["code"] == "run_in_progress", (action, error)
+                            assert "storage" not in error["hint"] and "training" in error["message"], (action, error)
+            finally:
+                release.set()
+            wait_for_status(lab.client, run_id, "finished")
+        # Once it has stopped training, the same failure keeps its own words about storage.
+        with monkeypatch.context() as changing, worker._host.active():
+            changing.setattr(retention_preview, "observe", _changing)
+            settled = post(lab, run_id, "preview", {})
+        assert settled.status_code == 409 and settled.json()["error"]["code"] == "retention_inventory_unavailable"

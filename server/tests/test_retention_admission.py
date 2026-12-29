@@ -143,6 +143,35 @@ def test_enrolment_preserves_checkpoints_and_identities(catalogue):
     assert (after.st_ino, after.st_ctime_ns) == (original.st_ino, original.st_ctime_ns)
 
 
+def test_a_copied_enrolled_folder_is_refused_in_plain_words_and_can_be_enrolled_afresh(catalogue):
+    """Try-out of 29 December 2026 (lab-g3c.11.9): a copy of an enrolled data folder (a restored
+    backup) has new inodes, so its enrolment record no longer matches and the lab refused to
+    start with "The managed catalogue's coordination files are unavailable. Reconnect its
+    original storage and restore the original coordination files.", which a person cannot act
+    on. The words now name the data folder, restarting, and the guide's steps for a copy;
+    those steps (remove the two enrolment entries, enrol again) work."""
+    import shutil
+
+    from modellab.catalogue import runtime
+
+    admission.enrol(catalogue)
+    copy = catalogue.parent / "restored"
+    shutil.copytree(catalogue, copy)
+    with pytest.raises(admission.AdmissionUnavailable):
+        admission.owner(copy)
+    error = runtime.unavailable()
+    assert error.code == "retention_unavailable"
+    words = f"{error.message} {error.hint}"
+    assert "coordination" not in words and "catalogue" not in words
+    assert "data folder" in error.message
+    assert "start the lab again" in error.hint and "copy" in error.hint and "Saved-file limits guide" in error.hint
+    shutil.rmtree(copy / ".retention-admission")
+    (copy / ".retention-enrolment").unlink()
+    admission.enrol(copy)
+    with admission.owner(copy):
+        pass
+
+
 def test_missing_metadata_cannot_split_an_occupied_catalogue(catalogue):
     admission.enrol(catalogue)
     metadata, _, _ = _files(catalogue)

@@ -435,6 +435,20 @@ watchdog text with lab-dte's (c31ae737).
   (and its epic lab-hhq), lab-mn5, lab-7va, lab-xtv (the five the owner skips); lab-c51
   (a quiet machine); lab-g3c.11.9 with lab-g3c.11 and lab-g3c (the owner's retention
   try-out); lab-7eh (real runs to make with a quiet machine or an account).
+- **The owner's decisions of the evening of 29 December 2026** ("keep working, you
+  decide; get all the beads finished"): the source-locked edit for lab-cug is approved
+  with lab-c51's, and a fresh acceptance after both; lab-hhq.5 closed as not worth four
+  re-acceptances (and its epic lab-hhq); lab-mn5 folded into lab-7eh and closed; lab-7va
+  and lab-xtv to be designed and built for this Mac (CPU and MPS), CUDA rejected until
+  tried on real hardware; the retention try-out is done by an agent on a scratch copy,
+  the real lab's enrolment stays the owner's.
+- **In progress when this was written**: a second read of the coordinator's own fixes;
+  the retention try-out; lab-cug's fix and relock (no acceptance run yet); the designs
+  for lab-7va and lab-xtv. **Order that must be kept**: merge and gate those; then the
+  acceptances for every lock lab-cug moves, together with lab-c51's (`gpt2_product`
+  1a91366a has had none: three tries were refused for load), alone on the machine with
+  one-minute load under 8 for about an hour and a half per sequence and nothing else
+  running; only then the builds and MPS measurements of lab-7va and lab-xtv.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
