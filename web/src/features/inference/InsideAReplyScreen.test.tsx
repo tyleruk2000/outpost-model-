@@ -668,3 +668,10 @@ it("follows a running row with one chain of reads when the setup read again name
   // The setup now names the row this page already follows: no second read starts before the next poll.
   expect(reads()).toBe(first);
 });
+
+it("lets a whole-row control's help box span the row too, so section 9's Shape is not cut to one column (lab-5os)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/features/inference/inference.css", "utf8").replace(/\s+/g, " ");
+  // `inside-wide` sits on the label inside `.explained`, which is the item of the fields' grid.
+  expect(css).toContain(".inside-wide, .explained:has(> .inside-wide) { grid-column: 1 / -1; }");
+});

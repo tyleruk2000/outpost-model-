@@ -131,6 +131,38 @@ describe("Heatmap", () => {
     expect((document.querySelector(".heatmap__plot") as HTMLElement).style.getPropertyValue("--heatmap-rows")).toBe("");
   });
 
+  it("draws every nth column label when the columns are narrower than a label's line, keeping the chosen one (lab-5os)", () => {
+    fakeCanvas();
+    let width = 160;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("heatmap__col-labels") ? width : 0;
+    });
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo);
+      return element.classList.contains("heatmap__col-labels") ? ({ ...style, fontSize: "24px" } as CSSStyleDeclaration) : style;
+    });
+    const grid = [Array.from({ length: 16 }, (_, index) => index / 16)];
+    const labels = grid[0]!.map((_, index) => `p${index}`);
+    const drawn = () => [...document.querySelectorAll(".heatmap__col-labels .heatmap__label")].map((item) => item.textContent).filter(Boolean);
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    render(<Heatmap values={grid} label="Changed keys" colLabels={labels} selected={{ col: 7 }} />);
+    // 10 px a column under labels 24 px a line: every third label, the chosen column's always, and
+    // none within three columns of it. Every column keeps its place, so each label is under its own column.
+    expect(drawn()).toEqual(["p0", "p3", "p7", "p12", "p15"]);
+    expect(document.querySelectorAll(".heatmap__col-labels .heatmap__label")).toHaveLength(16);
+    // Made wide enough for every label: all of them.
+    width = 640;
+    act(() => resized());
+    expect(drawn()).toEqual(labels);
+    vi.unstubAllGlobals();
+  });
+
   it("marks the selected row", () => {
     fakeCanvas();
     render(<Heatmap values={values} label="Attention" selected={{ row: 1 }} />);

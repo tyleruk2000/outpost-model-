@@ -274,6 +274,9 @@ export const Heatmap = memo(function Heatmap({
   marks,
 }: HeatmapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const colLabelsRef = useRef<HTMLOListElement>(null);
+  // Every how many columns a label is drawn: 1 while each column is at least one label line wide.
+  const [labelEvery, setLabelEvery] = useState(1);
   const [hover, setHover] = useState<HeatCell | null>(null);
   const [cursor, setCursor] = useState<{ row: number; col: number } | null>(null);
   const theme = useThemeVersion();
@@ -319,6 +322,30 @@ export const Heatmap = memo(function Heatmap({
       for (let i = 0; i < cells.length; i += 2) context.fillRect(cells[i + 1] as number, cells[i] as number, 1, 1);
     });
   }, [values, range, names, rows, cols, theme, curve, isNone, rowScale, scale, onlyZeroNeutral]);
+
+  // Drawn column labels stand on end, one label line wide each. When a column is narrower than
+  // that line (many columns, a narrow screen or large text), every nth label is drawn so none
+  // runs into the next (lab-5os); the readout and the screens' table twins name every column.
+  // Measured again whenever the list's width changes, or a label's length (the text's size).
+  const labelsDrawn = drawLabels && colLabels !== undefined && cols <= MAX_LABELS;
+  useLayoutEffect(() => {
+    const list = colLabelsRef.current;
+    if (!list || cols === 0) {
+      setLabelEvery(1);
+      return;
+    }
+    const measure = () => {
+      const line = Number.parseFloat(getComputedStyle(list).fontSize);
+      const band = list.clientWidth / cols;
+      setLabelEvery(band > 0 && line > band ? Math.ceil(line / band) : 1);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    if (list.firstElementChild) observer.observe(list.firstElementChild);
+    return () => observer.disconnect();
+  }, [cols, labelsDrawn]);
 
   const cellAt = (event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): HeatCell | null => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -382,7 +409,10 @@ export const Heatmap = memo(function Heatmap({
   const markWords = shownMarks.length > 0 ? ` (${shownMarks.map((mark) => `${mark.symbol} ${mark.label}`).join(", ")})` : "";
   const readout = shown ? `${cellName(shown.row, shown.col, rowLabels, colLabels)}: ${shownValue}${markWords}` : "";
   const showRowLabels = drawLabels && rowLabels !== undefined && rows <= MAX_LABELS;
-  const showColLabels = drawLabels && colLabels !== undefined && cols <= MAX_LABELS;
+  const showColLabels = labelsDrawn;
+  // The chosen column's label is always drawn, and no other within `labelEvery` of it.
+  const colLabelDrawn = (index: number) =>
+    index === selected?.col || (index % labelEvery === 0 && (selected?.col === undefined || Math.abs(index - selected.col) >= labelEvery));
   // Square cells, no larger than `maxCell`, and the whole map no taller than `MAX_SIDE`.
   const side = Math.min(cols * maxCell, (MAX_SIDE * cols) / rows);
   const plotStyle: CSSProperties & { "--heatmap-rows"?: number } = rowHeight ? { blockSize: `${rows * rowHeight}px` } : { aspectRatio: `${cols} / ${rows}`, maxInlineSize: `${Math.round(side)}px` };
@@ -458,10 +488,10 @@ export const Heatmap = memo(function Heatmap({
           ) : null}
         </div>
         {showColLabels ? (
-          <ol className="heatmap__col-labels" style={{ maxInlineSize: plotStyle.maxInlineSize }} aria-hidden="true">
+          <ol ref={colLabelsRef} className="heatmap__col-labels" style={{ maxInlineSize: plotStyle.maxInlineSize }} aria-hidden="true">
             {colLabels.map((text, index) => (
               <li key={index} className={selected?.col === index ? "heatmap__label heatmap__label--selected" : "heatmap__label"}>
-                {text}
+                {colLabelDrawn(index) ? text : null}
               </li>
             ))}
           </ol>
