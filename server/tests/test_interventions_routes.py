@@ -136,6 +136,19 @@ def test_bad_bodies_are_refused_in_the_labs_shape(lab, trained, change):
     assert reply.status_code == 422 and reply.json()["error"]["code"] == "invalid_request"
 
 
+def test_the_time_limit_is_reported_as_given_whatever_the_clock_reads(lab, trained, monkeypatch):
+    """At this clock reading (t + 75) - t is 75.00000000000182: the job reports its limit, not that difference."""
+    service = lab.app.state.interventions
+    reading = 16323.925035323095
+    assert (reading + service.deadline) - reading != service.deadline  # the reading loses the last digit
+    monkeypatch.setattr(service, "clock", lambda: reading)
+    started = lab.client.post(f"{PREFIX}/start", json=body(lab, trained)).json()
+    assert started["deadline_seconds"] == service.deadline == 75.0, started
+    done = finished(lab.client, started["ticket"])
+    assert done["state"] == "ready" and done["deadline_seconds"] == 75.0, done
+    assert slot_free()
+
+
 def test_a_map_through_the_routes_reports_progress_is_saved_only_on_request_and_reads_back(lab, trained, models):
     client = lab.client
     started = client.post(f"{PREFIX}/start", json=body(lab, trained))
