@@ -54,7 +54,8 @@ def test_the_lines_left_out_are_counted_from_the_code(retrained, lab):
     for name in examples.SPLITS:
         assert removed[name]["before"] == frozen["lines"][name]
         now = lab.lines(name)
-        assert removed[name]["now"] == {"n": len(now.lines), "sha256": now.sha256()}
+        now_n, now_sha = len(now.lines), now.sha256()  # worked out first, so a failure prints no line
+        assert removed[name]["now"] == {"n": now_n, "sha256": now_sha}
         assert removed[name]["before"]["n"] - removed[name]["now"]["n"] == removed[name]["lines"] + \
             removed[name]["nothing_lines"]["before"] - removed[name]["nothing_lines"]["now"]
 
