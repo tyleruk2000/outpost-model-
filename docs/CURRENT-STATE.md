@@ -216,7 +216,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   207 (not told apart from the rule), the GPT held to the list 145 to 158 over three seeds, so
   the rule was right more often. A person can train, score on development, read the test once
   (refused until settings are frozen; a second read needs a reason) and ask a run to correct a
-  word. Nothing connects out; nothing is sent to Outpost. No export, Ollama arm or guide yet.
+  word. Section 10 (phase 5, not yet reviewed) sets a prompted local chat model beside the rule
+  on the development slips only: on a press, the lab lists the local Ollama's models and asks
+  `qwen3:0.6b` or `qwen3:1.7b` (never downloaded; refused without `MODELLAB_OLLAMA_LOCAL_ONLY=1`)
+  to correct each of 442 development slips with one fixed prompt, timed against Outpost's
+  140 ms wait, kept until the lab stops. The recorded measurement (29 December 2026) shows
+  98 and 121 of 442 against the rule's 362, the rule right more often for both; it never reads
+  the authored test and is labelled as not comparable with the one read. Nothing else connects
+  out; nothing is sent to Outpost, and nothing is exported (the design's export phase needed
+  the GPT to beat the rule). Guide: [a narrow model for a search box](concepts/narrow-models.md).
 - **Evaluation lab** (`/evaluation`, in Build with models). The shipped garden set has 40
   tuning and 100 held-out cases generated with exact answers; a person edits, writes and
   generates cases, plans a run (at most 2,000 calls, one at a time, to an installed Ollama
