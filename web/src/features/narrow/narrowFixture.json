@@ -490,8 +490,8 @@
  "runs_empty": [],
  "run_started": {
   "v": 1,
-  "id": "nr-20261228-205316988-0b77b7",
-  "created": "2026-12-28T20:53:16.988+00:00",
+  "id": "nr-20261229-052521617-cdb186",
+  "created": "2026-12-29T05:25:21.618+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -539,13 +539,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 26.81,
+    "load_1m": 5.91,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-28T20:53:16.989+00:00",
+  "started": "2026-12-29T05:25:21.618+00:00",
   "ended": null,
   "progress": {
    "state": "queued",
@@ -555,8 +555,8 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "nr-20261228-205316988-0b77b7",
-  "created": "2026-12-28T20:53:16.988+00:00",
+  "id": "nr-20261229-052521617-cdb186",
+  "created": "2026-12-29T05:25:21.618+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -614,28 +614,28 @@
      {
       "step": 20,
       "loss": 3.48309,
-      "seconds": 1.19,
+      "seconds": 0.24,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.25,
+    "seconds": 0.25,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:20.192+00:00",
-    "peak_memory_bytes": 428408832,
+    "finished": "2026-12-29T05:25:22.625+00:00",
+    "peak_memory_bytes": 462651392,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -652,28 +652,28 @@
      {
       "step": 20,
       "loss": 3.46378,
-      "seconds": 1.41,
+      "seconds": 0.18,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.45,
+    "seconds": 0.19,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:21.659+00:00",
-    "peak_memory_bytes": 429899776,
+    "finished": "2026-12-29T05:25:22.829+00:00",
+    "peak_memory_bytes": 464125952,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -690,28 +690,28 @@
      {
       "step": 20,
       "loss": 3.46434,
-      "seconds": 1.04,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.06,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:22.734+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.045+00:00",
+    "peak_memory_bytes": 464420864,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -728,28 +728,28 @@
      {
       "step": 20,
       "loss": 3.48717,
-      "seconds": 1.02,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.19,
+    "seconds": 0.23,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:23.936+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.286+00:00",
+    "peak_memory_bytes": 465649664,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -766,28 +766,28 @@
      {
       "step": 20,
       "loss": 3.46315,
-      "seconds": 1.17,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:25.159+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.500+00:00",
+    "peak_memory_bytes": 467533824,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -804,28 +804,28 @@
      {
       "step": 20,
       "loss": 3.46979,
-      "seconds": 1.46,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.59,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.15,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:26.769+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.712+00:00",
+    "peak_memory_bytes": 468418560,
     "weights_bytes": 437327
    }
   },
@@ -833,17 +833,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 26.81,
+    "load_1m": 5.91,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 26.15,
+    "load_1m": 5.83,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:53:16.989+00:00",
-  "ended": "2026-12-28T20:53:27.949+00:00",
+  "started": "2026-12-29T05:25:21.618+00:00",
+  "ended": "2026-12-29T05:25:23.974+00:00",
   "progress": null,
   "dev": {
    "arms": {
@@ -1773,8 +1773,8 @@
  },
  "run_scored": {
   "v": 1,
-  "id": "nr-20261228-205316988-0b77b7",
-  "created": "2026-12-28T20:53:16.988+00:00",
+  "id": "nr-20261229-052521617-cdb186",
+  "created": "2026-12-29T05:25:21.618+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -1832,28 +1832,28 @@
      {
       "step": 20,
       "loss": 3.48309,
-      "seconds": 1.19,
+      "seconds": 0.24,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.25,
+    "seconds": 0.25,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:20.192+00:00",
-    "peak_memory_bytes": 428408832,
+    "finished": "2026-12-29T05:25:22.625+00:00",
+    "peak_memory_bytes": 462651392,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -1870,28 +1870,28 @@
      {
       "step": 20,
       "loss": 3.46378,
-      "seconds": 1.41,
+      "seconds": 0.18,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.45,
+    "seconds": 0.19,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.81,
+     "load_1m": 5.91,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:21.659+00:00",
-    "peak_memory_bytes": 429899776,
+    "finished": "2026-12-29T05:25:22.829+00:00",
+    "peak_memory_bytes": 464125952,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -1908,28 +1908,28 @@
      {
       "step": 20,
       "loss": 3.46434,
-      "seconds": 1.04,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.06,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:22.734+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.045+00:00",
+    "peak_memory_bytes": 464420864,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -1946,28 +1946,28 @@
      {
       "step": 20,
       "loss": 3.48717,
-      "seconds": 1.02,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.19,
+    "seconds": 0.23,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:23.936+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.286+00:00",
+    "peak_memory_bytes": 465649664,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -1984,28 +1984,28 @@
      {
       "step": 20,
       "loss": 3.46315,
-      "seconds": 1.17,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.21,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:25.159+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.500+00:00",
+    "peak_memory_bytes": 467533824,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -2022,28 +2022,28 @@
      {
       "step": 20,
       "loss": 3.46979,
-      "seconds": 1.46,
+      "seconds": 0.19,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 1.59,
+    "seconds": 0.2,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 26.42,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.15,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:26.769+00:00",
-    "peak_memory_bytes": 429916160,
+    "finished": "2026-12-29T05:25:23.712+00:00",
+    "peak_memory_bytes": 468418560,
     "weights_bytes": 437327
    }
   },
@@ -2051,17 +2051,17 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 26.81,
+    "load_1m": 5.91,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 26.15,
+    "load_1m": 5.83,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:53:16.989+00:00",
-  "ended": "2026-12-28T20:53:27.949+00:00",
+  "started": "2026-12-29T05:25:21.618+00:00",
+  "ended": "2026-12-29T05:25:23.974+00:00",
   "progress": {},
   "dev": {
    "arms": {
@@ -5020,46 +5020,46 @@
    "timing": {
     "threads": 6,
     "load_before": {
-     "load_1m": 26.15,
+     "load_1m": 5.83,
      "cores": 12
     },
     "cases": 12,
     "warm_up": 5,
     "arms": {
      "rule": {
-      "median_ms": 1.1930204927921295,
-      "min_ms": 0.5311667919158936,
-      "max_ms": 20.28991701081395,
+      "median_ms": 1.1192499659955502,
+      "min_ms": 0.5065002478659153,
+      "max_ms": 1.1609168723225594,
       "n": 12
      },
      "counted": {
-      "median_ms": 1.626978861168027,
-      "min_ms": 1.196791883558035,
-      "max_ms": 34.48608424514532,
+      "median_ms": 1.1231040116399527,
+      "min_ms": 0.5427910946309566,
+      "max_ms": 1.2317080982029438,
       "n": 12
      },
      "held": {
-      "median_ms": 20.03075019456446,
-      "min_ms": 7.297624833881855,
-      "max_ms": 127.99749989062548,
+      "median_ms": 3.1372085213661194,
+      "min_ms": 2.990082837641239,
+      "max_ms": 3.628415986895561,
       "n": 12
      },
      "free": {
-      "median_ms": 0.9878752753138542,
-      "min_ms": 0.5500419065356255,
-      "max_ms": 13.366833794862032,
+      "median_ms": 0.6473539397120476,
+      "min_ms": 0.5831667222082615,
+      "max_ms": 3.7242090329527855,
       "n": 12
      }
     },
     "load_after": {
-     "load_1m": 26.15,
+     "load_1m": 5.83,
      "cores": 12
     }
    }
   },
   "test_reads": [
    {
-    "at": "2026-12-28T20:53:27.972+00:00",
+    "at": "2026-12-29T05:25:23.995+00:00",
     "frozen_sha256": "0bf9de4460195eb5ed5018ac9459a93d45f9df2838fa357adbe6347ed2636f0f",
     "cases": 13
    }
@@ -5182,8 +5182,8 @@
  },
  "run_training": {
   "v": 1,
-  "id": "nr-20261228-205331218-df171e",
-  "created": "2026-12-28T20:53:31.218+00:00",
+  "id": "nr-20261229-052524573-0a70b8",
+  "created": "2026-12-29T05:25:24.573+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5224,13 +5224,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 27.34,
+    "load_1m": 5.83,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-28T20:53:31.219+00:00",
+  "started": "2026-12-29T05:25:24.574+00:00",
   "ended": null,
   "progress": {
    "state": "training",
@@ -5252,7 +5252,7 @@
     {
      "step": 250,
      "loss": 1.18886,
-     "seconds": 5.98,
+     "seconds": 1.92,
      "dev_held": 5,
      "dev_free": 1,
      "dev_n": 12
@@ -5272,8 +5272,8 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "nr-20261228-205331218-df171e",
-  "created": "2026-12-28T20:53:31.218+00:00",
+  "id": "nr-20261229-052524573-0a70b8",
+  "created": "2026-12-29T05:25:24.573+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5325,44 +5325,44 @@
      {
       "step": 250,
       "loss": 1.18886,
-      "seconds": 5.98,
+      "seconds": 1.92,
       "dev_held": 5,
       "dev_free": 1,
       "dev_n": 12
      }
     ],
-    "seconds": 6.08,
-    "steps_done": 252,
+    "seconds": 2.01,
+    "steps_done": 259,
     "ended": "stopped",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 27.34,
+     "load_1m": 5.83,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 26.03,
+     "load_1m": 5.83,
      "cores": 12
     },
-    "finished": "2026-12-28T20:53:37.312+00:00",
-    "peak_memory_bytes": 429916160
+    "finished": "2026-12-29T05:25:26.598+00:00",
+    "peak_memory_bytes": 482263040
    }
   },
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 27.34,
+    "load_1m": 5.83,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 26.03,
+    "load_1m": 5.83,
     "cores": 12
    }
   },
-  "started": "2026-12-28T20:53:31.219+00:00",
-  "ended": "2026-12-28T20:53:37.313+00:00",
+  "started": "2026-12-29T05:25:24.574+00:00",
+  "ended": "2026-12-29T05:25:26.599+00:00",
   "progress": null,
   "dev": null,
   "test": null,
@@ -5370,8 +5370,8 @@
  },
  "runs": [
   {
-   "id": "nr-20261228-205331218-df171e",
-   "created": "2026-12-28T20:53:31.218+00:00",
+   "id": "nr-20261229-052524573-0a70b8",
+   "created": "2026-12-29T05:25:24.573+00:00",
    "candidate": "tiny-2000",
    "state": "stopped",
    "seeds": [
@@ -5385,8 +5385,8 @@
    "test_reads": 0
   },
   {
-   "id": "nr-20261228-205316988-0b77b7",
-   "created": "2026-12-28T20:53:16.988+00:00",
+   "id": "nr-20261229-052521617-cdb186",
+   "created": "2026-12-29T05:25:21.618+00:00",
    "candidate": "tiny-2000",
    "state": "complete",
    "seeds": [
@@ -5690,5 +5690,633 @@
    "weights_bytes": 428032
   },
   "busy": null
+ },
+ "reference_empty": {
+  "models": [
+   "qwen3:0.6b",
+   "qwen3:1.7b"
+  ],
+  "prompt": "You correct a spelling slip in one word typed into the search box of a home library. Reply with the word the person meant, spelt correctly in lower case, as JSON: {\"word\": \"...\"}. If you cannot tell which word was meant, reply {\"word\": \"\"}.",
+  "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+  "cases": 12,
+  "warm_up": 5,
+  "outpost_wait_ms": 140,
+  "local_only_attested": true,
+  "address": "http://127.0.0.1:11434",
+  "listed": null,
+  "running": null,
+  "latest": {}
+ },
+ "reference_listed": {
+  "models": [
+   "qwen3:0.6b",
+   "qwen3:1.7b"
+  ],
+  "prompt": "You correct a spelling slip in one word typed into the search box of a home library. Reply with the word the person meant, spelt correctly in lower case, as JSON: {\"word\": \"...\"}. If you cannot tell which word was meant, reply {\"word\": \"\"}.",
+  "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+  "cases": 12,
+  "warm_up": 5,
+  "outpost_wait_ms": 140,
+  "local_only_attested": true,
+  "address": "http://127.0.0.1:11434",
+  "listed": {
+   "at": "2026-12-29T05:25:26.729+00:00",
+   "address": "http://127.0.0.1:11434",
+   "version": "0.40.16",
+   "local_only_attested": true,
+   "installed": [
+    "qwen3:0.6b",
+    "qwen3:1.7b"
+   ],
+   "usable": [
+    {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    },
+    {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    }
+   ]
+  },
+  "running": null,
+  "latest": {}
+ },
+ "reference_running": {
+  "models": [
+   "qwen3:0.6b",
+   "qwen3:1.7b"
+  ],
+  "prompt": "You correct a spelling slip in one word typed into the search box of a home library. Reply with the word the person meant, spelt correctly in lower case, as JSON: {\"word\": \"...\"}. If you cannot tell which word was meant, reply {\"word\": \"\"}.",
+  "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+  "cases": 12,
+  "warm_up": 5,
+  "outpost_wait_ms": 140,
+  "local_only_attested": true,
+  "address": "http://127.0.0.1:11434",
+  "listed": {
+   "at": "2026-12-29T05:25:26.729+00:00",
+   "address": "http://127.0.0.1:11434",
+   "version": "0.40.16",
+   "local_only_attested": true,
+   "installed": [
+    "qwen3:0.6b",
+    "qwen3:1.7b"
+   ],
+   "usable": [
+    {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    },
+    {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    }
+   ]
+  },
+  "running": {
+   "model": "qwen3:0.6b",
+   "state": "running",
+   "error": null,
+   "started": "2026-12-29T05:25:26.732+00:00",
+   "ended": null,
+   "of": 12,
+   "warm_up": [
+    {
+     "slip": "alog",
+     "said_text": "{\"word\": \"along\"}",
+     "offer": "along",
+     "readable": true,
+     "wall_ms": 58.5,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    },
+    {
+     "slip": "aalong",
+     "said_text": "{\"word\": \"zebra\"}",
+     "offer": "zebra",
+     "readable": true,
+     "wall_ms": 57.1,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    },
+    {
+     "slip": "aolng",
+     "said_text": "{\"word\": \"along\"}",
+     "offer": "along",
+     "readable": true,
+     "wall_ms": 57.0,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    },
+    {
+     "slip": "apong",
+     "said_text": "{\"word\": \"along\"}",
+     "offer": "along",
+     "readable": true,
+     "wall_ms": 59.3,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    },
+    {
+     "slip": "qlong",
+     "said_text": "{\"word\": \"long\"}",
+     "offer": "long",
+     "readable": true,
+     "wall_ms": 55.8,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    }
+   ],
+   "settings": {
+    "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+    "temperature": 0,
+    "seed": 0,
+    "num_predict": 24,
+    "think": false,
+    "format": "JSON, one field: word",
+    "cases": 12,
+    "warm_up": 5,
+    "given_word_list": false
+   },
+   "conditions": {
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "size": 1000,
+    "parameter_size": null,
+    "quantization": null,
+    "ollama_version": "0.40.16",
+    "address": "http://127.0.0.1:11434",
+    "load_start": {
+     "load_1m": 5.83,
+     "cores": 12
+    },
+    "load_end": null
+   },
+   "done": 1,
+   "rows": [
+    {
+     "id": "dev-001",
+     "slip": "alog",
+     "word": "along",
+     "kind": "drop",
+     "said": "right word",
+     "said_text": "{\"word\": \"along\"}",
+     "offer": "along",
+     "readable": true,
+     "wall_ms": 53.5,
+     "ollama_ms": 90.0,
+     "load_ms": 1.0,
+     "eval_count": 6
+    }
+   ],
+   "summary": null
+  },
+  "latest": {}
+ },
+ "reference_done": {
+  "models": [
+   "qwen3:0.6b",
+   "qwen3:1.7b"
+  ],
+  "prompt": "You correct a spelling slip in one word typed into the search box of a home library. Reply with the word the person meant, spelt correctly in lower case, as JSON: {\"word\": \"...\"}. If you cannot tell which word was meant, reply {\"word\": \"\"}.",
+  "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+  "cases": 12,
+  "warm_up": 5,
+  "outpost_wait_ms": 140,
+  "local_only_attested": true,
+  "address": "http://127.0.0.1:11434",
+  "listed": {
+   "at": "2026-12-29T05:25:26.729+00:00",
+   "address": "http://127.0.0.1:11434",
+   "version": "0.40.16",
+   "local_only_attested": true,
+   "installed": [
+    "qwen3:0.6b",
+    "qwen3:1.7b"
+   ],
+   "usable": [
+    {
+     "name": "qwen3:0.6b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    },
+    {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "capabilities": [
+      "completion"
+     ],
+     "tools": false
+    }
+   ]
+  },
+  "running": null,
+  "latest": {
+   "qwen3:0.6b": {
+    "model": "qwen3:0.6b",
+    "state": "complete",
+    "error": null,
+    "started": "2026-12-29T05:25:26.732+00:00",
+    "ended": "2026-12-29T05:25:27.159+00:00",
+    "of": 12,
+    "warm_up": [
+     {
+      "slip": "alog",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 58.5,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "slip": "aalong",
+      "said_text": "{\"word\": \"zebra\"}",
+      "offer": "zebra",
+      "readable": true,
+      "wall_ms": 57.1,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "slip": "aolng",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 57.0,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "slip": "apong",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 59.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "slip": "qlong",
+      "said_text": "{\"word\": \"long\"}",
+      "offer": "long",
+      "readable": true,
+      "wall_ms": 55.8,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     }
+    ],
+    "settings": {
+     "prompt_sha256": "55240397cb7d9179d583c8f922686bc0a10677be5e5a4f845b35f0727a04d8e6",
+     "temperature": 0,
+     "seed": 0,
+     "num_predict": 24,
+     "think": false,
+     "format": "JSON, one field: word",
+     "cases": 12,
+     "warm_up": 5,
+     "given_word_list": false
+    },
+    "conditions": {
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+     "size": 1000,
+     "parameter_size": null,
+     "quantization": null,
+     "ollama_version": "0.40.16",
+     "address": "http://127.0.0.1:11434",
+     "load_start": {
+      "load_1m": 5.83,
+      "cores": 12
+     },
+     "load_end": {
+      "load_1m": 5.83,
+      "cores": 12
+     }
+    },
+    "summary": {
+     "n": 12,
+     "rate": {
+      "k": 6,
+      "n": 12,
+      "unit": "cases",
+      "rate": 0.5,
+      "low": 0.2537815976337061,
+      "high": 0.7462184023662939,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "rule": {
+      "k": 10,
+      "n": 12,
+      "unit": "cases",
+      "rate": 0.8333333333333334,
+      "low": 0.5519691377470266,
+      "high": 0.9530348578161463,
+      "shown": true,
+      "reason": null,
+      "method": "wilson"
+     },
+     "against_rule": {
+      "n": 12,
+      "both_right": 6,
+      "only_a": 0,
+      "only_b": 4,
+      "both_wrong": 2,
+      "difference": -0.3333333333333333,
+      "low": -0.5942535885388428,
+      "high": 0.022825017110271406,
+      "p_exact": 0.125,
+      "shown": true,
+      "verdict": "cannot-tell",
+      "method": "bonett-price"
+     },
+     "said": {
+      "right word": 6,
+      "another word": 6,
+      "nothing": 0,
+      "unreadable": 0
+     },
+     "not_offerable": 4,
+     "unchanged": 0,
+     "by_kind": {
+      "drop": {
+       "k": 1,
+       "n": 2
+      },
+      "double": {
+       "k": 0,
+       "n": 2
+      },
+      "swap": {
+       "k": 2,
+       "n": 2
+      },
+      "near_key": {
+       "k": 2,
+       "n": 2
+      },
+      "first_key": {
+       "k": 1,
+       "n": 2
+      },
+      "any_letter": {
+       "k": 0,
+       "n": 1
+      },
+      "two": {
+       "k": 0,
+       "n": 1
+      }
+     },
+     "wall_ms": {
+      "median": 1.3,
+      "min": 0.7,
+      "max": 60.3,
+      "n": 12
+     },
+     "ollama_ms": {
+      "median": 90.0,
+      "min": 90.0,
+      "max": 90.0,
+      "n": 12
+     },
+     "within_wait": 12,
+     "ollama_within_wait": 12
+    },
+    "done": 12,
+    "rows": [
+     {
+      "id": "dev-001",
+      "slip": "alog",
+      "word": "along",
+      "kind": "drop",
+      "said": "right word",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 53.5,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-002",
+      "slip": "aalong",
+      "word": "along",
+      "kind": "double",
+      "said": "another word",
+      "said_text": "{\"word\": \"zebra\"}",
+      "offer": "zebra",
+      "readable": true,
+      "wall_ms": 60.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-003",
+      "slip": "aolng",
+      "word": "along",
+      "kind": "swap",
+      "said": "right word",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 1.4,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-004",
+      "slip": "apong",
+      "word": "along",
+      "kind": "near_key",
+      "said": "right word",
+      "said_text": "{\"word\": \"along\"}",
+      "offer": "along",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-005",
+      "slip": "qlong",
+      "word": "along",
+      "kind": "first_key",
+      "said": "another word",
+      "said_text": "{\"word\": \"long\"}",
+      "offer": "long",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-006",
+      "slip": "aloog",
+      "word": "along",
+      "kind": "any_letter",
+      "said": "another word",
+      "said_text": "{\"word\": \"zebra\"}",
+      "offer": "zebra",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-007",
+      "slip": "wong",
+      "word": "along",
+      "kind": "two",
+      "said": "another word",
+      "said_text": "{\"word\": \"long\"}",
+      "offer": "long",
+      "readable": true,
+      "wall_ms": 0.7,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-008",
+      "slip": "alays",
+      "word": "always",
+      "kind": "drop",
+      "said": "another word",
+      "said_text": "{\"word\": \"zebra\"}",
+      "offer": "zebra",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-009",
+      "slip": "alwayss",
+      "word": "always",
+      "kind": "double",
+      "said": "another word",
+      "said_text": "{\"word\": \"zebra\"}",
+      "offer": "zebra",
+      "readable": true,
+      "wall_ms": 1.0,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-010",
+      "slip": "awlays",
+      "word": "always",
+      "kind": "swap",
+      "said": "right word",
+      "said_text": "{\"word\": \"always\"}",
+      "offer": "always",
+      "readable": true,
+      "wall_ms": 1.2,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-011",
+      "slip": "alaays",
+      "word": "always",
+      "kind": "near_key",
+      "said": "right word",
+      "said_text": "{\"word\": \"always\"}",
+      "offer": "always",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     },
+     {
+      "id": "dev-012",
+      "slip": "slways",
+      "word": "always",
+      "kind": "first_key",
+      "said": "right word",
+      "said_text": "{\"word\": \"always\"}",
+      "offer": "always",
+      "readable": true,
+      "wall_ms": 1.3,
+      "ollama_ms": 90.0,
+      "load_ms": 1.0,
+      "eval_count": 6
+     }
+    ]
+   }
+  }
+ },
+ "refused_reference_missing": {
+  "error": {
+   "code": "narrow_reference_missing",
+   "message": "Ollama on this computer has no model called qwen3:1.7b.",
+   "hint": "The lab does not download models; pull it in Ollama yourself, or choose the other."
+  }
+ },
+ "refused_reference_down": {
+  "error": {
+   "code": "ollama_connection",
+   "message": "Ollama is not answering at http://127.0.0.1:11434.",
+   "hint": "Start Ollama on this computer (for example, open the Ollama app), then try again."
+  }
  }
 }

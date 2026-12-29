@@ -5,7 +5,8 @@ routes: the overview and the baselines on the built-in sample as they are; a run
 trained for 20 updates a seed (both splits, seeds 0, 1 and 2) on this machine, its checks
 on 12 development cases only, and its test read on four items written here in place of
 the authored test, which no test reads; so no score of the run means anything. A stopped
-run and the refusals the screen shows are made the same way.
+run and the refusals the screen shows are made the same way, and so is the reference arm's
+section, against the scripted stand-in for Ollama (`narrow_script.answer`), not a model.
 
 Without `MODELLAB_WRITE_NARROW_FIXTURE=1` everything is made again and compared with the
 saved file: the same field names everywhere, and the same values where the code is
@@ -21,9 +22,12 @@ import socket
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 
+import narrow_script
 from conftest import running_lab
+from fakes.ollama import FakeOllama
 from modellab.narrow import authored, evaluate, jobs
 
 FIXTURE = Path(__file__).parents[2] / "web" / "src" / "features" / "narrow" / "narrowFixture.json"
@@ -86,7 +90,41 @@ def make(data_dir: Path, frozen_file: Path) -> dict:
         made["run_stopped"] = _wait(client, stopping["id"])
         made["runs"] = client.get("/api/narrow/runs").json()
         made["overview"] = client.get("/api/narrow").json()
+        made.update(_reference(client, narrow))
         return made
+
+
+def _reference(client, narrow) -> dict:
+    """The reference arm's states against the stand-in: before a press, listed, going, done and refused."""
+    pause = {"seconds": 0.0}
+
+    def script(body):
+        time.sleep(pause["seconds"])
+        return narrow_script.answer(body)
+
+    fake = FakeOllama(models=["qwen3:0.6b", "qwen3:1.7b"], script=script)
+    narrow.reference.transport = httpx.MockTransport(fake)
+    page = {"X-Modellab-Page": "1"}
+    made = {"reference_empty": client.get("/api/narrow/reference").json()}
+    made["reference_listed"] = client.post("/api/narrow/reference/connect", headers=page).json()
+    pause["seconds"] = 0.05
+    client.post("/api/narrow/reference/runs", json={"model": "qwen3:0.6b"}, headers=page)
+    deadline = time.monotonic() + 60
+    while not (client.get("/api/narrow/reference").json()["running"] or {}).get("done"):
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    made["reference_running"] = client.get("/api/narrow/reference").json()
+    pause["seconds"] = 0.0
+    while client.get("/api/narrow/reference").json()["running"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    made["reference_done"] = client.get("/api/narrow/reference").json()
+    fake.models.remove("qwen3:1.7b")
+    made["refused_reference_missing"] = client.post("/api/narrow/reference/runs", json={"model": "qwen3:1.7b"},
+                                                    headers=page).json()
+    fake.running = False
+    made["refused_reference_down"] = client.post("/api/narrow/reference/connect", headers=page).json()
+    return made
 
 
 def _shape(value):
@@ -97,10 +135,12 @@ def _shape(value):
     return type(value).__name__ if value is not None else None
 
 
-DETERMINISTIC = ("baselines", "refused_not_frozen", "refused_second_read", "refused_busy")
+DETERMINISTIC = ("baselines", "refused_not_frozen", "refused_second_read", "refused_busy", "refused_reference_missing",
+                 "refused_reference_down")
 
 
 def test_the_fixture_is_made_by_the_routes_and_matches_the_saved_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     frozen_file = tmp_path / "frozen.json"
     monkeypatch.setattr(evaluate, "FROZEN_FILE", frozen_file)
     made = make(tmp_path / "data", frozen_file)
@@ -126,6 +166,11 @@ def test_the_fixture_holds_every_state_the_screen_needs():
     assert saved["refused_not_frozen"]["error"]["code"] == "narrow_not_frozen"
     assert saved["refused_second_read"]["error"]["code"] == "narrow_second_read"
     assert saved["refused_busy"]["error"]["code"] == "narrow_busy"
+    assert saved["reference_empty"]["listed"] is None and saved["reference_listed"]["listed"]["usable"]
+    assert saved["reference_running"]["running"]["done"] > 0
+    assert saved["reference_done"]["latest"]["qwen3:0.6b"]["state"] == "complete"
+    assert saved["refused_reference_missing"]["error"]["code"] == "narrow_reference_missing"
+    assert saved["refused_reference_down"]["error"]["code"] == "ollama_connection"
     # The stand-in read scored completion on three training words, never the test words.
     assert saved["run_scored"]["test"]["completion"]["words"] == 3
     # No authored item's text is in the fixture.

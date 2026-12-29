@@ -6,11 +6,13 @@
  * computer: see the job in Outpost's search box as this repository records it, what the lab had
  * measured before on narrow jobs, the examples made by code, the baselines with no training,
  * training the GPT, scoring it (on development, and the authored test once), what it costs, and
- * asking a trained run to correct a word. One section shows at a time, named in the address
+ * asking a trained run to correct a word; and, last, a prompted local chat model on the development
+ * slips as a reference (phase 5), the only part that connects to anything, and only to the local
+ * Ollama when its buttons are pressed. One section shows at a time, named in the address
  * (`?section=`), with the chosen run (`?run=`); without one the run going now is opened, else the
  * newest.
  *
- * Nothing on this screen connects outside the lab.
+ * Nothing else on this screen connects outside the lab.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -24,6 +26,7 @@ import { ExamplesSection } from "./Examples";
 import { overviewQuery, runQuery, runsQuery } from "./narrowApi";
 import { ReadItSection } from "./ReadIt";
 import { RecordedSection } from "./Recorded";
+import { ReferenceSection } from "./Reference";
 import { ScoreSection } from "./Score";
 import { BeforeSection, TheJobSection } from "./TheJob";
 import { TrainSection } from "./Train";
@@ -39,6 +42,7 @@ export const SECTIONS = [
   { id: "score", label: "7. Score it once" },
   { id: "costs", label: "8. What it costs" },
   { id: "read", label: "9. Read it" },
+  { id: "reference", label: "10. A local chat model" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
 const NEEDS_OVERVIEW: SectionId[] = ["examples", "baselines", "train", "score", "costs", "read"];
@@ -86,6 +90,7 @@ export function NarrowScreen() {
           {section === "measured" ? <RecordedSection />
             : section === "job" ? <TheJobSection />
               : section === "before" ? <BeforeSection />
+                : section === "reference" ? <ReferenceSection />
                 : overview.isPending ? <Loading label="Reading the lesson" />
                   : overview.isError ? <ErrorState error={overview.error} retry={() => void overview.refetch()} />
                     : <>
