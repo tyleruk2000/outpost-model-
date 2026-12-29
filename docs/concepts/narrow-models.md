@@ -96,7 +96,11 @@ rule's, Bonett and Price's interval, on the same slips).
 word the library gains after training. **Known words** means every word, test words included,
 was in the training lines as itself and with slips made by code, with any training slip equal
 to or one edit from an authored or development slip removed. The free GPT's other seeds are on
-the page; they are as far below the rule.
+the page; they are as far below the rule. In a clean query, a word in one passage only is spelt
+correctly and is right only if nothing is offered: a free GPT that writes such a word back as it
+was typed is counted as offering a correction, so that item counts as wrong. The training lines
+of both splits include each word in one passage typed as itself (`word>word.`), which may push
+the free GPT that way; how often it did so was not measured separately.
 
 The pass rule was written before any run. There are exactly two primary comparisons: the
 counted corrector (new words) against the rule, and the GPT held to the list (new words)
