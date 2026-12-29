@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { api } from "../../api/client";
+import { api, ApiError } from "../../api/client";
 import { reloadAfterReset } from "../../api/resetNavigation";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -41,7 +41,10 @@ export function ResetData() {
     onError: closePreview,
     onSettled: () => { sending.current = false; },
   });
-  const previewDisabled = preview.isPending || remove.isPending || remove.isSuccess;
+  // Refused because this page is on another computer (the reset deletes the gateway's records, which
+  // answer this computer only): asking again from here would be refused again, so the button stays off.
+  const elsewhere = [preview.error, remove.error].some(e => e instanceof ApiError && e.code === "reset_this_computer_only");
+  const previewDisabled = preview.isPending || remove.isPending || remove.isSuccess || elsewhere;
   useLayoutEffect(() => {
     // After a refusal, the button can return before the deletion request settles.
     if (plan || previewDisabled || !restorePreviewFocus.current) return;

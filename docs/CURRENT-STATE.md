@@ -178,8 +178,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   ([an AI gateway](concepts/an-ai-gateway.md)). The gateway answers this computer only
   (the owner's decision, 28 December 2026): every gateway route refuses a request whose
   connection is not from a loopback address, with code `gateway_this_computer_only`, in
-  network mode too and with or without the access token, while the rest of the lab stays
-  reachable from the network as before; in a container, a request the lab sees arrive from
+  network mode too and with or without the access token, and so does deleting the lab's data
+  in Settings, which deletes the gateway's records (code `reset_this_computer_only`, the
+  owner's decision of 29 December 2026), while the rest of the lab stays reachable from the
+  network as before; in a container, a request the lab sees arrive from
   outside the container is refused (not tried in a container). It sends only to the local Ollama, and what it keeps on disk is capped at about
   115 MiB. Its **When text gives orders** tab
   (`/agents/safety`) plants one of nine fixed texts the lesson wrote in what an agent reads

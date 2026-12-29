@@ -199,8 +199,9 @@ hosts it allows, and whether or not the request carries the access token (where 
 asks for the token and the request has none, it gets the lab's usual sign-in refusal first,
 as on any other route). The lab tells
 this computer apart by the connection's own address (a loopback address such as
-`127.0.0.1` or `::1`), not by any header the sender sets. The rest of the lab is reachable
-from the network exactly as before; only the gateway is not.
+`127.0.0.1` or `::1`), not by any header the sender sets. Deleting the lab's data in
+Settings deletes the gateway's records too, so it is refused to another computer in the same
+way. The rest of the lab is reachable from the network exactly as before.
 
 Two things follow. On a lab that listens on the network, a browser on another computer,
 the owner's own included, sees the **A gateway** tab refused while the other tabs work.
