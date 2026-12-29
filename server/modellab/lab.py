@@ -41,7 +41,7 @@ from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_ru
 from modellab.config import default_data_dir
 from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
-from modellab.kinds import registry
+from modellab.kinds import mapped_weights, registry
 from modellab.kinds.base import EmbeddingAdapter
 from modellab.kinds.gpt_kind import GPTAdapter
 from modellab.model.edits import Edits
@@ -210,16 +210,19 @@ class Lab:
         # if a training run saves another meanwhile.
         if step is None and run.steps_available:
             step = run.steps_available[-1]
-        adapter = registry.load_adapter(self.data_dir, run_id, step, device=DEVICE, host_owned=self._host is not None)
+        # The model is handed to the caller's own code, which may read its tensors without a
+        # module call, where a mapped model's checks of its file cannot follow: always a
+        # copy in memory (`kinds/mapped_weights.py`).
+        with mapped_weights.copied_into_memory():
+            adapter = registry.load_adapter(self.data_dir, run_id, step, device=DEVICE,
+                                            host_owned=self._host is not None)
         if not isinstance(adapter, GPTAdapter):
             raise LabError(
                 "not_a_gpt",
                 f"The run {run_id} is a {registry.get(run.kind).name} model, not the lab's own GPT.",
                 "Load a run of the GPT kind.",
             )
-        loaded = Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
-        adapter.check_backing()  # the model is handed over: its file must still be the verified one
-        return loaded
+        return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
 
     @contextmanager
     def _training_worker(self):

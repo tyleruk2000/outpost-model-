@@ -279,33 +279,19 @@ def test_pytorchs_option_changed_during_the_load_is_copied_into_memory(lab, monk
 # --- lifetime -------------------------------------------------------------------------
 
 
-def test_unlinked_file_keeps_answering(lab):
+def test_a_file_replaced_by_name_never_answers_with_the_new_files_numbers(lab):
+    """The mapping follows the verified file, not the name: replacing the step by name is
+    a change of the verified file's change time (the reader's standard), so the model in
+    use refuses rather than answer, and the next request reads the new file."""
     adapter = _open(lab)
-    scores = _scores(adapter)
-    _step_path(lab).unlink()
-    assert torch.equal(_scores(adapter), scores)
-    assert _reply(adapter)
-
-
-def test_deleted_file_is_not_a_change(lab):
-    adapter = _open(lab)
-    scores, table = _scores(adapter), adapter.embedding_table()
-    path = _step_path(lab)
-    os.replace(path, path.with_name("moved-away.pt"))
-    (path.with_name("moved-away.pt")).unlink()
-    assert torch.equal(_scores(adapter), scores)
-    assert torch.equal(adapter.embedding_table(), table)
-    adapter.check_backing()
-
-
-def test_a_file_replaced_by_name_keeps_answering_with_the_verified_numbers(lab):
-    adapter = _open(lab)
-    scores = _scores(adapter)
+    _scores(adapter)
     path = _step_path(lab)
     copy = path.with_name("copy.pt")
     copy.write_bytes(b"PK\x03\x04" + b"\0" * 1024)
     os.replace(copy, path)
-    assert torch.equal(_scores(adapter), scores)
+    with pytest.raises(gpt_kind.LabError) as caught:
+        _scores(adapter)
+    assert caught.value.code == "checkpoint_changed"
 
 
 def _deleted(lab, path_name: str):
@@ -588,18 +574,6 @@ def test_a_copy_of_a_mapped_model_holds_its_own_weights(lab):
     assert len(adapter.model.ln_f._forward_hooks) == 1, "the original keeps its checks"
 
 
-def test_a_mapped_model_can_be_pickled(lab):
-    import io
-    import pickle
-
-    adapter = _open(lab)
-    restored = pickle.loads(pickle.dumps(adapter.model))
-    assert not any(module._forward_hooks for module in restored.modules())
-    with torch.no_grad():
-        assert torch.equal(restored(torch.tensor([PROMPT]))[0][0], _scores(adapter))
-    torch.save(adapter.model.state_dict(), io.BytesIO())
-
-
 # --- every direct read of `adapter.model` ---------------------------------------------
 
 
@@ -611,7 +585,6 @@ def _changed(adapter, monkeypatch):
 
 
 DIRECT_SITES = {
-    "Lab.load": lambda lab: __import__("modellab.lab", fromlist=["Lab"]).Lab(lab.data_dir).load(lab.run["id"]),
     "trace": lambda lab: lab.client.post("/api/inspect/trace", json={"run_id": lab.run["id"], "text": "the quick", "head": 0}),
     "neuron calculation": lambda lab: lab.client.post(f"/api/runs/{lab.run['id']}/neurons/calculation", json={
         "text": "the quick", "layer": 0, "neuron": 0}),
@@ -645,6 +618,8 @@ def test_every_direct_weight_read_is_checked(lab, monkeypatch, site):
         return real(self)
 
     monkeypatch.setattr(gpt_kind.GPTAdapter, "check_backing", counted)
+    # The cache would otherwise see the refusal first and load the step again.
+    monkeypatch.setattr(registry, "_backing_current", lambda adapter: True)
     _changed(adapter, monkeypatch)
     try:
         answer = DIRECT_SITES[site](lab)
@@ -653,3 +628,275 @@ def test_every_direct_weight_read_is_checked(lab, monkeypatch, site):
     else:
         assert answer.status_code == 409 and answer.json()["error"]["code"] == "checkpoint_changed", answer.text
     assert calls, "the site called check_backing"
+
+
+# --- review of phase 2 (29 December 2026) ----------------------------------------------
+
+
+def test_lab_load_hands_the_persons_code_a_model_in_memory(lab):
+    """`Lab.load` gives the model itself to code the lab does not control, which may read
+    its tensors without a module call: it is never mapped, even when Explore holds the same
+    step mapped, and Explore keeps its own."""
+    from modellab.lab import Lab
+
+    step = os.path.realpath(_step_path(lab))
+    explore = _open(lab)
+    assert explore._backing is not None
+    loaded = Lab(lab.data_dir).load(lab.run["id"])
+    assert loaded.adapter is not explore and loaded.adapter._backing is None
+    assert loaded.adapter.weights_backing == {"mapped": False, "reason": REASONS["lab_load"],
+                                              "file_bytes": _step_path(lab).stat().st_size}
+    assert not any(module._forward_pre_hooks or module._forward_hooks for module in loaded.model.modules())
+    for name, parameter in loaded.model.named_parameters():
+        assert _file_mapped_at(parameter.data_ptr()) != step, name
+    assert torch.equal(loaded.forward(PROMPT)[0][0], _scores(explore))
+    assert _open(lab) is explore, "Explore's mapped adapter is still the cached one"
+    # Opened first by Lab.load, then by Explore: each gets its own.
+    registry.forget_adapters(lab.run["id"])
+    first = Lab(lab.data_dir).load(lab.run["id"])
+    assert first.adapter._backing is None and _open(lab)._backing is not None
+
+
+def _bump(path: Path) -> None:
+    """A change the version sees on every platform (the hole punch needs macOS)."""
+    os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000_000))
+
+
+@needs_punch
+def test_a_punch_with_its_times_set_back_then_a_delete_is_refused(lab):
+    """The reader's standard: any change of the change time is a change. A hole punched,
+    the modification time set back and the file then deleted changes the numbers (measured
+    by the review) with size and modification time as verified; only the change time and
+    the link count say so."""
+    adapter = _open(lab)
+    path = _step_path(lab)
+    node = path.stat()
+    with open(path, "r+b") as stream:
+        mapped_weights._punch(stream.fileno(), node.st_size // 4096 * 4096)
+        os.utime(stream.fileno(), ns=(node.st_atime_ns, node.st_mtime_ns))
+    path.unlink()
+    with pytest.raises(gpt_kind.LabError) as caught:
+        _scores(adapter)
+    assert caught.value.code == "checkpoint_changed"
+
+
+def test_a_deleted_step_in_use_is_refused_and_the_next_request_says_it_is_gone(lab):
+    """Deleting the file changes its change time: the reader's standard refuses that, so a
+    mapped model refuses too (an in-flight request ends with checkpoint_changed)."""
+    adapter = _open(lab)
+    _step_path(lab).unlink()
+    with pytest.raises(gpt_kind.LabError) as caught:
+        _scores(adapter)
+    assert caught.value.code == "checkpoint_changed"
+
+
+def test_a_false_alarm_is_answered_afresh_by_the_next_request(lab):
+    """An ordinary event that changes only the file's times or metadata (touch, an extended
+    attribute, a rename) is refused as a change; the next request reads the file again
+    by its new version and answers."""
+    body = {"run_id": lab.run["id"], "text": "the quick brown"}
+    first = lab.client.post("/api/inspect", json=body)
+    assert first.status_code == 200, first.text
+    path = _step_path(lab)
+    _bump(path)
+    # A new request never starts on a cached model whose file changed: it reads it again.
+    again = lab.client.post("/api/inspect", json=body)
+    assert again.status_code == 200, again.text
+    assert again.json()["arch"]["weights_backing"]["mapped"] is True
+    assert {k: v for k, v in again.json().items() if k != "arch"} == {k: v for k, v in first.json().items() if k != "arch"}
+
+
+def test_a_cached_adapter_whose_file_changed_is_refused_before_it_answers(lab):
+    """The cache kept the adapter under the old version; a request in flight that already
+    holds it is refused, and the next request answers from the file read again."""
+    adapter = _open(lab)
+    _bump(_step_path(lab))
+    with pytest.raises(gpt_kind.LabError) as caught:
+        adapter.generate(PROMPT[:4], max_new_tokens=2, seed=3).__next__()
+    assert caught.value.code == "checkpoint_changed"
+    fresh = _open(lab)
+    assert fresh is not adapter and fresh._backing is not None
+    assert len(_reply(fresh)) == 10
+
+
+def _version_changes_during(monkeypatch, target, name, path, *, after=True):
+    """Make the step's version change inside `target.name`, after (or before) it runs."""
+    real = getattr(target, name)
+
+    def changing(*args, **kwargs):
+        if not after:
+            _bump(path)
+        result = real(*args, **kwargs)
+        if after:
+            _bump(path)
+        return result
+
+    monkeypatch.setattr(target, name, changing)
+
+
+@pytest.mark.parametrize("method", ["embedding_table", "neuron_readout", "components", "unembed"])
+def test_each_direct_read_is_checked_after_it_read(lab, monkeypatch, method):
+    """The check of each adapter method that reads weights without a module call comes
+    after the read: a change of the file just after the weights were copied is refused.
+    (The module hooks are removed so only the method's own check can see it.)"""
+    adapter = _open(lab)
+    for module in adapter.model.modules():
+        module._forward_pre_hooks.clear()
+        module._forward_hooks.clear()
+    _version_changes_during(monkeypatch, gpt_kind.GPTAdapter, "_own", _step_path(lab))
+    if method == "unembed":
+        _version_changes_during(monkeypatch, type(adapter.model), "unembed", _step_path(lab))
+    calls = {"embedding_table": lambda: adapter.embedding_table(), "neuron_readout": lambda: adapter.neuron_readout(0),
+             "components": lambda: adapter.components(PROMPT),
+             "unembed": lambda: adapter.unembed(torch.zeros(2, adapter.model.config.n_embd))}
+    with pytest.raises(gpt_kind.LabError) as caught:
+        calls[method]()
+    assert caught.value.code == "checkpoint_changed"
+
+
+ROUTE_SITES = {
+    # route, body, a module whose call happens before the site's own direct reads
+    "trace": ("/api/inspect/trace", {"text": "the quick", "head": 0}, lambda model: model.head),
+    "neuron calculation": ("/api/runs/{run}/neurons/calculation", {"text": "the quick", "layer": 0, "neuron": 0},
+                           lambda model: model),
+}
+
+
+@pytest.mark.parametrize("site", ROUTE_SITES, ids=ROUTE_SITES.keys())
+def test_each_direct_route_read_is_checked_after_its_last_module_call(lab, site):
+    """The site's own check comes after its last read: the version changes after the
+    site's last module call (with the module checks removed), and the route refuses."""
+    route, body, module_of = ROUTE_SITES[site]
+    adapter = _open(lab)
+    for module in adapter.model.modules():
+        module._forward_pre_hooks.clear()
+        module._forward_hooks.clear()
+    path = _step_path(lab)
+    module_of(adapter.model).register_forward_hook(lambda module, args, output: _bump(path))
+    answer = lab.client.post(route.format(run=lab.run["id"]), json={"run_id": lab.run["id"], **body})
+    assert answer.status_code == 409 and answer.json()["error"]["code"] == "checkpoint_changed", answer.text
+
+
+def test_a_deep_copy_made_while_the_file_changed_is_refused(lab, monkeypatch):
+    """A copy of a mapped model holds numbers read from the mapping during the copy and no
+    checks of its own: the file's version is checked once the copy is made."""
+    import copy
+
+    adapter = _open(lab)
+    path = _step_path(lab)
+    real = torch.nn.Parameter.__deepcopy__
+    seen = []
+
+    def copying(self, memo):
+        copied = real(self, memo)
+        if not seen:
+            seen.append(1)
+            _bump(path)  # while the copy is being made, after a weight was read
+        return copied
+
+    monkeypatch.setattr(torch.nn.Parameter, "__deepcopy__", copying)
+    with pytest.raises(gpt_kind.LabError) as caught:
+        copy.deepcopy(adapter.model)
+    assert caught.value.code == "checkpoint_changed"
+
+
+def test_a_deep_copy_of_one_block_is_checked_too(lab, monkeypatch):
+    import copy
+
+    adapter = _open(lab)
+    good = copy.deepcopy(adapter.model.blocks[0])
+    assert not any(module._forward_hooks for module in good.modules())
+    _bump(_step_path(lab))
+    with pytest.raises(gpt_kind.LabError):
+        copy.deepcopy(adapter.model.blocks[0])
+
+
+def test_a_mapped_model_is_not_pickled(lab):
+    """A pickle (or `torch.save` of the model) writes the weights after any check the
+    pickle could make, so a mapped model refuses; `copy.deepcopy` it first."""
+    import io
+    import pickle
+
+    adapter = _open(lab)
+    with pytest.raises(TypeError, match="deepcopy"):
+        pickle.dumps(adapter.model)
+    with pytest.raises(TypeError, match="deepcopy"):
+        torch.save(adapter.model, io.BytesIO())
+    import copy
+
+    restored = pickle.loads(pickle.dumps(copy.deepcopy(adapter.model)))
+    with torch.no_grad():
+        assert torch.equal(restored(torch.tensor([PROMPT]))[0][0], _scores(adapter))
+
+
+def test_two_hundred_loads_failures_and_forgets_leak_no_descriptor(lab, monkeypatch):
+    before = _open_descriptors()
+    path = _step_path(lab)
+    for number in range(200):
+        adapter = _open(lab, cached=number % 2 == 0)
+        if number % 5 == 0:
+            stream = adapter.generate(PROMPT[:4], max_new_tokens=4, seed=3)
+            next(stream)
+            stream.close()  # a cancelled stream
+        if number % 7 == 0:
+            os.utime(path, ns=(path.stat().st_atime_ns, path.stat().st_mtime_ns + 1_000))
+            with pytest.raises(gpt_kind.LabError):
+                adapter.check_backing()
+        del adapter
+        if number % 3 == 0:
+            registry.forget_adapters(lab.run["id"])
+    registry.forget_adapters(lab.run["id"])
+    gc.collect()
+    assert _open_descriptors() == before
+
+
+def test_two_requests_on_one_adapter_while_a_third_forgets_it(lab):
+    import threading
+
+    adapter = _open(lab)
+    expected = _reply(adapter)
+    model = weakref.ref(adapter.model)
+    replies, errors = [], []
+
+    def ask():
+        try:
+            for _ in range(5):
+                replies.append(_reply(adapter))
+        except Exception as error:  # noqa: BLE001 - reported below
+            errors.append(error)
+
+    threads = [threading.Thread(target=ask) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for _ in range(20):
+        registry.forget_adapters(lab.run["id"])
+    for thread in threads:
+        thread.join(60)
+    assert not errors and replies == [expected] * 10
+    del adapter
+    gc.collect()
+    assert model() is None
+
+
+def test_a_new_request_reads_a_replaced_step_afresh_rather_than_refuse(lab):
+    """The cache may hold an adapter under a key without the file's version (no catalogue):
+    a new request checks a cached mapped model's file before it is used, and loads the step
+    again if it changed, so only a request already in flight is refused."""
+    adapter = _open(lab)
+    path = _step_path(lab)
+    copy = path.with_name("copy.pt")
+    copy.write_bytes(path.read_bytes())
+    os.replace(copy, path)
+    fresh = _open(lab)
+    assert fresh is not adapter and fresh._backing is not None
+    assert torch.equal(_scores(fresh), _scores(_in_memory_now(lab)))
+    with pytest.raises(gpt_kind.LabError):
+        _scores(adapter)
+
+
+def _in_memory_now(lab):
+    os.environ["MODELLAB_MAPPED_WEIGHTS"] = "0"
+    try:
+        return _open(lab, cached=False)
+    finally:
+        del os.environ["MODELLAB_MAPPED_WEIGHTS"]

@@ -12,6 +12,7 @@ this Mac: measured by the design review, 29 December 2026).
 The design is `docs/superpowers/specs/2026-12-29-weights-from-disk-design.md`.
 """
 
+import contextvars
 import errno
 import fcntl
 import json
@@ -27,6 +28,7 @@ import tempfile
 import threading
 import time
 from collections import OrderedDict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +40,8 @@ ENVIRONMENT_VARIABLE = "MODELLAB_MAPPED_WEIGHTS"
 # the order `eligibility` applies them (the design's eligibility table), and two for a
 # mapping that was attempted and given up.
 REASONS: dict[str, str] = {
+    "lab_load": "A model opened with Lab.load is copied into memory: code that uses it may read its weights "
+                "directly, where the lab cannot check the saved file around each use.",
     "off": "Reading weights from their file is turned off (MODELLAB_MAPPED_WEIGHTS=0).",
     "cuda": "Reading weights from their file is not used with CUDA: it has not been tested on a CUDA machine.",
     "mps": "On MPS the weights are copied into the GPU's memory, so a mapping would not keep them out of memory; "
@@ -87,10 +91,33 @@ def private_mappings() -> bool:
     return torch.serialization.get_default_mmap_options() == mmap.MAP_PRIVATE
 
 
+# Set while `Lab.load` opens a step (`copied_into_memory`): the model is handed to code
+# the lab does not control, which may read its tensors without a module call, so it is
+# never mapped (review of lab-xtv phase 2, 29 December 2026).
+_copied = contextvars.ContextVar("modellab_weights_copied", default=False)
+
+
+@contextmanager
+def copied_into_memory():
+    """Within this block (in this thread or task), a load is never mapped."""
+    token = _copied.set(True)
+    try:
+        yield
+    finally:
+        _copied.reset(token)
+
+
+def copying() -> bool:
+    """Whether loads here must copy the weights into memory (`copied_into_memory`)."""
+    return _copied.get()
+
+
 def eligibility(node: os.stat_result, fd: int, device: str, data_dir: Path) -> Eligibility:
     """Whether the open step `fd` (with `fstat` `node`) may be mapped for a model on
     `device` in the lab whose data folder is `data_dir`: the first reason that applies,
     in the design's order, or mapped."""
+    if copying():
+        return _refused("lab_load")
     if os.environ.get(ENVIRONMENT_VARIABLE) == "0":
         return _refused("off")
     kind = torch.device(device).type
@@ -452,6 +479,31 @@ class _CheckHooks(OrderedDict):
         return OrderedDict, (), None, None, iter([(key, value) for key, value in self.items() if key not in self.own])
 
 
+class _CopyCheck:
+    """Set by `Backing.watch` as the last attribute of each module of a mapped model, so a
+    deep copy of the module reaches it after every weight of that module (and of the
+    modules inside it) was copied: it checks the file then, and the copy holds None in its
+    place. The copy holds numbers of its own and no checks, so a change of the file while
+    it was made is refused here (review, 29 December 2026). A pickle, or `torch.save` of
+    the model, would write the weights after any check made here, so it is refused."""
+
+    __slots__ = ("_check",)
+
+    def __init__(self, check):
+        self._check = check
+
+    def __deepcopy__(self, memo):
+        self._check()
+        return None
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("A GPT read from its step file cannot be pickled or saved whole: its weights are the "
+                        "file's pages. Make a copy with copy.deepcopy first.")
+
+
+COPY_CHECK = "_weights_file_check"
+
+
 def changed_error():
     from modellab.errors import LabError
 
@@ -463,20 +515,22 @@ class Backing:
     """The kept descriptor of a mapped step file, and the version it had when verified.
 
     `check()` raises `checkpoint_changed` (after calling `on_change`, which forgets the
-    adapter) when the file's size or modification time differs from the verified ones,
-    or its change time does while its link count did not fall. A fall in the link count
-    with size and modification time unchanged is the file deleted or replaced by name:
-    the mapping keeps its content (measured), so that is not a change. `watch(model)` puts
-    a check before and after every module call of the model. A change seen once is seen
-    for good: the kept descriptor is closed then and every later check refuses. Closed
-    otherwise (the model it guarded is gone), a check does nothing: no number is read
-    from the file any more (a copy of the model, which shares the hooks, holds its own).
+    adapter) when the file's size, modification time or change time differs from the
+    verified ones: the standard of the verified reader, which compares the same times.
+    Deleting or renaming the file changes its change time too, so it is refused as well
+    (the review of 29 December 2026 measured a hole punched, the modification time set back
+    and the file then deleted: the numbers changed, and only the change time said so; no
+    program can set the change time back). `watch(model)` puts a check before and after
+    every module call of the model, and one after each copy of it is made. A change seen
+    once is seen for good: the kept descriptor is closed then and every later check
+    refuses. Closed otherwise (the model it guarded is gone), a check does nothing: no
+    number is read from the file any more.
     """
 
     def __init__(self, fd: int, node: os.stat_result, on_change):
         self._fd = fd
         self._size, self._mtime = node.st_size, node.st_mtime_ns
-        self._ctime, self._links = node.st_ctime_ns, node.st_nlink
+        self._ctime = node.st_ctime_ns
         self._on_change = on_change
         self._lock = threading.Lock()
         self._closed = False
@@ -487,9 +541,7 @@ class Backing:
         return self._closed
 
     def _changed(self, current: os.stat_result) -> bool:
-        if current.st_size != self._size or current.st_mtime_ns != self._mtime:
-            return True
-        return current.st_ctime_ns != self._ctime and current.st_nlink >= self._links
+        return (current.st_size, current.st_mtime_ns, current.st_ctime_ns) != (self._size, self._mtime, self._ctime)
 
     def check(self) -> None:
         with self._lock:
@@ -509,8 +561,8 @@ class Backing:
             raise changed_error()
 
     def watch(self, model: torch.nn.Module) -> None:
-        """Check before and after every module call. A copy of the model (`copy.deepcopy`,
-        or pickling it) holds weights of its own and is made without these hooks."""
+        """Check before and after every module call, and once each deep copy of a module is
+        made. A copy holds weights of its own and is made without these checks."""
         check = self.check
 
         def before(module, args):
@@ -527,6 +579,8 @@ class Backing:
                     hooks = _CheckHooks(hooks)
                     setattr(module, name, hooks)
                 hooks.own.add(register(hook).id)
+            # Last, after every other attribute: see `_CopyCheck`.
+            object.__setattr__(module, COPY_CHECK, _CopyCheck(check))
 
     def close(self, *, refused: bool = False) -> None:
         """Close the kept descriptor; with `refused`, every later check refuses."""
