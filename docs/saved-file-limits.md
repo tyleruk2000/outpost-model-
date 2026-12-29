@@ -174,6 +174,35 @@ cd server && uv run python -c "from pathlib import Path; from modellab.retention
 Then start the lab again. Read this guide first, and keep a backup of anything you
 cannot train again.
 
+What enrolling does and does not do, as tried on a disposable older lab on 29 December 2026:
+
+- It adds exactly two entries at the top of the data folder (`.retention-enrolment`, and the
+  folder `.retention-admission` with two empty files in it) and changes nothing else. Running it
+  again on an enrolled folder changes nothing.
+- It does not check that the lab is stopped. A lab left running carries on as before, with
+  removing switched off, until it is started again.
+- Saves the lab wrote before enrolment count as written by the lab, so once the lab is started
+  again a limit can offer them for removal, each only after your preview and confirmation.
+
+### A copied or restored data folder
+
+The enrolment record names the data folder's own files by their identity on disk, not by
+their names. A copy of an enrolled data folder (a backup restored from elsewhere, or the folder
+copied to another disk) has new identities, so the lab refuses to start on it and says its
+data folder's enrolment cannot be used. To use the copy, with the lab stopped, delete the two
+enrolment entries in it and start the lab:
+
+```sh
+rm -r "<copy>/.retention-admission" "<copy>/.retention-enrolment"
+```
+
+The copy then has removing switched off. You can enrol it with the command above, naming the
+copy. Its runs keep every saved file there: the lab's record of each save names the original
+folders, so every copied save counts as not recorded by the lab.
+
+The same refusal is given while the lab runs if the drive holding its data folder is
+disconnected. Reconnecting the drive is not enough: stop the lab and start it again.
+
 ## Try it on a disposable copy
 
 The owner's decision of 6 December 2026: try removing files first on a disposable copy
