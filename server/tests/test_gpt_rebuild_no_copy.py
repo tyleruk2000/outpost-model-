@@ -13,8 +13,10 @@ larger buffer) is rebuilt the ordinary way, so it behaves exactly as before.
 comparison is not of the new code with itself.
 """
 
+import copy
 import hashlib
 import io
+import json
 from itertools import chain
 from pathlib import Path
 
@@ -367,3 +369,181 @@ def test_a_trained_runs_step_loads_through_explore_and_the_verified_reader(train
         assert model.head.weight is model.tok_emb.weight
         assert not model.training and model.parameter_count() == ordinary.parameter_count()
         assert _digest(_scores(model)) == _digest(_scores(ordinary))
+
+
+# Review (second agent): the cases below compare the adopted path with the ordinary one
+# through the callers, the HTTP routes and the saved bytes. "The ordinary path" is
+# `_adopt` replaced by one that adopts nothing, which runs main's `_rebuild` unchanged.
+
+
+def _never_adopt(monkeypatch):
+    monkeypatch.setattr(gpt_kind, "_adopt", lambda saved_model, shape: None)
+
+
+def _saved_bytes(model: GPT) -> bytes:
+    stream = io.BytesIO()
+    torch.save(model.state_dict(), stream)
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize("switches", [{}, {"tie_weights": False}], ids=["tied", "untied"])
+def test_a_copy_and_a_save_of_an_adopted_model_are_the_ordinary_ones(switches):
+    saved = _saved(run_config(**switches))
+    rebuilt, ordinary = _rebuilt(saved), _ordinary(saved)
+    assert _saved_bytes(rebuilt) == _saved_bytes(ordinary)
+    copied = copy.deepcopy(rebuilt)
+    assert (copied.head.weight is copied.tok_emb.weight) == ("tie_weights" not in switches)
+    assert not {t.untyped_storage().data_ptr() for t in copied.parameters()} & {
+        t.untyped_storage().data_ptr() for t in rebuilt.parameters()}
+    assert _saved_bytes(copied) == _saved_bytes(ordinary)
+    assert [name for name, _ in rebuilt.named_parameters()] == [name for name, _ in ordinary.named_parameters()]
+
+
+def test_the_callers_dictionary_is_left_exactly_as_given():
+    saved = _saved(run_config())
+    model_dict = saved["model"]
+    objects = dict(model_dict)
+    values = {name: tensor.clone() for name, tensor in model_dict.items()}
+    flags = {name: tensor.requires_grad for name, tensor in model_dict.items()}
+    metadata = copy.deepcopy(model_dict._metadata)
+    _rebuilt(saved)
+    assert saved["model"] is model_dict and list(model_dict) == list(objects)
+    assert all(model_dict[name] is tensor for name, tensor in objects.items())
+    assert all(torch.equal(model_dict[name], values[name]) for name in values)
+    assert {name: tensor.requires_grad for name, tensor in model_dict.items()} == flags
+    assert model_dict._metadata == metadata
+
+
+def test_a_saved_tensor_that_requires_grad_is_adopted_as_an_ordinary_parameter():
+    saved = _saved(run_config())
+    saved["model"] = type(saved["model"])((name, tensor.requires_grad_(True)) for name, tensor in saved["model"].items())
+    rebuilt, ordinary = _rebuilt(saved), _ordinary(saved)
+    assert all(parameter.is_leaf and parameter.requires_grad for parameter in rebuilt.parameters())
+    assert rebuilt.head.weight is rebuilt.tok_emb.weight
+    assert torch.equal(_scores(rebuilt), _scores(ordinary))
+
+
+@pytest.mark.parametrize("edit", ["missing key", "extra key", "wrong shape", "not a tensor"])
+def test_a_damaged_file_gives_the_same_error_on_both_paths(edit, monkeypatch):
+    def damaged():
+        saved = _saved(run_config())
+        if edit == "missing key":
+            del saved["model"]["ln_f.bias"]
+        elif edit == "extra key":
+            saved["model"]["extra.weight"] = torch.zeros(2)
+        elif edit == "wrong shape":
+            saved["model"]["ln_f.bias"] = torch.zeros(3)
+        else:
+            saved["model"]["ln_f.bias"] = [0.0] * 64
+        return saved
+
+    def failure():
+        with pytest.raises(LabError) as caught:
+            _rebuilt(damaged())
+        return caught.value.code, caught.value.message, caught.value.status, type(caught.value.__cause__), str(
+            caught.value.__cause__)
+
+    adopted = failure()
+    _never_adopt(monkeypatch)
+    assert adopted == failure()
+
+
+def test_training_an_adopted_model_writes_nothing_another_load_holds(trained_lab, trained_run):
+    """Two loads of one step (Explore's cached adapter, a copy someone tunes) hold separate
+    tensors: a step of training on one leaves the other, and the file, as they were."""
+    from modellab.kinds import registry
+    from modellab.training.runs import RunStore
+
+    store = RunStore(trained_lab.data_dir)
+    run = store.get(trained_run["id"])
+    step = run.steps_available[-1]
+    kept = registry.read_step(store, run, step, "cpu")
+    trained = gpt_kind.load_verified_gpt(store, run, step, expected_evidence=run.config["input_evidence"],
+                                         max_checkpoint_bytes=100_000_000).model
+    before = {name: tensor.clone() for name, tensor in kept.model.state_dict().items()}
+    assert not {t.untyped_storage().data_ptr() for t in trained.parameters()} & {
+        t.untyped_storage().data_ptr() for t in kept.model.parameters()}
+    trained.train()
+    optimiser = make_optimiser(trained, 1e-2, 0.1)
+    ids = torch.tensor([PROMPT, PROMPT]) % trained.config.vocab_size
+    training_step(trained, optimiser, ids[:, :-1], ids[:, 1:], 1e-2, 1.0)
+    assert trained.head.weight is trained.tok_emb.weight
+    assert not torch.equal(trained.tok_emb.weight, before["tok_emb.weight"])
+    assert all(torch.equal(tensor, before[name]) for name, tensor in kept.model.state_dict().items())
+    again = read_checkpoint(store.checkpoint_path(run.id, step))["model"]
+    assert all(torch.equal(again[name], before[name]) for name in before)
+
+
+def _answers(lab, run) -> str:
+    from modellab.kinds import registry
+
+    registry.forget_adapters(run["id"])
+    inspected = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "the quick brown"})
+    assert inspected.status_code == 200, inspected.text
+    replied = lab.client.post("/api/chat", json={"run_id": run["id"], "messages": [{"role": "you", "text": "the "}],
+                                                 "seed": 1, "max_new_tokens": 12, "temperature": 1.0})
+    assert replied.status_code == 200, replied.text
+    registry.forget_adapters(run["id"])
+    # Every field of the reply except how long each token took ("ms", "total_ms").
+    events = [_untimed(json.loads(line[6:])) for line in replied.text.splitlines() if line.startswith("data: ")]
+    assert events and events[-1]["done"] is True
+    return hashlib.sha256(inspected.content + b"\0" + json.dumps(events).encode()).hexdigest()
+
+
+def _untimed(value):
+    if isinstance(value, dict):
+        return {key: _untimed(item) for key, item in value.items() if key not in ("ms", "total_ms")}
+    if isinstance(value, list):
+        return [_untimed(item) for item in value]
+    return value
+
+
+def test_explore_and_chat_answer_alike_on_both_paths(trained_lab, trained_run, monkeypatch):
+    counted = []
+    adopt = gpt_kind._adopt
+    monkeypatch.setattr(gpt_kind, "_adopt", lambda *args: counted.append(model := adopt(*args)) or model)
+    adopted = _answers(trained_lab, trained_run)
+    assert counted and all(model is not None for model in counted), "the trained run's step must be adopted"
+    _never_adopt(monkeypatch)
+    assert _answers(trained_lab, trained_run) == adopted
+
+
+TRAINED_SHAPES = {
+    "tiny": {},
+    "small": PRESETS["small"],
+    "medium": PRESETS["medium"],
+    "untied": {"tie_weights": False},
+    "no position": {"use_position": False},
+    "no layer norm, MLP or residual": {"use_layer_norm": False, "use_mlp": False, "use_residual": False},
+    "dropout": {"dropout": 0.1},
+}
+
+
+@pytest.mark.parametrize("change", TRAINED_SHAPES.values(), ids=TRAINED_SHAPES.keys())
+def test_every_step_the_lab_saves_is_adopted(trained_lab, change, monkeypatch):
+    """Trained through the lab and saved by its own loop, every snapshot and full checkpoint
+    of each preset and switch takes the adopted path, through both readers."""
+    from conftest import train_to_completion
+    from test_runs_api import sample_config
+
+    from modellab.kinds import registry
+    from modellab.training.runs import RunStore
+
+    config = sample_config(trained_lab, steps=4, batch_size=2, warmup_steps=1, eval_interval=2,
+                           checkpoint_interval=4, snapshot_interval=2, **change)
+    run_id = train_to_completion(trained_lab, config, timeout=300)
+    store = RunStore(trained_lab.data_dir)
+    run = store.get(run_id)
+    assert run.steps_available == [2, 4]  # a snapshot, then the full checkpoint the run ends with
+    counted = []
+    adopt = gpt_kind._adopt
+    monkeypatch.setattr(gpt_kind, "_adopt", lambda *args: counted.append(model := adopt(*args)) or model)
+    for step in run.steps_available:
+        explore = registry.read_step(store, run, step, "cpu")
+        verified = gpt_kind.load_verified_gpt(store, run, step, expected_evidence=run.config["input_evidence"],
+                                              max_checkpoint_bytes=200_000_000)
+        with store.open_step(run, step) as entry, entry.for_kind() as path:
+            ordinary = _ordinary(read_checkpoint(path))
+        for adapter in (explore, verified):
+            assert _digest(_scores(adapter.model)) == _digest(_scores(ordinary))
+    assert len(counted) == 2 * len(run.steps_available) and all(model is not None for model in counted)
