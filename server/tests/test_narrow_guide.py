@@ -295,3 +295,18 @@ def test_no_sentence_says_more_than_was_shown():
     for claim in (r"counted corrector (was|is) (as good|the same|equal)", r"significant", r"(beat|better than) the rule[,.]",
                   r"outpost (uses|will use|should use)"):
         assert not re.search(claim, body), claim
+
+
+def test_every_place_that_gives_the_reads_counts_gives_the_caveat_with_them():
+    """lab-jr5 review: wherever the read's GPT range is given, the same text says that some of the test's slips were
+    found in the training lines after the read and that the read cannot be repeated."""
+    places = [REPO / "README.md", REPO / "docs" / "CURRENT-STATE.md", GUIDE, REPO / "docs" / "engineering-patterns.md",
+              REPO / "web" / "src" / "features" / "map" / "patterns.ts"]
+    found = {}
+    for place in places:
+        text = re.sub(r"\s+", " ", place.read_text(encoding="utf-8"))
+        for at in [match.start() for match in re.finditer("145 to 158|158, 156 and 145", text)]:
+            near = text[at:at + 1200]
+            found.setdefault(place.name, []).append("cannot be repeated" in near and "after the read" in near.lower())
+    assert set(found) == {place.name for place in places}
+    assert {name: all(flags) for name, flags in found.items()} == {name: True for name in found}
