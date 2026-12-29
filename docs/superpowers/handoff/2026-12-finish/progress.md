@@ -367,8 +367,10 @@ watchdog text with lab-dte's (c31ae737).
   name in the header is shown cut short, not folded away.
 - **Deleted on 29 December 2026 at the owner's word**: the thirteen older copies of the
   lab under `~/.modellab-owner-lab` with their logs (the running copy `9c604c90b92b`,
-  `start.sh` and its backup, `models`, `minilm-export`, `outpost-2ff2e7f16f9c`,
-  `table-pictures-2026-12-26` and `lab.log` are kept); `~/.cache/modellab-mistral` (13 GB:
+  `start.sh` and its backup, `models`, `minilm-export`,
+  `table-pictures-2026-12-26` and `lab.log` are kept; `outpost-2ff2e7f16f9c`, a clean
+  checkout of another repository at a commit its remote holds, which nothing used, was
+  deleted too); `~/.cache/modellab-mistral` (13 GB:
   training Mistral needs the download again); and the `qwen/` folder (8.4 GB, 5,358 files)
   inside `.evidence/gpt2-acceptance-2026-12-25-batch-4-attempt-3`. **That folder's recorded
   count (24,732) and checksum (`cca0bb77…`, in the re-acceptance report) no longer match
