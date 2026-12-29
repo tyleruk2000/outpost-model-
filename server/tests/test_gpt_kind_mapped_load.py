@@ -900,3 +900,125 @@ def _in_memory_now(lab):
         return _open(lab, cached=False)
     finally:
         del os.environ["MODELLAB_MAPPED_WEIGHTS"]
+
+
+# --- every route: nothing computed after the last check leaves ---------------------------
+
+TIMING = {"ms", "total_ms", "wall_ms", "elapsed_ms", "seconds", "created", "id", "measurement", "load_ms"}
+
+
+def _calm(value):
+    """A reply without its timings, which differ from run to run."""
+    if isinstance(value, dict):
+        return {key: _calm(item) for key, item in value.items() if key not in TIMING}
+    if isinstance(value, list):
+        return [_calm(item) for item in value]
+    return value
+
+
+def _events(text: str) -> list:
+    return [_calm(json.loads(line[6:])) for line in text.splitlines() if line.startswith("data: {")]
+
+
+ROUTES = {
+    "inspect, every panel": ("post", "/api/inspect", {"run_id": "{run}", "text": "the quick brown",
+                                                      "parts": ["embeddings", "attention_row", "layers", "odds"]}),
+    "inspect, a part switched off": ("post", "/api/inspect", {"run_id": "{run}", "text": "the quick brown",
+                                                              "parts": ["odds"],
+                                                              "ablation": {"mode": "mean",
+                                                                           "components": [{"kind": "mlp", "layer": 0}]}}),
+    "generate, a part switched off": ("post", "/api/generate", {"run_id": "{run}", "text": "the ", "max_new_tokens": 4,
+                                                                "seed": 1, "ablation": {"mode": "zero", "components": [
+                                                                    {"kind": "head", "layer": 0, "head": 0}]}}),
+    "attribution": ("post", "/api/inspect/attribution", {"run_id": "{run}", "text": "the quick brown"}),
+    "trace": ("post", "/api/inspect/trace", {"run_id": "{run}", "text": "the quick", "head": 0}),
+    "surprise": ("post", "/api/inspect/surprise", {"run_id": "{run}", "text": "the quick brown fox"}),
+    "neuron calculation": ("post", "/api/runs/{run}/neurons/calculation", {"text": "the quick", "layer": 0, "neuron": 0}),
+    "active neurons": ("post", "/api/runs/{run}/neurons/active", {"text": "the quick", "layer": 0}),
+    "vocabulary map": ("get", "/api/runs/{run}/vocab-map", None),
+    "neighbours": ("post", "/api/runs/{run}/neighbours", {"token_id": 3}),
+    "timeline attention": ("post", "/api/runs/{run}/timeline/attention", {"text": "the quick"}),
+    "timeline vocabulary map": ("get", "/api/runs/{run}/timeline/vocab-map", None),
+    "generate": ("post", "/api/generate", {"run_id": "{run}", "text": "the ", "max_new_tokens": 8, "seed": 1}),
+    "chat": ("post", "/api/chat", {"run_id": "{run}", "messages": [{"role": "you", "text": "the "}], "seed": 1,
+                                   "max_new_tokens": 8, "temperature": 1.0}),
+    "OpenAI chat, streamed": ("post", "/v1/chat/completions", {"model": "lab-{run}", "seed": 1, "max_tokens": 8, "stream": True,
+                                                               "messages": [{"role": "user", "content": "the "}]}),
+    "OpenAI chat, whole": ("post", "/v1/chat/completions", {"model": "lab-{run}", "seed": 1, "max_tokens": 8,
+                                                            "messages": [{"role": "user", "content": "the "}]}),
+    "snippet": ("post", "/api/snippets/tokens", {"run_id": "{run}", "text": "the"}),
+}
+
+
+def _filled(value, run_id):
+    if isinstance(value, str):
+        return value.replace("{run}", run_id)
+    if isinstance(value, dict):
+        return {key: _filled(item, run_id) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_filled(item, run_id) for item in value]
+    return value
+
+
+@pytest.mark.parametrize("route", ROUTES, ids=ROUTES.keys())
+def test_no_route_returns_numbers_read_after_its_last_check(lab, monkeypatch, route):
+    """For each route that can use a mapped model: the weights are changed (and the file's
+    version with them) just after the Nth check the request makes, for the last, the one
+    before it, the middle and the first. The reply is then either refused with
+    checkpoint_changed or the same as without the change: nothing read after a check
+    leaves unchecked. A stream sends only what came before the change, then the error."""
+    method, url, body = ROUTES[route]
+    run_id = lab.run["id"]
+    url, body = _filled(url, run_id), _filled(body, run_id)
+    path = _step_path(lab)
+    state = {"calls": 0, "at": None}
+    real_watch, real_check = mapped_weights.Backing.watch, mapped_weights.Backing.check
+
+    def watch(self, model):
+        self._review_model = weakref.ref(model)
+        return real_watch(self, model)
+
+    def check(self):
+        real_check(self)
+        state["calls"] += 1
+        if state["calls"] == state["at"]:
+            model = self._review_model()
+            with torch.no_grad():
+                for parameter in model.parameters():
+                    parameter.zero_()  # what a hole punched in the file would make them
+            _bump(path)
+
+    monkeypatch.setattr(mapped_weights.Backing, "watch", watch)
+    monkeypatch.setattr(mapped_weights.Backing, "check", check)
+
+    def ask():
+        answer = getattr(lab.client, method)(url, **({"json": body} if body is not None else {}))
+        streamed = answer.headers.get("content-type", "").startswith("text/event-stream")
+        return answer.status_code, (_events(answer.text) if streamed else _calm(answer.json())), streamed
+
+    lab.client.put("/api/settings", json={"openai_api": True})
+    registry.forget_adapters(run_id)
+    status, expected, streamed = ask()  # loads the step
+    assert status == 200, expected
+    state["calls"] = 0
+    status, again, _ = ask()
+    assert status == 200 and again == expected, "the reply is the same twice"
+    checks = state["calls"]
+    assert checks > 0, "the route checked the file at least once"
+    for at in sorted({checks, max(1, checks - 1), max(1, checks // 2), 1}, reverse=True):
+        registry.forget_adapters(run_id)
+        _open(lab)  # cached, unchanged, so the request below uses it and makes the same checks
+        state["calls"], state["at"] = 0, at
+        status, reply, _ = ask()
+        state["at"] = None
+        label = f"{route}: weights changed after check {at} of {checks}"
+        if streamed and status == 200:
+            if reply == expected:
+                continue
+            assert reply[-1].get("error", {}).get("code") == "checkpoint_changed", (label, reply[-1])
+            assert reply[:-1] == expected[:len(reply) - 1], f"{label}: what was sent before the error is unchanged"
+        elif status == 200:
+            assert reply == expected, f"{label}: a reply that differs was returned"
+        else:
+            assert status == 409, (label, reply)
+            assert reply["error"]["code"] == "checkpoint_changed", (label, reply)
