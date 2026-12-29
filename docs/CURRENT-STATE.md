@@ -682,10 +682,13 @@ review (records in the ledger):
   filled before the apply, after the policy is written or after a file is moved aside,
   retention refuses or stops with its reason, every saved file is kept byte for byte,
   and the next start with space again puts a moved file back; a full disk now says it is
-  full rather than that the storage is unsupported. Unplugging and reconnecting a drive
-  was tried with stand-ins only; enrolling the
-  owner's data folder still waits for the full gates, browser checks and the owner's
-  fresh authorisation.
+  full rather than that the storage is unsupported. An agent's try-out on 29 December, in
+  scratch labs only, force-detached a disk image holding an enrolled data folder part-way
+  through an apply: the apply stopped with its reason and listed what it had removed, and
+  after reconnecting and restarting the lab the files and records agreed. A lab started on
+  a copy of an enrolled data folder refuses to start until the copy's two enrolment entries
+  are removed ([a copied or restored data folder](saved-file-limits.md#a-copied-or-restored-data-folder)).
+  Enrolling the owner's own data folder is the owner's step.
 - **Your own Qwen chat examples.** Checking, saving, preparing, training, the held-back
   comparison and the export are connected, behind the owner's switch in a practice lab.
   A stopped run cannot be continued (the saves are fixed by the chat lesson's recipe).
