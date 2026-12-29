@@ -923,7 +923,8 @@ its tests before the next.
   unchanged. Taking lines out changes which line every update draws, so the differences mix the
   lines taken out with other draws; that split was not measured. The setting was not chosen again.
 - **The read.** Its figures stay as recorded, with the caveat said once on the page's lead, the
-  guide, the README, `docs/CURRENT-STATE.md` and the Map card. Which way the lines moved any count
+  guide, the README, `docs/CURRENT-STATE.md`, the Map card and `docs/engineering-patterns.md` (added in
+  review; `test_narrow_guide.py` checks all five). Which way the lines moved any count
   on the test was not measured and cannot be: the test is not read again.
 
 ## Decisions taken, for the owner to overrule
