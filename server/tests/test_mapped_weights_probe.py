@@ -192,3 +192,33 @@ def test_disk_image_reports_its_own_device(tmp_path):
         assert not (data / "memory-and-disk").exists(), "no probe runs on another disk"
     finally:
         attached.close()
+
+
+def test_a_probe_killed_with_its_lab_is_swept_by_the_next_at_once(data_dir):
+    """A lab killed during its probe leaves its files; the next probe (a restarted lab,
+    within minutes) removes them, because the process that made them is gone, and leaves
+    the folder of a probe whose process is still running (review, 29 December 2026)."""
+    import sys
+    import textwrap
+
+    script = textwrap.dedent(f"""
+        import sys, time
+        from modellab.kinds import mapped_weights
+        mapped_weights.subprocess.Popen = lambda *a, **k: (print("probing", flush=True), time.sleep(60))
+        mapped_weights.run_probe(__import__("pathlib").Path({str(data_dir)!r}))
+    """)
+    lab = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, cwd=os.getcwd())
+    try:
+        assert lab.stdout.readline().strip() == b"probing"
+        root = data_dir / "memory-and-disk" / "probe"
+        left = [entry for entry in root.iterdir()]
+        assert len(left) == 1 and (left[0] / "kept").exists()
+    finally:
+        lab.kill()
+        lab.wait()
+        lab.stdout.close()
+    running = root / f"probe-{os.getppid()}-another"
+    running.mkdir()
+    assert mapped_weights.run_probe(data_dir)["passed"] is True
+    assert not left[0].exists(), "left by a lab that was killed"
+    assert running.exists(), "a probe whose process is running"

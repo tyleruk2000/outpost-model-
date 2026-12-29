@@ -259,8 +259,26 @@ def _probe_root(data_dir: Path) -> Path:
     return Path(data_dir).joinpath(*PROBE_FOLDER)
 
 
+def _gone(name: str) -> bool:
+    """Whether the process that made the probe folder `name` (`probe-<pid>-...`) has ended."""
+    parts = name.split("-")
+    if len(parts) < 3 or parts[0] != "probe" or not parts[1].isdigit():
+        return False
+    pid = int(parts[1])
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False  # it exists (another user's) or cannot be asked: left to the age rule
+    return False
+
+
 def _sweep(root: Path) -> None:
-    """Remove probe folders a killed server left behind; a probe running now is younger."""
+    """Remove probe folders a killed server left behind: at once when the process that
+    made one has ended, otherwise once it is older than any live probe can be."""
     try:
         entries = list(os.scandir(root))
     except OSError:
@@ -268,7 +286,7 @@ def _sweep(root: Path) -> None:
     now = time.time()
     for entry in entries:
         try:
-            if now - entry.stat(follow_symlinks=False).st_mtime > STALE_SECONDS:
+            if _gone(entry.name) or now - entry.stat(follow_symlinks=False).st_mtime > STALE_SECONDS:
                 if entry.is_dir(follow_symlinks=False):
                     shutil.rmtree(entry.path, ignore_errors=True)
                 else:
@@ -323,7 +341,7 @@ def run_probe(data_dir: Path) -> dict:
     try:
         root.mkdir(parents=True, exist_ok=True)
         _sweep(root)
-        work = Path(tempfile.mkdtemp(prefix="probe-", dir=root))
+        work = Path(tempfile.mkdtemp(prefix=f"probe-{os.getpid()}-", dir=root))
         kept, punched = work / "kept", work / "punched"
         _filled(kept, size)
         _filled(punched, size)
