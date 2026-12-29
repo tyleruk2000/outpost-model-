@@ -33,7 +33,7 @@ The first port in the command belongs to your browser's computer. If it is in us
    ```
 
 3. The terminal lists addresses. On the second computer, open the address containing the lab machine's network name or home-network IP address. The addresses containing `127.0.0.1`, `localhost` or `[::1]` lead back to the computer running your browser.
-4. On the first network-mode start, copy the access token from the lab terminal into **Access token** and choose **Open lab**. The browser returns to the page you opened. Keep the token private. Someone with it can use this lab, including its training, downloads, settings and data reset.
+4. On the first network-mode start, copy the access token from the lab terminal into **Access token** and choose **Open lab**. The browser returns to the page you opened. Keep the token private. Someone with it can use this lab, including its training, downloads and settings. Two things answer only the computer the lab runs on, with the token or without it: **Settings, Delete lab data** (its preview too) and the Agents lab's gateway ([an AI gateway](concepts/an-ai-gateway.md#who-can-reach-the-front-door)).
 5. Open **Datasets**, choose **New dataset**, name it and choose **Folder**. Select a **Shared folder**, choose a subfolder if needed, then choose **Add source** and **Make dataset**. Open the new dataset from the list. When it says **Ready**, look under **The start of the text** for writing from the folder on the lab computer.
 6. Stop the lab with Ctrl-C on the lab computer. To return to local-only use, start it again without the network settings.
 
