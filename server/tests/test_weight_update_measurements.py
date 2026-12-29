@@ -29,10 +29,15 @@ def test_records_actual_input_positions_and_norms_without_changing_weights(lab, 
         def must_not_allocate(*args):
             pytest.fail("Ordinary training entered the weight measurement.")
         disabled.setattr(loop, "WeightUpdateMeasurement", must_not_allocate)
-        ordinary = launch(lab, inputs)
-    measured = launch(lab, inputs, measure_weight_updates=True)
+        ordinary = launch(lab, inputs, measure_phases=True)
+    measured = launch(lab, inputs, measure_weight_updates=True, measure_phases=True)
     ordinary_rows = metrics(lab, ordinary["id"])["steps"]
     measured_rows = metrics(lab, measured["id"])["steps"]
+    # The measurement's own phase: entered only by the run that measures.
+    ordinary_phases = lab.client.get(f"/api/runs/{ordinary['id']}/phases").json()
+    measured_phases = lab.client.get(f"/api/runs/{measured['id']}/phases").json()
+    assert ordinary_phases and all(row["seconds"]["weight_measurement"] == 0 for row in ordinary_phases)
+    assert measured_phases and all(row["seconds"]["weight_measurement"] > 0 for row in measured_phases)
     assert [row["step"] for row in measured_rows] == [1, 2]
     assert [row["input_tokens"] for row in measured_rows] == [TINY_RUN_CONFIG["batch_size"] * TINY_RUN_CONFIG["block_size"]] * 2
 
@@ -53,6 +58,45 @@ def test_records_actual_input_positions_and_norms_without_changing_weights(lab, 
                            for name, old in before.items() if name != "head.weight"])
         assert row["weight_update_norm"] == pytest.approx(float(torch.linalg.vector_norm(delta)), rel=1e-12)
         before = after
+
+
+STEP_FIELDS = {"type", "run_id", "step", "loss", "lr", "grad_norm", "grad_clip", "input_tokens", "step_duration_s",
+               "tokens_per_s"}
+MEASUREMENT_FIELDS = {"weight_update_norm", "weight_update_measure_s", "weight_update_device", "weight_update_copy_s",
+                      "weight_update_compare_s"}
+
+
+def test_step_rows_carry_exactly_the_documented_fields(lab):
+    inputs = fitted_inputs(lab)
+    ordinary = launch(lab, inputs)
+    measured = launch(lab, inputs, measure_weight_updates=True)
+    for row in metrics(lab, ordinary["id"])["steps"]:
+        assert set(row) == STEP_FIELDS
+    for row in metrics(lab, measured["id"])["steps"]:
+        assert set(row) == STEP_FIELDS | MEASUREMENT_FIELDS
+        assert row["weight_update_device"] == "cpu"
+        assert row["weight_update_copy_s"] > 0 and row["weight_update_compare_s"] > 0
+        assert abs(row["weight_update_copy_s"] + row["weight_update_compare_s"] - row["weight_update_measure_s"]) <= 1e-12
+
+
+def test_off_enters_no_measurement_phase_and_adds_no_wait(ctx_factory, monkeypatch):
+    from modellab.training import timing
+
+    entered, waits = [], []
+    measure = timing.PhaseTiming.measure
+
+    def record(self, phase):
+        entered.append(phase)
+        return measure(self, phase)
+
+    monkeypatch.setattr(timing.PhaseTiming, "measure", record)
+    monkeypatch.setattr(timing, "synchronise", waits.append)
+    ctx, _ = ctx_factory(steps=3, batch_size=2, block_size=8, measure_phases=True, eval_interval=99,
+                         checkpoint_interval=99)
+    ctx.report_phases = lambda row: None
+    loop.train_gpt(ctx)
+    assert entered and "weight_measurement" not in entered
+    assert len(waits) == 2 * len(entered)
 
 
 def test_estimate_accounts_for_retained_cpu_weights_and_bounded_scratch(lab):

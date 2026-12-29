@@ -757,9 +757,13 @@ def train_gpt(ctx: TrainContext) -> None:
         state = prepare_gpt_state(config, ctx.tokeniser.vocab_size, ctx.device, saved=payload, initialise=initialise)
         del payload
     model, optimiser, generator = state.model, state.optimiser, state.generator
-    weight_measurement = (WeightUpdateMeasurement(optimiser, ctx.device)
-                          if config.get("measure_weight_updates") is True else None)
     completed = state.completed
+    timing = PhaseTiming(ctx, completed) if config.get("measure_phases") and ctx.report_phases else None
+    measure = timing.measure if timing else untimed
+    # The measurement times itself inside `measure("weight_measurement")`: `update_weights`
+    # stays as the One step page shows it.
+    weight_measurement = (WeightUpdateMeasurement(optimiser, ctx.device, measure=measure)
+                          if config.get("measure_weight_updates") is True else None)
     with GLOBAL_RNG_LOCK:
         torch.manual_seed(config["seed"])
         torch.set_rng_state(state.cpu_rng_at_start)
@@ -778,8 +782,6 @@ def train_gpt(ctx: TrainContext) -> None:
     # A resumed run's starting point is already saved. Fresh runs that save their
     # starting weights do so below, before drawing a batch or making an update.
     last_saved = completed
-    timing = PhaseTiming(ctx, completed) if config.get("measure_phases") and ctx.report_phases else None
-    measure = timing.measure if timing else untimed
 
     model.train()
     if ctx.resume_step is None and saves_initial_checkpoint(config):
@@ -839,6 +841,9 @@ def train_gpt(ctx: TrainContext) -> None:
             }
             if weight_measurement is not None:
                 row["weight_update_measure_s"] = weight_measurement.seconds
+                row["weight_update_copy_s"] = weight_measurement.copy_seconds
+                row["weight_update_compare_s"] = weight_measurement.compare_seconds
+                row["weight_update_device"] = weight_measurement.device
                 if weight_measurement.norm is None:
                     row["weight_update_unavailable"] = "non_finite"
                 else:
