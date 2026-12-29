@@ -30,7 +30,7 @@ def test_the_recorded_path_writes_a_whole_record_and_its_reduction_holds_counts_
     kept = json.loads((tmp_path / "out" / record.FINAL).read_text(encoding="utf-8"))
     assert kept["test"]["per_item"]["t1"]["rule"] == {"vattery": "battery"}
     assert len(json.loads((tmp_path / "out" / record.READS).read_text())["reads"]) == 1
-    reduced = record.reduce(final)
+    reduced = record.reduce(final, cases=cases)
     text = json.dumps(reduced)
     assert "per_item" not in text and "my car vattery" not in text and "zzqx" not in text
     assert set(reduced["trained"]) == {"new-0", "new-1", "new-2", "known-0", "known-1", "known-2"}

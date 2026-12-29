@@ -798,7 +798,7 @@ its tests before the next.
   being read, and `NarrowLab.reference_cases()` now leaves them out before any call (442). The
   same 2 strings are among the development cases every other arm was scored on in phases 1 to
   4, and the baselines' per-case table shows the rule's and counted corrector's offers for
-  them; nothing of phases 1 to 4 was changed. For the reviewer and the owner.
+  them; nothing of phases 1 to 4 was changed then (see the amendment of 29 December below).
 - **The arm.** `reference.py`: only `qwen3:0.6b` and `qwen3:1.7b`, and only when Ollama
   already lists them (nothing is downloaded); the agents lab's loopback client
   (`AgentOllama`, `AGENTS` limits) with its local-only refusal; both buttons need the page's
@@ -838,6 +838,35 @@ its tests before the next.
   wrapped one word a line at 390 px (now the shared brief form with one note under the
   table); a closing sentence pointed to a guide section that does not exist (rewritten). No
   page scroll in any of those. The whole journey on the real run was not walked by a person.
+
+### Amendment, 29 December 2026 (after the read, the owner's decision; not yet reviewed)
+
+- **What changed.** `examples.development_cases` now leaves out any development slip that is
+  the same string as an authored slip, where the cases are made, for every arm: 444 made, 442
+  kept (ids `dev-360` and `dev-385` gone; ids are not renumbered). `NarrowLab.reference_cases()`
+  is now the development cases themselves. Record: `server/modellab/narrow/amendment.json`
+  (the cases' SHA-256 before and after), checked by `server/tests/test_narrow_amendment.py`.
+- **The freeze is kept as it was.** `frozen.json` (f67da95f) and its `development_sha256`
+  name the development record of 28 December, made on 444 cases; neither is rewritten, and
+  `final.json` stays the record of the read on 444. The training lines are unchanged (both
+  splits' SHA-256 as frozen): the 2 strings are authored slips, so the known-words split still
+  keeps them out.
+- **Worked out again on the 442** from the offer each arm made on each development case,
+  which `final.json` keeps, by `record.on_development`; nothing trained or run, the authored
+  test not read: the rule 362 (362 on 444), the counted corrector 395 and 393 (396, 394), the
+  GPT held to the list on new words 251, 253, 264 (unchanged) and on known words 280, 290, 300
+  (281, 291, 301). tiny-2000's median stays 253 (the recorded run's new-words seeds have the
+  development record's curves to the check); the other settings' medians are at most 234, 203
+  and 196, so the choice stands. The development margins are 33 and 31 for the counted
+  corrector and -111, -109, -98 and -82, -72, -62 for the GPT held to the list: every
+  conclusion of the pass rule is as before. The page's `narrowRecorded.json` and the guide
+  carry the 442 figures and say once that no result changed direction.
+- **Not worked out again:** the curves at each check, the other settings' medians and the
+  times per answer were counted on all 444 and are kept as measured; the offers behind them
+  were not kept, and only training again could count them on 442.
+- **Seen in passing, not changed:** 1 further development slip is the same string as a word
+  in one of the 30 nonsense strings the read also scores (the distillation lesson's own, not
+  authored for this test). The owner's decision named the 2 authored slips only.
 
 ## Decisions taken, for the owner to overrule
 

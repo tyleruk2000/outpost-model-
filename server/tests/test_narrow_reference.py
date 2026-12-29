@@ -21,7 +21,7 @@ import pytest
 import narrow_script
 from fakes.ollama import FakeOllama
 from modellab.evaluation import stats
-from modellab.narrow import authored, reference, rule
+from modellab.narrow import authored, examples, reference, rule
 from modellab.narrow.words import sample
 
 FEW = 8
@@ -208,21 +208,20 @@ def test_the_reference_module_has_no_path_to_the_authored_test():
 
 
 def test_a_development_slip_equal_to_an_authored_slip_is_never_sent(world):
-    """The 2 development cases whose slip is also an authored slip's string are put among the cases a measurement
-    would take, and none of their strings reaches the stand-in, warm-up included (found by code, never printed)."""
+    """The development cases leave out, where they are made, the 2 slips that are also authored slips' strings, so
+    a measurement on every development case sends none of them, warm-up included (found by code, never printed)."""
     lab, narrow, fake, _ = world
-    narrow._cache.pop("cases")  # the fixture's first few; all 444 again
-    every = narrow.cases()
+    narrow._cache.pop("cases")  # the fixture's first few; every development case again
+    every = examples.development_cases(narrow.listed(), narrow.split(), withheld=())
     authored_slips = set(authored.protected_slips())
-    equal = [case for case in every if case.slip in authored_slips]
-    assert len(equal) == 2
-    others = [case for case in every if case.slip not in authored_slips][:FEW - len(equal)]
-    narrow._cache["cases"] = [*equal, *others]  # first, so the warm-up would take them too
-    assert lab.client.get("/api/narrow/reference").json()["cases"] == len(others)
+    assert sum(case.slip in authored_slips for case in every) == 2
+    assert narrow.cases() == [case for case in every if case.slip not in authored_slips]
+    narrow._cache["cases"] = narrow.cases()[:FEW]
+    assert lab.client.get("/api/narrow/reference").json()["cases"] == FEW
     lab.client.post("/api/narrow/reference/runs", json={"model": "qwen3:0.6b"}, headers=PAGE)
     found = wait_done(lab.client)["latest"]["qwen3:0.6b"]
     sent = [body["messages"][-1]["content"] for body in fake.chats]
-    assert found["done"] == len(others) and sent
+    assert found["done"] == FEW and sent
     # Counted, so a failure never prints an authored string.
     assert sum(typed in authored_slips for typed in sent) == 0
     assert sum(row["slip"] in authored_slips for row in found["rows"]) == 0
@@ -239,9 +238,10 @@ def test_the_reference_module_reaches_the_lab_only_through_the_development_cases
     assert used == {"reference_cases", "listed", "load"}, used
 
 
-def test_the_reference_cases_are_the_development_cases_less_any_equal_to_an_authored_slip(lab):
+def test_the_reference_cases_are_the_development_cases_which_hold_no_authored_slip(lab):
     narrow = lab.app.state.narrow
-    every, kept = narrow.cases(), narrow.reference_cases()
+    kept = narrow.reference_cases()
     authored_slips = set(authored.protected_slips())
-    assert kept == [case for case in every if case.slip not in authored_slips]
-    assert (len(every), len(kept)) == (444, 442)  # 2 development slips are also the strings of authored slips
+    assert kept == narrow.cases()
+    assert sum(case.slip in authored_slips for case in kept) == 0
+    assert len(kept) == 442  # 444 made; the 2 that are also authored slips' strings are left out where they are made

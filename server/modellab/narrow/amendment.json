@@ -1,0 +1,35 @@
+{
+ "lesson": "narrow model (lab-6t3): an amendment to the development cases, after the one read",
+ "on": "2026-12-29",
+ "decided_by": "the owner, on 29 December 2026",
+ "what": "Development cases whose slip is the same string as an authored slip are left out where the cases are made (examples.development_cases), for every arm. The development figures of phases 1 to 4 are worked out again on the cases that remain.",
+ "why": "2 development slips, made by code from development words, are the same strings as 2 words inside authored held-out queries (the slips of 2 test words). This was found on 29 December 2026, after the one read of 28 December 2026.",
+ "development_cases": {
+  "before": 444,
+  "after": 442,
+  "removed": ["dev-360", "dev-385"],
+  "sha256_before": "c206e62a5653bf70f0e8ebb65a0b50f8eba46bd8d6082264d9abd307839ae6ae",
+  "sha256_after": "a046a9b1901be633ed67c4d2f8690cdac921aadd65b9f8e3183e25ae81b37fe0"
+ },
+ "frozen": "frozen.json is kept as it was committed before the read (commit f67da95f). Its development_sha256 names the development record of 28 December 2026, made on all 444 cases; that record is kept as it was and is not made again.",
+ "training_lines": {
+  "unchanged": true,
+  "why": "The 2 slips are authored slips' strings, so the known-words split still keeps them out of training; both splits' lines are the ones the models were trained on.",
+  "new": {"n": 7512, "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"},
+  "known": {"n": 7536, "sha256": "2618d78efef30058369c72891a19634218415529ba08694bd48282ad1915c838"}
+ },
+ "choice": {
+  "chosen": "tiny-2000",
+  "unchanged": true,
+  "median_after": {"tiny-2000": 253},
+  "at_most_after": {"tiny-4000": 234, "tiny-8000": 203, "tiny-8000-batch-64": 196},
+  "how": "tiny-2000's three seeds were trained again by the frozen setting in the recorded run, with the same development curve at every check, and that run kept each arm's offer on each development case, so its median on the 442 is counted. The other settings' offers were not kept; taking cases out can only lower a count, so each of their medians on the 442 is at most its median on the 444."
+ },
+ "pass_rule_development": {
+  "unchanged": true,
+  "rule": 362,
+  "margins": {"counted-new": [33], "held-new": [-111, -109, -98]},
+  "how": "Each margin is the arm's development cases right minus the rule's, on the 442, from the recorded run's offers. Every conclusion of the pass rule is the same as on the 444."
+ },
+ "kept_as_measured": "The development curves at each check, the candidates' development record and the times per answer were counted on all 444 cases and are kept as measured: the offers behind them were not kept, and only training again could count them on the 442."
+}

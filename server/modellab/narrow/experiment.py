@@ -5,8 +5,12 @@ Three steps, kept apart so the order can be checked from the repository's histor
 1. **Development** (`development`): each candidate setting, declared before any was run
    (`CANDIDATES`), trains the GPT on the new-words split's lines with each of `SEEDS`;
    its curve holds the development cases' right answers held to the list and free at
-   every check. `choose` applies `CHOOSING_RULE`. Nothing here reads the authored test:
-   these functions take the development cases and the training lines as arguments.
+   every check. `choose` applies `CHOOSING_RULE`. Nothing here reads the authored test's
+   items or outcomes: these functions take the development cases (from which
+   `examples.development_cases` leaves out any slip equal to an authored slip's string) and
+   the training lines as arguments. The recorded development (`development.json`, frozen by
+   its SHA-256) was made on 444 cases, before 2 were taken out on 29 December 2026; it is kept
+   as it was, and `amendment.json` records the change.
 2. **Freeze** (`frozen_configuration`): the chosen setting, the seeds, the splits, the
    word list's, split's and authored file's SHA-256 and the two counts no arm can beat,
    written to `frozen.json` and committed in a commit of its own before step 3.
@@ -27,7 +31,8 @@ from .words import WordList
 SEEDS = (0, 1, 2)
 # Declared on 28 December 2026 before any of them was trained, after one timing run (Tiny,
 # 500 updates, seed 0, new-words split, 8 threads, load average 37 on 12 cores: 23 s; its
-# development rate held to the list was 208 of 444 against the rule's 362). Each is Tiny
+# development rate held to the list was 208 of 444 against the rule's 362, on the 444 development
+# cases of that day; 2 were taken out on 29 December 2026, `amendment.json`). Each is Tiny
 # (107,008 parameters) with the Train form's defaults but for the keys named.
 CANDIDATES = (
     {"name": "tiny-2000", "steps": 2000},

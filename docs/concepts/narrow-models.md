@@ -147,16 +147,26 @@ This gave 7,512 training lines for the new-words split and 7,536 for the known-w
 The kinds of slip are an assumption about how people slip, not a measurement.
 
 The 65 development words give 444 development slips, made the same way with a seed of their
-own. Every setting was chosen on them, never on the test.
+own. Every setting was chosen on them, never on the test. On 29 December 2026, after the read,
+2 development slips were found to be the same strings as 2 words inside held-out queries, and
+they were removed, leaving 442; no result changed direction. The code now leaves out any
+development slip equal to an authored slip where the slips are made.
 
 ## Development decides, the test reports
 
 Four settings of the GPT were written down before any was run, each trained at seeds 0, 1 and
 2, and the one with the highest median of development slips right, held to the list, on new
 words, was chosen: tiny-2000 (median 253 of 444), ahead of tiny-4000 (234), tiny-8000 (203)
-and tiny-8000 with batches of 64 lines (196). More updates gave fewer right. On the same
-development slips the rule was right on 362 and the counted corrector (new words) on 396. The
-setting was then frozen in a commit of its own, and only after that was the test read.
+and tiny-8000 with batches of 64 lines (196). More updates gave fewer right. The setting was
+then frozen in a commit of its own, and only after that was the test read.
+
+The frozen record is kept as it was, on the 444. Worked out again on the 442 from the offer each
+arm made on each slip, which the recorded run keeps, with nothing trained again: tiny-2000's
+median is still 253, and each other setting's is at most its figure above, so the choice
+stands. On the 442 the rule was right on 362 and the counted corrector (new words) on 395; the
+GPT held to the list (new words) on 251, 253 and 264, fewer than the rule at every seed, so the
+pass rule's development clause gives the same answer. The curves at each check, the other
+settings' medians and the times per answer were counted on all 444 and are kept as measured.
 
 A falling loss is not a better corrector: the curve on the page shows the loss falling while
 the development slips right stay below the rule's line.
@@ -196,10 +206,10 @@ candidate: it never enters the pass rule.
 
 **These figures are from the development slips, not the authored test, and are not comparable
 with the one read above.** The design asked for one more read of the authored test for this
-arm; that was not done, because the lesson's test is read once. Two of the 444 development
-slips are also the strings of authored slips (made from a development word, not a test word):
-they were sent in this measurement and then taken out of its record unread, and the code now
-leaves them out before any call, so 442 slips are counted.
+arm; that was not done, because the lesson's test is read once. The 2 development slips that
+are also the strings of authored slips (made from a development word, not a test word) were
+sent in this measurement, before that was seen, and then taken out of its record unread; the
+development slips now leave them out where they are made, so 442 slips are counted.
 
 | Model | Right of 442 | Interval | The rule, same slips | Minus the rule | Median time | Within 140 ms |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -26,7 +26,12 @@ to 10 random letters (`NOTHING_SEED`) with no offerable word within 3 edits, ans
 nothing. Without them the GPT would offer a word for every string by construction.
 
 **Development cases** (`development_cases`): one slip of each kind of each development
-word, made with a seed of their own (`DEV_SLIP_SEED`).
+word, made with a seed of their own (`DEV_SLIP_SEED`), numbered in the order made, less any
+whose slip is the same string as an authored slip (`authored.protected_slips`): a development
+word's slip can equal a test word's. Only the authored slips' strings are read, to leave cases
+out, as the protect step reads them; no authored outcome is. On the built-in sample this
+leaves 442 of the 444 slips made (2 were taken out on 29 December 2026, after the one read;
+`amendment.json`); the numbering keeps its gaps, so a case's id never changes.
 """
 
 import hashlib
@@ -37,7 +42,7 @@ from pathlib import Path
 
 from modellab.distil.funnel import Removals
 
-from . import rule, slips
+from . import authored, rule, slips
 from .words import WordList
 
 HERE = Path(__file__).parent
@@ -270,7 +275,20 @@ class Case:
     kind: str
 
 
-def development_cases(listed: WordList, chosen: Split) -> list[Case]:
-    """One slip of each kind of each development word (`DEV_SLIP_SEED`), as cases with ids."""
+def development_cases(listed: WordList, chosen: Split, *, withheld=None) -> list[Case]:
+    """One slip of each kind of each development word (`DEV_SLIP_SEED`), as cases with ids, less any whose slip is
+    in `withheld` (by default every authored slip's string, so no development case is a string the authored test
+    holds; give `()` only to see every slip made)."""
+    if withheld is None:
+        withheld = authored.protected_slips()
+    held_back = set(withheld)
     made, _ = slips.for_words(chosen.dev, listed, seed=DEV_SLIP_SEED)
-    return [Case(f"dev-{index:03d}", slip.slip, slip.word, slip.kind) for index, slip in enumerate(made, start=1)]
+    return [Case(f"dev-{index:03d}", slip.slip, slip.word, slip.kind) for index, slip in enumerate(made, start=1)
+            if slip.slip not in held_back]
+
+
+def cases_sha256(cases) -> str:
+    """The SHA-256 of development cases as canonical JSON: each case's id, slip, word and kind, in order."""
+    raw = json.dumps([[case.id, case.slip, case.word, case.kind] for case in cases], separators=(",", ":"),
+                     ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()

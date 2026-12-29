@@ -199,10 +199,13 @@ def test_the_verdicts_follow_from_the_pass_rule(final):
 
 
 def test_the_page_record_is_the_reduction_and_holds_no_item(final, items):
+    """The reduction works out the development intervals on the 442 again (Wilson: a square root and a few
+    operations on numbers below 1000, well inside the bound above), so floats are compared within it."""
     reduced = record.reduce(final)
     if os.environ.get("MODELLAB_WRITE_NARROW_RECORDED") == "1":
         RECORDED.write_text(json.dumps(reduced, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    assert json.loads(RECORDED.read_text(encoding="utf-8")) == json.loads(json.dumps(reduced))
+    same(json.loads(json.dumps(reduced)), json.loads(RECORDED.read_text(encoding="utf-8")), "narrowRecorded")
+    assert reduced["dev"]["arms"]["rule"]["n"] == reduced["amendment"]["development_cases"]["after"]
     text = RECORDED.read_text(encoding="utf-8")
     assert "per_item" not in text
     for item in items:

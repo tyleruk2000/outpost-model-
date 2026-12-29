@@ -3,8 +3,8 @@
 `fixtures/narrow/reference.json` keeps every call's reply text, offer and times for both
 models on 442 development slips, from a lab of its own on 29 December 2026 (all 444 were sent;
 the 2 whose string is also an authored slip were taken out of the record unread, and the code
-now leaves them out before any call). This test checks that the rows are the development
-slips the lab makes by code, in order, less those 2, and nothing else; that each row's offer and what it "said" follow from its
+now leaves them out where the development cases are made). This test checks that the rows are
+the development slips the lab makes by code, in order, and nothing else; that each row's offer and what it "said" follow from its
 reply text by the module's own reading; that the settings are the fixed prompt's; and that
 the page's copy (`web/src/features/narrow/narrowReference.json`) is `reference.reduce` of the
 record, so every figure the page and the guide show is worked out again from the rows.
@@ -59,8 +59,8 @@ def record() -> dict:
 def test_the_rows_are_the_development_slips_in_order_and_nothing_else(record):
     listed = sample()
     protected = set(authored.protected_slips()) | set(authored.queries())
-    cases = [case for case in examples.development_cases(listed, examples.split(listed))
-             if case.slip not in protected]
+    cases = examples.development_cases(listed, examples.split(listed))
+    assert sum(case.slip in protected for case in cases) == 0  # counted, never printed
     assert set(record["runs"]) == set(reference.MODELS)
     for model, run in record["runs"].items():
         assert run["state"] == "complete" and run["of"] == len(cases) == 442, model
