@@ -303,9 +303,10 @@ and later saved states. [Guide and executable Terminal exercise](docs/fine-tune-
 The separate **Fine-tune a chat model** lesson follows fixed authored Qwen examples
 through answer targets, saved adapter updates and held-back replies.
 [Read its measurement boundaries](docs/chat-model-fine-tuning.md).
-Local GPT-2 fine-tuning is built and accepted but stays off until the owner activates
-it; your own Qwen chat examples train, compare and export only in a practice lab the
-owner switches on ([roadmap](#roadmap)).
+Local GPT-2 fine-tuning is built and stays off until the owner activates it: earlier
+versions of its code passed acceptance runs, the current one has not yet. Your own Qwen
+chat examples train, compare and export only in a practice lab the owner switches on
+([roadmap](#roadmap)).
 
 1. Open **Datasets → New dataset**. Name it, choose the built-in sample and
    make the dataset. Wait for **Ready**, then read its training and validation
