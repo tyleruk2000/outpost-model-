@@ -449,6 +449,40 @@ watchdog text with lab-dte's (c31ae737).
   1a91366a has had none: three tries were refused for load), alone on the machine with
   one-minute load under 8 for about an hour and a half per sequence and nothing else
   running; only then the builds and MPS measurements of lab-7va and lab-xtv.
+- **Merged on the evening of 29 December 2026, not yet gated together:**
+  - 15691d5f, the second read of the coordinator's fixes of 28 and 29 December: all
+    eleven sound; two more deploy-record races fixed (a deploy just started shown as
+    interrupted; a delete or run acting on a record read before the deploy ended); the
+    phase timing test asserts a bound; the letter-count floors proved and tested; the
+    guide's sentence on a free GPT and rare words. Those fixes are no longer unreviewed.
+    Written up, not fixed: lab-b0v (the recorder's `detail()` has the same race).
+  - b465e1a8, the retention try-out on scratch labs (lab-g3c.11.9): removal matched the
+    preview by name, count and bytes; a server killed mid-apply, a full disk, swapped
+    links and a force-detached disk image left files and records agreeing. Three wording
+    faults fixed and a guide section on a copied or restored data folder: **one agent's
+    work, not read by a second.** Not tried: Linux, CUDA, real power loss, a real
+    removable drive. `enrol` does not refuse a folder whose lab is running (harmless;
+    the guide says so; left as it is). Enrolling the real lab stays the owner's step.
+  - d0bfcd82, lab-cug (source-locked, approved 29 December; reviewed): after the child's
+    exit the three supervisors read what is ready before judging the reply. Five locks
+    moved: `gpt2_product` 1a91366a to a618ab06, `gpt2_tuning` 2ea3d4fd to 45725624,
+    `chat_tuning_device` f513df10 to 8ff74955, `chat_tuning_evaluator` 2639a68d to
+    94b9c12c, `hub_models` 685b81c2 to e0f1c846; the other four unmoved. **None of the
+    five has an acceptance.** The plan is the comment on lab-cug (GPT-2 tuning's
+    real-child tests; the GPT-2 product sequence with the 28 December scripts; the chat
+    MPS harness against the kept 25 December saves and `numerical-history.json`; the Hub
+    measurement, then remove the allowance in `test_measurement_names_the_current_lock`).
+    In a lab with older data nothing is deleted: chat comparisons saved before show
+    "Comparison failed" with the reason; GPT-2 copies admitted under 1a91366a cannot be
+    opened and can be admitted again. **The owner's lab is not to be redeployed until
+    the acceptances pass.** The fixtures under `/private/tmp/gpt2-*` are copied to
+    `~/.modellab-owner-lab/gpt2-fixtures-copy-2026-12-29`.
+  - ce7e39ea, the design and plan for lab-7va (reviewed); phases 1 to 3 are being built.
+    The locked `training/worker.py` is not edited, but through `weight_update_budget` a
+    GPT run on MPS asking for the measurement is admitted where it was refused; this is
+    outside what the `gpt2_product` acceptance covers.
+  - lab-xtv's design (weights mapped from disk for CPU inference; training offload
+    measured as not worth building) is with a reviewer.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
