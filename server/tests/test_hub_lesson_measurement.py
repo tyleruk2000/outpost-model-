@@ -128,6 +128,30 @@ def test_the_lab_cug_change_was_measured_again():
     _check_remeasured_with_stops(again)
 
 
+def test_the_lab_cug_stop_reading_comes_from_runs_of_the_stopped_picture():
+    """Which stage a Stop after the weights were mapped fell in is inferred from the
+    finished runs of the same picture and phrases as the stopped run (the 4,096 x 4,096
+    PNG with four phrases), not from the example's, whose call is shorter and starts
+    sooner. The reading first written used the example's runs and put s2's Stop after the
+    call (independent review, 29 December 2026)."""
+    again = MEASUREMENT["remeasured_lab_cug"]
+    runs = again["runs"]
+    stopped = [run for run in runs if run["state"] == "stopped" and (run.get("stop") or {}).get("delay_after_weights")]
+    kinds = {(run["picture"], tuple(run["phrases"])) for run in stopped}
+    assert len(kinds) == 1
+    picture, phrases = kinds.pop()
+    same = [run for run in runs if run["state"] == "finished" and run["picture"] == picture
+            and tuple(run["phrases"]) == phrases and not run["name"].split("/")[1].startswith(("m1-", "s1-"))]
+    assert len(same) >= 2
+    span = lambda key: (min(run["stages"][key] for run in same), max(run["stages"][key] for run in same))
+    (lm0, lm1), (pr0, pr1), (_, ca1) = span("load_model"), span("prepare"), span("call")
+    begins, ends = lm0 + pr0, lm1 + pr1 + ca1
+    inside = [begins <= run["stop"]["sent_at_seconds"] - run["stop"]["weights_seen_at_seconds"] <= ends for run in stopped]
+    sentence = next(line for line in again["found"] if line.startswith("Stop after the weights were mapped"))
+    assert f"the call ran from about {begins:.2f} to {ends:.2f} s after the file was mapped" in sentence
+    assert all(inside) and "both Stops fell inside the call" in sentence
+
+
 def _check_remeasured_with_stops(again):
     clipseg = catalogue.manifest().models[catalogue.CLIPSEG]
     assert again["files"]["model_bytes"] == clipseg.total_bytes and again["files"]["all_match"] is True
