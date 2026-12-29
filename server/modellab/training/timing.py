@@ -9,7 +9,7 @@ import torch
 from modellab.datasets.shards import TokenSource
 from modellab.kinds.base import TrainContext
 
-PHASES = ("data", "transfer", "forward", "backward", "optimiser", "evaluation", "checkpoint", "snapshot", "other")
+PHASES = ("data", "transfer", "forward", "backward", "optimiser", "weight_measurement", "evaluation", "checkpoint", "snapshot", "other")
 INTERVAL_STEPS = 10
 Measure = Callable[[str], AbstractContextManager]
 _OFF = nullcontext()
@@ -37,6 +37,7 @@ class PhaseTiming:
         self.start_step = completed + 1
         self.seconds = dict.fromkeys(PHASES, 0.0)
         self.elapsed = 0.0
+        self._open: list[list] = []  # [phase, when it last started or resumed], outermost first
         ids = ctx.train_ids
         width = ids.itemsize if isinstance(ids, TokenSource) else ids.element_size()
         self.mode = "mapped" if isinstance(ids, TokenSource) and ids.mapped else "memory"
@@ -45,14 +46,26 @@ class PhaseTiming:
 
     @contextmanager
     def measure(self, phase: str):
-        """Measure one existing operation, including the wait for its result on a GPU."""
+        """Measure one existing operation, including the wait for its result on a GPU.
+
+        A phase entered inside another (the weight measurement inside the optimiser's)
+        pauses the outer one: its time is counted once, as its own."""
         synchronise(self.ctx.device)
         began = perf_counter()
+        if self._open:
+            outer = self._open[-1]
+            self.seconds[outer[0]] += began - outer[1]
+        entry = [phase, began]
+        self._open.append(entry)
         try:
             yield
         finally:
             synchronise(self.ctx.device)
-            self.seconds[phase] += perf_counter() - began
+            ended = perf_counter()
+            self._open.pop()
+            self.seconds[phase] += ended - entry[1]
+            if self._open:
+                self._open[-1][1] = ended
 
     @contextmanager
     def active(self):

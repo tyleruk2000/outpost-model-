@@ -1,11 +1,12 @@
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { RunEvalRow, RunInfo, RunMetrics, RunStepRow } from "../../../api/types";
 import { fakeEventSource, fakeFetch } from "../../../test/fakes";
 import { renderWithApp } from "../../../test/render";
 import { TrainingMeasurementsPanel } from "./TrainingMeasurementsPanel";
+import { precisionSentence } from "./weightUpdateScope";
 
 const id = "0123456789ab";
 const run: RunInfo = {
@@ -52,7 +53,7 @@ it("separates an initial save, an unevaluated intermediate save and the actual l
   expect(screen.getByRole("link", { name: "Open this run" })).toHaveAttribute("href", `/runs/${id}?step=2&compare=3`);
   expect(within(middle).getByText(/No evaluation was recorded at step 2/)).toBeVisible();
   expect(within(middle).getByText(/Later evaluation at step 3/)).toBeVisible();
-  expect(within(middle).getByText("Weight movement")).toHaveTextContent("Weight movement 0");
+  expect(within(middle).getByText(/^Weight movement/)).toHaveTextContent("Weight movement 0 (CPU, FP64)");
   expect(middle).toHaveTextContent("Clipped at 1");
   await user.click(screen.getByText("Prediction quality charts"));
   const plot = await screen.findByRole("group", { name: /loss.*against step/i });
@@ -124,6 +125,91 @@ it.each(["empty", "failed"])("keeps keyboard-readable update speed when hardware
   await user.keyboard("{Home}{ArrowRight}");
   expect(within(scope).getByTestId("chart-readout")).toHaveTextContent("Step 2: Selected save. Tokens per second 32");
   expect(screen.getByText(/Evaluation and saving happen outside this interval/)).toBeVisible();
+});
+
+describe("where and how precisely weight movement was measured (lab-7va)", () => {
+  const timed = { weight_update_norm: 0.0833, weight_update_measure_s: 0.003, weight_update_copy_s: 0.001, weight_update_compare_s: 0.002 };
+  const mps = steps.map(row => ({ ...row, ...timed, weight_update_device: "mps" as const }));
+  const cpu = steps.map(row => ({ ...row, ...timed, weight_update_device: "cpu" as const }));
+  const boxes = () => within(screen.getByRole("group", { name: /one tab stop/ })).getAllByRole("button");
+
+  it.each([["MPS", mps, "(MPS, FP32)"], ["CPU", cpu, "(CPU, FP64)"], ["an old row without a device", steps.map(row => ({ ...row, ...timed })), "(CPU, FP64)"]])(
+    "names the device and number format beside the reading: %s", async (_, rows, words) => {
+      setRows({ steps: rows, evals });
+      renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+      const saved = await screen.findByRole("region", { name: "Saved step 2" });
+      expect(within(saved).getByText(/^Weight movement/)).toHaveTextContent(`Weight movement 0.0833 ${words}`);
+    });
+
+  it("gives the MPS precision sentence, with the bound, only when an MPS row is present", async () => {
+    const user = userEvent.setup();
+    setRows({ steps: [mps[0]!, cpu[1]!, cpu[2]!], evals });
+    const view = renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    await user.click(await screen.findByText("Learning controls and weight charts"));
+    expect(screen.getByText(precisionSentence("mps"))).toBeVisible();
+    expect(precisionSentence("mps")).toContain("0.0031%");
+    expect(screen.getByText(precisionSentence("cpu"))).toBeVisible();
+    view.unmount();
+    setRows({ steps: cpu, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    await user.click(await screen.findByText("Learning controls and weight charts"));
+    expect(screen.getByText(precisionSentence("cpu"))).toBeVisible();
+    expect(document.body).not.toHaveTextContent("0.0031%");
+  });
+
+  it("says why an MPS reading can be unavailable: not finite, including FP32 overflow in one weight or one group", async () => {
+    const unavailable = steps.map(({ weight_update_norm: _, ...row }) => ({ ...row, weight_update_device: "mps" as const,
+      weight_update_unavailable: "non_finite" as const }));
+    setRows({ steps: unavailable, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    const saved = await screen.findByRole("region", { name: "Saved step 2" });
+    expect(within(saved).getByText(/^Weight movement was unavailable/)).toHaveTextContent(
+      "Weight movement was unavailable because the calculation was not finite (MPS, FP32). On MPS a calculation is also not finite "
+      + "when the changes overflow FP32. A change larger than about 1.8 × 10¹⁹ in one weight, or large changes whose squares in one "
+      + "group of 1,024 add up past the largest FP32 number, make the reading unavailable.");
+  });
+
+  it("says the empty state for both devices", async () => {
+    const user = userEvent.setup();
+    setRows({ steps: steps.map(({ weight_update_norm: _, weight_update_measure_s: __, ...row }) => row), evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    await user.click(await screen.findByText("Learning controls and weight charts"));
+    expect(screen.getByText("No weight movements recorded")).toBeVisible();
+    expect(screen.getByText("For a new GPT run on the CPU or MPS, turn on Measure weight updates under Where it runs on Train.")).toBeVisible();
+  });
+
+  it("lists the device and the two halves of the measurement's time in the raw rows", async () => {
+    const user = userEvent.setup();
+    setRows({ steps: mps, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    await user.click(await screen.findByText("Raw measurements and equations"));
+    const table = within(await screen.findByRole("table", { name: "Recorded numeric rows" }));
+    const value = (name: string) => table.getByRole("rowheader", { name }).closest("tr")!.lastElementChild!.textContent;
+    expect(value("Weight measurement device")).toBe("MPS, FP32");
+    expect(value("Copying before the update (s)")).toBe("0.001");
+    expect(value("Comparing after the update (s)")).toBe("0.002");
+  });
+
+  it.each([["MPS", mps, 5], ["CPU", cpu, 3]])("draws how the %s measurement was made, as boxes and as a table, by keyboard", async (_, rows, count) => {
+    const user = userEvent.setup();
+    setRows({ steps: rows, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} parameters={3000} />);
+    await screen.findByRole("region", { name: "Saved step 2" });
+    // jsdom does not open a <details> on Enter; the end-to-end spec opens it by keyboard in a browser.
+    await user.click(screen.getByText("How the measurement was made"));
+    expect(boxes()).toHaveLength(count);
+    expect(screen.getByRole("table", { name: /as a table/ })).toBeInTheDocument();
+    if (count === 5) expect(screen.getByRole("button", { name: /Copy the group sums to the CPU.*bytes copied, 4 for each group of 1,024 weights: 12 bytes/ })).toBeInTheDocument();
+    await user.tab();
+    expect(boxes()).toContain(document.activeElement);
+  });
+
+  it("has no measurement detail when the selected save has no measured update", async () => {
+    setRows({ steps: mps, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={0} vocabSize={32} />);
+    await screen.findByRole("region", { name: "Saved step 0" });
+    expect(screen.queryByText("How the measurement was made")).not.toBeInTheDocument();
+  });
 });
 
 it("links directly to the training measurements guide", async () => {

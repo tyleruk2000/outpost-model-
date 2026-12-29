@@ -125,7 +125,7 @@ setting rather than a newly recorded per-update measurement.
 A gradient norm is not how far the weights actually moved. AdamW also uses its
 running estimates, the learning rate and weight decay. To observe the final
 change, enable **Measure weight updates** under **Where it runs** on Train for
-a new supported CPU GPT run.
+a new supported GPT run on the CPU or on Apple's graphics processor (MPS).
 
 ```mermaid
 flowchart TD
@@ -138,18 +138,35 @@ flowchart TD
   D --> N["Square, sum and square-root: one L2 distance"]
 ```
 
-The measurement is off by default. It needs an extra float32 copy of the unique
-parameters plus a reusable 64 KiB arithmetic buffer. Training's estimate includes
-that tensor payload. Runtime allocation and other process memory are separate.
-The initial implementation supports dense float32 GPT parameters on CPU, with a
-64 MiB extra-payload limit. Unsupported devices or layouts explain the limit;
-turning this on does not silently move your training to another device.
+The measurement is off by default. On the CPU it needs an extra float32 copy of
+the unique parameters plus a reusable 64 KiB arithmetic buffer, and adds them up
+in 64-bit numbers (FP64). On MPS the copy stays on the graphics processor, padded
+with zeros to whole groups of 1,024 values; the changes are squared and added there
+in 32-bit numbers (FP32), one sum per group, and only those sums are copied to the
+CPU and added in FP64. Rounding can then make an MPS reading differ from an exact
+64-bit calculation of the same weights by at most 0.0031% of its value (worked out
+from how FP32 rounds, assuming each operation rounds to nearest, which the lab's
+tests check on MPS); a change below about 10⁻¹⁹ in one weight counts as zero, and
+one above about 1.8 × 10¹⁹, or large changes whose squares in one group of 1,024 add
+up past the largest FP32 number, make the reading unavailable. Training's estimate
+includes the arrays, and on MPS an allowance for the blocks PyTorch's MPS memory
+allocator reserves around them. Other process memory is separate. It supports
+dense float32 GPT parameters on the CPU and on MPS, with a 64 MiB extra-payload
+limit; it has not been checked on an NVIDIA graphics processor (CUDA), so a run
+there is refused. Unsupported devices or layouts explain the limit; turning this
+on does not silently move your training to another device. Each step's row names
+the device it was measured on; a row from before MPS was supported was measured
+on the CPU. How long the MPS measurement takes, and how much memory it really
+adds, have not been measured on a quiet machine yet.
 
 Tied weights share one parameter and are counted once. A real zero change stays
 zero. A non-finite optional result is unavailable. The measure includes whatever
 change AdamW actually made, including weight decay. The recorded measurement
 time covers copying and reduction, and that work also takes time inside the
-update interval.
+update interval; on MPS the interval also holds the waits the measurement adds
+for the graphics processor to finish its queued work. With **Measure training
+phases** on, the measurement has its own phase, so its time is no longer counted
+as the optimiser's (intervals recorded before that change still count it there).
 
 ### Gradients by layer, live
 

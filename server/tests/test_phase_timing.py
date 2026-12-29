@@ -33,10 +33,12 @@ def test_waiting_for_a_slow_reader_is_counted_as_the_data_phase(ctx_factory, mon
     loop.train_gpt(ctx)
     interval, = phases
     secs = interval["seconds"]
-    assert set(secs) == {"data", "transfer", "forward", "backward", "optimiser",
+    assert set(secs) == {"data", "transfer", "forward", "backward", "optimiser", "weight_measurement",
                          "evaluation", "checkpoint", "snapshot", "other"}
     assert reads and secs["data"] >= len(reads) * PAUSE
-    assert all(duration > 0 for duration in secs.values())
+    # The run does not measure weight updates, so that phase is never entered.
+    assert secs["weight_measurement"] == 0
+    assert all(duration > 0 for phase, duration in secs.items() if phase != "weight_measurement")
     assert sum(secs.values()) == pytest.approx(interval["elapsed_s"])
     assert interval["start_step"] == 1 and interval["step"] == interval["steps"] == 3
     assert interval["logical_bytes"] == 3 * 2 * 8 * 2 * 2  # steps × B × T × input and target × uint16
@@ -160,3 +162,44 @@ def test_accelerator_phase_marks_wait_for_the_chosen_device(ctx_factory, monkeyp
     assert rows[0]["seconds"]["forward"] == 2
     assert rows[0]["seconds"]["other"] == 2
     assert rows[0]["logical_mb_per_s"] is None
+
+
+def test_phase_timing_nested_phase_is_exclusive(ctx_factory, monkeypatch):
+    """An inner phase's time is taken out of the phase it sits inside, so phases never overlap:
+    the weight measurement inside the optimiser phase is not also counted as optimiser time."""
+    from modellab.training import timing
+    ctx, _ = ctx_factory(batch_size=2, block_size=8)
+    ctx.device = "mps"
+    readings, waits = [], []
+
+    def clock():
+        readings.append(len(readings) + 1.0)
+        return readings[-1]
+
+    monkeypatch.setattr(timing, "perf_counter", clock)
+    monkeypatch.setattr(timing, "synchronise", waits.append)
+    rows = []
+    ctx.report_phases = rows.append
+    timer = timing.PhaseTiming(ctx, 0)
+    with timer.active():                                       # reading 1
+        with timer.measure("optimiser"):                       # 2
+            with timer.measure("weight_measurement"):          # 3 in, 4 out
+                pass
+    #                                                            5 optimiser out, 6 active out
+    timer.flush(1, force=True)
+    seconds = rows[0]["seconds"]
+    assert seconds["weight_measurement"] == 1
+    assert seconds["optimiser"] == 2
+    assert seconds["optimiser"] + seconds["weight_measurement"] == 5 - 2  # the outer span
+    assert seconds["other"] == rows[0]["elapsed_s"] - (5 - 2) == 2
+    assert len(waits) == 4
+
+    # A phase with nothing inside it takes two clock readings and two waits, as before.
+    readings.clear()
+    waits.clear()
+    timer = timing.PhaseTiming(ctx, 1)
+    with timer.measure("forward"):
+        pass
+    assert len(readings) == 2 and len(waits) == 2
+    timer.flush(2, force=True)
+    assert rows[1]["seconds"]["forward"] == 1

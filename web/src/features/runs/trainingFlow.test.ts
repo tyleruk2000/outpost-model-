@@ -136,6 +136,57 @@ describe("trainingFlow", () => {
     expect(back(flow).times).toBeUndefined();
   });
 
+  describe("the weight measurement's own phase (lab-7va)", () => {
+    const finished = runs.finished!;
+    type Phase = TrainingRecord["phases"][number];
+    const old = (row: Phase): Phase => {
+      const { weight_measurement: _, ...seconds } = row.seconds;
+      return { ...row, seconds: seconds as Phase["seconds"] };
+    };
+    const measured = (row: Phase): Phase => ({ ...row, seconds: { ...row.seconds, weight_measurement: 0.01 }, elapsed_s: row.elapsed_s + 0.01 });
+    const measuring = (phases: Phase[]): TrainingRecord => ({ ...finished, phases,
+      run: { ...finished.run, config: { ...finished.run.config, measure_weight_updates: true } } });
+    const figures = (flow: FlowRecord) => flow.nodes.flatMap(n => n.figures ?? []);
+    const addsUp = (record: TrainingRecord, flow: FlowRecord) => {
+      const elapsed = record.phases.reduce((a, r) => a + r.elapsed_s, 0);
+      const other = record.phases.reduce((a, r) => a + r.seconds.other, 0) / elapsed;
+      const shares = figures(flow).filter(f => f.label.startsWith("share of measured time")).reduce((a, f) => a + f.value!, 0);
+      expect(shares + other).toBeCloseTo(1, 6);
+    };
+
+    it.each([
+      ["every interval from before the phase existed", (rows: Phase[]) => rows.map(old)],
+      ["every interval recording it", (rows: Phase[]) => rows.map(measured)],
+      ["old intervals, then new ones after a continue", (rows: Phase[]) => rows.map((row, i) => i === 0 ? old(row) : measured(row))],
+    ])("%s: no NaN, and the shares still make the whole measured time", (_, change) => {
+      const record = measuring(change(finished.phases));
+      const flow = trainingFlow(record);
+      expect(figures(flow).every(f => f.value === null || Number.isFinite(f.value))).toBe(true);
+      addsUp(record, flow);
+    });
+
+    it("the update's share holds the measurement, with the measurement's own share beside it when recorded", () => {
+      const record = measuring(finished.phases.map(measured));
+      const flow = trainingFlow(record);
+      const elapsed = record.phases.reduce((a, r) => a + r.elapsed_s, 0);
+      const optimiser = record.phases.reduce((a, r) => a + r.seconds.optimiser, 0);
+      const measurement = 0.01 * record.phases.length;
+      expect(node(flow, "optimiser").figures).toEqual([
+        { label: "share of measured time", value: (optimiser + measurement) / elapsed, unit: "share", basis: "worked_out" },
+        { label: "of it, measuring weight movement", value: measurement / elapsed, unit: "share", basis: "worked_out" },
+      ]);
+      // Not for intervals that never recorded it, nor for a run that does not measure.
+      expect(node(trainingFlow(measuring(finished.phases.map(old))), "optimiser").figures).toHaveLength(1);
+      expect(node(trainingFlow(finished), "optimiser").figures).toHaveLength(1);
+    });
+
+    it("says which steps the measurement's share covers when only some intervals recorded it", () => {
+      const record = measuring(finished.phases.map((row, i) => i === 0 ? old(row) : measured(row)));
+      const second = node(trainingFlow(record), "optimiser").figures![1]!;
+      expect(second.label).toBe(`of it, measuring weight movement, in steps ${record.phases[1]!.start_step}–${record.phases.at(-1)!.step}`);
+    });
+  });
+
   it("interrupted: the lab stopped while it trained; the end says so and is stopped, not failed", () => {
     const run = runs.stopped!;
     const flow = trainingFlow({ ...run, run: { ...run.run, status: "interrupted", error: null } });

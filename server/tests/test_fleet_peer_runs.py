@@ -341,6 +341,22 @@ def test_settings_get_exactly_the_browsers_checks(machine, change, monkeypatch):
     assert machine.run_dirs() == set()
 
 
+def test_measuring_weight_updates_on_cuda_is_refused_in_the_labs_own_words(machine, monkeypatch):
+    """Measuring weight updates has not been checked on CUDA: a machine whose device is CUDA
+    refuses the run before creating it, and the control lab gets the fixed words."""
+    from modellab.training import worker
+
+    monkeypatch.setattr(worker, "pick_device", lambda *_: "cuda")
+    response = machine.post_run(_rid(32), {**SHORT, "device": "cuda", "measure_weight_updates": True})
+    assert response.status_code == 422 and _code(response) == "weight_update_device"
+    assert response.json()["error"] == {
+        "code": "weight_update_device",
+        "message": "Measuring weight updates has been checked on the CPU and on Apple's graphics processor (MPS) "
+                   "only. It has not been checked on an NVIDIA graphics processor (CUDA).",
+        "hint": "Choose cpu or mps, or switch off Measure weight updates."}
+    assert machine.run_dirs() == set()
+
+
 def test_device_not_on_this_machine_is_refused(machine):
     device = _unavailable_device()
     response = machine.post_run(_rid(31), {**SHORT, "device": device})

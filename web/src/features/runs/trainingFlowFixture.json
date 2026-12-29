@@ -3,7 +3,7 @@
  "runs": {
   "finished": {
    "run": {
-    "id": "9238c4c7415a",
+    "id": "016c0739cd45",
     "kind": "gpt",
     "status": "finished",
     "step": 24,
@@ -165,74 +165,78 @@
      "step": 10,
      "steps": 10,
      "seconds": {
-      "data": 0.010873208288103342,
-      "transfer": 5.691824480891228e-05,
-      "forward": 0.10721933469176292,
-      "backward": 0.04136612452566624,
-      "optimiser": 0.02616854151710868,
-      "evaluation": 1.0511499578133225,
-      "checkpoint": 0.029775917064398527,
-      "snapshot": 0.035253291949629784,
-      "other": 0.0400881664827466
+      "data": 0.006202830467373133,
+      "transfer": 2.2458843886852264e-05,
+      "forward": 0.01944975135847926,
+      "backward": 0.013229456264525652,
+      "optimiser": 0.008373836055397987,
+      "weight_measurement": 0.0,
+      "evaluation": 0.06782487500458956,
+      "checkpoint": 0.012596957851201296,
+      "snapshot": 0.009722499176859856,
+      "other": 0.006053250283002853
      },
-     "elapsed_s": 1.3419514605775476
+     "elapsed_s": 0.14347591530531645
     },
     {
      "start_step": 11,
      "step": 12,
      "steps": 2,
      "seconds": {
-      "data": 0.00047229230403900146,
-      "transfer": 1.2208241969347e-05,
-      "forward": 0.0016534593887627125,
-      "backward": 0.00231841579079628,
-      "optimiser": 0.04069704236462712,
+      "data": 0.00022312533110380173,
+      "transfer": 4.708301275968552e-06,
+      "forward": 0.0009153750725090504,
+      "backward": 0.0006139157339930534,
+      "optimiser": 0.0007460420019924641,
+      "weight_measurement": 0.0,
       "evaluation": 0.0,
-      "checkpoint": 0.014725458808243275,
+      "checkpoint": 0.005527124740183353,
       "snapshot": 0.0,
-      "other": 0.00295120757073164
+      "other": 0.0010873754508793354
      },
-     "elapsed_s": 0.06283008446916938
+     "elapsed_s": 0.009117666631937027
     },
     {
      "start_step": 13,
      "step": 22,
      "steps": 10,
      "seconds": {
-      "data": 0.0022063320502638817,
-      "transfer": 5.904119461774826e-05,
-      "forward": 0.020565377082675695,
-      "backward": 0.012366832233965397,
-      "optimiser": 0.052114625461399555,
-      "evaluation": 0.5417193751782179,
+      "data": 0.0006815004162490368,
+      "transfer": 2.03731469810009e-05,
+      "forward": 0.002387166488915682,
+      "backward": 0.002895916812121868,
+      "optimiser": 0.0034674140624701977,
+      "weight_measurement": 0.0,
+      "evaluation": 0.05961337499320507,
       "checkpoint": 0.0,
-      "snapshot": 0.03000941826030612,
-      "other": 0.08621479012072086
+      "snapshot": 0.008880291599780321,
+      "other": 0.005294878967106342
      },
-     "elapsed_s": 0.7452557915821671
+     "elapsed_s": 0.08324091648682952
     },
     {
      "start_step": 23,
      "step": 24,
      "steps": 2,
      "seconds": {
-      "data": 0.00048358412459492683,
-      "transfer": 1.3624783605337143e-05,
-      "forward": 0.0008395416662096977,
-      "backward": 0.0008091670460999012,
-      "optimiser": 0.0010587922297418118,
-      "evaluation": 0.26038337498903275,
-      "checkpoint": 0.03948783315718174,
+      "data": 0.00011450005695223808,
+      "transfer": 3.291759639978409e-06,
+      "forward": 0.00042054103687405586,
+      "backward": 0.000513582956045866,
+      "optimiser": 0.0006590830162167549,
+      "weight_measurement": 0.0,
+      "evaluation": 0.05879987496882677,
+      "checkpoint": 0.005083458032459021,
       "snapshot": 0.0,
-      "other": 0.008523165248334408
+      "other": 0.0015686680562794209
      },
-     "elapsed_s": 0.31159908324480057
+     "elapsed_s": 0.0671629998832941
     }
    ]
   },
   "untimed": {
    "run": {
-    "id": "31a0cd00ca3b",
+    "id": "a3d4c90f820e",
     "kind": "gpt",
     "status": "finished",
     "step": 24,
@@ -390,235 +394,14 @@
   },
   "running": {
    "run": {
-    "id": "4ad3a5dda14f",
+    "id": "45e64e153efc",
     "kind": "gpt",
     "status": "running",
-    "step": 13,
+    "step": 16,
     "total_steps": 100000,
     "error": null,
     "checkpoints": [
      0
-    ],
-    "snapshots": [],
-    "config": {
-     "steps": 100000,
-     "eval_interval": 10,
-     "checkpoint_interval": 50000,
-     "snapshot_interval": 0,
-     "measure_phases": true,
-     "save_initial": true,
-     "learning_rate": 0.003,
-     "grad_clip": 1.0
-    }
-   },
-   "steps": [
-    {
-     "step": 1,
-     "loss": 4.045028209686279
-    },
-    {
-     "step": 2,
-     "loss": 4.0181708335876465
-    },
-    {
-     "step": 3,
-     "loss": 3.9562313556671143
-    },
-    {
-     "step": 4,
-     "loss": 3.8979392051696777
-    },
-    {
-     "step": 5,
-     "loss": 3.8617238998413086
-    },
-    {
-     "step": 6,
-     "loss": 3.824697732925415
-    },
-    {
-     "step": 7,
-     "loss": 3.8548359870910645
-    },
-    {
-     "step": 8,
-     "loss": 3.760615587234497
-    },
-    {
-     "step": 9,
-     "loss": 3.699028730392456
-    },
-    {
-     "step": 10,
-     "loss": 3.6534714698791504
-    },
-    {
-     "step": 11,
-     "loss": 3.6561520099639893
-    },
-    {
-     "step": 12,
-     "loss": 3.5576698780059814
-    },
-    {
-     "step": 13,
-     "loss": 3.5726170539855957
-    }
-   ],
-   "evals": [
-    {
-     "step": 10,
-     "train_loss": 3.6371872663497924,
-     "val_loss": 3.634816026687622
-    }
-   ],
-   "saved": {
-    "checkpoints": [
-     0
-    ],
-    "snapshots": []
-   },
-   "phases": [
-    {
-     "start_step": 1,
-     "step": 10,
-     "steps": 10,
-     "seconds": {
-      "data": 0.0022918740287423134,
-      "transfer": 5.8955512940883636e-05,
-      "forward": 0.01532983174547553,
-      "backward": 0.012199584860354662,
-      "optimiser": 0.008878873195499182,
-      "evaluation": 0.38608724996447563,
-      "checkpoint": 0.019558874890208244,
-      "snapshot": 0.0,
-      "other": 0.05676879733800888
-     },
-     "elapsed_s": 0.5011740415357053
-    }
-   ]
-  },
-  "paused": {
-   "run": {
-    "id": "4ad3a5dda14f",
-    "kind": "gpt",
-    "status": "paused",
-    "step": 13,
-    "total_steps": 100000,
-    "error": null,
-    "checkpoints": [
-     0
-    ],
-    "snapshots": [],
-    "config": {
-     "steps": 100000,
-     "eval_interval": 10,
-     "checkpoint_interval": 50000,
-     "snapshot_interval": 0,
-     "measure_phases": true,
-     "save_initial": true,
-     "learning_rate": 0.003,
-     "grad_clip": 1.0
-    }
-   },
-   "steps": [
-    {
-     "step": 1,
-     "loss": 4.045028209686279
-    },
-    {
-     "step": 2,
-     "loss": 4.0181708335876465
-    },
-    {
-     "step": 3,
-     "loss": 3.9562313556671143
-    },
-    {
-     "step": 4,
-     "loss": 3.8979392051696777
-    },
-    {
-     "step": 5,
-     "loss": 3.8617238998413086
-    },
-    {
-     "step": 6,
-     "loss": 3.824697732925415
-    },
-    {
-     "step": 7,
-     "loss": 3.8548359870910645
-    },
-    {
-     "step": 8,
-     "loss": 3.760615587234497
-    },
-    {
-     "step": 9,
-     "loss": 3.699028730392456
-    },
-    {
-     "step": 10,
-     "loss": 3.6534714698791504
-    },
-    {
-     "step": 11,
-     "loss": 3.6561520099639893
-    },
-    {
-     "step": 12,
-     "loss": 3.5576698780059814
-    },
-    {
-     "step": 13,
-     "loss": 3.5726170539855957
-    }
-   ],
-   "evals": [
-    {
-     "step": 10,
-     "train_loss": 3.6371872663497924,
-     "val_loss": 3.634816026687622
-    }
-   ],
-   "saved": {
-    "checkpoints": [
-     0
-    ],
-    "snapshots": []
-   },
-   "phases": [
-    {
-     "start_step": 1,
-     "step": 10,
-     "steps": 10,
-     "seconds": {
-      "data": 0.0022918740287423134,
-      "transfer": 5.8955512940883636e-05,
-      "forward": 0.01532983174547553,
-      "backward": 0.012199584860354662,
-      "optimiser": 0.008878873195499182,
-      "evaluation": 0.38608724996447563,
-      "checkpoint": 0.019558874890208244,
-      "snapshot": 0.0,
-      "other": 0.05676879733800888
-     },
-     "elapsed_s": 0.5011740415357053
-    }
-   ]
-  },
-  "stopped": {
-   "run": {
-    "id": "4ad3a5dda14f",
-    "kind": "gpt",
-    "status": "stopped",
-    "step": 14,
-    "total_steps": 100000,
-    "error": null,
-    "checkpoints": [
-     0,
-     14
     ],
     "snapshots": [],
     "config": {
@@ -688,6 +471,281 @@
     {
      "step": 14,
      "loss": 3.5222814083099365
+    },
+    {
+     "step": 15,
+     "loss": 3.5450220108032227
+    },
+    {
+     "step": 16,
+     "loss": 3.454092502593994
+    },
+    {
+     "step": 17,
+     "loss": 3.471069812774658
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.6371872663497924,
+     "val_loss": 3.634816026687622
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0
+    ],
+    "snapshots": []
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0006903316825628281,
+      "transfer": 1.941528171300888e-05,
+      "forward": 0.0024244142696261406,
+      "backward": 0.0027608750388026237,
+      "optimiser": 0.003583831712603569,
+      "weight_measurement": 0.0,
+      "evaluation": 0.05911762500181794,
+      "checkpoint": 0.007323083933442831,
+      "snapshot": 0.0,
+      "other": 0.005311504937708378
+     },
+     "elapsed_s": 0.08123108185827732
+    }
+   ]
+  },
+  "paused": {
+   "run": {
+    "id": "45e64e153efc",
+    "kind": "gpt",
+    "status": "paused",
+    "step": 18,
+    "total_steps": 100000,
+    "error": null,
+    "checkpoints": [
+     0
+    ],
+    "snapshots": [],
+    "config": {
+     "steps": 100000,
+     "eval_interval": 10,
+     "checkpoint_interval": 50000,
+     "snapshot_interval": 0,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.0181708335876465
+    },
+    {
+     "step": 3,
+     "loss": 3.9562313556671143
+    },
+    {
+     "step": 4,
+     "loss": 3.8979392051696777
+    },
+    {
+     "step": 5,
+     "loss": 3.8617238998413086
+    },
+    {
+     "step": 6,
+     "loss": 3.824697732925415
+    },
+    {
+     "step": 7,
+     "loss": 3.8548359870910645
+    },
+    {
+     "step": 8,
+     "loss": 3.760615587234497
+    },
+    {
+     "step": 9,
+     "loss": 3.699028730392456
+    },
+    {
+     "step": 10,
+     "loss": 3.6534714698791504
+    },
+    {
+     "step": 11,
+     "loss": 3.6561520099639893
+    },
+    {
+     "step": 12,
+     "loss": 3.5576698780059814
+    },
+    {
+     "step": 13,
+     "loss": 3.5726170539855957
+    },
+    {
+     "step": 14,
+     "loss": 3.5222814083099365
+    },
+    {
+     "step": 15,
+     "loss": 3.5450220108032227
+    },
+    {
+     "step": 16,
+     "loss": 3.454092502593994
+    },
+    {
+     "step": 17,
+     "loss": 3.471069812774658
+    },
+    {
+     "step": 18,
+     "loss": 3.356571912765503
+    }
+   ],
+   "evals": [
+    {
+     "step": 10,
+     "train_loss": 3.6371872663497924,
+     "val_loss": 3.634816026687622
+    }
+   ],
+   "saved": {
+    "checkpoints": [
+     0
+    ],
+    "snapshots": []
+   },
+   "phases": [
+    {
+     "start_step": 1,
+     "step": 10,
+     "steps": 10,
+     "seconds": {
+      "data": 0.0006903316825628281,
+      "transfer": 1.941528171300888e-05,
+      "forward": 0.0024244142696261406,
+      "backward": 0.0027608750388026237,
+      "optimiser": 0.003583831712603569,
+      "weight_measurement": 0.0,
+      "evaluation": 0.05911762500181794,
+      "checkpoint": 0.007323083933442831,
+      "snapshot": 0.0,
+      "other": 0.005311504937708378
+     },
+     "elapsed_s": 0.08123108185827732
+    }
+   ]
+  },
+  "stopped": {
+   "run": {
+    "id": "45e64e153efc",
+    "kind": "gpt",
+    "status": "stopped",
+    "step": 18,
+    "total_steps": 100000,
+    "error": null,
+    "checkpoints": [
+     0,
+     18
+    ],
+    "snapshots": [],
+    "config": {
+     "steps": 100000,
+     "eval_interval": 10,
+     "checkpoint_interval": 50000,
+     "snapshot_interval": 0,
+     "measure_phases": true,
+     "save_initial": true,
+     "learning_rate": 0.003,
+     "grad_clip": 1.0
+    }
+   },
+   "steps": [
+    {
+     "step": 1,
+     "loss": 4.045028209686279
+    },
+    {
+     "step": 2,
+     "loss": 4.0181708335876465
+    },
+    {
+     "step": 3,
+     "loss": 3.9562313556671143
+    },
+    {
+     "step": 4,
+     "loss": 3.8979392051696777
+    },
+    {
+     "step": 5,
+     "loss": 3.8617238998413086
+    },
+    {
+     "step": 6,
+     "loss": 3.824697732925415
+    },
+    {
+     "step": 7,
+     "loss": 3.8548359870910645
+    },
+    {
+     "step": 8,
+     "loss": 3.760615587234497
+    },
+    {
+     "step": 9,
+     "loss": 3.699028730392456
+    },
+    {
+     "step": 10,
+     "loss": 3.6534714698791504
+    },
+    {
+     "step": 11,
+     "loss": 3.6561520099639893
+    },
+    {
+     "step": 12,
+     "loss": 3.5576698780059814
+    },
+    {
+     "step": 13,
+     "loss": 3.5726170539855957
+    },
+    {
+     "step": 14,
+     "loss": 3.5222814083099365
+    },
+    {
+     "step": 15,
+     "loss": 3.5450220108032227
+    },
+    {
+     "step": 16,
+     "loss": 3.454092502593994
+    },
+    {
+     "step": 17,
+     "loss": 3.471069812774658
+    },
+    {
+     "step": 18,
+     "loss": 3.356571912765503
     }
    ],
    "evals": [
@@ -700,7 +758,7 @@
    "saved": {
     "checkpoints": [
      0,
-     14
+     18
     ],
     "snapshots": []
    },
@@ -710,40 +768,42 @@
      "step": 10,
      "steps": 10,
      "seconds": {
-      "data": 0.0022918740287423134,
-      "transfer": 5.8955512940883636e-05,
-      "forward": 0.01532983174547553,
-      "backward": 0.012199584860354662,
-      "optimiser": 0.008878873195499182,
-      "evaluation": 0.38608724996447563,
-      "checkpoint": 0.019558874890208244,
+      "data": 0.0006903316825628281,
+      "transfer": 1.941528171300888e-05,
+      "forward": 0.0024244142696261406,
+      "backward": 0.0027608750388026237,
+      "optimiser": 0.003583831712603569,
+      "weight_measurement": 0.0,
+      "evaluation": 0.05911762500181794,
+      "checkpoint": 0.007323083933442831,
       "snapshot": 0.0,
-      "other": 0.05676879733800888
+      "other": 0.005311504937708378
      },
-     "elapsed_s": 0.5011740415357053
+     "elapsed_s": 0.08123108185827732
     },
     {
      "start_step": 11,
-     "step": 14,
-     "steps": 4,
+     "step": 18,
+     "steps": 8,
      "seconds": {
-      "data": 0.0006939568556845188,
-      "transfer": 1.9167084246873856e-05,
-      "forward": 0.0028358325362205505,
-      "backward": 0.0038668750785291195,
-      "optimiser": 0.11092374986037612,
+      "data": 0.0012984597124159336,
+      "transfer": 1.816684380173683e-05,
+      "forward": 0.0034750825725495815,
+      "backward": 0.0029234997928142548,
+      "optimiser": 0.007335750386118889,
+      "weight_measurement": 0.0,
       "evaluation": 0.0,
-      "checkpoint": 0.03983433311805129,
+      "checkpoint": 0.007758708205074072,
       "snapshot": 0.0,
-      "other": 0.005404461640864611
+      "other": 0.005910748150199652
      },
-     "elapsed_s": 0.16357837617397308
+     "elapsed_s": 0.02872041566297412
     }
    ]
   },
   "failed": {
    "run": {
-    "id": "185b0bb8e5c8",
+    "id": "60a05700f626",
     "kind": "gpt",
     "status": "failed",
     "step": 7,

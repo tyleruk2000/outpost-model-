@@ -86,3 +86,48 @@ it.each(["Runs", "Compare"])("%s only claims coverage through the latest publish
   act(() => eventSources[0]!.emit(interval(11, 20, .4, .6)));
   expect(await screen.findByText(/latest timed step is 20/i)).toHaveTextContent("2 recorded intervals");
 });
+
+// lab-7va: the weight measurement has its own phase; intervals from before lack its key.
+function measuredInterval(start_step: number, step: number, measurement: number) {
+  const row = interval(start_step, step, .2, .3);
+  return { ...row, seconds: { ...row.seconds, optimiser: .1, weight_measurement: measurement }, elapsed_s: row.elapsed_s + .1 + measurement };
+}
+const measuring = compareRun(A, { config: { measure_phases: true, measure_weight_updates: true } });
+const OLD_NOTE = "The optimiser phase includes the optional weight measurement.";
+
+it("keeps the old note and no measurement row when every interval is from before the phase existed", async () => {
+  fakeFetch({ [url]: { body: [interval(1, 10, .9, .1)] } });
+  renderWithApp(<WhereTimeGoes run={measuring} />);
+  expect(await screen.findByText(OLD_NOTE)).toBeInTheDocument();
+  expect(screen.queryByText("Measuring weight movement")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("NaN");
+});
+
+it("shows the measurement's own row, without the old note, when every interval records it", async () => {
+  fakeFetch({ [url]: { body: [measuredInterval(1, 10, .4)] } });
+  renderWithApp(<WhereTimeGoes run={measuring} />);
+  const table = await screen.findByRole("table", { name: /steps 1–10 · phase breakdown/i });
+  const row = within(table).getByText("Measuring weight movement").closest("tr")!;
+  expect(within(row).getByText("40")).toBeInTheDocument(); // 400 ms over 10 steps
+  expect(screen.queryByText(OLD_NOTE)).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("NaN");
+});
+
+it("labels the measurement's row with the steps it covers when old and new intervals are mixed", async () => {
+  fakeFetch({ [url]: { body: [interval(1, 10, .9, .1), measuredInterval(11, 20, .4)] } });
+  renderWithApp(<WhereTimeGoes run={measuring} compact />);
+  const table = await screen.findByRole("table", { name: "All measured steps" });
+  const row = within(table).getByText(/Measuring weight movement \(steps 11–20\)/).closest("tr")!;
+  // 400 ms over the 10 steps that recorded it, not over all 20.
+  expect(within(row).getByText("40")).toBeInTheDocument();
+  expect(screen.getByText("Up to step 10, the optimiser phase includes the optional weight measurement.")).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent("NaN");
+});
+
+it("never shows the measurement's row for a run that does not measure weight updates", async () => {
+  fakeFetch({ [url]: { body: [{ ...interval(1, 10, .9, .1), seconds: { ...zero, data: .9, forward: .1, weight_measurement: 0 } }] } });
+  renderWithApp(<WhereTimeGoes run={run} compact />);
+  await screen.findByRole("table", { name: "All measured steps" });
+  expect(screen.queryByText(/Measuring weight movement/)).not.toBeInTheDocument();
+  expect(screen.queryByText(OLD_NOTE)).not.toBeInTheDocument();
+});

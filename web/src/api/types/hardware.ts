@@ -103,7 +103,13 @@ export interface RunStepRow {
   epoch?: number;
   epochs_done?: number;
   weight_update_norm?: number;
+  /** `weight_update_copy_s + weight_update_compare_s`. */
   weight_update_measure_s?: number;
+  /** Where the weight movement was measured; absent on rows from before MPS was supported, which were all on the CPU. */
+  weight_update_device?: "cpu" | "mps";
+  /** Copying the weights before the update, and comparing them after it (lab-7va). */
+  weight_update_copy_s?: number;
+  weight_update_compare_s?: number;
   weight_update_unavailable?: "non_finite";
   /** With Record gradients by layer on: each part's gradient norm after clipping (`training/loop.py` `layer_gradient_norms`). */
   layer_grad_norms?: Record<string, number>;

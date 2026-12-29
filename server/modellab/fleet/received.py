@@ -98,7 +98,7 @@ def _data_missing() -> LabError:
 # tokeniser, so only its code is relayed, with words that name nothing.
 _RELAYED = frozenset({
     "queue_full", "device_unavailable", "bad_config", "dataset_too_small", "invalid_request", "weight_update_budget",
-    "bad_sampling", "fleet_not_yours", "fleet_run_deleted", "fleet_request_reused", "fleet_data_missing",
+    "weight_update_device", "bad_sampling", "fleet_not_yours", "fleet_run_deleted", "fleet_request_reused", "fleet_data_missing",
     "fleet_run_too_large", "fleet_sent_runs_full",
 })
 _FIXED_WORDS = {

@@ -145,16 +145,20 @@ def training_peak(settings: dict, vocab_size: int, parameters: int,
     from modellab.kinds.memory import gpt_training_peak
     from modellab.training.loop import model_config
 
-    extra = 0
-    if settings.get("measure_weight_updates") is True:  # a copy of the weights and a small scratch array
-        from modellab.training.weight_updates import SCRATCH_BYTES
-        extra = 4 * parameters + SCRATCH_BYTES
     if devices is None:
         from modellab.config import available_devices
         devices = available_devices()
     device = _trains_on(settings, parameters, devices)
+    extra = allowance = 0
+    if settings.get("measure_weight_updates") is True:
+        # The measurement's arrays as the measurement counts them on that device; on MPS
+        # the allocator allowance is counted after the margin.
+        from modellab.training.weight_updates import weight_update_bytes
+        measurement = weight_update_bytes(parameters, device)
+        allowance = measurement.pop("allocator_allowance_bytes", 0)
+        extra = sum(measurement.values())
     peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"],
-                             extra_bytes=extra, mps=device == "mps")
+                             extra_bytes=extra, extra_allowance_bytes=allowance, mps=device == "mps")
     return {**peak, "device": device}
 
 

@@ -45,7 +45,8 @@ function numbers(value: unknown): Record<string, number> | undefined {
   return Object.fromEntries(kept);
 }
 
-const OPTIONAL_NUMBERS = ["grad_clip", "step_duration_s", "epoch", "weight_update_norm", "weight_update_measure_s"] as const;
+const OPTIONAL_NUMBERS = ["grad_clip", "step_duration_s", "epoch", "weight_update_norm", "weight_update_measure_s",
+  "weight_update_copy_s", "weight_update_compare_s"] as const;
 const OPTIONAL_COUNTS = ["input_tokens", "epochs_done"] as const;
 
 function stepRow(value: unknown, runId: string): RunStepRow | null {
@@ -60,6 +61,8 @@ function stepRow(value: unknown, runId: string): RunStepRow | null {
     if (count !== null) kept[name] = count;
   }
   if (row.weight_update_unavailable === "non_finite") kept.weight_update_unavailable = "non_finite";
+  // Kept so a sent run measured on MPS is not read as the CPU, which an absent device means.
+  if (row.weight_update_device === "cpu" || row.weight_update_device === "mps") kept.weight_update_device = row.weight_update_device;
   const norms = numbers(row.layer_grad_norms);
   if (norms !== undefined) kept.layer_grad_norms = norms;
   return kept;
