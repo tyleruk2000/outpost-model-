@@ -505,6 +505,20 @@ watchdog text with lab-dte's (c31ae737).
     1; examples 660 and 13.
   - **Still true:** none of the five locks lab-cug moved has an acceptance, and the
     owner's lab still runs fc14e8c4907a.
+- **The acceptances after lab-cug, 29 December 2026, 22:47 to 23:07 UTC** (one agent,
+  alone on the Mac, load 3 to 4.3, at b4b56ca2; record
+  `docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-29-close-reply.md`,
+  evidence `.evidence/gpt2-acceptance-2026-12-29-close-reply/`; **unreviewed**):
+  GPT-2 tuning's real-child tests passed (32, none skipped); the chat device check and
+  held-back comparison on MPS passed, bit-equal to the kept 25 December run and the
+  numerical history, with the same replies; the Hub lesson was measured again
+  (`remeasured_lab_cug`, 0fce408e: `source_lock` now `e0f1c846…`, the test's allowance
+  removed). **The GPT-2 product sequence failed in its main stage**: Continue's restore
+  was refused by the product's own memory guard (7.86 GiB available against 8 GiB; the
+  gate had read 10.17 GiB, swap nearly full). It was not retried, so `gpt2_product`
+  a618ab06 has no acceptance and lab-c51's acceptance has not passed. Found, not fixed:
+  that refusal reaches the person as a bare 500 ("The checked run action could not
+  finish"), because `MemoryRefused` is not a `LabError` in `RunActionRoute`.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
