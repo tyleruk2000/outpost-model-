@@ -783,7 +783,11 @@ review (records in the ledger):
   reply written after an empty read wait had been reported as "native incomplete reply
   at exit" (lab-cug, 38fc11b6), so the current source is
   `a618ab06fde66a3cdd1752641f419a23ff8bddc9073ef22376f4e809176f0c93`. No acceptance
-  run has passed for it yet.
+  run has passed for it yet: the try of 29 December 2026 failed in its main stage, when
+  the product's own memory guard refused a Continue with 7.86 GiB available against its
+  8 GiB floor (`reacceptance-2026-12-29-close-reply.md`), so lab-c51's change is not
+  accepted either. Such a refusal now reaches the person as the lab's refusal with the
+  measured figures, not a bare 500 (a2674544).
   The 25 December 2026 run at b40ad4d8
   (locked batch 4) exercised GPT-2 product source
   `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
@@ -803,8 +807,12 @@ review (records in the ledger):
 - **Other source identities on 22 December.** The GPT-2 tuning lock became
   `2ea3d4fd7fa1b89af742036ab100f7dc2110a16aa03671862a41ee089efee338`. The same
   change to its supervisor on 29 December 2026 (lab-cug, 38fc11b6) made it
-  `45725624b8ae97f5d63c4dfe49616582f043b8aae55196ce293d2283ba498376`; no acceptance
-  run has passed for it yet.
+  `45725624b8ae97f5d63c4dfe49616582f043b8aae55196ce293d2283ba498376`. On 29 December
+  2026 its opt-in real-child tests passed with that code (32 passed, none skipped;
+  `docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-29-close-reply.md`).
+  They are tests, not an acceptance: the GPT-2 product sequence, which records this
+  identity and uses its recipe, inputs and checkpoint code, failed that day, so no
+  acceptance names it.
   Earlier immutable proofs still name earlier code. The chat export lock is
   `6c6ef72e44c8cb6213581e09669ee03c948d405007683d8e8f4f8bed0a0f6367`.
   The real own-example Qwen test trained 12 updates and checked both GGUF
@@ -836,8 +844,15 @@ review (records in the ledger):
   close reply written just before the child exits is read, not called incomplete) moved
   them again, to `94b9c12c…` and `8ff74955…`, and `hub_models` from `685b81c2…` to
   `e0f1c846…`. Again comparisons saved before it no longer read and the device check
-  must be run again. No device check, comparison or Hub lesson run has been measured
-  with this code yet.
+  must be run again. On 29 December 2026, with this code, the device check admitted MPS,
+  and a run on MPS stopped after update 6, continued to 12 and compared. Every tensor of
+  its six saves equalled the 25 December run's and the numerical history's digests, its
+  twelve losses equalled the 25 December run's, and every held-back reply equalled the
+  25 December one. CPU was not run, nor the restart at every step; the evaluator's
+  identity is shown by the lock check before and after the run, not in the comparison's
+  record
+  (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-29-close-reply.md`,
+  read by a second agent the same day).
 - **Sandbox file writes.** The embeddings rerun's sandbox blocks the network and, since
   26 December, file writes outside the job's folder (`lab-539`): `confined_profile` in
   `server/modellab/embeddings/development_routes.py` allows writes only inside the job's
@@ -882,8 +897,9 @@ review (records in the ledger):
   the kinds of model. The run step works only on a Mac with Apple silicon and the
   optional `examples/hub_models` environment; Linux and the container get the other
   steps. Its measured facts come only from `runtime/hub_models/measurement.json`, which
-  names lock `685b81c2…`; since 29 December 2026 (lab-cug) the lock is `e0f1c846…`,
-  which differs only in `tuning/chat_process.py` and has not been measured. SAM 3
+  names the current lock `e0f1c846…`. That identity (lab-cug's change to
+  `tuning/chat_process.py`) was measured on 29 December 2026 (`remeasured_lab_cug`: 14
+  runs, the example's maps as recorded, the limits unchanged). SAM 3
   is explained and not run. Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),

@@ -68,6 +68,14 @@ it('Continue uses lineage and original goal, never the reader-selected saved ste
  await waitFor(()=>expect(fetch.mock.calls.some(([u])=>String(u).endsWith('/continue'))).toBe(true));const req=fetch.mock.calls.find(([u])=>String(u).endsWith('/continue'))!;
  expect(JSON.parse(String(req[1]?.body))).toMatchObject({expected_revision:'c'.repeat(64),confirm_private:false});expect(String(req[1]?.body)).not.toContain('"step"');vi.restoreAllMocks();
 });
+it('a Continue refused for memory shows the server’s reason and what to do as an error',async()=>{
+ const refusal={code:'gpt2_memory_not_started',message:'Not started: this needs 8 GiB of free memory and 7.8 GiB is free now.',hint:'Saved states up to step 1 are kept. Close other apps, then Continue.'};
+ fakeFetch({'/api/runs?read_only=true':{body:[run]},'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states:[{step:0,revision:'d'.repeat(64)},{step:1,revision:'e'.repeat(64)}]}},'POST /api/runs/0123456789ab/continue':{status:409,body:{error:refusal}}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);fireEvent.click(await screen.findByRole('button',{name:'Read saved states'}));fireEvent.click(await screen.findByRole('button',{name:'Continue towards 3 updates'}));
+ const alert=await screen.findByText(refusal.message);expect(alert.closest('[role="alert"]')).not.toBeNull();
+ expect(screen.getByText(refusal.hint)).toBeVisible();expect(screen.getByText('gpt2_memory_not_started')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Continue towards 3 updates'})).toBeEnabled();vi.restoreAllMocks();
+});
 it('refuses a comparison for different selected saved bytes',async()=>{
  fakeFetch({'/api/runs?read_only=true':{body:[run]},
  'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states:[{step:0,revision:'d'.repeat(64)},{step:1,revision:'e'.repeat(64)}]}},
