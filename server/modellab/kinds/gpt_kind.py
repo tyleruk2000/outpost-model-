@@ -374,7 +374,7 @@ FIELDS: list[dict] = [
     _field(
         "measure_weight_updates", "Measure weight updates", "switch", False, None, None,
         "Record how far the model's weights move in each update.",
-        "Choose CPU and a model whose extra measurement arrays fit within 64 MiB.",
+        "Choose the CPU or mps and a model whose extra measurement arrays fit within 64 MiB.",
         "The lab holds a copy of the weights and compares every value after each update.",
         group="Where it runs",
     ),

@@ -113,6 +113,31 @@ def test_estimate_accounts_for_retained_cpu_weights_and_bounded_scratch(lab):
     assert math.isfinite(training["core_tensor_bytes"])
 
 
+def test_estimate_on_mps_shows_the_allowance(lab, monkeypatch):
+    inputs = fitted_inputs(lab)
+    monkeypatch.setattr(worker, "pick_device", lambda *_: "mps")
+    config = {**TINY_RUN_CONFIG, **inputs, "device": "mps", "measure_weight_updates": True}
+    response = lab.client.post("/api/kinds/gpt/estimate", json={"config": config})
+    assert response.is_success, response.json()
+    estimate = response.json()
+    groups = -(-estimate["parameters"] // 1024)
+    assert estimate["device"] == "mps"
+    assert estimate["memory"]["training"]["weight_update_measurement"] == {
+        "before_copy_bytes": 4 * 1024 * groups, "scratch_bytes": 4 * groups, "host_scratch_bytes": 36 * groups,
+        "allocator_allowance_bytes": 32 * 2**20 + 8 * 2**20,
+    }
+
+
+def test_the_peak_memory_tool_measures_with_the_real_measurement():
+    from training_peak_memory import measure
+
+    settings = {"n_layer": 1, "n_head": 2, "n_embd": 16, "block_size": 8, "batch_size": 2,
+                "measure_weight_updates": True}
+    result = measure(settings, 64, "cpu", timeout=300)
+    assert len(result["weight_update_norms"]) == 3 and all(norm > 0 for norm in result["weight_update_norms"])
+    assert "weight_update_norms" not in measure({**settings, "measure_weight_updates": False}, 64, "cpu", timeout=300)
+
+
 def test_budget_is_checked_at_estimate_and_admission_when_auto_selects_an_accelerator(lab, monkeypatch):
     inputs = fitted_inputs(lab)
     # MPS is admitted since lab-7va; CUDA, which has not been checked, is refused by name.

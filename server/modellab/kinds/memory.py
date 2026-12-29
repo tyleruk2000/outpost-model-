@@ -65,7 +65,7 @@ memory it reserves whole and keeps, so up to 1 GiB can be reserved and empty. Me
 
 
 def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int, *, extra_bytes: int = 0,
-                      mps: bool = False) -> dict:
+                      extra_allowance_bytes: int = 0, mps: bool = False) -> dict:
     """An upper-leaning estimate of the most memory one training step of a proposed GPT
     takes, for the fleet's check of a run sent to a machine (`fleet/run_limits.py`).
 
@@ -91,7 +91,10 @@ def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int,
     (the weight update measurement's arrays) is counted with them. The counted total is
     multiplied by `PEAK_MARGIN`, and the working space (`WORKING_SPACE_STREAMS` stream
     arrays and `WORKING_SPACE_BYTES`) added, and `MPS_BLOCK_BYTES` when `mps` (the run
-    trains on MPS). Fitted on 25 December 2026 to the measured
+    trains on MPS), and `extra_allowance_bytes` after the margin (on MPS, the weight
+    update measurement's allocator allowance: one heap of `kLargeHeap` per segment and one
+    of `kSmallHeap` for its group sums, read from PyTorch 2.15's `MPSAllocator.h`, an
+    upper bound rather than a fit; reported as `extra_allowance`). Fitted on 25 December 2026 to the measured
     peaks of 15 runs on a Mac's CPU and MPS (`tests/training_peak_memory.py`): the counted
     arrays alone were 4 to 22% above PyTorch's own count of its live CPU arrays in every
     run, and the total 8% to 2.4 times the largest of each run's measurements (resident
@@ -122,7 +125,8 @@ def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int,
     working = WORKING_SPACE_STREAMS * stream + WORKING_SPACE_BYTES
     blocks = MPS_BLOCK_BYTES if mps else 0
     return {**parts, "extra": extra_bytes, "counted": counted, "counted_with_margin": with_margin,
-            "working_space": working, "mps_blocks": blocks, "total": with_margin + working + blocks}
+            "working_space": working, "mps_blocks": blocks, "extra_allowance": extra_allowance_bytes,
+            "total": with_margin + working + blocks + extra_allowance_bytes}
 
 
 def scratch_memory(parameters: int) -> dict:
