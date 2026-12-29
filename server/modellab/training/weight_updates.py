@@ -13,6 +13,72 @@ SCRATCH_VALUES = 8192
 SCRATCH_BYTES = SCRATCH_VALUES * 8  # float64
 CHUNK_VALUES = (SCRATCH_VALUES - 1) // 2
 
+# On Apple's graphics processor (MPS), which has no FP64, the before values stay on the
+# device in zero-padded segments; each group of MPS_GROUP_VALUES squared changes is summed
+# there in FP32 and only the group sums cross to the CPU, where they are added in FP64.
+MPS_GROUP_VALUES = 1024
+# 8 MiB of FP32 per segment: under the MPS allocator's 10 MiB `kMinLargeAlloc`, so each
+# segment lands in a 32 MiB heap rather than a 1 GiB one (PyTorch 2.15, MPSAllocator.h).
+MPS_SEGMENT_VALUES = 2**21
+MPS_HEAP_BYTES = 32 * 2**20
+MPS_SMALL_HEAP_BYTES = 8 * 2**20
+_FP32_UNIT_ROUNDOFF = 2**-24
+# Worst-case relative error of the MPS norm against an exact FP64 calculation of the same
+# values, if every FP32 operation rounds to nearest: the subtraction's error enters the
+# square twice, the square's once, a group's sum at most MPS_GROUP_VALUES - 1 times; the
+# square root halves it; 2**-50 covers the FP64 sum, the square root and the reference's
+# own rounding. Derived, not fitted (design, "The precision, and its bound").
+MPS_RELATIVE_BOUND = ((1 + _FP32_UNIT_ROUNDOFF) ** (MPS_GROUP_VALUES + 2) - 1) / 2 + 2**-50
+# MPS flushes subnormal arithmetic to zero: a change below 2**-63 loses its square.
+MPS_CHANGE_FLOOR = 2**-63
+# A change above sqrt(FP32's largest value) overflows when squared.
+MPS_CHANGE_CEILING = math.sqrt(float(torch.finfo(torch.float32).max))
+
+
+def mps_error_bound(norm_ref: float, values: int) -> float:
+    """The largest difference rounding and flushing can make between an MPS reading and
+    the FP64 norm `norm_ref` of the same `values` before and after values."""
+    return MPS_RELATIVE_BOUND * norm_ref + math.sqrt(values) * 2**-62
+
+
+def _plan_pieces(sizes: list[int]) -> tuple[list[int], list[tuple[int, int, int, int, int]]]:
+    """Lay arrays of `sizes` values end to end over segments of at most
+    MPS_SEGMENT_VALUES, the total padded to whole groups. Returns the segment lengths
+    and the pieces `(array index, start, end, segment, offset)`; an array that crosses a
+    segment boundary becomes two pieces."""
+    total = sum(sizes)
+    padded = -(-total // MPS_GROUP_VALUES) * MPS_GROUP_VALUES
+    lengths = [min(MPS_SEGMENT_VALUES, padded - start) for start in range(0, padded, MPS_SEGMENT_VALUES)]
+    pieces = []
+    position = 0
+    for index, size in enumerate(sizes):
+        start = 0
+        while start < size:
+            segment, offset = divmod(position, MPS_SEGMENT_VALUES)
+            end = min(size, start + MPS_SEGMENT_VALUES - offset)
+            pieces.append((index, start, end, segment, offset))
+            position += end - start
+            start = end
+    return lengths, pieces
+
+
+def _group_norm_fp32(arrays: list[torch.Tensor], segments: list[torch.Tensor], partials: torch.Tensor,
+                     pieces: list[tuple[int, int, int, int, int]]) -> float | None:
+    """The norm of `arrays` minus the before values the segments hold, in FP32 groups on
+    the arrays' device and one FP64 sum on the CPU. Overwrites the segments; their zero
+    padding stays zero. Returns None when the calculation is not finite."""
+    for index, start, end, segment, offset in pieces:
+        segments[segment][offset:offset + end - start].sub_(arrays[index][start:end])
+    row = 0
+    for segment in segments:
+        segment.square_()
+        rows = segment.numel() // MPS_GROUP_VALUES
+        torch.sum(segment.view(rows, MPS_GROUP_VALUES), dim=1, out=partials[row:row + rows])
+        row += rows
+    # The only copy to the CPU: 4 bytes per group. It also waits for the device's work.
+    total = math.fsum(partials.cpu().tolist())
+    return math.sqrt(total) if math.isfinite(total) else None
+
 
 def weight_update_budget(parameters: int, device: str) -> dict[str, int]:
     """Return the two added tensor payloads, or refuse an unsupported measurement."""
