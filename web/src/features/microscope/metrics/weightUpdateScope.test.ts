@@ -16,7 +16,8 @@ describe("weightUpdateScope", () => {
     const mps = precisionSentence("mps");
     expect(mps).toContain("groups of 1,024 on the graphics processor");
     expect(mps).toContain("at most 0.0031% of its value");
-    expect(mps).toContain("A change smaller than about 10⁻¹⁹ in one weight counts as zero, and one larger than about 1.8 × 10¹⁹ makes the reading unavailable.");
+    expect(mps).toContain("A change smaller than about 10⁻¹⁹ in one weight counts as zero. A change larger than about 1.8 × 10¹⁹ in one weight, "
+      + "or large changes whose squares in one group of 1,024 add up past the largest FP32 number, make the reading unavailable.");
     expect(precisionSentence("cpu")).toBe("Measured on the CPU in 64-bit numbers (FP64).");
   });
 
@@ -44,6 +45,8 @@ describe("weightUpdateScope", () => {
     expect(mps.nodes.map(n => n.id)).toEqual(["copy", "update", "groups", "move", "sum"]);
     expect(mps.nodes.find(n => n.id === "move")!.figures![0]).toMatchObject({ value: 8, unit: "bytes", basis: "worked_out" });
     expect(mps.nodes.find(n => n.id === "update")!.figures).toBeUndefined();
+    // The copy's clock starts after the wait for the clipping and stops after the wait for the copy: one wait inside it.
+    expect(mps.nodes.find(n => n.id === "copy")!.figures![0]!.label).toBe("time, with the wait for MPS to finish the copy");
     expect(mps.total).toBeUndefined();
     expect(mps.note).toBe("The measurement's own time in this update: 3 ms");
     expect(weightMeasurementFlow({ ...row, weight_update_norm: undefined })).toBeNull();

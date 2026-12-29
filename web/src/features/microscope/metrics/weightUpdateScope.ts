@@ -30,6 +30,12 @@ export function ceilingWords(): string {
   return `about ${mantissa} × ${power(Number(exponent))}`;
 }
 
+/** When an MPS reading overflows FP32 and is reported as unavailable: one huge change, or a group whose squares add up past FP32's largest number. */
+export function overflowWords(): string {
+  return `A change larger than ${ceilingWords()} in one weight, or large changes whose squares in one group of `
+    + `${scope.mps_group_values.toLocaleString("en-GB")} add up past the largest FP32 number, make the reading unavailable.`;
+}
+
 /** Rows written before MPS was supported have no device; the CPU was the only one then. */
 export function measurementDevice(row: Pick<RunStepRow, "weight_update_device">): MeasurementDevice {
   return row.weight_update_device === "mps" ? "mps" : "cpu";
@@ -47,5 +53,5 @@ export function precisionSentence(device: MeasurementDevice): string {
     + "and the groups are added in 64-bit numbers on the CPU. "
     + `Rounding can make the reading differ from an exact 64-bit calculation by at most ${boundPercent()} of its value, `
     + "worked out from how 32-bit numbers are rounded, assuming the graphics processor rounds each operation to the nearest 32-bit number, as the lab's tests check. "
-    + `A change smaller than ${floorWords()} in one weight counts as zero, and one larger than ${ceilingWords()} makes the reading unavailable.`;
+    + `A change smaller than ${floorWords()} in one weight counts as zero. ${overflowWords()}`;
 }

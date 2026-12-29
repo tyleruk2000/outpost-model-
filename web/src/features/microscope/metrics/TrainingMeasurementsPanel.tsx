@@ -21,7 +21,7 @@ import { useRecentUpdates } from "./recentUpdates";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import "./trainingMeasurements.css";
 import { weightMeasurementFlow } from "./weightMeasurementFlow";
-import { ceilingWords, deviceWords, measurementDevice, precisionSentence, type MeasurementDevice } from "./weightUpdateScope";
+import { deviceWords, measurementDevice, overflowWords, precisionSentence, type MeasurementDevice } from "./weightUpdateScope";
 
 interface Props {
   run: RunInfo;
@@ -104,7 +104,7 @@ function MeasurementsAt({ marker, metrics, config, isComparison = false }: {
             ? <li>Weight movement <Reading value={batch.weight_update_norm} /> {deviceWords(measurementDevice(batch))}</li>
             : <li>{batch.weight_update_unavailable === "non_finite"
               ? `Weight movement was unavailable because the calculation was not finite ${deviceWords(measurementDevice(batch))}.${
-                measurementDevice(batch) === "mps" ? ` On MPS a change larger than ${ceilingWords()} in one weight also makes it unavailable.` : ""}`
+                measurementDevice(batch) === "mps" ? ` On MPS a calculation is also not finite when the changes overflow FP32. ${overflowWords()}` : ""}`
               : "Weight movement was not recorded."}</li>}
         </ul>
       </> : <p>{step === 0 ? "Learning rate and gradients are recorded when an update happens. Weight movement requires the optional measurement, on the CPU or MPS."

@@ -157,6 +157,18 @@ describe("where and how precisely weight movement was measured (lab-7va)", () =>
     expect(document.body).not.toHaveTextContent("0.0031%");
   });
 
+  it("says why an MPS reading can be unavailable: not finite, including FP32 overflow in one weight or one group", async () => {
+    const unavailable = steps.map(({ weight_update_norm: _, ...row }) => ({ ...row, weight_update_device: "mps" as const,
+      weight_update_unavailable: "non_finite" as const }));
+    setRows({ steps: unavailable, evals });
+    renderWithApp(<TrainingMeasurementsPanel run={run} step={2} vocabSize={32} />);
+    const saved = await screen.findByRole("region", { name: "Saved step 2" });
+    expect(within(saved).getByText(/^Weight movement was unavailable/)).toHaveTextContent(
+      "Weight movement was unavailable because the calculation was not finite (MPS, FP32). On MPS a calculation is also not finite "
+      + "when the changes overflow FP32. A change larger than about 1.8 × 10¹⁹ in one weight, or large changes whose squares in one "
+      + "group of 1,024 add up past the largest FP32 number, make the reading unavailable.");
+  });
+
   it("says the empty state for both devices", async () => {
     const user = userEvent.setup();
     setRows({ steps: steps.map(({ weight_update_norm: _, weight_update_measure_s: __, ...row }) => row), evals });

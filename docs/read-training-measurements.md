@@ -147,7 +147,8 @@ CPU and added in FP64. Rounding can then make an MPS reading differ from an exac
 64-bit calculation of the same weights by at most 0.0031% of its value (worked out
 from how FP32 rounds, assuming each operation rounds to nearest, which the lab's
 tests check on MPS); a change below about 10⁻¹⁹ in one weight counts as zero, and
-one above about 1.8 × 10¹⁹ makes the reading unavailable. Training's estimate
+one above about 1.8 × 10¹⁹, or large changes whose squares in one group of 1,024 add
+up past the largest FP32 number, make the reading unavailable. Training's estimate
 includes the arrays, and on MPS an allowance for the blocks PyTorch's MPS memory
 allocator reserves around them. Other process memory is separate. It supports
 dense float32 GPT parameters on the CPU and on MPS, with a 64 MiB extra-payload

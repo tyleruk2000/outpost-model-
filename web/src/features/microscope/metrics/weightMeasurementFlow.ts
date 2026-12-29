@@ -28,7 +28,7 @@ export function weightMeasurementFlow(row: RunStepRow, parameters?: number): Flo
   const nodes: FlowNode[] = [
     { id: "copy", label: device === "mps" ? "Copy the weights before the update, on MPS" : "Copy the weights before the update",
       kind: "data", state: "done",
-      figures: time(device === "mps" ? "time, with its two waits for MPS" : "time", row.weight_update_copy_s) },
+      figures: time(device === "mps" ? "time, with the wait for MPS to finish the copy" : "time", row.weight_update_copy_s) },
     { id: "update", label: "AdamW updates the weights", kind: "code", state: "done", stateNote: "Timed under Updating weights, not here" },
   ];
   if (device === "mps") {
