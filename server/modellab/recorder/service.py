@@ -381,6 +381,12 @@ class RecorderService:
         with self._lock:
             running = self.handle and self.handle.session_id == sid
             if not running and not self.cleanup_error and not self._lease():
+                # An import saves its end before the runtime can stop and leave the live set, so
+                # a session read while it ran may say "importing" though it has ended by now:
+                # read it again, under the lock that keeps a new start out, before calling it
+                # interrupted (lab-b0v).
+                if any(doc["state"] == "importing" for doc in session["documents"]):
+                    session = {**self._session(sid), "confirmed_turn_ids": confirmed}
                 for doc in session["documents"]:
                     if doc["state"] == "importing":
                         doc.update(state="interrupted", saved_state="importing",

@@ -1234,3 +1234,58 @@ def test_a_lone_surrogate_in_a_recorded_reply_is_kept_as_a_replacement_character
     result = lab.client.get(BASE + f"/sessions/{sid}/turns/{tid}/result").json()
     assert result["message"]["text"] == "Fixture �"
     assert detail(lab, sid)["capture"]["turns"][-1]["outpost_result"]["message"]["text"] == "Fixture �"
+
+
+def _importing(rt, sid):
+    """Rewrite the saved session so its one document says "importing", as it does while an import runs."""
+    path = rt.capture_root/sid/"session.json"
+    saved = path.read_bytes()
+    record = json.loads(saved)
+    record["documents"][0]["state"] = "importing"
+    path.write_text(json.dumps(record))
+    return path, saved
+
+
+def test_import_that_ends_and_stops_between_the_read_and_the_lock_is_not_shown_interrupted(recorder):
+    # lab-b0v: an import saves its end, and only then can the runtime stop and leave the live set
+    # (the stop is a later operation, or shutdown joins the import first). A reader that read the
+    # session while the import ran, and looks at the live set after the stop, must not call the
+    # document interrupted. The end and the stop are injected straight after detail's read.
+    lab, rt = recorder
+    sid = start(lab)
+    act(lab, f"/sessions/{sid}/documents", {"name": "fixture.txt", "text": "Local fixture"})
+    assert settled(lab)["state"] == "succeeded"
+    svc = lab.app.state.recorder
+    path, finished = _importing(rt, sid)
+    read = svc._session
+    reads = []
+
+    def read_then_end_and_stop(given):
+        value = read(given)
+        if not reads:
+            path.write_bytes(finished)  # the import saves its end
+            svc._stop()                 # then the runtime stops and leaves the live set
+        reads.append(value["documents"][0]["state"])
+        return value
+
+    svc._session = read_then_end_and_stop
+    try:
+        doc = detail(lab, sid)["session"]["documents"][0]
+    finally:
+        del svc._session
+    assert reads[0] == "importing" and not svc.handle and not (rt.state/"active.json").exists()
+    assert doc["state"] == "ready" and doc["error"] is None and "saved_state" not in doc
+
+
+def test_import_left_importing_by_a_stopped_runtime_is_still_shown_interrupted(recorder):
+    # The same file with no import behind it: the runtime stopped and nothing saved an end.
+    lab, rt = recorder
+    sid = start(lab)
+    act(lab, f"/sessions/{sid}/documents", {"name": "fixture.txt", "text": "Local fixture"})
+    assert settled(lab)["state"] == "succeeded"
+    _importing(rt, sid)
+    assert detail(lab, sid)["session"]["documents"][0]["state"] == "importing"  # live: still running
+    act(lab, "/stop", {"session_id": sid})
+    assert settled(lab)["state"] == "succeeded"
+    doc = detail(lab, sid)["session"]["documents"][0]
+    assert doc["state"] == "interrupted" and doc["saved_state"] == "importing" and doc["error"]
