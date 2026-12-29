@@ -142,12 +142,25 @@ class NarrowLab:
         made = examples.development_cases(self.listed(), self.split(), withheld=())
         return [*authored.protected_slips(), *(case.slip for case in made)]
 
-    def lines(self, split_name: str) -> examples.Lines:
-        name = f"lines-{split_name}"
+    def lines(self, split_name: str, *, before: bool = False) -> examples.Lines:
+        """A split's training lines as a run trains on them now, which leave out every word of a held-out query
+        (lab-jr5); `before` gives the lines of 28 December 2026, which the recorded runs were trained on."""
+        name = f"lines-{split_name}" + ("-before" if before else "")
         if name not in self._cache:
             protected = self.protected() if split_name == "known" else ()
-            self._cache[name] = examples.training_lines(self.listed(), self.split(), split_name, protected=protected)
+            self._cache[name] = examples.training_lines(self.listed(), self.split(), split_name, protected=protected,
+                                                        withheld=() if before else None)
         return self._cache[name]
+
+    def lines_of(self, record: dict, split_name: str) -> examples.Lines:
+        """The lines a run was trained on, by the SHA-256 its record names: the lines of 28 December 2026 for a run
+        trained before 29 December 2026, so its counted arms and completer are its own; otherwise today's."""
+        named = ((record.get("lines") or {}).get(split_name) or {}).get("sha256")
+        if named is not None and named != self.lines(split_name).sha256():
+            before = self.lines(split_name, before=True)
+            if before.sha256() == named:
+                return before
+        return self.lines(split_name)
 
     # ---- state ----
 
@@ -228,7 +241,8 @@ class NarrowLab:
         try:
             known = self.lines("known")
             known_part = {"lines": len(known.lines), "kinds": dict(Counter(known.kinds)),
-                          **shown_removals(known, {case.slip for case in self.cases()}), "sha256": known.sha256()}
+                          **shown_removals(known, {case.slip for case in self.cases()}), "sha256": known.sha256(),
+                          "withheld": dict(known.withheld)}
         except (OSError, ValueError, KeyError) as error:
             known_part = {"error": str(error)}
         with self._lock:
@@ -241,7 +255,8 @@ class NarrowLab:
                       "test_words_with_another_form_in_training": sum(1 for found in forms.values() if found)},
             "kinds": [{"kind": kind, "name": slips.NAMES[kind], "lines": lines_new.get(kind, 0),
                        "dropped": new.dropped.get(kind, 0)} for kind in slips.KINDS],
-            "lines": {"new": {"lines": len(new.lines), "kinds": dict(lines_new), "sha256": new.sha256()},
+            "lines": {"new": {"lines": len(new.lines), "kinds": dict(lines_new), "sha256": new.sha256(),
+                              "withheld": dict(new.withheld)},
                       "known": known_part},
             "first_rows": rows,
             "dev_cases": len(self.cases()),
@@ -279,14 +294,36 @@ class NarrowLab:
                 continue
             found.append({key_: record.get(key_) for key_ in ("id", "created", "candidate", "state", "seeds",
                                                                 "splits", "error")}
-                         | {"trained": sorted(record["trained"]), "test_reads": len(self._reads(record["id"]))})
+                         | {"trained": sorted(record["trained"]), "test_reads": len(self._reads(record["id"])),
+                            "lines_from": self.lines_from(record)})
         return found
+
+    def lines_from(self, record: dict) -> str | None:
+        """Which training lines a run was trained on, by the SHA-256 its record names: "now" (every word of a
+        held-out query left out, lab-jr5), "before" (the lines of 28 December 2026), "other", or None when the record
+        names none."""
+        named = record.get("lines") or {}
+        found = set()
+        for split_name, entry in named.items():
+            sha = (entry or {}).get("sha256") if isinstance(entry, dict) else None
+            if split_name not in examples.SPLITS or sha is None:
+                continue
+            if sha == self.lines(split_name).sha256():
+                found.add("now")
+            elif sha == self.lines(split_name, before=True).sha256():
+                found.add("before")
+            else:
+                found.add("other")
+        if not found:
+            return None
+        return found.pop() if len(found) == 1 else "other"
 
     def get(self, run_id: str) -> dict:
         record = self.store.record(run_id)
         with self._lock:
             progress = dict(self._progress or {}) if self._running and self._running["id"] == run_id else None
-        return {**record, "progress": progress, "dev": self.store.read_json(run_id, DEV, MAX_DEV_BYTES),
+        return {**record, "progress": progress, "lines_from": self.lines_from(record),
+                "dev": self.store.read_json(run_id, DEV, MAX_DEV_BYTES),
                 "test": self.store.read_json(run_id, TEST, MAX_TEST_BYTES), "test_reads": self._reads(run_id)}
 
     def start(self, body: dict) -> dict:
@@ -382,7 +419,7 @@ class NarrowLab:
                     raise train.Stopped()
 
             for split_name in record["splits"]:
-                lines = self.lines(split_name).lines
+                lines = self.lines_of(record, split_name).lines
                 for seed in record["seeds"]:
                     name = f"{split_name}-{seed}"
                     self._update(split=split_name, seed=seed, step=0, steps=record["settings"]["steps"], curve=[])
@@ -441,7 +478,8 @@ class NarrowLab:
         return models
 
     def _arms(self, record: dict) -> scoring.Arms:
-        return scoring.Arms(self.listed(), {s: self.lines(s).lines for s in record["splits"]}, self._models(record))
+        return scoring.Arms(self.listed(), {s: self.lines_of(record, s).lines for s in record["splits"]},
+                            self._models(record))
 
     def _dev(self, record: dict) -> dict:
         arms = self._arms(record)
@@ -520,7 +558,8 @@ class NarrowLab:
         result = scoring.test_scores(arms, items, devs)
         per_item = result.pop("per_item")
         result["completion"] = scoring.completion(self.listed(), self.completion_words(),
-                                                  scoring.completer_for(self.lines("new").lines, self.listed()))
+                                                  scoring.completer_for(self.lines_of(record, "new").lines,
+                                                                        self.listed()))
         result["outpost_slips"] = scoring.outpost_slips(arms)
         result["looks_before"] = before
         result["looks_after"] = self.looks.summary(keys)

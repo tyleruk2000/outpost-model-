@@ -21,6 +21,18 @@ the empty answer, `zqxv>.`. The model is given the part up to `>` and writes unt
   line. The removals are counted in the distillation funnel's format
   (`distil/funnel.py` `Removals`) with the ten closest slips kept.
 
+**Held-out words left out of both splits** (lab-jr5, the owner's decision of 29 December
+2026): after the protect step, every line but `word>word.` whose typed word equals a word of a
+query the read scores (`authored.held_out_words`: the 320 authored items and the 30 nonsense
+strings) is removed and counted (`Lines.withheld`, counts only), and no nothing string is such
+a word. Exact equality only: the one-edit rule stays the known-words split's alone. Until then
+the new-words split kept out test and development *words* but not a training word's slip that
+happens to be the same string as an authored slip, and the protect step's set never held the
+nonsense strings' words: the frozen lines held 7 new-words lines whose typed word is one of 5
+authored slips and 1 whose typed word is a word of a nonsense string, and 2 known-words lines
+whose typed word is a word of a nonsense string. `withheld=()` still makes those lines, the ones
+the recorded runs of 28 December 2026 were trained on (`frozen.json`).
+
 **Nothing lines**: as many as the `drop` kind has lines in the split, each a string of 3
 to 10 random letters (`NOTHING_SEED`) with no offerable word within 3 edits, answered with
 nothing. Without them the GPT would offer a word for every string by construction.
@@ -118,13 +130,15 @@ def parse(text: str) -> tuple[str, str]:
 
 @dataclass
 class Lines:
-    """Training lines with each one's kind (`identity`, a slip kind or `nothing`), and the protect step's record."""
+    """Training lines with each one's kind (`identity`, a slip kind or `nothing`), and the protect step's record;
+    `withheld` counts the lines left out because their typed word is a word of a held-out query (never which)."""
 
     lines: list[str]
     kinds: list[str]
     dropped: dict = field(default_factory=dict)
     removals: list = field(default_factory=list)
     closest: list = field(default_factory=list)
+    withheld: dict = field(default_factory=lambda: {"lines": 0, "words": 0})
 
     def sha256(self) -> str:
         """The SHA-256 of the lines in order, one per line."""
@@ -238,10 +252,16 @@ def closest_kept(texts: list[str], protected, n: int = CLOSEST) -> list[dict]:
     return pairs[:n]
 
 
-def training_lines(listed: WordList, chosen: Split, kind: str, *, protected=()) -> Lines:
-    """The training lines of one split, `new` or `known`; `protected` slips apply to `known` only."""
+def training_lines(listed: WordList, chosen: Split, kind: str, *, protected=(), withheld=None) -> Lines:
+    """The training lines of one split, `new` or `known`. `withheld` (by default every word of every query the read
+    scores, `authored.held_out_words`) applies to both: no line but `word>word.` has one as its typed word, and no
+    nothing string is one; give `()` for the lines of 28 December 2026. `protected` slips (exact or one edit) apply
+    to `known` only."""
     if kind not in SPLITS:
         raise ValueError(f"unknown split {kind!r}")
+    if withheld is None:
+        withheld = authored.held_out_words()
+    queried = set(withheld)
     if kind == "new":
         held_out = set(chosen.test) | set(chosen.dev)
         trained = [word for word in listed.counts if word not in held_out]
@@ -259,13 +279,26 @@ def training_lines(listed: WordList, chosen: Split, kind: str, *, protected=()) 
         keep = set(kept)
         kinds = [k for text, k in zip(texts, kinds) if text in keep]
         texts = [text for text in texts if text in keep]
+    # After the protect step, so its counts are as before and these are the lines it did not take.
+    out = {index for index, text in enumerate(texts) if _withheld(text, queried)}
+    withheld_count = {"lines": len(out), "words": len({parse(texts[index])[0] for index in out})}
+    if out:
+        kinds = [k for index, k in enumerate(kinds) if index not in out]
+        texts = [text for index, text in enumerate(texts) if index not in out]
+    if kind == "known":
         closest = closest_kept(texts, protected)
     drops = sum(1 for k in kinds if k == "drop")
     typed = {parse(text)[0] for text in texts}
-    for text in nothing_strings(listed, drops, avoid=typed):
+    for text in nothing_strings(listed, drops, avoid=typed | queried):
         texts.append(line(text, ""))
         kinds.append("nothing")
-    return Lines(texts, kinds, dropped, removals, closest)
+    return Lines(texts, kinds, dropped, removals, closest, withheld_count)
+
+
+def _withheld(text: str, held_out: set[str]) -> bool:
+    """Whether a line pairs a held-out word, typed, with an answer other than itself."""
+    typed, answer = parse(text)
+    return typed != answer and typed in held_out
 
 
 @dataclass(frozen=True)

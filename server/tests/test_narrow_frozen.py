@@ -54,6 +54,9 @@ def test_the_word_list_split_and_lines_are_the_ones_the_code_makes(frozen, devel
     assert frozen["split_sha256"] == examples.split_sha256(examples.split(listed))
     lab = jobs.NarrowLab(tmp_path)
     for name in examples.SPLITS:
-        built = lab.lines(name)
+        # The lines of 28 December 2026, which the recorded runs were trained on; since 29 December 2026 a run trains
+        # on lines that also leave out every word of a held-out query (lab-jr5, `test_narrow_clean_lines`).
+        built = lab.lines(name, before=True)
         assert frozen["lines"][name] == {"n": len(built.lines), "sha256": built.sha256()}
+        assert lab.lines(name).sha256() != built.sha256()
     assert development["lines_sha256"] == frozen["lines"]["new"]["sha256"]

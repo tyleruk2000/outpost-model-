@@ -9,9 +9,18 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ProcessFlow } from "../../components/processFlow/ProcessFlow";
 import type { FlowRecord, Figure } from "../../components/processFlow/types";
 import { TableScroll } from "../../components/TableScroll";
-import type { Overview } from "./narrowApi";
+import type { Overview, Withheld } from "./narrowApi";
 
 const count = (label: string, value: number | null): Figure => ({ label, value, unit: "count", basis: "measured" });
+
+/** The lines a split leaves out because their typed word is a word of a query the test scores (lab-jr5). */
+export function withheldWords(withheld: Withheld): string {
+  return withheld.lines === 0 ? "No line has a word of a query the test scores as its typed word."
+    : `${formatCount(withheld.lines)} ${withheld.lines === 1 ? "line was" : "lines were"} left out because ${withheld.lines === 1 ? "its" : "their"} typed word is a word of a query the test scores.`;
+}
+
+/** Said once in this section: which lines a run trains on since 29 December 2026, and what an older run keeps. */
+export const LINES_CHANGED = "Since 29 December 2026 a run trains on these lines: no line but a word typed as itself has a word of a query the test scores as its typed word. The recorded runs of 28 December 2026, and any run started before 29 December, were trained on the earlier lines, which held such lines; such a run keeps its own lines and its own counts.";
 
 /** The pipeline from the word list to the lines, each step with the count the overview holds. */
 export function examplesFlow(overview: Overview): FlowRecord {
@@ -66,10 +75,11 @@ export function ExamplesSection({ overview }: { overview: Overview }) {
     <div className="nm-part">
       <h3>Two splits of the lines</h3>
       <ul>
-        <li><strong>New words</strong>: {formatCount(overview.lines.new.lines)} lines from the training words only. No test or development word is in them.</li>
-        {known ? <li><strong>Known words</strong>: {formatCount(known.lines)} lines from every word, as a person’s own library would hold them, with {known.removals.map(removal => `${formatCount(removal.count)} ${removal.reason}`).join(" and ")} removed. The protected slips are the authored test’s and the development cases’, so no line teaches a held-back slip.</li>
+        <li><strong>New words</strong>: {formatCount(overview.lines.new.lines)} lines from the training words only. No test or development word is in them. {withheldWords(overview.lines.new.withheld)}</li>
+        {known ? <li><strong>Known words</strong>: {formatCount(known.lines)} lines from every word, as a person’s own library would hold them, with {known.removals.map(removal => `${formatCount(removal.count)} ${removal.reason}`).join(" and ")} removed. The protected slips are the authored test’s and the development cases’, so no line teaches a held-back slip. {withheldWords(known.withheld)}</li>
           : <li><strong>Known words</strong>: could not be made: {"error" in overview.lines.known ? overview.lines.known.error : ""}</li>}
       </ul>
+      <p>{LINES_CHANGED}</p>
       <p>{formatCount(overview.split.test_words_with_another_form_in_training)} of the {formatCount(overview.split.test)} test words have another form of the same word (such as a plural) among the training words.</p>
       {known && known.closest.length > 0 && <details className="nm-details">
         <summary>The kept slips closest to a development slip</summary>

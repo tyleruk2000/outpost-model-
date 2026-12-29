@@ -24,7 +24,7 @@
    {
     "kind": "drop",
     "name": "One letter dropped",
-    "lines": 770,
+    "lines": 768,
     "dropped": 91
    },
    {
@@ -42,13 +42,13 @@
    {
     "kind": "near_key",
     "name": "A key beside it",
-    "lines": 857,
+    "lines": 854,
     "dropped": 4
    },
    {
     "kind": "first_key",
     "name": "Wrong first key",
-    "lines": 856,
+    "lines": 853,
     "dropped": 5
    },
    {
@@ -66,42 +66,46 @@
   ],
   "lines": {
    "new": {
-    "lines": 7512,
+    "lines": 7502,
     "kinds": {
      "identity": 861,
-     "drop": 770,
+     "drop": 768,
      "double": 860,
      "swap": 861,
-     "near_key": 857,
-     "first_key": 856,
+     "near_key": 854,
+     "first_key": 853,
      "any_letter": 849,
      "two": 828,
-     "nothing": 770
+     "nothing": 768
     },
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728",
+    "withheld": {
+     "lines": 8,
+     "words": 6
+    }
    },
    "known": {
-    "lines": 8358,
+    "lines": 7534,
     "kinds": {
      "identity": 1056,
-     "drop": 780,
-     "double": 993,
-     "swap": 957,
-     "near_key": 971,
-     "first_key": 933,
-     "any_letter": 945,
-     "two": 943,
-     "nothing": 780
+     "drop": 633,
+     "double": 930,
+     "swap": 857,
+     "near_key": 881,
+     "first_key": 819,
+     "any_letter": 853,
+     "two": 872,
+     "nothing": 633
     },
     "removals": [
      {
       "reason": "one edit from a protected slip",
-      "count": 639,
+      "count": 1241,
       "pairs": []
      },
      {
       "reason": "equal to a protected slip",
-      "count": 49,
+      "count": 122,
       "pairs": []
      }
     ],
@@ -110,14 +114,13 @@
       "kept": "aago",
       "protected": "alog",
       "edits": 2
-     },
-     {
-      "kept": "abg",
-      "protected": "alog",
-      "edits": 2
      }
     ],
-    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+    "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c",
+    "withheld": {
+     "lines": 2,
+     "words": 2
+    }
    }
   },
   "first_rows": [
@@ -490,8 +493,8 @@
  "runs_empty": [],
  "run_started": {
   "v": 1,
-  "id": "nr-20261229-052521617-cdb186",
-  "created": "2026-12-29T05:25:21.618+00:00",
+  "id": "nr-20261229-122700441-3dc481",
+  "created": "2026-12-29T12:27:00.441+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -524,12 +527,12 @@
   "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
   "lines": {
    "new": {
-    "n": 7512,
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "n": 7502,
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
    },
    "known": {
-    "n": 8358,
-    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+    "n": 7534,
+    "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c"
    }
   },
   "state": "queued",
@@ -539,13 +542,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 5.91,
+    "load_1m": 4.15,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-29T05:25:21.618+00:00",
+  "started": "2026-12-29T12:27:00.441+00:00",
   "ended": null,
   "progress": {
    "state": "queued",
@@ -555,8 +558,8 @@
  },
  "run_complete": {
   "v": 1,
-  "id": "nr-20261229-052521617-cdb186",
-  "created": "2026-12-29T05:25:21.618+00:00",
+  "id": "nr-20261229-122700441-3dc481",
+  "created": "2026-12-29T12:27:00.441+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -589,12 +592,12 @@
   "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
   "lines": {
    "new": {
-    "n": 7512,
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "n": 7502,
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
    },
    "known": {
-    "n": 8358,
-    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+    "n": 7534,
+    "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c"
    }
   },
   "state": "complete",
@@ -613,29 +616,29 @@
      },
      {
       "step": 20,
-      "loss": 3.48309,
+      "loss": 3.48406,
       "seconds": 0.24,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.25,
+    "seconds": 0.26,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.91,
+     "load_1m": 4.15,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.91,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:22.625+00:00",
-    "peak_memory_bytes": 462651392,
+    "finished": "2026-12-29T12:27:01.408+00:00",
+    "peak_memory_bytes": 457195520,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -651,29 +654,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46378,
-      "seconds": 0.18,
+      "loss": 3.46879,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.19,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.91,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:22.829+00:00",
-    "peak_memory_bytes": 464125952,
+    "finished": "2026-12-29T12:27:01.625+00:00",
+    "peak_memory_bytes": 459882496,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -689,7 +692,7 @@
      },
      {
       "step": 20,
-      "loss": 3.46434,
+      "loss": 3.47004,
       "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
@@ -703,15 +706,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.045+00:00",
-    "peak_memory_bytes": 464420864,
+    "finished": "2026-12-29T12:27:01.844+00:00",
+    "peak_memory_bytes": 463290368,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -727,29 +730,29 @@
      },
      {
       "step": 20,
-      "loss": 3.48717,
-      "seconds": 0.19,
+      "loss": 3.4771,
+      "seconds": 0.21,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.23,
+    "seconds": 0.22,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.286+00:00",
-    "peak_memory_bytes": 465649664,
+    "finished": "2026-12-29T12:27:02.078+00:00",
+    "peak_memory_bytes": 465043456,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -765,29 +768,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46315,
-      "seconds": 0.19,
+      "loss": 3.46381,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.2,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.500+00:00",
-    "peak_memory_bytes": 467533824,
+    "finished": "2026-12-29T12:27:02.296+00:00",
+    "peak_memory_bytes": 467730432,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -803,29 +806,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46979,
-      "seconds": 0.19,
+      "loss": 3.47315,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.2,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.712+00:00",
-    "peak_memory_bytes": 468418560,
+    "finished": "2026-12-29T12:27:02.513+00:00",
+    "peak_memory_bytes": 467746816,
     "weights_bytes": 437327
    }
   },
@@ -833,18 +836,19 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 5.91,
+    "load_1m": 4.15,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 5.83,
+    "load_1m": 4.14,
     "cores": 12
    }
   },
-  "started": "2026-12-29T05:25:21.618+00:00",
-  "ended": "2026-12-29T05:25:23.974+00:00",
+  "started": "2026-12-29T12:27:00.441+00:00",
+  "ended": "2026-12-29T12:27:02.756+00:00",
   "progress": null,
+  "lines_from": "now",
   "dev": {
    "arms": {
     "rule": {
@@ -1476,13 +1480,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeee",
+      "free-known-0": "eeeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1499,13 +1503,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "ee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "ee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1522,13 +1526,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1545,13 +1549,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1568,13 +1572,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1591,13 +1595,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1614,13 +1618,13 @@
       "counted-new": "long",
       "counted-known": "long",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eeeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eeeeee",
+      "free-new-0": "eeeeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1637,13 +1641,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": null,
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1660,13 +1664,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "e",
+      "free-new-0": "eeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1683,13 +1687,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "eeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1706,13 +1710,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "ee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "ee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1729,13 +1733,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "ee",
+      "free-new-0": "eeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -1773,8 +1777,8 @@
  },
  "run_scored": {
   "v": 1,
-  "id": "nr-20261229-052521617-cdb186",
-  "created": "2026-12-29T05:25:21.618+00:00",
+  "id": "nr-20261229-122700441-3dc481",
+  "created": "2026-12-29T12:27:00.441+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -1807,12 +1811,12 @@
   "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
   "lines": {
    "new": {
-    "n": 7512,
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "n": 7502,
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
    },
    "known": {
-    "n": 8358,
-    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+    "n": 7534,
+    "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c"
    }
   },
   "state": "complete",
@@ -1831,29 +1835,29 @@
      },
      {
       "step": 20,
-      "loss": 3.48309,
+      "loss": 3.48406,
       "seconds": 0.24,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.25,
+    "seconds": 0.26,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.91,
+     "load_1m": 4.15,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.91,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:22.625+00:00",
-    "peak_memory_bytes": 462651392,
+    "finished": "2026-12-29T12:27:01.408+00:00",
+    "peak_memory_bytes": 457195520,
     "weights_bytes": 437327
    },
    "new-1": {
@@ -1869,29 +1873,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46378,
-      "seconds": 0.18,
+      "loss": 3.46879,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.19,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.91,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:22.829+00:00",
-    "peak_memory_bytes": 464125952,
+    "finished": "2026-12-29T12:27:01.625+00:00",
+    "peak_memory_bytes": 459882496,
     "weights_bytes": 437327
    },
    "new-2": {
@@ -1907,7 +1911,7 @@
      },
      {
       "step": 20,
-      "loss": 3.46434,
+      "loss": 3.47004,
       "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
@@ -1921,15 +1925,15 @@
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.045+00:00",
-    "peak_memory_bytes": 464420864,
+    "finished": "2026-12-29T12:27:01.844+00:00",
+    "peak_memory_bytes": 463290368,
     "weights_bytes": 437327
    },
    "known-0": {
@@ -1945,29 +1949,29 @@
      },
      {
       "step": 20,
-      "loss": 3.48717,
-      "seconds": 0.19,
+      "loss": 3.4771,
+      "seconds": 0.21,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.23,
+    "seconds": 0.22,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.286+00:00",
-    "peak_memory_bytes": 465649664,
+    "finished": "2026-12-29T12:27:02.078+00:00",
+    "peak_memory_bytes": 465043456,
     "weights_bytes": 437327
    },
    "known-1": {
@@ -1983,29 +1987,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46315,
-      "seconds": 0.19,
+      "loss": 3.46381,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.2,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.500+00:00",
-    "peak_memory_bytes": 467533824,
+    "finished": "2026-12-29T12:27:02.296+00:00",
+    "peak_memory_bytes": 467730432,
     "weights_bytes": 437327
    },
    "known-2": {
@@ -2021,29 +2025,29 @@
      },
      {
       "step": 20,
-      "loss": 3.46979,
-      "seconds": 0.19,
+      "loss": 3.47315,
+      "seconds": 0.2,
       "dev_held": 0,
       "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 0.2,
+    "seconds": 0.21,
     "steps_done": 20,
     "ended": "complete",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:23.712+00:00",
-    "peak_memory_bytes": 468418560,
+    "finished": "2026-12-29T12:27:02.513+00:00",
+    "peak_memory_bytes": 467746816,
     "weights_bytes": 437327
    }
   },
@@ -2051,18 +2055,19 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 5.91,
+    "load_1m": 4.15,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 5.83,
+    "load_1m": 4.14,
     "cores": 12
    }
   },
-  "started": "2026-12-29T05:25:21.618+00:00",
-  "ended": "2026-12-29T05:25:23.974+00:00",
+  "started": "2026-12-29T12:27:00.441+00:00",
+  "ended": "2026-12-29T12:27:02.756+00:00",
   "progress": {},
+  "lines_from": "now",
   "dev": {
    "arms": {
     "rule": {
@@ -2694,13 +2699,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeee",
+      "free-known-0": "eeeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2717,13 +2722,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "ee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "ee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2740,13 +2745,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2763,13 +2768,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2786,13 +2791,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2809,13 +2814,13 @@
       "counted-new": "along",
       "counted-known": "along",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2832,13 +2837,13 @@
       "counted-new": "long",
       "counted-known": "long",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eeeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eeeeee",
+      "free-new-0": "eeeeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2855,13 +2860,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeee",
+      "free-known-0": null,
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2878,13 +2883,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "e",
+      "free-new-0": "eeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2901,13 +2906,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "eeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "eeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2924,13 +2929,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeee",
+      "free-known-0": "ee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": null,
+      "free-new-0": "ee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -2947,13 +2952,13 @@
       "counted-new": "always",
       "counted-known": "always",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "ee",
+      "free-new-0": "eeeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -4432,10 +4437,10 @@
      },
      "over_words": null,
      "clean_rare": {
-      "k": 0,
+      "k": 1,
       "n": 1,
       "unit": "cases",
-      "rate": 0.0,
+      "rate": 1.0,
       "low": null,
       "high": null,
       "shown": false,
@@ -4890,13 +4895,13 @@
       "counted-new": null,
       "counted-known": null,
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "free-known-0": "eeeeeeeee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -4915,13 +4920,13 @@
       "counted-new": "battery",
       "counted-known": "battery",
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "eee",
+      "free-new-0": "eeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -4940,13 +4945,13 @@
       "counted-new": null,
       "counted-known": null,
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "e",
+      "free-new-0": "eeeeeeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -4965,7 +4970,7 @@
       "counted-new": null,
       "counted-known": null,
       "held-known-0": null,
-      "free-known-0": "eeeeee",
+      "free-known-0": null,
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
@@ -4990,13 +4995,13 @@
       "counted-new": null,
       "counted-known": null,
       "held-known-0": null,
-      "free-known-0": "eeeeeeeeeee",
+      "free-known-0": "eee",
       "held-known-1": null,
       "free-known-1": null,
       "held-known-2": null,
       "free-known-2": null,
       "held-new-0": null,
-      "free-new-0": "e",
+      "free-new-0": "eeeee",
       "held-new-1": null,
       "free-new-1": null,
       "held-new-2": null,
@@ -5020,46 +5025,46 @@
    "timing": {
     "threads": 6,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "cases": 12,
     "warm_up": 5,
     "arms": {
      "rule": {
-      "median_ms": 1.1192499659955502,
-      "min_ms": 0.5065002478659153,
-      "max_ms": 1.1609168723225594,
+      "median_ms": 1.1478327214717865,
+      "min_ms": 0.5342499352991581,
+      "max_ms": 1.3083750382065773,
       "n": 12
      },
      "counted": {
-      "median_ms": 1.1231040116399527,
-      "min_ms": 0.5427910946309566,
-      "max_ms": 1.2317080982029438,
+      "median_ms": 1.1402086820453405,
+      "min_ms": 0.5155405960977077,
+      "max_ms": 1.2315837666392326,
       "n": 12
      },
      "held": {
-      "median_ms": 3.1372085213661194,
-      "min_ms": 2.990082837641239,
-      "max_ms": 3.628415986895561,
+      "median_ms": 3.0472290236502886,
+      "min_ms": 2.9037497006356716,
+      "max_ms": 3.2786247320473194,
       "n": 12
      },
      "free": {
-      "median_ms": 0.6473539397120476,
-      "min_ms": 0.5831667222082615,
-      "max_ms": 3.7242090329527855,
+      "median_ms": 4.0145209059119225,
+      "min_ms": 1.3152086175978184,
+      "max_ms": 5.8755408972501755,
       "n": 12
      }
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     }
    }
   },
   "test_reads": [
    {
-    "at": "2026-12-29T05:25:23.995+00:00",
+    "at": "2026-12-29T12:27:02.800+00:00",
     "frozen_sha256": "0bf9de4460195eb5ed5018ac9459a93d45f9df2838fa357adbe6347ed2636f0f",
     "cases": 13
    }
@@ -5081,13 +5086,13 @@
    "counted-new": "battery",
    "counted-known": "battery",
    "held-known-0": null,
-   "free-known-0": "eeeeeeeeeee",
+   "free-known-0": "eee",
    "held-known-1": null,
    "free-known-1": null,
    "held-known-2": null,
    "free-known-2": null,
    "held-new-0": null,
-   "free-new-0": "eee",
+   "free-new-0": "eeeeeeeee",
    "held-new-1": null,
    "free-new-1": null,
    "held-new-2": null,
@@ -5097,93 +5102,93 @@
    "held-new-0": [
     [
      "",
-     -2.608642339706421
+     -2.6178882122039795
     ],
     [
      "eat",
-     -11.082435369491577
+     -11.03629183769226
     ],
     [
      "eaten",
-     -16.865145921707153
+     -16.69378113746643
     ]
    ],
    "held-new-1": [
     [
      "",
-     -2.443357229232788
+     -2.3773193359375
     ],
     [
      "eat",
-     -10.718172311782837
+     -10.945603132247925
     ],
     [
      "eaten",
-     -16.34144163131714
+     -16.682337284088135
     ]
    ],
    "held-new-2": [
     [
      "",
-     -2.4411816596984863
+     -2.4168503284454346
     ],
     [
      "eat",
-     -10.985775470733643
+     -11.063720941543579
     ],
     [
      "eaten",
-     -16.858867406845093
+     -16.99591064453125
     ]
    ],
    "held-known-0": [
     [
      "",
-     -2.6735358238220215
+     -2.6373534202575684
     ],
     [
-     "real",
-     -14.48164701461792
+     "eat",
+     -11.025252342224121
     ],
     [
-     "reaches",
-     -23.685810565948486
+     "eaten",
+     -16.742843627929688
     ]
    ],
    "held-known-1": [
     [
      "",
-     -2.4716949462890625
+     -2.4566650390625
     ],
     [
      "eat",
-     -10.720451354980469
+     -10.803085803985596
     ],
     [
      "eaten",
-     -16.461021661758423
+     -16.457641124725342
     ]
    ],
    "held-known-2": [
     [
      "",
-     -2.3765156269073486
+     -2.4407401084899902
     ],
     [
-     "eat",
-     -11.010783433914185
+     "steps",
+     -17.63135266304016
     ],
     [
-     "eaten",
-     -16.901126623153687
+     "sealed",
+     -20.50372076034546
     ]
    ]
   }
  },
  "run_training": {
   "v": 1,
-  "id": "nr-20261229-052524573-0a70b8",
-  "created": "2026-12-29T05:25:24.573+00:00",
+  "id": "nr-20261229-122703389-d1e2c5",
+  "created": "2026-12-29T12:27:03.389+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5213,8 +5218,8 @@
   "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
   "lines": {
    "new": {
-    "n": 7512,
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "n": 7502,
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
    }
   },
   "state": "training",
@@ -5224,13 +5229,13 @@
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 5.83,
+    "load_1m": 4.14,
     "cores": 12
    },
    "others": [],
    "load_end": null
   },
-  "started": "2026-12-29T05:25:24.574+00:00",
+  "started": "2026-12-29T12:27:03.389+00:00",
   "ended": null,
   "progress": {
    "state": "training",
@@ -5251,14 +5256,15 @@
     },
     {
      "step": 250,
-     "loss": 1.18886,
-     "seconds": 1.92,
-     "dev_held": 5,
-     "dev_free": 1,
+     "loss": 1.17837,
+     "seconds": 1.85,
+     "dev_held": 4,
+     "dev_free": 0,
      "dev_n": 12
     }
    ]
   },
+  "lines_from": "now",
   "dev": null,
   "test": null,
   "test_reads": []
@@ -5272,8 +5278,8 @@
  },
  "run_stopped": {
   "v": 1,
-  "id": "nr-20261229-052524573-0a70b8",
-  "created": "2026-12-29T05:25:24.573+00:00",
+  "id": "nr-20261229-122703389-d1e2c5",
+  "created": "2026-12-29T12:27:03.389+00:00",
   "candidate": "tiny-2000",
   "steps_changed": true,
   "settings": {
@@ -5303,8 +5309,8 @@
   "split_sha256": "d3fbbca747c5893564199e03306b07a37dff3188cc5fbf8a6be0847d18c0d936",
   "lines": {
    "new": {
-    "n": 7512,
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "n": 7502,
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728"
    }
   },
   "state": "stopped",
@@ -5324,54 +5330,55 @@
      },
      {
       "step": 250,
-      "loss": 1.18886,
-      "seconds": 1.92,
-      "dev_held": 5,
-      "dev_free": 1,
+      "loss": 1.17837,
+      "seconds": 1.85,
+      "dev_held": 4,
+      "dev_free": 0,
       "dev_n": 12
      }
     ],
-    "seconds": 2.01,
-    "steps_done": 259,
+    "seconds": 1.93,
+    "steps_done": 257,
     "ended": "stopped",
     "threads": 6,
     "parameters": 107008,
     "weight_bytes": 428032,
     "load_before": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_after": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
-    "finished": "2026-12-29T05:25:26.598+00:00",
-    "peak_memory_bytes": 482263040
+    "finished": "2026-12-29T12:27:05.330+00:00",
+    "peak_memory_bytes": 471498752
    }
   },
   "conditions": {
    "threads": 6,
    "load_start": {
-    "load_1m": 5.83,
+    "load_1m": 4.14,
     "cores": 12
    },
    "others": [],
    "load_end": {
-    "load_1m": 5.83,
+    "load_1m": 4.14,
     "cores": 12
    }
   },
-  "started": "2026-12-29T05:25:24.574+00:00",
-  "ended": "2026-12-29T05:25:26.599+00:00",
+  "started": "2026-12-29T12:27:03.389+00:00",
+  "ended": "2026-12-29T12:27:05.330+00:00",
   "progress": null,
+  "lines_from": "now",
   "dev": null,
   "test": null,
   "test_reads": []
  },
  "runs": [
   {
-   "id": "nr-20261229-052524573-0a70b8",
-   "created": "2026-12-29T05:25:24.573+00:00",
+   "id": "nr-20261229-122703389-d1e2c5",
+   "created": "2026-12-29T12:27:03.389+00:00",
    "candidate": "tiny-2000",
    "state": "stopped",
    "seeds": [
@@ -5382,11 +5389,12 @@
    ],
    "error": null,
    "trained": [],
-   "test_reads": 0
+   "test_reads": 0,
+   "lines_from": "now"
   },
   {
-   "id": "nr-20261229-052521617-cdb186",
-   "created": "2026-12-29T05:25:21.618+00:00",
+   "id": "nr-20261229-122700441-3dc481",
+   "created": "2026-12-29T12:27:00.441+00:00",
    "candidate": "tiny-2000",
    "state": "complete",
    "seeds": [
@@ -5407,7 +5415,8 @@
     "new-1",
     "new-2"
    ],
-   "test_reads": 1
+   "test_reads": 1,
+   "lines_from": "now"
   }
  ],
  "overview": {
@@ -5433,7 +5442,7 @@
    {
     "kind": "drop",
     "name": "One letter dropped",
-    "lines": 770,
+    "lines": 768,
     "dropped": 91
    },
    {
@@ -5451,13 +5460,13 @@
    {
     "kind": "near_key",
     "name": "A key beside it",
-    "lines": 857,
+    "lines": 854,
     "dropped": 4
    },
    {
     "kind": "first_key",
     "name": "Wrong first key",
-    "lines": 856,
+    "lines": 853,
     "dropped": 5
    },
    {
@@ -5475,42 +5484,46 @@
   ],
   "lines": {
    "new": {
-    "lines": 7512,
+    "lines": 7502,
     "kinds": {
      "identity": 861,
-     "drop": 770,
+     "drop": 768,
      "double": 860,
      "swap": 861,
-     "near_key": 857,
-     "first_key": 856,
+     "near_key": 854,
+     "first_key": 853,
      "any_letter": 849,
      "two": 828,
-     "nothing": 770
+     "nothing": 768
     },
-    "sha256": "ee12ca36d35953162b0cdcef0fc67da1c18a9c8b1e4759295ea08734f4d66739"
+    "sha256": "25bb0f5f9ef7c0e1b302a72d8ed51df1281f5182780c5a24135d5a6ccfe35728",
+    "withheld": {
+     "lines": 8,
+     "words": 6
+    }
    },
    "known": {
-    "lines": 8358,
+    "lines": 7534,
     "kinds": {
      "identity": 1056,
-     "drop": 780,
-     "double": 993,
-     "swap": 957,
-     "near_key": 971,
-     "first_key": 933,
-     "any_letter": 945,
-     "two": 943,
-     "nothing": 780
+     "drop": 633,
+     "double": 930,
+     "swap": 857,
+     "near_key": 881,
+     "first_key": 819,
+     "any_letter": 853,
+     "two": 872,
+     "nothing": 633
     },
     "removals": [
      {
       "reason": "one edit from a protected slip",
-      "count": 639,
+      "count": 1241,
       "pairs": []
      },
      {
       "reason": "equal to a protected slip",
-      "count": 49,
+      "count": 122,
       "pairs": []
      }
     ],
@@ -5519,14 +5532,13 @@
       "kept": "aago",
       "protected": "alog",
       "edits": 2
-     },
-     {
-      "kept": "abg",
-      "protected": "alog",
-      "edits": 2
      }
     ],
-    "sha256": "385a726f6fadcc42ee91a930280658f42ca5b9739cedf8f777595f58e4b4e624"
+    "sha256": "42e67874f3c40603f6bc0dd15d9e4c25d14ae5b91676075b171ab43b4fe7b25c",
+    "withheld": {
+     "lines": 2,
+     "words": 2
+    }
    }
   },
   "first_rows": [
@@ -5720,7 +5732,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T05:25:26.729+00:00",
+   "at": "2026-12-29T12:27:05.467+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5769,7 +5781,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T05:25:26.729+00:00",
+   "at": "2026-12-29T12:27:05.467+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5806,7 +5818,7 @@
    "model": "qwen3:0.6b",
    "state": "running",
    "error": null,
-   "started": "2026-12-29T05:25:26.732+00:00",
+   "started": "2026-12-29T12:27:05.469+00:00",
    "ended": null,
    "of": 12,
    "warm_up": [
@@ -5815,7 +5827,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 58.5,
+     "wall_ms": 61.2,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5825,7 +5837,7 @@
      "said_text": "{\"word\": \"zebra\"}",
      "offer": "zebra",
      "readable": true,
-     "wall_ms": 57.1,
+     "wall_ms": 55.7,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5835,7 +5847,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 57.0,
+     "wall_ms": 63.7,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5845,7 +5857,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 59.3,
+     "wall_ms": 57.9,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5855,7 +5867,7 @@
      "said_text": "{\"word\": \"long\"}",
      "offer": "long",
      "readable": true,
-     "wall_ms": 55.8,
+     "wall_ms": 58.6,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5880,7 +5892,7 @@
     "ollama_version": "0.40.16",
     "address": "http://127.0.0.1:11434",
     "load_start": {
-     "load_1m": 5.83,
+     "load_1m": 4.14,
      "cores": 12
     },
     "load_end": null
@@ -5896,7 +5908,7 @@
      "said_text": "{\"word\": \"along\"}",
      "offer": "along",
      "readable": true,
-     "wall_ms": 53.5,
+     "wall_ms": 52.8,
      "ollama_ms": 90.0,
      "load_ms": 1.0,
      "eval_count": 6
@@ -5919,7 +5931,7 @@
   "local_only_attested": true,
   "address": "http://127.0.0.1:11434",
   "listed": {
-   "at": "2026-12-29T05:25:26.729+00:00",
+   "at": "2026-12-29T12:27:05.467+00:00",
    "address": "http://127.0.0.1:11434",
    "version": "0.40.16",
    "local_only_attested": true,
@@ -5958,8 +5970,8 @@
     "model": "qwen3:0.6b",
     "state": "complete",
     "error": null,
-    "started": "2026-12-29T05:25:26.732+00:00",
-    "ended": "2026-12-29T05:25:27.159+00:00",
+    "started": "2026-12-29T12:27:05.469+00:00",
+    "ended": "2026-12-29T12:27:05.930+00:00",
     "of": 12,
     "warm_up": [
      {
@@ -5967,7 +5979,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 58.5,
+      "wall_ms": 61.2,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -5977,7 +5989,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 57.1,
+      "wall_ms": 55.7,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -5987,7 +5999,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 57.0,
+      "wall_ms": 63.7,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -5997,7 +6009,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 59.3,
+      "wall_ms": 57.9,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6007,7 +6019,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 55.8,
+      "wall_ms": 58.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6032,11 +6044,11 @@
      "ollama_version": "0.40.16",
      "address": "http://127.0.0.1:11434",
      "load_start": {
-      "load_1m": 5.83,
+      "load_1m": 4.14,
       "cores": 12
      },
      "load_end": {
-      "load_1m": 5.83,
+      "load_1m": 4.14,
       "cores": 12
      }
     },
@@ -6117,9 +6129,9 @@
       }
      },
      "wall_ms": {
-      "median": 1.3,
-      "min": 0.7,
-      "max": 60.3,
+      "median": 4.05,
+      "min": 1.3,
+      "max": 63.9,
       "n": 12
      },
      "ollama_ms": {
@@ -6142,7 +6154,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 53.5,
+      "wall_ms": 52.8,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6156,7 +6168,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 60.3,
+      "wall_ms": 63.9,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6170,7 +6182,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 1.4,
+      "wall_ms": 4.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6184,7 +6196,7 @@
       "said_text": "{\"word\": \"along\"}",
       "offer": "along",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 4.1,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6198,7 +6210,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 4.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6212,7 +6224,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 4.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6226,7 +6238,7 @@
       "said_text": "{\"word\": \"long\"}",
       "offer": "long",
       "readable": true,
-      "wall_ms": 0.7,
+      "wall_ms": 2.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6240,7 +6252,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 4.0,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6254,7 +6266,7 @@
       "said_text": "{\"word\": \"zebra\"}",
       "offer": "zebra",
       "readable": true,
-      "wall_ms": 1.0,
+      "wall_ms": 1.3,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6268,7 +6280,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.2,
+      "wall_ms": 1.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6282,7 +6294,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 1.6,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6
@@ -6296,7 +6308,7 @@
       "said_text": "{\"word\": \"always\"}",
       "offer": "always",
       "readable": true,
-      "wall_ms": 1.3,
+      "wall_ms": 1.5,
       "ollama_ms": 90.0,
       "load_ms": 1.0,
       "eval_count": 6

@@ -12,7 +12,7 @@ import { formatCount } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { Empty } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { type CurvePoint, going, narrowKey, type Overview, type RunListed, type RunRecord, startRun, stopRun } from "./narrowApi";
+import { type CurvePoint, going, type LinesFrom, narrowKey, type Overview, type RunListed, type RunRecord, startRun, stopRun } from "./narrowApi";
 import { loadWords, RecordError, Refusal, seconds, Status, useFocusOn, when } from "./parts";
 import { RECORDED } from "./Recorded";
 
@@ -96,6 +96,13 @@ function TimeWords({ candidate, seeds: count, splits, recordedSteps, steps }: { 
   </div>;
 }
 
+/** Which training lines a run was trained on, said only when they are not today's (lab-jr5). */
+export function linesFromWords(from: LinesFrom | undefined): string | null {
+  if (from === "before") return "Trained on the lines of 28 December 2026, before every word of a query the test scores was left out of them; its counts are its own, from those lines.";
+  if (from === "other") return "Trained on lines this lab no longer makes; its counted corrector is made from today’s lines.";
+  return null;
+}
+
 const readWords = (reads: number) => reads === 0 ? "test not read" : reads === 1 ? "test read once" : reads === 2 ? "test read twice" : `test read ${formatCount(reads)} times`;
 
 function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null }) {
@@ -105,7 +112,7 @@ function RunLinks({ runs, current }: { runs: RunListed[]; current: string | null
     <h3>Runs kept here</h3>
     <ul className="nm-list">{runs.map(entry => <li key={entry.id} className="nm-item">
       <Link to={to(entry.id)} aria-current={entry.id === current ? "true" : undefined}>{entry.id}</Link>
-      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${entry.trained?.length ?? 0} models trained, ${readWords(entry.test_reads ?? 0)}`}</span>
+      <span className="nm-caption">{entry.damaged ? "damaged: it cannot be read" : `${entry.candidate}, ${STATE_WORDS[entry.state ?? ""] ?? entry.state}, ${entry.trained?.length ?? 0} models trained, ${readWords(entry.test_reads ?? 0)}${entry.lines_from === "before" ? ", earlier lines" : ""}`}</span>
     </li>)}</ul>
     <p className="nm-caption">Delete a run in <Link to="/storage">Storage</Link>; resetting the lab’s data clears them all.</p>
   </div>;
@@ -126,6 +133,7 @@ function RunProgress({ run, focusRef, error, pending, onStop }: { run: RunRecord
       {live && progress?.steps ? <progress max={progress.steps} value={progress.step ?? 0} aria-label="Updates done for this seed" /> : null}
     </Status>
     <p className="nm-caption">Started {when(run.created)}; {run.conditions.threads} threads, {loadWords(run.conditions.load_start)} at the start{run.conditions.others.length ? `; ${run.conditions.others.join("; ")}` : ""}.</p>
+    {linesFromWords(run.lines_from) && <p className="nm-caption">{linesFromWords(run.lines_from)}</p>}
     {run.state === "stopping" && <p className="nm-caption">Stopping between updates.</p>}
     {run.state === "left_running" && <p className="nm-caption">The lab stopped while this run trained. Finished seeds are kept.</p>}
     {Object.keys(run.stopped).length > 0 && <p className="nm-caption">Stopped before the end, kept as stopped and not scored: {Object.keys(run.stopped).join(", ")}.</p>}
