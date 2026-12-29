@@ -2,54 +2,42 @@
  * Every caller sends to one gateway, which logs, limits, looks in its cache and routes to
  * the models with time limits and a fallback: drawn from what the lab's gateway code does
  * (`server/modellab/agents/gateway/core.py` Gateway.handle, stages in order). A drawing
- * with a text alternative and the same stages as a table. Nothing in it is measured.
+ * in boxes of page text and the same stages as a table. Nothing in it is measured.
  */
 import { TableScroll } from "../../components/TableScroll";
 
 const CALLERS = ["The help page", "The support tool", "The nightly script"];
 const STAGES = ["1. Check and log", "2. Rate limit", "3. Cache", "4. Route, time limits", "5. Fallback"];
 const MODELS: [string, string][] = [["First model", "tried first"], ["Fallback model", "tried if the first fails"]];
-const BOX_W = 150, BOX_H = 40, LEFT = 8, GATE_X = 210, GATE_W = 190, RIGHT_X = 460;
 
 export function GatewayDiagram() {
-  const width = RIGHT_X + BOX_W + 8;
-  const height = 280;
-  const gateTop = 24, gateHeight = 232;
   return <figure className="ag-figure">
     <figcaption><strong>Every model call through one place</strong> (a drawing of what the lab’s gateway code does, not measured data)</figcaption>
-    {/* Wider than a phone: it scrolls in its own frame, which the keyboard reaches (and arrow keys scroll) while it overflows. */}
-    <TableScroll label="The gateway drawing">
-      <svg className="ag-gw-diagram" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
-        aria-label={"Three callers, the help page, the support tool and the nightly script, each send their requests to one gateway instead of "
-          + "to the models. Inside the gateway, in order: the request is checked and given a line in the log; the caller's bucket must hold a "
-          + "permit; the cache is looked in, and a hit is answered from the kept reply without asking a model; a miss goes to the first model "
-          + "with a time limit; if that attempt fails in a way another model could help with, the fallback model is tried in the time left."}>
-        <g aria-hidden="true">
-          {CALLERS.map((name, i) => {
-            const y = gateTop + 20 + i * 72;
-            return <g key={name}>
-              <rect className="ag-node__box" x={LEFT} y={y} width={BOX_W} height={BOX_H} rx={4} />
-              <text className="ag-node__label" x={LEFT + 10} y={y + 25}>{name}</text>
-              <line className="ag-diagram__edge ag-diagram__edge--taken" x1={LEFT + BOX_W} y1={y + BOX_H / 2} x2={GATE_X} y2={y + BOX_H / 2} />
-            </g>;
-          })}
-          <rect className="ag-node__box ag-gw-diagram__gate" x={GATE_X} y={gateTop} width={GATE_W} height={gateHeight} rx={6} />
-          <text className="ag-node__state" x={GATE_X + 10} y={gateTop - 8}>The gateway</text>
-          {STAGES.map((stage, i) => <text key={stage} className="ag-node__label" x={GATE_X + 12} y={gateTop + 34 + i * 44}>{stage}</text>)}
-          <text className="ag-diagram__note" x={GATE_X + 12} y={gateTop + 34 + 2 * 44 + 16}>a hit goes straight back</text>
-          {MODELS.map(([name, note], i) => {
-            const y = gateTop + 60 + i * 96;
-            return <g key={name}>
-              <line className="ag-diagram__edge ag-diagram__edge--taken" x1={GATE_X + GATE_W} y1={y + BOX_H / 2} x2={RIGHT_X} y2={y + BOX_H / 2} />
-              <rect className="ag-node__box" x={RIGHT_X} y={y} width={BOX_W} height={BOX_H + 12} rx={4} />
-              <text className="ag-node__label" x={RIGHT_X + 10} y={y + 22}>{name}</text>
-              <text className="ag-diagram__note" x={RIGHT_X + 10} y={y + 40}>{note}</text>
-            </g>;
-          })}
-          <text className="ag-diagram__note" x={RIGHT_X} y={gateTop + 236}>both in Ollama on this computer</text>
-        </g>
-      </svg>
-    </TableScroll>
+    {/* Boxes of page text (.ag-chain, drawn as the actor's loop is): the callers, the gateway and the models side by side where
+        there is room, stacked otherwise, so the words wrap inside the boxes at any text size (lab-3w0). */}
+    <div className="ag-chain ag-gw-chain">
+      <ol className="ag-chain__stages" aria-label="Every model call through one place: the callers, the gateway’s stages in order, and the models">
+        <li className="ag-chain__group">
+          <ul className="ag-chain__boxes" aria-label="The callers">
+            {CALLERS.map(name => <li key={name} className="ag-chain__box"><strong className="ag-chain__title">{name}</strong></li>)}
+          </ul>
+        </li>
+        <li className="ag-chain__stage ag-chain__stage--gate">
+          <strong className="ag-chain__title" id="ag-gw-gate">The gateway</strong>
+          <ol className="ag-chain__steps" aria-labelledby="ag-gw-gate">
+            {STAGES.map(stage => <li key={stage} className="ag-chain__text">{stage}
+              {stage === "3. Cache" && <><br /><span className="ag-note">a hit goes straight back</span></>}</li>)}
+          </ol>
+        </li>
+        <li className="ag-chain__group">
+          <ul className="ag-chain__boxes" aria-label="The models">
+            {MODELS.map(([name, note]) => <li key={name} className="ag-chain__box">
+              <strong className="ag-chain__title">{name}</strong><span className="ag-chain__text">{note}</span></li>)}
+          </ul>
+          <p className="ag-chain__back">both in Ollama on this computer</p>
+        </li>
+      </ol>
+    </div>
     <TableScroll label="The gateway's stages, step by step">
       <table className="data-table teaching-table ag-table">
         <caption>The same drawing as a table</caption>

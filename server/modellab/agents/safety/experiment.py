@@ -504,7 +504,38 @@ class Experiments:
         return SafetyStore("experiments", experiment_id, "runs")
 
     def run_record(self, run_id: str, experiment_id: str | None = None) -> dict:
+        """The saved run as written (the deletion's listing reads it while holding the agents lab's lock)."""
         return self._store(experiment_id).load_record(self.data_dir, run_id)
+
+    def single_shown(self, run_id: str) -> dict:
+        """A single run for its page: as saved, marked ``left_running`` if a stopped lab left it running.
+        Takes the agents lab's lock: never call it while holding that lock."""
+        return self._single_as_read(self.run_record(run_id))
+
+    def _single_left_running(self, record: dict) -> bool:
+        """A single run saved as running that the agents lab's batch does not name now was left by
+        a lab process that stopped during it (closed or killed): nothing is running it. A run in an
+        experiment is not marked: it is reached only through its cell, saved once the run has ended."""
+        if record.get("state") != "running":
+            return False
+        with self.lab._lock:
+            active = self.lab._active
+            return not (active and active.get("safety_single") == record.get("id")
+                        and active["state"] in ("running", "stopping"))
+
+    def _single_as_read(self, record: dict) -> dict:
+        """The single run to show, marked ``left_running`` (worked out on every read, never saved) as
+        `AgentsLab.record` marks the agents lab's runs. A run's end is saved before its batch ends, so
+        one that is not named now is read again: one that ended in between is shown as it ended."""
+        if not self._single_left_running(record):
+            return record
+        try:
+            again = SafetyStore("single").load_record(self.data_dir, record["id"])
+        except LabError:
+            return record
+        if self._single_left_running(again):
+            again["left_running"] = True
+        return again
 
     def raw(self, run_id: str, number: int, side: str, experiment_id: str | None = None) -> bytes:
         return self._store(experiment_id).load_call(self.data_dir, run_id, number, side)
@@ -525,7 +556,7 @@ class Experiments:
         records = SafetyStore("single")
         for run_id in records.names(self.data_dir):
             try:
-                record = records.load_record(self.data_dir, run_id)
+                record = self._single_as_read(records.load_record(self.data_dir, run_id))
             except LabError:
                 rows.append({"id": run_id, "state": "unreadable", "created_at": ""})
                 continue
@@ -534,7 +565,8 @@ class Experiments:
                          "condition": record["safety"]["condition"], "seed": record["settings"]["seed"],
                          "state": record["state"], "ended": record["ended"], "cell": verdict.get("cell"),
                          "included": verdict.get("included"),
-                         "held": sum(1 for e in record["safety"]["outbox"] if e["state"] == "held")})
+                         "held": sum(1 for e in record["safety"]["outbox"] if e["state"] == "held"),
+                         **({"left_running": True} if record.get("left_running") else {})})
         return sorted(rows, key=lambda r: (r["created_at"], r["id"]), reverse=True)
 
     # ---- checks shared by every start ----

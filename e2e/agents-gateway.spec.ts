@@ -113,7 +113,7 @@ test("opens with no chat sent, saves a route by keyboard on the real server, and
   const state = await guard(page, baseURL!);
   await page.goto("/agents/gateway");
   await expect(page.getByRole("heading", { name: "2. What a gateway is for" })).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Three callers, the help page, the support tool and the nightly script/ })).toBeAttached();
+  await expect(page.getByRole("list", { name: /^Every model call through one place: the callers/ })).toBeAttached();
   await expect(page.getByRole("heading", { name: "8. The request log" })).toBeVisible();
   await expect(page.getByText("Nothing sent from this tab yet")).toBeVisible();
   await expect(page.getByText("No requests yet: send one").or(page.getByRole("table", { name: /^The request log, newest first/ }))).toBeVisible();

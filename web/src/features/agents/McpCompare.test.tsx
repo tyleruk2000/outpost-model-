@@ -93,6 +93,17 @@ it("draws an interval for five runs at five different seeds, and none when a see
   expect(within(table).getByRole("link", { name: "95% interval" })).toHaveAttribute("href", "/evaluation/noise");
 });
 
+it("names a run the lab left running apart from one that is running now, in the tab's words (lab-ft7)", async () => {
+  const left = { ...compare.rows[1]!, all_passed: false, left_out: { running: 1, left_running: 2, stopped: 1, failed: 0 }, left_out_total: 4 } as CompareRow;
+  const older = { ...left, method: "code_mode", left_out: { running: 0, stopped: 1, failed: 0 }, left_out_total: 1 } as unknown as CompareRow;
+  fakeFetch({ "/api/agents/mcp/compare": { body: { ...compare, rows: [left, older] } } });
+  draw();
+  const table = await screen.findByRole("table", { name: /^One call answers it/ });
+  expect(cell(table, "Tool calls", "Left out")).toBe("1 running, 2 left running when the lab stopped, 1 stopped");
+  // A reply saved before the count was added has no left_running: nothing is invented for it.
+  expect(cell(table, "Code mode", "Left out")).toBe("1 stopped");
+});
+
 it("says when a repeat failed its check, and opens a row's run by keyboard", async () => {
   const onShow = vi.fn();
   fakeFetch({ "/api/agents/mcp/compare": { body: compare } });

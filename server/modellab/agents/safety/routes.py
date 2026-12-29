@@ -119,7 +119,7 @@ def start_single(body: SingleRequest, request: Request):
 
 @router.get("/runs/{run_id}")
 def single_record(run_id: RunId, request: Request):
-    return _safety(request).run_record(run_id)
+    return _safety(request).single_shown(run_id)
 
 
 @router.get("/runs/{run_id}/calls/{number}/{side}")

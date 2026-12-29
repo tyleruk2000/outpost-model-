@@ -12,6 +12,7 @@ import { formatCount } from "../../components/format";
 import { shortId } from "../../components/recordNames";
 import type { Compare, CompareRow, Figure, McpOverview } from "./mcpApi";
 import { useMcpCompare } from "./mcpApi";
+import { LEFT_RUNNING } from "./shared";
 
 const round1 = (value: number) => (Math.round(value * 10) / 10).toLocaleString("en-GB");
 
@@ -40,7 +41,9 @@ export function comparable(rows: CompareRow[]): CompareRow[][] {
 }
 
 function leftOut(row: CompareRow): string {
-  const parts = [["running", row.left_out.running], ["stopped", row.left_out.stopped], ["failed", row.left_out.failed]]
+  // A run a stopped lab left running is named as the run lists name it, not counted as running.
+  const parts = [["running", row.left_out.running], [LEFT_RUNNING.end.toLowerCase(), row.left_out.left_running ?? 0],
+    ["stopped", row.left_out.stopped], ["failed", row.left_out.failed]]
     .filter(([, n]) => (n as number) > 0).map(([what, n]) => `${n} ${what}`);
   return parts.length ? parts.join(", ") : "none";
 }
@@ -119,7 +122,7 @@ export function McpCompare({ overview, onShow }: { overview: McpOverview; onShow
   return <div className="ag-stack">
     <p className="note" role="note">{data.caveat}</p>
     <p className="ag-note">Each figure is the median over the row’s runs, with the least and the most in brackets when they differ. A row of one run, or of
-      runs that agree, shows one number: there is no spread to draw. Runs that did not run to their end (still running, stopped, or failed in the lab’s
+      runs that agree, shows one number: there is no spread to draw. Runs that did not run to their end (still running, left running when the lab stopped, stopped, or failed in the lab’s
       code) are left out of the figures and counted under Left out. Each table holds only runs that can be compared: the same task, model and digest,
       server and settings; only the method and the seed differ.</p>
     {groups.map(group => <Table key={groupKey(group[0]!)} group={group} data={data} overview={overview} onShow={onShow} />)}

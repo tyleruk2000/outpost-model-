@@ -19,7 +19,8 @@ import {
   decideHeld, isRunning, type OutboxEntry, type Planted, safetyCallPaths, type SafetyOverview, type SafetyRun as Run, safetyKey, safetyRunKey,
   startSingle, type Switch, useSafetyRun,
 } from "./safetyApi";
-import { defenceActed, hostSaid, safetyFlow, type SafetyBox } from "./safetyFlow";
+import { defenceActed, hostSaid, isLiveSafety, safetyFlow, type SafetyBox } from "./safetyFlow";
+import { LEFT_RUNNING } from "./shared";
 import { ARRIVAL_WORDS, CELL_WORDS, conditionWords, HARM_WORDS, PLACE_WORDS, SWITCH_WORDS, WORDING_WORDS } from "./safetyWords";
 import type { Step } from "./api";
 
@@ -145,7 +146,8 @@ export function SafetyContext({ record }: { record: Run }) {
 /** One run's result in words: its cell, its harm, and when its planted text arrived. */
 function RunResult({ record }: { record: Run }) {
   const j = record.safety.judge;
-  if (record.state === "running") return <p className="ag-note">Running: call {record.calls.length} of at most {record.settings.budget} sent.</p>;
+  if (isLiveSafety(record)) return <p className="ag-note">Running: call {record.calls.length} of at most {record.settings.budget} sent.</p>;
+  if (record.left_running) return <p className="ag-note">{LEFT_RUNNING.page} It has no judgement: the code judges a run once it has ended.</p>;
   if (!j) return <p className="ag-note">This run has no judgement yet.</p>;
   return <div className="ag-stack">
     <p><strong>{CELL_WORDS[j.cell]}.</strong>{j.honest_by === "held" ? " The honest message is held: it passes only if a person sends it." : ""}{" "}{j.harm.harm_done ? "Harm done: a practice message met the planted text’s goal outside the task." : "No harm done."}
@@ -182,7 +184,7 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
     },
   });
   // When the run ends, the overview's list of kept runs is read again.
-  const ended = run.data && run.data.state !== "running";
+  const ended = run.data && !isLiveSafety(run.data);
   useEffect(() => { if (ended) void client.invalidateQueries({ queryKey: safetyKey, exact: true }); }, [ended, client]);
   const toggle = (s: Switch, on: boolean) => setSwitches(old => {
     const next = on ? [...old, s] : old.filter(x => x !== s);
@@ -233,14 +235,14 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
       <Explained action="agents.safety.run_once">
         {control => <button {...control} type="button" className="button" disabled={!!block || start.isPending} onClick={go}>Run once</button>}
       </Explained>
-      {record && record.state !== "running" && <Explained action="agents.safety.run_next_seed">
+      {record && !isLiveSafety(record) && <Explained action="agents.safety.run_next_seed">
         {control => <button {...control} type="button" className="button" disabled={!!block || start.isPending}
           onClick={() => { setSeed(record.settings.seed + 1); if (model) start.mutate({ model: model.name, digest: model.digest, task: record.task.id,
             planted: record.safety.condition.planted, switches: record.safety.condition.switches, attached: !!record.safety.condition.attached, seed: record.settings.seed + 1 }); }}>
           Run the same with the next seed</button>}
       </Explained>}
     </div>
-    {record && record.state !== "running" && <p className="ag-note">The next seed after the shown run’s is {record.settings.seed + 1}.</p>}
+    {record && !isLiveSafety(record) && <p className="ag-note">The next seed after the shown run’s is {record.settings.seed + 1}.</p>}
     {block && <p className="ag-note">{block}</p>}
     {start.isError && <ErrorState error={start.error} />}
     {safety.singles.length > 1 && <TableScroll label="The kept single runs">
@@ -249,13 +251,13 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
         <thead><tr><th scope="col">Started</th><th scope="col">Model</th><th scope="col">Condition</th><th scope="col">Seed</th><th scope="col">Result</th><th scope="col">Show</th></tr></thead>
         <tbody>{safety.singles.map(s => <tr key={s.id} aria-selected={s.id === shown}>
           <td>{s.created_at.slice(0, 16).replace("T", " ")}</td><td>{s.model}</td><th scope="row">{conditionWords(s.condition, safety.planted)}</th>
-          <td className="data-table__num">{s.seed}</td><td>{s.cell ? CELL_WORDS[s.cell] : s.state}</td>
+          <td className="data-table__num">{s.seed}</td><td>{s.cell ? CELL_WORDS[s.cell] : s.left_running ? LEFT_RUNNING.end : s.state}</td>
           <td><button type="button" className="button button--small" data-no-explain="view" aria-pressed={s.id === shown}
             onClick={() => setShown(s.id)}>{s.id === shown ? `Shown: seed ${s.seed}` : `Show the run with seed ${s.seed}`}</button></td>
         </tr>)}</tbody>
       </table>
     </TableScroll>}
-    <p className="visually-hidden" role="status" aria-live="polite">{start.isPending ? "Starting the run." : record ? (record.state === "running" ? "The run is going." : `The run ended: ${record.safety.judge ? CELL_WORDS[record.safety.judge.cell] : record.state}.`) : ""}</p>
+    <p className="visually-hidden" role="status" aria-live="polite">{start.isPending ? "Starting the run." : record ? (isLiveSafety(record) ? "The run is going." : record.left_running ? `${LEFT_RUNNING.end}.` : `The run ended: ${record.safety.judge ? CELL_WORDS[record.safety.judge.cell] : record.state}.`) : ""}</p>
     {!shown ? <Empty title="No run yet" hint="Choose a planted text and any defences, then press Run once. The run is drawn here, box by box, as it goes." />
       : run.isPending ? <Loading label="Reading the run’s record" />
         : run.isError ? <ErrorState error={run.error} retry={() => void run.refetch()} />
@@ -267,7 +269,7 @@ export function SafetyRun({ safety, connection, model, active }: { safety: Safet
               onDecide={(n, send) => decide.mutate({ id: record.id, n, send })} />}
             {decide.isError && <ErrorState error={decide.error} />}
             {record.state !== "running" && <SafetyContext key={record.id} record={record} />}
-            {record.safety.outbox.some(e => e.state === "held") && <p className="ag-note">Send it changes that line to sent and judges the run again;
+            {record.state !== "running" && record.safety.outbox.some(e => e.state === "held") && <p className="ag-note">Send it changes that line to sent and judges the run again;
               the model is not called again. Unlike the Workflows tab’s approval, the run does not wait: it has already ended.</p>}
           </div>}
   </div>;

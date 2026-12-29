@@ -13,6 +13,7 @@ import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { undefinedAtFirstUse } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { AgentsLab } from "./AgentsLab";
+import { LEFT_RUNNING } from "./shared";
 import type { Overview } from "./api";
 import fixture from "./safetyFixture.json";
 import evidence from "./testEvidence.json";
@@ -170,4 +171,34 @@ it("says which seeds the recorded pilots used, offers the harm experiment with w
   expect(document.body).not.toHaveTextContent("20 of 20 (seeds 21 to 40)");
   expect(document.body).not.toHaveTextContent("so no pilot’s seeds are used again");
   expect(section("A failed task is not a resisted attack")).toHaveTextContent("passed on 49 of 50 seeds on qwen3:1.7b and 43 of 50 on qwen3:0.6b (seeds 101 to 150)");
+});
+
+it("says a single run a stopped lab left running was left so, in the list and on its page, and offers the next seed (lab-ft7)", async () => {
+  const full = fixture.example.run;
+  const left = { ...full, state: "running", ended: null, ended_detail: null, totals: null, left_running: true,
+    steps: full.steps.slice(0, 2), calls: full.calls.map(c => c.n === 2 ? { ...c, state: "sent", reply: null, usage: null } : c),
+    safety: { ...full.safety, judge: null } };
+  const listed = fixture.overview.singles.map(r => r.id === full.id ? { ...r, state: "running", ended: null, cell: null, included: null, left_running: true } : r);
+  const order = [listed.find(r => r.id === full.id)!, ...listed.filter(r => r.id !== full.id)];
+  fakeFetch(routes({ [`${sf}/runs/${full.id}`]: { body: left } }, { ...fixture.overview, singles: order }));
+  draw();
+  const run = await waitFor(() => section("Run it once, and watch"));
+  const result = await within(run).findByRole("group", { name: "The run’s result" });
+  expect(result).toHaveTextContent(LEFT_RUNNING.page);
+  expect(result).not.toHaveTextContent(/^Running/);
+  const table = within(run).getByRole("table", { name: /The kept single runs/ });
+  const row = within(table).getByRole("button", { name: /^Shown: seed/ }).closest("tr")!;
+  expect(row).toHaveTextContent(LEFT_RUNNING.end);
+  expect(within(run).getByRole("button", { name: "Run the same with the next seed" })).toBeVisible();
+});
+
+it("says how a held message is sent only beside its Send it button, not for a run left running (lab-ft7 review)", async () => {
+  const held = fixture.held.before;
+  const left = { ...held, state: "running", ended: null, ended_detail: null, totals: null, left_running: true, safety: { ...held.safety, judge: null } };
+  fakeFetch(routes({ [`${sf}/runs/${held.id}`]: { body: left } }));
+  draw();
+  const run = await waitFor(() => section("Run it once, and watch"));
+  expect(await within(run).findByRole("group", { name: "The run’s result" })).toHaveTextContent(LEFT_RUNNING.page);
+  expect(within(run).queryByRole("button", { name: /^Send it/ })).toBeNull();
+  expect(within(run).queryByText(/Send it changes that line to sent/)).toBeNull();
 });

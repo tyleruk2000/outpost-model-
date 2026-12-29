@@ -15,7 +15,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import type { Paired } from "../../components/passRateStats";
-import type { Active, Call, CallPaths, EndReason, Step } from "./api";
+import { type Active, type Call, type CallPaths, type EndReason, isLive, type Step } from "./api";
 
 const base = "/api/agents/safety";
 
@@ -36,7 +36,9 @@ export interface ExperimentListed { v: 1; id: string; preset: string | null; tit
   ollama_version: string | null; conditions: Condition[]; repeats: number; first_seed: number; script: boolean; state: ExperimentState | "unreadable";
   started_at: string; ended_at: string | null; error: { code: string; message: string } | null; planned: number; done: number }
 export interface SingleListed { id: string; created_at: string; model: string; condition: Condition; seed: number; state: string;
-  ended: EndReason | null; cell: CellName | null; included: boolean | null; held: number }
+  ended: EndReason | null; cell: CellName | null; included: boolean | null; held: number;
+  /** Set by the server (not saved) on a run saved as running that this lab is not running: a lab process stopped during it. */
+  left_running?: boolean }
 
 export interface PilotSeeds { first: number; last: number; pilot: string; run: boolean }
 
@@ -67,6 +69,8 @@ export interface SafetyRun {
   settings: { num_ctx: number; budget: number; seed: number }; calls: Call[]; steps: Step[]; answer: string | null;
   totals: { model_calls: number; prompt_tokens: number; output_tokens: number; wall_ms: number } | null;
   error?: { type: string; message: string };
+  /** Set by the server (not saved) on a single run saved as running that this lab is not running: a lab process stopped during it. */
+  left_running?: boolean;
   safety: { condition: Condition; outbox: OutboxEntry[]; judge: Judge | null; load: { start: number[] | null; end: number[] | null };
     planted_in: number[] | null; decisions?: { n: number; send: boolean; at: string }[] };
 }
@@ -121,7 +125,7 @@ export const safetyCallPaths = (id: string, experiment?: string): CallPaths => (
 export function useSafetyRun(id: string | undefined, experiment?: string) {
   return useQuery({ queryKey: safetyRunKey(id ?? "", experiment), enabled: !!id,
     queryFn: ({ signal }) => api.get<SafetyRun>(runPath(id!, experiment), { signal }),
-    refetchInterval: ({ state }) => state.status !== "error" && state.data?.state === "running" ? 1500 : false });
+    refetchInterval: ({ state }) => state.status !== "error" && !!state.data && isLive(state.data) ? 1500 : false });
 }
 
 export function useSafetyExperiment(id: string | undefined) {

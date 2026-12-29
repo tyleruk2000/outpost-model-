@@ -214,6 +214,36 @@ def test_a_single_run_and_its_held_messages_through_the_routes(safety):
     assert [r["id"] for r in lab.client.get("/api/agents/safety").json()["singles"]] == [run_id]
 
 
+def test_a_single_run_a_stopped_lab_left_running_is_marked_left_running_not_running(safety):
+    """A lab killed during a single run leaves its record saved as running. Nothing runs it now,
+    so the run and the list of kept runs say ``left_running`` (worked out when read, never saved),
+    as the agents lab's own runs do; the run going now is never marked (lab-ft7)."""
+    from modellab.agents.safety.store import SafetyStore
+
+    lab, fake, _ = safety
+    run_id = single(lab, seed=3)
+    records = SafetyStore("single")
+    saved = records.load_record(lab.data_dir, run_id)
+    saved.update(state="running", ended=None, ended_detail=None)
+    records.save_record(lab.data_dir, saved)
+    shown = lab.client.get(f"/api/agents/safety/runs/{run_id}").json()
+    assert shown["left_running"] is True and shown["state"] == "running"
+    [row] = lab.client.get("/api/agents/safety").json()["singles"]
+    assert row["state"] == "running" and row["left_running"] is True
+    assert "left_running" not in records.load_record(lab.data_dir, run_id)
+    # While the batch names it as the run going now, it is not marked.
+    lab.app.state.agents.claim({"kind": "safety", "group": run_id, "task_id": "rota", "pattern": "single",
+                                "model": "qwen3:1.7b", "total": 1, "safety_single": run_id})
+    assert "left_running" not in lab.client.get(f"/api/agents/safety/runs/{run_id}").json()
+    [row] = lab.client.get("/api/agents/safety").json()["singles"]
+    assert "left_running" not in row
+    lab.app.state.agents.update(run_id, state="complete")
+    # The deletion reads the run while it holds the agents lab's lock: a left-running run is deleted, not waited on.
+    preview = lab.client.get(f"/api/deletions/agent-safety/{run_id}").json()
+    done = lab.client.post(f"/api/deletions/agent-safety/{run_id}", json={"token": preview["token"]})
+    assert done.status_code == 200, done.text
+
+
 # ---- the busy rule, both ways ----
 
 def test_while_an_experiment_runs_the_agents_lab_and_the_gateway_refuse_and_say_why(safety):
