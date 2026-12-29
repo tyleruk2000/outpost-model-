@@ -390,6 +390,11 @@ watchdog text with lab-dte's (c31ae737).
   `MODELLAB_E2E_WIDER=1`: 287 passed, 10 skipped; the saved-file limit spec passed;
   examples 660 passed, 13 skipped. The whole server suite was not run again after that
   fix, which no second agent read. Evidence: `.evidence/gates-2026-12-26-fae5d97b/`.
+- **GitHub on a4e44ce4, 29 December** (run 52482713402): Server, Web and End to end all
+  passed. The owner's lab on 8321 was restarted from that commit (`0.1.0+a4e44ce4851d`)
+  and the copy before it removed. Closed under the owner's closing rule: lab-qkk, lab-ulh,
+  lab-asr.5, lab-59e, lab-jf7, lab-251, lab-fr5, lab-5os, lab-b54, lab-hkd, lab-rok,
+  lab-sq7 and the epic lab-6t3. Being built: lab-ft7 and lab-3w0.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
