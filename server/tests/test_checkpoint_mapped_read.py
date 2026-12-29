@@ -24,7 +24,9 @@ from modellab.errors import LabError
 from modellab.model.gpt import GPT, PRESETS
 from modellab.training import loop
 from modellab.training.loop import model_config, read_checkpoint_with_version, step_file_version
+from prerequisites import needs_mapped_weights
 
+pytestmark = needs_mapped_weights
 SERVER = Path(__file__).resolve().parents[1]
 
 

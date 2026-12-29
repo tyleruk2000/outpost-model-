@@ -219,6 +219,7 @@ def fill(data_dir: Path, name: str, body: SnippetRequest) -> Filled:
         "use_residual": gpt_config.use_residual, "use_layer_norm": gpt_config.use_layer_norm,
         "use_mlp": gpt_config.use_mlp,
     }
+    adapter.check_backing()  # `adapter.model` was read directly
     values: dict = {**common, **shape, "step": step, "saved": saved}
 
     if name == "timeline_map":

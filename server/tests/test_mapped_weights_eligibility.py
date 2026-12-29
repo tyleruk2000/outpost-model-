@@ -19,7 +19,9 @@ import torch
 
 from modellab.kinds import mapped_weights
 from modellab.kinds.mapped_weights import REASONS, Decider, Eligibility, eligibility
+from prerequisites import needs_mapped_weights
 
+pytestmark = needs_mapped_weights
 SERVER = Path(__file__).resolve().parents[1]
 
 

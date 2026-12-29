@@ -453,6 +453,8 @@ def trace(adapter: GPTAdapter, ids: list[int], position: int, head: int) -> list
         f"At temperature 1, the likeliest next token is {_quoted(top_labels[0])}, with probability {top_probs['values'][0]:.2f}; "
         f"the {len(top)} shown hold {shown:.2f} of it all.",
     )
+    # The walkthrough reads `adapter.model`'s weights directly as well as through its modules.
+    adapter.check_backing()
     return tracer.steps
 
 

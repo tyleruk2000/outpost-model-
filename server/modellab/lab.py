@@ -217,7 +217,9 @@ class Lab:
                 f"The run {run_id} is a {registry.get(run.kind).name} model, not the lab's own GPT.",
                 "Load a run of the GPT kind.",
             )
-        return Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
+        loaded = Loaded(run=run, step=step, model=adapter.model, tokeniser=adapter.tokeniser, adapter=adapter)
+        adapter.check_backing()  # the model is handed over: its file must still be the verified one
+        return loaded
 
     @contextmanager
     def _training_worker(self):

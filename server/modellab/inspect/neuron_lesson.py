@@ -58,7 +58,7 @@ def calculate(data_dir: Path, run_id: str, step: int | None, text: str | None, i
     if not all(torch.isfinite(value).all() for value in (inputs, products, weighted_sum, pre_activation, activation)):
         raise neurons._not_finite()
 
-    return {
+    calculation = {
         "run_id": run_id, "step": step, "position": position, "layer": layer, "neuron": neuron,
         "tokens": [{"id": i, "text": adapter.tokeniser.token_text(i)} for i in ids],
         "truncated": truncated, "inputs": inputs.tolist(), "weights": weights.tolist(),
@@ -68,3 +68,6 @@ def calculate(data_dir: Path, run_id: str, step: int | None, text: str | None, i
                        "context": model.config.block_size},
         "uses_residual": block.residual, "uses_layer_norm": model.config.use_layer_norm,
     }
+    # The weights above were read from `adapter.model` directly, not through a module call.
+    adapter.check_backing()
+    return calculation

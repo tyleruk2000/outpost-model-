@@ -656,6 +656,15 @@ def _retire_remote(run: Folder, disk: _Archive, state: dict) -> None:
     disk.check()
 
 
+def _forget_loaded(run_id: str) -> None:
+    """Drop any model kept in memory from the run's local files, which are now removed:
+    a GPT read straight from its step file would otherwise keep the file's disk space in
+    use until the adapter is replaced (lab-xtv)."""
+    from modellab.kinds import registry
+
+    registry.forget_adapters(run_id)
+
+
 def _finish(run: Path, state: dict) -> None:
     """Recover using durable receipts and verified directories on the original archive."""
     action, files = state["action"], state["files"]
@@ -677,6 +686,7 @@ def _finish(run: Path, state: dict) -> None:
                     disk.check()
                     _bound(disk.runs, run.name, remote)
                     _remove_payload(local, files, check=disk.check)
+                _forget_loaded(run.name)
             else:
                 # A published but uncommitted copy may need rolling back after a kill.
                 has_stage = disk.runs.lstat(stage_name) is not None

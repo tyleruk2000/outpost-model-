@@ -10,15 +10,14 @@ with private mappings was not measured, and the server never maps there.
 import os
 import signal
 import subprocess
-import sys
 import time
 
 import pytest
 
 from modellab.kinds import mapped_weights
-from prerequisites import needs_hdiutil
+from prerequisites import needs_hdiutil, needs_macos_mapping
 
-pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="needs macOS's private-mapping behaviour")
+pytestmark = needs_macos_mapping
 
 
 @pytest.fixture(autouse=True)

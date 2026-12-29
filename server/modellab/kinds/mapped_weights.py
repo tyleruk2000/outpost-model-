@@ -26,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -432,3 +433,108 @@ class Decider:
         if self.kept_fd is not None:
             fd, self.kept_fd = self.kept_fd, None
             os.close(fd)
+
+
+# ---------------------------------------------------------------------------------------
+# Checking the file while the weights are in use.
+
+
+class _CheckHooks(OrderedDict):
+    """A module's hook table holding the file checks, which a copy of the module leaves out:
+    a deep copy or a pickle is rebuilt from `__reduce_ex__`, here without them, so a copy
+    a person experiments on (`copy.deepcopy(loaded.model)`) is an ordinary model."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.own: set[int] = set()
+
+    def __reduce_ex__(self, protocol):
+        return OrderedDict, (), None, None, iter([(key, value) for key, value in self.items() if key not in self.own])
+
+
+def changed_error():
+    from modellab.errors import LabError
+
+    return LabError("checkpoint_changed", "The saved step changed while the lab was using it.", "Open it again.",
+                    status=409)
+
+
+class Backing:
+    """The kept descriptor of a mapped step file, and the version it had when verified.
+
+    `check()` raises `checkpoint_changed` (after calling `on_change`, which forgets the
+    adapter) when the file's size or modification time differs from the verified ones,
+    or its change time does while its link count did not fall. A fall in the link count
+    with size and modification time unchanged is the file deleted or replaced by name:
+    the mapping keeps its content (measured), so that is not a change. `watch(model)` puts
+    a check before and after every module call of the model. A change seen once is seen
+    for good: the kept descriptor is closed then and every later check refuses. Closed
+    otherwise (the model it guarded is gone), a check does nothing: no number is read
+    from the file any more (a copy of the model, which shares the hooks, holds its own).
+    """
+
+    def __init__(self, fd: int, node: os.stat_result, on_change):
+        self._fd = fd
+        self._size, self._mtime = node.st_size, node.st_mtime_ns
+        self._ctime, self._links = node.st_ctime_ns, node.st_nlink
+        self._on_change = on_change
+        self._lock = threading.Lock()
+        self._closed = False
+        self._refused = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _changed(self, current: os.stat_result) -> bool:
+        if current.st_size != self._size or current.st_mtime_ns != self._mtime:
+            return True
+        return current.st_ctime_ns != self._ctime and current.st_nlink >= self._links
+
+    def check(self) -> None:
+        with self._lock:
+            if self._refused:
+                raise changed_error()
+            if self._closed:
+                return
+            try:
+                current = os.fstat(self._fd)
+            except OSError:
+                current = None
+            changed = current is None or self._changed(current)
+            if changed:
+                self._close_locked(refused=True)
+        if changed:
+            self._on_change()
+            raise changed_error()
+
+    def watch(self, model: torch.nn.Module) -> None:
+        """Check before and after every module call. A copy of the model (`copy.deepcopy`,
+        or pickling it) holds weights of its own and is made without these hooks."""
+        check = self.check
+
+        def before(module, args):
+            check()
+
+        def after(module, args, output):
+            check()
+
+        for module in model.modules():
+            for name, register, hook in (("_forward_pre_hooks", module.register_forward_pre_hook, before),
+                                         ("_forward_hooks", module.register_forward_hook, after)):
+                hooks = getattr(module, name)
+                if not isinstance(hooks, _CheckHooks):
+                    hooks = _CheckHooks(hooks)
+                    setattr(module, name, hooks)
+                hooks.own.add(register(hook).id)
+
+    def close(self, *, refused: bool = False) -> None:
+        """Close the kept descriptor; with `refused`, every later check refuses."""
+        with self._lock:
+            self._close_locked(refused=refused)
+
+    def _close_locked(self, *, refused: bool) -> None:
+        self._refused = self._refused or refused
+        if not self._closed:
+            self._closed = True
+            os.close(self._fd)

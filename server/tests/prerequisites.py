@@ -169,3 +169,15 @@ needs_memory_measurement = pytest.mark.skipif(
     reason="needs MODELLAB_TEST_MEASURE_MEMORY=1: it trains a real GPT for a few steps in a fresh "
     "process to measure its peak memory (about 2.5 GB)",
 )
+
+# Reading a saved GPT's weights straight from their step file (lab-xtv). The mechanism's
+# tests run everywhere, with the platform and disk rules turned on where a test is about the
+# mechanism; `MODELLAB_MAPPED_WEIGHTS=0` for a run turns them all off (the lab then reads every
+# step into memory, as before), so a run can show the rest of the suite does not depend on them.
+MAPPED_WEIGHTS_OFF = os.environ.get("MODELLAB_MAPPED_WEIGHTS") == "0"
+needs_mapped_weights = pytest.mark.skipif(
+    MAPPED_WEIGHTS_OFF, reason="MODELLAB_MAPPED_WEIGHTS=0 turns reading weights from their file off for this run")
+needs_macos_mapping = pytest.mark.skipif(
+    platform.system() != "Darwin" or MAPPED_WEIGHTS_OFF,
+    reason="needs macOS's private-mapping behaviour (the lab maps weights only on macOS), "
+    "with MODELLAB_MAPPED_WEIGHTS not 0")

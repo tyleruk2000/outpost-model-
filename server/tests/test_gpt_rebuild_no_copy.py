@@ -487,7 +487,11 @@ def _answers(lab, run) -> str:
     # Every field of the reply except how long each token took ("ms", "total_ms").
     events = [_untimed(json.loads(line[6:])) for line in replied.text.splitlines() if line.startswith("data: ")]
     assert events and events[-1]["done"] is True
-    return hashlib.sha256(inspected.content + b"\0" + json.dumps(events).encode()).hexdigest()
+    # Where the weights are read from differs between the paths on a Mac (phase 2, lab-xtv):
+    # with `_adopt` turned off a mapped read is copied into memory, and the reply says why.
+    body = inspected.json()
+    body.get("arch", {}).pop("weights_backing", None)
+    return hashlib.sha256(json.dumps(body).encode() + b"\0" + json.dumps(events).encode()).hexdigest()
 
 
 def _untimed(value):
