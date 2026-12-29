@@ -1086,7 +1086,7 @@
     "job_write_bytes": 67108864,
     "job_write_rule": "unchanged: 64 MiB, now also each file's limit in the kernel (RLIMIT_FSIZE)"
   },
-  "source_lock": "685b81c245682012298afb57c3cc914809e865c87e75d60e8aa6919113c97a41",
+  "source_lock": "e0f1c8465d64a9c8ff433ed2cf8025abdca7cb3c3f147cfade1195c9a0eb7a6d",
   "independent_review": {
     "reviewed_on": "2026-12-21",
     "by": "a second agent, independent of the one that measured, on the same Mac (Darwin, 12 CPUs, 34,359,738,368 bytes by GET /api/system), with its own lab on a spare port and its own disposable data folder holding a copy of the same verified files",
@@ -2725,5 +2725,589 @@
       "The first runs session (runs-1) watched the child with psutil, which has no memory_maps on macOS, so it never saw the weights and its m8 finished without a Stop; it is listed as runs-1/m8-stop-in-call with state finished. Its other runs are kept as measured."
     ],
     "review": "Reviewed by a second agent on 25 December 2026 (docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md): it checked the 24 runs against their raw records and the sandbox refusals against the log, and ran the runs, the stops and the Reproduce commands again on port 18590 from clones checked against the pins, at a one-minute load of 77 to 118 from other work. Every picture gave the same maps as here (the example with three phrases 6 of 6), both refusals and the Reproduce comparison were the same, and both Stops sent after the weights were mapped ended their child (-15, exit confirmed). Its Stop at 1.0 s landed while the files were still being checked and was reported as hub_model_files_changed, a fault in assets.py (not in any lock) that it fixed. Its timings under that load say nothing about which stage a Stop landed in."
+  },
+  "remeasured_lab_cug": {
+    "measured_on": "2026-12-29",
+    "by": "the agent that ran the acceptances after lab-cug, alone on the Mac, with its own lab on loopback port 18531 and a disposable data folder in its evidence",
+    "source_lock_before": "685b81c245682012298afb57c3cc914809e865c87e75d60e8aa6919113c97a41",
+    "source_lock_measured": "e0f1c8465d64a9c8ff433ed2cf8025abdca7cb3c3f147cfade1195c9a0eb7a6d",
+    "lock_change": "One member changed: server/modellab/tuning/chat_process.py (lab-cug, approved by the owner on 29 December 2026): once the child has exited, NativeWorker reads what is left in the pipe without waiting before it calls a reply incomplete, so a reply written after an empty read wait is read. The Hub supervisor imports other functions of that file (the sandbox's base rules, the child's environment and the reaping), so no run here was expected to differ. The runs below were made with exactly the bytes the new identity names.",
+    "files": {
+      "model_bytes": 604641231,
+      "picture_bytes": 173131,
+      "how": "Not downloaded: APFS clones (cp -c -p) of the files batch 3 downloaded on 25 December, each checked against manifest.json's size and SHA-256 before use, with receipts the lab's own _receipt_payload wrote for the clones' inodes; files_state read ready and verify_model_folder and verify_picture passed.",
+      "all_match": true
+    },
+    "machine": {
+      "operating_system": "Darwin",
+      "cpu_count": 12,
+      "memory_bytes": 34359738368
+    },
+    "runs": [
+      {
+        "name": "runs/m1-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 15.569077874999493,
+        "stages": {
+          "check_model_files": 0.2842,
+          "start_process": 0.0084,
+          "load_processor": 0.1184,
+          "load_model": 0.0735,
+          "prepare": 0.0132,
+          "call": 1.5771,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1172373504,
+        "rss_samples": 117,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.48,
+          3.66,
+          3.88
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs/m2-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.446645374875516,
+        "stages": {
+          "check_model_files": 0.2858,
+          "start_process": 0.0075,
+          "load_processor": 0.1162,
+          "load_model": 0.0652,
+          "prepare": 0.0126,
+          "call": 0.5926,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1146208256,
+        "rss_samples": 49,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.82,
+          3.72,
+          3.89
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs/m3-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.591776832938194,
+        "stages": {
+          "check_model_files": 0.276,
+          "start_process": 0.0047,
+          "load_processor": 0.1325,
+          "load_model": 0.072,
+          "prepare": 0.0122,
+          "call": 0.5197,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1035386880,
+        "rss_samples": 50,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.76,
+          3.71,
+          3.89
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs/m4-example-1",
+        "picture": "example",
+        "phrases": [
+          "a cat"
+        ],
+        "state": "finished",
+        "seconds": 6.118000958114862,
+        "stages": {
+          "check_model_files": 0.2821,
+          "start_process": 0.0045,
+          "load_processor": 0.1173,
+          "load_model": 0.0667,
+          "prepare": 0.0049,
+          "call": 0.2059,
+          "post": 0.0001
+        },
+        "peak_sampled_rss_bytes": 1063436288,
+        "rss_samples": 47,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.72,
+          3.7,
+          3.88
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4ebe7566612dbdcfbec3776672f83f54106ee77979e1b8fb3a47fdc367f99385"
+      },
+      {
+        "name": "runs/m5-example-4",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.449313875287771,
+        "stages": {
+          "check_model_files": 0.283,
+          "start_process": 0.0048,
+          "load_processor": 0.1128,
+          "load_model": 0.0643,
+          "prepare": 0.0165,
+          "call": 0.6137,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1129709568,
+        "rss_samples": 49,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.82,
+          3.73,
+          3.89
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4dfa79a2f90f92c96451f109473b301fd6597deae42d3b1561ab2501e16d50e9"
+      },
+      {
+        "name": "runs/m6-exif6",
+        "picture": "exif6",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.128296833019704,
+        "stages": {
+          "check_model_files": 0.2781,
+          "start_process": 0.0047,
+          "load_processor": 0.1124,
+          "load_model": 0.0636,
+          "prepare": 0.0127,
+          "call": 0.4888,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 949354496,
+        "rss_samples": 47,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.76,
+          3.72,
+          3.89
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "c4972b4eff1f971f76c8c70dc3c49c8d0f466ffb7ca163d76d494c7ab400a75c"
+      },
+      {
+        "name": "runs/m7-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 7.171473584137857,
+        "stages": {
+          "check_model_files": 0.2801,
+          "start_process": 0.0052,
+          "load_processor": 0.1262,
+          "load_model": 0.0732,
+          "prepare": 0.383,
+          "call": 0.6658,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1675493376,
+        "rss_samples": 54,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          4.1,
+          3.79,
+          3.91
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "runs/m8-stop-in-call",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "stopped",
+        "seconds": 6.201497458387166,
+        "stages": {
+          "check_model_files": 0.2862,
+          "start_process": 0.0054
+        },
+        "peak_sampled_rss_bytes": 1261748224,
+        "rss_samples": 46,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          4.08,
+          3.79,
+          3.91
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 6.368,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": 5.799,
+          "delay_after_weights": 0.55,
+          "delay_after_start": null
+        }
+      },
+      {
+        "name": "runs/m9-after-stop",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.094521624967456,
+        "stages": {
+          "check_model_files": 0.2833,
+          "start_process": 0.0049,
+          "load_processor": 0.1159,
+          "load_model": 0.0664,
+          "prepare": 0.0121,
+          "call": 0.4855,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 957923328,
+        "rss_samples": 46,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          4.15,
+          3.81,
+          3.92
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs/m10-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.306221458129585,
+        "stages": {
+          "check_model_files": 0.2829,
+          "start_process": 0.0051,
+          "load_processor": 0.1221,
+          "load_model": 0.0753,
+          "prepare": 0.014,
+          "call": 0.5309,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1158971392,
+        "rss_samples": 48,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          4.06,
+          3.8,
+          3.91
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "stops/s1-stop-early",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "stopped",
+        "seconds": 0.6896296669729054,
+        "stages": {
+          "check_model_files": 0.3409,
+          "start_process": 0.0086
+        },
+        "peak_sampled_rss_bytes": 136364032,
+        "rss_samples": 5,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          4.18,
+          3.84,
+          3.92
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 1.002,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": null,
+          "delay_after_weights": null,
+          "delay_after_start": 1.0
+        }
+      },
+      {
+        "name": "stops/s2-stop-in-call",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "stopped",
+        "seconds": 6.758565125055611,
+        "stages": {
+          "check_model_files": 0.289,
+          "start_process": 0.0073
+        },
+        "peak_sampled_rss_bytes": 1321844736,
+        "rss_samples": 50,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          4.18,
+          3.84,
+          3.92
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 6.892,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": 6.176,
+          "delay_after_weights": 0.7,
+          "delay_after_start": null
+        }
+      },
+      {
+        "name": "stops/s3-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.591137417126447,
+        "stages": {
+          "check_model_files": 0.2784,
+          "start_process": 0.007,
+          "load_processor": 0.108,
+          "load_model": 0.0674,
+          "prepare": 0.3522,
+          "call": 0.637,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1827454976,
+        "rss_samples": 50,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          4.25,
+          3.86,
+          3.93
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "stops/s4-after-stops",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.25314037501812,
+        "stages": {
+          "check_model_files": 0.2779,
+          "start_process": 0.0067,
+          "load_processor": 0.1185,
+          "load_model": 0.0697,
+          "prepare": 0.0123,
+          "call": 0.5231,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1000194048,
+        "rss_samples": 47,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          3.98,
+          3.82,
+          3.91
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      }
+    ],
+    "refusals": {
+      "runs/too_wide": {
+        "status": 422,
+        "code": "hub_picture_too_large"
+      },
+      "runs/gif": {
+        "status": 422,
+        "code": "hub_picture_unreadable"
+      }
+    },
+    "sandbox_refusals": {
+      "source": "macOS's log stream of Sandbox deny lines during each session, kept for the process ids of that session's child.py processes",
+      "counts": {
+        "file-write-data /dev/dtracehelper": 18,
+        "file-read-data /private/tmp": 11,
+        "network-bind local:*:0": 10
+      },
+      "reading": "Every run that was not stopped finished despite these refusals: nothing the run needs was refused."
+    },
+    "reproduce": {
+      "commands": "reproduce.json's three commands with {model} and {image} filled with the checked clones, run from the repository root in one shell under sandbox-exec with every network operation denied",
+      "exit_code": 0,
+      "table_equal_to_the_labs": true,
+      "scores_equal_to_the_labs": true,
+      "lab_run": "runs/m2-example-3",
+      "reading": "The printed table is text-equal to the one statistics() and table() make from the lab's run, and segment() outside the lab, with OMP_NUM_THREADS=4 as the lab sets it, gave the lab's 371,712 scores value for value. uv sync reported \"Checked 30 packages in 4ms\" and fetched nothing."
+    },
+    "found": [
+      "All 6 finished runs of the example picture with its three phrases gave maps.f32 with SHA-256 eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff, the web fixture's bytes.",
+      "Finished runs took 6.1 to 15.6 s (runs/m1-example-3, the first run after its lab started, at a one-minute load of 3.48) and sampled peaks were 949,354,496 to 1,827,454,976 bytes (stops/s3-big-png-4); both are inside the record's limits (60 s and 3,758,096,384 bytes), and counted with the first measurement's runs they give the same limits.",
+      "Every finished run's receipt confirmed the child's exit with return code 0, and no child.py process was left after any run.",
+      "The EXIF orientation 6 JPEG (stored 480 x 640) was reported 640 x 480 by the child.",
+      "Stop at 1.0 s, while the page showed running_model, ended stops/s1-stop-early with state stopped and return code -15 (SIGTERM), exit confirmed.",
+      "Stop after the weights were mapped: the script watched the child with lsof and sent Stop a set delay after it first had model.safetensors mapped. In runs/m8-stop-in-call Stop went 0.569 s after that, and in stops/s2-stop-in-call 0.716 s after. Both ended with state stopped, return code -15 and the exit confirmed, and the next run finished. Which stage each Stop fell in is inferred, not observed: in this measurement's finished runs of the same picture and phrases (first runs of a lab left out) load_model took 0.065 to 0.075 s, prepare 0.012 to 0.014 s and call 0.485 to 0.593 s, so the call ran from about 0.08 to 0.68 s after the file was mapped; by that, m8's Stop fell inside the call and s2's after its end. The child names its stages only when it replies.",
+      "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process started.",
+      "The versions and classes every finished child reported equal the record's."
+    ]
   }
 }
