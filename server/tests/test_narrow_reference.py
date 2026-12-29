@@ -119,7 +119,7 @@ def test_a_measurement_sends_the_fixed_body_for_each_development_slip_only(world
     view = wait_done(lab.client)
     found = view["latest"]["qwen3:1.7b"]
     assert found["state"] == "complete" and found["done"] == FEW and found["of"] == FEW
-    cases = narrow.cases()
+    cases = narrow.reference_cases()
     warm = [case.slip for case in cases[:reference.WARM_UP]]
     sent = [body["messages"][-1]["content"] for body in fake.chats]
     assert sent == [*warm, *(case.slip for case in cases)]
@@ -205,3 +205,11 @@ def test_the_reference_module_has_no_path_to_the_authored_test():
     assert not imported & {"authored", "evaluate", "scoring", "modellab.narrow.authored", "modellab.narrow.evaluate"}
     source = Path(reference.__file__).read_text(encoding="utf-8")
     assert "authored_for_scoring" not in source and "authored_test" not in source
+
+
+def test_the_reference_cases_are_the_development_cases_less_any_equal_to_an_authored_slip(lab):
+    narrow = lab.app.state.narrow
+    every, kept = narrow.cases(), narrow.reference_cases()
+    authored_slips = set(authored.protected_slips())
+    assert kept == [case for case in every if case.slip not in authored_slips]
+    assert (len(every), len(kept)) == (444, 442)  # 2 development slips are also the strings of authored slips

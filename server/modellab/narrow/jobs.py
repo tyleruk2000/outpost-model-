@@ -129,6 +129,13 @@ class NarrowLab:
             self._cache["cases"] = examples.development_cases(self.listed(), self.split())
         return self._cache["cases"]
 
+    def reference_cases(self) -> list:
+        """The development cases the prompted reference arm may be sent: every one whose slip is not also the string
+        of an authored slip (a development word's slip can equal a test word's), so no authored slip reaches Ollama.
+        The authored slips are used here only to leave cases out, as the known-words split's protect step does."""
+        authored_slips = set(authored.protected_slips())
+        return [case for case in self.cases() if case.slip not in authored_slips]
+
     def protected(self) -> list[str]:
         """The slips the known-words split keeps out: every authored slip and every development slip."""
         return [*authored.protected_slips(), *(case.slip for case in self.cases())]

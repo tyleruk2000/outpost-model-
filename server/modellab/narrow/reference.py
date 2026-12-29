@@ -10,8 +10,10 @@ figures are set beside the rule's on the same development slips only.
 **It never sees the authored test.** The design asked for one more read of the authored test
 for this arm; the lesson's rule since the one read of 28 December 2026 is that the authored
 test is never scored again, so this module has no path to it: it imports nothing that reads
-it, and it is given only `NarrowLab.cases()`, the development slips made by code. Its
-figures are therefore not comparable with the one read's, and the page says so.
+it, and it is given only `NarrowLab.reference_cases()`, the development slips made by code
+less the 2 whose string is also an authored slip (a development word's slip can equal a test
+word's), so no authored slip is sent. Its figures are therefore not comparable with the one
+read's, and the page says so.
 
 **Connecting out.** Only when the person presses a button, only to the configured loopback
 Ollama, through the agents lab's client (`agents/ollama_tools.py`, the lab's one Ollama
@@ -116,6 +118,7 @@ def summarise(rows: list[dict], listed: WordList) -> dict:
         "against_rule": asdict(stats.paired_shared(right, rule_right, unit="cases")),
         "said": said,
         "not_offerable": sum(1 for word in offered if word not in listed.offerable),
+        "unchanged": sum(1 for row in rows if row["offer"] == row["slip"]),
         "by_kind": {kind: {"k": sum(right[row["id"]] for row in rows if row["kind"] == kind),
                            "n": sum(1 for row in rows if row["kind"] == kind)} for kind in slips.KINDS},
         "wall_ms": _spread(walls),
@@ -174,7 +177,7 @@ class Reference:
             latest = {model: self._public(found) for model, found in self._latest.items()}
             listed = json.loads(json.dumps(self._listed)) if self._listed else None
         return {"models": list(MODELS), "prompt": PROMPT, "prompt_sha256": prompt_sha256(),
-                "cases": len(self.lab.cases()), "warm_up": WARM_UP, "outpost_wait_ms": OUTPOST_WAIT_MS,
+                "cases": len(self.lab.reference_cases()), "warm_up": WARM_UP, "outpost_wait_ms": OUTPOST_WAIT_MS,
                 "local_only_attested": ollama.local_only_attested(), "address": ollama.configured_endpoint(),
                 "listed": listed, "running": running, "latest": latest}
 
@@ -201,7 +204,7 @@ class Reference:
         if model not in MODELS:
             raise _refused("narrow_reference_refused", f"The reference arm is {' or '.join(MODELS)}.",
                            "Choose one of the two.", 422)
-        cases = list(self.lab.cases())
+        cases = list(self.lab.reference_cases())
         limit = body.get("limit", len(cases))
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= len(cases):
             raise _refused("narrow_reference_refused", f"Cases must be a whole number from 1 to {len(cases)}.",
