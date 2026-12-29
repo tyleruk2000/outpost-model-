@@ -142,6 +142,16 @@ def _shown(record: dict) -> dict:
             "delete_plan": plans.delete(record["finetune_name"], None)}
 
 
+def _read_shown(folder, record_id: str) -> dict:
+    """A record as shown. A deploy saves its end and then leaves the live list, so a record read just before that
+    says "sending" with nothing live by the time the list is looked at: it is read again before it is called
+    interrupted."""
+    record = _read(folder, record_id)
+    if record["state"] == "sending" and _LIVE.get(record["id"]) is None:
+        record = _read(folder, record_id)
+    return _shown(record)
+
+
 def list_records(data_dir) -> list[dict]:
     found = []
     try:
@@ -149,7 +159,7 @@ def list_records(data_dir) -> list[dict]:
             for name in folder.names():
                 if name.endswith(".json") and ID.fullmatch(name[:-5]):
                     try:
-                        found.append(_shown(_read(folder, name[:-5])))
+                        found.append(_read_shown(folder, name[:-5]))
                     except (OSError, ValueError, KeyError, TypeError):
                         continue
     except FileNotFoundError:
@@ -162,7 +172,7 @@ def read_record(data_dir, record_id: str) -> dict:
         raise _unknown(record_id)
     try:
         with _folder(data_dir) as folder:
-            return _shown(_read(folder, record_id))
+            return _read_shown(folder, record_id)
     except (FileNotFoundError, ValueError, KeyError, TypeError, UnsafeFile):
         raise _unknown(record_id) from None
 

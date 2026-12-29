@@ -209,6 +209,19 @@ def test_a_deploy_cut_short_by_a_restart_is_shown_as_interrupted_with_the_name_t
 # ------------------------------------------------------------------ delete, after a restart
 
 
+def test_a_deploy_that_ends_while_its_record_is_being_read_is_not_shown_as_interrupted(monkeypatch):
+    """The record is read, then the deploy saves its end and leaves the live list, then the list is looked at: the
+    record read first says "sending" with nothing live. It is read again before it is called interrupted."""
+    reads = iter([{"id": "d1", "state": "sending", "finetune_name": "n", "created_at": "t"},
+                  {"id": "d1", "state": "deployed", "finetune_name": "n", "created_at": "t"}])
+    monkeypatch.setattr(deploys, "_read", lambda folder, record_id: next(reads))
+    shown = deploys._read_shown(None, "d1")
+    assert shown["state"] == "deployed" and shown["live"] is False
+    still = iter([{"id": "d1", "state": "sending", "finetune_name": "n", "created_at": "t"}] * 2)
+    monkeypatch.setattr(deploys, "_read", lambda folder, record_id: next(still))
+    assert deploys._read_shown(None, "d1")["state"] == "interrupted"
+
+
 def test_delete_after_a_restart_finds_the_fine_tune_by_its_recorded_name(lab, tmp_path):
     _, record = deployed(lab)
     fake = lab.fake
