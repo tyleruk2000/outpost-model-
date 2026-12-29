@@ -39,13 +39,20 @@ describe("outside work (section 9)", () => {
     SOURCES.forEach((s, i) => {
       const link = within(items[i]!).getByRole("link", { name: s.title });
       expect(link).toHaveAttribute("href", s.address);
-      expect(link).toHaveAttribute("rel", "noreferrer");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link).toHaveAccessibleDescription("Opens the paper’s page on arXiv in a new tab, outside the lab.");
       expect(items[i]).toHaveTextContent(citation(s));
       expect(items[i]).toHaveTextContent(s.says);
       expect(items[i]).toHaveTextContent(citedFor(s));
     });
     expect(citedFor(SOURCES.find(s => s.id === "meng2022")!)).toBe(
       "Cited here for what activation patching is, and where the method comes from; a clean run, a corrupted run and a run of the corrupted prompt with one vector restored, on prompts of the same length.");
+  });
+
+  it("says in words that each title opens arXiv in a new tab and that the lab opens none itself", () => {
+    render(<OutsideSources />);
+    expect(screen.getByText(/Each title opens the paper’s page on arXiv in a new tab; the lab opens none of these addresses itself\./)).toBeVisible();
   });
 
   it("names no mechanism of the lab's models outside a cited title", () => {
