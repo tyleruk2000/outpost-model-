@@ -583,6 +583,8 @@ watchdog text with lab-dte's (c31ae737).
     was not run again on that commit, and the fix is not read by a second agent.**
   - lab-b0v closed. Open: lab-c51, lab-cug, lab-7va, lab-xtv, lab-7eh, and lab-036.9
     with its epic in progress.
+  - GitHub 52652285619 on 1ed48a62 (the whole end-to-end suite on Linux, with the spec fix):
+    all green. The owner's lab still runs fc14e8c4907a.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
