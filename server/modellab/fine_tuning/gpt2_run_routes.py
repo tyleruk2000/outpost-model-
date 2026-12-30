@@ -16,6 +16,11 @@ class RunActionRoute(NoStoreRoute):
         async def wrapped(request):
             try:return await handler(request)
             except LabError as error:
+                # The parent's own free-space refusal is a LabError that carries a limit
+                # reason: it gets the run's limit words too, not its generic hint.
+                refusal=_limit_refusal(error)
+                if refusal is not None:
+                    return JSONResponse({'error':refusal},status_code=error.status,headers=NO_STORE_HEADERS)
                 return JSONResponse({'error':{'code':error.code,'message':error.message,'hint':error.hint}},
                                     status_code=error.status,headers=NO_STORE_HEADERS)
             except Exception as error:
