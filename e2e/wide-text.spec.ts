@@ -50,6 +50,9 @@ async function train(request: APIRequestContext) {
 // of its 2,048 units (0.636 em); its letters average 0.57 em on "Unique parameters" at 12 px.
 // Before 28 December this mode's "0" was 0.6 em, so a list sized in `ch` that was 399 px wide on
 // the runner passed here at 390 px.
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("draws the wider text at least as wide as Linux's DejaVu Sans, in its letters and in ch", async ({ page }) => {
   await page.goto("/guides");
   await expect(page.getByRole("main")).toBeVisible();

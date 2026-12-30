@@ -43,6 +43,9 @@ async function failedRun(page: Page): Promise<string> {
   return run.id;
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("a failed run's loop says where it ended, by keyboard, and its page keeps within 390 px", async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   const runId = await failedRun(page);

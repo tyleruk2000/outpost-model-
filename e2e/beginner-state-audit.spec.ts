@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
 import { deleteThroughPreview } from "./shared-deletion";
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("separates a downloads outage from the task board and recovers by keyboard", async ({ context, page, baseURL }, info) => {
   const origin = new URL(baseURL!).origin;
   const writes: string[] = [];

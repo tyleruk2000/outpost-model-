@@ -5,6 +5,9 @@ import { expect, test, type Locator } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { noPageOverflow } from "./helpers/layout";
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("reads exact native and imported replies, expiry and differently configured saved runs", async ({ page, context, request, baseURL }, info) => {
   test.setTimeout(120_000);
   page.setDefaultTimeout(12_000);

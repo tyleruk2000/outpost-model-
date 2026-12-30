@@ -30,6 +30,9 @@ async function headerWithinWindow(page: Page, label: string) {
   { message: `${label}: the header's parts reaching past the window` }).toEqual([]);
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("the header keeps within 390 px at twice the text size, on every page and in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ["light", "dark"] as const) {

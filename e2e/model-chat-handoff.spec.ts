@@ -104,6 +104,9 @@ async function writeChat(page: Page, temperature: number, seed: number) {
   return stream;
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("keeps every exact saved-model view tied to a real private Chat token and returns on keyboard", async ({ page, request, context, baseURL }, info) => {
   test.setTimeout(90_000);
   const base = new URL(baseURL!).origin;

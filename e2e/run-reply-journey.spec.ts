@@ -6,6 +6,9 @@ import type { DoneEvent, GenStep, PromptEvent, RunInfo, RunMetrics } from "../we
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { noPageOverflow } from "./helpers/layout";
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("reads the selected training save and the actual reply without changing saved weights", async ({ context, page, request, baseURL }, info) => {
   test.setTimeout(90_000);
   const dataDir = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);

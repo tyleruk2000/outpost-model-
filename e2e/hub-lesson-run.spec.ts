@@ -125,6 +125,9 @@ async function guard(page: Page, baseURL: string | undefined, errors: string[]) 
 
 const noPageScroll = (page: Page, width: number) => noPageOverflow(page, width);
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("says what keeps step 3 from running in this lab, and reads only the status", async ({ page, baseURL }) => {
   const errors: string[] = [];
   await guard(page, baseURL, errors);

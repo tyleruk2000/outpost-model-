@@ -107,6 +107,9 @@ async function captureContext(page: Page, conversation: Locator, path: string) {
   await page.screenshot({ path, clip, animations: "disabled" });
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("follows real earlier Chat text and a generated marker to its saved passage", async ({ page, request, context, baseURL }, info) => {
   test.setTimeout(120_000);
   page.setDefaultTimeout(15_000);

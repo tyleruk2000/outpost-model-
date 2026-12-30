@@ -56,6 +56,9 @@ interface RunReceipt { id: string; kind: string; status: string; checkpoints: nu
 }; total_steps: number }
 const waitForTrainedRun = (request: APIRequestContext, id: string) => waitForRun<RunReceipt>(request, id, { timeout: 40_000 });
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("trains the real field-station encoder and follows one real vector, update and held-back ranking", async ({ page, request, baseURL }, info) => {
   test.setTimeout(120_000);
   page.setDefaultTimeout(15_000);

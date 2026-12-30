@@ -130,6 +130,9 @@ async function faults(page: Page, width: number): Promise<string[]> {
   }, width);
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("the header keeps its parts apart and within the window from 320 to 1920 px at 100 to 200% text", async ({ page }) => {
   test.setTimeout(600_000);
   const runId = await finishedRun(page);

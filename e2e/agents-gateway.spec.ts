@@ -109,6 +109,9 @@ const press = async (page: Page, name: string) => {
   await page.keyboard.press("Enter");
 };
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("opens with no chat sent, saves a route by keyboard on the real server, and sends a miss, a hit and one space more", async ({ page, baseURL }) => {
   const state = await guard(page, baseURL!);
   await page.goto("/agents/gateway");

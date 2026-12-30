@@ -104,6 +104,9 @@ async function headerClashes(page: Page): Promise<string[]> {
   });
 }
 
+// A list read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("the run page's step count keeps within 390 px at twice the text size, queued, running and stopped", async ({ page }) => {
   test.setTimeout(120_000);
   const runId = await finishedRun(page);

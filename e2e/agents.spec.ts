@@ -18,6 +18,9 @@ async function noSideScroll(page: Page) {
   }
 }
 
+// A read still in flight when a test ends is released whether the test passed or failed.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
+
 test("opens without contacting Ollama, says when Ollama is not running, and fits a phone", async ({ page, baseURL }) => {
   const posts = await guard(page, baseURL!);
   await page.goto("/agents");
