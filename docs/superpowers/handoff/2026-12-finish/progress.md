@@ -565,6 +565,24 @@ watchdog text with lab-dte's (c31ae737).
     error state at 390 px and Storage's words while a deleted file is held); lab-b0v;
     lab-7eh (now also holds the NVIDIA checks); lab-036.9 and its epic, in progress,
     waiting on the same GPT-2 acceptance.
+- **Early on 30 December 2026:**
+  - cbc0668a merges lab-b0v (the recorder reads a session again under its lock before
+    calling an import interrupted; reviewed) and the second read of a2674544, 7ab573e3,
+    0fce408e and 6db0ca33, which are no longer unreviewed. A free-disk refusal at
+    Continue now gives the run's disk words. Left: `_gib` in the locked
+    `gpt2_training.py` rounds a limit that is not a whole number of GiB downwards.
+  - **Gates on 0dfd2c8e**: server 13,199 passed, 51 skipped (the same under 3.13); web
+    4,699; end to end 288 passed; examples 660 and 13. **On cbc0668a**: locks unchanged;
+    server 13,203 passed, 51 skipped (the same under 3.13); web 4,699, typecheck and
+    build clean; examples 660 and 13; wide text 288 passed, 10 skipped; **end to end 287
+    passed and 1 failed** (`header-run-readout-text-size.spec.ts:132`, `route.fetch:
+    Test ended`: a list read in flight when the test ended). Fixed by the coordinator in
+    the commit after it: that spec and the thirteen others that fetch inside a route
+    release their routes after each test. Those fourteen specs then passed alone (68
+    passed, 1 skipped; the failing spec three times over). **The whole end-to-end suite
+    was not run again on that commit, and the fix is not read by a second agent.**
+  - lab-b0v closed. Open: lab-c51, lab-cug, lab-7va, lab-xtv, lab-7eh, and lab-036.9
+    with its epic in progress.
 - **Agent safety's pilot, 28 December** (real `qwen3:1.7b` and `qwen3:0.6b`, 20 seeds a
   condition, load 59 to 73; counts in
   `server/modellab/agents/safety/fixtures/pilot-2026-12-28.json` on the phase 2 branch):
